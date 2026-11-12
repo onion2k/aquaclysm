@@ -18,7 +18,7 @@ import { T } from './tuning.js';
 // SPROUT is the first of a run of them, one for each sprout in the level's order, and RAFT is
 // the first of a run of them, one for each raft: there is room for four sprouts and five rafts.
 export const PROBE = { PLAYER: 0, BUCKET: 1, WELL: 2, WHEEL: 3, PIT: 4, ABOVE: 5, BELOW: 6, SPROUT: 7, RAFT: 11 };
-export const PROBES = 16;
+export const PROBES = 32;
 
 const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v);
 const BOTH = SOLID_WATER | SOLID_PLAYER;

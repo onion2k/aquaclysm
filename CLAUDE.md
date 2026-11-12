@@ -103,7 +103,7 @@ Every path a new thing can reach:
   of `UPDATE`). A new one goes through `placeSolids` and is drawn snapped to cells.
 - **The level's proof:** a new platform, wall or number in `tuning.js` can make the level
   skippable or unfinishable. `tools/reach.mjs` after either.
-- **Sixteen sensors**, in one uniform array: `PROBES`. Twelve are used (four of them the
+- **Thirty-two sensors**, in one uniform array: `PROBES`. Twelve are used (four of them the
   sprouts', one a raft's). A new one takes a slot and a box in `probeRects`.
 - **A new event** is added to the header of `src/game.js`, and then `tools/hear.mjs` fails
   until `src/sound.js` gives it a sound. `src/fx.js` and `src/camera.js` take it by name.

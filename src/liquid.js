@@ -626,6 +626,9 @@ export async function createLiquid(canvas, { software = false } = {}) {
     // The level's mask as the simulation holds it, one byte a cell, for the post pass to cast
     // shadows from. It is the same texture, so a gate that moves takes its shadow with it.
     mask: maskView,
+    // The blurred density and velocity of every cell, as the simulation last left them: four
+    // floats a cell, the level's size in cells. For a pass that wants to know where water is.
+    gridBuffer: gridBuf,
     get count() {
       return count;
     },

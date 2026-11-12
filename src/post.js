@@ -64,7 +64,7 @@ SEE_THROUGH[GLASS] = 1;
 SEE_THROUGH[GRATE] = 2;
 
 // Every number that shapes the look. Lengths are game pixels, colours are red, green, blue.
-const P = {
+export const P = {
   // The cave with no light on it. Cool, and never so dark that a platform is lost.
   ambient: [0.37, 0.41, 0.66],
   // The same once the player is fully under: less red, more blue.
