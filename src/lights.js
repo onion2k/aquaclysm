@@ -13,7 +13,7 @@ export const LIGHT_FLOATS = 8;
 // for something bright, and a colour is red, green and blue from 0 to 1.
 export const LIGHTS = {
   // The player carries a soft light of their own, so they are never lost in the dark.
-  player: { radius: 46, strength: 0.55, rgb: [1, 0.95, 0.85] },
+  player: { radius: 40, strength: 0.3, rgb: [1, 0.95, 0.85] },
   // The jetpack's flame, which flutters by `flicker` either way, many times a second.
   flame: { radius: 60, strength: 1.2, flicker: 0.2, rgb: [1, 0.6, 0.25] },
   // A shut valve beats with its blinking handle; an open one is steady.
@@ -29,7 +29,7 @@ export const LIGHTS = {
   // The lamp on the lift, in the colour the drawing gives it: red, then yellow, then green.
   lift: { radius: 20, strength: 0.6, empty: [1, 0.3, 0.3], some: [1, 0.8, 0.45], full: [0.6, 1, 0.4] },
   // The wall lamps, which waver a little, each to its own time.
-  lamp: { radius: 92, strength: 0.75, waver: 0.08, rgb: [1, 0.78, 0.45] },
+  lamp: { radius: 70, strength: 0.9, waver: 0.08, rgb: [1, 0.78, 0.45] },
   // A light whose reach ends this far outside the screen is still gathered, so one that a
   // shake or a step of the camera is about to bring in does not pop.
   margin: 12,

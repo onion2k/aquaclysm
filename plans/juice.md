@@ -1,6 +1,6 @@
 # Juice: light, sound, things to do, and sparks
 
-State: building, 2026-11-12, on branch `juice` from `d8e8130`.
+State: landed on branch `juice`, 2026-11-12; not yet merged to `main`, which waits on the user.
 
 The prototype plays through and is quiet, flat and empty. This makes it a game worth
 playing: a lit, glowing picture, sound, things to collect and grow, and everything that
@@ -48,11 +48,11 @@ are the interface, and they do not change.
 
 ## Parts
 
-- [ ] **A. Light and lens** (`src/post.js`, `src/liquid.js`, `index.html`)
-- [ ] **B. Sound** (`src/sound.js`, `tools/hear.mjs`)
-- [ ] **C. Things to do** (`src/game.js`, `src/level.js`, `src/draw.js`, `src/tuning.js`, `src/save.js`, `tools/reach.mjs`, `tools/play.mjs`)
-- [ ] **D. Sparks and camera** (`src/fx.js`, `src/camera.js`, `src/lights.js`)
-- [ ] **Merge and pass:** the four branches merged into `juice`, played through, looked at, and what they find fixed.
+- [x] **A. Light and lens** (`src/post.js`, `src/liquid.js`, `index.html`)
+- [x] **B. Sound** (`src/sound.js`, `tools/hear.mjs`)
+- [x] **C. Things to do** (`src/game.js`, `src/level.js`, `src/draw.js`, `src/tuning.js`, `src/save.js`, `tools/reach.mjs`, `tools/play.mjs`)
+- [x] **D. Sparks and camera** (`src/fx.js`, `src/camera.js`, `src/lights.js`)
+- [x] **Merge and pass:** the four branches merged into `juice`, played through, looked at, and what they find fixed.
 
 ### A. Light and lens
 

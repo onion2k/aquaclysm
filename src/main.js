@@ -113,7 +113,10 @@ function frame(now) {
   drawHud(hudCtx, game, { touch: input.touch, muted: sound.muted, best });
   if (post) {
     const lightCount = collectLights(game, fx, lights);
-    post.draw({ cam, time: game.time, lights, lightCount, shake: camera.shake, wet: game.player.wet });
+    // A player floating with their head out is mostly wet, and the lens should not be: it goes
+    // under only over the last quarter, as the head does.
+    const under = Math.max(0, (game.player.wet - 0.75) * 4);
+    post.draw({ cam, time: game.time, lights, lightCount, shake: camera.shake, wet: under });
   } else {
     liquid.draw(cam.x, cam.y, game.time);
   }

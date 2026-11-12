@@ -7,15 +7,20 @@ The README says what the game is and how to play it; this file says how it is ch
 The house rules in `~/.claude/CLAUDE.md` apply too, and through them
 `~/projects/guardrails/GUARDRAILS.md`: this project has no `guardrails/` folder.
 
-Written 2026-11-12 from the working tree on branch `juice`, on top of `d8e8130`, from what
-the code does. It began as a throwaway and is being grown; _What is not held_ is long.
+Written 2026-11-12 on branch `juice`, from what the code does, and brought up to date the
+same day once the four parts of `plans/juice.md` were merged. It began as a throwaway and
+is being grown; _What is not held_ is long.
 
 ## Commands
 
     node serve.mjs            the game at http://localhost:5190 (or $PORT)
-    npm run check             the quick check: every module parses, then tools/reach.mjs (~25 s)
-    node tools/reach.mjs      the level against the jetpack, in Node: finishable, not skippable
-    node tools/play.mjs       the full check: the level played in a real browser with real liquid (~4 min)
+    npm run check             the quick check: every module parses, then rules, sparks and reach (~45 s)
+    npm run full              the full check: the quick check, then hear and play (~9 min on the CPU adapter)
+    node tools/rules.mjs      gems and sprouts, in Node, with made-up sensor readings
+    node tools/sparks.mjs     effects, camera and lights, in Node: bounded, repeatable, never writing the game
+    node tools/reach.mjs      the level against the jetpack, in Node: finishable, not skippable, every gem at its stage
+    node tools/hear.mjs       the sound rendered offline: every event heard, nothing clipping (--wav writes it out)
+    node tools/play.mjs       the level played in a real browser with the real liquid (~7 min on the CPU adapter)
     node tools/look.mjs       a picture of the game at a place: see its header for the flags
 
 There is no pre-commit hook, no formatter and no linter installed. The tools drive a
@@ -32,8 +37,10 @@ adapter, about a fifth of real speed) and `?flat` (liquid, no post pass). The to
   `T.step`. No page, no GPU: it runs in Node. It sees the liquid only as sensors (particles
   counted in boxes, `PROBE`), which arrive a few steps late with the boxes they were read
   in (`seen`). What happened in a step is in `game.events`, listed in the file's header.
-- **Content:** `src/level.js` (tiles, things, where the liquid starts) and `src/tuning.js`
-  (every game and liquid number).
+- **Content:** `src/level.js` (tiles, things, gems, sprouts, where the liquid starts: tanks
+  behind plugs, and `pools` that stand open) and `src/tuning.js` (every game and liquid
+  number). Light, lens, sound, effects and camera each keep their knobs in one object at the
+  top of their own file (`P`, `S`, `FX`, `CAM`, `LIGHTS`).
 - **The liquid:** `src/liquid.js`. WGSL compute shaders: count particles into 2px cells,
   blur to a density, push particles off high density, collide with the mask. The player
   and the liquid collide against the same mask (`game.mask`).
@@ -78,23 +85,29 @@ Every path a new thing can reach:
   of `UPDATE`). A new one goes through `placeSolids` and is drawn snapped to cells.
 - **The level's proof:** a new platform, wall or number in `tuning.js` can make the level
   skippable or unfinishable. `tools/reach.mjs` after either.
-- **Sixteen sensors**, in one uniform array: `PROBES`. A new one takes a slot and a box
-  in `probeRects`.
+- **Sixteen sensors**, in one uniform array: `PROBES`. Eleven are used (four of them the
+  sprouts'). A new one takes a slot and a box in `probeRects`.
+- **A new event** is added to the header of `src/game.js`, and then `tools/hear.mjs` fails
+  until `src/sound.js` gives it a sound. `src/fx.js` and `src/camera.js` take it by name.
+- **Twenty-four lights** at most reach the post pass (`MAX_LIGHTS`); `collectLights` picks
+  the ones that matter. A new thing that glows is added there, not in the post pass.
+- **The lens goes under with the player's head,** not their body: `main.js` passes the last
+  quarter of `player.wet` to the post pass. The sound is muffled by all of it.
 - **Phone:** landscape, touch buttons, no keyboard, sound only after a touch.
 - **No WebGPU:** the page says so and stops (`#msg`). **No post pass:** the layers stack.
 - **Three steps a frame at most:** a slow machine runs slow, it does not skip.
 
 ## Gates
 
-None hold a figure. `tools/reach.mjs` and `tools/play.mjs` pass or fail; neither has a
-baseline or a tolerance.
+None hold a figure. `rules`, `sparks`, `reach`, `hear` and `play` pass or fail; none has a
+baseline or a tolerance. Each was seen to fail with a bug put back.
 
 ## Done, here
 
 1. Criteria first, as checks in `tools/reach.mjs`, `tools/play.mjs` or a Node tool beside
    them, seen failing.
 2. The edge cases above gone through.
-3. `npm run check` and `node tools/play.mjs` green.
+3. `npm run full` green.
 4. `tools/play.mjs` exercises the change through `window.sluice`, holding the real
    controls where it can.
 5. No fuzzer. Nothing stands in.
@@ -113,7 +126,10 @@ baseline or a tolerance.
 - **No fuzzer, no invariants, no mutation check, no picture tests, no leak check.**
 - **No formatter, linter, type check or pre-commit hook.** The code is formatted by hand
   to Prettier's look at 160 columns.
-- **Sound is unheard** by anything but a person.
+- **Sound is unheard** by anything but a person. `tools/hear.mjs` holds that every event
+  makes a sound and nothing clips, not that any of it sounds good. `node tools/hear.mjs
+  --wav tmp/hear.wav` writes a scripted minute to listen to.
+- **Motion is unseen.** Every picture looked at was a still.
 - **Only a person can say** whether it is fun, whether it feels right in the hand, and
   whether it holds its frame rate.
 

@@ -24,7 +24,7 @@ export const CAM = {
   shakeFadeShare: 2.5,
   // The furthest a full shake moves the view. The reach goes with the shake raised to
   // `shakeCurve`, so a small one is smaller than its share and a tremble is barely a pixel.
-  shakePixels: 6,
+  shakePixels: 4,
   shakeCurve: 1.5,
   // What each event is worth, from 0 to 1. The largest wins: they do not add up.
   shakes: { valve: 0.45, bucketFull: 0.35, gateOpen: 0.7, doorOpen: 0.7, liftTop: 0.4, fuelOut: 0.12, bloom: 0.1, win: 0.55 },

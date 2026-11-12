@@ -25,13 +25,13 @@ import { MAX_LIGHTS, LIGHT_FLOATS } from './lights.js';
 // Every number that shapes the look. Lengths are game pixels, colours are red, green, blue.
 const P = {
   // The cave with no light on it. Cool, and never so dark that a platform is lost.
-  ambient: [0.46, 0.52, 0.8],
+  ambient: [0.37, 0.41, 0.66],
   // The same once the player is fully under: less red, more blue.
   ambientWet: [0.5, 0.62, 0.95],
   // A light reaches this many times its stated radius, fading smoothly to nothing there.
-  reach: 2.6,
+  reach: 2.0,
   // How much of a light's strength arrives, and how much more in a small hot core around it.
-  lightGain: 1.5,
+  lightGain: 0.8,
   coreGain: 0.15,
   coreSize: 0.3,
   // Light past full strength is eased off towards this much more, so that two lights on one
@@ -67,7 +67,7 @@ const P = {
   causticStill: 110,
   // The liquid gives a little light of its own, so it reads in the dark, and its surface line
   // and foam take extra from the lights so that they are what the glow picks up.
-  waterGlow: [0.07, 0.13, 0.2],
+  waterGlow: [0.1, 0.18, 0.28],
   crestShine: 1.35,
 
   // Glow. Anything brighter than `threshold` bleeds, coming in fully over `knee` above it.
@@ -81,13 +81,13 @@ const P = {
   hold: 0.85,
 
   // Shake, at full strength: the jolt, and how far red and blue part at the screen's edge.
-  jolt: 2.5,
-  fringe: 2.5,
+  jolt: 0.8,
+  fringe: 1.6,
   // Under water, at full depth: a slow wobble, a little fringing, how much of the sharp
   // picture gives way to its own blur, and the tint over everything.
-  wobble: 0.8,
+  wobble: 0.5,
   fringeWet: 0.45,
-  soften: 0.38,
+  soften: 0.26,
   softenFeed: 0.3,
   cool: [0.8, 0.98, 1.1],
   // The vignette: how dark the corners go, and how much more under water.
