@@ -1,11 +1,12 @@
-// Checks the rules for gems and sprouts, with no page and no GPU: the game is stepped in Node
-// with made-up sensor readings, the way tools/reach.mjs steps it. A gem is taken once, by
-// touch, and says so once; a sprout flowers only after enough water, once; and the level's
-// own gems and sprouts are somewhere a player and a sensor can get at.
+// Checks the rules for gems, sprouts and rafts, with no page and no GPU: the game is stepped in
+// Node with made-up sensor readings, the way tools/reach.mjs steps it. A gem is taken once, by
+// touch, and says so once; a sprout flowers only after enough water, once; a raft rises and
+// falls with what its sensor reads, carries the player, and never shakes or crushes them; and
+// the level's own gems, sprouts and raft are somewhere a player and a sensor can get at.
 //
 //   node tools/rules.mjs
-import { buildLevel, TILE, CELL, W, H, GW, GH, EMPTY, GRATE } from '../src/level.js';
-import { createGame, step, probeRects, PROBE, PROBES } from '../src/game.js';
+import { buildLevel, TILE, CELL, CPT, W, H, GW, GH, EMPTY, GRATE, FLAP, SOLID_WATER, SOLID_PLAYER } from '../src/level.js';
+import { createGame, step, probeRects, hits, PROBE, PROBES } from '../src/game.js';
 import { T } from '../src/tuning.js';
 
 const dt = T.step;
@@ -135,11 +136,147 @@ const far = { x: start.x + 90, y: start.y };
     const t = real.tiles[Math.floor(m.y / TILE) * W + Math.floor(m.x / TILE)];
     return m.x > 0 && m.y > 0 && m.x < W * TILE && m.y < H * TILE && (t === EMPTY || t === GRATE);
   };
-  check('about a dozen gems, each in open air', real.gems.length >= 10 && real.gems.length <= 14 && real.gems.every(open), `${real.gems.length} gems`);
+  check('about a dozen gems and a cache, each in open air', real.gems.length >= 14 && real.gems.length <= 18 && real.gems.every(open), `${real.gems.length} gems`);
+  check('and one of them is the golden one', real.gems.filter((m) => m.gold).length === 1 && g.gems.list.filter((m) => m.gold).length === 1 && g.gems.total === real.gems.length);
   const fresh = createGame(real);
   step(fresh, {}, new Float32Array(PROBES * 4), new Float32Array(PROBES * 4), dt);
   check('nothing is picked up or flowered by standing at the start', fresh.gems.got === 0 && fresh.blooms.got === 0);
   check('the level has a valve for every plug', real.valves.length === real.plugs.length, `${real.valves.length} valves, ${real.plugs.length} plugs`);
+}
+
+// A raft, with the readings its sensor would give made up. The first is the level's own, in its
+// shaft; `fill` sets how full its vessel reads, from 0 to 1, and `aboard` stands the player on it.
+function afloat(level = real) {
+  const g = createGame({ ...level, gems: [], sprouts: [] });
+  const sensors = new Float32Array(PROBES * 4);
+  const seen = new Float32Array(PROBES * 4);
+  const r = g.rafts[0];
+  const rest = level.rafts[0];
+  const p = g.player;
+  const trace = { moves: 0, fastest: 0, inside: 0, offDeck: 0, events: 0 };
+  let noise = () => 0;
+  let reading = 0;
+  const fill = (f, wobble = () => 0) => {
+    reading = T.raftEmpty + f * (T.raftFull - T.raftEmpty);
+    noise = wobble;
+  };
+  // `riding` says the player is meant to be on the deck for all of it, and counts the steps they are not.
+  const run = (steps, input = {}, riding = false) => {
+    for (let i = 0; i < steps; i++) {
+      sensors[PROBE.RAFT * 4] = Math.max(0, reading + noise(i));
+      const was = { y: r.y, rise: r.rise };
+      step(g, input, sensors, seen, dt);
+      if (r.y !== was.y) trace.moves++;
+      trace.fastest = Math.max(trace.fastest, Math.abs(r.rise - was.rise) / dt);
+      if (hits(g, p.x, p.y)) trace.inside++;
+      if (riding && Math.abs(p.y + T.playerH - r.y) > CELL) trace.offDeck++;
+      trace.events += g.events.filter((e) => !['land', 'valve', 'jetOn', 'jetOff'].includes(e.type)).length;
+    }
+  };
+  const aboard = () => Object.assign(p, { x: r.x + (r.w - T.playerW) / 2, y: r.y - T.playerH, vx: 0, vy: 0, onGround: true });
+  return { g, r, rest, p, trace, fill, run, aboard };
+}
+
+{
+  const { g, r, rest, p, trace, fill, run, aboard } = afloat();
+  const cell = (x, y) => g.mask[Math.floor(y / CELL) * GW + Math.floor(x / CELL)];
+  const onFloor = (real.base[Math.floor((rest.y + rest.h) / CELL) * GW + Math.floor(rest.x / CELL)] & SOLID_PLAYER) !== 0;
+  check('the level has a raft, at rest on a floor', real.rafts.length === 1 && r.x === rest.x && r.y === rest.y && r.w === rest.w && r.h === rest.h && onFloor, JSON.stringify(rest));
+  check('a raft is solid to the player and not to the water', cell(r.x + 1, r.y + 1) === SOLID_PLAYER && cell(r.x + r.w - 1, r.y + r.h - 1) === SOLID_PLAYER, `mask ${cell(r.x + 1, r.y + 1)}`);
+  const rects = probeRects(g, new Float32Array(PROBES * 4));
+  const v = rest.vessel;
+  const box = [...rects.slice(PROBE.RAFT * 4, PROBE.RAFT * 4 + 4)].map((c) => c * CELL);
+  const slots = new Set([...Object.entries(PROBE).filter(([k]) => k !== 'SPROUT' && k !== 'RAFT').map(([, s]) => s), ...real.sprouts.map((_, i) => PROBE.SPROUT + i)]);
+  const whole = box[0] === v.x * TILE && box[1] === v.y * TILE && box[2] === (v.x + v.w) * TILE && box[3] === (v.y + v.h) * TILE;
+  check('its sensor is all of its vessel, in a slot of its own', PROBE.RAFT + real.rafts.length <= PROBES && !slots.has(PROBE.RAFT) && whole && box[0] <= rest.x && box[2] >= rest.x + rest.w && box[3] === rest.y + rest.h, `box ${box.join(',')}px`);
+
+  run(120);
+  check('a raft on a dry floor stays there', r.rise === 0 && r.y === rest.y && trace.moves === 0);
+  aboard();
+  fill(1);
+  run(30, {}, true);
+  const early = r.rise;
+  run(600, {}, true);
+  const top = Math.round((rest.y - rest.travel) / CELL) * CELL;
+  check('it rises as its vessel fills, to the top of its travel', early > 0 && early < rest.travel / 2 && r.rise === rest.travel && r.y === top, `rise ${early.toFixed(1)} after half a second, ${r.rise} at the end, deck at ${r.y}`);
+  check('at its own pace, however sudden the reading', trace.fastest <= T.raftUp + 1e-6, `${trace.fastest.toFixed(1)}px/s at most, ${T.raftUp} allowed`);
+  check('and carries the player up on its deck', trace.offDeck === 0 && trace.inside === 0 && p.onGround && p.y + T.playerH === r.y, `feet at ${p.y + T.playerH}, deck at ${r.y}, ${trace.offDeck} steps off it`);
+  fill(0.5);
+  run(600, {}, true);
+  const half = r.rise;
+  check('it falls as the water does, and the player with it', Math.abs(half - rest.travel / 2) <= T.raftSlack && trace.offDeck === 0 && trace.inside === 0 && p.y + T.playerH === r.y, `rise ${half.toFixed(1)} of ${rest.travel}`);
+
+  // The reading flickers by a splash's worth: the deck must not move at all.
+  trace.moves = 0;
+  fill(0.5, (i) => Math.sin(i * 1.7) * 12 + (i % 7) - 3);
+  run(900, {}, true);
+  check('a flickering reading does not shake it', trace.moves === 0 && trace.offDeck === 0, `${trace.moves} moves in fifteen seconds`);
+  fill(0);
+  run(600, {}, true);
+  check('with the water gone it is back on the floor', r.rise === 0 && r.y === rest.y && p.y + T.playerH === r.y);
+  check('and none of it is said as an event', trace.events === 0, `${trace.events} events`);
+}
+
+{
+  // Under it: the water has gone and the player is where the raft would come down.
+  const { r, rest, p, trace, fill, run } = afloat();
+  fill(1);
+  run(600);
+  Object.assign(p, { x: r.x + 6, y: rest.y + rest.h - T.playerH, vx: 0, vy: 0 });
+  fill(0);
+  run(600);
+  const held = r.y;
+  check('a raft does not come down onto a player under it', trace.inside === 0 && r.y + r.h <= p.y && r.rise > 0 && p.onGround, `raft's foot at ${r.y + r.h}, head at ${p.y}`);
+  // They walk out from under it, and it comes the rest of the way down.
+  run(60, { right: true });
+  run(600);
+  check('and comes down when they have gone', r.rise === 0 && r.y === rest.y && held < rest.y && trace.inside === 0, `player at ${p.x.toFixed(0)}`);
+}
+
+{
+  // A made-up raft under the low ledge by the start, with travel enough to press a rider into it.
+  const ledge = { x: 12 * TILE, foot: 51 * TILE };
+  const low = { ...real, rafts: [{ x: ledge.x + 8, y: 56 * TILE - 4, w: 24, h: 4, travel: 40, vessel: real.rafts[0].vessel }] };
+  const { r, p, trace, fill, run, aboard } = afloat(low);
+  aboard();
+  fill(1);
+  run(600, {}, true);
+  const room = p.y - ledge.foot;
+  check('a raft does not crush its rider against a roof', trace.inside === 0 && room >= 0 && room < CELL * 2 && r.rise < 40 && p.y + T.playerH === r.y, `head ${room}px under the ledge, raft stopped at ${r.rise.toFixed(1)} of 40`);
+  run(90, { right: true });
+  run(600);
+  check('and goes on up when they step off', r.rise === 40 && trace.inside === 0, `rise ${r.rise}`);
+}
+
+{
+  // The level's own: room to come up past the raft, a flap that holds water and not the player, and the golden gem.
+  const g = createGame(real);
+  const rest = real.rafts[0];
+  const v = rest.vessel;
+  const gapLeft = rest.x - v.x * TILE;
+  const gapRight = (v.x + v.w) * TILE - (rest.x + rest.w);
+  check('there is room in the shaft to come up past the raft', Math.max(gapLeft, gapRight) >= T.playerW + CELL * 2 && Math.min(gapLeft, gapRight) === 0, `${gapLeft}px one side, ${gapRight}px the other, player ${T.playerW}px`);
+  const flaps = [...real.tiles.keys()].filter((i) => real.tiles[i] === FLAP);
+  const watertight = flaps.every((i) => real.base[Math.floor(i / W) * CPT * GW + (i % W) * CPT] === SOLID_WATER);
+  check('a flap holds water and lets the player through', flaps.length >= 2 && watertight, `${flaps.length} tiles of it`);
+  const sensors = new Float32Array(PROBES * 4);
+  const seen = new Float32Array(PROBES * 4);
+  const gold = g.gems.list.find((m) => m.gold);
+  let said = 0;
+  const run = (steps, input = {}) => {
+    for (let i = 0; i < steps; i++) {
+      step(g, input, sensors, seen, dt);
+      said += g.events.filter((e) => e.type === 'gem' && e.x === gold.x && e.y === gold.y).length;
+    }
+  };
+  // The player is stood on the shelf beside it and walks over it, back, and over it again.
+  Object.assign(g.player, { x: gold.x + 16, y: 10 * TILE - T.playerH, vx: 0, vy: 0 });
+  run(5);
+  const before = g.gems.got;
+  run(25, { left: true });
+  run(25, { right: true });
+  run(25, { left: true });
+  check('the golden gem is counted once, as a gem, and said once', gold.taken && g.gems.got - before === 1 && said === 1 && g.gems.total === real.gems.length, `got ${g.gems.got - before}, said ${said}`);
 }
 
 console.log(failed ? `\n${failed} failed` : '\nall rules hold');

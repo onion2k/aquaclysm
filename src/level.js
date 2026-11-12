@@ -26,8 +26,11 @@ export const GRATE = 4;
 export const DRAINPIT = 5;
 // A lip is a wall one cell thick, on the left edge of its tile: thin enough for a splash to clear.
 export const LIP = 6;
+// A flap is a door hung from a hinge: the player pushes through it and it falls shut behind
+// them, so it holds water and does not hold the player. It is a grate turned inside out.
+export const FLAP = 7;
 
-const MASK_OF = [0, SOLID_WATER | SOLID_PLAYER, SOLID_WATER | SOLID_PLAYER, SOLID_WATER | SOLID_PLAYER, SOLID_PLAYER, DRAIN, SOLID_WATER | SOLID_PLAYER];
+const MASK_OF = [0, SOLID_WATER | SOLID_PLAYER, SOLID_WATER | SOLID_PLAYER, SOLID_WATER | SOLID_PLAYER, SOLID_PLAYER, DRAIN, SOLID_WATER | SOLID_PLAYER, SOLID_WATER];
 
 export function buildLevel() {
   const tiles = new Uint8Array(W * H);
@@ -115,6 +118,20 @@ export function buildLevel() {
   fill(153, 16, 157, 16, ROCK);
   tank(160, 6, 165, 11, 162, 163);
 
+  // The secret: a glass shaft hung over the pit, off the far bank's first ledge and away from
+  // the way out. A slab to land on, a flap to walk in by, a raft on the shaft's floor and a
+  // valve over it. The long tank under the roof empties into the shaft, and the raft rides the
+  // water up to a shelf whose only other edge is a drop into the pit. The shelf is thirteen
+  // tiles over the shaft's floor, which is more than a tank of fuel lifts, and the shaft is
+  // shut to the roof on the side the bank's ledges are on, so the water is the only way up.
+  // The tank holds a fifth more than the shaft, and the rest runs over the shelf and falls.
+  tank(119, 1, 140, 6, 133, 135);
+  fill(131, 23, 141, 23, METAL);
+  fill(137, 7, 137, 19, GLASS);
+  fill(137, 20, 137, 22, FLAP);
+  fill(131, 11, 131, 22, GLASS);
+  fill(125, 10, 131, 10, METAL);
+
   const base = new Uint8Array(GW * GH);
   for (let ty = 0; ty < H; ty++) {
     for (let tx = 0; tx < W; tx++) {
@@ -138,6 +155,8 @@ export function buildLevel() {
       { x: 63 * TILE, y: 35 * TILE, w: 16, h: 16 },
       { x: 95 * TILE, y: 19 * TILE, w: 16, h: 16 },
       { x: 160 * TILE, y: 12 * TILE, w: 16, h: 16 },
+      // In the secret shaft, a short burn above the raft, so whoever opens it comes down aboard.
+      { x: 132 * TILE + 4, y: 15 * TILE, w: 16, h: 16 },
     ],
     // The rest are in tiles. The bucket is its outer box; its inside is one tile in on three sides.
     bucket: { x: 33, y: 44, w: 10, h: 8, drop: 3 * TILE },
@@ -150,7 +169,11 @@ export function buildLevel() {
     exit: { x: 166 * TILE, y: 24 * TILE, w: 24, h: 40 },
     // Gems to pick up and sprouts to water, each { x, y } at the middle of the thing, in pixels.
     // Rafts that float on the liquid, each { x, y, w, h }: its top-left corner at rest and its size, in pixels.
-    rafts: [],
+    // `travel` is how far it rises when its vessel is full, in pixels, and `vessel` is the box of
+    // tiles its water is counted in: all of the shaft, so that water still falling counts as risen.
+    // It lies against the wall the shelf is on and leaves two tiles clear on the flap's side, which
+    // is room for the player to come up past it from underneath. Full, its deck is a step above the shelf.
+    rafts: [{ x: 132 * TILE, y: 23 * TILE - 4, w: 24, h: 4, travel: 13 * TILE - 2, vessel: { x: 132, y: 7, w: 5, h: 16 } }],
     gems: [
       // In plain sight on the way to the first valve, then inside the bucket, where the water will be.
       { x: 120, y: 376 },
@@ -170,6 +193,12 @@ export function buildLevel() {
       // High over the pit, past where a flight from the near rim is still rising, and on the far bank.
       { x: 1088, y: 210 },
       { x: 1196, y: 156 },
+      // The cache on the shelf at the top of the secret shaft, and at its far end the one that is
+      // more than a gem. `gold` marks it for the drawing; it is counted as any gem is.
+      { x: 1044, y: 72 },
+      { x: 1032, y: 72 },
+      { x: 1020, y: 72 },
+      { x: 1006, y: 70, gold: true },
     ],
     sprouts: [
       // Where the bucket's overflow runs: the one that shows what water does to a sprout.
