@@ -54,7 +54,7 @@ a fixed frame on a desk and landscape on a phone; particle liquid on the GPU.
 ## Parts
 
 - [ ] **E. Shadows and shafts** (`src/post.js`, `src/liquid.js`)
-- [ ] **F. Front of house** (`src/main.js`, `src/hud.js`, `src/font.js`, `src/save.js`, `src/input.js`, `index.html`, `tools/browser.mjs`, new `src/shell.js`, `src/ghost.js`, `tools/house.mjs`, and a web manifest)
+- [x] **F. Front of house** (`src/main.js`, `src/hud.js`, `src/font.js`, `src/save.js`, `src/input.js`, `index.html`, `tools/browser.mjs`, new `src/shell.js`, `src/ghost.js`, `tools/house.mjs`, and a web manifest)
 - [ ] **G. A livelier picture** (`src/draw.js`, `src/palette.js`, `src/lights.js`, new `tools/drawn.mjs`)
 - [ ] **H. A raft and a secret** (`src/game.js`, `src/level.js`, `src/tuning.js`, `tools/reach.mjs`, `tools/play.mjs`, `tools/rules.mjs`)
 - [ ] **Merge and pass:** the four branches merged into `juice`, played through, looked at, and what they find fixed.

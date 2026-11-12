@@ -15,11 +15,12 @@ is being grown; _What is not held_ is long.
 
     node serve.mjs            the game at http://localhost:5190 (or $PORT)
     npm run check             the quick check: every module parses, then rules, sparks and reach (~45 s)
-    npm run full              the full check: the quick check, then hear and play (~9 min on the CPU adapter)
+    npm run full              the full check: the quick check, then house, hear and play (~10 min on the CPU adapter)
     node tools/play.mjs --gpu the same play on the machine's GPU, in real time (~45 s)
     node tools/rules.mjs      gems and sprouts, in Node, with made-up sensor readings
     node tools/sparks.mjs     effects, camera and lights, in Node: bounded, repeatable, never writing the game
     node tools/reach.mjs      the level against the jetpack, in Node: finishable, not skippable, every gem at its stage
+    node tools/house.mjs      the front of house, in dry mode: title, pause, ghost, save, medals, the governor (~1 min)
     node tools/hear.mjs       the sound rendered offline: every event heard, nothing clipping (--wav writes it out)
     node tools/play.mjs       the level played in a real browser with the real liquid (~7 min on the CPU adapter)
     node tools/look.mjs       a picture of the game at a place: see its header for the flags
@@ -28,7 +29,8 @@ There is no pre-commit hook, no formatter and no linter installed. The tools dri
 headless Chromium through Playwright borrowed from `~/projects/artshape-game-template`
 (`PLAYWRIGHT_FROM` points elsewhere).
 
-The address takes `?dry` (no liquid, no GPU), `?soft` (liquid on the browser's CPU
+The address takes `?play` (straight into play, past the title), `?quality=N` (the post
+pass held at tier 0, 1 or 2, the governor left out), `?dry` (no liquid, no GPU), `?soft` (liquid on the browser's CPU
 adapter, about a fifth of real speed) and `?flat` (liquid, no post pass). The tools use
 `soft` unless told `--gpu`, so a check never lands on the GPU by accident. Since 2026-11-12
 the GPU is free to use: `--gpu` is the quick way to play and to look, and the CPU adapter
@@ -55,7 +57,12 @@ A change is played on both before it lands.
 - **The shell:** `index.html`, `src/input.js`, and `src/main.js`, the one place that wires
   everything and owns the clock. It decides nothing about the game.
 - **The persisted shape:** `src/save.js`, one record in `localStorage` under
-  `sluice.best.v1`: `{ time, gems, blooms }`. Read back as if anyone had written it.
+  `sluice.save.v2`: `{ v: 2, levels: { one: { time, gems, blooms, splits, ghost } } }`, a
+  best for each level by its id. The older `sluice.best.v1` still loads into level `one`
+  and is never written. Everything read back is treated as if anyone had written it.
+- **The front of house:** `src/shell.js` (title, playing, paused, cleared; medals, splits,
+  the governor that sets the post pass's quality) and `src/ghost.js` (the best run's path,
+  recorded and replayed). `src/main.js` steps the game only while playing.
 - **Plans:** `plans/`.
 
 ## Model features
@@ -72,16 +79,21 @@ A change is played on both before it lands.
 
 `window.sluice`, at the foot of `src/main.js`: `game` (the live state), `sensors`,
 `particles`, `best`, `posted`, `log` (the last 400 events), `tuning`, `camera`, `fx`,
-`sound`, `restart()`, `teleport(x, y)`, `hold({ left, right, jet })`. `tools/browser.mjs`
-opens the game for a tool and adds `waitGame(seconds)` and `waitFor(fn, seconds)`, which
-wait on the game's clock. Time is not yet stepped from a test: the page runs its own
-frames, and a tool waits for the clock to pass.
+`sound`, `restart()`, `teleport(x, y)`, `hold({ left, right, jet })`; and for the front of
+house `shell`, `start()`, `pause()`, `resume()`, `again()`, `ghost`, `ghostDrawn`, `save`,
+`run`, `splits`, `quality`, `governor`. `tools/browser.mjs` opens the game for a tool,
+straight into play with the quality held at 2 unless asked for `title` or `governor`, and
+adds `waitGame(seconds)` and `waitFor(fn, seconds)`, which wait on the game's clock. Time
+is not yet stepped from a test: the page runs its own frames, and a tool waits for the
+clock to pass.
 
 ## Edge cases
 
 Every path a new thing can reach:
 
 - **Three ways to run:** `?dry` (sensors all zero), `?soft`, and the GPU. And `?flat`.
+- **Four states:** title, playing, paused, cleared. The game steps only while playing; the
+  liquid, effects and sound run on the title too. A new thing must be right in all four.
 - **Restart** (`R`, the touch button): `createGame` again, the liquid reset, and `reset()`
   on camera and effects. Readings from before the restart are dropped (`epoch`).
 - **Late sensors:** a reading is 2 to 12 steps old. Anything that uses one with the
