@@ -623,6 +623,9 @@ export async function createLiquid(canvas, { software = false } = {}) {
     // The post pass shares the liquid's device, and asks for the liquid as textures.
     device,
     offscreen,
+    // The level's mask as the simulation holds it, one byte a cell, for the post pass to cast
+    // shadows from. It is the same texture, so a gate that moves takes its shadow with it.
+    mask: maskView,
     get count() {
       return count;
     },
