@@ -1,0 +1,332 @@
+// Holds what the liquid has learnt, on the liquid alone: water that returns to its source, cells
+// of ice that hold the water in them, and a window of the density read back. It drives the
+// liquid directly, on a page of its own made up in this tool and served beside the game, so that
+// each scene is a few boxes in an empty level and nothing of the game's rules gets in the way.
+//
+//   node tools/liquid.mjs          on Chromium's CPU adapter, about two minutes
+//   node tools/liquid.mjs --gpu    on the machine's GPU
+//
+// Time here is steps of the liquid, each `T.step` long, stepped as fast as the adapter allows.
+// A reading is taken by stepping until a new one lands, so it is right however late they come.
+import { open } from './browser.mjs';
+import { T } from '../src/tuning.js';
+
+const gpu = process.argv.includes('--gpu');
+const game = await open({ mode: gpu ? 'gpu' : 'soft' });
+const { page } = game;
+const origin = new URL(page.url()).origin;
+
+// The page: the liquid and nothing else, with a few helpers for laying out a scene in cells.
+const BENCH = /* html */ `<!doctype html><meta charset="utf-8"><canvas id="c" width="960" height="540"></canvas>
+<script type="module">
+import { createLiquid } from '/src/liquid.js';
+import { GW, GH, CELL } from '/src/level.js';
+import { PROBES } from '/src/game.js';
+import { T } from '/src/tuning.js';
+const liquid = await createLiquid(document.getElementById('c'), { software: ${!gpu} });
+const mask = new Uint8Array(GW * GH);
+const rects = new Float32Array(PROBES * 4);
+// The player is kept well off the level, so it neither wades nor blows.
+const player = { x: -1000, y: -1000, vx: 0, vy: 0, thrusting: false };
+let dirty = true;
+const b = {
+  liquid, GW, GH, CELL, PROBES, mask, rects,
+  // Sets every cell in [x0, x1) x [y0, y1) to v.
+  fill(x0, y0, x1, y1, v) {
+    for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) mask[y * GW + x] = v;
+    dirty = true;
+  },
+  // Particles laid at resting density over a box of cells, each with this source and velocity.
+  lay(out, x0, y0, x1, y1, source, vx = 0, vy = 0) {
+    const s = Math.sqrt((CELL * CELL) / T.rest);
+    for (let y = y0 * CELL + s / 2; y < y1 * CELL; y += s) for (let x = x0 * CELL + s / 2; x < x1 * CELL; x += s) out.push(x, y, vx, vy, 0, source + 1);
+    return out;
+  },
+  start(parts, sources) {
+    mask.fill(0);
+    rects.fill(0);
+    dirty = true;
+    if (sources === undefined) liquid.reset(new Float32Array(parts));
+    else liquid.reset(new Float32Array(parts), sources);
+  },
+  once() {
+    liquid.step({ player, rects, mask: dirty ? mask : null });
+    dirty = false;
+  },
+  async run(n) {
+    for (let i = 0; i < n; i++) {
+      b.once();
+      await liquid.device.queue.onSubmittedWorkDone();
+    }
+  },
+  // Steps until a reading taken after this call lands, and gives it.
+  async reading() {
+    liquid.sensors.fill(NaN);
+    for (let i = 0; i < 60 && Number.isNaN(liquid.sensors[0]); i++) {
+      b.once();
+      await liquid.device.queue.onSubmittedWorkDone();
+      await new Promise((r) => setTimeout(r, 5));
+    }
+    return Array.from(liquid.sensors);
+  },
+  // Every particle, as { x, y, vx, vy, dry, tag } with tag its last float: source + 1 alive,
+  // -(source + 1) waiting, 0 gone.
+  async census() {
+    const f = await liquid.readParticles();
+    const out = [];
+    for (let i = 0; i < f.length; i += 6) out.push({ x: f[i], y: f[i + 1], vx: f[i + 2], vy: f[i + 3], dry: f[i + 4], tag: f[i + 5] });
+    return out;
+  },
+  // Steps until a window newer than stamp lands, or gives up.
+  async windowAfter(stamp) {
+    for (let i = 0; i < 60; i++) {
+      if (liquid.window && liquid.window.stamp > stamp) return liquid.window;
+      b.once();
+      await liquid.device.queue.onSubmittedWorkDone();
+      await new Promise((r) => setTimeout(r, 5));
+    }
+    return liquid.window;
+  },
+};
+window.bench = b;
+</script>`;
+await page.route(`${origin}/tools/liquid-bench.html`, (route) => route.fulfill({ contentType: 'text/html', body: BENCH }));
+await page.goto(`${origin}/tools/liquid-bench.html`);
+await page.waitForFunction(() => window.bench, null, { timeout: 60000 });
+const read = (fn, arg) => page.evaluate(fn, arg);
+
+let failed = 0;
+const check = (name, ok, detail = '') => {
+  if (!ok) failed++;
+  console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}${detail ? '   (' + detail + ')' : ''}`);
+};
+const steps = (seconds) => Math.round(seconds / T.step);
+console.log(`adapter: ${gpu ? 'GPU' : 'CPU'}`);
+
+// ---- Water returns ------------------------------------------------------------------------
+//
+// Two closed tanks on the left, empty, and over a drain on the right a block of water from each.
+// Tank A (source 0) takes its water back; tank B (source 1) is marked not to. A few more of A's
+// are lost the other two ways: laid past the level's right edge (which nothing can cross, since
+// the edge is a wall to a moving particle), and spread thin on a floor to dry up.
+// Tall, so that water laid back thrown upward stays inside.
+const TANK_A = { x0: 100, y0: 20, x1: 160, y1: 200 };
+const TANK_B = { x0: 200, y0: 20, x1: 240, y1: 200 };
+// An inlet is a box of pixels near the top of its tank, clear of its walls.
+const inlet = (t) => ({ x: t.x0 * 2 + 2, y: t.y0 * 2 + 20, w: (t.x1 - t.x0) * 2 - 4, h: 40, vx: 0, vy: 0 });
+const SOURCES = [inlet(TANK_A), { ...inlet(TANK_B), back: false }];
+const box = (t) => [t.x0, t.y0, t.x1, t.y1];
+
+const returnScene = (sources) =>
+  read(
+    ({ TANK_A, TANK_B, sources }) => {
+      const b = window.bench;
+      const parts = [];
+      b.lay(parts, 420, 120, 460, 160, 0);
+      b.lay(parts, 470, 140, 490, 160, 1);
+      for (let y = 60; y < 64; y++) parts.push(b.GW * b.CELL + 8, y * b.CELL, 0, 0, 0, 1);
+      for (let x = 552; x < 648; x += 3) parts.push(x * b.CELL + 1, 229 * b.CELL + 1, 0, 0, 0, 1);
+      b.start(parts, sources);
+      for (const t of [TANK_A, TANK_B]) {
+        b.fill(t.x0 - 2, t.y0, t.x0, t.y1 + 2, 3);
+        b.fill(t.x1, t.y0, t.x1 + 2, t.y1 + 2, 3);
+        b.fill(t.x0, t.y1, t.x1, t.y1 + 2, 3);
+      }
+      b.fill(400, 200, 500, 204, 4);
+      b.fill(390, 204, 510, 208, 3);
+      b.fill(550, 230, 650, 234, 3);
+      b.rects.set([TANK_A.x0, TANK_A.y0, TANK_A.x1, TANK_A.y1, TANK_B.x0, TANK_B.y0, TANK_B.x1, TANK_B.y1], 0);
+      const n = [0, 0];
+      for (let i = 5; i < parts.length; i += 6) n[parts[i] - 1]++;
+      return n;
+    },
+    { TANK_A, TANK_B, sources },
+  );
+const tally = (list) => {
+  const t = { living: [0, 0], waiting: [0, 0], gone: 0 };
+  for (const p of list) {
+    if (p.tag >= 0.5) t.living[Math.round(p.tag) - 1]++;
+    else if (p.tag <= -0.5) t.waiting[Math.round(-p.tag) - 1]++;
+    else t.gone++;
+  }
+  return t;
+};
+const inside = (p, t) => p.x >= t.x0 * 2 && p.x < t.x1 * 2 && p.y >= t.y0 * 2 && p.y < t.y1 * 2;
+
+{
+  const [n0, n1] = await returnScene(SOURCES);
+  // Sampled every half second for eight: what is living or waiting of A's never changes. The
+  // film takes up to four seconds to dry and three more to come back.
+  let kept = true;
+  let waitedAtMost = 0;
+  let worst = '';
+  for (let i = 0; i < 16; i++) {
+    await read((n) => window.bench.run(n), steps(0.5));
+    const t = tally(await read(() => window.bench.census()));
+    if (t.living[0] + t.waiting[0] !== n0) {
+      kept = false;
+      worst = `${t.living[0]} living and ${t.waiting[0]} waiting of ${n0} at ${(i + 1) / 2}s`;
+    }
+    waitedAtMost = Math.max(waitedAtMost, t.waiting[0]);
+  }
+  check("the count of a returning source's particles living or waiting never changes", kept && waitedAtMost > 0, worst || `${n0} throughout, ${waitedAtMost} waiting at most`);
+  const list = await read(() => window.bench.census());
+  const t = tally(list);
+  const home = list.filter((p) => p.tag > 0.5 && p.tag < 1.5 && inside(p, TANK_A)).length;
+  const sum = await read(() => window.bench.reading());
+  check('water lost down a drain, off the edge and dried up is back in its tank within eight seconds', home === n0 && t.waiting[0] === 0 && sum[0] > 0.97 * n0, `${home} of ${n0} in tank A, ${t.waiting[0]} waiting, its sensor ${sum[0].toFixed(0)}`);
+  check('a source marked not to take its water back gets none', t.living[1] + t.waiting[1] === 0 && sum[4] < 0.5 && t.gone === n1, `${t.living[1]} living, ${t.waiting[1]} waiting, ${t.gone} gone of ${n1}; tank B's sensor ${sum[4].toFixed(1)}`);
+}
+
+{
+  const [n0, n1] = await returnScene(undefined);
+  await read((n) => window.bench.run(n), steps(8));
+  const t = tally(await read(() => window.bench.census()));
+  const sum = await read(() => window.bench.reading());
+  check('with no table of sources, no water returns', t.living[0] + t.waiting[0] + t.living[1] + t.waiting[1] === 0 && t.gone === n0 + n1 && sum[0] < 0.5, `${t.gone} gone of ${n0 + n1}, tank A's sensor ${sum[0].toFixed(1)}`);
+}
+
+{
+  // Changed while running: a source told to hold its water keeps it waiting past its wait,
+  // and lets it go, thrown at its inlet's velocity, when it is told to take it back again.
+  const [n0] = await returnScene(SOURCES);
+  await read((e) => window.bench.liquid.source(0, e), { ...inlet(TANK_A), hold: true });
+  await read((n) => window.bench.run(n), steps(8));
+  const held = tally(await read(() => window.bench.census()));
+  check('a source told to hold its water keeps it all waiting', held.waiting[0] === n0 && held.living[0] === 0, `${held.waiting[0]} waiting, ${held.living[0]} living of ${n0}`);
+  await read((e) => window.bench.liquid.source(0, e), { ...inlet(TANK_A), vy: -150 });
+  await read(() => window.bench.run(1));
+  const first = (await read(() => window.bench.census())).filter((p) => p.tag > 0.5 && p.tag < 1.5);
+  const vy = first.reduce((s, p) => s + p.vy, 0) / Math.max(1, first.length);
+  await read((n) => window.bench.run(n), steps(4));
+  const all = tally(await read(() => window.bench.census()));
+  check(
+    'let go, it comes back over a few seconds, laid in its inlet at its velocity',
+    first.length > 0 && first.length < n0 / 4 && first.every((p) => inside(p, TANK_A)) && vy < -100 && all.living[0] === n0,
+    `${first.length} back after a step, mean vy ${vy.toFixed(0)}; ${all.living[0]} of ${n0} after four seconds`,
+  );
+}
+
+{
+  // An entry taken away while its water waits: what is waiting goes, and so does what is lost after.
+  await returnScene(SOURCES);
+  await read((n) => window.bench.run(n), steps(1));
+  const mid = tally(await read(() => window.bench.census()));
+  await read(() => window.bench.liquid.source(0, null));
+  await read((n) => window.bench.run(n), steps(8));
+  const t = tally(await read(() => window.bench.census()));
+  check(
+    'a source whose entry is taken away takes no more back',
+    mid.waiting[0] > 0 && t.living[0] + t.waiting[0] === 0,
+    `${mid.waiting[0]} waiting when it was taken away; ${t.living[0]} living, ${t.waiting[0]} waiting after`,
+  );
+}
+
+// ---- Ice ----------------------------------------------------------------------------------
+//
+// A basin of still water over a tray. The water is stamped as ice and the basin's floor taken
+// away under it: held, it must not fall. Then the ice is lifted and it must.
+const BASIN = { x0: 302, y0: 150, x1: 340, y1: 180 };
+const basinScene = () =>
+  read((B) => {
+    const b = window.bench;
+    const parts = [];
+    b.lay(parts, B.x0, B.y0, B.x1, B.y1, 0);
+    b.start(parts);
+    b.fill(B.x0 - 2, 100, B.x0, B.y1 + 2, 3);
+    b.fill(B.x1, 100, B.x1 + 2, B.y1 + 2, 3);
+    b.fill(B.x0, B.y1, B.x1, B.y1 + 2, 3);
+    b.fill(250, 240, 400, 244, 3);
+    b.fill(250, 200, 252, 244, 3);
+    b.fill(398, 200, 400, 244, 3);
+    return parts.length / 6;
+  }, BASIN);
+const ICE = { x0: BASIN.x0, y0: 130, x1: BASIN.x1, y1: BASIN.y1 };
+
+{
+  const n = await basinScene();
+  await read((n) => window.bench.run(n), steps(2));
+  await read((I) => {
+    const b = window.bench;
+    b.fill(I.x0, I.y0, I.x1, I.y1, 1 | 2 | 8);
+    b.fill(I.x0, I.y1, I.x1, I.y1 + 2, 0);
+    b.rects.set([I.x0, I.y0, I.x1, I.y1], 0);
+  }, ICE);
+  await read(() => window.bench.run(1));
+  const before = await read(() => window.bench.census());
+  const frozen = before.map((p, i) => [p, i]).filter(([p]) => p.tag > 0.5 && inside(p, ICE));
+  await read((n) => window.bench.run(n), 100);
+  const sum = await read(() => window.bench.reading());
+  const after = await read(() => window.bench.census());
+  const still = frozen.filter(([p, i]) => after[i].x === p.x && after[i].y === p.y && after[i].vx === 0 && after[i].vy === 0).length;
+  check('particles in cells of ice do not move for a hundred steps, and are at rest', frozen.length > 0.95 * n && still === frozen.length, `${still} of ${frozen.length} held, ${n} laid`);
+  check('a sensor over the ice counts none of them', sum[0] < 0.5, `sensor ${sum[0].toFixed(1)}`);
+  await read((I) => window.bench.fill(I.x0, I.y0, I.x1, I.y1, 0), ICE);
+  await read((n) => window.bench.run(n), steps(2));
+  const thawed = await read(() => window.bench.census());
+  const fell = frozen.filter(([p, i]) => Math.hypot(thawed[i].x - p.x, thawed[i].y - p.y) > 20).length;
+  const alive = thawed.filter((p) => p.tag > 0.5).length;
+  check('once the ice is lifted the water runs again, none lost', fell > 0.95 * frozen.length && alive === n, `${fell} of ${frozen.length} fell, ${alive} of ${n} alive`);
+}
+
+// ---- The window ---------------------------------------------------------------------------
+{
+  await basinScene();
+  await read((n) => window.bench.run(n), steps(2));
+  const cx = ((BASIN.x0 + BASIN.x1) / 2) * 2;
+  const cy = ((BASIN.y0 + BASIN.y1) / 2) * 2;
+  const first = await read(
+    async ([cx, cy]) => {
+      const b = window.bench;
+      b.liquid.look(cx, cy);
+      const w = await b.windowAfter(b.liquid.window?.stamp ?? 0);
+      b.rects.set([w.x0, w.y0, w.x0 + w.w, w.y0 + w.h], 0);
+      const s = await b.reading();
+      let sum = 0;
+      for (const v of w.cells) sum += v;
+      return { x0: w.x0, y0: w.y0, w: w.w, h: w.h, n: w.cells.length, stamp: w.stamp, sum, sensor: s[0] };
+    },
+    [cx, cy],
+  );
+  const off = Math.abs(first.sum - first.sensor) / first.sensor;
+  check(
+    'the window is 64 by 64 cells about the point and agrees with a sensor over the same box',
+    first.w === 64 && first.h === 64 && first.n === 4096 && first.x0 === cx / 2 - 32 && first.y0 === cy / 2 - 32 && off < 0.03,
+    `at ${first.x0},${first.y0}, ${first.sum.toFixed(0)} against ${first.sensor.toFixed(0)}, ${(off * 100).toFixed(1)}% off`,
+  );
+  const second = await read(async (cx) => {
+    const b = window.bench;
+    const was = b.liquid.window.stamp;
+    b.liquid.look(cx, 330);
+    const w = await b.windowAfter(was);
+    return { was, stamp: w.stamp, x0: w.x0 };
+  }, cx + 40);
+  check('a second look lands a second window', second.stamp === second.was + 1 && second.x0 === first.x0 + 20, `stamp ${second.was} then ${second.stamp}, at ${second.x0}`);
+  const replaced = await read(async () => {
+    const b = window.bench;
+    const was = b.liquid.window.stamp;
+    b.liquid.look(400, 300);
+    b.once();
+    b.liquid.look(500, 300);
+    b.liquid.look(600, 300);
+    const one = await b.windowAfter(was);
+    const a = { stamp: one.stamp, x0: one.x0 };
+    const two = await b.windowAfter(one.stamp);
+    return { was, a, b: { stamp: two.stamp, x0: two.x0 } };
+  });
+  check('a look made while one is in flight replaces what is asked next', replaced.a.x0 === 168 && replaced.b.x0 === 268 && replaced.b.stamp === replaced.was + 2, JSON.stringify(replaced));
+  const stale = await read(async () => {
+    const b = window.bench;
+    const was = b.liquid.window.stamp;
+    b.liquid.look(400, 300);
+    b.once();
+    b.start([]);
+    await b.run(30);
+    return { was, now: b.liquid.window?.stamp ?? null };
+  });
+  check('a window asked for before a reset never lands', stale.now === null, JSON.stringify(stale));
+}
+
+check('no errors on the console', game.errors.length === 0, [...new Set(game.errors)].slice(0, 5).join(' | '));
+await game.close();
+process.exit(failed ? 1 : 0);
