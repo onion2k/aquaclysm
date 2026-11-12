@@ -1,9 +1,62 @@
-// Where the screen looks. It follows the player, and is the one place a shake or a lurch is
-// added, so the picture and anything fixed to it never disagree about where the level is.
+// Where the screen looks. It follows the player, a little ahead of where they are going, and
+// is the one place a shake or a lurch is added, so the picture and anything fixed to it never
+// disagree about where the level is. It only reads the game: nothing the game does depends on it.
 import { PX_W, PX_H } from './level.js';
 import { T } from './tuning.js';
 
+// Every number of the camera's feel. Rates are per second, lengths are level pixels.
+export const CAM = {
+  // How fast the view closes on where it wants to be, and how far down the screen the player sits.
+  ease: 7,
+  anchorY: 0.55,
+  // Looking ahead: this far the way the player faces, plus this much of their speed, and
+  // it swings round slowly so that turning on the spot does not throw the level about.
+  leadFacing: 22,
+  leadSpeed: 0.3,
+  leadEase: 2.4,
+  // Falling shows more of what is below, rising a little of what is above.
+  leadVertical: 0.12,
+  leadUp: 12,
+  leadDown: 34,
+  // The shake loses this much a second, and this share of itself as well, so a hard knock
+  // is mostly gone at once and all of it is gone soon.
+  shakeFade: 0.5,
+  shakeFadeShare: 2.5,
+  // The furthest a full shake moves the view. The reach goes with the shake raised to
+  // `shakeCurve`, so a small one is smaller than its share and a tremble is barely a pixel.
+  shakePixels: 6,
+  shakeCurve: 1.5,
+  // What each event is worth, from 0 to 1. The largest wins: they do not add up.
+  shakes: { valve: 0.45, bucketFull: 0.35, gateOpen: 0.7, doorOpen: 0.7, liftTop: 0.4, fuelOut: 0.12, bloom: 0.1, win: 0.55 },
+  // A landing shakes from this speed up, fully at the fastest fall, and lurches the view down.
+  landFrom: 150,
+  landShake: 0.4,
+  landLurch: 4,
+  // Going under shakes by speed too, less, and the lurch springs back at this rate.
+  splashShake: 0.3,
+  lurchEase: 9,
+  // While the gate grinds open the screen trembles this much.
+  rumble: 0.3,
+};
+
+const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v);
+
 export function createCamera(viewW, viewH) {
+  const maxX = Math.max(0, PX_W - viewW);
+  const maxY = Math.max(0, PX_H - viewH);
+  let leadX = 0;
+  let leadY = 0;
+  let lurch = 0;
+  let offX = 0;
+  let offY = 0;
+  // The camera's own clock, counted in steps, which the shake's wobble is read from.
+  let clock = 0;
+  let gateWas = 0;
+
+  const knock = (amount) => {
+    if (amount > c.shake) c.shake = Math.min(1, amount);
+  };
+
   const c = {
     x: 0,
     y: 0,
@@ -13,21 +66,58 @@ export function createCamera(viewW, viewH) {
     reset() {
       c.placed = false;
       c.shake = 0;
+      leadX = leadY = lurch = offX = offY = 0;
+      clock = 0;
     },
     // Told of everything that happens in the game, to shake or lurch at what deserves it.
-    event(e, game) {},
+    event(e, game) {
+      if (!e) return;
+      if (e.type === 'land' && e.speed > CAM.landFrom) {
+        const hard = clamp((e.speed - CAM.landFrom) / (T.maxFall - CAM.landFrom), 0, 1);
+        knock(CAM.landShake * hard);
+        lurch = Math.max(lurch, CAM.landLurch * hard);
+      } else if (e.type === 'splash') {
+        knock(CAM.splashShake * clamp((e.speed || 0) / T.maxFall, 0, 1));
+      } else if (Object.hasOwn(CAM.shakes, e.type)) {
+        knock(CAM.shakes[e.type]);
+      }
+    },
     follow(game, dt) {
       const p = game.player;
-      const tx = Math.max(0, Math.min(PX_W - viewW, p.x + T.playerW / 2 - viewW / 2));
-      const ty = Math.max(0, Math.min(PX_H - viewH, p.y + T.playerH / 2 - viewH * 0.55));
-      const k = c.placed ? Math.min(1, 7 * dt) : 1;
-      c.x += (tx - c.x) * k;
-      c.y += (ty - c.y) * k;
+      clock += dt;
+
+      // The lead is eased by itself, apart from the view, so a turn swings the view round
+      // rather than snapping it, and the view can still keep up with a fast fall.
+      const k = Math.min(1, CAM.leadEase * dt);
+      const wantX = p.facing * CAM.leadFacing + p.vx * CAM.leadSpeed;
+      const wantY = clamp(p.vy * CAM.leadVertical, -CAM.leadUp, CAM.leadDown);
+      leadX = c.placed ? leadX + (wantX - leadX) * k : 0;
+      leadY = c.placed ? leadY + (wantY - leadY) * k : 0;
+
+      const tx = clamp(p.x + T.playerW / 2 - viewW / 2 + leadX, 0, maxX);
+      const ty = clamp(p.y + T.playerH / 2 - viewH * CAM.anchorY + leadY, 0, maxY);
+      const follow = c.placed ? Math.min(1, CAM.ease * dt) : 1;
+      c.x += (tx - c.x) * follow;
+      c.y += (ty - c.y) * follow;
       c.placed = true;
+
+      // The gate is hauled open by the bucket over a second or two, and is felt for as long.
+      const gate = game.gate ? game.gate.open : 0;
+      if (gate > gateWas && gate < 1) knock(CAM.rumble);
+      gateWas = gate;
+
+      // The wobble is a few sines that never line up, read from the camera's own clock, so
+      // the same steps shake the same way and no chance is drawn for it.
+      const reach = Math.pow(c.shake, CAM.shakeCurve) * CAM.shakePixels;
+      offX = reach * (Math.sin(clock * 83) * 0.6 + Math.sin(clock * 47 + 1.3) * 0.4);
+      offY = reach * (Math.sin(clock * 71 + 0.7) * 0.6 + Math.sin(clock * 113 + 2.1) * 0.4) + lurch;
+      lurch = lurch < 0.05 ? 0 : lurch * (1 - Math.min(1, CAM.lurchEase * dt));
+      c.shake = Math.max(0, c.shake - (CAM.shakeFade + c.shake * CAM.shakeFadeShare) * dt);
     },
-    // The top-left corner of what is on screen, in whole level pixels.
+    // The top-left corner of what is on screen, in whole level pixels, never outside the
+    // level: a shake at the edge of the level is cut short rather than showing what is not there.
     view() {
-      return { x: Math.round(c.x), y: Math.round(c.y) };
+      return { x: clamp(Math.round(c.x + offX), 0, maxX), y: clamp(Math.round(c.y + offY), 0, maxY) };
     },
   };
   return c;
