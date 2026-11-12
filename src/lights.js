@@ -4,7 +4,7 @@
 // There is room for MAX_LIGHTS and the level holds more than that, so every light that could
 // reach the screen is gathered first and the ones that matter most are the ones written.
 // It only reads the game and the effects: without it the cave is lit by nothing, and still plays.
-import { TILE } from './level.js';
+import { TILE, W, H, EMPTY, ROCK } from './level.js';
 import { T } from './tuning.js';
 
 export const MAX_LIGHTS = 24;
@@ -28,7 +28,13 @@ export const LIGHTS = {
   // The exit breathes, and blazes once it is reached.
   exit: { radius: 70, strength: 1, breath: 0.15, won: 1.5, rgb: [0.5, 1, 0.5] },
   // The lamp on the lift, in the colour the drawing gives it: red, then yellow, then green.
-  lift: { radius: 20, strength: 0.6, empty: [1, 0.3, 0.3], some: [1, 0.8, 0.45], full: [0.6, 1, 0.4] },
+  lift: { radius: 30, strength: 0.75, empty: [1, 0.3, 0.3], some: [1, 0.8, 0.45], full: [0.6, 1, 0.4] },
+  // The work lamps on the machines, so each reads in the dark: one hung over the bucket from
+  // its beam, one on the waterwheel's housing that brightens as the wheel gets going.
+  bucket: { radius: 56, strength: 1, waver: 0.06, shadow: 0.6, rgb: [1, 0.75, 0.45] },
+  wheel: { radius: 56, strength: 0.85, turning: 0.35, shadow: 0.6, rgb: [1, 0.8, 0.5] },
+  // Glowing mushrooms on the cave floor, each breathing slowly to its own time.
+  mushroom: { radius: 20, strength: 0.8, pulse: 0.3, rgb: [0.35, 1, 0.9] },
   // The wall lamps, which waver a little, each to its own time.
   // The lamps cast shadows: they are what gives the cave its shape.
   lamp: { radius: 70, strength: 0.9, waver: 0.08, shadow: 1, rgb: [1, 0.78, 0.45] },
@@ -52,6 +58,77 @@ export const LAMPS = [
   [124, 29],
   [156, 21],
 ].map(([tx, ty]) => ({ x: tx * TILE + TILE / 2, y: ty * TILE + TILE / 2 }));
+
+// Where the fixtures of the level are, worked out from its tiles and things once and kept, so
+// the drawing and the lights agree and both follow the level wherever it puts them.
+//   beam       the row of pixels the bucket's beam hangs at, under whatever is above the bucket
+//   bucketLamp where the bucket's work lamp hangs from the beam, clear of any stream into it
+//   wheelLamp  where the lamp on the waterwheel's housing is, on the side the water is not
+//   mushrooms  { x, y, seed }: the middle of a clump and the top of the floor it grows on
+const fixed = new WeakMap();
+const MUSHROOM_BAND = 12;
+export function fixtures(level) {
+  if (fixed.has(level)) return fixed.get(level);
+  const tile = (tx, ty) => (tx < 0 || ty < 0 || tx >= W || ty >= H ? ROCK : level.tiles[ty * W + tx]);
+  const open = (tx, ty) => tile(tx, ty) === EMPTY;
+  const hash = (x, y) => ((Math.imul(x, 73856093) ^ Math.imul(y, 19349663)) >>> 0) % 97;
+  const f = { beam: null, bucketLamp: null, wheelLamp: null, mushrooms: [] };
+  // Water falls from the middle of each plug, so a lamp beside a stream is put on the other side.
+  const streams = level.plugs.map((pl) => ({ x: (pl.x + pl.w / 2) * TILE, y: pl.y * TILE }));
+
+  const b = level.bucket;
+  if (b) {
+    let row = b.y - 1;
+    while (row > 0 && open(b.x + 1, row)) row--;
+    f.beam = (row + 1) * TILE;
+    const mid = (b.x + b.w / 2) * TILE;
+    const into = streams.find((s) => s.x > b.x * TILE && s.x < (b.x + b.w) * TILE && s.y < b.y * TILE);
+    const left = into ? into.x > mid : false;
+    f.bucketLamp = { x: left ? (b.x + 2) * TILE : (b.x + b.w - 2) * TILE, y: f.beam + 9 };
+  }
+
+  const wl = level.wheel;
+  if (wl) {
+    const into = streams.find((s) => Math.abs(s.x - wl.cx) < wl.r * 2 && s.y < wl.cy);
+    const side = into && into.x > wl.cx ? -1 : 1;
+    const x = wl.cx + side * (wl.r + 7);
+    const y = wl.cy - wl.r + 2;
+    f.wheelLamp = open(Math.floor(x / TILE), Math.floor(y / TILE)) ? { x, y } : { x: wl.cx, y: wl.cy - wl.r - 6 };
+  }
+
+  // A clump on a flat floor with room above it, kept clear of the things the player is there
+  // for, and at most one in each band of the level, the likeliest in it, so they are spread out.
+  const clear = [];
+  const near = (x, y, r) => clear.push({ x: x - r, y: y - r, w: r * 2, h: r * 2 });
+  for (const v of level.valves) near(v.x + v.w / 2, v.y + v.h / 2, 24);
+  for (const s of level.sprouts) near(s.x, s.y, 28);
+  for (const gm of level.gems) near(gm.x, gm.y, 12);
+  near(level.start.x, level.start.y, 24);
+  const e = level.exit;
+  clear.push({ x: e.x - 16, y: e.y - 16, w: e.w + 32, h: e.h + 32 });
+  if (level.bucket) clear.push({ x: (level.bucket.x - 2) * TILE, y: (level.bucket.y - 1) * TILE, w: (level.bucket.w + 4) * TILE, h: (level.bucket.h + 4) * TILE + level.bucket.drop });
+  for (const m of [level.well, level.pit, level.gate, level.door]) if (m) clear.push({ x: (m.x - 1) * TILE, y: (m.y - 1) * TILE, w: (m.w + 2) * TILE, h: ((m.h ?? 1) + 2) * TILE });
+  if (level.lift) clear.push({ x: (level.lift.x - 1) * TILE, y: 0, w: (level.lift.w + 2) * TILE, h: level.lift.y * TILE + TILE });
+  for (const s of streams) clear.push({ x: s.x - 12, y: s.y, w: 24, h: H * TILE });
+  const free = (x, y) => !clear.some((r) => x > r.x && x < r.x + r.w && y > r.y && y < r.y + r.h);
+  for (let band = 0; band * MUSHROOM_BAND < W; band++) {
+    let best = null;
+    for (let tx = band * MUSHROOM_BAND; tx < Math.min(W, (band + 1) * MUSHROOM_BAND); tx++) {
+      for (let ty = 2; ty < H; ty++) {
+        if (tile(tx, ty) !== ROCK || tile(tx - 1, ty) !== ROCK || tile(tx + 1, ty) !== ROCK) continue;
+        if (!open(tx, ty - 1) || !open(tx, ty - 2) || !open(tx - 1, ty - 1) || !open(tx + 1, ty - 1)) continue;
+        const x = tx * TILE + TILE / 2;
+        const y = ty * TILE;
+        if (!free(x, y - 4)) continue;
+        const h = hash(tx, ty);
+        if (h < 48 && (!best || h < best.seed)) best = { x, y, seed: h };
+      }
+    }
+    if (best) f.mushrooms.push(best);
+  }
+  fixed.set(level, f);
+  return f;
+}
 
 // The screen the game is drawn at, used to guess the view where the effects cannot say what it is.
 const VIEW_W = 480;
@@ -141,6 +218,17 @@ export function collectLights(game, fx, out) {
   const charge = game.lift.charge;
   const lamp = charge >= 1 ? LIGHTS.lift.full : charge > 0 ? LIGHTS.lift.some : LIGHTS.lift.empty;
   gather(lf.x * TILE + lf.w * 4, lf.y * TILE - game.lift.rise + 4, LIGHTS.lift.radius, LIGHTS.lift.strength, lamp[0], lamp[1], lamp[2]);
+
+  const fix = fixtures(game.level);
+  if (fix.bucketLamp) steady(fix.bucketLamp.x, fix.bucketLamp.y, LIGHTS.bucket, 1 + LIGHTS.bucket.waver * Math.sin(t * 5.3 + 0.7));
+  if (fix.wheelLamp) {
+    const turning = Math.min(1, Math.abs(game.wheel ? game.wheel.omega : 0) / 4);
+    steady(fix.wheelLamp.x, fix.wheelLamp.y, LIGHTS.wheel, 1 + LIGHTS.wheel.turning * turning);
+  }
+  for (let i = 0; i < fix.mushrooms.length; i++) {
+    const m = fix.mushrooms[i];
+    steady(m.x, m.y - 4, LIGHTS.mushroom, 1 - LIGHTS.mushroom.pulse * (0.5 + 0.5 * Math.sin(t * 1.3 + m.seed)));
+  }
 
   for (let i = 0; i < LAMPS.length; i++) {
     const waver = 1 + LIGHTS.lamp.waver * (Math.sin(t * 7.3 + i * 1.9) + Math.sin(t * 17.1 + i * 4.3)) * 0.5;
