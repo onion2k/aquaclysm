@@ -77,11 +77,12 @@ rule lives in one file. This pass makes room.
 
 - [ ] Comfort and access: reduced motion, states told by shape as well as colour, a
   gamepad, keys that can be changed. (14)
-- [ ] Sound: the water's loudness from the real flow, and a sheet for the user to tune by ear. (11)
-- [ ] A phone pass: buttons, buzz, performance, and how to get it onto a real phone. (15)
+- [x] Sound (11): the user heard it on 2026-11-12 and said it is good as it is. Nothing is to be done to it but give new things their sounds.
+- [ ] A phone pass: buttons, buzz, performance, and how to get it onto a real phone. (15) The user will test on a phone later and is not available for it during this phase: build what can be built without one, and leave what needs one written down for them.
 
 ## What only the user can do
 
-Play it and say whether it is fun. Hear it. Run it on a real GPU and a real phone: every
-check so far has been on Chromium's CPU adapter. Pass 2's panel and readout are built so
-that those three take minutes.
+Play it and say whether it is fun, and try it on a real phone, which comes later. They
+have heard it (good as it is), and the GPU is free for the tools since 2026-11-12: the
+play-through passes there in real time. Pass 2's panel and readout are for finding the
+feel and the room left in a frame.

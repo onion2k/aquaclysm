@@ -144,9 +144,11 @@ in its corner: the time a frame takes, the time the steps take, steps a frame, t
 quality tier, as figures and a short graph, against a budget line. Where the browser
 offers `timestamp-query`, the GPU's own time for the liquid and for the post pass.
 
-`tools/perf.mjs` is the one tool that is run on the real GPU, and only when asked:
-`node tools/perf.mjs --gpu` plays a fixed minute and prints the same figures for each
-scene, against a budget kept in the tool. It writes nothing unless told `--update`.
+`tools/perf.mjs` plays a fixed minute on the real GPU and prints the same figures for each
+scene, against a budget kept in the tool. Headless Chromium is held to the screen's pace,
+so the gap between frames says only whether a frame fits: the figure that matters is the
+GPU's own time, from `timestamp-query`, and the tool says so when it cannot have it. It
+writes nothing unless told `--update`.
 
 Proved by: a check in mode `dry` that a slider changes the game and survives a reload,
 that rubbish in storage is ignored, and that reset restores the files' values. The

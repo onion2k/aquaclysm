@@ -32,11 +32,11 @@ a fixed frame on a desk and landscape on a phone; particle liquid on the GPU.
   against. Add to them only where this plan says to. No new game events this pass: the
   sound is frozen and `tools/hear.mjs` fails on an event with no sound.
 - **No dependencies and no assets.** Everything is drawn or synthesised in code.
-- **The GPU is busy.** Never run the game on the real GPU: use the tools as they are
-  (Chromium's CPU adapter), never `--gpu` or mode `gpu`. The game runs there at about a
-  fifth of real speed and `node tools/play.mjs` takes seven minutes or more, longer with
-  three other agents on the machine: run it in the background, wait on the game's clock,
-  give commands generous timeouts. Use mode `dry` wherever the liquid is not the point.
+- **The GPU is free** (since 2026-11-12, after this plan was first written): `--gpu` and
+  mode `gpu` play in real time, and `node tools/play.mjs --gpu` takes about 45 seconds.
+  The CPU adapter (the tools' default) runs at a fifth of that and delivers the liquid's
+  readings 12 steps late: play the finished part on both. The builders share one GPU, so
+  a timing taken on it while others run says little.
 - **Knobs are named,** in the one object at the top of the file they belong to
   (`src/tuning.js` for game and liquid numbers).
 - **It still plays.** `npm run full` green before the report (`npm run check`, then

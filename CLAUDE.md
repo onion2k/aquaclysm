@@ -16,6 +16,7 @@ is being grown; _What is not held_ is long.
     node serve.mjs            the game at http://localhost:5190 (or $PORT)
     npm run check             the quick check: every module parses, then rules, sparks and reach (~45 s)
     npm run full              the full check: the quick check, then hear and play (~9 min on the CPU adapter)
+    node tools/play.mjs --gpu the same play on the machine's GPU, in real time (~45 s)
     node tools/rules.mjs      gems and sprouts, in Node, with made-up sensor readings
     node tools/sparks.mjs     effects, camera and lights, in Node: bounded, repeatable, never writing the game
     node tools/reach.mjs      the level against the jetpack, in Node: finishable, not skippable, every gem at its stage
@@ -29,7 +30,10 @@ headless Chromium through Playwright borrowed from `~/projects/artshape-game-tem
 
 The address takes `?dry` (no liquid, no GPU), `?soft` (liquid on the browser's CPU
 adapter, about a fifth of real speed) and `?flat` (liquid, no post pass). The tools use
-`soft` unless told `--gpu`, so a check never lands on the GPU by accident.
+`soft` unless told `--gpu`, so a check never lands on the GPU by accident. Since 2026-11-12
+the GPU is free to use: `--gpu` is the quick way to play and to look, and the CPU adapter
+is the slow machine that shows up what a quick one hides (its readings come 12 steps late).
+A change is played on both before it lands.
 
 ## Layout
 
@@ -112,24 +116,27 @@ baseline or a tolerance. Each was seen to fail with a bug put back.
 4. `tools/play.mjs` exercises the change through `window.sluice`, holding the real
    controls where it can.
 5. No fuzzer. Nothing stands in.
-6. Performance is not measured. Say what a change costs on the CPU adapter, and that it
-   is unmeasured on a GPU.
+6. Performance has no gate. Say what a change costs on the CPU adapter, and whether it
+   still holds 60 frames a second headless on the GPU, which says only that a frame fits.
 7. Looked at with `tools/look.mjs`, at 960x540 and with `--phone --size 844x390`.
 8. A new check is seen to fail with its bug put back.
 9. What was not verified is said.
 
 ## What is not held
 
-- **No frame, load or size budget,** and nothing measured. Unknown on any real GPU or phone
-  until someone runs it there: every check so far was on Chromium's CPU adapter.
+- **No frame, load or size budget.** On 2026-11-12, at `368a023`, the play-through passed
+  on this machine's GPU (an M4 Pro) and every frame in five scenes came 16.7 ms after the
+  last, with the post pass and without. That says a frame fits, not how much room is left:
+  headless Chromium is held to the screen's pace. Nothing is known of any phone.
 - **The same seed does not give the same run.** The game reads the liquid back when the
   GPU delivers it. Nothing is hashed, nothing can be replayed.
 - **No fuzzer, no invariants, no mutation check, no picture tests, no leak check.**
 - **No formatter, linter, type check or pre-commit hook.** The code is formatted by hand
   to Prettier's look at 160 columns.
-- **Sound is unheard** by anything but a person. `tools/hear.mjs` holds that every event
-  makes a sound and nothing clips, not that any of it sounds good. `node tools/hear.mjs
-  --wav tmp/hear.wav` writes a scripted minute to listen to.
+- **Sound is held only by ear.** The user heard it on 2026-11-12 and said it is good as it
+  is, so a change to how it sounds is a change they have not heard. `tools/hear.mjs` holds
+  that every event makes a sound and nothing clips; `--wav tmp/hear.wav` writes a scripted
+  minute to listen to.
 - **Motion is unseen.** Every picture looked at was a still.
 - **Only a person can say** whether it is fun, whether it feels right in the hand, and
   whether it holds its frame rate.
