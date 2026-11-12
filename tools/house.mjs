@@ -142,6 +142,20 @@ console.log('-- the saved record, read as if anyone had written it');
   check('a negative clock, a clock of a billion seconds and a string are each no clock', results[6].time === null && results[7].time === null && results[8].time === null && results[7].gems === 0);
   check('a record too long to be ours is not even parsed', results[12].time === null);
 
+  // The golden gem, found or not: a field added to v2 with a default, so every record written
+  // before it still loads whole, and once found it stays found, as the most gems are kept.
+  check('an empty store, an old v1 record and a v2 record from before the field have no golden gem', fresh.best.gold === false && v1.best.gold === false && back.best.gold === false);
+  const before = loadSave(L, fakeStore({ [SAVE.key]: JSON.stringify({ v: 2, levels: { one: { time: 50, gems: 4, blooms: 1, splits: [1, 2, 3, 4, 50], ghost: null } } }) }));
+  check('a record written before the field loads whole', before.best.time === 50 && before.best.gems === 4 && before.best.splits.join() === '1,2,3,4,50' && before.best.gold === false);
+  const goldStore = fakeStore();
+  const found = saveRun(L, fresh, { ...run, gold: true }, goldStore);
+  const later = saveRun(L, found, { ...run, time: 9, gold: false }, goldStore);
+  check('a run that found the golden gem is saved as found, and a later run without it keeps it found', found.best.gold === true && loadSave(L, goldStore).best.gold === true && later.best.gold === true && later.best.time === 9);
+  check('a run without it saves it as not found', saveRun(L, fresh, run, fakeStore()).best.gold === false);
+  const goldJunk = ['"yes"', '1', '{}', '[true]', 'null'].map((v) => loadSave(L, fakeStore({ [SAVE.key]: `{"v":2,"levels":{"one":{"time":50,"gold":${v}}}}` })).best);
+  check('anything but true is not found, and the clock beside it is kept', goldJunk.every((b) => b.gold === false && b.time === 50));
+  check('a golden gem with no clock is not found', loadSave(L, fakeStore({ [SAVE.key]: '{"v":2,"levels":{"one":{"gold":true}}}' })).best.gold === false);
+
   const full = fakeStore();
   full.full = true;
   const kept = saveRun(L, fresh, run, full);
@@ -353,6 +367,9 @@ const desk = await open({ mode: 'dry', title: true, governor: true });
   const errorsBefore = desk.errors.length;
   const junk = await loadWith({ 'sluice.save.v2': '{"v":2,"levels":{"one":{"time":-1,"gems":"lots","ghost":{"every":6,"data":"!!!!"}}}}', 'sluice.best.v1': '[1,2,3' });
   check('rubbish in storage is ignored and the page still opens', junk.best.time === null && junk.best.gems === 0 && !junk.ghost && junk.state === 'title' && desk.errors.length === errorsBefore, desk.errors.slice(errorsBefore).join(' | '));
+
+  const golden = await loadWith({ 'sluice.save.v2': '{"v":2,"levels":{"one":{"time":99,"gems":16,"blooms":4,"gold":true}}}' });
+  check('a record with the golden gem found loads into the page', golden.best.gold === true && golden.best.time === 99);
 
   const live = await read(async () => {
     const was = sluice.quality;

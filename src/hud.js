@@ -6,7 +6,7 @@
 import { T } from './tuning.js';
 import { C } from './palette.js';
 import { drawText, textWidth, centred, eachCell } from './font.js';
-import { sprite, GEM, GEM_KEY, FLOWER, PLANT_KEY } from './draw.js';
+import { sprite, GEM, GEM_KEY, GOLD, GOLD_SMALL, GOLD_KEY, FLOWER, PLANT_KEY } from './draw.js';
 import { SHELL, SPLIT_NAMES } from './shell.js';
 
 // Every number of the screens' look, in canvas pixels and seconds of the shell's clock.
@@ -93,14 +93,16 @@ export function drawMedal(ctx, name, x, y, s = 1) {
   r(4, 7, 1, 1, m.rim);
 }
 
-// One readout: a dark plate, a small picture and a count. The count is lit for a moment after it changes.
-function readout(ctx, x, rows, key, text, lit) {
+// One readout: a dark plate, a small picture and a count. The count is lit for a moment after it
+// changes. A badge, if there is one, is a smaller picture after the count, on the same plate.
+function readout(ctx, x, rows, key, text, lit, badge = null) {
   const icon = rows[0].length;
-  const w = icon + 6 + textWidth(text);
+  const w = icon + 6 + textWidth(text) + (badge ? badge[0].length + 3 : 0);
   ctx.fillStyle = C.night;
   ctx.fillRect(x, 5, w, 9);
   sprite(ctx, rows, x + 2, 6, false, key);
   drawText(ctx, text, x + icon + 4, 7, lit ? C.yellow : C.silver);
+  if (badge) sprite(ctx, badge, x + icon + 6 + textWidth(text), 7, false, GOLD_KEY);
   return x + w + 4;
 }
 
@@ -116,7 +118,9 @@ function readouts(ctx, g, ui) {
 
   // Gems, blooms and the clock sit beside the fuel, clear of the corner a phone's buttons take.
   const lit = (at) => at !== null && g.time - at < 0.7;
-  let x = readout(ctx, 73, GEM, GEM_KEY, `${g.gems.got}/${g.gems.total}`, lit(g.gems.at));
+  // The golden gem, once held, rides on the gems' plate for the rest of the run.
+  const gold = g.gems.list.some((m) => m.gold && m.taken);
+  let x = readout(ctx, 73, GEM, GEM_KEY, `${g.gems.got}/${g.gems.total}`, lit(g.gems.at), gold ? GOLD_SMALL : null);
   x = readout(ctx, x, FLOWER, PLANT_KEY, `${g.blooms.got}/${g.blooms.total}`, lit(g.blooms.at));
   const time = clock(g.won ? g.wonAt : g.time, false);
   ctx.fillStyle = C.night;
@@ -279,11 +283,14 @@ function drawTitle(ctx, ui) {
   if (best.time !== null) {
     const line = `BEST ${clock(best.time, true)}`;
     const extra = `GEMS ${best.gems}/${ui.totals.gems}  BLOOMS ${best.blooms}/${ui.totals.blooms}`;
-    const w = 20 + textWidth(line, 2);
+    // A golden gem found in any run stands beside the best clock, for good.
+    const gold = best.gold === true;
+    const w = 20 + textWidth(line, 2) + (gold ? GOLD[0].length + 6 : 0);
     const x = Math.round((W - w) / 2);
     if (ui.medal) drawMedal(ctx, ui.medal, x, y - 5, 2);
     else drawMedal(ctx, null, x, y - 5, 2);
     say(ctx, line, x + 20, y, C.white, 2);
+    if (gold) sprite(ctx, GOLD, x + w - GOLD[0].length, y, false, GOLD_KEY);
     centred(ctx, extra, y + 16, C.silver);
   } else {
     centred(ctx, 'NO BEST RUN YET - SET ONE', y + 4, C.silver);
@@ -387,7 +394,13 @@ function drawCleared(ctx, g, ui) {
   const fx = px + 196;
   drawText(ctx, 'FOUND', fx, ty, C.silver);
   sprite(ctx, GEM, fx, ty + 12, false, GEM_KEY);
-  drawText(ctx, `${run.gems}/${run.totals.gems}`, fx + 14, ty + 13, run.gems >= run.totals.gems ? C.yellow : C.white, 2);
+  const count = `${run.gems}/${run.totals.gems}`;
+  drawText(ctx, count, fx + 14, ty + 13, run.gems >= run.totals.gems ? C.yellow : C.white, 2);
+  if (run.gold) {
+    const gx = fx + 20 + textWidth(count, 2);
+    sprite(ctx, GOLD, gx, ty + 12, false, GOLD_KEY);
+    drawText(ctx, 'GOLD', gx + 12, ty + 15, C.yellow);
+  }
   sprite(ctx, FLOWER, fx, ty + 30, false, PLANT_KEY);
   drawText(ctx, `${run.blooms}/${run.totals.blooms}`, fx + 14, ty + 31, run.blooms >= run.totals.blooms ? C.yellow : C.white, 2);
   const all = run.gems >= run.totals.gems && run.blooms >= run.totals.blooms;
@@ -399,7 +412,8 @@ function drawCleared(ctx, g, ui) {
 }
 
 // Everything on the readouts' layer for one frame. `ui` is what the shell knows: { state,
-// clock, since, ready, touch, muted, full, best, medal, totals, reach, split, splits, against, run }.
+// clock, since, ready, touch, muted, full, best, medal, totals, reach, split, splits, against, run },
+// where `best.gold` and `run.gold` say whether the golden gem was ever found and found in this run.
 export function drawHud(ctx, g, ui) {
   ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height);
   const state = ui.state ?? 'playing';

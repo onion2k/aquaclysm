@@ -1,12 +1,14 @@
 // What is kept in the browser between visits: for each level, the best there has been and the
 // ghost of its quickest run. One record in `localStorage` under `sluice.save.v2`:
 //
-//   { v: 2, levels: { [level]: { time, gems, blooms, splits: [valve, gateOpen, liftTop, doorOpen, win], ghost: { every, data } } } }
+//   { v: 2, levels: { [level]: { time, gems, blooms, gold, splits: [valve, gateOpen, liftTop, doorOpen, win], ghost: { every, data } } } }
 //
 // `time` is the quickest clock in seconds or null, `gems` and `blooms` the most ever taken in
 // a run (each kept on its own), `splits` the quickest run's clock at each event of SPLITS
 // (null where it never happened) and `ghost` that run's path as `src/ghost.js` records it, or
-// null. Levels sit side by side under their names, so a second level needs no third version.
+// null. `gold` is true once a run has found the level's golden gem, and stays true, as the most
+// gems do; it came after the record did, so a level without it has not found it, and it needs
+// no new version. Levels sit side by side under their names, so a second level needs no third version.
 // The record before this one, `{ time, gems, blooms }` under `sluice.best.v1`, was the first
 // level's: it still loads for that level, with no splits and no ghost, and is left where it is.
 //
@@ -36,16 +38,19 @@ const noSplits = () => SPLITS.map(() => null);
 // Splits are exactly one for each event, each a clock or null: anything else is none at all.
 const splits = (v) => (Array.isArray(v) && v.length === SPLITS.length ? v.map(clock) : noSplits());
 const isRecord = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
-const empty = () => ({ best: { time: null, gems: 0, blooms: 0, splits: noSplits() }, ghost: null });
+// Only a plain true is found: the field is a later addition, and anything else in it was not written by this game.
+const found = (v) => v === true;
+const empty = () => ({ best: { time: null, gems: 0, blooms: 0, splits: noSplits(), gold: false }, ghost: null });
 
 // One level's entry, cleaned. Splits and a ghost belong to the quickest run, so without its
 // clock they mean nothing, and a ghost that runs on for longer than that run is not its ghost.
+// A golden gem is only ever found in a run that reached the exit, so without a clock it was not.
 function cleanLevel(raw) {
   if (!isRecord(raw)) return null;
   const time = clock(raw.time);
   const ghost = time === null ? null : cleanGhost(raw.ghost);
   return {
-    best: { time, gems: count(raw.gems), blooms: count(raw.blooms), splits: time === null ? noSplits() : splits(raw.splits) },
+    best: { time, gems: count(raw.gems), blooms: count(raw.blooms), splits: time === null ? noSplits() : splits(raw.splits), gold: time !== null && found(raw.gold) },
     ghost: ghost && ghostLength(ghost) <= time + 1 ? ghost : null,
   };
 }
@@ -75,7 +80,7 @@ export function readRecord(store = globalThis.localStorage) {
   return out;
 }
 
-// Gives back one level's `{ best: { time, gems, blooms, splits }, ghost }`: from the record if
+// Gives back one level's `{ best: { time, gems, blooms, splits, gold }, ghost }`: from the record if
 // it has the level, from the old record if the level is the one it belonged to, and empty
 // otherwise. It never throws.
 export function loadSave(level, store = globalThis.localStorage) {
@@ -84,7 +89,7 @@ export function loadSave(level, store = globalThis.localStorage) {
   if (level === SAVE.oldLevel) {
     try {
       const old = cleanLevel(parse(store, SAVE.old));
-      if (old) return { best: { ...old.best, splits: noSplits() }, ghost: null };
+      if (old) return { best: { ...old.best, splits: noSplits(), gold: false }, ghost: null };
     } catch {
       // Nor is this one.
     }
@@ -92,8 +97,8 @@ export function loadSave(level, store = globalThis.localStorage) {
   return empty();
 }
 
-// Folds a finished run, `{ time, gems, blooms, splits, ghost }`, into one level's save: the
-// quickest time, the most gems and the most blooms, each on its own, and the splits and the
+// Folds a finished run, `{ time, gems, blooms, splits, ghost, gold }`, into one level's save: the
+// quickest time, the most gems and the most blooms, each on its own, the golden gem once found, and the splits and the
 // ghost of whichever run is the quickest. Writes it beside the other levels' and gives back
 // the level's new save. A run with no sound clock changes nothing.
 export function saveRun(level, save, run, store = globalThis.localStorage) {
@@ -106,6 +111,7 @@ export function saveRun(level, save, run, store = globalThis.localStorage) {
       gems: Math.max(save.best.gems, count(run.gems)),
       blooms: Math.max(save.best.blooms, count(run.blooms)),
       splits: quicker ? splits(run.splits) : save.best.splits,
+      gold: save.best.gold === true || found(run.gold),
     },
     ghost: quicker ? cleanGhost(run.ghost) : save.ghost,
   };

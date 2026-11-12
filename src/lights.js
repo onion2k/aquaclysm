@@ -22,6 +22,8 @@ export const LIGHTS = {
   valveOpen: { radius: 34, strength: 0.8, rgb: [0.5, 1, 0.3] },
   // A gem twinkles, each to its own time, until it is taken.
   gem: { radius: 22, strength: 0.7, twinkle: 0.3, rgb: [0.45, 0.95, 1] },
+  // The golden gem glows warm, wider and steadier than a gem, so its light is seen before it is.
+  gold: { radius: 30, strength: 0.95, twinkle: 0.15, rgb: [1, 0.78, 0.32] },
   // A sprout glows faintly as it drinks, and fully in flower.
   sprout: { radius: 16, strength: 0.35, rgb: [0.4, 1, 0.5] },
   bloom: { radius: 34, strength: 0.85, rgb: [1, 0.8, 0.45] },
@@ -36,8 +38,14 @@ export const LIGHTS = {
   // Glowing mushrooms on the cave floor, each breathing slowly to its own time.
   mushroom: { radius: 20, strength: 0.8, pulse: 0.3, rgb: [0.35, 1, 0.9] },
   // The wall lamps, which waver a little, each to its own time.
-  // The lamps cast shadows: they are what gives the cave its shape.
-  lamp: { radius: 70, strength: 0.9, waver: 0.08, shadow: 1, rgb: [1, 0.78, 0.45] },
+  // The lamps cast shadows: they are what gives the cave its shape. The wall behind them is kept
+  // a step darker than the rock, so that the rock reads as what can be stood on, and the lamps
+  // are bright enough to show that wall's masonry around them anyway.
+  lamp: { radius: 70, strength: 1.3, waver: 0.08, shadow: 1, rgb: [1, 0.78, 0.45] },
+  // How many times its radius a light really reaches: the post pass fades each light to nothing
+  // there. It must equal `P.reach` in src/post.js, which is not imported here so that this file
+  // stays whole in Node; tools/drawn.mjs holds the two equal.
+  reach: 2.0,
   // A light whose reach ends this far outside the screen is still gathered, so one that a
   // shake or a step of the camera is about to bring in does not pop.
   margin: 12,
@@ -148,7 +156,10 @@ function gather(x, y, radius, strength, r, g, b, boost = 1, shadow = 0) {
   const dx = Math.max(view.x - x, 0, x - (view.x + view.w));
   const dy = Math.max(view.y - y, 0, y - (view.y + view.h));
   const out = Math.hypot(dx, dy);
-  if (out > radius + LIGHTS.margin) return;
+  // A light is gathered as far off the screen as it really reaches, or it would light the screen
+  // before it was gathered and pop in when it was.
+  const reach = radius * LIGHTS.reach + LIGHTS.margin;
+  if (out > reach) return;
   const at = gathered * LIGHT_FLOATS;
   pool[at] = x;
   pool[at + 1] = y;
@@ -158,7 +169,7 @@ function gather(x, y, radius, strength, r, g, b, boost = 1, shadow = 0) {
   pool[at + 5] = g;
   pool[at + 6] = b;
   pool[at + 7] = shadow;
-  worth[gathered++] = strength * Math.sqrt(radius) * Math.max(0.05, 1 - out / (radius + LIGHTS.margin)) * boost;
+  worth[gathered++] = strength * Math.sqrt(radius) * Math.max(0.05, 1 - out / reach) * boost;
 }
 
 const steady = (x, y, kind, scale = 1, boost = 1) => gather(x, y, kind.radius, kind.strength * scale, kind.rgb[0], kind.rgb[1], kind.rgb[2], boost, kind.shadow ?? 0);
@@ -202,7 +213,8 @@ export function collectLights(game, fx, out) {
   const gems = game.gems ? game.gems.list : [];
   for (let i = 0; i < gems.length; i++) {
     const gem = gems[i];
-    if (!gem.taken) steady(gem.x, gem.y, LIGHTS.gem, 1 - LIGHTS.gem.twinkle * (0.5 + 0.5 * Math.sin(t * 5 + i * 2.4)));
+    const kind = gem.gold ? LIGHTS.gold : LIGHTS.gem;
+    if (!gem.taken) steady(gem.x, gem.y, kind, 1 - kind.twinkle * (0.5 + 0.5 * Math.sin(t * 5 + i * 2.4)));
   }
   const sprouts = game.blooms ? game.blooms.list : [];
   for (let i = 0; i < sprouts.length; i++) {

@@ -179,6 +179,7 @@ function clearRun() {
     time,
     gems: game.gems.got,
     blooms: game.blooms.got,
+    gold: game.gems.list.some((m) => m.gold && m.taken),
     totals: { gems: game.gems.total, blooms: game.blooms.total },
     splits: [...splits.times],
     prev,
@@ -186,7 +187,7 @@ function clearRun() {
     medal: medalFor(time),
     next: nextMedal(time),
   };
-  save = saveRun(LEVEL, save, { time, gems: run.gems, blooms: run.blooms, splits: run.splits, ghost: recorder.finish() });
+  save = saveRun(LEVEL, save, { time, gems: run.gems, blooms: run.blooms, splits: run.splits, ghost: recorder.finish(), gold: run.gold });
   run.ghost = !!save.ghost;
   shell.clear();
   document.body.dataset.shell = shell.state;
