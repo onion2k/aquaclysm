@@ -12,8 +12,18 @@ const FONT = {
   Z: '111001010100111', 0: '111101101101111', 1: '010110010010111', 2: '110001010100111', 3: '110001010001110',
   4: '101101111001001', 5: '111100110001110', 6: '011100111101111', 7: '111001010010010', 8: '111101111101111',
   9: '111101111001110', '.': '000000000000010', '!': '010010010000010', ':': '000010000010000', '-': '000000111000000',
-  '/': '001001010100100',
+  '/': '001001010100100', '+': '000010111010000', ',': '000000000010100', "'": '010010000000000', '?': '110001010000010',
 };
+
+// Calls `fn(column, row)` for every lit cell of a string, in cells, for lettering that is
+// drawn some other way than as flat squares: the title's name is.
+export function eachCell(s, fn) {
+  for (let i = 0; i < s.length; i++) {
+    const glyph = FONT[s[i]];
+    if (!glyph) continue;
+    for (let b = 0; b < 15; b++) if (glyph[b] === '1') fn(i * 4 + (b % 3), Math.floor(b / 3));
+  }
+}
 
 export function textWidth(s, scale = 1) {
   return s.length * 4 * scale - scale;
