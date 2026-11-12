@@ -3,8 +3,11 @@
   "private": true,
   "version": "0.0.1",
   "type": "module",
-  "description": "A throwaway prototype: a jetpack platformer where you open valves and route particle liquid to unlock the level.",
+  "description": "Sluice: a jetpack platformer where you open valves and route particle liquid to unlock the level.",
   "scripts": {
-    "dev": "node serve.mjs"
+    "dev": "node serve.mjs",
+    "check": "for f in src/*.js tools/*.mjs serve.mjs; do node --check \"$f\" || exit 1; done && node tools/reach.mjs",
+    "play": "node tools/play.mjs",
+    "look": "node tools/look.mjs"
   }
 }

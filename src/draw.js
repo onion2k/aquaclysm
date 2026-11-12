@@ -285,8 +285,8 @@ function drawPlayer(ctx, p, time) {
   }
 }
 
-// In front of the liquid: the level, everything that moves, the player, and the readouts.
-export function drawFront(ctx, art, g, cam, ui) {
+// In front of the liquid: the level, everything that moves, and the player.
+export function drawFront(ctx, art, g, cam) {
   const L = g.level;
   ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height);
   ctx.save();
@@ -366,8 +366,12 @@ export function drawFront(ctx, art, g, cam, ui) {
 
   drawPlayer(ctx, g.player, g.time);
   ctx.restore();
+}
 
-  // Readouts, fixed to the screen.
+// The readouts, fixed to the screen, on a layer of their own: whatever is done to the picture
+// of the world (light, glow, shake) is not done to them. `ui` is { touch, muted, best }.
+export function drawHud(ctx, g, ui) {
+  ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height);
   const p = g.player;
   ctx.fillStyle = C.night;
   ctx.fillRect(5, 5, 64, 9);

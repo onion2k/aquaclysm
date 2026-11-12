@@ -114,6 +114,9 @@ export function buildLevel() {
     door: { x: 112, y: 24, w: 2, h: 8 },
     pit: { x: 118, y: 36, w: 24, h: 6 },
     exit: { x: 166 * TILE, y: 24 * TILE, w: 24, h: 40 },
+    // Gems to pick up and sprouts to water, each { x, y } at the middle of the thing, in pixels.
+    gems: [],
+    sprouts: [],
   };
 }
 

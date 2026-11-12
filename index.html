@@ -42,6 +42,9 @@
         height: 100%;
         image-rendering: pixelated;
       }
+      #frame canvas[hidden] {
+        display: none;
+      }
       #msg {
         position: absolute;
         inset: 0;
@@ -93,7 +96,8 @@
           width: 23vmin;
           height: 23vmin;
         }
-        #again {
+        #again,
+        #mute {
           position: fixed;
           top: max(10px, env(safe-area-inset-top));
           right: max(10px, env(safe-area-inset-right));
@@ -101,6 +105,9 @@
           width: 11vmin;
           height: 11vmin;
           font-size: 5vmin;
+        }
+        #mute {
+          right: calc(max(10px, env(safe-area-inset-right)) + 13vmin);
         }
       }
       @media (pointer: coarse) and (orientation: portrait) {
@@ -122,6 +129,8 @@
       <canvas id="back" width="480" height="270"></canvas>
       <canvas id="water" width="480" height="270"></canvas>
       <canvas id="front" width="480" height="270"></canvas>
+      <canvas id="hud" width="480" height="270"></canvas>
+      <canvas id="screen" width="960" height="540" hidden></canvas>
       <div id="msg" hidden></div>
     </div>
     <div id="touch">
@@ -129,6 +138,7 @@
       <button class="pad" id="right" data-hold="right" aria-label="Move right">&#9654;</button>
       <button class="pad" id="jet" data-hold="jet" aria-label="Fire jetpack">&#9650;</button>
       <button class="pad" id="again" data-restart aria-label="Restart level">&#8635;</button>
+      <button class="pad" id="mute" data-mute aria-label="Sound on or off">&#9835;</button>
     </div>
     <div id="rotate">Turn your phone on its side to play.</div>
     <script type="module" src="src/main.js"></script>

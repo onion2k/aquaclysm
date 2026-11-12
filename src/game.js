@@ -5,6 +5,15 @@
 import { TILE, CELL, CPT, GW, GH, SOLID_WATER, SOLID_PLAYER } from './level.js';
 import { T } from './tuning.js';
 
+// What happened in the last step, for whatever wants to make a noise or a spark about it. The
+// list is emptied at the start of every step, so it is read straight after `step` returns.
+//   valve {index, x, y}   a valve was opened       bucketFull            the bucket began to sink
+//   gateOpen, doorOpen    it finished opening      liftTop               the lift arrived at the top
+//   jetOn, jetOff         the jetpack lit or cut   fuelOut               the tank ran dry mid-burn
+//   land {speed}          feet touched down        splash {speed, x, y}  the player went under
+//   surface {x, y}        the player came out      win                   the exit was reached
+//   gem {x, y, got}       a gem was picked up      bloom {x, y, index}   a sprout was watered into flower
+//
 // Which sensor is which. Each reading is four floats: count, summed x velocity, summed y velocity, spare.
 export const PROBE = { PLAYER: 0, BUCKET: 1, WELL: 2, WHEEL: 3, PIT: 4, ABOVE: 5, BELOW: 6 };
 export const PROBES = 16;
@@ -22,7 +31,12 @@ export function createGame(level) {
     won: false,
     wonAt: 0,
     moved: false,
-    player: { x: level.start.x, y: level.start.y, vx: 0, vy: 0, onGround: false, fuel: 1, thrusting: false, facing: 1, wet: 0, walk: 0 },
+    events: [],
+    // What there is to collect and to grow, each from the level's list. A gem is { x, y, taken }
+    // and a sprout is { x, y, water, open }, with x and y the middle of the thing in level pixels.
+    gems: { got: 0, total: level.gems.length, list: level.gems.map((s) => ({ ...s, taken: false })) },
+    blooms: { got: 0, total: level.sprouts.length, list: level.sprouts.map((s) => ({ ...s, water: 0, open: false })) },
+    player: { x: level.start.x, y: level.start.y, vx: 0, vy: 0, onGround: true, fuel: 1, thrusting: false, facing: 1, wet: 0, walk: 0, swimming: false, dry: false },
     valves: level.valves.map((v) => ({ ...v, open: false, spin: 0 })),
     bucket: { dy: 0, held: 0, full: false, fill: 0 },
     gate: { open: 0 },
@@ -188,12 +202,17 @@ function stepPlayer(g, input, sensors, seen, dt) {
   }
 
   p.vy += T.gravity * dt;
+  const wasThrusting = p.thrusting;
   p.thrusting = !!input.jet && p.fuel > 0;
   if (p.thrusting) {
     g.moved = true;
     p.vy -= T.thrust * dt;
     p.fuel = Math.max(0, p.fuel - dt / T.fuelSeconds);
   }
+  if (p.thrusting !== wasThrusting) g.events.push({ type: p.thrusting ? 'jetOn' : 'jetOff' });
+  // The tank running dry is said once, and not again until some fuel has come back.
+  if (input.jet && p.fuel <= 0 && !p.dry) g.events.push({ type: 'fuelOut' });
+  p.dry = p.fuel <= 0;
 
   // Water lifts the player and carries them with it. A falling stream pushes down; a pool floats them.
   // The water around the player partly moves with them, so it is only half believed: taken
@@ -205,9 +224,22 @@ function stepPlayer(g, input, sensors, seen, dt) {
   }
   p.vy = clamp(p.vy, -T.maxRise, T.maxFall);
 
+  const falling = p.vy;
+  const wasOnGround = p.onGround;
   moveX(g, p.vx * dt);
   moveY(g, p.vy * dt);
   p.onGround = p.vy >= 0 && hits(g, p.x, p.y + CELL);
+  if (p.onGround && !wasOnGround && falling > 40) g.events.push({ type: 'land', speed: falling });
+
+  // Going under and coming out are told apart with a gap between them, so bobbing at the surface is not a string of splashes.
+  const cx = p.x + T.playerW / 2;
+  if (!p.swimming && p.wet > 0.45) {
+    p.swimming = true;
+    g.events.push({ type: 'splash', speed: Math.abs(falling), x: cx, y: p.y + T.playerH });
+  } else if (p.swimming && p.wet < 0.12) {
+    p.swimming = false;
+    g.events.push({ type: 'surface', x: cx, y: p.y + T.playerH });
+  }
 
   // Fuel comes back on the ground, and slowly while floating, so a swim never strands the player.
   if (p.onGround) p.fuel = Math.min(1, p.fuel + dt / T.refillGround);
@@ -221,7 +253,10 @@ function stepMechanisms(g, sensors, dt) {
   const p = g.player;
 
   for (const v of g.valves) {
-    if (!v.open && overlaps(p, v)) v.open = true;
+    if (!v.open && overlaps(p, v)) {
+      v.open = true;
+      g.events.push({ type: 'valve', index: g.valves.indexOf(v), x: v.x + v.w / 2, y: v.y + v.h / 2 });
+    }
     if (v.open) v.spin = Math.min(1, v.spin + dt * 2);
   }
 
@@ -230,11 +265,16 @@ function stepMechanisms(g, sensors, dt) {
   b.fill = clamp(sensors[PROBE.BUCKET * 4] / T.bucketNeed, 0, 1);
   if (!b.full) {
     b.held = b.fill >= 1 ? b.held + dt : 0;
-    if (b.held > 0.4) b.full = true;
+    if (b.held > 0.4) {
+      b.full = true;
+      g.events.push({ type: 'bucketFull' });
+    }
   } else {
     b.dy = Math.min(L.bucket.drop, b.dy + T.bucketSpeed * dt);
   }
+  const gateWas = g.gate.open;
   g.gate.open = b.dy / L.bucket.drop;
+  if (g.gate.open >= 1 && gateWas < 1) g.events.push({ type: 'gateOpen' });
 
   // The lift goes as high as the well is full, and only with the player aboard: unridden it waits at the bottom.
   const lift = g.lift;
@@ -245,6 +285,7 @@ function stepMechanisms(g, sensors, dt) {
   const target = riding ? lift.charge * L.lift.travel : 0;
   if (lift.rise < target) {
     lift.rise = Math.min(target, lift.rise + T.liftUp * dt);
+    if (lift.rise >= L.lift.travel) g.events.push({ type: 'liftTop' });
   } else if (lift.rise > target) {
     const next = Math.max(target, lift.rise - T.liftDown * dt);
     // It does not come down onto a player standing under it.
@@ -258,8 +299,10 @@ function stepMechanisms(g, sensors, dt) {
   const flow = Math.max(0, sensors[PROBE.WHEEL * 4 + 2]);
   w.omega += (clamp(flow * 0.0002, 0, 9) - w.omega) * Math.min(1, 3 * dt);
   w.angle += w.omega * dt;
+  const doorWas = g.door.open;
   w.progress = Math.min(1, w.progress + (flow * dt) / (L.wheel.zone.h * TILE * T.wheelNeed));
   g.door.open = w.progress;
+  if (g.door.open >= 1 && doorWas < 1) g.events.push({ type: 'doorOpen' });
 
   placeSolids(g);
 }
@@ -267,11 +310,13 @@ function stepMechanisms(g, sensors, dt) {
 // `seen` is the boxes the readings in `sensors` were taken in, which is not where those boxes are now.
 export function step(g, input, sensors, seen, dt) {
   g.time += dt;
+  g.events.length = 0;
   stepMechanisms(g, sensors, dt);
   stepPlayer(g, input, sensors, seen, dt);
   if (!g.won && overlaps(g.player, g.level.exit)) {
     g.won = true;
     g.wonAt = g.time;
+    g.events.push({ type: 'win' });
   }
 }
 

@@ -11,7 +11,7 @@ const KEYS = {
   Space: 'jet',
 };
 
-export function createInput({ onRestart }) {
+export function createInput({ onRestart, onMute, onFirstTouch }) {
   const keys = { left: false, right: false, jet: false };
   const touch = { left: false, right: false, jet: false };
   const state = { left: false, right: false, jet: false };
@@ -19,11 +19,24 @@ export function createInput({ onRestart }) {
     for (const k in state) state[k] = keys[k] || touch[k];
   };
 
+  // Sound may only start after the player has pressed or touched something, so the first of either is passed on.
+  let touched = false;
+  const first = () => {
+    if (touched) return;
+    touched = true;
+    onFirstTouch();
+  };
+  addEventListener('pointerdown', first);
+
   addEventListener('keydown', (e) => {
-    if (e.code === 'KeyR') onRestart();
+    first();
     const k = KEYS[e.code];
+    // A held key repeats: the page is still kept from scrolling, and nothing else is done twice.
+    if (k) e.preventDefault();
+    if (e.repeat) return;
+    if (e.code === 'KeyR') onRestart();
+    if (e.code === 'KeyM') onMute();
     if (!k) return;
-    e.preventDefault();
     keys[k] = true;
     merge();
   });
@@ -54,6 +67,7 @@ export function createInput({ onRestart }) {
     el.addEventListener('contextmenu', (e) => e.preventDefault());
   }
   document.querySelector('[data-restart]')?.addEventListener('click', onRestart);
+  document.querySelector('[data-mute]')?.addEventListener('click', onMute);
 
   return { state, touch: matchMedia('(pointer: coarse)').matches };
 }
