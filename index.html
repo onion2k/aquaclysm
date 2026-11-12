@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="theme-color" content="#0b0c14" />
+    <title>Sluice</title>
+    <style>
+      /* The game is drawn at 480 by 270 and scaled up with hard pixels. On a desk it sits in a
+         fixed 960 by 540 frame; on a phone it fills the screen, landscape only. */
+      html,
+      body {
+        margin: 0;
+        height: 100%;
+        background: #0b0c14;
+        overflow: hidden;
+        overscroll-behavior: none;
+        touch-action: none;
+        user-select: none;
+        -webkit-user-select: none;
+        -webkit-touch-callout: none;
+        font: 14px/1.4 ui-monospace, Menlo, monospace;
+        color: #94b0c2;
+      }
+      body {
+        display: grid;
+        place-items: center;
+      }
+      #frame {
+        position: relative;
+        width: min(960px, 100vw, calc(100dvh * 16 / 9));
+        aspect-ratio: 16 / 9;
+        background: #1a1c2c;
+        outline: 2px solid #333c57;
+      }
+      #frame canvas {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        image-rendering: pixelated;
+      }
+      #msg {
+        position: absolute;
+        inset: 0;
+        display: grid;
+        place-items: center;
+        padding: 10%;
+        text-align: center;
+        background: #1a1c2c;
+        color: #f4f4f4;
+      }
+      #msg[hidden] {
+        display: none;
+      }
+      #touch,
+      #rotate {
+        display: none;
+      }
+      @media (pointer: coarse) {
+        #frame {
+          width: min(100vw, calc(100dvh * 16 / 9));
+          outline: none;
+        }
+        #touch {
+          display: block;
+        }
+        .pad {
+          position: fixed;
+          bottom: max(14px, env(safe-area-inset-bottom));
+          width: 19vmin;
+          height: 19vmin;
+          border: 2px solid rgba(244, 244, 244, 0.5);
+          border-radius: 50%;
+          background: rgba(26, 28, 44, 0.45);
+          color: rgba(244, 244, 244, 0.85);
+          font: 700 7vmin/1 ui-monospace, Menlo, monospace;
+          touch-action: none;
+        }
+        .pad.down {
+          background: rgba(255, 205, 117, 0.55);
+        }
+        #left {
+          left: max(14px, env(safe-area-inset-left));
+        }
+        #right {
+          left: calc(max(14px, env(safe-area-inset-left)) + 22vmin);
+        }
+        #jet {
+          right: max(14px, env(safe-area-inset-right));
+          width: 23vmin;
+          height: 23vmin;
+        }
+        #again {
+          position: fixed;
+          top: max(10px, env(safe-area-inset-top));
+          right: max(10px, env(safe-area-inset-right));
+          bottom: auto;
+          width: 11vmin;
+          height: 11vmin;
+          font-size: 5vmin;
+        }
+      }
+      @media (pointer: coarse) and (orientation: portrait) {
+        #rotate {
+          position: fixed;
+          inset: 0;
+          z-index: 2;
+          display: grid;
+          place-items: center;
+          background: #0b0c14;
+          color: #f4f4f4;
+          font-size: 18px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div id="frame">
+      <canvas id="back" width="480" height="270"></canvas>
+      <canvas id="water" width="480" height="270"></canvas>
+      <canvas id="front" width="480" height="270"></canvas>
+      <div id="msg" hidden></div>
+    </div>
+    <div id="touch">
+      <button class="pad" id="left" data-hold="left" aria-label="Move left">&#9664;</button>
+      <button class="pad" id="right" data-hold="right" aria-label="Move right">&#9654;</button>
+      <button class="pad" id="jet" data-hold="jet" aria-label="Fire jetpack">&#9650;</button>
+      <button class="pad" id="again" data-restart aria-label="Restart level">&#8635;</button>
+    </div>
+    <div id="rotate">Turn your phone on its side to play.</div>
+    <script type="module" src="src/main.js"></script>
+  </body>
+</html>

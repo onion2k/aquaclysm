@@ -1,0 +1,10 @@
+{
+  "name": "sluice-prototype",
+  "private": true,
+  "version": "0.0.1",
+  "type": "module",
+  "description": "A throwaway prototype: a jetpack platformer where you open valves and route particle liquid to unlock the level.",
+  "scripts": {
+    "dev": "node serve.mjs"
+  }
+}

@@ -1,0 +1,303 @@
+// The game itself, without its picture: the player, the valves and the four mechanisms.
+// It runs with no page and no GPU. The liquid reaches it only as sensor readings (how many
+// particles are in a box, and how fast they move), so it can be stepped in Node with made-up
+// readings, and the liquid can lag a frame or two behind without the rules noticing.
+import { TILE, CELL, CPT, GW, GH, SOLID_WATER, SOLID_PLAYER } from './level.js';
+import { T } from './tuning.js';
+
+// Which sensor is which. Each reading is four floats: count, summed x velocity, summed y velocity, spare.
+export const PROBE = { PLAYER: 0, BUCKET: 1, WELL: 2, WHEEL: 3, PIT: 4, ABOVE: 5, BELOW: 6 };
+export const PROBES = 16;
+
+const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v);
+const BOTH = SOLID_WATER | SOLID_PLAYER;
+
+export function createGame(level) {
+  const dyn = (flags) => ({ x: 0, y: 0, w: 0, h: 0, ox: 0, oy: 0, ow: 0, oh: 0, flags });
+  const g = {
+    level,
+    mask: new Uint8Array(level.base),
+    maskDirty: true,
+    time: 0,
+    won: false,
+    wonAt: 0,
+    moved: false,
+    player: { x: level.start.x, y: level.start.y, vx: 0, vy: 0, onGround: false, fuel: 1, thrusting: false, facing: 1, wet: 0, walk: 0 },
+    valves: level.valves.map((v) => ({ ...v, open: false, spin: 0 })),
+    bucket: { dy: 0, held: 0, full: false, fill: 0 },
+    gate: { open: 0 },
+    lift: { rise: 0, charge: 0 },
+    wheel: { angle: 0, omega: 0, progress: 0 },
+    door: { open: 0 },
+    // Everything solid that moves. Each is a box of cells stamped into the mask over the static level.
+    solids: {
+      plugs: level.plugs.map(() => dyn(BOTH)),
+      gate: dyn(BOTH),
+      bucket: [dyn(BOTH), dyn(BOTH), dyn(BOTH)],
+      // The lift carries the player and lets water through, so the shaft never has to be sealed.
+      lift: dyn(SOLID_PLAYER),
+      door: dyn(BOTH),
+    },
+  };
+  placeSolids(g);
+  return g;
+}
+
+function set(d, x, y, w, h) {
+  d.x = x;
+  d.y = y;
+  d.w = w;
+  d.h = h;
+}
+
+function allSolids(g) {
+  const s = g.solids;
+  return [...s.plugs, s.gate, ...s.bucket, s.lift, s.door];
+}
+
+// Works out where every moving solid is from the state, and restamps the mask where one has moved.
+function placeSolids(g) {
+  const L = g.level;
+  const s = g.solids;
+  L.plugs.forEach((p, i) => set(s.plugs[i], p.x * CPT, p.y * CPT, g.valves[i].open ? 0 : p.w * CPT, CPT));
+  set(s.gate, L.gate.x * CPT, L.gate.y * CPT, L.gate.w * CPT, Math.round(L.gate.h * CPT * (1 - g.gate.open)));
+  set(s.door, L.door.x * CPT, L.door.y * CPT, L.door.w * CPT, Math.round(L.door.h * CPT * (1 - g.door.open)));
+  const b = L.bucket;
+  const by = b.y * CPT + Math.round(g.bucket.dy / CELL);
+  set(s.bucket[0], b.x * CPT, by, CPT, b.h * CPT);
+  set(s.bucket[1], (b.x + b.w - 1) * CPT, by, CPT, b.h * CPT);
+  set(s.bucket[2], b.x * CPT, by + (b.h - 1) * CPT, b.w * CPT, CPT);
+  set(s.lift, L.lift.x * CPT, L.lift.y * CPT - Math.round(g.lift.rise / CELL), L.lift.w * CPT, CPT);
+
+  const all = allSolids(g);
+  const changed = all.filter((d) => d.x !== d.ox || d.y !== d.oy || d.w !== d.ow || d.h !== d.oh);
+  if (!changed.length) return;
+  // Old boxes are put back to the static level first, then every solid is stamped again, so two that touch cannot erase each other.
+  for (const d of changed) {
+    for (let y = d.oy; y < d.oy + d.oh; y++) for (let x = d.ox; x < d.ox + d.ow; x++) g.mask[y * GW + x] = L.base[y * GW + x];
+  }
+  for (const d of all) {
+    for (let y = d.y; y < d.y + d.h; y++) for (let x = d.x; x < d.x + d.w; x++) g.mask[y * GW + x] |= d.flags;
+    d.ox = d.x;
+    d.oy = d.y;
+    d.ow = d.w;
+    d.oh = d.h;
+  }
+  g.maskDirty = true;
+}
+
+export function hits(g, x, y) {
+  const x0 = Math.floor(x / CELL);
+  const x1 = Math.floor((x + T.playerW - 0.001) / CELL);
+  const y0 = Math.floor(y / CELL);
+  const y1 = Math.floor((y + T.playerH - 0.001) / CELL);
+  if (x0 < 0 || y0 < 0 || x1 >= GW || y1 >= GH) return true;
+  for (let cy = y0; cy <= y1; cy++) for (let cx = x0; cx <= x1; cx++) if (g.mask[cy * GW + cx] & SOLID_PLAYER) return true;
+  return false;
+}
+
+const overlaps = (p, r) => p.x < r.x + r.w && p.x + T.playerW > r.x && p.y < r.y + r.h && p.y + T.playerH > r.y;
+
+// A solid that moved may now be inside the player: a lift coming up underfoot, a bucket coming down.
+// The player is put in the nearest free spot, up first, so a rising floor carries them.
+function unstick(g) {
+  const p = g.player;
+  if (!hits(g, p.x, p.y)) return;
+  for (let d = CELL; d <= 12; d += CELL) if (!hits(g, p.x, p.y - d)) return void (p.y -= d);
+  for (let d = CELL; d <= 48; d += CELL) {
+    if (!hits(g, p.x - d, p.y)) return void (p.x -= d);
+    if (!hits(g, p.x + d, p.y)) return void (p.x += d);
+  }
+  for (let d = CELL; d <= 12; d += CELL) if (!hits(g, p.x, p.y + d)) return void (p.y += d);
+}
+
+// Movement goes a cell at a time, so nothing is tunnelled through and a blocked move can be
+// snapped flush to the cell edge that blocked it.
+function moveX(g, dx) {
+  const p = g.player;
+  const n = Math.max(1, Math.ceil(Math.abs(dx) / CELL));
+  const d = dx / n;
+  for (let i = 0; i < n; i++) {
+    if (!hits(g, p.x + d, p.y)) {
+      p.x += d;
+      continue;
+    }
+    // A ledge no taller than two cells is walked up, so the cell-high edges of moving things do not stop a run dead.
+    let stepped = false;
+    if (p.onGround) {
+      for (const up of [CELL, CELL * 2]) {
+        if (!hits(g, p.x + d, p.y - up)) {
+          p.x += d;
+          p.y -= up;
+          stepped = true;
+          break;
+        }
+      }
+    }
+    if (stepped) continue;
+    p.x = d > 0 ? Math.floor((p.x + T.playerW + d - 0.001) / CELL) * CELL - T.playerW : (Math.floor((p.x + d) / CELL) + 1) * CELL;
+    p.vx = 0;
+    break;
+  }
+}
+
+function moveY(g, dy) {
+  const p = g.player;
+  const n = Math.max(1, Math.ceil(Math.abs(dy) / CELL));
+  const d = dy / n;
+  for (let i = 0; i < n; i++) {
+    if (!hits(g, p.x, p.y + d)) {
+      p.y += d;
+      continue;
+    }
+    p.y = d > 0 ? Math.floor((p.y + T.playerH + d - 0.001) / CELL) * CELL - T.playerH : (Math.floor((p.y + d) / CELL) + 1) * CELL;
+    p.vy = 0;
+    break;
+  }
+}
+
+function stepPlayer(g, input, sensors, seen, dt) {
+  const p = g.player;
+  unstick(g);
+
+  // How far under the player is, and which way that water is going. A reading is a few steps
+  // old by the time it arrives, and the player has moved since, so three boxes are read, one
+  // above the other, and the player's box as it is now is laid over them where they were read.
+  // Without this a float chases its own stale reading and bounces from surface to bed.
+  const n = sensors[PROBE.PLAYER * 4];
+  const full = (T.playerW / CELL) * (T.playerH / CELL) * T.rest * 0.9;
+  const readAt = seen[PROBE.PLAYER * 4 + 1] * CELL;
+  const top = clamp(p.y, readAt - T.playerH, readAt + T.playerH);
+  p.wet = 0;
+  for (const [band, at] of [[PROBE.ABOVE, readAt - T.playerH], [PROBE.PLAYER, readAt], [PROBE.BELOW, readAt + T.playerH]]) {
+    const share = Math.max(0, Math.min(top, at) + T.playerH - Math.max(top, at)) / T.playerH;
+    p.wet += share * clamp(sensors[band * 4] / full, 0, 1);
+  }
+  const wvx = n > 0.5 ? sensors[PROBE.PLAYER * 4 + 1] / n : 0;
+  const wvy = n > 0.5 ? sensors[PROBE.PLAYER * 4 + 2] / n : 0;
+
+  const dir = (input.right ? 1 : 0) - (input.left ? 1 : 0);
+  if (dir) {
+    p.facing = dir;
+    g.moved = true;
+    p.vx += dir * (p.onGround ? T.accelGround : T.accelAir) * dt;
+    p.vx = clamp(p.vx, -T.maxRun, T.maxRun);
+  } else {
+    const f = (p.onGround ? T.frictionGround : T.frictionAir) * dt;
+    p.vx = Math.abs(p.vx) <= f ? 0 : p.vx - Math.sign(p.vx) * f;
+  }
+
+  p.vy += T.gravity * dt;
+  p.thrusting = !!input.jet && p.fuel > 0;
+  if (p.thrusting) {
+    g.moved = true;
+    p.vy -= T.thrust * dt;
+    p.fuel = Math.max(0, p.fuel - dt / T.fuelSeconds);
+  }
+
+  // Water lifts the player and carries them with it. A falling stream pushes down; a pool floats them.
+  // The water around the player partly moves with them, so it is only half believed: taken
+  // whole, a float never loses its speed and the player bounces between the surface and the bed.
+  if (p.wet > 0) {
+    p.vy -= T.gravity * T.buoyancy * p.wet * dt;
+    p.vx += (wvx * 0.5 - p.vx) * Math.min(1, T.waterDrag * p.wet * dt);
+    p.vy += (wvy * 0.5 - p.vy) * Math.min(1, T.waterDrag * 2 * p.wet * dt);
+  }
+  p.vy = clamp(p.vy, -T.maxRise, T.maxFall);
+
+  moveX(g, p.vx * dt);
+  moveY(g, p.vy * dt);
+  p.onGround = p.vy >= 0 && hits(g, p.x, p.y + CELL);
+
+  // Fuel comes back on the ground, and slowly while floating, so a swim never strands the player.
+  if (p.onGround) p.fuel = Math.min(1, p.fuel + dt / T.refillGround);
+  else if (p.wet > 0.4 && !p.thrusting) p.fuel = Math.min(1, p.fuel + dt / T.refillWater);
+
+  p.walk = p.onGround && Math.abs(p.vx) > 10 ? p.walk + dt * 10 : 0;
+}
+
+function stepMechanisms(g, sensors, dt) {
+  const L = g.level;
+  const p = g.player;
+
+  for (const v of g.valves) {
+    if (!v.open && overlaps(p, v)) v.open = true;
+    if (v.open) v.spin = Math.min(1, v.spin + dt * 2);
+  }
+
+  // The bucket has to hold its fill for a moment, so a splash passing through does not count as full.
+  const b = g.bucket;
+  b.fill = clamp(sensors[PROBE.BUCKET * 4] / T.bucketNeed, 0, 1);
+  if (!b.full) {
+    b.held = b.fill >= 1 ? b.held + dt : 0;
+    if (b.held > 0.4) b.full = true;
+  } else {
+    b.dy = Math.min(L.bucket.drop, b.dy + T.bucketSpeed * dt);
+  }
+  g.gate.open = b.dy / L.bucket.drop;
+
+  // The lift goes as high as the well is full, and only with the player aboard: unridden it waits at the bottom.
+  const lift = g.lift;
+  lift.charge = clamp((sensors[PROBE.WELL * 4] - T.wellEmpty) / (T.wellFull - T.wellEmpty), 0, 1);
+  const top = L.lift.y * TILE - lift.rise;
+  const cx = p.x + T.playerW / 2;
+  const riding = cx > L.lift.x * TILE && cx < (L.lift.x + L.lift.w) * TILE && p.y + T.playerH <= top + 3;
+  const target = riding ? lift.charge * L.lift.travel : 0;
+  if (lift.rise < target) {
+    lift.rise = Math.min(target, lift.rise + T.liftUp * dt);
+  } else if (lift.rise > target) {
+    const next = Math.max(target, lift.rise - T.liftDown * dt);
+    // It does not come down onto a player standing under it.
+    const slab = { x: L.lift.x * TILE, y: L.lift.y * TILE - next, w: L.lift.w * TILE, h: TILE + CELL };
+    if (!overlaps(p, slab)) lift.rise = next;
+  }
+
+  // Each particle that falls the height of the wheel's box adds that height to the sum of
+  // speed over time, so the sum divided by the height is how many particles have gone through.
+  const w = g.wheel;
+  const flow = Math.max(0, sensors[PROBE.WHEEL * 4 + 2]);
+  w.omega += (clamp(flow * 0.0002, 0, 9) - w.omega) * Math.min(1, 3 * dt);
+  w.angle += w.omega * dt;
+  w.progress = Math.min(1, w.progress + (flow * dt) / (L.wheel.zone.h * TILE * T.wheelNeed));
+  g.door.open = w.progress;
+
+  placeSolids(g);
+}
+
+// `seen` is the boxes the readings in `sensors` were taken in, which is not where those boxes are now.
+export function step(g, input, sensors, seen, dt) {
+  g.time += dt;
+  stepMechanisms(g, sensors, dt);
+  stepPlayer(g, input, sensors, seen, dt);
+  if (!g.won && overlaps(g.player, g.level.exit)) {
+    g.won = true;
+    g.wonAt = g.time;
+  }
+}
+
+// The boxes the liquid is asked to count inside, in cells, as x0, y0, x1, y1.
+export function probeRects(g, out) {
+  const L = g.level;
+  const p = g.player;
+  const put = (i, x0, y0, x1, y1) => {
+    out[i * 4] = x0;
+    out[i * 4 + 1] = y0;
+    out[i * 4 + 2] = x1;
+    out[i * 4 + 3] = y1;
+  };
+  const px = Math.floor(p.x / CELL);
+  const py = Math.floor(p.y / CELL);
+  const pw = T.playerW / CELL;
+  const ph = T.playerH / CELL;
+  put(PROBE.PLAYER, px, py, px + pw, py + ph);
+  put(PROBE.ABOVE, px, py - ph, px + pw, py);
+  put(PROBE.BELOW, px, py + ph, px + pw, py + ph * 2);
+  const b = L.bucket;
+  const by = b.y * CPT + Math.round(g.bucket.dy / CELL);
+  put(PROBE.BUCKET, (b.x + 1) * CPT, by + CPT, (b.x + b.w - 1) * CPT, by + (b.h - 1) * CPT);
+  const tiles = (i, r) => put(i, r.x * CPT, r.y * CPT, (r.x + r.w) * CPT, (r.y + r.h) * CPT);
+  tiles(PROBE.WELL, L.well);
+  tiles(PROBE.WHEEL, L.wheel.zone);
+  tiles(PROBE.PIT, L.pit);
+  return out;
+}
