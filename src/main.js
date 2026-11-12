@@ -6,7 +6,8 @@ import { buildLevel, seedParticles } from './level.js';
 import { createGame, step, probeRects, PROBES } from './game.js';
 import { createLiquid } from './liquid.js';
 import { createPost } from './post.js';
-import { createArt, drawBack, drawFront, drawHud } from './draw.js';
+import { createArt, drawBack, drawFront } from './draw.js';
+import { drawHud } from './hud.js';
 import { createInput } from './input.js';
 import { createCamera } from './camera.js';
 import { createFx } from './fx.js';
@@ -56,6 +57,8 @@ const camera = createCamera(layers.front.width, layers.front.height);
 const fx = createFx();
 const sound = createSound();
 const lights = new Float32Array(MAX_LIGHTS * LIGHT_FLOATS);
+// How much the post pass is asked to do: 2 is everything, 1 leaves out what costs most, 0 is the least that still reads.
+let quality = 2;
 let best = loadBest();
 // The last few hundred events, kept for a test to read.
 const log = [];
@@ -116,7 +119,7 @@ function frame(now) {
     // A player floating with their head out is mostly wet, and the lens should not be: it goes
     // under only over the last quarter, as the head does.
     const under = Math.max(0, (game.player.wet - 0.75) * 4);
-    post.draw({ cam, time: game.time, lights, lightCount, shake: camera.shake, wet: under });
+    post.draw({ cam, time: game.time, lights, lightCount, shake: camera.shake, wet: under, quality });
   } else {
     liquid.draw(cam.x, cam.y, game.time);
   }

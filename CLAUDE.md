@@ -44,7 +44,8 @@ adapter, about a fifth of real speed) and `?flat` (liquid, no post pass). The to
 - **The liquid:** `src/liquid.js`. WGSL compute shaders: count particles into 2px cells,
   blur to a density, push particles off high density, collide with the mask. The player
   and the liquid collide against the same mask (`game.mask`).
-- **The picture:** `src/draw.js` (pixel art on 2D canvases: back, front, hud), `src/fx.js`
+- **The picture:** `src/draw.js` (pixel art on the back and front canvases), `src/hud.js`
+  (the readouts, on their own canvas), `src/palette.js`, `src/font.js`, `src/fx.js`
   (particles), `src/lights.js` (what gives light), `src/camera.js`, `src/post.js` (the last
   pass on WebGPU). **The sound:** `src/sound.js`.
 - **The shell:** `index.html`, `src/input.js`, and `src/main.js`, the one place that wires

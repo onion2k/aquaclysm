@@ -1,5 +1,6 @@
 // What gives light this frame, for the post pass to light the picture with. A light is eight
-// floats: x, y, radius, strength, red, green, blue, and one spare. Positions are level pixels.
+// floats: x, y, radius, strength, red, green, blue, and how much shadow it casts, from 0 (it
+// shines through the level) to 1 (the level blocks it). Positions are level pixels.
 // There is room for MAX_LIGHTS and the level holds more than that, so every light that could
 // reach the screen is gathered first and the ones that matter most are the ones written.
 // It only reads the game and the effects: without it the cave is lit by nothing, and still plays.
@@ -15,7 +16,7 @@ export const LIGHTS = {
   // The player carries a soft light of their own, so they are never lost in the dark.
   player: { radius: 40, strength: 0.3, rgb: [1, 0.95, 0.85] },
   // The jetpack's flame, which flutters by `flicker` either way, many times a second.
-  flame: { radius: 60, strength: 1.2, flicker: 0.2, rgb: [1, 0.6, 0.25] },
+  flame: { radius: 60, strength: 1.2, flicker: 0.2, shadow: 1, rgb: [1, 0.6, 0.25] },
   // A shut valve beats with its blinking handle; an open one is steady.
   valveShut: { radius: 34, strength: 0.9, beat: 0.25, rgb: [1, 0.25, 0.3] },
   valveOpen: { radius: 34, strength: 0.8, rgb: [0.5, 1, 0.3] },
@@ -29,7 +30,8 @@ export const LIGHTS = {
   // The lamp on the lift, in the colour the drawing gives it: red, then yellow, then green.
   lift: { radius: 20, strength: 0.6, empty: [1, 0.3, 0.3], some: [1, 0.8, 0.45], full: [0.6, 1, 0.4] },
   // The wall lamps, which waver a little, each to its own time.
-  lamp: { radius: 70, strength: 0.9, waver: 0.08, rgb: [1, 0.78, 0.45] },
+  // The lamps cast shadows: they are what gives the cave its shape.
+  lamp: { radius: 70, strength: 0.9, waver: 0.08, shadow: 1, rgb: [1, 0.78, 0.45] },
   // A light whose reach ends this far outside the screen is still gathered, so one that a
   // shake or a step of the camera is about to bring in does not pop.
   margin: 12,
@@ -64,7 +66,7 @@ let gathered = 0;
 
 // Takes a light in if any of it can reach the screen, and scores it: brighter and larger is
 // worth more, and a light that only leans in from outside is worth less the further out it is.
-function gather(x, y, radius, strength, r, g, b, boost = 1) {
+function gather(x, y, radius, strength, r, g, b, boost = 1, shadow = 0) {
   if (gathered >= LIGHTS.gathered || !(strength > 0) || !(radius > 0)) return;
   const dx = Math.max(view.x - x, 0, x - (view.x + view.w));
   const dy = Math.max(view.y - y, 0, y - (view.y + view.h));
@@ -78,11 +80,11 @@ function gather(x, y, radius, strength, r, g, b, boost = 1) {
   pool[at + 4] = r;
   pool[at + 5] = g;
   pool[at + 6] = b;
-  pool[at + 7] = 0;
+  pool[at + 7] = shadow;
   worth[gathered++] = strength * Math.sqrt(radius) * Math.max(0.05, 1 - out / (radius + LIGHTS.margin)) * boost;
 }
 
-const steady = (x, y, kind, scale = 1, boost = 1) => gather(x, y, kind.radius, kind.strength * scale, kind.rgb[0], kind.rgb[1], kind.rgb[2], boost);
+const steady = (x, y, kind, scale = 1, boost = 1) => gather(x, y, kind.radius, kind.strength * scale, kind.rgb[0], kind.rgb[1], kind.rgb[2], boost, kind.shadow ?? 0);
 
 // Fills `out` (a Float32Array of MAX_LIGHTS * LIGHT_FLOATS) and returns how many lights it wrote.
 export function collectLights(game, fx, out) {
@@ -112,7 +114,7 @@ export function collectLights(game, fx, out) {
   if (p.thrusting) {
     const f = LIGHTS.flame;
     const flutter = 1 + (f.flicker * (Math.sin(t * 50) + Math.sin(t * 131 + 1))) / 2;
-    gather(p.x + (p.facing < 0 ? 9 : 1), p.y + T.playerH + 4, f.radius, f.strength * flutter, f.rgb[0], f.rgb[1], f.rgb[2], 10);
+    gather(p.x + (p.facing < 0 ? 9 : 1), p.y + T.playerH + 4, f.radius, f.strength * flutter, f.rgb[0], f.rgb[1], f.rgb[2], 10, f.shadow ?? 0);
   }
 
   game.valves.forEach((v, i) => {

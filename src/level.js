@@ -149,6 +149,8 @@ export function buildLevel() {
     pit: { x: 118, y: 36, w: 24, h: 6 },
     exit: { x: 166 * TILE, y: 24 * TILE, w: 24, h: 40 },
     // Gems to pick up and sprouts to water, each { x, y } at the middle of the thing, in pixels.
+    // Rafts that float on the liquid, each { x, y, w, h }: its top-left corner at rest and its size, in pixels.
+    rafts: [],
     gems: [
       // In plain sight on the way to the first valve, then inside the bucket, where the water will be.
       { x: 120, y: 376 },

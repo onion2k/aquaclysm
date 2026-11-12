@@ -38,6 +38,9 @@ export function createGame(level) {
     // `at` is the game's clock when the count last rose, or null: the readouts light up by it.
     gems: { got: 0, total: level.gems.length, at: null, list: level.gems.map((s) => ({ ...s, taken: false })) },
     blooms: { got: 0, total: level.sprouts.length, at: null, list: level.sprouts.map((s) => ({ ...s, water: 0, open: false })) },
+    // Rafts, each { x, y, w, h } in level pixels, with y moving as the raft floats. They are
+    // drawn from this list, so the shape is kept whatever moves them.
+    rafts: level.rafts.map((r) => ({ ...r })),
     player: { x: level.start.x, y: level.start.y, vx: 0, vy: 0, onGround: true, fuel: 1, thrusting: false, facing: 1, wet: 0, walk: 0, swimming: false, dry: false },
     valves: level.valves.map((v) => ({ ...v, open: false, spin: 0 })),
     bucket: { dy: 0, held: 0, full: false, fill: 0 },
