@@ -24,8 +24,10 @@ export const METAL = 2;
 export const GLASS = 3;
 export const GRATE = 4;
 export const DRAINPIT = 5;
+// A lip is a wall one cell thick, on the left edge of its tile: thin enough for a splash to clear.
+export const LIP = 6;
 
-const MASK_OF = [0, SOLID_WATER | SOLID_PLAYER, SOLID_WATER | SOLID_PLAYER, SOLID_WATER | SOLID_PLAYER, SOLID_PLAYER, DRAIN];
+const MASK_OF = [0, SOLID_WATER | SOLID_PLAYER, SOLID_WATER | SOLID_PLAYER, SOLID_WATER | SOLID_PLAYER, SOLID_PLAYER, DRAIN, SOLID_WATER | SOLID_PLAYER];
 
 export function buildLevel() {
   const tiles = new Uint8Array(W * H);
@@ -34,6 +36,7 @@ export function buildLevel() {
   };
   const tanks = [];
   const plugs = [];
+  const pools = [];
   // A tank is two walls and a floor with a gap in it. The gap is held shut by a plug until its valve is opened.
   const tank = (x0, y0, x1, y1, o0, o1) => {
     fill(x0, y0, x0, y1, METAL);
@@ -42,6 +45,15 @@ export function buildLevel() {
     fill(o0, y1, o1, y1, EMPTY);
     tanks.push({ x: x0 + 1, y: y0 + 1, w: x1 - x0 - 1, h: y1 - y0 - 1 });
     plugs.push({ x: o0, y: y1, w: o1 - o0 + 1 });
+  };
+  // A trough is a small open tank bolted to the side of a big one, brim-full from the start. Its
+  // water goes nowhere by itself: it is there for the jetpack's wash to throw over the side.
+  // The side it goes over is a lip and not a wall, because a splash rises nearly straight and
+  // falls back onto a wall a tile thick. A pool is in tiles too, and may start part-way into one.
+  const trough = (x0, y0, x1, y1) => {
+    fill(x0, y0, x0, y1, LIP);
+    fill(x0, y1 + 1, x1, y1 + 1, METAL);
+    pools.push({ x: x0 + 1 / CPT, y: y0, w: x1 - x0 + 1 - 1 / CPT, h: y1 - y0 + 1 });
   };
   const drain = (x0, x1, y) => {
     fill(x0, y, x1, y, GRATE);
@@ -58,6 +70,10 @@ export function buildLevel() {
   fill(12, 50, 17, 50, ROCK);
   fill(20, 44, 25, 44, ROCK);
   tank(29, 25, 42, 36, 37, 38);
+  // Three ledges up the bare left side, to the corner under the roof and on to the rim of the tank.
+  fill(10, 38, 14, 38, ROCK);
+  fill(2, 32, 6, 32, ROCK);
+  fill(11, 26, 16, 26, ROCK);
   fill(48, 2, 49, 47, ROCK);
   drain(44, 46, 56);
 
@@ -65,6 +81,10 @@ export function buildLevel() {
   fill(51, 50, 54, 50, ROCK);
   fill(56, 44, 59, 44, ROCK);
   tank(60, 23, 75, 34, 67, 69);
+  // A trough on the tank's side, high enough to clear the flight to the valve, and under its
+  // lip a ledge for a sprout: far enough from the well that only the trough's water lands there.
+  trough(56, 31, 59, 32);
+  fill(52, 40, 55, 40, ROCK);
   fill(65, 40, 65, 55, GLASS);
   fill(71, 40, 71, 55, GLASS);
   drain(73, 75, 56);
@@ -75,6 +95,11 @@ export function buildLevel() {
   fill(84, 32, 113, 55, ROCK);
   tank(85, 5, 106, 18, 101, 103);
   fill(91, 27, 95, 27, ROCK);
+  // Rungs up the chimney over the lift, to the rim of the tank. The lowest is out of the
+  // jetpack's reach from the foot of the shaft, so the climb starts where the lift ends.
+  fill(78, 24, 79, 24, ROCK);
+  fill(83, 16, 84, 16, ROCK);
+  fill(78, 9, 79, 9, ROCK);
   fill(97, 32, 107, 32, GRATE);
   fill(97, 33, 113, 35, EMPTY);
   fill(112, 2, 113, 23, ROCK);
@@ -83,13 +108,18 @@ export function buildLevel() {
   fill(114, 36, 117, 55, ROCK);
   fill(118, 42, 141, 55, ROCK);
   fill(142, 29, 177, 55, ROCK);
+  // The far bank: two ledges up to a small tank that waters the last sprout, by the way out.
+  fill(147, 22, 151, 22, ROCK);
+  fill(153, 16, 157, 16, ROCK);
+  tank(160, 6, 165, 11, 162, 163);
 
   const base = new Uint8Array(GW * GH);
   for (let ty = 0; ty < H; ty++) {
     for (let tx = 0; tx < W; tx++) {
       const m = MASK_OF[tiles[ty * W + tx]];
       if (!m) continue;
-      for (let cy = 0; cy < CPT; cy++) base.fill(m, (ty * CPT + cy) * GW + tx * CPT, (ty * CPT + cy) * GW + (tx + 1) * CPT);
+      const cells = tiles[ty * W + tx] === LIP ? 1 : CPT;
+      for (let cy = 0; cy < CPT; cy++) base.fill(m, (ty * CPT + cy) * GW + tx * CPT, (ty * CPT + cy) * GW + tx * CPT + cells);
     }
   }
 
@@ -98,12 +128,14 @@ export function buildLevel() {
     base,
     tanks,
     plugs,
+    pools,
     start: { x: 6 * TILE, y: 56 * TILE - T.playerH },
     // Valve handles, in pixels. Each opens the plug of the same index.
     valves: [
       { x: 34 * TILE, y: 37 * TILE, w: 16, h: 16 },
       { x: 63 * TILE, y: 35 * TILE, w: 16, h: 16 },
       { x: 95 * TILE, y: 19 * TILE, w: 16, h: 16 },
+      { x: 160 * TILE, y: 12 * TILE, w: 16, h: 16 },
     ],
     // The rest are in tiles. The bucket is its outer box; its inside is one tile in on three sides.
     bucket: { x: 33, y: 44, w: 10, h: 8, drop: 3 * TILE },
@@ -115,8 +147,36 @@ export function buildLevel() {
     pit: { x: 118, y: 36, w: 24, h: 6 },
     exit: { x: 166 * TILE, y: 24 * TILE, w: 24, h: 40 },
     // Gems to pick up and sprouts to water, each { x, y } at the middle of the thing, in pixels.
-    gems: [],
-    sprouts: [],
+    gems: [
+      // In plain sight on the way to the first valve, then inside the bucket, where the water will be.
+      { x: 120, y: 376 },
+      { x: 184, y: 326 },
+      { x: 304, y: 396 },
+      // Up the left side: the corner under the roof, and one in the air on the way to the tank's rim.
+      { x: 36, y: 236 },
+      { x: 184, y: 180 },
+      // Just past the gate, to be seen through its bars, and up the lift shaft above what the jetpack reaches from its foot.
+      { x: 412, y: 436 },
+      { x: 644, y: 304 },
+      // By the third valve, and over the third tank at the top of the chimney.
+      { x: 744, y: 196 },
+      { x: 768, y: 30 },
+      // At the blind end of the culvert, which is walked into from the pit once the door is open.
+      { x: 784, y: 278 },
+      // High over the pit, past where a flight from the near rim is still rising, and on the far bank.
+      { x: 1088, y: 210 },
+      { x: 1196, y: 156 },
+    ],
+    sprouts: [
+      // Where the bucket's overflow runs: the one that shows what water does to a sprout.
+      { x: 236, y: 448 - T.sproutH / 2 },
+      // On its ledge under the trough's lip. Nothing reaches it but what the jetpack throws out of the trough.
+      { x: 436, y: 320 - T.sproutH / 2 },
+      // Under the little tank on the far bank, whose valve is a climb away.
+      { x: 1304, y: 232 - T.sproutH / 2 },
+      // In the culvert under the grate, seen from above long before it can be walked to.
+      { x: 804, y: 288 - T.sproutH / 2 },
+    ],
   };
 }
 
@@ -132,7 +192,7 @@ export function mulberry32(seed) {
   };
 }
 
-// The liquid at the start: every tank filled with real particles, held in by its plug.
+// The liquid at the start: every tank filled with real particles, held in by its plug, and every pool.
 // Six floats a particle: position, velocity, a drying timer and an alive flag.
 export function seedParticles(level, seed) {
   const rnd = mulberry32(seed);
@@ -145,6 +205,13 @@ export function seedParticles(level, seed) {
     const y0 = y1 - t.h * TILE * T.tankFill;
     for (let y = y1; y > y0; y -= spacing) {
       for (let x = x0; x < x1; x += spacing) out.push(x + (rnd() - 0.5) * 0.5, y + (rnd() - 0.5) * 0.5, 0, 0, 0, 1);
+    }
+  }
+  // A pool is laid to its brim at resting density, so it stands as still as it starts.
+  const still = Math.sqrt((CELL * CELL) / T.rest);
+  for (const t of level.pools) {
+    for (let y = (t.y + t.h) * TILE - 0.7; y > t.y * TILE + 0.3; y -= still) {
+      for (let x = t.x * TILE + 0.7; x < (t.x + t.w) * TILE - 0.7; x += still) out.push(x + (rnd() - 0.5) * 0.5, y + (rnd() - 0.5) * 0.5, 0, 0, 0, 1);
     }
   }
   return new Float32Array(out);
