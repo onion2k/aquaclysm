@@ -156,8 +156,11 @@ export const GOVERNOR = {
   // much the slower, so the picture does not flicker between tiers.
   downWindows: 2,
   upWindows: 20,
-  // A climb that had to be undone doubles the wait before the next, up to this many times over.
-  backoffMost: 16,
+  // A climb that had to be undone makes the wait before the next this many times longer, up
+  // to `backoffMost` times the first: a machine on the edge of a tier tries the dearer one
+  // after twenty seconds, then a minute, then three, then every nine.
+  backoff: 3,
+  backoffMost: 27,
   // A gap longer than this is a hidden tab or a stall, not the pass's cost, and is not counted.
   ignoreMs: 250,
   // A step down that left frames at this share of what they were, or more, bought nothing:
@@ -214,7 +217,7 @@ export function createGovernor(knobs = {}) {
     slowSum = isSlow ? slowSum + mean : 0;
     fast = isFast ? fast + 1 : 0;
     if (slow >= G.downWindows && g.quality > 0) {
-      if (g.quality === climbed) backoff = Math.min(G.backoffMost, backoff * 2);
+      if (g.quality === climbed) backoff = Math.min(G.backoffMost, backoff * G.backoff);
       climbed = -1;
       probe = slowSum / slow;
       change(g.quality - 1);

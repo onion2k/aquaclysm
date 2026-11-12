@@ -7,6 +7,8 @@
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="theme-color" content="#0b0c14" />
     <title>Sluice</title>
+    <link rel="manifest" href="manifest.json" />
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' shape-rendering='crispEdges'%3E%3Crect width='16' height='16' fill='%231a1c2c'/%3E%3Crect x='3' y='2' width='10' height='3' fill='%23566c86'/%3E%3Crect x='7' y='5' width='2' height='2' fill='%23b13e53'/%3E%3Crect x='7' y='7' width='2' height='1' fill='%2373eff6'/%3E%3Crect x='6' y='8' width='4' height='1' fill='%2341a6f6'/%3E%3Crect x='5' y='9' width='6' height='3' fill='%233b5dc9'/%3E%3Crect x='6' y='12' width='4' height='1' fill='%233b5dc9'/%3E%3Crect x='6' y='9' width='1' height='2' fill='%2373eff6'/%3E%3Crect x='2' y='14' width='12' height='1' fill='%23257179'/%3E%3C/svg%3E" />
     <style>
       /* The game is drawn at 480 by 270 and scaled up with hard pixels. On a desk it sits in a
          fixed 960 by 540 frame; on a phone it fills the screen, landscape only. */
@@ -62,10 +64,27 @@
       #rotate {
         display: none;
       }
+      /* Fullscreen on a desk lets the frame grow to the screen, still 16 by 9 and still hard pixels. */
+      :fullscreen #frame {
+        width: min(100vw, calc(100dvh * 16 / 9));
+        outline: none;
+      }
       @media (pointer: coarse) {
         #frame {
           width: min(100vw, calc(100dvh * 16 / 9));
           outline: none;
+        }
+        /* The thumbs' buttons are only there while there is something to steer: the title, the
+           pause and the cleared screen take a tap anywhere. */
+        .pad.move {
+          transition: opacity 0.25s;
+        }
+        body:not([data-shell='playing']) .pad.move {
+          opacity: 0;
+          pointer-events: none;
+        }
+        body:not([data-shell='playing']) #pause {
+          visibility: hidden;
         }
         #touch {
           display: block;
@@ -96,18 +115,31 @@
           width: 23vmin;
           height: 23vmin;
         }
-        #again,
-        #mute {
+        /* The top right holds the buttons that are not steering, right to left: pause, restart,
+           sound, fullscreen. The bottom left holds the walk and the bottom right the jet; the
+           space above and to the left of the jet is kept for a fourth control. */
+        .top {
           position: fixed;
           top: max(10px, env(safe-area-inset-top));
-          right: max(10px, env(safe-area-inset-right));
           bottom: auto;
           width: 11vmin;
           height: 11vmin;
           font-size: 5vmin;
         }
-        #mute {
+        #pause {
+          right: max(10px, env(safe-area-inset-right));
+        }
+        #again {
           right: calc(max(10px, env(safe-area-inset-right)) + 13vmin);
+        }
+        #mute {
+          right: calc(max(10px, env(safe-area-inset-right)) + 26vmin);
+        }
+        #full {
+          right: calc(max(10px, env(safe-area-inset-right)) + 39vmin);
+        }
+        .pad[hidden] {
+          display: none;
         }
       }
       @media (pointer: coarse) and (orientation: portrait) {
@@ -124,7 +156,7 @@
       }
     </style>
   </head>
-  <body>
+  <body data-shell="title">
     <div id="frame">
       <canvas id="back" width="480" height="270"></canvas>
       <canvas id="water" width="480" height="270"></canvas>
@@ -134,11 +166,13 @@
       <div id="msg" hidden></div>
     </div>
     <div id="touch">
-      <button class="pad" id="left" data-hold="left" aria-label="Move left">&#9664;</button>
-      <button class="pad" id="right" data-hold="right" aria-label="Move right">&#9654;</button>
-      <button class="pad" id="jet" data-hold="jet" aria-label="Fire jetpack">&#9650;</button>
-      <button class="pad" id="again" data-restart aria-label="Restart level">&#8635;</button>
-      <button class="pad" id="mute" data-mute aria-label="Sound on or off">&#9835;</button>
+      <button class="pad move" id="left" data-hold="left" aria-label="Move left">&#9664;</button>
+      <button class="pad move" id="right" data-hold="right" aria-label="Move right">&#9654;</button>
+      <button class="pad move" id="jet" data-hold="jet" aria-label="Fire jetpack">&#9650;</button>
+      <button class="pad top" id="pause" data-tap="pause" aria-label="Pause">II</button>
+      <button class="pad top" id="again" data-tap="restart" aria-label="Restart level">&#8635;</button>
+      <button class="pad top" id="mute" data-tap="mute" aria-label="Sound on or off">&#9835;</button>
+      <button class="pad top" id="full" data-tap="full" aria-label="Fullscreen">&#9974;</button>
     </div>
     <div id="rotate">Turn your phone on its side to play.</div>
     <script type="module" src="src/main.js"></script>

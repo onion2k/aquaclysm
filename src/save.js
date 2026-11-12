@@ -1,66 +1,103 @@
-// What is kept in the browser between visits: the best there has been, and the ghost of the
-// quickest run. One record in `localStorage` under `sluice.save.v2`:
+// What is kept in the browser between visits: for each level, the best there has been and the
+// ghost of its quickest run. One record in `localStorage` under `sluice.save.v2`:
 //
-//   { v: 2, time, gems, blooms, splits: [valve, gateOpen, liftTop, doorOpen, win], ghost: { every, data } }
+//   { v: 2, levels: { [level]: { time, gems, blooms, splits: [valve, gateOpen, liftTop, doorOpen, win], ghost: { every, data } } } }
 //
 // `time` is the quickest clock in seconds or null, `gems` and `blooms` the most ever taken in
 // a run (each kept on its own), `splits` the quickest run's clock at each event of SPLITS
 // (null where it never happened) and `ghost` that run's path as `src/ghost.js` records it, or
-// null. The record before this one, `{ time, gems, blooms }` under `sluice.best.v1`, still
-// loads, with no splits and no ghost, and is left where it is.
+// null. Levels sit side by side under their names, so a second level needs no third version.
+// The record before this one, `{ time, gems, blooms }` under `sluice.best.v1`, was the first
+// level's: it still loads for that level, with no splits and no ghost, and is left where it is.
 //
 // What is read back is treated as if anyone had written it: whatever is not the shape above
 // is refused field by field, never trusted.
 import { SPLITS } from './shell.js';
-import { cleanGhost } from './ghost.js';
+import { cleanGhost, ghostLength } from './ghost.js';
 
-const KEY = 'sluice.save.v2';
-const OLD_KEY = 'sluice.best.v1';
-// No run lasts a day: a clock beyond it was not written by this game.
-const LONGEST = 86400;
+export const SAVE = {
+  key: 'sluice.save.v2',
+  old: 'sluice.best.v1',
+  // The level the old record belonged to: there was only one.
+  oldLevel: 'one',
+  // No run lasts a day: a clock beyond it was not written by this game.
+  longest: 86400,
+  // A record longer than this many characters was not written by this game, and is not even
+  // parsed: a ghost of ten minutes is 24,000 of them, and a few levels of those fit well under.
+  most: 400000,
+  // At most this many levels are read back, each under a short plain name.
+  levels: 32,
+  name: /^[a-z0-9-]{1,24}$/,
+};
 
 const count = (v) => (Number.isInteger(v) && v >= 0 && v < 1000 ? v : 0);
-const clock = (v) => (typeof v === 'number' && Number.isFinite(v) && v > 0 && v < LONGEST ? v : null);
+const clock = (v) => (typeof v === 'number' && Number.isFinite(v) && v > 0 && v < SAVE.longest ? v : null);
 const noSplits = () => SPLITS.map(() => null);
 // Splits are exactly one for each event, each a clock or null: anything else is none at all.
 const splits = (v) => (Array.isArray(v) && v.length === SPLITS.length ? v.map(clock) : noSplits());
+const isRecord = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
 const empty = () => ({ best: { time: null, gems: 0, blooms: 0, splits: noSplits() }, ghost: null });
 
+// One level's entry, cleaned. Splits and a ghost belong to the quickest run, so without its
+// clock they mean nothing, and a ghost that runs on for longer than that run is not its ghost.
+function cleanLevel(raw) {
+  if (!isRecord(raw)) return null;
+  const time = clock(raw.time);
+  const ghost = time === null ? null : cleanGhost(raw.ghost);
+  return {
+    best: { time, gems: count(raw.gems), blooms: count(raw.blooms), splits: time === null ? noSplits() : splits(raw.splits) },
+    ghost: ghost && ghostLength(ghost) <= time + 1 ? ghost : null,
+  };
+}
+
 const parse = (store, key) => {
-  const raw = JSON.parse(store?.getItem(key) ?? 'null');
-  return raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : null;
+  const text = store?.getItem(key);
+  if (typeof text !== 'string' || text.length > SAVE.most) return null;
+  const raw = JSON.parse(text);
+  return isRecord(raw) ? raw : null;
 };
 
-// Gives back `{ best: { time, gems, blooms, splits }, ghost }`, from the new record if there
-// is a sound one, from the old one if not, and empty otherwise.
-export function loadSave(store = globalThis.localStorage) {
+// The whole record, cleaned: `{ v: 2, levels: { [level]: { best, ghost } } }`, with every
+// level that was sound in it and none that was not.
+export function readRecord(store = globalThis.localStorage) {
+  const out = { v: 2, levels: {} };
   try {
-    const raw = parse(store, KEY);
-    if (raw && raw.v === 2) {
-      const time = clock(raw.time);
-      // Splits and a ghost belong to the quickest run, so without its clock they mean nothing.
-      return {
-        best: { time, gems: count(raw.gems), blooms: count(raw.blooms), splits: time === null ? noSplits() : splits(raw.splits) },
-        ghost: time === null ? null : cleanGhost(raw.ghost),
-      };
+    const raw = parse(store, SAVE.key);
+    if (raw?.v !== 2 || !isRecord(raw.levels)) return out;
+    for (const name of Object.keys(raw.levels).slice(0, SAVE.levels)) {
+      if (!SAVE.name.test(name)) continue;
+      const level = cleanLevel(raw.levels[name]);
+      if (level) out.levels[name] = level;
     }
   } catch {
-    // A record that does not parse is no record: the old one is tried next.
+    // A record that does not parse is no record.
   }
-  try {
-    const old = parse(store, OLD_KEY);
-    if (old) return { best: { time: clock(old.time), gems: count(old.gems), blooms: count(old.blooms), splits: noSplits() }, ghost: null };
-  } catch {
-    // Nor is this one.
+  return out;
+}
+
+// Gives back one level's `{ best: { time, gems, blooms, splits }, ghost }`: from the record if
+// it has the level, from the old record if the level is the one it belonged to, and empty
+// otherwise. It never throws.
+export function loadSave(level, store = globalThis.localStorage) {
+  const kept = readRecord(store).levels[level];
+  if (kept) return kept;
+  if (level === SAVE.oldLevel) {
+    try {
+      const old = cleanLevel(parse(store, SAVE.old));
+      if (old) return { best: { ...old.best, splits: noSplits() }, ghost: null };
+    } catch {
+      // Nor is this one.
+    }
   }
   return empty();
 }
 
-// Folds a finished run, `{ time, gems, blooms, splits, ghost }`, into what is saved: the
+// Folds a finished run, `{ time, gems, blooms, splits, ghost }`, into one level's save: the
 // quickest time, the most gems and the most blooms, each on its own, and the splits and the
-// ghost of whichever run is the quickest. A run with no sound clock changes nothing.
-export function saveRun(save, run, store = globalThis.localStorage) {
-  const time = clock(run.time);
+// ghost of whichever run is the quickest. Writes it beside the other levels' and gives back
+// the level's new save. A run with no sound clock changes nothing.
+export function saveRun(level, save, run, store = globalThis.localStorage) {
+  const time = clock(run?.time);
   if (time === null) return save;
   const quicker = save.best.time === null || time < save.best.time;
   const next = {
@@ -72,12 +109,19 @@ export function saveRun(save, run, store = globalThis.localStorage) {
     },
     ghost: quicker ? cleanGhost(run.ghost) : save.ghost,
   };
-  const write = (ghost) => store?.setItem(KEY, JSON.stringify({ v: 2, ...next.best, ghost }));
+  const others = readRecord(store).levels;
+  const write = (ghost) => {
+    const levels = {};
+    for (const [name, l] of Object.entries(others)) levels[name] = { ...l.best, ghost: l.ghost };
+    levels[level] = { ...next.best, ghost };
+    store?.setItem(SAVE.key, JSON.stringify({ v: 2, levels }));
+  };
   try {
     write(next.ghost);
   } catch {
     try {
       // A store too full for the ghost may still take the record without it.
+      // The ghost is still raced for the rest of this visit: it is only not kept.
       write(null);
     } catch {
       // A full or forbidden store loses the record and nothing else.

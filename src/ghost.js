@@ -21,7 +21,7 @@ export const GHOST = {
   jump: 48,
   // How solid the figure is drawn, and how near the player it must be to be left out, so the
   // two do not smear into one at the start of a run.
-  alpha: 0.5,
+  alpha: 0.7,
   near: 5,
 };
 
@@ -76,6 +76,10 @@ export function cleanGhost(raw) {
   return { every, data };
 }
 
+// The game's clock at a clean record's last sample, in seconds: the run it was taken from
+// ended within one interval after it.
+export const ghostLength = (record, step = T.step) => ((record.data.length / 4 - 1) * record.every + 1) * step;
+
 // Plays a record back. `at(time)` gives where the ghost is at that reading of the game's
 // clock as { x, y, facing, thrusting }, or null once its run is over. A record that does
 // not pass `cleanGhost` gives no ghost at all.
@@ -98,12 +102,14 @@ export function createGhost(raw, step = T.step) {
     record,
     samples: n,
     // How long the recorded run lasts, in seconds of the game's clock.
-    length: ((n - 1) * record.every + 1) * step,
+    length: ghostLength(record, step),
     at(time) {
       // Sample k was taken after step k * every + 1, since the first step is the first sample.
       const f = Math.max(0, (time / step - 1) / record.every);
-      const i = Math.floor(f);
-      if (i >= n - 1 && f > n - 1) return null;
+      // The run went on for up to one interval after its last sample, to the step that ended
+      // it, so the last place is held that long before the ghost is gone.
+      if (f > n) return null;
+      const i = Math.min(n - 1, Math.floor(f));
       const j = Math.min(n - 1, i + 1);
       const jumped = Math.abs(xs[j] - xs[i]) > GHOST.jump || Math.abs(ys[j] - ys[i]) > GHOST.jump;
       const k = jumped ? 0 : f - i;
@@ -147,11 +153,22 @@ export function drawGhost(ctx, ghost, time, cam, player) {
   if (sx < -T.playerW || sy < -T.playerH - 6 || sx > ctx.canvas.width || sy > ctx.canvas.height) return false;
   ctx.save();
   // The figure shimmers a little, by the game's clock, so it reads as something not quite there.
-  ctx.globalAlpha = GHOST.alpha * (0.8 + 0.2 * Math.sin(time * 9));
+  const a = GHOST.alpha * (0.8 + 0.2 * Math.sin(time * 9));
+  const flip = (row, c) => sx + (at.facing < 0 ? row.length - 1 - c : c);
+  // A faint body inside a brighter outline, so it reads as a figure and not as a wire.
+  ctx.globalAlpha = a * 0.35;
+  ctx.fillStyle = C.sky;
+  for (let r = 0; r < FIGURE.length; r++) {
+    const row = FIGURE[r];
+    const from = row.indexOf('X');
+    const to = row.lastIndexOf('X');
+    for (let c = from + 1; c < to; c++) if (row[c] !== 'X') ctx.fillRect(flip(row, c), sy + r, 1, 1);
+  }
+  ctx.globalAlpha = a;
   ctx.fillStyle = C.cyan;
   for (let r = 0; r < FIGURE.length; r++) {
     const row = FIGURE[r];
-    for (let c = 0; c < row.length; c++) if (row[c] === 'X') ctx.fillRect(sx + (at.facing < 0 ? row.length - 1 - c : c), sy + r, 1, 1);
+    for (let c = 0; c < row.length; c++) if (row[c] === 'X') ctx.fillRect(flip(row, c), sy + r, 1, 1);
   }
   if (at.thrusting) {
     ctx.fillStyle = C.white;
