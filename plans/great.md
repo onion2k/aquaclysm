@@ -1,0 +1,87 @@
+# Great: the road from a good level to a great game
+
+State: building, 2026-11-12, on branch `juice`. Pass 1 of 5 is being built.
+
+The user asked for all of it: the sixteen things listed on 2026-11-12 that would take the
+game from good to great, and three more of their own: improvements to collect (a better
+jetpack, a magnet for gems), ice that has to be melted with the jetpack, and a tool on a
+button that freezes water, with a reason for it in the levels.
+
+This file is the map. Each pass has a plan of its own, written before the pass is built,
+and this file says where each stands. Features are planned and designed on Fable 5.2 and
+built by Opus 5.5 builders, each in a worktree; a feature is pushed when it is merged and
+`npm run full` is green.
+
+## What the user has decided
+
+Still holding: valves open by flying into them; fuel refills on landing; the player can
+never be stuck; nothing hurts the player; water is the only liquid; pixel art; a fixed
+frame on a desk and landscape on a phone; particle liquid on the GPU.
+
+Changed on 2026-11-12, by asking for the list below:
+
+- **More than one level.** "Just one level to start with" is over: there are levels, and a way to choose one.
+- **Water comes back.** The supply was generous and finite. Spilled and drained water now
+  returns to the tank it came from, so a flow can be sent the wrong way and the player is
+  still never stuck. An open tap therefore runs for as long as its water finds a drain.
+- **A fourth control.** Left, right and jetpack were the only controls in play. The freeze
+  tool is a button of its own, on the keyboard and on the touch screen.
+
+## The passes
+
+Each is a set of parts that can be built side by side, then merged, played and pushed.
+A later pass is designed while the one before it is built.
+
+### Pass 1: depth (`plans/depth.md`)
+
+- [ ] E. Shadows and light shafts, and three tiers of quality (list item 3)
+- [ ] F. Front of house: title, pause, ghost, medals, splits, save, phone, a quality governor (4, part of 2)
+- [ ] G. A livelier picture: the player animated, a backdrop with depth, machines and pipes (5)
+- [ ] H. A raft and a secret (6)
+
+### Pass 2: the ground for everything after (`plans/kit.md`, to be written)
+
+Nothing below can be built side by side while every mechanism is one of a kind and every
+rule lives in one file. This pass makes room.
+
+- [ ] K. The kit of parts: each kind of mechanism a module of its own (its rule, its
+  picture, its light, its sound and spray), a level a list of parts, any number of each;
+  levels in a registry, a way to move between them, a record for each. Level one rebuilt
+  from the kit and proved the same as before. (ground for 7, 8, 9 and the user's three)
+- [ ] L. The liquid learns three things: water that returns to its tank, cells of ice
+  (liquid in an ice cell is held still until the cell thaws), and a window of the density
+  read back so the game can know where water is to freeze it. (ground for 7, ice, freeze)
+- [ ] P. A live tuning panel and a frame-time readout with a budget, for the user to find
+  the feel and the frame rate on a real GPU and a real phone. (1, 2)
+- [ ] W. Wetter water, in the post pass: lights reflected in the surface, mist where
+  streams land, surfaces that darken where water has been. (12)
+
+### Pass 3: new things to do, each a part in the kit (`plans/toys.md`, to be written)
+
+- [ ] I. Ice, melted by the jetpack's flame. (the user's)
+- [ ] Z. The freeze tool, on its own button, with a charge. (the user's)
+- [ ] U. Improvements to collect: a better jetpack, a magnet for gems. (the user's)
+- [ ] R. Routing: levers and flaps that send a flow one way or the other. (7)
+- [ ] T. Water toys: a tipping bucket, a fountain to ride, floating crates. (8)
+
+### Pass 4: levels and the reasons to play them (`plans/levels.md`, to be written)
+
+- [ ] A level select, and levels two and three, each built around what pass 3 added: one
+  where ice must be melted and an improvement is found, one where water must be frozen
+  and sent the right way. (9)
+- [ ] Level one's first thirty seconds as a lesson without words. (13)
+- [ ] Reasons to master it: medals for each level, routes for the quick, challenges. (10)
+- [ ] A random-play check that hunts for places the player can be stuck, on every level. (16)
+
+### Pass 5: finish (`plans/finish.md`, to be written)
+
+- [ ] Comfort and access: reduced motion, states told by shape as well as colour, a
+  gamepad, keys that can be changed. (14)
+- [ ] Sound: the water's loudness from the real flow, and a sheet for the user to tune by ear. (11)
+- [ ] A phone pass: buttons, buzz, performance, and how to get it onto a real phone. (15)
+
+## What only the user can do
+
+Play it and say whether it is fun. Hear it. Run it on a real GPU and a real phone: every
+check so far has been on Chromium's CPU adapter. Pass 2's panel and readout are built so
+that those three take minutes.

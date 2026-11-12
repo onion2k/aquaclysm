@@ -1,6 +1,6 @@
 # Depth: shadows, a front of house, a livelier picture, and a raft
 
-State: building, 2026-11-12, on branch `juice`.
+State: building, 2026-11-12, on branch `juice`. Pass 1 of `plans/great.md`. Built by Opus 5.5 builders; three parts have unfinished work parked from builders that were stopped.
 
 The game is lit, loud and has things to do, but it starts cold, ends flat, is drawn
 sparely, and its lights pass through walls. This makes the one level a finished thing: light
@@ -46,7 +46,7 @@ a fixed frame on a desk and landscape on a phone; particle liquid on the GPU.
   with `--phone --size 844x390`, their paths in the report. Iterate on the look: a first
   pass that merely works is not the goal.
 - **Commit on your branch** when green, in the house voice (a sentence, a blank line, a
-  body saying what and why), ending `Co-Authored-By: Claude Fable 5.2 <noreply@anthropic.com>`.
+  body saying what and why), ending with the co-author line your own session's instructions give.
   Do not push. Do not merge.
 - **Report:** what was built, each check with its output, the pictures, what was not
   verified said plainly, and what another part or a frozen file now needs.
