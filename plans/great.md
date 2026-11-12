@@ -36,8 +36,8 @@ A later pass is designed while the one before it is built.
 
 - [ ] E. Shadows and light shafts, and three tiers of quality (list item 3)
 - [x] F. Front of house: title, pause, ghost, medals, splits, save, phone, a quality governor (4, part of 2)
-- [ ] G. A livelier picture: the player animated, a backdrop with depth, machines and pipes (5)
-- [ ] H. A raft and a secret (6)
+- [x] G. A livelier picture: the player animated, a backdrop with depth, machines and pipes (5)
+- [x] H. A raft and a secret (6)
 
 ### Pass 2: the ground for everything after (`plans/kit.md`, to be written)
 

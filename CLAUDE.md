@@ -14,12 +14,13 @@ is being grown; _What is not held_ is long.
 ## Commands
 
     node serve.mjs            the game at http://localhost:5190 (or $PORT)
-    npm run check             the quick check: every module parses, then rules, sparks and reach (~45 s)
+    npm run check             the quick check: every module parses, then rules, sparks, drawn and reach (~70 s)
     npm run full              the full check: the quick check, then house, hear and play (~10 min on the CPU adapter)
     node tools/play.mjs --gpu the same play on the machine's GPU, in real time (~45 s)
     node tools/rules.mjs      gems and sprouts, in Node, with made-up sensor readings
     node tools/sparks.mjs     effects, camera and lights, in Node: bounded, repeatable, never writing the game
-    node tools/reach.mjs      the level against the jetpack, in Node: finishable, not skippable, every gem at its stage
+    node tools/drawn.mjs      the drawing, in Node: whole pixels, the palette, a ceiling of rectangles, never writing the game
+    node tools/reach.mjs      the level against the jetpack, in Node: finishable, not skippable, every gem at its stage, nowhere to be stuck
     node tools/house.mjs      the front of house, in dry mode: title, pause, ghost, save, medals, the governor (~1 min)
     node tools/hear.mjs       the sound rendered offline: every event heard, nothing clipping (--wav writes it out)
     node tools/play.mjs       the level played in a real browser with the real liquid (~7 min on the CPU adapter)
@@ -102,8 +103,8 @@ Every path a new thing can reach:
   of `UPDATE`). A new one goes through `placeSolids` and is drawn snapped to cells.
 - **The level's proof:** a new platform, wall or number in `tuning.js` can make the level
   skippable or unfinishable. `tools/reach.mjs` after either.
-- **Sixteen sensors**, in one uniform array: `PROBES`. Eleven are used (four of them the
-  sprouts'). A new one takes a slot and a box in `probeRects`.
+- **Sixteen sensors**, in one uniform array: `PROBES`. Twelve are used (four of them the
+  sprouts', one a raft's). A new one takes a slot and a box in `probeRects`.
 - **A new event** is added to the header of `src/game.js`, and then `tools/hear.mjs` fails
   until `src/sound.js` gives it a sound. `src/fx.js` and `src/camera.js` take it by name.
 - **Twenty-four lights** at most reach the post pass (`MAX_LIGHTS`); `collectLights` picks
