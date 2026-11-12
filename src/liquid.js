@@ -6,13 +6,42 @@
 // level's mask. That is enough for it to pour, pool, level out and press through a gap.
 //
 // The game never reads a particle. It asks for sums inside a few boxes (the sensors), which
-// come back from the GPU a frame or two late.
+// come back from the GPU a frame or two late, and now and then for a window of the density.
+//
+// A particle's last float says what it is: `source + 1` while it lives, where `source` is the
+// tank or pool it was laid in; `-(source + 1)` while it waits to be laid back in that source;
+// and 0 once it is gone for good. Where water used to be lost (a drain, the level's edge, a film
+// dried up on a floor) it waits instead, if its source takes its water back, and its drying
+// timer becomes the wait. A source that has no entry in the table takes nothing back, so with
+// no table the liquid loses its water exactly as it always has.
+//
+// A cell whose mask has the ice bit (8) holds whatever particles are in it: they are not
+// counted, not moved and not pushed out. Frozen is only what the mask says, so a cell that
+// stops being ice lets its water go where it lay.
 import { CELL, GW, GH } from './level.js';
 import { PROBES } from './game.js';
 import { T } from './tuning.js';
 
+// The liquid's own knobs for what it learnt in pass 2. They belong in `src/tuning.js` beside
+// the rest of the liquid's numbers, and are kept here only until that file can take them.
+const LQ = {
+  // How many sources the table holds: the uniform array's length.
+  sources: 16,
+  // Seconds a lost particle waits before it is laid back, the least and the most. Each particle
+  // waits its own time in between, so a drained flood comes back as a run and not as a slab.
+  waitMin: 1,
+  waitMax: 3,
+  // The side of the window of density, in cells.
+  window: 64,
+};
+
+// The mask bit for ice. Its name belongs in `src/level.js` beside SOLID_WATER, SOLID_PLAYER and
+// DRAIN, and is kept here only until that file can take it. An ice cell is written as 1 | 2 | 8.
+const ICE = 8;
+
 const COMMON = /* wgsl */ `
 const CELL: f32 = ${CELL}.0;
+const ICE: u32 = ${ICE}u;
 struct Sim {
   grid: vec2u,
   count: u32,
@@ -51,13 +80,21 @@ fn main(@builtin(global_invocation_id) id: vec3u) {
   let g = p.pos / CELL - 0.5;
   let b = vec2i(floor(g));
   let f = g - floor(g);
+  // The four cells' masks are read first. The particle's own cell is always one of the four, so
+  // a frozen particle is told and left out without a read more than before.
+  var cells: array<u32, 4>;
+  for (var j = 0; j < 4; j++) {
+    let c = b + vec2i(j & 1, j >> 1u);
+    cells[j] = 1u;
+    if (!outside(c)) { cells[j] = textureLoad(mask, c, 0).r; }
+  }
+  let at = own - b;
+  if ((cells[at.x + 2 * at.y] & ICE) != 0u) { return; }
   for (var j = 0; j < 4; j++) {
     let o = vec2i(j & 1, j >> 1u);
     let w = select(1.0 - f.x, f.x, o.x == 1) * select(1.0 - f.y, f.y, o.y == 1);
     var c = b + o;
-    var walled = outside(c);
-    if (!walled) { walled = (textureLoad(mask, c, 0).r & 1u) != 0u; }
-    if (walled) { c = own; }
+    if ((cells[j] & 1u) != 0u) { c = own; }
     let k = (u32(c.y) * sim.grid.x + u32(c.x)) * 3u;
     atomicAdd(&acc[k], i32(round(w * 64.0)));
     atomicAdd(&acc[k + 1u], i32(round(p.vel.x * w * 4.0)));
@@ -103,12 +140,19 @@ fn main(@builtin(global_invocation_id) id: vec3u) {
 `;
 
 // Moves every particle one substep: pressure, gravity, a little of its neighbours' velocity,
-// the player's shove and jet wash, then the walls.
+// the player's shove and jet wash, then the walls. And lays back any whose wait is over.
+//
+// A source's entry is its inlet, a box in level pixels, and the velocity water is laid in it
+// with; `vel.z` says what it does with water that is lost: 0 lets it go, 1 takes it back, 2
+// takes it back and keeps it waiting until told 1 (a fountain that is off).
 const UPDATE = /* wgsl */ `${COMMON}
+struct Source { inlet: vec4f, vel: vec4f };
+const SOURCES: u32 = ${LQ.sources}u;
 @group(0) @binding(0) var<uniform> sim: Sim;
 @group(0) @binding(1) var<storage, read_write> parts: array<Particle>;
 @group(0) @binding(2) var<storage, read> grid: array<vec4f>;
 @group(0) @binding(3) var mask: texture_2d<u32>;
+@group(0) @binding(4) var<uniform> sources: array<Source, SOURCES>;
 
 fn maskAt(c: vec2i) -> u32 {
   if (c.x < 0 || c.y < 0 || c.x >= i32(sim.grid.x) || c.y >= i32(sim.grid.y)) { return 1u; }
@@ -140,21 +184,80 @@ fn hash(n: u32) -> f32 {
   x = ((x >> ((x >> 28u) + 4u)) ^ x) * 277803737u;
   return f32((x >> 22u) ^ x) / 4294967295.0;
 }
+// What a source does with its lost water, from its index; one with no entry lets it go.
+fn modeOf(s: u32) -> f32 {
+  if (s >= SOURCES) { return 0.0; }
+  return sources[s].vel.z;
+}
+// Where water would once have been lost. It waits to go back to its source if the source takes
+// it, and is gone if not. The drying timer is free while it waits, so it is the wait.
+fn retire(p: ptr<function, Particle>, i: u32) {
+  let s = u32(max(round((*p).alive), 1.0)) - 1u;
+  if (modeOf(s) > 0.5) {
+    (*p).alive = -f32(s + 1u);
+    (*p).dry = ${LQ.waitMin.toFixed(2)} + ${(LQ.waitMax - LQ.waitMin).toFixed(2)} * hash(i ^ 0x5bd1e995u);
+  } else {
+    (*p).alive = 0.0;
+  }
+  (*p).pos = vec2f(-64.0);
+  (*p).vel = vec2f(0.0);
+}
 
 @compute @workgroup_size(64)
 fn main(@builtin(global_invocation_id) id: vec3u) {
   let i = id.x;
   if (i >= sim.count) { return; }
   var p = parts[i];
+
+  // A waiting particle counts its wait down, then is laid at a random place in its source's
+  // inlet. Only the timer is written while it counts, which is the least a wait can cost.
+  if (p.alive < -0.5) {
+    if (p.dry > 0.0) {
+      p.dry = max(0.0, p.dry - sim.dt);
+      parts[i].dry = p.dry;
+      if (p.dry > 0.0) { return; }
+    }
+    let s = u32(round(-p.alive)) - 1u;
+    let mode = modeOf(s);
+    // A source holding its water sends each particle round another wait, so that when it lets
+    // go its water comes back as a run over a few seconds and not all in one substep.
+    if (mode > 1.5) {
+      parts[i].dry = ${LQ.waitMin.toFixed(2)} + ${(LQ.waitMax - LQ.waitMin).toFixed(2)} * hash(i ^ (sim.frame * 0x27d4eb2fu));
+      return;
+    }
+    if (mode < 0.5) {
+      // The source stopped taking its water back while this waited: it is gone, as it would
+      // have been had the source never taken it.
+      parts[i].alive = 0.0;
+      return;
+    }
+    let src = sources[s];
+    let r = vec2f(hash(i ^ (sim.frame * 0x9e3779b9u)), hash(i ^ (sim.frame * 0x85ebca6bu) ^ 0xc2b2ae35u));
+    p.pos = src.inlet.xy + r * src.inlet.zw;
+    p.vel = src.vel.xy;
+    p.dry = 0.0;
+    p.alive = f32(s + 1u);
+    parts[i] = p;
+    return;
+  }
   if (p.alive < 0.5) { return; }
 
   let own = vec2i(floor(p.pos / CELL));
   let m = maskAt(own);
+  // Ice holds what is in it, at rest, until the cell thaws. It is solid too, and comes first so
+  // that frozen water is neither swallowed by a drain under the ice nor pushed out of it as a
+  // particle caught in any other solid is.
+  if ((m & ICE) != 0u) {
+    if (p.vel.x != 0.0 || p.vel.y != 0.0 || p.dry != 0.0) {
+      p.vel = vec2f(0.0);
+      p.dry = 0.0;
+      parts[i] = p;
+    }
+    return;
+  }
   let lost = own.x < 0 || own.y < 0 || own.x >= i32(sim.grid.x) || own.y >= i32(sim.grid.y);
   if (lost || (m & 4u) != 0u) {
-    p.alive = 0.0;
-    p.pos = vec2f(-64.0);
-    p.vel = vec2f(0.0);
+    retire(&p, i);
     parts[i] = p;
     return;
   }
@@ -228,14 +331,9 @@ fn main(@builtin(global_invocation_id) id: vec3u) {
   } else {
     p.dry = max(0.0, p.dry - 2.0 * sim.dt);
   }
-  if (p.dry > ${T.dryAfter.toFixed(1)} * (0.7 + 0.6 * hash(i))) {
-    p.alive = 0.0;
-    pos = vec2f(-64.0);
-    v = vec2f(0.0);
-  }
-
   p.pos = pos;
   p.vel = v;
+  if (p.dry > ${T.dryAfter.toFixed(1)} * (0.7 + 0.6 * hash(i))) { retire(&p, i); }
   parts[i] = p;
 }
 `;
@@ -427,11 +525,16 @@ export async function createLiquid(canvas, { software = false } = {}) {
   const simBuf = device.createBuffer({ size: 64, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
   const viewBuf = device.createBuffer({ size: 32, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
   const accBuf = device.createBuffer({ size: cells * 12, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST });
-  const gridBuf = device.createBuffer({ size: cells * 16, usage: GPUBufferUsage.STORAGE });
+  // The grid can be copied out, so that a window of it can be read back.
+  const gridBuf = device.createBuffer({ size: cells * 16, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_SRC });
   const rectBuf = device.createBuffer({ size: PROBES * 16, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
   const sumBuf = device.createBuffer({ size: PROBES * 16, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_SRC });
   const maskTex = device.createTexture({ size: [GW, GH], format: 'r8uint', usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST });
   const maskView = maskTex.createView();
+  // The table of sources: for each, its inlet and what it does with lost water. All zero, which
+  // is no entry for any, until a reset or `source` says otherwise.
+  const sourceBuf = device.createBuffer({ size: LQ.sources * 32, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
+  const sourceData = new Float32Array(LQ.sources * 8);
 
   // Readings are copied here to be read back. There are a few, so a slow read never holds up a step.
   const idle = [];
@@ -456,27 +559,120 @@ export async function createLiquid(canvas, { software = false } = {}) {
   let sent = 0;
   let seen = 0;
 
+  // The window of density: the request to send next, whether one is being read back, the last
+  // that landed, and how many have. Its buffer is made on the first look, so a game that never
+  // looks never pays for it.
+  const WIN_W = Math.min(LQ.window, GW);
+  const WIN_H = Math.min(LQ.window, GH);
+  let winBuf = null;
+  let wanted = null;
+  let winBusy = false;
+  let lastWindow = null;
+  let stamp = 0;
+
   const bind = (pipeline, resources) =>
     device.createBindGroup({
       layout: pipeline.getBindGroupLayout(0),
       entries: resources.map((r, binding) => ({ binding, resource: r instanceof GPUTextureView ? r : { buffer: r } })),
     });
 
-  function reset(particles) {
+  // One source's entry into the table, at its slot: `{ x, y, w, h, vx, vy, back, hold }`, or
+  // null for none. The inlet is in level pixels and the velocity in pixels a second.
+  function encodeSource(i, e) {
+    const o = i * 8;
+    sourceData.fill(0, o, o + 8);
+    if (!e) return;
+    sourceData[o] = e.x;
+    sourceData[o + 1] = e.y;
+    sourceData[o + 2] = e.w;
+    sourceData[o + 3] = e.h;
+    sourceData[o + 4] = e.vx ?? 0;
+    sourceData[o + 5] = e.vy ?? 0;
+    sourceData[o + 6] = e.back === false ? 0 : e.hold ? 2 : 1;
+  }
+
+  // `sources` is the table, by the index each particle carries: an array of up to sixteen
+  // entries, any of them null. Left out, no source takes its water back.
+  function reset(particles, sources = []) {
     partBuf?.destroy();
     count = particles.length / 6;
-    partBuf = device.createBuffer({ size: Math.max(24, particles.byteLength), usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST });
+    // The particles can be copied out for a tool to count (`readParticles`); the game never does.
+    partBuf = device.createBuffer({ size: Math.max(24, particles.byteLength), usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST | GPUBufferUsage.COPY_SRC });
     device.queue.writeBuffer(partBuf, 0, particles);
+    if (sources.length > LQ.sources) throw new Error(`The liquid takes ${LQ.sources} sources at most, not ${sources.length}.`);
+    for (let i = 0; i < LQ.sources; i++) encodeSource(i, sources[i]);
+    device.queue.writeBuffer(sourceBuf, 0, sourceData);
     groups = {
       splat: bind(splat, [simBuf, partBuf, accBuf, maskView]),
       smooth: bind(smooth, [simBuf, accBuf, gridBuf, maskView]),
-      update: bind(update, [simBuf, partBuf, gridBuf, maskView]),
+      update: bind(update, [simBuf, partBuf, gridBuf, maskView, sourceBuf]),
       probe: bind(probe, [simBuf, accBuf, rectBuf, sumBuf]),
       body: bind(body, [viewBuf, gridBuf]),
       points: bind(points, [viewBuf, partBuf]),
     };
     sensors.fill(0);
+    // A window asked for and not yet sent, or in flight, is of the old liquid: neither lands.
+    wanted = null;
+    lastWindow = null;
     epoch++;
+  }
+
+  // Changes one source's entry while the liquid runs, as `reset` takes them; null takes it away.
+  // Water already waiting goes by the new entry when its wait is over.
+  function source(i, entry) {
+    if (!Number.isInteger(i) || i < 0 || i >= LQ.sources) throw new Error(`No source ${i}: the table has ${LQ.sources}.`);
+    encodeSource(i, entry);
+    device.queue.writeBuffer(sourceBuf, i * 32, sourceData, i * 8, 8);
+  }
+
+  // Asks for the density in a box of cells about a point in level pixels, kept inside the level.
+  // It is copied out at the end of the next step that has no window in flight, so a later
+  // request replaces one not yet sent.
+  function look(cx, cy) {
+    const x0 = Math.max(0, Math.min(GW - WIN_W, Math.floor(cx / CELL) - (WIN_W >> 1)));
+    const y0 = Math.max(0, Math.min(GH - WIN_H, Math.floor(cy / CELL) - (WIN_H >> 1)));
+    wanted = { x0, y0 };
+  }
+
+  // Copies the asked-for window out of the grid at the end of this step's work, and reads it back.
+  function sendWindow(enc) {
+    const at = wanted;
+    wanted = null;
+    winBusy = true;
+    winBuf ??= device.createBuffer({ size: WIN_W * WIN_H * 16, usage: GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST });
+    for (let r = 0; r < WIN_H; r++) enc.copyBufferToBuffer(gridBuf, ((at.y0 + r) * GW + at.x0) * 16, winBuf, r * WIN_W * 16, WIN_W * 16);
+    return () => {
+      const mine = epoch;
+      winBuf.mapAsync(GPUMapMode.READ).then(
+        () => {
+          if (mine === epoch) {
+            const grid = new Float32Array(winBuf.getMappedRange());
+            const cells = new Float32Array(WIN_W * WIN_H);
+            // A solid cell is given no water: the blur gives a wall the density beside it, and
+            // whatever is frozen in ice is not in the grid at all.
+            for (let k = 0; k < cells.length; k++) cells[k] = grid[k * 4 + 3] & 1 ? 0 : grid[k * 4];
+            lastWindow = { x0: at.x0, y0: at.y0, w: WIN_W, h: WIN_H, cells, stamp: ++stamp };
+          }
+          winBuf.unmap();
+          winBusy = false;
+        },
+        () => (winBusy = false),
+      );
+    };
+  }
+
+  // Every particle's six floats, copied back. It is slow and for the tools: the game never reads a particle.
+  async function readParticles() {
+    const size = count * 24;
+    if (!size) return new Float32Array(0);
+    const out = device.createBuffer({ size, usage: GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST });
+    const enc = device.createCommandEncoder();
+    enc.copyBufferToBuffer(partBuf, 0, out, 0, size);
+    device.queue.submit([enc.finish()]);
+    await out.mapAsync(GPUMapMode.READ);
+    const copy = new Float32Array(out.getMappedRange().slice(0));
+    out.destroy();
+    return copy;
   }
 
   // One game step of liquid. `s.mask` is given only when the mask has changed.
@@ -524,7 +720,9 @@ export async function createLiquid(canvas, { software = false } = {}) {
     }
     const out = idle.pop();
     if (out) enc.copyBufferToBuffer(sumBuf, 0, out, 0, PROBES * 16);
+    const landWindow = wanted && !winBusy ? sendWindow(enc) : null;
     device.queue.submit([enc.finish()]);
+    landWindow?.();
 
     if (out) {
       const mine = epoch;
@@ -632,5 +830,16 @@ export async function createLiquid(canvas, { software = false } = {}) {
     get count() {
       return count;
     },
+    // Water that returns: the table of sources is given to `reset`, and one entry changed here.
+    source,
+    // The density about a point, asked for with `look` and landing a few steps later as
+    // `window`: { x0, y0, w, h, cells, stamp }, its corner and size in cells, `cells` the
+    // particles in each cell row by row (none in a solid cell), and `stamp` counting the
+    // windows that have landed. Null until one lands, and again after a reset.
+    look,
+    get window() {
+      return lastWindow;
+    },
+    readParticles,
   };
 }
