@@ -136,6 +136,12 @@ baseline or a tolerance. Each was seen to fail with a bug put back.
 
 ## How a change lands
 
-Merge commits. An agent commits on its own branch and never pushes, merges to `main` or
-tags without being asked. `origin` is `github.com/onion2k/water`, private; `main` is not
-protected.
+Merge commits. An agent commits on its own branch. `origin` is `github.com/onion2k/water`,
+private; `main` is not protected.
+
+**Pushing is granted when a feature is completed.** Given by the user on 2026-11-12. It
+allows pushing the branch a feature was built on to `origin`, once the feature is merged
+into that branch and `npm run full` is green on it. It allows nothing else: work in
+progress is not pushed, and merging to `main`, tagging, and opening or merging a pull
+request are still asked for each time. A builder agent in a worktree never pushes; whoever
+merges its part does.
