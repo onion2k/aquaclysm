@@ -15,7 +15,7 @@ is being grown; _What is not held_ is long.
 
     node serve.mjs            the game at http://localhost:5190 (or $PORT)
     npm run check             the quick check: every module parses, then rules, golden, sparks, drawn and reach (~75 s)
-    npm run full              the full check: the quick check, then house, hear and play (~10 min on the CPU adapter)
+    npm run full              the full check: the quick check, then house, hear, liquid and play (~11 min on the CPU adapter)
     node tools/play.mjs --gpu the same play on the machine's GPU, in real time (~45 s)
     node tools/rules.mjs      gems and sprouts, in Node, with made-up sensor readings
     node tools/golden.mjs     a recorded trace of level one, in Node; --check fails at the first step that differs
@@ -23,6 +23,7 @@ is being grown; _What is not held_ is long.
     node tools/drawn.mjs      the drawing, in Node: whole pixels, the palette, a ceiling of rectangles, never writing the game
     node tools/reach.mjs      the level against the jetpack, in Node: finishable, not skippable, every gem at its stage, nowhere to be stuck
     node tools/house.mjs      the front of house, in dry mode: title, pause, ghost, save, medals, the governor (~1 min)
+    node tools/liquid.mjs     the liquid alone, on a page of its own: water returns, ice holds, the window agrees (~1 min)
     node tools/hear.mjs       the sound rendered offline: every event heard, nothing clipping (--wav writes it out)
     node tools/play.mjs       the level played in a real browser with the real liquid (~7 min on the CPU adapter)
     node tools/look.mjs       a picture of the game at a place: see its header for the flags
@@ -31,7 +32,7 @@ There is no pre-commit hook, no formatter and no linter installed. The tools dri
 headless Chromium through Playwright borrowed from `~/projects/artshape-game-template`
 (`PLAYWRIGHT_FROM` points elsewhere).
 
-The address takes `?panel` (the tuning panel, which the backtick key also opens), `?play` (straight into play, past the title), `?quality=N` (the post
+The address takes `?noreturn` (spilled water is lost, as it was before it came back), `?panel` (the tuning panel, which the backtick key also opens), `?play` (straight into play, past the title), `?quality=N` (the post
 pass held at tier 0, 1 or 2, the governor left out), `?dry` (no liquid, no GPU), `?soft` (liquid on the browser's CPU
 adapter, about a fifth of real speed) and `?flat` (liquid, no post pass). The tools use
 `soft` unless told `--gpu`, so a check never lands on the GPU by accident. Since 2026-11-12
@@ -50,7 +51,10 @@ A change is played on both before it lands.
   number). Light, lens, sound, effects and camera each keep their knobs in one object at the
   top of their own file (`P`, `S`, `FX`, `CAM`, `LIGHTS`).
 - **The liquid:** `src/liquid.js`. WGSL compute shaders: count particles into 2px cells,
-  blur to a density, push particles off high density, collide with the mask. The player
+  blur to a density, push particles off high density, collide with the mask. Water that
+  leaves the level is laid back in its source (`src/returns.js` is the table of inlets); a
+  cell with mask bit 8 is ice, and holds the liquid in it still; `liquid.look` asks for a
+  window of the density, which is how the game can know where water is. The player
   and the liquid collide against the same mask (`game.mask`).
 - **The picture:** `src/draw.js` (pixel art on the back and front canvases), `src/hud.js`
   (the readouts, on their own canvas), `src/palette.js`, `src/font.js`, `src/fx.js`
@@ -98,6 +102,9 @@ Every path a new thing can reach:
   liquid, effects and sound run on the title too. A new thing must be right in all four.
 - **Restart** (`R`, the touch button): `createGame` again, the liquid reset, and `reset()`
   on camera and effects. Readings from before the restart are dropped (`epoch`).
+- **Water comes back.** A drain or a dried film is not the end of a particle: a few
+  seconds later it is back in its tank, so an open tap runs for as long as its water finds
+  a drain. A new thing that counts water must be right with a flow that never stops.
 - **Late sensors:** a reading is 2 to 12 steps old. Anything that uses one with the
   player's position must use `seen` for where it was read.
 - **A moving solid** can land on the player (`unstick`) or on liquid (the embedded branch

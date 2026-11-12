@@ -6,6 +6,7 @@
 import { buildLevel, seedParticles, PX_W, PX_H } from './level.js';
 import { createGame, step, probeRects, PROBES } from './game.js';
 import { createLiquid } from './liquid.js';
+import { returnTable } from './returns.js';
 import { createPost, P } from './post.js';
 import { createArt, drawBack, drawFront, DRAW } from './draw.js';
 import { drawHud } from './hud.js';
@@ -30,6 +31,8 @@ const level = buildLevel();
 const LEVEL = level.id ?? 'one';
 const art = createArt(level);
 const particles = seedParticles(level, SEED);
+// Where spilled water is laid back: `?noreturn` leaves it lost, as it was before water came back.
+const returns = new URLSearchParams(location.search).has('noreturn') ? undefined : returnTable(level);
 let game = createGame(level);
 
 // `?dry` runs the game with no liquid and no GPU at all, to look at the level and the player on their own.
@@ -39,10 +42,10 @@ let game = createGame(level);
 // `?quality=0`, `1` or `2` pins the post pass's quality and leaves the governor out.
 const query = new URLSearchParams(location.search);
 const dry = query.has('dry');
-let liquid = { sensors: new Float32Array(PROBES * 4), seen: new Float32Array(PROBES * 4), count: 0, reset() {}, step() {}, draw() {} };
+let liquid = { sensors: new Float32Array(PROBES * 4), seen: new Float32Array(PROBES * 4), count: 0, window: null, reset() {}, step() {}, draw() {}, look() {}, source() {} };
 try {
   if (!dry) liquid = await createLiquid(layers.water, { software: query.has('soft') });
-  liquid.reset(particles);
+  liquid.reset(particles, returns);
 } catch (err) {
   const msg = document.getElementById('msg');
   msg.textContent = `${err.message} This game's liquid needs WebGPU: try a current Chrome, Edge or Safari, on localhost or HTTPS.`;
@@ -107,7 +110,7 @@ const quieten = () => sound.setMuted(muted || shell.state === 'paused');
 
 const restart = () => {
   game = createGame(level);
-  liquid.reset(particles);
+  liquid.reset(particles, returns);
   camera.reset();
   fx.reset();
   sound.event({ type: 'restart' }, game);

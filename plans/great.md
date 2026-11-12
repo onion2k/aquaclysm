@@ -48,7 +48,7 @@ rule lives in one file. This pass makes room.
   picture, its light, its sound and spray), a level a list of parts, any number of each;
   levels in a registry, a way to move between them, a record for each. Level one rebuilt
   from the kit and proved the same as before. (ground for 7, 8, 9 and the user's three)
-- [ ] L. The liquid learns three things: water that returns to its tank, cells of ice
+- [x] L. The liquid learns three things: water that returns to its tank, cells of ice
   (liquid in an ice cell is held still until the cell thaws), and a window of the density
   read back so the game can know where water is to freeze it. (ground for 7, ice, freeze)
 - [ ] P. A live tuning panel and a frame-time readout with a budget, for the user to find
