@@ -108,7 +108,9 @@ Every path a new thing can reach:
 - **A new event** is added to the header of `src/game.js`, and then `tools/hear.mjs` fails
   until `src/sound.js` gives it a sound. `src/fx.js` and `src/camera.js` take it by name.
 - **Twenty-four lights** at most reach the post pass (`MAX_LIGHTS`); `collectLights` picks
-  the ones that matter. A new thing that glows is added there, not in the post pass.
+  the ones that matter. Six of them at most cast shadows, chosen in the post pass.
+- **Three tiers of the post pass** (`quality` 0, 1, 2; `?quality=N` or `?tier=N` holds one).
+  A new effect says which tiers it is in and eases in and out with the rest. A new thing that glows is added there, not in the post pass.
 - **The lens goes under with the player's head,** not their body: `main.js` passes the last
   quarter of `player.wet` to the post pass. The sound is muffled by all of it.
 - **Phone:** landscape, touch buttons, no keyboard, sound only after a touch.

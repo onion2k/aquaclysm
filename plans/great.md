@@ -34,7 +34,7 @@ A later pass is designed while the one before it is built.
 
 ### Pass 1: depth (`plans/depth.md`)
 
-- [ ] E. Shadows and light shafts, and three tiers of quality (list item 3)
+- [x] E. Shadows and light shafts, and three tiers of quality (list item 3)
 - [x] F. Front of house: title, pause, ghost, medals, splits, save, phone, a quality governor (4, part of 2)
 - [x] G. A livelier picture: the player animated, a backdrop with depth, machines and pipes (5)
 - [x] H. A raft and a secret (6)
