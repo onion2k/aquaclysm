@@ -15,8 +15,9 @@ import { T } from './tuning.js';
 //   gem {x, y, got}       a gem was picked up      bloom {x, y, index}   a sprout was watered into flower
 //
 // Which sensor is which. Each reading is four floats: count, summed x velocity, summed y velocity, spare.
-// SPROUT is the first of a run of them, one for each sprout in the level's order.
-export const PROBE = { PLAYER: 0, BUCKET: 1, WELL: 2, WHEEL: 3, PIT: 4, ABOVE: 5, BELOW: 6, SPROUT: 7 };
+// SPROUT is the first of a run of them, one for each sprout in the level's order, and RAFT is
+// the first of a run of them, one for each raft: there is room for four sprouts and five rafts.
+export const PROBE = { PLAYER: 0, BUCKET: 1, WELL: 2, WHEEL: 3, PIT: 4, ABOVE: 5, BELOW: 6, SPROUT: 7, RAFT: 11 };
 export const PROBES = 16;
 
 const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v);
@@ -39,8 +40,11 @@ export function createGame(level) {
     gems: { got: 0, total: level.gems.length, at: null, list: level.gems.map((s) => ({ ...s, taken: false })) },
     blooms: { got: 0, total: level.sprouts.length, at: null, list: level.sprouts.map((s) => ({ ...s, water: 0, open: false })) },
     // Rafts, each { x, y, w, h } in level pixels, with y moving as the raft floats. They are
-    // drawn from this list, so the shape is kept whatever moves them.
-    rafts: level.rafts.map((r) => ({ ...r })),
+    // drawn from this list, so the shape is kept whatever moves them. `y` is where the raft is
+    // solid, which is on a cell; `rise` is how far it has floated up from rest, in pixels;
+    // `fill` is how full its vessel was last read to be, from 0 to 1, smoothed; and `moving`
+    // says it has set off after a reading and has not yet got there.
+    rafts: level.rafts.map((r) => ({ x: r.x, y: raftTop(r, 0), w: r.w, h: r.h, rise: 0, fill: 0, moving: false })),
     player: { x: level.start.x, y: level.start.y, vx: 0, vy: 0, onGround: true, fuel: 1, thrusting: false, facing: 1, wet: 0, walk: 0, swimming: false, dry: false },
     valves: level.valves.map((v) => ({ ...v, open: false, spin: 0 })),
     bucket: { dy: 0, held: 0, full: false, fill: 0 },
@@ -56,6 +60,8 @@ export function createGame(level) {
       // The lift carries the player and lets water through, so the shaft never has to be sealed.
       lift: dyn(SOLID_PLAYER),
       door: dyn(BOTH),
+      // A raft is the same: the player stands on it and the water it floats on goes through it.
+      rafts: level.rafts.map(() => dyn(SOLID_PLAYER)),
     },
   };
   placeSolids(g);
@@ -71,7 +77,7 @@ function set(d, x, y, w, h) {
 
 function allSolids(g) {
   const s = g.solids;
-  return [...s.plugs, s.gate, ...s.bucket, s.lift, s.door];
+  return [...s.plugs, s.gate, ...s.bucket, s.lift, s.door, ...s.rafts];
 }
 
 // Works out where every moving solid is from the state, and restamps the mask where one has moved.
@@ -87,6 +93,7 @@ function placeSolids(g) {
   set(s.bucket[1], (b.x + b.w - 1) * CPT, by, CPT, b.h * CPT);
   set(s.bucket[2], b.x * CPT, by + (b.h - 1) * CPT, b.w * CPT, CPT);
   set(s.lift, L.lift.x * CPT, L.lift.y * CPT - Math.round(g.lift.rise / CELL), L.lift.w * CPT, CPT);
+  g.rafts.forEach((r, i) => set(s.rafts[i], Math.round(r.x / CELL), Math.round(r.y / CELL), Math.round(r.w / CELL), Math.round(r.h / CELL)));
 
   const all = allSolids(g);
   const changed = all.filter((d) => d.x !== d.ox || d.y !== d.oy || d.w !== d.ow || d.h !== d.oh);
@@ -103,6 +110,44 @@ function placeSolids(g) {
     d.oh = d.h;
   }
   g.maskDirty = true;
+}
+
+// Where a raft's deck is when it has risen this far: on a cell, because that is where it is solid.
+export const raftTop = (rest, rise) => Math.round((rest.y - rise) / CELL) * CELL;
+
+// A raft floats as high as its vessel is full. It is handed only what it needs, so that a level
+// can have any number of them: the raft, the level's entry for it (`rest`), the particles last
+// counted in its vessel, the player, and `fits(x, y)`, which says whether the player's box is
+// clear of everything solid there. It moves the raft and nothing else; the mask is restamped
+// from `r.y` afterwards, and a raft that lands on the player is left to `unstick`.
+//
+// The reading is late and it flickers, so it is smoothed, and the raft goes after it at its own
+// slow pace and only once it is off by more than a little: a raft that chased every reading
+// would shake whoever stands on it. Being late does not matter here: the vessel does not move,
+// so a late reading is still of the right box, and a fifth of a second is nothing to a raft
+// that takes three seconds or more to rise.
+export function floatRaft(r, rest, count, player, fits, dt) {
+  const read = clamp((count - T.raftEmpty) / (T.raftFull - T.raftEmpty), 0, 1);
+  r.fill += (read - r.fill) * Math.min(1, dt / T.raftSmooth);
+  // Empty and full are steady readings, so the last hair of the way to either is taken at once
+  // and the raft comes to rest on its floor or at the top of its travel, not a hair short.
+  const ended = read === 0 || read === 1;
+  if (ended && Math.abs(read - r.fill) < 0.004) r.fill = read;
+  const target = r.fill * rest.travel;
+  const off = target - r.rise;
+  // Once it has set off it goes all the way to where the reading then says.
+  if (!r.moving && Math.abs(off) <= (ended ? 0 : T.raftSlack)) return;
+  r.moving = true;
+  const next = off > 0 ? Math.min(target, r.rise + T.raftUp * dt) : Math.max(target, r.rise - T.raftDown * dt);
+  const top = raftTop(rest, next);
+  if (top !== r.y && overlaps(player, { x: r.x, y: top, w: r.w, h: r.h })) {
+    // It does not come down onto a player who is under it, and it does not lift one who has no
+    // room over their head: it waits where it is, still meaning to go, until they have moved.
+    if (off < 0 || !fits(player.x, top - T.playerH)) return;
+  }
+  r.rise = next;
+  r.y = top;
+  r.moving = next !== target;
 }
 
 export function hits(g, x, y) {
@@ -309,6 +354,9 @@ function stepMechanisms(g, sensors, dt) {
   g.door.open = w.progress;
   if (g.door.open >= 1 && doorWas < 1) g.events.push({ type: 'doorOpen' });
 
+  const fits = (x, y) => !hits(g, x, y);
+  g.rafts.forEach((r, i) => floatRaft(r, L.rafts[i], sensors[(PROBE.RAFT + i) * 4], p, fits, dt));
+
   placeSolids(g);
 }
 
@@ -376,6 +424,7 @@ export function probeRects(g, out) {
   tiles(PROBE.WELL, L.well);
   tiles(PROBE.WHEEL, L.wheel.zone);
   tiles(PROBE.PIT, L.pit);
+  L.rafts.forEach((r, i) => tiles(PROBE.RAFT + i, r.vessel));
   // A sprout's box stands on the ground it grows from, so it counts what lies or runs there.
   L.sprouts.forEach((s, i) => {
     const x0 = Math.floor((s.x - T.sproutBoxW / 2) / CELL);

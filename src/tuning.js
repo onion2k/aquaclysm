@@ -45,6 +45,19 @@ export const T = {
   liftUp: 40,
   liftDown: 70,
   wheelNeed: 4000,
+  // The raft rests on the floor until its vessel holds more than `raftEmpty` and is at the top
+  // of its travel at `raftFull`. It follows at these speeds, in pixels a second, after a
+  // reading smoothed over `raftSmooth` seconds, and it stays put while it is within
+  // `raftSlack` pixels of where the reading says, which is what keeps it from shaking.
+  // `raftFull` is the secret shaft filled to its brim at resting density. The real liquid reads
+  // about 2330 there once it settles, so the top is reached with room to spare, and it rises at
+  // about 11px a second, which `raftUp` outruns, so the rider stays on the deck and dry.
+  raftEmpty: 40,
+  raftFull: 2080,
+  raftUp: 30,
+  raftDown: 30,
+  raftSmooth: 0.4,
+  raftSlack: 1,
 
   // Things to do. A gem is taken when the player's box comes within this many pixels of its middle.
   gemReach: 5,
