@@ -6,7 +6,7 @@
 //
 //   node tools/rules.mjs
 import { buildLevel, TILE, CELL, CPT, W, H, GW, GH, EMPTY, GRATE, FLAP, SOLID_WATER, SOLID_PLAYER } from '../src/level.js';
-import { createGame, step, probeRects, hits, PROBE, PROBES } from '../src/game.js';
+import { createGame, step, probeRects, hits, floatRaft, PROBE, PROBES } from '../src/game.js';
 import { T } from '../src/tuning.js';
 
 const dt = T.step;
@@ -215,6 +215,43 @@ function afloat(level = real) {
   run(600, {}, true);
   check('with the water gone it is back on the floor', r.rise === 0 && r.y === rest.y && p.y + T.playerH === r.y);
   check('and none of it is said as an event', trace.events === 0, `${trace.events} events`);
+}
+
+{
+  // The water comes in as the real liquid has it: a steady rise over nine seconds, read 2 to 12
+  // steps late and a splash either way. The deck must only ever go up, and the rider with it.
+  const { r, rest, p, trace, fill, run, aboard } = afloat();
+  aboard();
+  const late = [];
+  let worst = 0;
+  let down = 0;
+  let last = r.y;
+  for (let i = 0; i < 900; i++) {
+    late.push(Math.min(1, i / 540));
+    const age = 2 + ((i * 7) % 11);
+    fill(late[Math.max(0, late.length - 1 - age)], () => Math.sin(i * 2.3) * 20);
+    run(1, {}, true);
+    if (r.y > last) down++;
+    last = r.y;
+    worst = Math.max(worst, Math.abs(p.y + T.playerH - r.y));
+  }
+  check('a late and splashy rise never steps back, and keeps its rider', down === 0 && r.rise === rest.travel && trace.offDeck === 0 && trace.inside === 0, `${down} steps down, feet off the deck by ${worst}px at most, rise ${r.rise}`);
+}
+
+{
+  // The rule stands by itself, for the pass that makes each mechanism a module: handed a raft, its
+  // rest, a count, a player and a test of room, it moves that raft and touches nothing else.
+  const rest = { x: 100, y: 200, w: 24, h: 4, travel: 40 };
+  const raft = { x: 100, y: 200, w: 24, h: 4, rise: 0, fill: 0, moving: false };
+  const player = Object.freeze({ x: 300, y: 100 });
+  for (let i = 0; i < 300; i++) floatRaft(raft, Object.freeze(rest), T.raftFull, player, () => true, dt);
+  const keys = Object.keys(raft).sort().join(',');
+  check('the raft rule needs only what it is handed', raft.rise === 40 && raft.y === 160 && keys === 'fill,h,moving,rise,w,x,y', `rise ${raft.rise}, deck ${raft.y}, keys ${keys}`);
+  const blocked = { ...raft, y: 200, rise: 0, fill: 0 };
+  const under = Object.freeze({ x: 104, y: 186 });
+  for (let i = 0; i < 300; i++) floatRaft(blocked, rest, T.raftFull, under, () => false, dt);
+  // What is solid is the deck on its cell; the rise may creep up to the edge of the next cell.
+  check('and with no room over its rider it waits', blocked.y === 200 && blocked.rise < CELL && blocked.moving, `deck ${blocked.y}, rise ${blocked.rise}`);
 }
 
 {

@@ -49,6 +49,9 @@ export const T = {
   // of its travel at `raftFull`. It follows at these speeds, in pixels a second, after a
   // reading smoothed over `raftSmooth` seconds, and it stays put while it is within
   // `raftSlack` pixels of where the reading says, which is what keeps it from shaking.
+  // `raftFull` is the secret shaft filled to its brim at resting density. The real liquid reads
+  // about 2330 there once it settles, so the top is reached with room to spare, and it rises at
+  // about 11px a second, which `raftUp` outruns, so the rider stays on the deck and dry.
   raftEmpty: 40,
   raftFull: 2080,
   raftUp: 30,

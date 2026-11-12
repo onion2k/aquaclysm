@@ -1,6 +1,7 @@
 // Plays the level through in a real browser with the real liquid, and says whether every
 // mechanism still works: the bucket and gate, the well and lift, the wheel and door, and the
-// flooded pit, ending at the exit; and on the way that a gem is taken by touch, that the real
+// flooded pit, ending at the exit; the secret shaft flooded by its own valve, its raft carrying
+// the player up to the cache; and on the way that a gem is taken by touch, that the real
 // liquid waters the sprouts it should and leaves alone the one it should, and that the run is
 // kept as the best. It moves the player to each valve rather than flying
 // there (tools/reach.mjs is what shows the flights are possible), then lets the liquid do
@@ -31,7 +32,7 @@ const check = (name, ok, detail = '') => {
 const shot = async (name) => shots && game.shot(`${shots}/${name}.png`);
 const level = await read(() => {
   const L = sluice.game.level;
-  return { valves: L.valves, lift: L.lift, pit: L.pit, exit: L.exit, gems: L.gems, pools: L.pools, sprouts: L.sprouts };
+  return { valves: L.valves, lift: L.lift, pit: L.pit, exit: L.exit, gems: L.gems, pools: L.pools, sprouts: L.sprouts, rafts: L.rafts };
 });
 // The sprouts in the level's order, and what each one's sensor reads now and how far it has drunk.
 const SPROUT = { overflow: 0, trough: 1, bank: 2, culvert: 3 };
@@ -110,6 +111,69 @@ await intoValve(3);
 const last = await waitFor(() => sluice.game.blooms.list[2].open, 12);
 check('the little tank on the far bank waters the sprout by the exit', last, drunk(await sprout(SPROUT.bank)));
 await shot('4-bank');
+
+// The secret shaft: its valve is a short burn over the raft, so the player comes down aboard,
+// and stands there while the shaft floods. The ride is watched the whole way up: the raft must
+// rise, the player must stay on its deck, and nothing may put them inside a wall.
+const raft = level.rafts[0];
+// The cache is the gems over the shelf, which runs from the shaft's brim out over the pit.
+const brim = raft.y - raft.travel + T.playerH;
+const cache = level.gems.flatMap((m, i) => (m.y < brim && m.x < raft.x && m.x > raft.x - 8 * TILE ? [i] : []));
+const gold = level.gems.findIndex((m) => m.gold);
+await intoValve(level.valves.length - 1);
+const ride = { samples: 0, aboard: 0, worst: 0, back: 0, filling: false };
+let deck = raft.y;
+const until = (await game.gameTime()) + 25;
+while ((await game.gameTime()) < until) {
+  const s = await read(() => {
+    const g = sluice.game;
+    const r = g.rafts[0];
+    const p = g.player;
+    return { y: r.y, rise: r.rise, feet: p.y + sluice.tuning.playerH, on: p.onGround, x: p.x };
+  });
+  // From the first look at them standing on the deck, they are counted as aboard while their
+  // feet are on it. A teleport leaves `onGround` as it was, so the fall onto it is not counted.
+  const aboard = s.on && Math.abs(s.feet - s.y) < 1 && s.x + T.playerW > raft.x && s.x < raft.x + raft.w;
+  if (aboard || ride.samples) {
+    ride.samples++;
+    if (aboard) ride.aboard++;
+    ride.worst = Math.max(ride.worst, Math.abs(s.feet - s.y));
+  }
+  if (s.y > deck) ride.back++;
+  deck = s.y;
+  if (!ride.filling && s.rise > raft.travel / 2) {
+    ride.filling = true;
+    await shot('5-shaft-filling');
+  }
+  if (s.rise >= raft.travel) break;
+  await game.page.waitForTimeout(150);
+}
+// Sensor 44 is the raft's count, PROBE.RAFT, as 16 is the pit's and 8 the well's.
+const atTop = await read(() => ({ rise: sluice.game.rafts[0].rise, y: sluice.game.rafts[0].y, feet: sluice.game.player.y + sluice.tuning.playerH, n: Math.round(sluice.sensors[44]) }));
+check('the secret valve floods the shaft and the raft rises to the top', atTop.rise >= raft.travel, `rise ${atTop.rise.toFixed(1)} of ${raft.travel}, shaft ${atTop.n} of ${T.raftFull}`);
+check('carrying the player on its deck the whole way, never stepping back', atTop.feet === atTop.y && ride.samples >= 5 && ride.aboard >= ride.samples * 0.95 && ride.worst <= 2 * 2 && ride.back === 0, `${ride.aboard} of ${ride.samples} looks aboard, feet off the deck by ${ride.worst.toFixed(1)}px at most, ${ride.back} steps down`);
+await shot('5-shaft-top');
+await waitGame(3);
+const held = await read(() => ({ y: sluice.game.rafts[0].y, n: Math.round(sluice.sensors[44]) }));
+check('the shaft holds its water and the raft stays up', held.y === atTop.y && held.n > T.raftFull, `deck at ${held.y}, shaft ${held.n}`);
+
+// The cache is on the shelf beside the brim: walk off the raft onto it and along it.
+const before = await read(() => sluice.log.filter((e) => e.type === 'gem').length);
+const cacheTaken = (list) => read((list) => list.every((i) => sluice.game.gems.list[i].taken), list);
+await hold({ left: true });
+const walkEnd = (await game.gameTime()) + 4;
+while (!(await cacheTaken(cache)) && (await game.gameTime()) < walkEnd) await game.page.waitForTimeout(150);
+await hold({ left: false });
+const took2 = await read(
+  ([list, before]) => ({ taken: list.map((i) => sluice.game.gems.list[i].taken), said: sluice.log.filter((e) => e.type === 'gem').slice(before) }),
+  [cache, before],
+);
+check(
+  'walking onto the shelf takes the cache and the golden gem, each once',
+  cache.length === 4 && cache.includes(gold) && took2.taken.every(Boolean) && took2.said.length === 4,
+  `${took2.taken.filter(Boolean).length} of ${cache.length} taken, ${took2.said.length} said`,
+);
+await shot('5-shelf');
 
 await teleport((level.pit.x + 10) * TILE, level.pit.y * TILE - 24);
 await waitGame(4);

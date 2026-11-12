@@ -92,6 +92,9 @@ export function buildLevel() {
   fill(71, 40, 71, 55, GLASS);
   // A grate over the well's mouth: water falls through it, and the player cannot drop into a dry well they could never climb out of.
   fill(66, 40, 70, 40, GRATE);
+  // A step on the far side of the well, so that a player who crosses over the grate before the
+  // well is full can climb back over it: the glass is taller than a tank of fuel lifts.
+  fill(72, 47, 74, 47, ROCK);
   drain(73, 75, 56);
   fill(77, 2, 77, 47, ROCK);
   fill(78, 56, 83, 56, EMPTY);
@@ -124,8 +127,10 @@ export function buildLevel() {
   // water up to a shelf whose only other edge is a drop into the pit. The shelf is thirteen
   // tiles over the shaft's floor, which is more than a tank of fuel lifts, and the shaft is
   // shut to the roof on the side the bank's ledges are on, so the water is the only way up.
-  // The tank holds a fifth more than the shaft, and the rest runs over the shelf and falls.
-  tank(119, 1, 140, 6, 133, 135);
+  // The tank holds a fifth more than the shaft, and the rest runs over the shelf and falls. Its
+  // way out is one tile wide, beside the raft's middle, so the shaft takes about nine seconds to
+  // fill: slow enough for the raft to keep its rider out of the water, and long enough to be a ride.
+  tank(119, 1, 140, 6, 134, 134);
   fill(131, 23, 141, 23, METAL);
   fill(137, 7, 137, 19, GLASS);
   fill(137, 20, 137, 22, FLAP);
