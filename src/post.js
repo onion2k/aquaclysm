@@ -3,13 +3,22 @@
 // are simply stacked, which is what `createPost` returning null means.
 //
 // `layers` is { back, water, front, hud, screen }, the page's canvases. `draw` is given
-// { cam, time, lights, lightCount, shake, wet }: the camera's view, the game's clock, the
-// lights from lights.js, the camera's shake from 0 to 1, and how far under the player is.
+// { cam, time, lights, lightCount, shake, wet, quality }: the camera's view, the game's clock,
+// the lights from lights.js, the camera's shake from 0 to 1, how far under the player is, and
+// how much of the pass to do, from 2 (everything) to 0 (the least that still reads as lit).
 //
-// The picture is made in four stages, each as small as it can be and still look right:
+// The picture is made in these stages, each as small as it can be and still look right:
 //
+//   shadow  for each light that casts one, how far it reaches in each of `shadowAngles`
+//           directions before the level stops it: one row of a small texture a light. The
+//           level is walked once a direction, not once a pixel, which is what keeps it cheap.
+//           Then, still once a direction, the nearest reach among the directions around it,
+//           which says where the light has gone on past an edge that stopped its neighbours.
 //   light   every light summed into a texture a third of the game's size. Light is smooth, so
 //           it does not need more, and the loop over the lights runs for one pixel in nine.
+//           A light that casts a shadow is cut where a pixel lies past its reach that way,
+//           and what it puts in the air is written beside it, as shafts: a faint cone of lit
+//           air, brighter where the light has passed an edge.
 //   scene   at the game's own 480 by 270: the back layer seen through the liquid (bent, tinted
 //           by depth, with caustics), the liquid, then the front layer, all lit. Offsets are
 //           whole pixels and nothing is filtered, so the drawing stays hard-edged.
@@ -18,9 +27,41 @@
 //   final   at the screen's size: the scene, jolted and fringed by the shake, softened and
 //           cooled as the player goes under, plus the glow and a vignette, then the readouts.
 //
-// A screen pixel costs three texture samples (five while shaking or under water); a scene
-// pixel, of which there are a quarter as many, costs four, or six where there is liquid.
+// What blocks light is anything solid in the mask (bit 1 or bit 2) that is not glass or a
+// grate. So rock, metal, a lip, a shut plug, the gate, the door, the bucket, the lift and
+// anything else that moves and carries the player cast a full shadow; a grate, being bars,
+// lets `P.grate` of the light through; and glass lets it all through, so the well is lit
+// from outside. Glass and grates never move, so which cells they are is written once, from
+// the tiles; everything that moves is in the mask the liquid keeps up to date, and takes its
+// shadow with it.
+//
+// The ceiling on a frame, in texture reads, is worked out by `ceiling` below from the numbers
+// in `P`, counting every light in reach of every pixel, liquid everywhere, the screen shaking
+// and both reads of the level at every step of every ray. At the screen's 960 by 540:
+//
+//   tier 2   shadow and edge 6 x 256 x (72 x 2 + 13), light 161 x 91 x (2 + 6 x 4),
+//            scene 480 x 270 x 7, glow 342,840, final 960 x 540 x 5: 4,464,118.
+//   tier 1   shadow as tier 2, light 161 x 91 x (2 + 6 x 2), scene x 6, glow, final x 3:
+//            3,121,906. No wide shadow edge, no splitting of colour, no fringes.
+//   tier 0   shadow 3 x 256 x (72 x 2 + 13), light 161 x 91 x (2 + 3 x 2), scene x 5,
+//            final x 2: 1,922,584. Three lights cast, hard-edged; no shafts, no glow, a flat lens.
+//
+// Before there were shadows the pass read at most 3,712,440. None of this has been measured
+// on a real GPU or a phone: the figures are arithmetic, not timings, and they leave out the
+// arithmetic itself (the light pass's loop over 24 lights is the largest of it).
+//
+// A change of tier is eased over `P.fade` seconds, each part of the look by its own weight,
+// and a stage is left out only once its weight has reached nothing, so nothing flashes. The
+// lights that cast keep their places from frame to frame, and one that gains or loses its
+// shadow while it is on screen does so over the same time, so a shadow never pops either.
 import { MAX_LIGHTS, LIGHT_FLOATS } from './lights.js';
+import { buildLevel, GLASS, GRATE, CELL, CPT, GW, GH, W as TILES_W, H as TILES_H } from './level.js';
+
+// What each kind of tile does to light, where it would otherwise stop it: glass lets it all by
+// (1) and a grate some of it (2). Every other solid tile stops it.
+const SEE_THROUGH = [];
+SEE_THROUGH[GLASS] = 1;
+SEE_THROUGH[GRATE] = 2;
 
 // Every number that shapes the look. Lengths are game pixels, colours are red, green, blue.
 const P = {
@@ -42,6 +83,70 @@ const P = {
   haze: 0.08,
   // The light texture is the game's size divided by this.
   lightScale: 3,
+
+  // Shadows. At most this many lights cast one at a time, the most important first; a light
+  // beyond that shines through the level as it did before there were shadows. The level
+  // seldom has more than five lamps and the jet's flame near the screen at once.
+  casters: 6,
+  // The directions a casting light's reach is found in, all the way round. At the lamps'
+  // full reach a direction is 3.4 pixels wide, about one texel of the light texture.
+  shadowAngles: 256,
+  // No shadow is looked for further from its light than this: the lamps reach 140 pixels.
+  // A light that reaches further than this shines through the level beyond it.
+  shadowReach: 144,
+  // How far apart the level is looked at along a direction. A cell is two pixels, so this
+  // misses nothing that lies across the ray; only a corner grazed by less than a cell.
+  march: 2,
+  // A light that starts inside something solid, as the jet's flame does on the ground, is
+  // let out through this much of it before anything blocks it.
+  escape: 12,
+  // Light sinks this far into what blocks it, so that a wall's face is lit and its inside is
+  // not, and in the air it ends over this much, so that the edge is not a hard step.
+  sink: 14,
+  edge: 2,
+  // How dark a full shadow is: 1 leaves only the ambient and the lights that cast none.
+  shadowDepth: 0.92,
+  // How much of a light a grate lets through: it is bars, not a wall.
+  grate: 0.55,
+  // How far a casting light may move between two frames and still be taken for the same
+  // light, so that it keeps its row: the jet's flame jumps eight pixels when the player turns.
+  follow: 16,
+  // How much more a light that already casts is worth when the casters are chosen, so that two
+  // lights of about the same worth do not trade places from one frame to the next.
+  hold: 1.5,
+  // Shafts: how much of a casting light is seen in the air where it has passed an edge that
+  // stopped the light beside it. How many directions either side are looked at for that edge
+  // (each is 1.4 degrees), and how much further an edge counts as being for each step round,
+  // at the last, which is what fades a shaft out sideways. A shaft starts this far past the
+  // edge, and only where the light goes on at least the first of `shaftGap` past it, fully
+  // at the second, so a flat floor or wall, which every direction meets alike, makes none.
+  // `shaftAir` is how much of that is seen in all the air the light reaches, edge or none, so
+  // that a shaft grows out of a faint cone of lit air rather than hanging in the dark, and a
+  // shadow reads as a dark shape cut out of the cone. Both fall off as the light does.
+  // Then how much a shaft varies from one direction to the next, as dust in a beam does, and
+  // how fast that drifts.
+  shaft: 0.26,
+  shaftAir: 0.25,
+  shaftWidth: 6,
+  shaftTaper: 40,
+  shaftStart: 4,
+  shaftGap: [8, 30],
+  streak: 0.4,
+  streakRate: 0.25,
+
+  // What each tier does of each part of the look, from 0 (none) to 1 (all): how many lights
+  // cast, the wider edge of a shadow, shafts, the lens's bending and caustics, its splitting
+  // of colour, the fringes of a shake or of being under water, and the glow. Tier 1 gives up
+  // what costs most for what it shows: the fringes are two reads a screen pixel, the wide
+  // edge two a light pixel a caster. Tier 0 keeps the lights and the level's shadows, which
+  // are what make it a cave, the liquid's tint and the vignette.
+  tiers: [
+    { casters: 3, soft: 0, shaft: 0, bend: 0, disperse: 0, fringe: 0, bloom: 0 },
+    { casters: 6, soft: 0, shaft: 1, bend: 1, disperse: 0, fringe: 0, bloom: 1 },
+    { casters: 6, soft: 1, shaft: 1, bend: 1, disperse: 1, fringe: 1, bloom: 1 },
+  ],
+  // How long a change of tier takes, in seconds, and a shadow gained or lost with it.
+  fade: 0.6,
 
   // The liquid as a lens. How far, in pixels, the standing shimmer and a fast current each
   // shift what is seen through it, and how much further red is thrown than green and blue.
@@ -99,8 +204,16 @@ const f = (n) => (Number.isInteger(n) ? n.toFixed(1) : String(n));
 const v3 = (c) => `vec3f(${c.map(f).join(', ')})`;
 
 const COMMON = /* wgsl */ `
-struct Frame { cam: vec2f, res: vec2f, time: f32, shake: f32, wet: f32, lightCount: u32 };
-struct Light { pos: vec2f, radius: f32, strength: f32, color: vec3f, spare: f32 };
+// \`origin\` and \`lightRes\` are where the light texture lies in the level and how much of
+// it it covers. \`casters\` is how many of the first lights have a row of the shadow texture,
+// and the weights after it are the parts of the look, as in P.tiers.
+struct Frame {
+  cam: vec2f, res: vec2f, origin: vec2f, lightRes: vec2f,
+  time: f32, shake: f32, wet: f32, lightCount: u32,
+  casters: u32, soft: f32, shaft: f32, bend: f32,
+  disperse: f32, fringe: f32, bloom: f32,
+};
+struct Light { pos: vec2f, radius: f32, strength: f32, color: vec3f, shadow: f32 };
 struct V { @builtin(position) pos: vec4f, @location(0) uv: vec2f };
 @vertex
 fn vs(@builtin(vertex_index) i: u32) -> V {
@@ -109,26 +222,157 @@ fn vs(@builtin(vertex_index) i: u32) -> V {
 }
 `;
 
+// What the level does to light at a place: 0 lets it by, 1 dims it (a grate), 2 stops it.
+// One read where there is nothing solid, which is most places, and two where there is.
+const STOPS = /* wgsl */ `
+fn stops(wp: vec2f) -> u32 {
+  let c = clamp(vec2i(floor(wp / ${f(CELL)})), vec2i(0), vec2i(textureDimensions(mask)) - vec2i(1));
+  if ((textureLoad(mask, c, 0).r & 3u) == 0u) { return 0u; }
+  let see = textureLoad(seeTex, c, 0).r;
+  if (see == 0u) { return 2u; }
+  return see - 1u;
+}
+`;
+
+// How far each casting light reaches in each direction before the level stops it, and how far
+// before it first passes through a grate. A row is a light and a column is a direction.
+const SHADOW = /* wgsl */ `${COMMON}
+@group(0) @binding(0) var<uniform> frame: Frame;
+@group(0) @binding(1) var<uniform> lights: array<Light, ${MAX_LIGHTS}>;
+@group(0) @binding(2) var mask: texture_2d<u32>;
+@group(0) @binding(3) var seeTex: texture_2d<u32>;
+${STOPS}
+@fragment
+fn fs(in: V) -> @location(0) vec4f {
+  let slot = u32(in.pos.y);
+  if (slot >= frame.casters) { return vec4f(10000.0, 10000.0, 0.0, 1.0); }
+  let l = lights[slot];
+  let a = in.pos.x / ${f(P.shadowAngles)} * 6.2831853;
+  let dir = vec2f(cos(a), sin(a));
+  // Nothing is looked for past where the light ends, which for the flame is well short of the lamps.
+  let far = min(l.radius * ${f(P.reach)}, ${f(P.shadowReach)});
+  var grate = 10000.0;
+  // Until the light has been in the open it is inside whatever holds it, and is let out.
+  var out = false;
+  for (var k = 0; k < ${Math.ceil(P.shadowReach / P.march)}; k++) {
+    let r = (f32(k) + 0.5) * ${f(P.march)};
+    if (r > far) { break; }
+    let s = stops(l.pos + dir * r);
+    if (!out) {
+      if (s != 2u) { out = true; } else if (r > ${f(P.escape)}) { return vec4f(${f(P.escape)}, grate, 0.0, 1.0); }
+    }
+    if (out) {
+      if (s == 2u) { return vec4f(r - ${f(P.march / 2)}, grate, 0.0, 1.0); }
+      if (s == 1u && grate > 9999.0) { grate = r - ${f(P.march / 2)}; }
+    }
+  }
+  return vec4f(10000.0, grate, 0.0, 1.0);
+}
+`;
+
+// Beside each direction's reach, the nearest place a light is stopped in the directions around
+// it, a little further for the ones further round. Where that is much nearer than the
+// direction's own reach, the light in this direction has gone past an edge that cut off its
+// neighbours, and that air is where a shaft is seen. Done once a direction, not once a pixel.
+const EDGE = /* wgsl */ `${COMMON}
+@group(0) @binding(0) var raw: texture_2d<f32>;
+@fragment
+fn fs(in: V) -> @location(0) vec4f {
+  let c = vec2i(in.pos.xy);
+  let n = ${P.shadowAngles};
+  let own = textureLoad(raw, c, 0);
+  var low = own.r;
+  for (var j = 1; j <= ${P.shaftWidth}; j++) {
+    let taper = ${f(P.shaftTaper)} * f32(j * j) / ${f(P.shaftWidth * P.shaftWidth)};
+    let a = textureLoad(raw, vec2i((c.x + j) % n, c.y), 0).r;
+    let b = textureLoad(raw, vec2i((c.x - j + n) % n, c.y), 0).r;
+    low = min(low, min(a, b) + taper);
+  }
+  return vec4f(own.r, own.g, low, 1.0);
+}
+`;
+
 // The light falling on every part of the view: the ambient, and each light fading smoothly to
-// nothing at its reach, with a hotter core so that the lamp itself is what glows.
+// nothing at its reach, with a hotter core so that the lamp itself is what glows. Beside it,
+// what the casting lights put in the air. The texture is pinned to the level and not to the
+// screen (its corner is a whole number of its own texels), so that the edge of a shadow does
+// not crawl as the camera moves.
 const LIGHT = /* wgsl */ `${COMMON}
 @group(0) @binding(0) var<uniform> frame: Frame;
 @group(0) @binding(1) var<uniform> lights: array<Light, ${MAX_LIGHTS}>;
+@group(0) @binding(2) var shadowTex: texture_2d<f32>;
+@group(0) @binding(3) var mask: texture_2d<u32>;
+@group(0) @binding(4) var seeTex: texture_2d<u32>;
+${STOPS}
+// How much of a light arrives this far away, going by its reach in one direction: all of it
+// short of where it is stopped, then nothing over \`end\`, and less past a grate. And beside
+// it how much of that is a shaft: the light that has gone on past an edge its neighbours were
+// stopped by, coming in over \`shaftStart\` past that edge, and only where the gap is deep.
+fn reached(slot: u32, column: i32, d: f32, end: f32) -> vec2f {
+  let n = ${P.shadowAngles};
+  let h = textureLoad(shadowTex, vec2i(((column % n) + n) % n, i32(slot)), 0).rgb;
+  let vis = (1.0 - smoothstep(h.x, h.x + end, d)) * mix(1.0, ${f(P.grate)}, smoothstep(h.y, h.y + ${f(P.edge)}, d));
+  let past = smoothstep(h.z, h.z + ${f(P.shaftStart)}, d) * smoothstep(${f(P.shaftGap[0])}, ${f(P.shaftGap[1])}, h.x - h.z);
+  return vec2f(vis, vis * past);
+}
 
+// How much of a casting light arrives, and how much of it is a shaft. The answer is found for
+// the directions either side and then blended, never the other way about: blending the
+// reaches themselves would draw a ramp from a near edge to the far wall behind it. With soft
+// the blend is over four directions and not two, which widens the edge of a shadow the
+// further it lies from its light.
+fn seen(slot: u32, v: vec2f, d: f32, end: f32) -> vec2f {
+  let x = fract(atan2(v.y, v.x) / 6.2831853 + 1.0) * ${f(P.shadowAngles)} - 0.5;
+  let i = i32(floor(x));
+  let t = x - floor(x);
+  let b = reached(slot, i, d, end);
+  let c = reached(slot, i + 1, d, end);
+  var vis = mix(b, c, t);
+  if (frame.soft > 0.0) {
+    let a = reached(slot, i - 1, d, end);
+    let e = reached(slot, i + 2, d, end);
+    let t2 = t * t;
+    let t3 = t2 * t;
+    let wide = (a * (1.0 - 3.0 * t + 3.0 * t2 - t3) + b * (4.0 - 6.0 * t2 + 3.0 * t3) + c * (1.0 + 3.0 * t + 3.0 * t2 - 3.0 * t3) + e * t3) / 6.0;
+    vis = mix(vis, wide, frame.soft);
+  }
+  return vis;
+}
+
+struct Lit { @location(0) light: vec4f, @location(1) shaft: vec4f };
 @fragment
-fn fs(in: V) -> @location(0) vec4f {
-  let wp = frame.cam + in.uv * frame.res;
+fn fs(in: V) -> Lit {
+  let wp = frame.origin + in.pos.xy * ${f(P.lightScale)};
   var sum = mix(${v3(P.ambient)}, ${v3(P.ambientWet)}, frame.wet);
+  var shaft = vec3f(0.0);
+  // Inside what blocks it, light fades over a depth; in the air it simply ends. There is no
+  // air to put a shaft in inside a wall.
+  let solid = frame.casters > 0u && stops(wp) == 2u;
+  let end = select(${f(P.edge)}, ${f(P.sink)}, solid);
   for (var i = 0u; i < frame.lightCount; i++) {
     let l = lights[i];
-    let d = distance(wp, l.pos) / (l.radius * ${f(P.reach)});
+    let v = wp - l.pos;
+    let d = length(v) / (l.radius * ${f(P.reach)});
     if (d >= 1.0) { continue; }
     let wide = 1.0 - d * d;
     let core = max(0.0, 1.0 - d / ${f(P.coreSize)});
-    sum += l.color * l.strength * (${f(P.lightGain)} * wide * wide + ${f(P.coreGain)} * core * core);
+    var lit = l.color * l.strength;
+    if (i < frame.casters) {
+      let vis = seen(i, v, length(v), end);
+      let full = lit;
+      lit *= 1.0 - l.shadow * ${f(P.shadowDepth)} * (1.0 - vis.x);
+      if (frame.shaft > 0.0 && !solid) {
+        // Dust: brighter and dimmer by direction, each light to its own pattern, drifting slowly.
+        let a = atan2(v.y, v.x);
+        let drift = frame.time * ${f(P.streakRate)} + f32(i) * 2.4;
+        let dust = 1.0 + ${f(P.streak)} * sin(a * 9.0 + drift + 1.7 * sin(a * 4.0 - drift * 0.6)) * sin(a * 23.0 - drift * 1.3);
+        shaft += full * (${f(P.shaftAir)} * vis.x + vis.y) * wide * wide * dust * l.shadow * frame.shaft;
+      }
+    }
+    sum += lit * (${f(P.lightGain)} * wide * wide + ${f(P.coreGain)} * core * core);
   }
   sum = min(sum, vec3f(1.0)) + ${f(P.headroom)} * (1.0 - exp(-max(sum - 1.0, vec3f(0.0)) / ${f(P.headroom)}));
-  return vec4f(sum, 1.0);
+  return Lit(vec4f(sum, 1.0), vec4f(shaft, 1.0));
 }
 `;
 
@@ -142,6 +386,7 @@ const SCENE = /* wgsl */ `${COMMON}
 @group(0) @binding(4) var frontTex: texture_2d<f32>;
 @group(0) @binding(5) var lightTex: texture_2d<f32>;
 @group(0) @binding(6) var soft: sampler;
+@group(0) @binding(7) var shaftTex: texture_2d<f32>;
 
 // Two bent wave trains crossed: where their product passes through nothing there is a thin
 // bright line, and the lines wander as the trains slide past each other.
@@ -157,7 +402,9 @@ fn fs(in: V) -> @location(0) vec4f {
   let p = vec2i(in.pos.xy);
   let top = vec2i(frame.res) - vec2i(1);
   let wp = floor(in.pos.xy) + frame.cam;
-  let light = textureSampleLevel(lightTex, soft, in.uv, 0.0).rgb;
+  // The light is pinned to the level, so where this pixel falls in it moves with the camera.
+  let luv = (wp + 0.5 - frame.origin) / frame.lightRes;
+  let light = textureSampleLevel(lightTex, soft, luv, 0.0).rgb;
   let lens = textureLoad(lensTex, p, 0);
   var under: vec3f;
   if (lens.a < 0.1) {
@@ -171,15 +418,17 @@ fn fs(in: V) -> @location(0) vec4f {
       sin(wp.y * 0.21 + t * 2.3) + 0.6 * sin(wp.y * 0.083 - t * 1.3 + wp.x * 0.05),
       0.7 * sin(wp.x * 0.17 + t * 1.9)
     );
-    let bend = wave * ${f(P.shimmer)} + vel * ${f(P.drag)};
+    let bend = (wave * ${f(P.shimmer)} + vel * ${f(P.drag)}) * frame.bend;
     let q = clamp(p + vec2i(round(bend)), vec2i(0), top);
-    let qr = clamp(p + vec2i(round(bend * ${f(P.disperse)})), vec2i(0), top);
     var wall = textureLoad(backTex, q, 0).rgb;
-    wall.r = textureLoad(backTex, qr, 0).r;
+    if (frame.disperse > 0.0) {
+      let qr = clamp(p + vec2i(round(bend * mix(1.0, ${f(P.disperse)}, frame.disperse))), vec2i(0), top);
+      wall.r = textureLoad(backTex, qr, 0).r;
+    }
     wall *= mix(${v3(P.shallow)}, ${v3(P.deep)}, depth);
     let lit = light + ${v3(P.waterGlow)};
     let still = 1.0 - smoothstep(${f(P.causticStill * 0.3)}, ${f(P.causticStill)}, length(vel));
-    let lines = caustic(wp + bend, frame.time * ${f(P.causticRate)}) * (1.0 - 0.75 * depth) * still;
+    let lines = caustic(wp + bend, frame.time * ${f(P.causticRate)}) * (1.0 - 0.75 * depth) * still * frame.bend;
     wall = (wall + ${v3(P.caustic)} * lines) * lit;
 
     var cover = mix(${f(P.bodyTop)}, ${f(P.bodyDeep)}, depth);
@@ -191,7 +440,8 @@ fn fs(in: V) -> @location(0) vec4f {
     under = mix(wall, water, cover);
   }
   let front = textureLoad(frontTex, p, 0);
-  let air = max(light - mix(${v3(P.ambient)}, ${v3(P.ambientWet)}, frame.wet), vec3f(0.0)) * ${f(P.haze)};
+  var air = max(light - mix(${v3(P.ambient)}, ${v3(P.ambientWet)}, frame.wet), vec3f(0.0)) * ${f(P.haze)};
+  if (frame.shaft > 0.0) { air += textureSampleLevel(shaftTex, soft, luv, 0.0).rgb * ${f(P.shaft)}; }
   return vec4f(front.rgb * light + under * (1.0 - front.a) + air, 1.0);
 }
 `;
@@ -256,7 +506,7 @@ fn fs(in: V) -> @location(0) vec4f {
   let uv = px / frame.res;
 
   var col = textureSampleLevel(sceneTex, hard, uv, 0.0).rgb;
-  let part = frame.shake * ${f(P.fringe)} + frame.wet * ${f(P.fringeWet)};
+  let part = (frame.shake * ${f(P.fringe)} + frame.wet * ${f(P.fringeWet)}) * frame.fringe;
   if (part > 0.01) {
     // Red and blue part ways from the middle outwards, as they do at the edge of a cheap lens.
     let off = centre * 2.0 * part / frame.res;
@@ -264,8 +514,10 @@ fn fs(in: V) -> @location(0) vec4f {
     col.b = textureSampleLevel(sceneTex, hard, uv - off, 0.0).b;
   }
   col /= mix(1.0, max(1.0, max(col.r, max(col.g, col.b))), ${f(P.hold)});
-  let glow = textureSampleLevel(glowTex, soft, uv, 0.0).rgb;
-  col = col * (1.0 - ${f(P.soften)} * frame.wet) + glow * ${f(P.bloom)};
+  if (frame.bloom > 0.0) {
+    let glow = textureSampleLevel(glowTex, soft, uv, 0.0).rgb;
+    col = col * (1.0 - ${f(P.soften)} * frame.wet * frame.bloom) + glow * ${f(P.bloom)} * frame.bloom;
+  }
   col *= mix(vec3f(1.0), ${v3(P.cool)}, frame.wet);
 
   let edge = smoothstep(0.35, 1.0, length(centre * vec2f(1.0, 0.8)) * 1.6);
@@ -283,12 +535,16 @@ fn fs(in: V) -> @location(0) vec4f {
 
 export async function createPost(liquid, layers) {
   const device = liquid.device;
-  if (!device || !liquid.offscreen) return null;
+  if (!device || !liquid.offscreen || !liquid.mask) return null;
   const ctx = layers.screen.getContext('webgpu');
   if (!ctx) return null;
   const screenFormat = navigator.gpu.getPreferredCanvasFormat();
   const W = layers.back.width;
   const H = layers.back.height;
+  // The light texture is a texel larger each way than the view, so that it can be pinned to
+  // the level and still cover the screen wherever the camera stands between two texels.
+  const LW = Math.ceil(W / P.lightScale) + 1;
+  const LH = Math.ceil(H / P.lightScale) + 1;
   // The scene and the glow hold light brighter than white, which is what there is to bleed.
   const HDR = 'rgba16float';
 
@@ -303,24 +559,26 @@ export async function createPost(liquid, layers) {
     });
     return m;
   };
-  const pipeline = (code, label, format, { blend, constants } = {}) => {
+  const pipeline = (code, label, formats, { blend, constants } = {}) => {
     const m = module(code, label);
     return device.createRenderPipelineAsync({
       label,
       layout: 'auto',
       vertex: { module: m, entryPoint: 'vs' },
-      fragment: { module: m, entryPoint: 'fs', constants, targets: [{ format, blend }] },
+      fragment: { module: m, entryPoint: 'fs', constants, targets: formats.map((format) => ({ format, blend })) },
       primitive: { topology: 'triangle-list' },
     });
   };
   const adding = { color: { srcFactor: 'one', dstFactor: 'one' }, alpha: { srcFactor: 'one', dstFactor: 'one' } };
-  const [light, scene, bright, down, up, final] = await Promise.all([
-    pipeline(LIGHT, 'post light', HDR),
-    pipeline(SCENE, 'post scene', HDR),
-    pipeline(BRIGHT, 'post bright', HDR),
-    pipeline(BLUR, 'post down', HDR, { constants: { SPREAD: 1, GAIN: 1 } }),
-    pipeline(BLUR, 'post up', HDR, { blend: adding, constants: { SPREAD: 0.5, GAIN: P.bloomSpread } }),
-    pipeline(FINAL, 'post final', screenFormat),
+  const [shadow, edge, light, scene, bright, down, up, final] = await Promise.all([
+    pipeline(SHADOW, 'post shadow', [HDR]),
+    pipeline(EDGE, 'post edge', [HDR]),
+    pipeline(LIGHT, 'post light', [HDR, HDR]),
+    pipeline(SCENE, 'post scene', [HDR]),
+    pipeline(BRIGHT, 'post bright', [HDR]),
+    pipeline(BLUR, 'post down', [HDR], { constants: { SPREAD: 1, GAIN: 1 } }),
+    pipeline(BLUR, 'post up', [HDR], { blend: adding, constants: { SPREAD: 0.5, GAIN: P.bloomSpread } }),
+    pipeline(FINAL, 'post final', [screenFormat]),
   ]);
 
   const texture = (w, h, format, usage = GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING) =>
@@ -334,30 +592,73 @@ export async function createPost(liquid, layers) {
   const front = upload(layers.front);
   const hud = upload(layers.hud);
   const water = liquid.offscreen();
-  const lightView = texture(W / P.lightScale, H / P.lightScale, HDR).createView();
+  const reachView = texture(P.shadowAngles, P.casters, HDR).createView();
+  const shadowView = texture(P.shadowAngles, P.casters, HDR).createView();
+  const lightView = texture(LW, LH, HDR).createView();
+  const shaftView = texture(LW, LH, HDR).createView();
   const sceneView = texture(W, H, HDR).createView();
   const glow = [2, 4, 8, 16].map((n) => texture(W / n, H / n, HDR).createView());
 
-  const soft = device.createSampler({ magFilter: 'linear', minFilter: 'linear' });
+  // Which cells light passes, a byte a cell like the mask: 1 for glass, 2 for a grate, and
+  // nothing for everything else. Neither ever moves, so this is written once; everything that
+  // moves is in the mask, which the liquid keeps up to date.
+  const seeTex = texture(GW, GH, 'r8uint', GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST);
+  const tiles = buildLevel().tiles;
+  const seeCells = new Uint8Array(GW * GH);
+  for (let ty = 0; ty < TILES_H; ty++) {
+    for (let tx = 0; tx < TILES_W; tx++) {
+      const see = SEE_THROUGH[tiles[ty * TILES_W + tx]];
+      if (!see) continue;
+      for (let cy = 0; cy < CPT; cy++) seeCells.fill(see, (ty * CPT + cy) * GW + tx * CPT, (ty * CPT + cy) * GW + (tx + 1) * CPT);
+    }
+  }
+  device.queue.writeTexture({ texture: seeTex }, seeCells, { bytesPerRow: GW }, { width: GW, height: GH });
+  const seeView = seeTex.createView();
+
+  const soft = device.createSampler({ magFilter: 'linear', minFilter: 'linear', addressModeU: 'clamp-to-edge', addressModeV: 'clamp-to-edge' });
   const hard = device.createSampler({ magFilter: 'nearest', minFilter: 'nearest' });
-  const frameData = new ArrayBuffer(32);
+  // The frame's numbers, laid out as the Frame struct is: four pairs, then one number a slot.
+  const frameData = new ArrayBuffer(96);
   const frameF = new Float32Array(frameData);
   const frameU = new Uint32Array(frameData);
-  const frameBuf = device.createBuffer({ size: 32, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
+  const frameBuf = device.createBuffer({ size: 96, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
   const lightBuf = device.createBuffer({ size: MAX_LIGHTS * LIGHT_FLOATS * 4, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
+  // The lights as the shaders want them: the ones that cast a shadow first, a row each, then the rest.
+  const ordered = new Float32Array(MAX_LIGHTS * LIGHT_FLOATS);
 
   const bind = (pipe, resources) =>
     device.createBindGroup({
       layout: pipe.getBindGroupLayout(0),
       entries: resources.map((r, binding) => ({ binding, resource: r instanceof GPUBuffer ? { buffer: r } : r })),
     });
-  // One draw of the whole target: where it goes, with what, and whether what is there is kept.
+
+  // How much of each part of the look is being done now. It follows the tier asked for, a
+  // little each frame, and starts at whatever the first frame asks.
+  const mix = { soft: 0, shaft: 0, bend: 0, disperse: 0, fringe: 0, bloom: 0 };
+  const parts = Object.keys(mix);
+  let started = false;
+  let lastDraw = 0;
+  // The lights that have a row of the shadow texture, in row order: where each was last frame,
+  // how much of its shadow it casts now (eased, so that it never pops), and its place in this
+  // frame's list. And where every casting light was last frame, to tell one that has just
+  // come into the list (which is new to the screen, and has its shadow at once) from one that
+  // was there all along without a row (which gains its shadow slowly).
+  let rows = [];
+  let before = [];
+  const taken = new Uint8Array(MAX_LIGHTS);
+  const score = new Float32Array(MAX_LIGHTS);
+
+  // One draw of a whole target: where it goes, with what, whether what is there is kept, and
+  // whether it is needed at all this frame.
+  const glowing = () => mix.bloom > 0;
   const stages = [
-    { pipe: light, to: lightView, group: bind(light, [frameBuf, lightBuf]) },
-    { pipe: scene, to: sceneView, group: bind(scene, [frameBuf, back.view, water.color, water.lens, front.view, lightView, soft]) },
-    { pipe: bright, to: glow[0], group: bind(bright, [frameBuf, sceneView, soft]) },
-    ...[0, 1, 2].map((i) => ({ pipe: down, to: glow[i + 1], group: bind(down, [glow[i], soft]) })),
-    ...[3, 2, 1].map((i) => ({ pipe: up, to: glow[i - 1], group: bind(up, [glow[i], soft]), keep: true })),
+    { pipe: shadow, to: [reachView], group: bind(shadow, [frameBuf, lightBuf, liquid.mask, seeView]), when: () => rows.length > 0 },
+    { pipe: edge, to: [shadowView], group: bind(edge, [reachView]), when: () => rows.length > 0 },
+    { pipe: light, to: [lightView, shaftView], group: bind(light, [frameBuf, lightBuf, shadowView, liquid.mask, seeView]) },
+    { pipe: scene, to: [sceneView], group: bind(scene, [frameBuf, back.view, water.color, water.lens, front.view, lightView, soft, shaftView]) },
+    { pipe: bright, to: [glow[0]], group: bind(bright, [frameBuf, sceneView, soft]), when: glowing },
+    ...[0, 1, 2].map((i) => ({ pipe: down, to: [glow[i + 1]], group: bind(down, [glow[i], soft]), when: glowing })),
+    ...[3, 2, 1].map((i) => ({ pipe: up, to: [glow[i - 1]], group: bind(up, [glow[i], soft]), keep: true, when: glowing })),
   ];
   const finalGroup = bind(final, [frameBuf, sceneView, glow[0], hud.view, hard, soft]);
 
@@ -368,9 +669,33 @@ export async function createPost(liquid, layers) {
   for (const id of ['back', 'water', 'front', 'hud']) layers[id].hidden = true;
   layers.screen.hidden = false;
 
+  // The most texture reads a frame can cost at a tier, by arithmetic from the stages above:
+  // every light in reach of every pixel, liquid everywhere, the screen shaking, and both reads
+  // of the level at every step of every ray. The figures in the header are this at 960 by 540.
+  const ceiling = (tier) => {
+    const t = P.tiers[tier];
+    const steps = Math.ceil(P.shadowReach / P.march);
+    const glowPixels = [2, 4, 8, 16].map((n) => Math.ceil(W / n) * Math.ceil(H / n));
+    const cost = {
+      shadow: t.casters * P.shadowAngles * (steps * 2 + 1 + 2 * P.shaftWidth),
+      light: LW * LH * (2 + t.casters * (t.soft ? 4 : 2)),
+      scene: W * H * (5 + (t.disperse ? 1 : 0) + (t.shaft ? 1 : 0)),
+      glow: t.bloom ? 4 * (2 * glowPixels[0] + 2 * glowPixels[1] + 2 * glowPixels[2] + glowPixels[3]) : 0,
+      final: layers.screen.width * layers.screen.height * (2 + (t.bloom ? 1 : 0) + (t.fringe ? 2 : 0)),
+    };
+    cost.total = cost.shadow + cost.light + cost.scene + cost.glow + cost.final;
+    return cost;
+  };
+
+  // For a tool or the console: `pin` holds the pass at a tier whatever `draw` is asked for
+  // (the address's `tier=1` sets it from the start), and the rest is there to be read.
+  const pinned = new URLSearchParams(globalThis.location?.search ?? '').get('tier');
+  const hook = { pin: pinned === null || pinned === '' ? null : Number(pinned), tier: 2, mix, ceiling, rows: () => rows.map((r) => ({ x: r.x, y: r.y, w: r.w })) };
+  globalThis.sluicePost = hook;
+
   const fill = (enc, { pipe, to, group, keep }) => {
     const pass = enc.beginRenderPass({
-      colorAttachments: [{ view: to, clearValue: { r: 0, g: 0, b: 0, a: 1 }, loadOp: keep ? 'load' : 'clear', storeOp: 'store' }],
+      colorAttachments: to.map((view) => ({ view, clearValue: { r: 0, g: 0, b: 0, a: 1 }, loadOp: keep ? 'load' : 'clear', storeOp: 'store' })),
     });
     pass.setPipeline(pipe);
     pass.setBindGroup(0, group);
@@ -378,25 +703,128 @@ export async function createPost(liquid, layers) {
     pass.end();
   };
 
-  function draw({ cam, time, lights, lightCount, shake, wet }) {
+  // Which lights cast this frame, and how much. The lights.js order is by worth and shuffles
+  // from frame to frame as the lamps waver, so it is not used: a light here is worth its
+  // strength and size, less the further it lies outside the view and from its middle, and a
+  // light that already has a row is worth more again, so that two of about the same worth do
+  // not trade places. The best `cap` are wanted; a row whose light is no longer wanted keeps
+  // it while its shadow fades out, and a wanted light waits for a free row.
+  function chooseCasters(lights, count, cam, cap, moved) {
+    const cx = cam.x + W / 2;
+    const cy = cam.y + H / 2;
+    taken.fill(0);
+    for (let i = 0; i < count; i++) {
+      const o = i * LIGHT_FLOATS;
+      if (!(lights[o + 7] > 0)) {
+        score[i] = -1;
+        continue;
+      }
+      const x = lights[o];
+      const y = lights[o + 1];
+      const outside = Math.hypot(Math.max(cam.x - x, 0, x - cam.x - W), Math.max(cam.y - y, 0, y - cam.y - H));
+      score[i] = (lights[o + 3] * lights[o + 2] * Math.max(0.05, 1 - outside / (lights[o + 2] * P.reach))) / (1 + Math.hypot(x - cx, y - cy) / (W / 2));
+    }
+    const close = (i, x, y) => (lights[i * LIGHT_FLOATS] - x) ** 2 + (lights[i * LIGHT_FLOATS + 1] - y) ** 2;
+    // Each row finds its light again, the nearest that is near enough, or is given up with it:
+    // a light that has left the list has left the screen's neighbourhood, light and all.
+    const kept = [];
+    for (const row of rows) {
+      let best = -1;
+      for (let i = 0; i < count; i++) {
+        if (score[i] < 0 || taken[i] || close(i, row.x, row.y) >= P.follow * P.follow) continue;
+        if (best < 0 || close(i, row.x, row.y) < close(best, row.x, row.y)) best = i;
+      }
+      if (best < 0) continue;
+      taken[best] = 1;
+      row.i = best;
+      score[best] *= P.hold;
+      kept.push(row);
+    }
+    const order = [];
+    for (let i = 0; i < count; i++) if (score[i] >= 0) order.push(i);
+    order.sort((a, b) => score[b] - score[a]);
+    const wanted = order.slice(0, cap);
+    // The old rows stay first, so a light's row does not change while it casts.
+    for (const i of wanted) {
+      if (taken[i] || kept.length >= P.casters) continue;
+      taken[i] = 1;
+      const known = before.some(([x, y]) => close(i, x, y) < P.follow * P.follow);
+      kept.push({ i, x: 0, y: 0, w: known ? 0 : 1 });
+    }
+    rows = [];
+    for (const row of kept) {
+      const want = wanted.includes(row.i) ? 1 : 0;
+      row.w = want > row.w ? Math.min(want, row.w + moved) : Math.max(want, row.w - moved);
+      row.x = lights[row.i * LIGHT_FLOATS];
+      row.y = lights[row.i * LIGHT_FLOATS + 1];
+      if (row.w > 0 || want) rows.push(row);
+    }
+    before = order.map((i) => [lights[i * LIGHT_FLOATS], lights[i * LIGHT_FLOATS + 1]]);
+  }
+
+  function draw({ cam, time, lights, lightCount, shake, wet, quality = 2 }) {
     for (const layer of [back, front, hud]) {
       device.queue.copyExternalImageToTexture({ source: layer.canvas }, { texture: layer.tex, premultipliedAlpha: true }, [W, H]);
     }
+
+    // The tier, and each part of the look eased towards what that tier does of it. The easing
+    // runs on the wall's clock, because a paused game still draws.
+    const asked = Number.isFinite(hook.pin) ? hook.pin : quality;
+    const tier = Math.max(0, Math.min(P.tiers.length - 1, Math.round(Number.isFinite(asked) ? asked : 2)));
+    hook.tier = tier;
+    const now = performance.now();
+    const moved = started ? Math.min(0.1, (now - lastDraw) / 1000) / P.fade : 1;
+    lastDraw = now;
+    started = true;
+    for (const part of parts) {
+      const want = P.tiers[tier][part];
+      mix[part] = want > mix[part] ? Math.min(want, mix[part] + moved) : Math.max(want, mix[part] - moved);
+    }
+
+    // The casting lights go first, a row each and in the rows' order, each with its shadow
+    // scaled by how far it has come in; then every other light, as it came.
+    const count = Math.max(0, Math.min(MAX_LIGHTS, lightCount | 0));
+    chooseCasters(lights, count, cam, P.tiers[tier].casters, moved);
+    taken.fill(0);
+    let at = 0;
+    for (const row of rows) {
+      taken[row.i] = 1;
+      ordered.set(lights.subarray(row.i * LIGHT_FLOATS, (row.i + 1) * LIGHT_FLOATS), at * LIGHT_FLOATS);
+      ordered[at * LIGHT_FLOATS + 7] *= row.w;
+      at++;
+    }
+    for (let i = 0; i < count; i++) {
+      if (taken[i]) continue;
+      ordered.set(lights.subarray(i * LIGHT_FLOATS, (i + 1) * LIGHT_FLOATS), at * LIGHT_FLOATS);
+      at++;
+    }
+
     frameF[0] = cam.x;
     frameF[1] = cam.y;
     frameF[2] = W;
     frameF[3] = H;
-    frameF[4] = time;
-    frameF[5] = Math.max(0, Math.min(1, shake || 0));
-    frameF[6] = Math.max(0, Math.min(1, wet || 0));
-    frameU[7] = Math.max(0, Math.min(MAX_LIGHTS, lightCount | 0));
+    frameF[4] = Math.floor(cam.x / P.lightScale) * P.lightScale;
+    frameF[5] = Math.floor(cam.y / P.lightScale) * P.lightScale;
+    frameF[6] = LW * P.lightScale;
+    frameF[7] = LH * P.lightScale;
+    frameF[8] = time;
+    frameF[9] = Math.max(0, Math.min(1, shake || 0));
+    frameF[10] = Math.max(0, Math.min(1, wet || 0));
+    frameU[11] = count;
+    frameU[12] = rows.length;
+    frameF[13] = mix.soft;
+    frameF[14] = mix.shaft;
+    frameF[15] = mix.bend;
+    frameF[16] = mix.disperse;
+    frameF[17] = mix.fringe;
+    frameF[18] = mix.bloom;
     device.queue.writeBuffer(frameBuf, 0, frameData);
-    device.queue.writeBuffer(lightBuf, 0, lights);
+    device.queue.writeBuffer(lightBuf, 0, ordered);
     water.draw(cam.x, cam.y, time);
 
     const enc = device.createCommandEncoder();
-    for (const stage of stages) fill(enc, stage);
-    fill(enc, { pipe: final, to: ctx.getCurrentTexture().createView(), group: finalGroup });
+    for (const stage of stages) if (!stage.when || stage.when()) fill(enc, stage);
+    fill(enc, { pipe: final, to: [ctx.getCurrentTexture().createView()], group: finalGroup });
     device.queue.submit([enc.finish()]);
   }
 
