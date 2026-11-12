@@ -1,19 +1,22 @@
 // The one place everything is wired together: the level, the game, the liquid, the picture,
-// the sound and the input. It owns the clock. The game and the liquid advance by the same
-// fixed step however fast the screen is, and the picture is drawn once a frame from wherever
-// they are. Nothing here decides anything about the game: it only passes things along.
-import { buildLevel, seedParticles } from './level.js';
+// the sound, the input and the shell around the game. It owns the clock. The game and the
+// liquid advance by the same fixed step however fast the screen is, and the picture is drawn
+// once a frame from wherever they are. Nothing here decides anything about the game: it only
+// passes things along, and does what the shell (`src/shell.js`) says a key or a tap means.
+import { buildLevel, seedParticles, PX_W, PX_H } from './level.js';
 import { createGame, step, probeRects, PROBES } from './game.js';
 import { createLiquid } from './liquid.js';
 import { createPost } from './post.js';
 import { createArt, drawBack, drawFront } from './draw.js';
 import { drawHud } from './hud.js';
-import { createInput } from './input.js';
+import { createInput, CONTROLS } from './input.js';
 import { createCamera } from './camera.js';
 import { createFx } from './fx.js';
 import { createSound } from './sound.js';
 import { collectLights, MAX_LIGHTS, LIGHT_FLOATS } from './lights.js';
-import { loadBest, saveBest } from './save.js';
+import { loadSave, saveRun } from './save.js';
+import { createShell, createGovernor, createSplits, splitDelta, medalFor, nextMedal, buzzFor } from './shell.js';
+import { createRecorder, createGhost, drawGhost } from './ghost.js';
 import { T } from './tuning.js';
 
 const SEED = 1;
@@ -23,6 +26,8 @@ const frontCtx = layers.front.getContext('2d');
 const hudCtx = layers.hud.getContext('2d');
 
 const level = buildLevel();
+// The name the level's best is kept under. There is one level; the next will bring its own.
+const LEVEL = level.id ?? 'one';
 const art = createArt(level);
 const particles = seedParticles(level, SEED);
 let game = createGame(level);
@@ -30,6 +35,8 @@ let game = createGame(level);
 // `?dry` runs the game with no liquid and no GPU at all, to look at the level and the player on their own.
 // `?soft` runs the liquid on the browser's CPU adapter instead: slow, but it leaves the GPU alone.
 // `?flat` keeps the liquid and leaves out the post pass, to see the layers as they are before it.
+// `?play` goes straight into play, past the title, as the tools do.
+// `?quality=0`, `1` or `2` pins the post pass's quality and leaves the governor out.
 const query = new URLSearchParams(location.search);
 const dry = query.has('dry');
 let liquid = { sensors: new Float32Array(PROBES * 4), seen: new Float32Array(PROBES * 4), count: 0, reset() {}, step() {}, draw() {} };
@@ -57,11 +64,46 @@ const camera = createCamera(layers.front.width, layers.front.height);
 const fx = createFx();
 const sound = createSound();
 const lights = new Float32Array(MAX_LIGHTS * LIGHT_FLOATS);
-// How much the post pass is asked to do: 2 is everything, 1 leaves out what costs most, 0 is the least that still reads.
-let quality = 2;
-let best = loadBest();
 // The last few hundred events, kept for a test to read.
 const log = [];
+
+// How much the post pass is asked to do: 2 is everything, 1 leaves out what costs most, 0 is
+// the least that still reads. The governor picks it from how long frames take, unless the
+// address pins it.
+const pinnedAt = Number(query.get('quality'));
+const pinned = query.has('quality') && [0, 1, 2].includes(pinnedAt) ? pinnedAt : null;
+const governor = createGovernor();
+governor.pinned = pinned !== null;
+let quality = pinned ?? 2;
+
+// The session around the game, and what the run being played is judged against.
+const shell = createShell(query.has('play') ? 'playing' : 'title');
+let save = loadSave(LEVEL);
+let ghost = createGhost(save.ghost);
+let ghostDrawn = false;
+let recorder = createRecorder();
+let splits = createSplits();
+// The best run's splits as they stood when this run began: a run beating them changes the
+// save at the exit, and must not be judged against itself.
+let against = save.best.splits;
+// The split last made, shown for a moment: { i, at, time, delta }.
+let lastSplit = null;
+// The run as it stood at the exit, for the cleared screen: the game goes on stepping behind
+// it, and what is found after the exit is not the run's.
+let run = null;
+// Whether the player turned the sound off; a pause quietens it too without forgetting that.
+let muted = false;
+// A picture clock: the game's own while playing, and the title's and the cleared screen's
+// steps too, so what shimmers in the picture never stops but on the pause.
+let shown = 0;
+// Where the view came from when play began on the title, eased into the camera's over a moment.
+let blend = null;
+const BLEND = 1.1;
+// Every control let go: the cleared screen steps the game with this, so the player lands and
+// the jet cuts while the screen is up.
+const LET_GO = Object.fromEntries(CONTROLS.map((k) => [k, false]));
+
+const quieten = () => sound.setMuted(muted || shell.state === 'paused');
 
 const restart = () => {
   game = createGame(level);
@@ -69,24 +111,91 @@ const restart = () => {
   camera.reset();
   fx.reset();
   sound.event({ type: 'restart' }, game);
+  recorder = createRecorder();
+  splits = createSplits();
+  against = save.best.splits;
+  ghost = createGhost(save.ghost);
+  lastSplit = null;
+  run = null;
+  blend = null;
 };
+
+const buzz = (e) => {
+  const pattern = buzzFor(e);
+  if (pattern && typeof navigator.vibrate === 'function') {
+    try {
+      navigator.vibrate(pattern);
+    } catch {
+      // A browser that refuses a buzz loses the buzz and nothing else.
+    }
+  }
+};
+
+const canFull = !!(document.fullscreenEnabled || document.webkitFullscreenEnabled);
+const fullButton = document.querySelector('[data-tap="full"]');
+if (fullButton) fullButton.hidden = !canFull;
+function toggleFullscreen() {
+  if (!canFull) return;
+  if (document.fullscreenElement || document.webkitFullscreenElement) {
+    (document.exitFullscreen ?? document.webkitExitFullscreen)?.call(document)?.catch?.(() => {});
+    return;
+  }
+  const el = document.documentElement;
+  const asked = (el.requestFullscreen ?? el.webkitRequestFullscreen)?.call(el, { navigationUI: 'hide' });
+  // A phone in fullscreen is held on its side if it will let itself be.
+  Promise.resolve(asked)
+    .then(() => screen.orientation?.lock?.('landscape'))
+    .catch(() => {});
+}
+
+// Does what the shell said a key or a tap means.
+function act(what) {
+  if (what === 'start' && shell.start()) blend = { view: titleView(), at: shell.clock };
+  else if (what === 'pause') shell.pause();
+  else if (what === 'resume') shell.resume();
+  else if (what === 'restart' || what === 'again') {
+    restart();
+    if (shell.state === 'title') shell.start();
+    else shell.again();
+  } else if (what === 'mute') muted = !muted;
+  else if (what === 'fullscreen') toggleFullscreen();
+  quieten();
+  document.body.dataset.shell = shell.state;
+}
+
 const input = createInput({
-  onRestart: restart,
-  onMute: () => sound.setMuted(!sound.muted),
+  onKey: (code) => act(shell.key(code)),
+  onTap: (on) => act(shell.touch(on)),
   onFirstTouch: () => sound.unlock(),
 });
+// A hidden tab is paused, and stays paused when it comes back, for the player to go on.
+document.addEventListener('visibilitychange', () => document.hidden && act('pause'));
+document.body.dataset.shell = shell.state;
+
+function clearRun() {
+  const prev = { ...save.best };
+  const time = game.wonAt;
+  run = {
+    time,
+    gems: game.gems.got,
+    blooms: game.blooms.got,
+    totals: { gems: game.gems.total, blooms: game.blooms.total },
+    splits: [...splits.times],
+    prev,
+    quicker: prev.time === null || time < prev.time,
+    medal: medalFor(time),
+    next: nextMedal(time),
+  };
+  save = saveRun(LEVEL, save, { time, gems: run.gems, blooms: run.blooms, splits: run.splits, ghost: recorder.finish() });
+  run.ghost = !!save.ghost;
+  shell.clear();
+  document.body.dataset.shell = shell.state;
+}
 
 const rects = new Float32Array(PROBES * 4);
-function advance() {
-  step(game, input.state, liquid.sensors, liquid.seen, T.step);
-  for (const e of game.events) {
-    fx.event(e, game);
-    sound.event(e, game);
-    camera.event(e, game);
-    if (e.type === 'win') best = saveBest(best, { time: game.wonAt, gems: game.gems.got, blooms: game.blooms.got });
-    log.push(e);
-  }
-  if (log.length > 400) log.splice(0, log.length - 400);
+// Everything but the game's own rules: the liquid, the effects, the sound and the camera. The
+// title runs this alone, so the level is alive behind it while its clock stands at nought.
+function world() {
   liquid.step({ player: game.player, rects: probeRects(game, rects), mask: game.maskDirty ? game.mask : null });
   game.maskDirty = false;
   fx.update(game, liquid.sensors, T.step);
@@ -94,41 +203,121 @@ function advance() {
   camera.follow(game, T.step);
 }
 
+// One step of the game. A live step is the run itself: it is split, recorded and buzzed for.
+function advance(controls, live) {
+  step(game, controls, liquid.sensors, liquid.seen, T.step);
+  let won = false;
+  for (const e of game.events) {
+    fx.event(e, game);
+    sound.event(e, game);
+    camera.event(e, game);
+    log.push(e);
+    if (!live) continue;
+    const i = splits.note(e, game.time);
+    if (i >= 0) lastSplit = { i, at: game.time, time: game.time, delta: splitDelta(splits.times, against, i) };
+    buzz(e);
+    if (e.type === 'win') won = true;
+  }
+  if (log.length > 400) log.splice(0, log.length - 400);
+  if (live) recorder.sample(game);
+  world();
+  if (won) clearRun();
+}
+
+function tick() {
+  shell.tick(T.step);
+  if (shell.state === 'paused') return;
+  shown += T.step;
+  if (shell.state === 'playing') advance(input.state, true);
+  else if (shell.state === 'cleared') advance(LET_GO, false);
+  else world();
+}
+
+// The title's view: it starts where the player stands and drifts slowly out across the level
+// and back, read from the shell's clock, in whole pixels like every other view.
+const VIEW_W = layers.front.width;
+const VIEW_H = layers.front.height;
+function titleView() {
+  const home = camera.view();
+  const maxX = Math.max(0, PX_W - VIEW_W);
+  const maxY = Math.max(0, PX_H - VIEW_H);
+  const k = 0.5 - 0.5 * Math.cos((shell.clock * Math.PI * 2) / 90);
+  return { x: Math.round(home.x + (maxX * 0.62 - home.x) * k), y: Math.round(home.y + (maxY * 0.35 - home.y) * k) };
+}
+function view() {
+  if (shell.state === 'title') return titleView();
+  const cam = camera.view();
+  if (!blend) return cam;
+  const k = Math.min(1, (shell.clock - blend.at) / BLEND);
+  if (k >= 1) {
+    blend = null;
+    return cam;
+  }
+  const e = k * k * (3 - 2 * k);
+  return { x: Math.round(blend.view.x + (cam.x - blend.view.x) * e), y: Math.round(blend.view.y + (cam.y - blend.view.y) * e) };
+}
+
+// What the readouts are told about the session, made fresh each frame.
+function ui() {
+  const reach = medalFor(Math.max(game.won ? game.wonAt : game.time, T.step));
+  return {
+    state: shell.state,
+    clock: shell.clock,
+    since: shell.since,
+    ready: shell.ready,
+    touch: input.touch,
+    muted,
+    full: canFull,
+    best: save.best,
+    medal: medalFor(save.best.time),
+    totals: { gems: game.gems.total, blooms: game.blooms.total },
+    reach,
+    split: lastSplit,
+    splits: splits.times,
+    against,
+    run,
+  };
+}
+
 let last = performance.now();
 let owed = 0;
 function frame(now) {
-  owed += Math.min(0.1, (now - last) / 1000);
+  const ms = now - last;
   last = now;
+  // The governor is the one thing that reads the wall clock, and it only ever sets the quality.
+  if (pinned === null && !document.hidden) quality = governor.feed(ms);
+  owed += Math.min(0.1, ms / 1000);
   // A slow frame is caught up three steps at most; beyond that the game slows rather than spirals.
   let n = 0;
   while (owed >= T.step && n < 3) {
-    advance();
+    tick();
     owed -= T.step;
     n++;
   }
   if (n === 3) owed = 0;
 
-  const cam = camera.view();
+  const cam = view();
   drawBack(backCtx, art, game, cam);
   fx.drawBack(backCtx, cam);
   drawFront(frontCtx, art, game, cam);
+  ghostDrawn = (shell.state === 'playing' || shell.state === 'paused') && drawGhost(frontCtx, ghost, game.time, cam, game.player);
   fx.drawFront(frontCtx, cam);
-  drawHud(hudCtx, game, { touch: input.touch, muted: sound.muted, best });
+  drawHud(hudCtx, game, ui());
   if (post) {
     const lightCount = collectLights(game, fx, lights);
     // A player floating with their head out is mostly wet, and the lens should not be: it goes
     // under only over the last quarter, as the head does.
     const under = Math.max(0, (game.player.wet - 0.75) * 4);
-    post.draw({ cam, time: game.time, lights, lightCount, shake: camera.shake, wet: under, quality });
+    post.draw({ cam, time: shown, lights, lightCount, shake: camera.shake, wet: under, quality });
   } else {
-    liquid.draw(cam.x, cam.y, game.time);
+    liquid.draw(cam.x, cam.y, shown);
   }
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
 
 // The test API, and the same thing for poking at the game from the console: read the state,
-// move the player, hold a control, see what has happened.
+// move the player, hold a control, see what has happened, and drive the shell.
 window.sluice = {
   get game() {
     return game;
@@ -140,7 +329,7 @@ window.sluice = {
     return liquid.count;
   },
   get best() {
-    return best;
+    return save.best;
   },
   get posted() {
     return !!post;
@@ -158,4 +347,44 @@ window.sluice = {
   hold(controls) {
     Object.assign(input.state, controls);
   },
+  // The shell: its state ('title', 'playing', 'paused' or 'cleared') and its clock, and the
+  // ways out of each, as a key or a tap would take them.
+  shell: {
+    get state() {
+      return shell.state;
+    },
+    get clock() {
+      return shell.clock;
+    },
+    get since() {
+      return shell.since;
+    },
+  },
+  start: () => act('start'),
+  pause: () => act('pause'),
+  resume: () => act('resume'),
+  again: () => act('again'),
+  // The ghost being raced, or null, with `at(time)` giving where it is; whether it was drawn
+  // last frame; the saved record; the run as it was at the exit, and its splits so far.
+  get ghost() {
+    return ghost;
+  },
+  get ghostDrawn() {
+    return ghostDrawn;
+  },
+  get save() {
+    return save;
+  },
+  get run() {
+    return run;
+  },
+  get splits() {
+    return splits.times;
+  },
+  // The quality the post pass was last given, and the governor that picks it (`feed(ms)` to
+  // hand it frames, `pinned` when the address fixed it).
+  get quality() {
+    return quality;
+  },
+  governor,
 };

@@ -1,15 +1,97 @@
-// The readouts: fuel, gems, blooms, the clock, the hints and the end of a run. They are fixed
-// to the screen and drawn on a layer of their own, so whatever is done to the picture of the
-// world (light, glow, shake) is not done to them. Nothing here decides anything.
+// The readouts: fuel, gems, blooms, the clock, the splits, the hints, and the screens around
+// the game (the title, the pause and the cleared screen). They are fixed to the screen and
+// drawn on a layer of their own, so whatever is done to the picture of the world (light,
+// glow, shake) is not done to them. Nothing here decides anything: what a medal is, which
+// split was made and how far ahead it is all arrive worked out, and are only shown.
 import { T } from './tuning.js';
 import { C } from './palette.js';
-import { drawText, textWidth, centred } from './font.js';
+import { drawText, textWidth, centred, eachCell } from './font.js';
 import { sprite, GEM, GEM_KEY, FLOWER, PLANT_KEY } from './draw.js';
+import { SHELL, SPLIT_NAMES } from './shell.js';
 
-const clock = (t, tenths) => {
+// Every number of the screens' look, in canvas pixels and seconds of the shell's clock.
+export const HUD = {
+  // The name on the title: the size of one cell of the 3x5 font, where it sits, how long the
+  // water takes to rise in its letters and how high it comes.
+  nameCell: 8,
+  nameY: 30,
+  fillTime: 2.4,
+  fillTo: 0.58,
+  // The cleared screen's panel slides up this far as it comes in, over this long, and its
+  // clock counts up to the run's over this long.
+  slide: 18,
+  slideTime: 0.45,
+  countTime: 0.9,
+  // A prompt is lit for this share of each blink of this length.
+  blink: 1.1,
+  blinkOn: 0.7,
+};
+
+const MEDAL = {
+  gold: { face: C.yellow, rim: C.orange, ribbon: C.red },
+  silver: { face: C.white, rim: C.silver, ribbon: C.blue },
+  bronze: { face: C.orange, rim: C.plum, ribbon: C.teal },
+};
+
+export const clock = (t, tenths) => {
   const s = Math.floor(t);
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}${tenths ? '.' + Math.floor((t % 1) * 10) : ''}`;
 };
+const delta = (d) => `${d < 0 ? '-' : '+'}${Math.abs(d).toFixed(1)}`;
+const ease = (k) => (k <= 0 ? 0 : k >= 1 ? 1 : 1 - (1 - k) ** 3);
+
+// Text with a dark copy a pixel down and right, so it reads on anything.
+function say(ctx, s, x, y, color, scale = 1) {
+  drawText(ctx, s, x + scale, y + scale, C.pitch, scale);
+  drawText(ctx, s, x, y, color, scale);
+}
+
+// A plate behind a line of text, as wide as the text and a pixel or two over.
+function plate(ctx, x, y, w, h, alpha = 0.86) {
+  ctx.fillStyle = `rgba(26,28,44,${alpha})`;
+  ctx.fillRect(x, y, w, h);
+}
+
+// A band that darkens towards one edge of the screen, so lettering reads over the live level.
+function shade(ctx, y0, y1, dark, light) {
+  const step = 2;
+  for (let y = y0; y < y1; y += step) {
+    const k = (y - y0) / (y1 - y0);
+    const a = dark + (light - dark) * k;
+    ctx.fillStyle = `rgba(11,12,20,${a.toFixed(3)})`;
+    ctx.fillRect(0, y, ctx.canvas.width, step);
+  }
+}
+
+// A medal on a ribbon, `s` pixels a cell, its top-left corner at x, y: 7 cells wide and 10
+// tall. An empty one is an outline, for a medal not yet won.
+export function drawMedal(ctx, name, x, y, s = 1) {
+  const m = MEDAL[name];
+  const r = (cx, cy, w, h, color) => {
+    ctx.fillStyle = color;
+    ctx.fillRect(x + cx * s, y + cy * s, w * s, h * s);
+  };
+  if (!m) {
+    r(2, 0, 1, 3, C.slate);
+    r(4, 0, 1, 3, C.slate);
+    r(1, 3, 5, 1, C.slate);
+    r(0, 4, 1, 5, C.slate);
+    r(6, 4, 1, 5, C.slate);
+    r(1, 9, 5, 1, C.slate);
+    return;
+  }
+  r(1, 0, 2, 3, m.ribbon);
+  r(4, 0, 2, 3, m.ribbon);
+  r(2, 0, 1, 3, C.white);
+  r(1, 3, 5, 1, m.rim);
+  r(0, 4, 7, 5, m.rim);
+  r(1, 9, 5, 1, m.rim);
+  r(1, 4, 5, 5, m.face);
+  r(2, 3, 3, 1, m.face);
+  r(2, 5, 1, 2, C.white);
+  r(3, 5, 1, 1, C.white);
+  r(4, 7, 1, 1, m.rim);
+}
 
 // One readout: a dark plate, a small picture and a count. The count is lit for a moment after it changes.
 function readout(ctx, x, rows, key, text, lit) {
@@ -22,42 +104,7 @@ function readout(ctx, x, rows, key, text, lit) {
   return x + w + 4;
 }
 
-// The end of a run: this run beside the best there has been, which by now includes this one.
-function drawEnd(ctx, g, ui) {
-  const best = ui.best ?? { time: null, gems: 0, blooms: 0 };
-  ctx.fillStyle = 'rgba(26,28,44,0.86)';
-  ctx.fillRect(104, 44, 272, 150);
-  ctx.fillStyle = C.slate;
-  ctx.fillRect(104, 44, 272, 1);
-  ctx.fillRect(104, 193, 272, 1);
-  ctx.fillRect(104, 44, 1, 150);
-  ctx.fillRect(375, 44, 1, 150);
-  centred(ctx, 'LEVEL CLEAR', 54, C.lime, 4);
-
-  const quickest = best.time === null || g.wonAt <= best.time;
-  const rows = [
-    ['TIME', clock(g.wonAt, true), best.time === null ? '-' : clock(best.time, true), quickest],
-    ['GEMS', `${g.gems.got}/${g.gems.total}`, `${Math.min(best.gems, g.gems.total)}/${g.gems.total}`, g.gems.got >= g.gems.total],
-    ['BLOOMS', `${g.blooms.got}/${g.blooms.total}`, `${Math.min(best.blooms, g.blooms.total)}/${g.blooms.total}`, g.blooms.got >= g.blooms.total],
-  ];
-  drawText(ctx, 'THIS RUN', 205, 88, C.steel);
-  drawText(ctx, 'BEST', 299, 88, C.steel);
-  rows.forEach(([label, now, was, good], i) => {
-    const y = 98 + i * 16;
-    drawText(ctx, label, 133, y, C.silver, 2);
-    drawText(ctx, now, 205, y, good ? C.yellow : C.white, 2);
-    drawText(ctx, was, 299, y, C.silver, 2);
-  });
-  const all = g.gems.got >= g.gems.total && g.blooms.got >= g.blooms.total;
-  const cheer = all ? 'EVERY GEM AND EVERY BLOOM!' : quickest ? 'YOUR QUICKEST RUN!' : `${g.gems.total - g.gems.got} GEMS AND ${g.blooms.total - g.blooms.got} BLOOMS STILL OUT THERE`;
-  centred(ctx, cheer, 152, all || quickest ? C.yellow : C.sky);
-  centred(ctx, ui.touch ? 'TAP RESTART TO PLAY AGAIN' : 'PRESS R TO PLAY AGAIN', 172, C.silver);
-}
-
-// The readouts, fixed to the screen, on a layer of their own: whatever is done to the picture
-// of the world (light, glow, shake) is not done to them. `ui` is { touch, muted, best }.
-export function drawHud(ctx, g, ui) {
-  ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height);
+function readouts(ctx, g, ui) {
   const p = g.player;
   ctx.fillStyle = C.night;
   ctx.fillRect(5, 5, 64, 9);
@@ -75,17 +122,290 @@ export function drawHud(ctx, g, ui) {
   ctx.fillStyle = C.night;
   ctx.fillRect(x, 5, textWidth(time) + 4, 9);
   drawText(ctx, time, x + 2, 7, g.won ? C.lime : C.silver);
+  x += textWidth(time) + 8;
+  // The medal still in reach, a small outline beside the clock, so the race is always in view.
+  if (ui.reach) {
+    ctx.fillStyle = C.night;
+    ctx.fillRect(x, 5, 11, 9);
+    drawMedal(ctx, ui.reach, x + 2, 4, 1);
+  }
 
+  // A split, just made: where, when, and how far ahead of the best run's (green) or behind.
+  const sp = ui.split;
+  if (sp && g.time - sp.at < SHELL.splitShown) {
+    const name = SPLIT_NAMES[sp.i];
+    const when = clock(sp.time, true);
+    const d = sp.delta === null ? '' : delta(sp.delta);
+    const w = textWidth(name) + textWidth(when) + (d ? textWidth(d) + 6 : 0) + 10;
+    plate(ctx, 5, 16, w, 9, 0.9);
+    drawText(ctx, name, 7, 18, C.steel);
+    drawText(ctx, when, 11 + textWidth(name), 18, C.white);
+    if (d) drawText(ctx, d, 17 + textWidth(name) + textWidth(when), 18, sp.delta <= 0 ? C.lime : C.orange);
+  }
+}
+
+function hints(ctx, g, ui) {
+  const p = g.player;
   const y = ctx.canvas.height - 14;
   const cx = p.x + T.playerW / 2;
   const thirsty = g.blooms.got === 0 && g.blooms.list.some((s) => !s.open && Math.abs(s.x - cx) < 40 && Math.abs(s.y - p.y) < 40);
-  if (g.won) {
-    drawEnd(ctx, g, ui);
-  } else if (!g.moved) {
-    centred(ctx, ui.touch ? 'ARROWS TO MOVE - HOLD JET TO FLY' : 'ARROWS TO MOVE - UP OR SPACE TO FLY', y, C.white);
-  } else if (thirsty) {
-    centred(ctx, 'A THIRSTY SPROUT - IT WANTS WATER', y, C.white);
-  } else if (!g.valves[0].open) {
-    centred(ctx, 'FLY INTO THE RED VALVE', y, C.white);
+  if (g.won) return;
+  if (!g.moved) centred(ctx, ui.touch ? 'ARROWS TO MOVE - HOLD JET TO FLY' : 'ARROWS TO MOVE - UP OR SPACE TO FLY', y, C.white);
+  else if (thirsty) centred(ctx, 'A THIRSTY SPROUT - IT WANTS WATER', y, C.white);
+  else if (!g.valves[0].open) centred(ctx, 'FLY INTO THE RED VALVE', y, C.white);
+}
+
+// The name, in the font's cells drawn as riveted metal, with water rising inside the letters
+// and settling to a slow swell, read from the shell's clock.
+function drawName(ctx, ui) {
+  const s = HUD.nameCell;
+  const word = 'SLUICE';
+  const w = textWidth(word) * s;
+  const x0 = Math.round((ctx.canvas.width - w) / 2);
+  const y0 = HUD.nameY;
+  const h = 5 * s;
+  const t = ui.clock;
+  const fill = HUD.fillTo * ease(t / HUD.fillTime) + 0.03 * Math.sin(t * 1.7) * ease(t / HUD.fillTime);
+  const cells = [];
+  eachCell(word, (c, r) => cells.push([x0 + c * s, y0 + r * s]));
+
+  // The name hangs on a sign: a dark riveted plate over a pipe that runs off both sides, with
+  // a drip falling from the pipe's seam now and then, so the name belongs to the place.
+  const sx = x0 - 14;
+  const sw = w + 28;
+  const sy = y0 - 10;
+  const sh = h + 20;
+  ctx.fillStyle = 'rgba(11,12,20,0.78)';
+  ctx.fillRect(sx, sy, sw, sh);
+  ctx.fillStyle = C.slate;
+  ctx.fillRect(sx, sy, sw, 1);
+  ctx.fillRect(sx, sy + sh - 1, sw, 1);
+  ctx.fillRect(sx, sy, 1, sh);
+  ctx.fillRect(sx + sw - 1, sy, 1, sh);
+  ctx.fillStyle = C.steel;
+  for (const [rx, ry] of [[sx + 3, sy + 3], [sx + sw - 5, sy + 3], [sx + 3, sy + sh - 5], [sx + sw - 5, sy + sh - 5]]) ctx.fillRect(rx, ry, 2, 2);
+  const py = sy + sh + 2;
+  ctx.fillStyle = C.pitch;
+  ctx.fillRect(0, py - 1, ctx.canvas.width, 6);
+  ctx.fillStyle = C.slate;
+  ctx.fillRect(0, py, ctx.canvas.width, 4);
+  ctx.fillStyle = C.steel;
+  ctx.fillRect(0, py, ctx.canvas.width, 1);
+  for (let jx = 18; jx < ctx.canvas.width; jx += 96) {
+    ctx.fillStyle = C.steel;
+    ctx.fillRect(jx, py - 1, 4, 6);
+    ctx.fillStyle = C.silver;
+    ctx.fillRect(jx, py - 1, 4, 1);
   }
+  const drip = (t * 0.7) % 1;
+  const dx = sx + sw - 30;
+  ctx.fillStyle = C.sky;
+  if (drip < 0.35) ctx.fillRect(dx, py + 4, 1, 1 + Math.floor(drip * 6));
+  else ctx.fillRect(dx, Math.round(py + 6 + (drip - 0.35) ** 2 * 220), 1, 2);
+
+  // A long soft shadow, then a hard outline a pixel round, so the name sits off the level.
+  ctx.fillStyle = 'rgba(11,12,20,0.55)';
+  for (const [x, y] of cells) ctx.fillRect(x + 3, y + 5, s, s);
+  ctx.fillStyle = C.pitch;
+  for (const [x, y] of cells) ctx.fillRect(x - 1, y - 1, s + 2, s + 2);
+
+  for (const [x, y] of cells) {
+    for (let px = 0; px < s; px++) {
+      const gx = x + px;
+      // The surface, as a line across the whole name, swelling by the clock.
+      const surface = Math.round(y0 + h * (1 - fill) + 1.6 * Math.sin(gx * 0.09 + t * 2.2) + 0.8 * Math.sin(gx * 0.23 - t * 3.1));
+      const top = y;
+      const bottom = y + s;
+      const dry = Math.min(bottom, Math.max(top, surface));
+      if (dry > top) {
+        // Metal, lit from above: the top of the name is brighter than its foot.
+        const k = (top - y0) / h;
+        ctx.fillStyle = k < 0.2 ? C.silver : k < 0.5 ? C.steel : C.slate;
+        ctx.fillRect(gx, top, 1, dry - top);
+      }
+      if (bottom > dry) {
+        ctx.fillStyle = C.blue;
+        ctx.fillRect(gx, dry, 1, bottom - dry);
+        if (surface >= top && surface < bottom) {
+          ctx.fillStyle = C.cyan;
+          ctx.fillRect(gx, surface, 1, 1);
+          if (surface + 1 < bottom) {
+            ctx.fillStyle = C.sky;
+            ctx.fillRect(gx, surface + 1, 1, 1);
+          }
+        }
+      }
+    }
+    // A bevel: a lit edge on top and a dark one at the foot of every cell that ends there.
+    ctx.fillStyle = 'rgba(244,244,244,0.35)';
+    ctx.fillRect(x, y, s, 1);
+    ctx.fillStyle = 'rgba(11,12,20,0.35)';
+    ctx.fillRect(x, y + s - 1, s, 1);
+  }
+  // A rivet on every other cell, in a fixed pattern so it does not crawl.
+  ctx.fillStyle = C.white;
+  cells.forEach(([x, y], i) => {
+    if (i % 3 === 0) ctx.fillRect(x + 2, y + 2, 1, 1);
+  });
+  // Bubbles rising through the water, each on its own slow loop.
+  ctx.fillStyle = C.cyan;
+  for (let i = 0; i < 9; i++) {
+    const [x, y] = cells[(i * 7) % cells.length];
+    const k = (t * 0.6 + i * 0.37) % 1;
+    const by = Math.round(y + s - 1 - k * s);
+    const surface = y0 + h * (1 - fill);
+    if (by > surface + 2) ctx.fillRect(x + 1 + ((i * 3) % (s - 2)), by, 1, 1);
+  }
+}
+
+function blinkOn(ui) {
+  return ui.clock % HUD.blink < HUD.blink * HUD.blinkOn;
+}
+
+function drawTitle(ctx, ui) {
+  const W = ctx.canvas.width;
+  const H = ctx.canvas.height;
+  shade(ctx, 0, 118, 0.7, 0);
+  shade(ctx, 150, 180, 0, 0.55);
+  shade(ctx, 180, H, 0.55, 0.92);
+  drawName(ctx, ui);
+  centred(ctx, 'OPEN THE VALVES - LET THE WATER WORK', 96, C.sky);
+
+  // The best run, and the three medals, the ones won lit.
+  const best = ui.best;
+  const y = 186;
+  // A plate under the record, since the drifting view can put anything behind it.
+  plate(ctx, Math.round(W / 2) - 112, y - 9, 224, 46, 0.55);
+  if (best.time !== null) {
+    const line = `BEST ${clock(best.time, true)}`;
+    const extra = `GEMS ${best.gems}/${ui.totals.gems}  BLOOMS ${best.blooms}/${ui.totals.blooms}`;
+    const w = 20 + textWidth(line, 2);
+    const x = Math.round((W - w) / 2);
+    if (ui.medal) drawMedal(ctx, ui.medal, x, y - 5, 2);
+    else drawMedal(ctx, null, x, y - 5, 2);
+    say(ctx, line, x + 20, y, C.white, 2);
+    centred(ctx, extra, y + 16, C.silver);
+  } else {
+    centred(ctx, 'NO BEST RUN YET - SET ONE', y + 4, C.silver);
+  }
+  // The ladder: each medal with the clock it asks for.
+  const rungs = SHELL.medals.map((m) => ({ ...m, label: `${m.name.toUpperCase()} ${clock(m.time, false)}` }));
+  const widths = rungs.map((r) => 12 + textWidth(r.label));
+  const total = widths.reduce((a, b) => a + b, 0) + 14 * (rungs.length - 1);
+  let x = Math.round((W - total) / 2);
+  rungs.forEach((r, i) => {
+    const won = best.time !== null && best.time <= r.time;
+    drawMedal(ctx, won ? r.name : null, x, 211, 1);
+    say(ctx, r.label, x + 11, 214, won ? C.white : C.steel);
+    x += widths[i] + 14;
+  });
+
+  centred(ctx, ui.touch ? 'HOLD JET TO FLY - FLY INTO VALVES TO OPEN THEM' : 'ARROWS MOVE - UP OR SPACE FLIES - FLY INTO VALVES', 230, C.silver);
+  centred(ctx, ui.touch ? 'TAP TO START' : 'PRESS ANY KEY', 243, blinkOn(ui) ? C.yellow : C.orange, 2);
+  if (!ui.touch) {
+    const keys = ui.full ? 'M SOUND  F FULLSCREEN' : 'M SOUND';
+    say(ctx, keys, W - textWidth(keys) - 6, H - 9, ui.muted ? C.steel : C.slate);
+  }
+}
+
+// A table of splits: this run's clock at each, and how far off the best run's it was.
+function splitTable(ctx, x, y, times, against, upTo = times.length) {
+  for (let i = 0; i < upTo; i++) {
+    const t = times[i];
+    const b = against?.[i] ?? null;
+    const row = y + i * 9;
+    drawText(ctx, SPLIT_NAMES[i], x, row, C.steel);
+    drawText(ctx, t === null ? '-' : clock(t, true), x + 30, row, t === null ? C.slate : C.white);
+    if (t !== null && b !== null) drawText(ctx, delta(t - b), x + 62, row, t - b <= 0 ? C.lime : C.orange);
+  }
+}
+
+function drawPause(ctx, g, ui) {
+  const W = ctx.canvas.width;
+  const H = ctx.canvas.height;
+  ctx.fillStyle = 'rgba(11,12,20,0.62)';
+  ctx.fillRect(0, 0, W, H);
+  centred(ctx, 'PAUSED', 64, C.white, 4);
+  const now = clock(g.time, true);
+  centred(ctx, now, 96, C.silver, 2);
+  const reach = ui.reach ? `${ui.reach.toUpperCase()} STILL IN REACH` : 'NO MEDAL IN REACH - FINISH IT ANYWAY';
+  centred(ctx, reach, 114, ui.reach ? C.yellow : C.steel);
+  if (ui.splits.some((t) => t !== null)) {
+    plate(ctx, 186, 128, 108, 50, 0.7);
+    splitTable(ctx, 192, 133, ui.splits, ui.against);
+  }
+  centred(ctx, ui.touch ? 'TAP TO GO ON' : 'ANY KEY TO GO ON', 196, C.yellow, 2);
+  centred(ctx, ui.touch ? 'OR THE ARROW TOP RIGHT TO START AGAIN' : 'R TO START AGAIN - M SOUND', 216, C.silver);
+}
+
+// The cleared screen: the medal, the clock against the best, the splits, what was found, and
+// the next thing to beat. It comes in over the live level and stays until a key or a tap.
+function drawCleared(ctx, g, ui) {
+  const run = ui.run;
+  if (!run) return;
+  const W = ctx.canvas.width;
+  const H = ctx.canvas.height;
+  const k = ease(ui.since / HUD.slideTime);
+  ctx.fillStyle = `rgba(11,12,20,${(0.45 * k).toFixed(3)})`;
+  ctx.fillRect(0, 0, W, H);
+  const pw = 312;
+  const ph = 196;
+  const px = Math.round((W - pw) / 2);
+  const py = Math.round(26 + (1 - k) * HUD.slide);
+  ctx.fillStyle = 'rgba(26,28,44,0.94)';
+  ctx.fillRect(px, py, pw, ph);
+  ctx.fillStyle = C.slate;
+  ctx.fillRect(px, py, pw, 1);
+  ctx.fillRect(px, py + ph - 1, pw, 1);
+  ctx.fillRect(px, py, 1, ph);
+  ctx.fillRect(px + pw - 1, py, 1, ph);
+  ctx.fillStyle = C.deep;
+  ctx.fillRect(px + 1, py + 1, pw - 2, 22);
+  say(ctx, 'LEVEL CLEAR', Math.round((W - textWidth('LEVEL CLEAR', 3)) / 2), py + 5, C.lime, 3);
+
+  // The medal, large, and the clock counting up to the run's.
+  const my = py + 32;
+  drawMedal(ctx, run.medal, px + 18, my, 4);
+  const medalName = run.medal ? run.medal.toUpperCase() : 'NO MEDAL';
+  drawText(ctx, medalName, px + 32 - Math.round(textWidth(medalName) / 2), my + 44, run.medal ? C.white : C.steel);
+  const shown = run.time * ease(ui.since / HUD.countTime);
+  say(ctx, clock(shown, true), px + 62, my + 2, C.white, 4);
+  let line;
+  let color;
+  if (run.quicker && run.prev.time !== null) [line, color] = [`NEW BEST - ${delta(run.time - run.prev.time)}`, C.yellow];
+  else if (run.quicker) [line, color] = ['FIRST CLEAR - YOUR TIME TO BEAT', C.yellow];
+  else [line, color] = [`${delta(run.time - run.prev.time)} ON YOUR BEST ${clock(run.prev.time, true)}`, C.sky];
+  drawText(ctx, line, px + 62, my + 26, run.quicker && ui.since % 0.5 < 0.25 && ui.since < 3 ? C.white : color);
+  if (run.next) drawText(ctx, `${run.next.name.toUpperCase()} AT ${clock(run.next.time, false)} - ${run.next.off.toFixed(1)}S OFF`, px + 62, my + 36, C.silver);
+  else drawText(ctx, 'THE BEST MEDAL THERE IS', px + 62, my + 36, C.silver);
+
+  // The splits on the left, what was found on the right.
+  const ty = py + 98;
+  drawText(ctx, 'SPLITS', px + 18, ty, C.silver);
+  drawText(ctx, 'VS BEST', px + 80, ty, C.steel);
+  splitTable(ctx, px + 18, ty + 11, run.splits, run.prev.splits);
+  const fx = px + 196;
+  drawText(ctx, 'FOUND', fx, ty, C.silver);
+  sprite(ctx, GEM, fx, ty + 12, false, GEM_KEY);
+  drawText(ctx, `${run.gems}/${run.totals.gems}`, fx + 14, ty + 13, run.gems >= run.totals.gems ? C.yellow : C.white, 2);
+  sprite(ctx, FLOWER, fx, ty + 30, false, PLANT_KEY);
+  drawText(ctx, `${run.blooms}/${run.totals.blooms}`, fx + 14, ty + 31, run.blooms >= run.totals.blooms ? C.yellow : C.white, 2);
+  const all = run.gems >= run.totals.gems && run.blooms >= run.totals.blooms;
+  const left = run.totals.gems - run.gems + run.totals.blooms - run.blooms;
+  drawText(ctx, all ? 'EVERY ONE!' : `${left} STILL OUT THERE`, fx, ty + 48, all ? C.yellow : C.sky);
+
+  if (ui.ready) centred(ctx, ui.touch ? 'TAP TO GO AGAIN' : 'PRESS ANY KEY TO GO AGAIN', py + ph - 22, blinkOn(ui) ? C.yellow : C.orange, 2);
+  else if (!ui.ready) centred(ctx, run.ghost ? 'YOUR GHOST WILL RACE YOU' : '', py + ph - 18, C.steel);
+}
+
+// Everything on the readouts' layer for one frame. `ui` is what the shell knows: { state,
+// clock, since, ready, touch, muted, full, best, medal, totals, reach, split, splits, against, run }.
+export function drawHud(ctx, g, ui) {
+  ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height);
+  const state = ui.state ?? 'playing';
+  if (state === 'title') return drawTitle(ctx, ui);
+  readouts(ctx, g, ui);
+  if (state === 'playing') hints(ctx, g, ui);
+  else if (state === 'paused') drawPause(ctx, g, ui);
+  else if (state === 'cleared') drawCleared(ctx, g, ui);
 }

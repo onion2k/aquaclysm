@@ -1,0 +1,434 @@
+// Holds the front of house: the shell around the game, its saved record, the ghost and the
+// governor. The parts that are plain logic are driven in Node with made-up times, frames and
+// stores; the rest is driven in a real page in mode `dry`, which needs no GPU at all.
+//
+//   node tools/house.mjs                  the checks, about a minute
+//   node tools/house.mjs --shots tmp/house and pictures of each screen at both sizes
+//
+// It exits non-zero when anything fails.
+import { mkdirSync } from 'node:fs';
+import { open } from './browser.mjs';
+import { T } from '../src/tuning.js';
+import { SHELL, SPLITS, medalFor, nextMedal, createSplits, splitDelta, buzzFor, createShell, createGovernor, GOVERNOR } from '../src/shell.js';
+import { loadSave, saveRun, readRecord, SAVE } from '../src/save.js';
+import { createRecorder, createGhost, cleanGhost, GHOST } from '../src/ghost.js';
+
+const arg = (name) => {
+  const i = process.argv.indexOf(name);
+  return i < 0 ? null : (process.argv[i + 1] ?? '');
+};
+const shots = arg('--shots');
+if (shots) mkdirSync(shots, { recursive: true });
+
+let failed = 0;
+const check = (name, ok, detail = '') => {
+  if (!ok) failed++;
+  console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}${detail ? '   (' + detail + ')' : ''}`);
+};
+const near = (a, b, by = 1e-9) => Math.abs(a - b) <= by;
+
+// A store like localStorage, kept in a Map, that can be made to refuse writes.
+const fakeStore = (entries = {}) => {
+  const data = new Map(Object.entries(entries));
+  return {
+    data,
+    full: false,
+    getItem: (k) => (data.has(k) ? data.get(k) : null),
+    setItem(k, v) {
+      if (this.full && v.length > 400) throw new Error('QuotaExceededError');
+      data.set(k, String(v));
+    },
+    removeItem: (k) => data.delete(k),
+  };
+};
+
+console.log('-- medals and splits, from made-up times');
+{
+  const [gold, silver, bronze] = SHELL.medals;
+  check('a clock on the gold line is gold, a hair over is silver', medalFor(gold.time) === 'gold' && medalFor(gold.time + 0.01) === 'silver');
+  check('the silver and bronze lines are where they say', medalFor(silver.time) === 'silver' && medalFor(bronze.time) === 'bronze' && medalFor(bronze.time + 0.01) === null);
+  check('no clock, a negative one or not a number earns nothing', [null, undefined, 0, -3, NaN, Infinity, '50'].every((t) => medalFor(t) === null));
+  const next = nextMedal(silver.time - 5);
+  check('the next medal up from a slow silver is gold, the gap off', next?.name === 'gold' && near(next.off, silver.time - 5 - gold.time));
+  check('the next medal up from a slow bronze is silver', nextMedal(silver.time + 5)?.name === 'silver');
+  check('there is nothing up from gold', nextMedal(gold.time - 1) === null);
+
+  const s = createSplits();
+  const made = [s.note({ type: 'jetOn' }, 1), s.note({ type: 'valve' }, 4.5), s.note({ type: 'valve' }, 9), s.note({ type: 'gateOpen' }, 20.25), s.note({ type: 'win' }, 99)];
+  check('a split is made at the first of each event and no other', made.join() === '-1,0,-1,1,4' && s.times.join() === '4.5,20.25,,,99', s.times.join());
+  const best = [5, 19, 40, 60, 100];
+  check('a split ahead of the best is negative, behind is positive', near(splitDelta(s.times, best, 0), -0.5) && near(splitDelta(s.times, best, 1), 1.25) && near(splitDelta(s.times, best, 4), -1));
+  check('a split that is missing on either side has no delta', splitDelta(s.times, best, 2) === null && splitDelta(s.times, [null, 1, 1, 1, 1], 0) === null && splitDelta(s.times, 'rubbish', 0) === null);
+  check('the splits are the five mechanisms in order', SPLITS.join() === 'valve,gateOpen,liftTop,doorOpen,win');
+  check('a buzz for a valve and a win, a hard landing, and none for a soft one or a jet', buzzFor({ type: 'valve' }) && buzzFor({ type: 'win' }) && buzzFor({ type: 'land', speed: 400 }) && !buzzFor({ type: 'land', speed: 50 }) && !buzzFor({ type: 'jetOn' }));
+}
+
+console.log('-- the shell, stepped by hand');
+{
+  const s = createShell();
+  check('it starts on the title', s.state === 'title');
+  check('on the title any key starts, and Shift or a function key does not', s.key('KeyQ') === 'start' && s.key('ShiftLeft') === null && s.key('F12') === null && s.key('Tab') === null);
+  check('M is the sound and F is fullscreen in every state', s.key('KeyM') === 'mute' && s.key('KeyF') === 'fullscreen');
+  check('a touch anywhere starts from the title', s.touch('screen') === 'start');
+  s.start();
+  check('playing: Escape and P pause, R restarts, an arrow does nothing to the shell', s.key('Escape') === 'pause' && s.key('KeyP') === 'pause' && s.key('KeyR') === 'restart' && s.key('ArrowLeft') === null);
+  check('playing: a touch on the screen does nothing, on the pause button pauses', s.touch('screen') === null && s.touch('pause') === 'pause');
+  s.pause();
+  check('paused: any key goes on, and R restarts', s.key('Space') === 'resume' && s.key('KeyR') === 'restart' && s.touch('screen') === 'resume');
+  s.resume();
+  s.clear();
+  check('cleared: a key is refused until the screen has stood', s.state === 'cleared' && s.key('Space') === null && s.touch('screen') === null);
+  for (let i = 0; i < Math.ceil(SHELL.clearedHold / T.step) + 1; i++) s.tick(T.step);
+  check('cleared: then any key or touch goes again', s.key('Space') === 'again' && s.touch('screen') === 'again');
+  check('a change is said once: pausing twice changes nothing the second time', s.again() && s.pause() && !s.pause() && s.state === 'paused');
+  check('the title is left only by start', !createShell().again() && !createShell().pause());
+}
+
+console.log('-- the saved record, read as if anyone had written it');
+{
+  const L = 'one';
+  const fresh = loadSave(L, fakeStore());
+  check('an empty store is an empty record', fresh.best.time === null && fresh.best.gems === 0 && fresh.ghost === null && fresh.best.splits.length === SPLITS.length);
+
+  const v1 = loadSave(L, fakeStore({ [SAVE.old]: JSON.stringify({ time: 123.4, gems: 3, blooms: 2 }) }));
+  check('an old v1 record loads, with no splits and no ghost', v1.best.time === 123.4 && v1.best.gems === 3 && v1.best.blooms === 2 && v1.ghost === null && v1.best.splits.every((t) => t === null));
+  check('the v1 record belongs to the first level only', loadSave('two', fakeStore({ [SAVE.old]: JSON.stringify({ time: 50, gems: 1, blooms: 1 }) })).best.time === null);
+
+  const rec = createRecorder();
+  const g = { player: { x: 48, y: 434, facing: 1, thrusting: false } };
+  for (let i = 0; i < 600; i++) {
+    g.player.x = 48 + i * 0.5;
+    rec.sample(g);
+  }
+  const run = { time: 10, gems: 4, blooms: 1, splits: [2, 4, null, null, 10], ghost: rec.finish() };
+  const store = fakeStore();
+  const saved = saveRun(L, fresh, run, store);
+  const back = loadSave(L, store);
+  check('a run is saved and read back whole', back.best.time === 10 && back.best.gems === 4 && back.best.splits.join() === '2,4,,,10' && back.ghost?.data === run.ghost.data, store.getItem(SAVE.key)?.slice(0, 90));
+  check('the new record is under a new key, and the old one is left alone', store.data.has(SAVE.key) && !store.data.has(SAVE.old) && SAVE.key !== SAVE.old);
+
+  const slower = saveRun(L, saved, { time: 12, gems: 7, blooms: 0, splits: [1, 1, 1, 1, 12], ghost: rec.finish() }, store);
+  check('a slower run keeps the quicker clock, splits and ghost, and raises the most gems', slower.best.time === 10 && slower.best.gems === 7 && slower.best.blooms === 1 && slower.best.splits.join() === '2,4,,,10');
+
+  saveRun('two', loadSave('two', store), { time: 30, gems: 1, blooms: 1, splits: [null, null, null, null, 30], ghost: null }, store);
+  check("a second level's best sits beside the first's in the same record", loadSave('two', store).best.time === 30 && loadSave(L, store).best.time === 10 && Object.keys(readRecord(store).levels).join() === 'one,two');
+
+  const junk = [
+    'not json',
+    '[]',
+    'null',
+    '42',
+    JSON.stringify({ v: 3, levels: { one: { time: 5 } } }),
+    JSON.stringify({ v: 2, levels: [] }),
+    JSON.stringify({ v: 2, levels: { one: { time: -5, gems: -1, blooms: 1.5 } } }),
+    JSON.stringify({ v: 2, levels: { one: { time: 'NaN', gems: '9' } } }),
+    JSON.stringify({ v: 2, levels: { one: { time: 1e9 } } }),
+    JSON.stringify({ v: 2, levels: { one: { time: 50, ghost: { every: 6, data: '%%%%' } } } }),
+    JSON.stringify({ v: 2, levels: { one: { time: 50, ghost: { every: 6, data: 'A'.repeat(GHOST.most * 4 + 4) } } } }),
+    JSON.stringify({ v: 2, levels: { one: { time: 50, splits: new Array(100000).fill(1) } } }),
+    'x'.repeat(SAVE.most + 1),
+  ];
+  const results = junk.map((raw) => {
+    try {
+      const s = loadSave(L, fakeStore({ [SAVE.key]: raw }));
+      return { time: s.best.time, gems: s.best.gems, blooms: s.best.blooms, ghost: s.ghost, splits: s.best.splits.length };
+    } catch (err) {
+      return { threw: err.message };
+    }
+  });
+  check('rubbish never throws', results.every((r) => !r.threw), results.filter((r) => r.threw).map((r) => r.threw).join());
+  check('rubbish never gives a negative, huge or wrong-typed number', results.every((r) => (r.time === null || (r.time > 0 && r.time < SAVE.longest)) && Number.isInteger(r.gems) && r.gems >= 0 && Number.isInteger(r.blooms)));
+  check('a wrong ghost or wrong splits are refused, and the sound clock beside them kept', results[9].time === 50 && results[9].ghost === null && results[10].ghost === null && results[11].splits === SPLITS.length && results[11].time === 50);
+  check('a negative clock, a clock of a billion seconds and a string are each no clock', results[6].time === null && results[7].time === null && results[8].time === null && results[7].gems === 0);
+  check('a record too long to be ours is not even parsed', results[12].time === null);
+
+  const full = fakeStore();
+  full.full = true;
+  const kept = saveRun(L, fresh, run, full);
+  check('a store too full for the ghost keeps the record without it', kept.best.time === 10 && loadSave(L, full).best.time === 10 && loadSave(L, full).ghost === null);
+  const refused = { getItem: () => null, setItem: () => { throw new Error('SecurityError'); } };
+  check('a forbidden store loses the record and nothing else', saveRun(L, fresh, run, refused).best.time === 10 && loadSave(L, null).best.time === null);
+}
+
+console.log('-- the ghost, recorded and replayed in Node');
+{
+  const rec = createRecorder();
+  const g = { player: { x: 0, y: 0, facing: 1, thrusting: false } };
+  const path = [];
+  const steps = 60 / T.step;
+  for (let i = 1; i <= steps; i++) {
+    const t = i * T.step;
+    g.player.x = 40 + 30 * t - 0.25 * t * t;
+    g.player.y = 300 + 40 * Math.sin(t * 1.3);
+    g.player.facing = Math.sin(t) > 0 ? 1 : -1;
+    g.player.thrusting = Math.cos(t * 2) > 0;
+    rec.sample(g);
+    path.push({ t, x: g.player.x, y: g.player.y });
+  }
+  const record = rec.finish();
+  const bytes = JSON.stringify(record).length;
+  check('a minute of run is stored small', bytes < 2500, `${bytes} bytes for a minute, ${rec.samples} samples`);
+  const ghost = createGhost(record);
+  let worst = 0;
+  for (const p of path) {
+    const at = ghost.at(p.t);
+    if (p.t <= ghost.length + 1e-9) worst = Math.max(worst, at ? Math.hypot(at.x - p.x, at.y - p.y) : Infinity);
+  }
+  check('the ghost replays the path it was given to within a pixel', worst <= 1, `${worst.toFixed(2)} px at worst over ${path.length} steps`);
+  check('the ghost is gone once its run is over, and is where it started before it began', ghost.at(path.at(-1).t + 1) === null && Math.abs(ghost.at(0)?.x - path[0].x) <= 1);
+  check("the ghost lasts to the run's very last step, after its last sample", (steps - 1) % GHOST.every !== 0 && !!ghost.at(path.at(-1).t));
+  check('the same record walks the same path twice', JSON.stringify(createGhost(record).at(17.3)) === JSON.stringify(createGhost(record).at(17.3)));
+  check('a record that is not one is no ghost', [null, 5, { every: 0, data: 'AAAA' }, { every: 6, data: 'AAA' }, { every: 6, data: 'AA!A' }, { every: 6, data: '////' }].every((r) => cleanGhost(r) === null && createGhost(r) === null));
+}
+
+console.log('-- the governor, handed frame times');
+{
+  // A machine whose frames cost this many milliseconds at each quality.
+  const run = (gov, cost, seconds, every) => {
+    let t = 0;
+    while (t < seconds * 1000) {
+      const ms = typeof cost === 'function' ? cost(gov.quality, t) : cost[gov.quality];
+      gov.feed(ms);
+      t += ms;
+      every?.(t, gov.quality);
+    }
+  };
+  {
+    const gov = createGovernor();
+    let first = null;
+    run(gov, [15, 30, 45], 8, (t, q) => first === null && q < 2 && (first = t));
+    check('slow frames turn the quality down, and not at once', first !== null && first > 1500 && first < 5000, `first step down after ${(first / 1000).toFixed(1)}s`);
+    check('and down again to the cheapest when that is not enough', gov.quality === 0);
+    let up = null;
+    const at0 = gov.changes;
+    run(gov, [10, 10, 10], 120, (t, q) => up === null && q > 0 && (up = t));
+    check('fast frames turn it back up, slowly', up !== null && up > 15000 && up < 30000 && gov.quality === 2, `first step up after ${(up / 1000).toFixed(1)}s, ${gov.changes - at0} changes`);
+  }
+  {
+    // Cheap enough at 0 to try 1 again now and then, and too dear at 1 to stay there.
+    const gov = createGovernor();
+    const when = [];
+    let was = gov.quality;
+    run(gov, [15, 30, 45], 300, (t, q) => q !== was && (when.push(Math.round(t / 1000)), (was = q)));
+    const later = when.filter((t) => t > 60).length;
+    const gaps = when.slice(2).map((t, i, a) => (i % 2 ? null : (a[i + 2] ?? Infinity) - t)).filter((g) => g !== null);
+    check('a machine on the edge of a tier tries the dearer one ever more rarely', later <= 4 && gaps.every((g, i) => i === 0 || g > gaps[i - 1]), `changes at ${when.join(', ')} s`);
+  }
+  {
+    // A screen that only shows 30 frames a second is slow at every tier: stepping down buys nothing.
+    const gov = createGovernor();
+    run(gov, [33.3, 33.3, 33.3], 300);
+    check('a pace the quality cannot change is learnt and left at the top', gov.quality === 2 && gov.changes <= 2, `${gov.changes} changes, pace ${gov.pace.toFixed(1)}ms`);
+  }
+  {
+    const gov = createGovernor();
+    run(gov, (q, t) => (Math.floor(t / 16.7) % 40 === 0 ? 120 : 16.7), 30);
+    for (let i = 0; i < 20; i++) gov.feed(5000);
+    check('hitches and a hidden tab are not counted as slow', gov.quality === 2 && gov.changes === 0, `${gov.changes} changes`);
+  }
+  check('the governor reads no clock of its own', !/performance|Date\.now|requestAnimationFrame/.test(createGovernor.toString()), `windows of ${GOVERNOR.windowMs}ms`);
+}
+
+console.log('-- in the page, in mode dry');
+const desk = await open({ mode: 'dry', title: true, governor: true });
+{
+  const { page, read } = desk;
+  const shell = () => read(() => sluice.shell.state);
+  const time = () => read(() => sluice.game.time);
+  // Waits for the shell's own clock, which runs on the game's fixed steps in every state.
+  const waitShell = async (seconds) => {
+    const until = (await read(() => sluice.shell.clock)) + seconds;
+    while ((await read(() => sluice.shell.clock)) < until) await page.waitForTimeout(100);
+  };
+  const lit = (x0, y0, x1, y1) =>
+    read(
+      ([x0, y0, x1, y1]) => {
+        const d = document.getElementById('hud').getContext('2d').getImageData(x0, y0, x1 - x0, y1 - y0).data;
+        let n = 0;
+        for (let i = 3; i < d.length; i += 4) n += d[i] > 0 ? 1 : 0;
+        return n;
+      },
+      [x0, y0, x1, y1],
+    );
+
+  await waitShell(1);
+  check('the title shows first, its name drawn on the readouts', (await shell()) === 'title' && (await lit(140, 30, 340, 90)) > 2000, `${await lit(140, 30, 340, 90)} lit pixels where the name is`);
+  check("the game's clock does not move on the title", (await time()) === 0);
+  if (shots) await desk.shot(`${shots}/title-960.png`);
+
+  await page.keyboard.press('Space');
+  check('a key starts play', (await shell()) === 'playing');
+  await desk.waitGame(0.5);
+  check("the game's clock moves while playing", (await time()) >= 0.5);
+
+  await page.keyboard.press('KeyP');
+  const pausedAt = await time();
+  await waitShell(1);
+  check("P pauses, and the game's clock does not move while paused", (await shell()) === 'paused' && (await time()) === pausedAt, `${pausedAt.toFixed(3)}s then ${(await time()).toFixed(3)}s`);
+  if (shots) await desk.shot(`${shots}/pause-960.png`);
+  await page.keyboard.press('ArrowLeft');
+  check('any key goes on', (await shell()) === 'playing');
+  await page.keyboard.press('Escape');
+  check('Escape pauses too', (await shell()) === 'paused');
+  await page.keyboard.press('KeyR');
+  check('R on the pause screen starts the run again', (await shell()) === 'playing' && (await time()) < 0.2);
+
+  await read(() => {
+    Object.defineProperty(document, 'hidden', { configurable: true, get: () => true });
+    Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'hidden' });
+    document.dispatchEvent(new Event('visibilitychange'));
+  });
+  check('hiding the tab pauses', (await shell()) === 'paused');
+  await read(() => {
+    delete document.hidden;
+    delete document.visibilityState;
+    document.dispatchEvent(new Event('visibilitychange'));
+  });
+  check('and coming back leaves it paused for the player to go on', (await shell()) === 'paused');
+  await page.keyboard.press('Space');
+
+  // A run: walk right for a while, then step into the exit. The path is read as it goes, each
+  // reading the game's clock and the player's place from the same step.
+  const level = await read(() => ({ exit: sluice.game.level.exit, gems: sluice.game.level.gems }));
+  await page.keyboard.press('KeyR');
+  await page.keyboard.down('ArrowRight');
+  const path = [];
+  while ((await time()) < 2) {
+    path.push(await read(() => ({ t: sluice.game.time, x: sluice.game.player.x, y: sluice.game.player.y })));
+    await page.waitForTimeout(60);
+  }
+  await page.keyboard.up('ArrowRight');
+  await desk.waitGame(0.6);
+  path.push(await read(() => ({ t: sluice.game.time, x: sluice.game.player.x, y: sluice.game.player.y })));
+  await desk.teleport(level.exit.x + 4, level.exit.y + 10);
+  await desk.waitFor(() => sluice.shell.state === 'cleared', 2);
+  const won = await read(() => ({ at: sluice.game.wonAt, save: sluice.save, raw: localStorage.getItem('sluice.save.v2') }));
+  check('reaching the exit clears the level', (await shell()) === 'cleared');
+  check('the run is saved as the best, with its splits and its ghost', near(won.save.best.time, won.at) && won.save.best.splits[4] === won.at && won.save.ghost?.data.length > 0, `${won.at.toFixed(2)}s, ${won.save.ghost?.data.length} characters of ghost`);
+  check('the record is the new shape under the new key', JSON.parse(won.raw)?.v === 2 && !!JSON.parse(won.raw).levels?.one);
+  check('the best is still read at sluice.best, as the tools expect', (await read(() => sluice.best.time)) === won.at);
+  await page.keyboard.press('Space');
+  check('a key is refused while the cleared screen has only just come up', (await shell()) === 'cleared');
+  await waitShell(SHELL.clearedHold + 0.6);
+  if (shots) await desk.shot(`${shots}/cleared-960.png`);
+  await page.keyboard.press('Space');
+  check('then a key goes again', (await shell()) === 'playing' && (await time()) < 0.3);
+
+  const replay = await read((path) => path.map((p) => ({ ...p, ghost: sluice.ghost?.at(p.t) && { ...sluice.ghost.at(p.t) } })), path);
+  const off = replay.map((p) => (p.ghost ? Math.hypot(p.ghost.x - p.x, p.ghost.y - p.y) : Infinity));
+  check("the next run has a ghost, and it replays the same path", Math.max(...off) <= 2, `${replay.length} places, ${Math.max(...off).toFixed(2)} px apart at worst; ${JSON.stringify(replay.filter((p, i) => off[i] > 2).slice(0, 3))}`);
+  await desk.waitGame(1.4);
+  const race = await read(() => ({ ghost: sluice.ghost.at(sluice.game.time).x, player: sluice.game.player.x, drawn: sluice.ghostDrawn }));
+  check('standing still, the ghost walks on ahead and is drawn', race.ghost > race.player + 40 && race.drawn, `ghost at ${race.ghost.toFixed(0)}, player at ${race.player.toFixed(0)}`);
+  if (shots) await desk.shot(`${shots}/ghost-960.png`);
+
+  const calls = await read(async () => {
+    const calls = [];
+    navigator.vibrate = (p) => calls.push(p) || true;
+    const gem = sluice.game.gems.list.find((s) => !s.taken);
+    sluice.teleport(gem.x - 5, gem.y - 7);
+    await new Promise((r) => setTimeout(r, 400));
+    return calls;
+  });
+  check('a gem gives a short buzz where a phone can', calls.some((p) => JSON.stringify(p) === JSON.stringify(SHELL.buzz.gem)), JSON.stringify(calls));
+
+  const before = await read(() => ({ time: sluice.save.best.time, data: sluice.save.ghost?.data }));
+  await page.reload();
+  await page.waitForFunction(() => window.sluice);
+  const after = await read(() => ({ time: sluice.save.best.time, data: sluice.save.ghost?.data, state: sluice.shell.state, ghost: !!sluice.ghost }));
+  check('the best run and its ghost survive a reload', after.time === before.time && after.data === before.data && after.ghost, `${after.time}`);
+  check('a reload opens on the title again', after.state === 'title');
+
+  const loadWith = async (entries) => {
+    await read((entries) => {
+      localStorage.clear();
+      for (const [k, v] of Object.entries(entries)) localStorage.setItem(k, v);
+    }, entries);
+    await page.reload();
+    await page.waitForFunction(() => window.sluice);
+    return read(() => ({ best: sluice.save.best, ghost: sluice.ghost, state: sluice.shell.state }));
+  };
+  const v1 = await loadWith({ 'sluice.best.v1': JSON.stringify({ time: 123.4, gems: 3, blooms: 2 }) });
+  check('an old v1 record loads into the page', v1.best.time === 123.4 && v1.best.gems === 3 && v1.best.blooms === 2 && !v1.ghost);
+  const errorsBefore = desk.errors.length;
+  const junk = await loadWith({ 'sluice.save.v2': '{"v":2,"levels":{"one":{"time":-1,"gems":"lots","ghost":{"every":6,"data":"!!!!"}}}}', 'sluice.best.v1': '[1,2,3' });
+  check('rubbish in storage is ignored and the page still opens', junk.best.time === null && junk.best.gems === 0 && !junk.ghost && junk.state === 'title' && desk.errors.length === errorsBefore, desk.errors.slice(errorsBefore).join(' | '));
+
+  const live = await read(async () => {
+    const was = sluice.quality;
+    for (let i = 0; i < 300; i++) sluice.governor.feed(sluice.governor.quality === 2 ? 60 : 12);
+    await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+    return { was, now: sluice.quality, pinned: sluice.governor.pinned };
+  });
+  check('the live governor turns the quality the post pass is given down', !live.pinned && live.was === 2 && live.now < 2, `${live.was} then ${live.now}`);
+  check('the page raised no errors', desk.errors.length === 0, desk.errors.join(' | '));
+}
+await desk.close();
+
+console.log('-- the tools still open straight into play');
+{
+  const tool = await open({ mode: 'dry' });
+  const r = await tool.read(() => ({ state: sluice.shell.state, quality: sluice.quality, pinned: sluice.governor.pinned, keys: Object.keys(sluice) }));
+  check('open() skips the title', r.state === 'playing');
+  await tool.waitGame(0.3);
+  check("and the game's clock moves at once", (await tool.gameTime()) >= 0.3);
+  check('the quality is pinned for a tool, so its pictures do not change with the machine', r.pinned && r.quality === 2);
+  const want = ['game', 'sensors', 'particles', 'best', 'posted', 'log', 'tuning', 'camera', 'fx', 'sound', 'restart', 'teleport', 'hold', 'shell', 'start', 'pause', 'resume', 'ghost', 'quality', 'governor', 'save'];
+  check('the test API loses nothing and gains the shell, the ghost and the quality', want.every((k) => r.keys.includes(k)), want.filter((k) => !r.keys.includes(k)).join() || r.keys.length + ' keys');
+  const p = await tool.read(() => {
+    sluice.pause();
+    const a = sluice.shell.state;
+    sluice.resume();
+    return [a, sluice.shell.state];
+  });
+  check('pause and resume from a test', p.join() === 'paused,playing');
+  check('no errors', tool.errors.length === 0, tool.errors.join(' | '));
+  await tool.close();
+}
+
+console.log('-- on a phone');
+{
+  const phone = await open({ mode: 'dry', title: true, viewport: { width: 844, height: 390 }, context: { hasTouch: true, isMobile: true, deviceScaleFactor: 2 } });
+  const { page, read } = phone;
+  const shell = () => read(() => sluice.shell.state);
+  await page.waitForTimeout(800);
+  check('the title shows on a phone', (await shell()) === 'title');
+  if (shots) await phone.shot(`${shots}/title-phone.png`);
+  await page.touchscreen.tap(422, 150);
+  check('a touch starts play', (await shell()) === 'playing');
+  const box = await page.locator('[data-tap="pause"]').boundingBox();
+  check('the pause button sits in the top right', box && box.x > 844 / 2 && box.y < 390 / 3, JSON.stringify(box));
+  await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2);
+  check('the pause button pauses', (await shell()) === 'paused');
+  if (shots) await phone.shot(`${shots}/pause-phone.png`);
+  await page.touchscreen.tap(422, 150);
+  check('a touch goes on', (await shell()) === 'playing');
+  const full = await page.locator('[data-tap="full"]').count();
+  check('there is a fullscreen button', full === 1);
+  const manifest = await read(async () => {
+    const link = document.querySelector('link[rel=manifest]');
+    const m = link && (await (await fetch(link.href)).json());
+    return m && { name: m.name, display: m.display, orientation: m.orientation, icons: m.icons?.length };
+  });
+  check('a web manifest says how to stand on a home screen', manifest?.display === 'fullscreen' && manifest.orientation === 'landscape' && manifest.icons > 0, JSON.stringify(manifest));
+
+  if (shots) {
+    // A best run to race, made by walking and stepping into the exit, then a picture of each screen.
+    const exit = await read(() => sluice.game.level.exit);
+    await phone.hold({ right: true });
+    await phone.waitGame(2);
+    await phone.hold({ right: false });
+    await phone.teleport(exit.x + 4, exit.y + 10);
+    await phone.waitFor(() => sluice.shell.state === 'cleared', 2);
+    await page.waitForTimeout(2200);
+    await phone.shot(`${shots}/cleared-phone.png`);
+    await page.touchscreen.tap(422, 150);
+    await phone.waitGame(1.4);
+    await phone.shot(`${shots}/ghost-phone.png`);
+  }
+  check('no errors on the phone', phone.errors.length === 0, phone.errors.join(' | '));
+  await phone.close();
+}
+
+console.log(failed ? `\n${failed} FAILED` : '\nall held');
+process.exit(failed ? 1 : 0);

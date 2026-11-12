@@ -17,7 +17,12 @@ const { chromium } = createRequire(from.endsWith('/') ? from : from + '/')('play
 
 // mode: 'soft' (liquid on the CPU), 'dry' (no liquid, no GPU at all) or 'gpu' (the real one).
 // `query` is anything more for the address, such as 'flat'.
-export async function open({ mode = 'soft', query = '', viewport = { width: 960, height: 540 }, context = {} } = {}) {
+//
+// A tool is put straight into play (`?play`), past the title, unless it asks for `title`. And
+// the post pass's quality is pinned at 2 (`?quality=2`) unless the tool asks for the
+// `governor` or names a quality in `query`: a governor that read this machine's frame times
+// would give each run of a tool a different picture.
+export async function open({ mode = 'soft', query = '', viewport = { width: 960, height: 540 }, context = {}, title = false, governor = false } = {}) {
   const server = await serve(0);
   const args = ['--autoplay-policy=no-user-gesture-required'];
   if (mode === 'dry') args.push('--disable-gpu');
@@ -28,7 +33,8 @@ export async function open({ mode = 'soft', query = '', viewport = { width: 960,
   const errors = [];
   page.on('console', (m) => m.type() === 'error' && !m.text().includes('404') && errors.push(m.text()));
   page.on('pageerror', (e) => errors.push(e.message));
-  const flags = [mode === 'gpu' ? '' : mode, query].filter(Boolean).join('&');
+  const pin = governor || /(^|&)quality=/.test(query) ? '' : 'quality=2';
+  const flags = [mode === 'gpu' ? '' : mode, title ? '' : 'play', pin, query].filter(Boolean).join('&');
   await page.goto(`http://localhost:${server.address().port}/?${flags}`);
   await page.waitForFunction(() => window.sluice, null, { timeout: 60000 });
 
