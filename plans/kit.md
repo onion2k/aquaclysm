@@ -110,8 +110,9 @@ Files: `src/liquid.js`, new `tools/liquid.mjs`.
 **Water returns.** A particle's last float is `source + 1` while it lives. Where the
 shader kills one today (a drain, the level's edge, a film dried up) it becomes
 `-(source + 1)`, and its drying timer becomes a wait of one to three seconds. When the
-wait is over it is laid back at its source's inlet (a box given per source in a new
-uniform table of up to sixteen), at rest, alive again. A source can be told not to take
+wait is over it is laid back at its source's inlet (a box and a velocity given per source
+in a new uniform table of up to sixteen: a tank's is at rest, and pass 3's fountain throws
+its water upward), alive again. A source can be told not to take
 its water back. The player is never stuck for want of water, and an open tap runs for as
 long as its water finds a drain.
 

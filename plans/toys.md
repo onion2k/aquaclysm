@@ -1,0 +1,130 @@
+# Toys: new things to do, each a part in the kit
+
+State: designed, 2026-11-12. Not building: it waits on pass 2 (`plans/kit.md`), and is to
+be read against the code as it stands then before a builder is briefed. Pass 3 of
+`plans/great.md`.
+
+Five parts, side by side, each a new kind (or a few) in `src/parts/` with its picture in
+`src/pictures/`, its sounds and its sparks. None of them builds a level: each proves
+itself in a small made-up level in its own check, and pass 4 builds the levels that use
+them. Each new event gets its sound in the same part, in the style of what is there (the
+user has heard the sound and likes it as it is: add, do not retune).
+
+What holds for all of them: the player can never be stuck; nothing hurts the player;
+every rule runs in Node with made-up readings; `tools/reach.mjs` can work each one without
+the liquid, so a level that uses it can still be proved.
+
+## I. Ice, melted by the jetpack
+
+A kind, `ice`: a shape in cells that is ice in the mask (bit 8) from the start, with or
+without water frozen into it (`wet`: the level lays particles in it, and the liquid holds
+them until the cell thaws).
+
+The jetpack's flame melts it. Each ice cell keeps a heat from 0 to 1. While the player is
+thrusting, every ice cell in the flame's cone (the same cone that blows the liquid about:
+7 pixels either side of the pack, down to 22 below the feet) gains heat, faster the nearer
+it is: a cell at the feet melts in about a third of a second, one at the cone's end in a
+second and a half. At 1 the cell stops being ice, and any water in it runs. Heat not being
+added drains away in a few seconds, so half-melted ice is whole again if left. Melting
+costs nothing but the fuel the burn was using anyway.
+
+The flame points down, so ice is melted from above: floors, plugs, lids, the top of a
+frozen fall. That is the lesson a level teaches: stand on it and burn, and you fall
+through. Events: `melt {x, y}`, said a few times a second while ice is going, not once a cell.
+
+Uses a level can make of it: an ice plug in a tank's mouth, instead of a valve; a lid of
+ice over a gem; a frozen store of water over a basin that must be melted in the right
+place to fall where it is wanted; an ice floor over a drop, crossed quickly on foot or
+melted to go down.
+
+Proved by: rules in Node (a cell in the cone melts in the stated time, one outside never
+does, heat drains, the player is never inside ice); on the liquid, wet ice releases its
+water where it melts and none before.
+
+## Z. The freeze tool
+
+A fourth control, `freeze`: a key (X, and Shift) and a touch button, shown only once the
+player has the tool. It is an improvement that is found (see U), named the frost coil.
+
+Pressing it throws a pulse of cold around the player's feet, 26 pixels across. The game
+asks the liquid for its window of density there (`liquid.look`), and when it arrives a few
+steps later every cell in the pulse that holds water (half the resting density or more)
+becomes ice, except any cell within two cells of the player's own box, so they are never
+frozen in. The ice belongs to a part of its own kind, `frost`, and melts under the flame
+exactly as any ice does.
+
+Frost does not last: twenty-five seconds after it forms it thaws from its edges inward
+over three more. That is what keeps the player from ever being stuck behind their own
+ice, where a flame cannot reach it. The tool holds three charges, each back in eight
+seconds, shown on the readouts.
+
+A frozen particle is not counted by the sensors. So a part that weighs or measures water
+counts the ice in its box as well: `ctx.ice(box)` gives the cells of ice in a box, and a
+cell of ice weighs what a resting cell of water does.
+
+Reasons for it, for pass 4 to build levels around: a falling stream frozen into a pillar
+to stand on, refuel, and climb from; a pool's surface frozen to walk where floating will
+not do; a leaking vessel frozen so its weight holds a gate; one mouth of a fork dammed so
+the water all goes the other way; a raft held at a height.
+
+Events: `freeze {x, y, cells}`, `thaw {x, y}`, `noCharge`.
+
+Proved by: rules in Node with a made-up window (water cells freeze, air does not, the
+player's cells never do, charges run down and come back, frost thaws on time); on the
+liquid, a pool's surface freezes and bears the player, a frozen bucket still weighs.
+
+## U. Improvements to collect
+
+A kind, `upgrade`, picked up by touch like a gem, with a `gift`:
+
+- **Twin burner:** the tank lasts 1.6 times as long and the pack climbs a little faster.
+  This changes what the player can reach, so a level that has it is proved in two halves:
+  before the pickup with the plain pack, after it with the twin.
+- **Magnet:** gems within 44 pixels drift to the player, faster as they near, and are taken
+  on touch as now. It changes no proof: a gem a magnet can draw could be flown to.
+- **Frost coil:** the freeze tool (Z). Until it is held the button is not shown.
+
+What the player holds is `game.kit`, a set of gifts. A level says what it assumes
+(`level.assumes`), and the player starts it holding those, whatever the saved record says,
+so every level stands by itself and its proof does not depend on the order levels were
+played in. What has ever been found is kept in the record, for the title to show.
+
+Events: `upgrade {x, y, gift}`. The readouts show what is held.
+
+Proved by: rules in Node (each gift changes exactly what it says; a level's `assumes` are
+held at its start); `tools/reach.mjs` taught the two halves.
+
+## R. Routing
+
+Two kinds. A `lever`, flown into to throw it: its `out` flips between 0 and 1, and it
+cannot be thrown again for half a second. A `flap`: a plate with two positions, stamped in
+the mask as one shape or the other, moved by its `from`. At a fork in a channel a flap
+shuts one mouth or the other.
+
+With water returning to its tank (pass 2), a flow sent the wrong way is not lost. So a
+level can ask for water in one place and then another, in an order.
+
+And a `tipper`: a bucket on a pivot that fills, and at a weight tips, opening its side for
+a second and a half to throw what it holds, then rights itself. With water returning it
+keeps time: a level can use the throw to reach across a gap.
+
+Events: `lever {x, y, on}`, `tip {x, y}`.
+
+Proved by: rules in Node; on the liquid, a flap sends a stream to one basin and then the
+other, and a tipper fills, throws and fills again.
+
+## T. Water toys
+
+A `fountain`: a source whose water comes back not at a tank's top but up through a nozzle,
+at speed (pass 2 gives each source's inlet a velocity). While its `from` is on, returning
+water is thrown upward in a column, and the player is carried up by it as any current
+carries them. A level uses it as a lift made of water.
+
+A `crate`: a small raft, a tile and a half across, that also drifts sideways with the
+current under it and can be shoved by walking into it. Solid to the player, not to the
+liquid. It can never pin the player: it moves away from them, not through them.
+
+Events: none new. A fountain sounds as running water does, from its sensor.
+
+Proved by: rules in Node (a crate floats, drifts, is shoved, never overlaps the player);
+on the liquid, a fountain lifts the player a stated height and a crate rides a flooding pit.
