@@ -87,6 +87,8 @@ export function buildLevel() {
   fill(52, 40, 55, 40, ROCK);
   fill(65, 40, 65, 55, GLASS);
   fill(71, 40, 71, 55, GLASS);
+  // A grate over the well's mouth: water falls through it, and the player cannot drop into a dry well they could never climb out of.
+  fill(66, 40, 70, 40, GRATE);
   drain(73, 75, 56);
   fill(77, 2, 77, 47, ROCK);
   fill(78, 56, 83, 56, EMPTY);

@@ -139,6 +139,12 @@ function explore(opts, seed = 7) {
   // A gem stays taken in the game the search plays in, so whatever any flight touched is still marked.
   g.gems.list.forEach((m, i) => m.taken && found.gems.add(i));
   found.rests = visited.size;
+  // A place the player can come to rest inside the well is a place they cannot leave while it is dry.
+  const well = level.well;
+  found.inWell = [...visited.values()].some((s) => {
+    const cx = s.p.x + T.playerW / 2;
+    return cx > well.x * TILE && cx < (well.x + well.w) * TILE && s.p.y + T.playerH > (well.y + 1) * TILE;
+  });
   return found;
 }
 
@@ -164,6 +170,7 @@ const gemChecks = STAGES.map((opts, n) => {
   ];
 });
 const checks = [
+  ['gate open: the dry well cannot be fallen into', { gate: true }, (f) => !f.inWell],
   ['every gem has a stage', {}, () => GEM_STAGE.length === level.gems.length],
   ['start: valve 1 reachable', {}, (f) => f.valves.has(0)],
   ['start: gate holds', {}, (f) => f.maxX < area2],
