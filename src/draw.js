@@ -10,7 +10,7 @@
 // Everything is drawn from the level's data and the game's state. The one memory the drawing
 // keeps of its own is in the art (a landing, to squash the player, and the well's float, eased),
 // and it moves only when the game's clock does, so the same states draw the same picture.
-import { TILE, CELL, W, H, PX_W, PX_H, ROCK, METAL, GLASS, GRATE, DRAINPIT, LIP, EMPTY } from './level.js';
+import { TILE, CELL, W, H, PX_W, PX_H, ROCK, METAL, GLASS, GRATE, DRAINPIT, LIP, FLAP, EMPTY } from './level.js';
 import { T } from './tuning.js';
 import { C } from './palette.js';
 import { drawText } from './font.js';
@@ -18,6 +18,13 @@ import { fixtures } from './lights.js';
 
 // The drawing's knobs.
 export const DRAW = {
+  // The dark rim cast on the wall round the rock: how deep under a ledge, and how wide beside it.
+  rimUnder: 3,
+  rimSide: 2,
+  // The golden gem's sparkles: how many go round it, how far out, and how many turns a second.
+  goldSparks: 3,
+  goldOrbit: 8,
+  goldTurn: 0.35,
   // The view the parallax layers are painted to cover, in game pixels.
   view: [480, 270],
   // How far each backdrop layer moves for a pixel of the camera: the far hall, then the pipes.
@@ -85,6 +92,11 @@ const LANTERN_KEY = { S: C.steel, Y: C.yellow, W: C.white, O: C.orange };
 // Each sprout is drawn from its foot up, so the stages can be different heights.
 export const GEM_KEY = { W: C.white, C: C.cyan, S: C.sky, B: C.blue };
 export const GEM = ['..WCC..', '.WCCCS.', 'WCCCSSB', 'CCCSSSB', '.CSSSB.', '..SSB..', '...B...'];
+// The golden gem: bigger than a gem, cut deeper, and in the warm colours, so it is seen at a
+// glance to be the prize at the end of the secret. A small one marks it on the readouts.
+export const GOLD_KEY = { W: C.white, Y: C.yellow, O: C.orange, R: C.red, P: C.plum };
+export const GOLD = ['...WWY...', '..WYYYO..', '.WYWYYYO.', 'WYYYYYOOO', 'YYYYYOOOR', '.OYYOOOR.', '..OOORR..', '...ORP...', '....P....'];
+export const GOLD_SMALL = ['.WYO.', 'WYYOO', 'YYOOR', '.OOR.', '..R..'];
 export const PLANT_KEY = { t: C.teal, g: C.green, l: C.lime, r: C.red, o: C.orange, y: C.yellow, w: C.white };
 const SPROUT = [
   ['...tt....', '..t..t...', '..t..o...', '..t......', '.tgt.....', '..g......'],
@@ -181,24 +193,25 @@ function paintFar(x, w, h) {
 }
 
 // The pipes: a middle distance of mains and drops, flanged and bolted, and the odd great gear,
-// in the colours of the wall but a step lighter, so they stand in front of the hall.
+// a step lighter than the hall so they stand in front of it, and a step darker than the rock,
+// whose colour is kept for what can be stood on.
 function paintMid(x, w, h) {
   const pipe = (x0, y0, len, across) => {
     const [px, py, pw, ph] = across ? [x0, y0, len, 7] : [x0, y0, 7, len];
-    x.fillStyle = C.deep;
+    x.fillStyle = C.brick;
     x.fillRect(px, py, pw, ph);
-    x.fillStyle = C.slate;
+    x.fillStyle = C.deep;
     if (across) x.fillRect(px, py + 1, pw, 1);
     else x.fillRect(px + 1, py, 1, ph);
-    x.fillStyle = C.brick;
+    x.fillStyle = C.night;
     if (across) x.fillRect(px, py + 6, pw, 1);
     else x.fillRect(px + 6, py, 1, ph);
     // Flanges along it, every so far.
     for (let d = 20; d < len - 4; d += 44) {
-      x.fillStyle = C.slate;
+      x.fillStyle = C.deep;
       if (across) x.fillRect(px + d, py - 1, 3, 9);
       else x.fillRect(px - 1, py + d, 9, 3);
-      x.fillStyle = C.steel;
+      x.fillStyle = C.slate;
       if (across) x.fillRect(px + d + 1, py, 1, 1);
       else x.fillRect(px, py + d + 1, 1, 1);
     }
@@ -214,7 +227,7 @@ function paintMid(x, w, h) {
       pipe(x0, y, len, true);
       const drop = Math.min(h - y - 8, 40 + ((h0 * 3) % 80));
       pipe(x0 + len - 7, y + 7, drop, false);
-      x.fillStyle = C.slate;
+      x.fillStyle = C.deep;
       x.fillRect(x0 + len - 9, y + 5, 11, 3);
     }
   });
@@ -238,7 +251,7 @@ function paintMid(x, w, h) {
         const ring = d > r - 3 || (d > 6 && d < 8);
         const spoke = Math.abs(Math.sin(a * 3)) < 0.12;
         if (!ring && !spoke) continue;
-        x.fillStyle = d > r - 1 && y < 0 ? C.slate : C.deep;
+        x.fillStyle = d > r - 1 && y < 0 ? C.deep : C.brick;
         x.fillRect(cx + xx, cy + y, 1, 1);
       }
     }
@@ -290,11 +303,13 @@ function paintWall(x, level, at) {
       const edge = d === reach;
       if (edge && h % 2) continue;
       const bw = edge && h % 3 === 0 ? 8 : 15;
-      x.fillStyle = h % 5 === 0 ? C.brick : C.deep;
+      // The bricks are a step under the rock in tone, and their lit edge is the rock's shadow
+      // colour, not its face: the face is kept for what can be stood on.
+      x.fillStyle = h % 5 === 0 ? C.night : C.brick;
       x.fillRect(col, row * 8, bw, 7);
-      x.fillStyle = C.slate;
+      x.fillStyle = C.deep;
       if (h % 3 !== 1) x.fillRect(col, row * 8, bw, 1);
-      x.fillStyle = C.night;
+      x.fillStyle = C.pitch;
       x.fillRect(col, row * 8 + 6, bw, 1);
       // Now and then a crack.
       if (h % 11 === 0) {
@@ -305,6 +320,21 @@ function paintWall(x, level, at) {
       }
     }
   }
+}
+
+// A dark rim on the wall round every face of rock, deeper under a ledge than beside it, so the
+// edge of anything that can be stood on is cut out of whatever is behind it, lit or not.
+function paintRims(x, at) {
+  x.fillStyle = C.pitch;
+  for (let ty = 0; ty < H; ty++)
+    for (let tx = 0; tx < W; tx++) {
+      if (at(tx, ty) !== ROCK) continue;
+      const px = tx * TILE;
+      const py = ty * TILE;
+      if (at(tx, ty + 1) === EMPTY) x.fillRect(px - 1, py + TILE, TILE + 2, DRAW.rimUnder);
+      if (at(tx - 1, ty) === EMPTY) x.fillRect(px - DRAW.rimSide, py, DRAW.rimSide, TILE);
+      if (at(tx + 1, ty) === EMPTY) x.fillRect(px + TILE, py, DRAW.rimSide, TILE);
+    }
 }
 
 // A tank's back plate: riveted panels, and a scale of marks up its side that the water is seen
@@ -347,6 +377,7 @@ export function createArt(level) {
   const backdrop = canvasOf(PX_W, PX_H);
   let x = backdrop.getContext('2d');
   paintWall(x, level, at);
+  paintRims(x, at);
   for (const t of level.tanks) {
     paintTankBack(x, t);
     // Struts up to whatever is above, so a tank hangs from something.
@@ -500,6 +531,7 @@ export function createArt(level) {
     wheel: level.wheel ? paintWheelFrames(level.wheel) : null,
     chains: findChains(level, at),
     fix,
+    flaps: findFlaps(at),
     // What the drawing remembers, moved on only when the game's clock is.
     memory: { time: -1, ground: true, fall: 0, landAt: -9, land: 0, float: null },
   };
@@ -994,7 +1026,8 @@ export function drawFront(ctx, art, g, cam) {
   L.tanks.forEach((t, i) => drawGauge(ctx, t, g.valves[i]));
 
   for (const s of g.blooms.list) drawSprout(ctx, s, g.time);
-  for (const gem of g.gems.list) if (!gem.taken) drawGem(ctx, gem, g.time);
+  for (const gem of g.gems.list) if (!gem.taken) (gem.gold ? drawGold : drawGem)(ctx, gem, g.time);
+  for (const f of art.flaps) drawFlap(ctx, f, g.player);
 
   if (L.gate) drawBars(ctx, L.gate, g.gate.open);
   if (L.door) drawBars(ctx, L.door, g.door.open);
@@ -1297,6 +1330,98 @@ function drawGem(ctx, gem, time) {
     ctx.fillRect(x + 1 + glint, y - 2 + glint, 1, 3);
     ctx.fillRect(x + glint, y - 1 + glint, 3, 1);
   }
+}
+
+// The golden gem bobs slower than a gem, glints more often, and has sparks going round it, so
+// it reads as more than a gem from across the chamber before it is reached.
+function drawGold(ctx, gem, time) {
+  const r = DRAW.goldOrbit;
+  const x = Math.round(gem.x) - 4;
+  const y = Math.round(gem.y) - 4 + Math.round(Math.sin(time * 2 + gem.x * 0.05) * 1.5);
+  if (!seen(x - r, y - r, 9 + r * 2, 9 + r * 2)) return;
+  sprite(ctx, GOLD, x, y, false, GOLD_KEY);
+  for (let i = 0; i < DRAW.goldSparks; i++) {
+    const a = (time * DRAW.goldTurn + i / DRAW.goldSparks) * Math.PI * 2;
+    ctx.fillStyle = i === 0 ? C.white : C.yellow;
+    ctx.fillRect(x + 4 + Math.round(Math.cos(a) * r), y + 4 + Math.round(Math.sin(a) * r * 0.7), 1, 1);
+  }
+  const glint = Math.floor(time * 8 + gem.x) % 12;
+  if (glint < 3) {
+    ctx.fillStyle = C.white;
+    ctx.fillRect(x + 2 + glint, y - 1 + glint, 1, 3);
+    ctx.fillRect(x + 1 + glint, y + glint, 3, 1);
+  }
+}
+
+// Each run of flap tiles, from the level's tiles: its top-left corner and its height, in pixels.
+function findFlaps(at) {
+  const out = [];
+  for (let tx = 0; tx < W; tx++)
+    for (let ty = 0; ty < H; ty++) {
+      if (at(tx, ty) !== FLAP || at(tx, ty - 1) === FLAP) continue;
+      let h = 0;
+      while (at(tx, ty + h) === FLAP) h++;
+      out.push({ x: tx * TILE, y: ty * TILE, h: h * TILE });
+    }
+  return out;
+}
+
+// A flap: a plate hung from a hinge at the top of its run, with a kick plate at its foot and an
+// arrow on its face, so it reads as a door and not as a wall. While the player is going through
+// it, it is drawn swung aside the way they are going: the game knows nothing of that, it is
+// worked out from where the player is, so the flap is drawn from the tiles and the player alone.
+function drawFlap(ctx, f, p) {
+  const { x, y, h } = f;
+  if (!seen(x - h, y, TILE + h * 2, h)) return;
+  ctx.fillStyle = C.slate;
+  ctx.fillRect(x, y, TILE, 2);
+  ctx.fillStyle = C.silver;
+  ctx.fillRect(x, y, TILE, 1);
+  ctx.fillStyle = C.steel;
+  ctx.fillRect(x + 2, y + 1, 4, 3);
+  ctx.fillStyle = C.white;
+  ctx.fillRect(x + 3, y + 2, 2, 1);
+  const cx = x + TILE / 2;
+  const pcx = p.x + T.playerW / 2;
+  const through = p.x < x + TILE + 2 && p.x + T.playerW > x - 2 && p.y < y + h && p.y + T.playerH > y;
+  if (through) {
+    // Swung up and away from the player, a stepped plate from the hinge.
+    const d = p.vx > 0 ? 1 : p.vx < 0 ? -1 : pcx < cx ? 1 : -1;
+    for (let i = 0; i < h - 4; i += 2) {
+      const px = cx - 1 + d * Math.round(i * 0.8);
+      const py = y + 4 + Math.round(i * 0.6);
+      ctx.fillStyle = C.steel;
+      ctx.fillRect(px, py, 3, 2);
+      ctx.fillStyle = C.silver;
+      ctx.fillRect(px, py, 3, 1);
+    }
+    ctx.fillStyle = C.yellow;
+    ctx.fillRect(cx - 1 + d * Math.round((h - 6) * 0.8), y + 4 + Math.round((h - 6) * 0.6), 3, 1);
+    return;
+  }
+  // Hanging shut: a plate brighter than the glass over it, with a lit edge and a shadowed one,
+  // slats, and a gap under it where it swings.
+  const top = y + 4;
+  const foot = y + h - 2;
+  ctx.fillStyle = C.silver;
+  ctx.fillRect(x + 1, top, 6, foot - top);
+  ctx.fillStyle = C.white;
+  ctx.fillRect(x + 1, top, 1, foot - top);
+  ctx.fillStyle = C.steel;
+  ctx.fillRect(x + 6, top, 1, foot - top);
+  for (let sy = top + 2; sy < foot - 2; sy += 4) ctx.fillRect(x + 2, sy, 4, 1);
+  // Two arrows point the way in, and the kick plate at the foot is warm like them.
+  const mid = top + Math.floor((foot - top) / 2) - 3;
+  ctx.fillStyle = C.orange;
+  for (const ax of [x + 2, x + 4]) {
+    ctx.fillRect(ax + 1, mid, 1, 1);
+    ctx.fillRect(ax, mid + 1, 1, 1);
+    ctx.fillRect(ax + 1, mid + 2, 1, 1);
+  }
+  ctx.fillStyle = C.orange;
+  ctx.fillRect(x + 1, foot - 2, 6, 2);
+  ctx.fillStyle = C.yellow;
+  ctx.fillRect(x + 1, foot - 2, 6, 1);
 }
 
 // A sprout stands taller the more it has drunk, so water thrown at it is seen to count. Until

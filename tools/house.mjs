@@ -142,6 +142,20 @@ console.log('-- the saved record, read as if anyone had written it');
   check('a negative clock, a clock of a billion seconds and a string are each no clock', results[6].time === null && results[7].time === null && results[8].time === null && results[7].gems === 0);
   check('a record too long to be ours is not even parsed', results[12].time === null);
 
+  // The golden gem, found or not: a field added to v2 with a default, so every record written
+  // before it still loads whole, and once found it stays found, as the most gems are kept.
+  check('an empty store, an old v1 record and a v2 record from before the field have no golden gem', fresh.best.gold === false && v1.best.gold === false && back.best.gold === false);
+  const before = loadSave(L, fakeStore({ [SAVE.key]: JSON.stringify({ v: 2, levels: { one: { time: 50, gems: 4, blooms: 1, splits: [1, 2, 3, 4, 50], ghost: null } } }) }));
+  check('a record written before the field loads whole', before.best.time === 50 && before.best.gems === 4 && before.best.splits.join() === '1,2,3,4,50' && before.best.gold === false);
+  const goldStore = fakeStore();
+  const found = saveRun(L, fresh, { ...run, gold: true }, goldStore);
+  const later = saveRun(L, found, { ...run, time: 9, gold: false }, goldStore);
+  check('a run that found the golden gem is saved as found, and a later run without it keeps it found', found.best.gold === true && loadSave(L, goldStore).best.gold === true && later.best.gold === true && later.best.time === 9);
+  check('a run without it saves it as not found', saveRun(L, fresh, run, fakeStore()).best.gold === false);
+  const goldJunk = ['"yes"', '1', '{}', '[true]', 'null'].map((v) => loadSave(L, fakeStore({ [SAVE.key]: `{"v":2,"levels":{"one":{"time":50,"gold":${v}}}}` })).best);
+  check('anything but true is not found, and the clock beside it is kept', goldJunk.every((b) => b.gold === false && b.time === 50));
+  check('a golden gem with no clock is not found', loadSave(L, fakeStore({ [SAVE.key]: '{"v":2,"levels":{"one":{"gold":true}}}' })).best.gold === false);
+
   const full = fakeStore();
   full.full = true;
   const kept = saveRun(L, fresh, run, full);
@@ -354,6 +368,9 @@ const desk = await open({ mode: 'dry', title: true, governor: true });
   const junk = await loadWith({ 'sluice.save.v2': '{"v":2,"levels":{"one":{"time":-1,"gems":"lots","ghost":{"every":6,"data":"!!!!"}}}}', 'sluice.best.v1': '[1,2,3' });
   check('rubbish in storage is ignored and the page still opens', junk.best.time === null && junk.best.gems === 0 && !junk.ghost && junk.state === 'title' && desk.errors.length === errorsBefore, desk.errors.slice(errorsBefore).join(' | '));
 
+  const golden = await loadWith({ 'sluice.save.v2': '{"v":2,"levels":{"one":{"time":99,"gems":16,"blooms":4,"gold":true}}}' });
+  check('a record with the golden gem found loads into the page', golden.best.gold === true && golden.best.time === 99);
+
   const live = await read(async () => {
     const was = sluice.quality;
     for (let i = 0; i < 300; i++) sluice.governor.feed(sluice.governor.quality === 2 ? 60 : 12);
@@ -383,6 +400,47 @@ console.log('-- the tools still open straight into play');
   });
   check('pause and resume from a test', p.join() === 'paused,playing');
   check('no errors', tool.errors.length === 0, tool.errors.join(' | '));
+  await tool.close();
+}
+
+console.log('-- the panel hook');
+{
+  // The panel is another part's: here a stand-in for its module is served in place of
+  // src/panel.js, which keeps what it was handed on the page, to be checked against the modules.
+  const FAKE = `export function mountPanel(arg) { window.__panel = { arg, mounts: (window.__panel?.mounts ?? 0) + 1, unmounts: window.__panel?.unmounts ?? 0 }; return { unmount() { window.__panel.unmounts++; } }; }`;
+  const tool = await open({ mode: 'dry', title: true });
+  const { page, read } = tool;
+  const asked = [];
+  page.on('request', (r) => r.url().includes('/src/panel.js') && asked.push(r.url()));
+  await page.route('**/src/panel.js', (route) => route.fulfill({ contentType: 'text/javascript', body: FAKE }));
+  await tool.page.waitForTimeout(600);
+  check('without ?panel the panel is never fetched', asked.length === 0 && (await read(() => window.__panel)) === undefined);
+  await page.keyboard.press('Backquote');
+  await page.waitForFunction(() => window.__panel, null, { timeout: 10000 }).catch(() => {});
+  check('the backtick mounts it, and leaves the title standing', asked.length === 1 && (await read(() => window.__panel?.mounts)) === 1 && (await read(() => sluice.shell.state)) === 'title');
+  const knobs = await read(async () => {
+    const k = window.__panel?.arg?.knobs ?? {};
+    const [t, fx, cam, lights, sound, draw] = await Promise.all(['tuning', 'fx', 'camera', 'lights', 'sound', 'draw'].map((m) => import(`/src/${m}.js`)));
+    return {
+      keys: Object.keys(k).sort().join(),
+      same: k.game === t.T && k.sparks === fx.FX && k.camera === cam.CAM && k.lights === lights.LIGHTS && k.sound === sound.S && k.picture === draw.DRAW && k.game === sluice.tuning,
+    };
+  });
+  check('it is handed the knobs, each the one object at the top of its module', knobs.same && knobs.keys === 'camera,game,lights,picture,sound,sparks', knobs.keys);
+  await page.keyboard.press('Space');
+  await tool.waitGame(0.5);
+  const a = await read(() => ({ ...window.__panel?.arg?.stats }));
+  await tool.waitGame(0.5);
+  const b = await read(() => ({ ...window.__panel?.arg?.stats, live: sluice.quality }));
+  check('and stats that main keeps up to date every frame', a.frameMs > 0 && b.frameMs > 0 && b.stepMs >= 0 && b.stepMs <= b.frameMs + 50 && Number.isInteger(b.steps) && b.steps >= 0 && b.steps <= 3 && b.quality === b.live && (a.frameMs !== b.frameMs || a.stepMs !== b.stepMs), JSON.stringify(b));
+  await page.keyboard.press('Backquote');
+  check('the backtick again unmounts it, and the game goes on', (await read(() => window.__panel?.unmounts)) === 1 && (await read(() => sluice.shell.state)) === 'playing');
+  const url = new URL(page.url());
+  url.search = '?dry&play&panel';
+  await page.goto(url.href);
+  await page.waitForFunction(() => window.sluice && window.__panel, null, { timeout: 20000 }).catch(() => {});
+  check('?panel mounts it from the start', (await read(() => window.__panel?.mounts)) === 1 && asked.length === 2);
+  check('no errors with the panel', tool.errors.length === 0, tool.errors.join(' | '));
   await tool.close();
 }
 

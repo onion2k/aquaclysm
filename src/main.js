@@ -7,13 +7,13 @@ import { buildLevel, seedParticles, PX_W, PX_H } from './level.js';
 import { createGame, step, probeRects, PROBES } from './game.js';
 import { createLiquid } from './liquid.js';
 import { createPost } from './post.js';
-import { createArt, drawBack, drawFront } from './draw.js';
+import { createArt, drawBack, drawFront, DRAW } from './draw.js';
 import { drawHud } from './hud.js';
 import { createInput, CONTROLS } from './input.js';
-import { createCamera } from './camera.js';
-import { createFx } from './fx.js';
-import { createSound } from './sound.js';
-import { collectLights, MAX_LIGHTS, LIGHT_FLOATS } from './lights.js';
+import { createCamera, CAM } from './camera.js';
+import { createFx, FX } from './fx.js';
+import { createSound, S } from './sound.js';
+import { collectLights, MAX_LIGHTS, LIGHT_FLOATS, LIGHTS } from './lights.js';
 import { loadSave, saveRun } from './save.js';
 import { createShell, createGovernor, createSplits, splitDelta, medalFor, nextMedal, buzzFor } from './shell.js';
 import { createRecorder, createGhost, drawGhost } from './ghost.js';
@@ -163,8 +163,38 @@ function act(what) {
   document.body.dataset.shell = shell.state;
 }
 
+// The tuning panel, another part's, mounted on `?panel` or the backtick and taken down by the
+// backtick again. It is fetched only when asked for, so a game that never asks runs as it did.
+// It is handed each module's knobs, the one object of numbers at the top of each, and `stats`,
+// which the frame keeps up to date: the wall time since the last frame, the wall time this one
+// spent stepping the game and the liquid, how many steps that was, and the post pass's quality.
+const stats = { frameMs: 0, stepMs: 0, steps: 0, quality };
+const knobs = { game: T, sparks: FX, camera: CAM, lights: LIGHTS, sound: S, picture: DRAW };
+let panel = null;
+let panelAsked = false;
+async function togglePanel() {
+  if (panelAsked) return;
+  if (panel) {
+    panel.unmount();
+    panel = null;
+    return;
+  }
+  panelAsked = true;
+  try {
+    const { mountPanel } = await import('./panel.js');
+    panel = mountPanel({ knobs, stats });
+  } catch (err) {
+    // The game is whole without its panel: a panel that fails to load costs the panel alone.
+    console.warn('panel unavailable:', err.message);
+  } finally {
+    panelAsked = false;
+  }
+}
+if (query.has('panel')) togglePanel();
+
 const input = createInput({
-  onKey: (code) => act(shell.key(code)),
+  // The backtick is the panel's alone: on the title it does not start the game as other keys do.
+  onKey: (code) => (code === 'Backquote' ? togglePanel() : act(shell.key(code))),
   onTap: (on) => act(shell.touch(on)),
   onFirstTouch: () => sound.unlock(),
 });
@@ -179,6 +209,7 @@ function clearRun() {
     time,
     gems: game.gems.got,
     blooms: game.blooms.got,
+    gold: game.gems.list.some((m) => m.gold && m.taken),
     totals: { gems: game.gems.total, blooms: game.blooms.total },
     splits: [...splits.times],
     prev,
@@ -186,7 +217,7 @@ function clearRun() {
     medal: medalFor(time),
     next: nextMedal(time),
   };
-  save = saveRun(LEVEL, save, { time, gems: run.gems, blooms: run.blooms, splits: run.splits, ghost: recorder.finish() });
+  save = saveRun(LEVEL, save, { time, gems: run.gems, blooms: run.blooms, splits: run.splits, ghost: recorder.finish(), gold: run.gold });
   run.ghost = !!save.ghost;
   shell.clear();
   document.body.dataset.shell = shell.state;
@@ -288,6 +319,7 @@ function frame(now) {
   if (pinned === null && !document.hidden) quality = governor.feed(ms);
   owed += Math.min(0.1, ms / 1000);
   // A slow frame is caught up three steps at most; beyond that the game slows rather than spirals.
+  const stepping = performance.now();
   let n = 0;
   while (owed >= T.step && n < 3) {
     tick();
@@ -295,6 +327,10 @@ function frame(now) {
     n++;
   }
   if (n === 3) owed = 0;
+  stats.frameMs = ms;
+  stats.stepMs = performance.now() - stepping;
+  stats.steps = n;
+  stats.quality = quality;
 
   const cam = view();
   drawBack(backCtx, art, game, cam);

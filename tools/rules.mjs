@@ -2,10 +2,12 @@
 // Node with made-up sensor readings, the way tools/reach.mjs steps it. A gem is taken once, by
 // touch, and says so once; a sprout flowers only after enough water, once; a raft rises and
 // falls with what its sensor reads, carries the player, and never shakes or crushes them; and
-// the level's own gems, sprouts and raft are somewhere a player and a sensor can get at.
+// the level's own gems, sprouts and raft are somewhere a player and a sensor can get at. And
+// every particle is laid knowing which tank or pool it came from.
 //
 //   node tools/rules.mjs
-import { buildLevel, TILE, CELL, CPT, W, H, GW, GH, EMPTY, GRATE, FLAP, SOLID_WATER, SOLID_PLAYER } from '../src/level.js';
+import * as levelModule from '../src/level.js';
+import { buildLevel, seedParticles, TILE, CELL, CPT, W, H, GW, GH, EMPTY, GRATE, FLAP, SOLID_WATER, SOLID_PLAYER } from '../src/level.js';
 import { createGame, step, probeRects, hits, floatRaft, PROBE, PROBES } from '../src/game.js';
 import { T } from '../src/tuning.js';
 
@@ -314,6 +316,31 @@ function afloat(level = real) {
   run(25, { right: true });
   run(25, { left: true });
   check('the golden gem is counted once, as a gem, and said once', gold.taken && g.gems.got - before === 1 && said === 1 && g.gems.total === real.gems.length, `got ${g.gems.got - before}, said ${said}`);
+}
+
+{
+  // Every particle carries where it was laid: its last float is its source's index plus one, the
+  // tanks first in order and then the pools, and `sources(level)` says which index is which. The
+  // shaders read anything of a half or more as alive, so every particle is still alive.
+  const sources = levelModule.sources;
+  const list = typeof sources === 'function' ? sources(real) : [];
+  const parts = seedParticles(real, 1);
+  const n = parts.length / 6;
+  const counts = new Array(list.length).fill(0);
+  let bad = '';
+  for (let i = 0; i < n; i++) {
+    const tag = parts[i * 6 + 5];
+    const s = list[tag - 1];
+    const [x, y] = [parts[i * 6], parts[i * 6 + 1]];
+    if (!s || !Number.isInteger(tag)) bad ||= `particle ${i} says ${tag}`;
+    else if (x < s.x * TILE - 1 || x > (s.x + s.w) * TILE + 1 || y < s.y * TILE - 1 || y > (s.y + s.h) * TILE + 1) bad ||= `particle ${i} at ${x.toFixed(1)},${y.toFixed(1)} is not in source ${tag - 1}`;
+    else counts[tag - 1]++;
+  }
+  const order = list.map((s) => s.kind + s.index).join();
+  const want = [...real.tanks.map((_, i) => 'tank' + i), ...real.pools.map((_, i) => 'pool' + i)].join();
+  check('the level says how many sources there are and which is which', list.length === real.tanks.length + real.pools.length && order === want && list.every((s, i) => s.source === i), order);
+  check('every particle is laid in the source its last float names, and every source has some', !bad && counts.every((c) => c > 0), bad || counts.join(','));
+  check('and every one is still alive to the shaders', [...Array(n).keys()].every((i) => parts[i * 6 + 5] >= 0.5));
 }
 
 console.log(failed ? `\n${failed} failed` : '\nall rules hold');
