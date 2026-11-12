@@ -230,26 +230,39 @@ export function mulberry32(seed) {
   };
 }
 
+// Where the liquid starts, in the order the particles are laid: every tank, then every pool. Each
+// is { kind, index, source, x, y, w, h }: `index` is its place among its own kind, `source` its
+// place in this list, and the box is in tiles. A particle's last float is its `source` plus one,
+// so a tool or a shader can tell which tank a drop came from and where it is to go back to.
+export function sources(level) {
+  return [...level.tanks.map((t, index) => ({ kind: 'tank', index, ...t })), ...level.pools.map((t, index) => ({ kind: 'pool', index, ...t }))].map((s, source) => ({ ...s, source }));
+}
+
 // The liquid at the start: every tank filled with real particles, held in by its plug, and every pool.
-// Six floats a particle: position, velocity, a drying timer and an alive flag.
+// Six floats a particle: position, velocity, a drying timer, and which source it was laid in,
+// plus one. The shaders take anything of a half or more in that last float as alive, and a
+// particle that dries or drains is set to nought, so a source's number is its alive flag too.
 export function seedParticles(level, seed) {
   const rnd = mulberry32(seed);
   const out = [];
   const spacing = Math.sqrt((CELL * CELL) / (T.rest * T.tankDensity));
+  let source = 0;
   for (const t of level.tanks) {
+    const tag = ++source;
     const x0 = t.x * TILE + 0.7;
     const x1 = (t.x + t.w) * TILE - 0.7;
     const y1 = (t.y + t.h) * TILE - 0.7;
     const y0 = y1 - t.h * TILE * T.tankFill;
     for (let y = y1; y > y0; y -= spacing) {
-      for (let x = x0; x < x1; x += spacing) out.push(x + (rnd() - 0.5) * 0.5, y + (rnd() - 0.5) * 0.5, 0, 0, 0, 1);
+      for (let x = x0; x < x1; x += spacing) out.push(x + (rnd() - 0.5) * 0.5, y + (rnd() - 0.5) * 0.5, 0, 0, 0, tag);
     }
   }
   // A pool is laid to its brim at resting density, so it stands as still as it starts.
   const still = Math.sqrt((CELL * CELL) / T.rest);
   for (const t of level.pools) {
+    const tag = ++source;
     for (let y = (t.y + t.h) * TILE - 0.7; y > t.y * TILE + 0.3; y -= still) {
-      for (let x = t.x * TILE + 0.7; x < (t.x + t.w) * TILE - 0.7; x += still) out.push(x + (rnd() - 0.5) * 0.5, y + (rnd() - 0.5) * 0.5, 0, 0, 0, 1);
+      for (let x = t.x * TILE + 0.7; x < (t.x + t.w) * TILE - 0.7; x += still) out.push(x + (rnd() - 0.5) * 0.5, y + (rnd() - 0.5) * 0.5, 0, 0, 0, tag);
     }
   }
   return new Float32Array(out);

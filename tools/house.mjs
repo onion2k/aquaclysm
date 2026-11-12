@@ -403,6 +403,47 @@ console.log('-- the tools still open straight into play');
   await tool.close();
 }
 
+console.log('-- the panel hook');
+{
+  // The panel is another part's: here a stand-in for its module is served in place of
+  // src/panel.js, which keeps what it was handed on the page, to be checked against the modules.
+  const FAKE = `export function mountPanel(arg) { window.__panel = { arg, mounts: (window.__panel?.mounts ?? 0) + 1, unmounts: window.__panel?.unmounts ?? 0 }; return { unmount() { window.__panel.unmounts++; } }; }`;
+  const tool = await open({ mode: 'dry', title: true });
+  const { page, read } = tool;
+  const asked = [];
+  page.on('request', (r) => r.url().includes('/src/panel.js') && asked.push(r.url()));
+  await page.route('**/src/panel.js', (route) => route.fulfill({ contentType: 'text/javascript', body: FAKE }));
+  await tool.page.waitForTimeout(600);
+  check('without ?panel the panel is never fetched', asked.length === 0 && (await read(() => window.__panel)) === undefined);
+  await page.keyboard.press('Backquote');
+  await page.waitForFunction(() => window.__panel, null, { timeout: 10000 }).catch(() => {});
+  check('the backtick mounts it, and leaves the title standing', asked.length === 1 && (await read(() => window.__panel?.mounts)) === 1 && (await read(() => sluice.shell.state)) === 'title');
+  const knobs = await read(async () => {
+    const k = window.__panel?.arg?.knobs ?? {};
+    const [t, fx, cam, lights, sound, draw] = await Promise.all(['tuning', 'fx', 'camera', 'lights', 'sound', 'draw'].map((m) => import(`/src/${m}.js`)));
+    return {
+      keys: Object.keys(k).sort().join(),
+      same: k.game === t.T && k.sparks === fx.FX && k.camera === cam.CAM && k.lights === lights.LIGHTS && k.sound === sound.S && k.picture === draw.DRAW && k.game === sluice.tuning,
+    };
+  });
+  check('it is handed the knobs, each the one object at the top of its module', knobs.same && knobs.keys === 'camera,game,lights,picture,sound,sparks', knobs.keys);
+  await page.keyboard.press('Space');
+  await tool.waitGame(0.5);
+  const a = await read(() => ({ ...window.__panel?.arg?.stats }));
+  await tool.waitGame(0.5);
+  const b = await read(() => ({ ...window.__panel?.arg?.stats, live: sluice.quality }));
+  check('and stats that main keeps up to date every frame', a.frameMs > 0 && b.frameMs > 0 && b.stepMs >= 0 && b.stepMs <= b.frameMs + 50 && Number.isInteger(b.steps) && b.steps >= 0 && b.steps <= 3 && b.quality === b.live && (a.frameMs !== b.frameMs || a.stepMs !== b.stepMs), JSON.stringify(b));
+  await page.keyboard.press('Backquote');
+  check('the backtick again unmounts it, and the game goes on', (await read(() => window.__panel?.unmounts)) === 1 && (await read(() => sluice.shell.state)) === 'playing');
+  const url = new URL(page.url());
+  url.search = '?dry&play&panel';
+  await page.goto(url.href);
+  await page.waitForFunction(() => window.sluice && window.__panel, null, { timeout: 20000 }).catch(() => {});
+  check('?panel mounts it from the start', (await read(() => window.__panel?.mounts)) === 1 && asked.length === 2);
+  check('no errors with the panel', tool.errors.length === 0, tool.errors.join(' | '));
+  await tool.close();
+}
+
 console.log('-- on a phone');
 {
   const phone = await open({ mode: 'dry', title: true, viewport: { width: 844, height: 390 }, context: { hasTouch: true, isMobile: true, deviceScaleFactor: 2 } });
