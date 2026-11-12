@@ -297,24 +297,57 @@ fn rho(px: vec2f) -> f32 {
 }
 const EDGE: f32 = 0.4;
 
-@fragment
-fn fs(@builtin(position) fc: vec4f) -> @location(0) vec4f {
-  let wp = floor(fc.xy) + vec2f(0.5) + view.cam;
-  let d = rho(wp);
-  if (d < EDGE) { discard; }
+// The colour of a pixel known to be liquid, and which part it is: 0.5 for the body, 0.75 for
+// the pale band and the broken white of fast water, 1 for the line where it meets air.
+struct Look { col: vec3f, kind: f32, vel: vec2f };
+fn look(wp: vec2f) -> Look {
   let here = cellAt(vec2i(floor(wp / CELL)));
   let speed = length(here.yz);
   var col = vec3f(0.255, 0.651, 0.965);
+  var kind = 0.5;
   // Deep water is told by the still water above it. Its own density is too noisy to draw with.
   if (speed < 60.0 && rho(wp - vec2f(0.0, 9.0)) >= EDGE && rho(wp - vec2f(0.0, 18.0)) >= EDGE) {
     col = vec3f(0.231, 0.365, 0.788);
   }
   let checker = (i32(wp.x) + i32(wp.y)) % 2 == 0;
-  if (speed > 170.0 && checker) { col = vec3f(0.451, 0.937, 0.965); }
-  if (rho(wp - vec2f(0.0, 3.0)) < EDGE) { col = vec3f(0.451, 0.937, 0.965); }
-  if (rho(wp - vec2f(0.0, 1.0)) < EDGE) { col = vec3f(0.957, 0.957, 0.957); }
+  if (speed > 170.0 && checker) { col = vec3f(0.451, 0.937, 0.965); kind = 0.75; }
+  if (rho(wp - vec2f(0.0, 3.0)) < EDGE) { col = vec3f(0.451, 0.937, 0.965); kind = 0.75; }
+  if (rho(wp - vec2f(0.0, 1.0)) < EDGE) { col = vec3f(0.957, 0.957, 0.957); kind = 1.0; }
+  return Look(col, kind, here.yz);
+}
+
+@fragment
+fn fs(@builtin(position) fc: vec4f) -> @location(0) vec4f {
+  let wp = floor(fc.xy) + vec2f(0.5) + view.cam;
+  if (rho(wp) < EDGE) { discard; }
   let a = 0.84;
-  return vec4f(col * a, a);
+  return vec4f(look(wp).col * a, a);
+}
+
+// How far under the surface a pixel lies, from 0 to 1, read as how much of a ladder of cells
+// above it holds liquid. One cell a rung is enough: the answer is drawn in bands, not as a
+// gradient. A falling stream has liquid above it and no depth, so fast water counts as shallow.
+fn depthAt(wp: vec2f, speed: f32) -> f32 {
+  var rungs = array<f32, 6>(4.0, 9.0, 16.0, 26.0, 40.0, 58.0);
+  var n = 0.0;
+  for (var i = 0; i < 6; i++) {
+    if (cellAt(vec2i(floor((wp - vec2f(0.0, rungs[i])) / CELL))).x >= EDGE * view.rest) { n += 1.0; }
+  }
+  return n / 6.0 * (1.0 - smoothstep(50.0, 110.0, speed));
+}
+
+// The same drawing for the post pass, which wants the colour unmixed and, beside it, what the
+// liquid is at that pixel, so that it can bend, tint and light what lies behind: velocity in
+// red and green, depth in blue, and the part of the liquid in alpha.
+struct Lens { @location(0) col: vec4f, @location(1) lens: vec4f };
+@fragment
+fn fsLens(@builtin(position) fc: vec4f) -> Lens {
+  let wp = floor(fc.xy) + vec2f(0.5) + view.cam;
+  if (rho(wp) < EDGE) { discard; }
+  let l = look(wp);
+  // Velocity is packed into a byte a channel: 400 pixels a second either way is the range kept.
+  let vel = clamp(l.vel / 800.0 + 0.5, vec2f(0.0), vec2f(1.0));
+  return Lens(vec4f(l.col, 1.0), vec4f(vel, depthAt(wp, length(l.vel)), l.kind));
 }
 `;
 
@@ -337,6 +370,12 @@ fn vs(@builtin(vertex_index) vi: u32, @builtin(instance_index) ii: u32) -> @buil
 fn fs() -> @location(0) vec4f {
   let a = 0.9;
   return vec4f(vec3f(0.451, 0.937, 0.965) * a, a);
+}
+// For the post pass a droplet is its colour, with no velocity or depth, marked 0.25: spray.
+struct Lens { @location(0) col: vec4f, @location(1) lens: vec4f };
+@fragment
+fn fsLens() -> Lens {
+  return Lens(vec4f(0.451, 0.937, 0.965, 1.0), vec4f(0.5, 0.5, 0.0, 0.25));
 }
 `;
 
@@ -366,13 +405,13 @@ export async function createLiquid(canvas, { software = false } = {}) {
     color: { srcFactor: 'one', dstFactor: 'one-minus-src-alpha' },
     alpha: { srcFactor: 'one', dstFactor: 'one-minus-src-alpha' },
   };
-  const render = (code, label, topology) => {
+  const render = (code, label, topology, fragment = { entryPoint: 'fs', targets: [{ format, blend }] }) => {
     const m = module(code, label);
     return device.createRenderPipeline({
       label,
       layout: 'auto',
       vertex: { module: m, entryPoint: 'vs' },
-      fragment: { module: m, entryPoint: 'fs', targets: [{ format, blend }] },
+      fragment: { module: m, ...fragment },
       primitive: { topology },
     });
   };
@@ -507,7 +546,7 @@ export async function createLiquid(canvas, { software = false } = {}) {
     }
   }
 
-  function draw(camX, camY, time) {
+  function writeView(camX, camY, time) {
     viewF[0] = camX;
     viewF[1] = camY;
     viewF[2] = canvas.width;
@@ -517,6 +556,10 @@ export async function createLiquid(canvas, { software = false } = {}) {
     viewU[6] = GW;
     viewU[7] = GH;
     device.queue.writeBuffer(viewBuf, 0, viewData);
+  }
+
+  function draw(camX, camY, time) {
+    writeView(camX, camY, time);
     const enc = device.createCommandEncoder();
     const pass = enc.beginRenderPass({
       colorAttachments: [{ view: ctx.getCurrentTexture().createView(), clearValue: { r: 0, g: 0, b: 0, a: 0 }, loadOp: 'clear', storeOp: 'store' }],
@@ -531,12 +574,55 @@ export async function createLiquid(canvas, { software = false } = {}) {
     device.queue.submit([enc.finish()]);
   }
 
+  // The liquid drawn into two textures instead of its canvas, for the post pass to build its
+  // picture from: `color` is the liquid's flat colours, and `lens` is what fsLens writes beside
+  // them (all zero where there is no liquid). The pipelines are made here, on first asking, so
+  // a page with no post pass never pays for them.
+  function offscreen() {
+    const target = { format: 'rgba8unorm' };
+    const fragment = { entryPoint: 'fsLens', targets: [target, target] };
+    const lensBody = render(BODY, 'body lens', 'triangle-list', fragment);
+    const lensPoints = render(POINTS, 'points lens', 'triangle-strip', fragment);
+    const usage = GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING;
+    const texture = () => device.createTexture({ size: [canvas.width, canvas.height], format: target.format, usage }).createView();
+    const color = texture();
+    const lens = texture();
+    // The particles' buffer is made again at every reset, and the groups that hold it with it.
+    let bound = null;
+    let boundAt = -1;
+    return {
+      color,
+      lens,
+      draw(camX, camY, time) {
+        if (boundAt !== epoch) {
+          bound = { body: bind(lensBody, [viewBuf, gridBuf]), points: bind(lensPoints, [viewBuf, partBuf]) };
+          boundAt = epoch;
+        }
+        writeView(camX, camY, time);
+        const enc = device.createCommandEncoder();
+        const clear = { clearValue: { r: 0, g: 0, b: 0, a: 0 }, loadOp: 'clear', storeOp: 'store' };
+        const pass = enc.beginRenderPass({ colorAttachments: [{ view: color, ...clear }, { view: lens, ...clear }] });
+        pass.setPipeline(lensPoints);
+        pass.setBindGroup(0, bound.points);
+        pass.draw(4, count);
+        pass.setPipeline(lensBody);
+        pass.setBindGroup(0, bound.body);
+        pass.draw(3);
+        pass.end();
+        device.queue.submit([enc.finish()]);
+      },
+    };
+  }
+
   return {
     sensors,
     seen: seenRects,
     reset,
     step,
     draw,
+    // The post pass shares the liquid's device, and asks for the liquid as textures.
+    device,
+    offscreen,
     get count() {
       return count;
     },
