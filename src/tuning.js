@@ -45,4 +45,17 @@ export const T = {
   liftUp: 40,
   liftDown: 70,
   wheelNeed: 4000,
+
+  // Things to do. A gem is taken when the player's box comes within this many pixels of its middle.
+  gemReach: 5,
+  // A sprout is this tall, and its sensor is a box this size standing on the ground around it.
+  sproutH: 12,
+  sproutBoxW: 32,
+  sproutBoxH: 16,
+  // It drinks what its sensor counts, in particles: nothing under a sip, so a stray drop is not
+  // rain, and no more than a gulp at once, so a flood still takes a moment to flower it. It
+  // flowers when it has drunk its thirst, in particles times seconds.
+  sproutSip: 3,
+  sproutGulp: 16,
+  sproutThirst: 24,
 };

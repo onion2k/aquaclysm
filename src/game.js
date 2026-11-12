@@ -15,7 +15,8 @@ import { T } from './tuning.js';
 //   gem {x, y, got}       a gem was picked up      bloom {x, y, index}   a sprout was watered into flower
 //
 // Which sensor is which. Each reading is four floats: count, summed x velocity, summed y velocity, spare.
-export const PROBE = { PLAYER: 0, BUCKET: 1, WELL: 2, WHEEL: 3, PIT: 4, ABOVE: 5, BELOW: 6 };
+// SPROUT is the first of a run of them, one for each sprout in the level's order.
+export const PROBE = { PLAYER: 0, BUCKET: 1, WELL: 2, WHEEL: 3, PIT: 4, ABOVE: 5, BELOW: 6, SPROUT: 7 };
 export const PROBES = 16;
 
 const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v);
@@ -34,8 +35,9 @@ export function createGame(level) {
     events: [],
     // What there is to collect and to grow, each from the level's list. A gem is { x, y, taken }
     // and a sprout is { x, y, water, open }, with x and y the middle of the thing in level pixels.
-    gems: { got: 0, total: level.gems.length, list: level.gems.map((s) => ({ ...s, taken: false })) },
-    blooms: { got: 0, total: level.sprouts.length, list: level.sprouts.map((s) => ({ ...s, water: 0, open: false })) },
+    // `at` is the game's clock when the count last rose, or null: the readouts light up by it.
+    gems: { got: 0, total: level.gems.length, at: null, list: level.gems.map((s) => ({ ...s, taken: false })) },
+    blooms: { got: 0, total: level.sprouts.length, at: null, list: level.sprouts.map((s) => ({ ...s, water: 0, open: false })) },
     player: { x: level.start.x, y: level.start.y, vx: 0, vy: 0, onGround: true, fuel: 1, thrusting: false, facing: 1, wet: 0, walk: 0, swimming: false, dry: false },
     valves: level.valves.map((v) => ({ ...v, open: false, spin: 0 })),
     bucket: { dy: 0, held: 0, full: false, fill: 0 },
@@ -307,12 +309,39 @@ function stepMechanisms(g, sensors, dt) {
   placeSolids(g);
 }
 
+// Gems and sprouts. Neither moves, so a sprout's late reading is still a reading of the right
+// place, and a gem is a matter of where the player is now and asks the liquid nothing.
+function stepThings(g, sensors, dt) {
+  // The run is over at the exit: what is counted after it would not be what was saved as the best.
+  if (g.won) return;
+  const r = T.gemReach;
+  for (const gem of g.gems.list) {
+    if (gem.taken || !overlaps(g.player, { x: gem.x - r, y: gem.y - r, w: r * 2, h: r * 2 })) continue;
+    gem.taken = true;
+    g.gems.got++;
+    g.gems.at = g.time;
+    g.events.push({ type: 'gem', x: gem.x, y: gem.y, got: g.gems.got });
+  }
+  g.blooms.list.forEach((s, index) => {
+    if (s.open) return;
+    // What it has drunk is kept, so water thrown at it a splash at a time adds up.
+    const n = sensors[(PROBE.SPROUT + index) * 4];
+    if (n >= T.sproutSip) s.water = Math.min(1, s.water + (Math.min(n, T.sproutGulp) * dt) / T.sproutThirst);
+    if (s.water < 1) return;
+    s.open = true;
+    g.blooms.got++;
+    g.blooms.at = g.time;
+    g.events.push({ type: 'bloom', x: s.x, y: s.y, index });
+  });
+}
+
 // `seen` is the boxes the readings in `sensors` were taken in, which is not where those boxes are now.
 export function step(g, input, sensors, seen, dt) {
   g.time += dt;
   g.events.length = 0;
   stepMechanisms(g, sensors, dt);
   stepPlayer(g, input, sensors, seen, dt);
+  stepThings(g, sensors, dt);
   if (!g.won && overlaps(g.player, g.level.exit)) {
     g.won = true;
     g.wonAt = g.time;
@@ -344,5 +373,11 @@ export function probeRects(g, out) {
   tiles(PROBE.WELL, L.well);
   tiles(PROBE.WHEEL, L.wheel.zone);
   tiles(PROBE.PIT, L.pit);
+  // A sprout's box stands on the ground it grows from, so it counts what lies or runs there.
+  L.sprouts.forEach((s, i) => {
+    const x0 = Math.floor((s.x - T.sproutBoxW / 2) / CELL);
+    const y1 = Math.floor((s.y + T.sproutH / 2) / CELL);
+    put(PROBE.SPROUT + i, x0, y1 - T.sproutBoxH / CELL, x0 + T.sproutBoxW / CELL, y1);
+  });
   return out;
 }

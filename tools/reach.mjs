@@ -1,6 +1,7 @@
 // Checks the level against the jetpack, with no page and no GPU: at each stage of the level,
 // what must be reachable is, and what must be locked is. Run it after changing a number in
 // tuning.js or a wall in level.js, to know the level can still be finished and cannot be skipped.
+// Every gem is checked the same way: reachable at the stage it is meant for, and not before.
 //
 // It explores by playing: from every place the player can stand it tries a few hundred random
 // flights and walks, and keeps each new place they come to rest. That finds what can be
@@ -8,7 +9,7 @@
 //
 //   node tools/reach.mjs          the stages, pass or fail
 //   node tools/reach.mjs --map    the level drawn as text first
-import { buildLevel, mulberry32, TILE, CELL, W, H, ROCK, METAL, GLASS, GRATE, DRAINPIT } from '../src/level.js';
+import { buildLevel, mulberry32, TILE, CELL, W, H, ROCK, METAL, GLASS, GRATE, DRAINPIT, LIP } from '../src/level.js';
 import { createGame, step, PROBE, PROBES } from '../src/game.js';
 import { T } from '../src/tuning.js';
 
@@ -16,7 +17,7 @@ const level = buildLevel();
 const dt = T.step;
 
 if (process.argv.includes('--map')) {
-  const glyph = { [ROCK]: '#', [METAL]: 'M', [GLASS]: '|', [GRATE]: '=', [DRAINPIT]: 'v' };
+  const glyph = { [ROCK]: '#', [METAL]: 'M', [GLASS]: '|', [GRATE]: '=', [DRAINPIT]: 'v', [LIP]: '[' };
   for (let y = 0; y < H; y++) {
     let row = '';
     for (let x = 0; x < W; x++) row += glyph[level.tiles[y * W + x]] ?? ' ';
@@ -74,12 +75,14 @@ function explore(opts, seed = 7) {
   };
   for (let i = 0; i < 30; i++) tick({});
 
-  const found = { valves: new Set(), maxX: 0, exit: false, rests: 0 };
+  const found = { valves: new Set(), gems: new Set(), maxX: 0, exit: false, rests: 0 };
   // A resting place is kept with a full tank: standing or floating there a moment longer would fill it.
   const save = () => ({ p: { ...g.player, fuel: 1, vx: 0 }, rise: g.lift.rise });
   const load = (s) => {
     Object.assign(g.player, s.p);
     g.lift.rise = s.rise;
+    // The game stops counting gems at the exit, and the search goes on past it.
+    g.won = false;
   };
   // Places closer together than this are counted as one, or the search never ends.
   const key = (s) => `${Math.round(s.p.x / 12)},${Math.round(s.p.y / 8)}`;
@@ -133,6 +136,8 @@ function explore(opts, seed = 7) {
       rest();
     }
   }
+  // A gem stays taken in the game the search plays in, so whatever any flight touched is still marked.
+  g.gems.list.forEach((m, i) => m.taken && found.gems.add(i));
   found.rests = visited.size;
   return found;
 }
@@ -143,7 +148,23 @@ console.log(`one tank of fuel lifts the player ${rise.toFixed(1)}px (${(rise / T
 const area2 = level.gate.x * TILE + 24;
 const upper = level.door.x * TILE - 40;
 const beyondDoor = (level.door.x + level.door.w) * TILE + 4;
+// The stage each gem is meant for, in the level's order: the bucket's five, the gate's, the
+// lift's three, the door's, and the two the flooded pit gives.
+const STAGES = [{}, { gate: true }, { gate: true, well: true }, { gate: true, well: true, door: true }, { gate: true, well: true, door: true, flood: true }];
+const NAMES = ['start', 'gate open', 'well full', 'door open, pit dry', 'pit flooded'];
+const GEM_STAGE = [0, 0, 0, 0, 0, 1, 2, 2, 2, 3, 4, 4];
+const gemChecks = STAGES.map((opts, n) => {
+  const due = GEM_STAGE.flatMap((at, i) => (at <= n ? [i] : []));
+  const locked = GEM_STAGE.flatMap((at, i) => (at > n ? [i] : []));
+  const names = (list) => list.map((i) => i + 1).join(',') || 'none';
+  return [
+    `${NAMES[n]}: gems ${names(due)} reachable${locked.length ? ', ' + names(locked) + ' not yet' : ''}`,
+    opts,
+    (f) => due.every((i) => f.gems.has(i)) && locked.every((i) => !f.gems.has(i)),
+  ];
+});
 const checks = [
+  ['every gem has a stage', {}, () => GEM_STAGE.length === level.gems.length],
   ['start: valve 1 reachable', {}, (f) => f.valves.has(0)],
   ['start: gate holds', {}, (f) => f.maxX < area2],
   ['gate open: valve 2 reachable', { gate: true }, (f) => f.valves.has(1)],
@@ -151,7 +172,10 @@ const checks = [
   ['well full: lift reaches valve 3', { gate: true, well: true }, (f) => f.valves.has(2) && f.maxX > upper],
   ['well full: door holds', { gate: true, well: true }, (f) => f.maxX < beyondDoor],
   ['door open, pit dry: exit out of reach', { gate: true, well: true, door: true }, (f) => f.maxX > beyondDoor && !f.exit],
+  ['door open, pit dry: the far bank\'s valve out of reach', { gate: true, well: true, door: true }, (f) => !f.valves.has(3)],
   ['pit flooded: exit reachable', { gate: true, well: true, door: true, flood: true }, (f) => f.exit],
+  ['pit flooded: the far bank\'s valve reachable', { gate: true, well: true, door: true, flood: true }, (f) => f.valves.has(3)],
+  ...gemChecks,
 ];
 
 let failed = 0;
@@ -162,6 +186,6 @@ for (const [name, opts, ok] of checks) {
   const f = cache.get(k);
   const pass = ok(f);
   if (!pass) failed++;
-  console.log(`${pass ? 'ok  ' : 'FAIL'} ${name}   (valves ${[...f.valves].map((v) => v + 1).join(',') || 'none'}, furthest x ${Math.round(f.maxX)}px, ${f.rests} resting places)`);
+  console.log(`${pass ? 'ok  ' : 'FAIL'} ${name}   (valves ${[...f.valves].map((v) => v + 1).join(',') || 'none'}, gems ${[...f.gems].sort((a, b) => a - b).map((v) => v + 1).join(',') || 'none'}, furthest x ${Math.round(f.maxX)}px, ${f.rests} resting places)`);
 }
 process.exit(failed ? 1 : 0);

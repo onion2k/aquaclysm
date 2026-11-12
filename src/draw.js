@@ -1,6 +1,6 @@
 // The picture, apart from the liquid: pixel art drawn by hand in code onto two 2D canvases,
 // one behind the liquid and one in front. It only draws what the game says; no rule lives here.
-import { TILE, CELL, W, H, PX_W, PX_H, ROCK, METAL, GLASS, GRATE, DRAINPIT } from './level.js';
+import { TILE, CELL, W, H, PX_W, PX_H, ROCK, METAL, GLASS, GRATE, DRAINPIT, LIP } from './level.js';
 import { T } from './tuning.js';
 
 // The Sweetie 16 palette, and a few darker mixes of it for the backdrop.
@@ -85,6 +85,20 @@ const VALVE = [
   ['....XXXX....', '..XX....XX..', '.XXX....XXX.', '.X.XX..XX.X.', 'X...XXXX...X', 'X....XX....X', 'X....XX....X', 'X...XXXX...X', '.X.XX..XX.X.', '.XXX....XXX.', '..XX....XX..', '....XXXX....'],
 ];
 
+// A gem, and a sprout at each stage of its drink: wilted, standing, in bud, and in flower.
+// Each sprout is drawn from its foot up, so the stages can be different heights.
+const GEM_KEY = { W: C.white, C: C.cyan, S: C.sky, B: C.blue };
+const GEM = ['..WCC..', '.WCCCS.', 'WCCCSSB', 'CCCSSSB', '.CSSSB.', '..SSB..', '...B...'];
+const PLANT_KEY = { t: C.teal, g: C.green, l: C.lime, r: C.red, o: C.orange, y: C.yellow, w: C.white };
+const SPROUT = [
+  ['...tt....', '..t..t...', '..t..o...', '..t......', '.tgt.....', '..g......'],
+  ['.l.....l.', '.ll.g.ll.', '..llgll..', '....g....', '....g....', '....g....'],
+  ['....y....', '...ygy...', '....g....', '.l..g....', '.ll.g..l.', '..llg.ll.', '....gll..', '....g....', '....g....'],
+];
+const FLOWER = ['..rr.rr..', '.rorrror.', '.rryyyrr.', '..rywyr..', '.rryyyrr.', '.rorrror.', '..rr.rr..'];
+const STALK = ['....g....', '.ll.g....', '..llg.ll.', '....gll..', '....g....'];
+const DROP = ['.S.', '.S.', 'SSS', 'SWS', '.S.'];
+
 function sprite(ctx, rows, x, y, flip, key) {
   for (let r = 0; r < rows.length; r++) {
     const row = rows[r];
@@ -127,6 +141,9 @@ export function createArt(level) {
     x.fillRect((t.x - 1) * TILE + 3, 2 * TILE, 2, (t.y - 3) * TILE);
     x.fillRect((t.x + t.w) * TILE + 3, 2 * TILE, 2, (t.y - 3) * TILE);
   }
+  // A trough is backed like a tank, so it reads as a thing that holds water even once it is empty.
+  x.fillStyle = C.deep;
+  for (const t of level.pools) x.fillRect(t.x * TILE, t.y * TILE, t.w * TILE, t.h * TILE);
 
   const tiles = canvasOf(PX_W, PX_H);
   x = tiles.getContext('2d');
@@ -186,6 +203,15 @@ export function createArt(level) {
         x.fillRect(px, py, TILE, 1);
         x.fillStyle = C.steel;
         for (let i = 0; i < TILE; i += 2) x.fillRect(px + i, py + 1, 1, 3);
+      } else if (t === LIP) {
+        x.fillStyle = C.silver;
+        x.fillRect(px, py, 1, TILE);
+        x.fillStyle = C.steel;
+        x.fillRect(px + 1, py, 1, TILE);
+        if (at(tx, ty - 1) !== LIP) {
+          x.fillStyle = C.white;
+          x.fillRect(px, py, CELL, 1);
+        }
       } else if (t === DRAINPIT) {
         x.fillStyle = C.pitch;
         x.fillRect(px, py, TILE, TILE);
@@ -285,6 +311,35 @@ function drawPlayer(ctx, p, time) {
   }
 }
 
+// A gem bobs, each a little out of step with the next, and now and then catches the light.
+function drawGem(ctx, gem, time) {
+  const x = gem.x - 3;
+  const y = gem.y - 3 + Math.round(Math.sin(time * 3 + gem.x * 0.05) * 1.5);
+  sprite(ctx, GEM, x, y, false, GEM_KEY);
+  const glint = Math.floor(time * 8 + gem.x) % 24;
+  if (glint < 3) {
+    ctx.fillStyle = C.white;
+    ctx.fillRect(x + 1 + glint, y - 2 + glint, 1, 3);
+    ctx.fillRect(x + glint, y - 1 + glint, 3, 1);
+  }
+}
+
+// A sprout stands taller the more it has drunk, so water thrown at it is seen to count. Until
+// it flowers a drop hangs over it, which is all the asking it does.
+function drawSprout(ctx, s, time) {
+  const foot = s.y + T.sproutH / 2;
+  const x = s.x - 4;
+  if (s.open) {
+    const sway = Math.round(Math.sin(time * 2 + s.x * 0.1));
+    sprite(ctx, STALK, x, foot - STALK.length, false, PLANT_KEY);
+    sprite(ctx, FLOWER, x + sway, foot - STALK.length - FLOWER.length, false, PLANT_KEY);
+    return;
+  }
+  const rows = SPROUT[s.water <= 0 ? 0 : s.water < 0.5 ? 1 : 2];
+  sprite(ctx, rows, x, foot - rows.length, false, PLANT_KEY);
+  if (Math.floor(time * 1.6 + s.x) % 3 !== 0) sprite(ctx, DROP, s.x - 1, foot - rows.length - 8 + (Math.floor(time * 3.2 + s.x) % 2), false, GEM_KEY);
+}
+
 // In front of the liquid: the level, everything that moves, and the player.
 export function drawFront(ctx, art, g, cam) {
   const L = g.level;
@@ -303,6 +358,9 @@ export function drawFront(ctx, art, g, cam) {
     ctx.fillStyle = C.red;
     ctx.fillRect(pl.x * TILE, pl.y * TILE + 3, pl.w * TILE, 2);
   });
+
+  for (const s of g.blooms.list) drawSprout(ctx, s, g.time);
+  for (const gem of g.gems.list) if (!gem.taken) drawGem(ctx, gem, g.time);
 
   drawBars(ctx, L.gate, g.gate.open);
   drawBars(ctx, L.door, g.door.open);
@@ -368,6 +426,54 @@ export function drawFront(ctx, art, g, cam) {
   ctx.restore();
 }
 
+const clock = (t, tenths) => {
+  const s = Math.floor(t);
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}${tenths ? '.' + Math.floor((t % 1) * 10) : ''}`;
+};
+
+// One readout: a dark plate, a small picture and a count. The count is lit for a moment after it changes.
+function readout(ctx, x, rows, key, text, lit) {
+  const icon = rows[0].length;
+  const w = icon + 6 + textWidth(text);
+  ctx.fillStyle = C.night;
+  ctx.fillRect(x, 5, w, 9);
+  sprite(ctx, rows, x + 2, 6, false, key);
+  drawText(ctx, text, x + icon + 4, 7, lit ? C.yellow : C.silver);
+  return x + w + 4;
+}
+
+// The end of a run: this run beside the best there has been, which by now includes this one.
+function drawEnd(ctx, g, ui) {
+  const best = ui.best ?? { time: null, gems: 0, blooms: 0 };
+  ctx.fillStyle = 'rgba(26,28,44,0.86)';
+  ctx.fillRect(104, 44, 272, 150);
+  ctx.fillStyle = C.slate;
+  ctx.fillRect(104, 44, 272, 1);
+  ctx.fillRect(104, 193, 272, 1);
+  ctx.fillRect(104, 44, 1, 150);
+  ctx.fillRect(375, 44, 1, 150);
+  centred(ctx, 'LEVEL CLEAR', 54, C.lime, 4);
+
+  const quickest = best.time === null || g.wonAt <= best.time;
+  const rows = [
+    ['TIME', clock(g.wonAt, true), best.time === null ? '-' : clock(best.time, true), quickest],
+    ['GEMS', `${g.gems.got}/${g.gems.total}`, `${Math.min(best.gems, g.gems.total)}/${g.gems.total}`, g.gems.got >= g.gems.total],
+    ['BLOOMS', `${g.blooms.got}/${g.blooms.total}`, `${Math.min(best.blooms, g.blooms.total)}/${g.blooms.total}`, g.blooms.got >= g.blooms.total],
+  ];
+  drawText(ctx, 'THIS RUN', 205, 88, C.steel);
+  drawText(ctx, 'BEST', 299, 88, C.steel);
+  rows.forEach(([label, now, was, good], i) => {
+    const y = 98 + i * 16;
+    drawText(ctx, label, 133, y, C.silver, 2);
+    drawText(ctx, now, 205, y, good ? C.yellow : C.white, 2);
+    drawText(ctx, was, 299, y, C.silver, 2);
+  });
+  const all = g.gems.got >= g.gems.total && g.blooms.got >= g.blooms.total;
+  const cheer = all ? 'EVERY GEM AND EVERY BLOOM!' : quickest ? 'YOUR QUICKEST RUN!' : `${g.gems.total - g.gems.got} GEMS AND ${g.blooms.total - g.blooms.got} BLOOMS STILL OUT THERE`;
+  centred(ctx, cheer, 152, all || quickest ? C.yellow : C.sky);
+  centred(ctx, ui.touch ? 'TAP RESTART TO PLAY AGAIN' : 'PRESS R TO PLAY AGAIN', 172, C.silver);
+}
+
 // The readouts, fixed to the screen, on a layer of their own: whatever is done to the picture
 // of the world (light, glow, shake) is not done to them. `ui` is { touch, muted, best }.
 export function drawHud(ctx, g, ui) {
@@ -381,15 +487,24 @@ export function drawHud(ctx, g, ui) {
   ctx.fillStyle = p.fuel < 0.25 ? C.red : C.yellow;
   ctx.fillRect(26, 8, Math.round(40 * p.fuel), 3);
 
+  // Gems, blooms and the clock sit beside the fuel, clear of the corner a phone's buttons take.
+  const lit = (at) => at !== null && g.time - at < 0.7;
+  let x = readout(ctx, 73, GEM, GEM_KEY, `${g.gems.got}/${g.gems.total}`, lit(g.gems.at));
+  x = readout(ctx, x, FLOWER, PLANT_KEY, `${g.blooms.got}/${g.blooms.total}`, lit(g.blooms.at));
+  const time = clock(g.won ? g.wonAt : g.time, false);
+  ctx.fillStyle = C.night;
+  ctx.fillRect(x, 5, textWidth(time) + 4, 9);
+  drawText(ctx, time, x + 2, 7, g.won ? C.lime : C.silver);
+
   const y = ctx.canvas.height - 14;
+  const cx = p.x + T.playerW / 2;
+  const thirsty = g.blooms.got === 0 && g.blooms.list.some((s) => !s.open && Math.abs(s.x - cx) < 40 && Math.abs(s.y - p.y) < 40);
   if (g.won) {
-    const s = Math.floor(g.wonAt);
-    const clock = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
-    centred(ctx, 'LEVEL CLEAR', 96, C.lime, 4);
-    centred(ctx, `TIME ${clock}`, 126, C.white, 2);
-    centred(ctx, ui.touch ? 'TAP RESTART TO PLAY AGAIN' : 'PRESS R TO PLAY AGAIN', 146, C.silver);
+    drawEnd(ctx, g, ui);
   } else if (!g.moved) {
     centred(ctx, ui.touch ? 'ARROWS TO MOVE - HOLD JET TO FLY' : 'ARROWS TO MOVE - UP OR SPACE TO FLY', y, C.white);
+  } else if (thirsty) {
+    centred(ctx, 'A THIRSTY SPROUT - IT WANTS WATER', y, C.white);
   } else if (!g.valves[0].open) {
     centred(ctx, 'FLY INTO THE RED VALVE', y, C.white);
   }
