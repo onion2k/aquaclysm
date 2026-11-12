@@ -502,7 +502,7 @@ function frontLog(art, g, cam) {
 // reach, said twice because the post pass is not to be imported here. Read from its source.
 {
   const post = readFileSync(new URL('../src/post.js', import.meta.url), 'utf8');
-  const said = /\nconst P = \{[\s\S]*?\n  reach: ([\d.]+),/.exec(post);
+  const said = /\n(?:export )?const P = \{[\s\S]*?\n  reach: ([\d.]+),/.exec(post);
   check("the lights' reach is the post pass's", !!said && Number(said[1]) === LIGHTS.reach, `post ${said?.[1]}, lights ${LIGHTS.reach}`);
   // A gem off the screen by a hair less than its light's reach is gathered, as it lights the screen.
   const g = fresh();

@@ -420,19 +420,19 @@ console.log('-- the panel hook');
   check('the backtick mounts it, and leaves the title standing', asked.length === 1 && (await read(() => window.__panel?.mounts)) === 1 && (await read(() => sluice.shell.state)) === 'title');
   const knobs = await read(async () => {
     const k = window.__panel?.arg?.knobs ?? {};
-    const [t, fx, cam, lights, sound, draw] = await Promise.all(['tuning', 'fx', 'camera', 'lights', 'sound', 'draw'].map((m) => import(`/src/${m}.js`)));
+    const [t, fx, cam, lights, sound, draw, post] = await Promise.all(['tuning', 'fx', 'camera', 'lights', 'sound', 'draw', 'post'].map((m) => import(`/src/${m}.js`)));
     return {
       keys: Object.keys(k).sort().join(),
-      same: k.game === t.T && k.sparks === fx.FX && k.camera === cam.CAM && k.lights === lights.LIGHTS && k.sound === sound.S && k.picture === draw.DRAW && k.game === sluice.tuning,
+      same: k.game === t.T && k.sparks === fx.FX && k.camera === cam.CAM && k.lights === lights.LIGHTS && k.sound === sound.S && k.picture === draw.DRAW && k.lens === post.P && k.game === sluice.tuning,
     };
   });
-  check('it is handed the knobs, each the one object at the top of its module', knobs.same && knobs.keys === 'camera,game,lights,picture,sound,sparks', knobs.keys);
+  check('it is handed the knobs, each the one object at the top of its module', knobs.same && knobs.keys === 'camera,game,lens,lights,picture,sound,sparks', knobs.keys);
   await page.keyboard.press('Space');
   await tool.waitGame(0.5);
   const a = await read(() => ({ ...window.__panel?.arg?.stats }));
   await tool.waitGame(0.5);
   const b = await read(() => ({ ...window.__panel?.arg?.stats, live: sluice.quality }));
-  check('and stats that main keeps up to date every frame', a.frameMs > 0 && b.frameMs > 0 && b.stepMs >= 0 && b.stepMs <= b.frameMs + 50 && Number.isInteger(b.steps) && b.steps >= 0 && b.steps <= 3 && b.quality === b.live && (a.frameMs !== b.frameMs || a.stepMs !== b.stepMs), JSON.stringify(b));
+  check('and stats that main keeps up to date every frame', a.frameMs > 0 && b.frameMs > 0 && b.stepMs >= 0 && b.stepMs <= b.frameMs + 50 && Number.isInteger(b.steps) && b.steps >= 0 && b.steps <= 3 && b.quality === b.live && b.frames > a.frames, JSON.stringify(b));
   await page.keyboard.press('Backquote');
   check('the backtick again unmounts it, and the game goes on', (await read(() => window.__panel?.unmounts)) === 1 && (await read(() => sluice.shell.state)) === 'playing');
   const url = new URL(page.url());

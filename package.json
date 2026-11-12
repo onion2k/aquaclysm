@@ -6,7 +6,7 @@
   "description": "Sluice: a jetpack platformer where you open valves and route particle liquid to unlock the level.",
   "scripts": {
     "dev": "node serve.mjs",
-    "check": "for f in src/*.js tools/*.mjs serve.mjs; do node --check \"$f\" || exit 1; done && node tools/rules.mjs && node tools/sparks.mjs && node tools/drawn.mjs && node tools/reach.mjs",
+    "check": "for f in src/*.js tools/*.mjs serve.mjs; do node --check \"$f\" || exit 1; done && node tools/rules.mjs && node tools/golden.mjs --check && node tools/sparks.mjs && node tools/drawn.mjs && node tools/reach.mjs",
     "play": "node tools/play.mjs",
     "look": "node tools/look.mjs",
     "hear": "node tools/hear.mjs",

@@ -14,10 +14,11 @@ is being grown; _What is not held_ is long.
 ## Commands
 
     node serve.mjs            the game at http://localhost:5190 (or $PORT)
-    npm run check             the quick check: every module parses, then rules, sparks, drawn and reach (~70 s)
+    npm run check             the quick check: every module parses, then rules, golden, sparks, drawn and reach (~75 s)
     npm run full              the full check: the quick check, then house, hear and play (~10 min on the CPU adapter)
     node tools/play.mjs --gpu the same play on the machine's GPU, in real time (~45 s)
     node tools/rules.mjs      gems and sprouts, in Node, with made-up sensor readings
+    node tools/golden.mjs     a recorded trace of level one, in Node; --check fails at the first step that differs
     node tools/sparks.mjs     effects, camera and lights, in Node: bounded, repeatable, never writing the game
     node tools/drawn.mjs      the drawing, in Node: whole pixels, the palette, a ceiling of rectangles, never writing the game
     node tools/reach.mjs      the level against the jetpack, in Node: finishable, not skippable, every gem at its stage, nowhere to be stuck
@@ -30,7 +31,7 @@ There is no pre-commit hook, no formatter and no linter installed. The tools dri
 headless Chromium through Playwright borrowed from `~/projects/artshape-game-template`
 (`PLAYWRIGHT_FROM` points elsewhere).
 
-The address takes `?play` (straight into play, past the title), `?quality=N` (the post
+The address takes `?panel` (the tuning panel, which the backtick key also opens), `?play` (straight into play, past the title), `?quality=N` (the post
 pass held at tier 0, 1 or 2, the governor left out), `?dry` (no liquid, no GPU), `?soft` (liquid on the browser's CPU
 adapter, about a fifth of real speed) and `?flat` (liquid, no post pass). The tools use
 `soft` unless told `--gpu`, so a check never lands on the GPU by accident. Since 2026-11-12
@@ -58,7 +59,7 @@ A change is played on both before it lands.
 - **The shell:** `index.html`, `src/input.js`, and `src/main.js`, the one place that wires
   everything and owns the clock. It decides nothing about the game.
 - **The persisted shape:** `src/save.js`, one record in `localStorage` under
-  `sluice.save.v2`: `{ v: 2, levels: { one: { time, gems, blooms, splits, ghost } } }`, a
+  `sluice.save.v2`: `{ v: 2, levels: { one: { time, gems, blooms, gold, splits, ghost } } }`, a
   best for each level by its id. The older `sluice.best.v1` still loads into level `one`
   and is never written. Everything read back is treated as if anyone had written it.
 - **The front of house:** `src/shell.js` (title, playing, paused, cleared; medals, splits,

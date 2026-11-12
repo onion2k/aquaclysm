@@ -6,7 +6,7 @@
 import { buildLevel, seedParticles, PX_W, PX_H } from './level.js';
 import { createGame, step, probeRects, PROBES } from './game.js';
 import { createLiquid } from './liquid.js';
-import { createPost } from './post.js';
+import { createPost, P } from './post.js';
 import { createArt, drawBack, drawFront, DRAW } from './draw.js';
 import { drawHud } from './hud.js';
 import { createInput, CONTROLS } from './input.js';
@@ -168,8 +168,8 @@ function act(what) {
 // It is handed each module's knobs, the one object of numbers at the top of each, and `stats`,
 // which the frame keeps up to date: the wall time since the last frame, the wall time this one
 // spent stepping the game and the liquid, how many steps that was, and the post pass's quality.
-const stats = { frameMs: 0, stepMs: 0, steps: 0, quality };
-const knobs = { game: T, sparks: FX, camera: CAM, lights: LIGHTS, sound: S, picture: DRAW };
+const stats = { frames: 0, frameMs: 0, stepMs: 0, steps: 0, quality };
+const knobs = { game: T, sparks: FX, camera: CAM, lights: LIGHTS, lens: P, sound: S, picture: DRAW };
 let panel = null;
 let panelAsked = false;
 async function togglePanel() {
@@ -327,6 +327,8 @@ function frame(now) {
     n++;
   }
   if (n === 3) owed = 0;
+  // Counted, so that whoever reads the stats can tell a new frame from a quiet one whose times happen to match.
+  stats.frames++;
   stats.frameMs = ms;
   stats.stepMs = performance.now() - stepping;
   stats.steps = n;
