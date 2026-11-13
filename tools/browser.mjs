@@ -8,12 +8,81 @@
 // Playwright is borrowed from the game template's install rather than added here; point
 // PLAYWRIGHT_FROM at any folder that has it in node_modules.
 import { createRequire } from 'node:module';
-import { homedir } from 'node:os';
+import { homedir, tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { mkdirSync, openSync, writeSync, closeSync, readFileSync, unlinkSync } from 'node:fs';
 import { serve } from '../serve.mjs';
 
 const from = process.env.PLAYWRIGHT_FROM ?? join(homedir(), 'projects/artshape-game-template/');
 const { chromium } = createRequire(from.endsWith('/') ? from : from + '/')('playwright');
+
+// How many browsers on the CPU adapter may run at once on this machine, across every tool and
+// every builder. Each takes several cores for the liquid, and with nine at once on twelve cores a
+// play-through of three minutes took over an hour and the checks failed by being starved. A tool
+// that would be the fourth waits, before its browser starts, so no check's timing sees the wait.
+export const SOFT_SLOTS = 3;
+// Where the slots are kept: a lock file each, holding its owner's pid.
+export const SLOT_DIR = join(tmpdir(), 'sluice-soft-slots');
+
+const alive = (pid) => {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (e) {
+    return e.code === 'EPERM';
+  }
+};
+const pause = (ms) => new Promise((done) => setTimeout(done, ms));
+
+// Takes one of `slots` slots in `dir`, waiting for one if all are held, and gives back a function
+// that frees it. A slot whose owner is no longer alive is free, so a tool that was killed holds
+// nothing; and every slot this process holds is freed when it exits. `say` is told, once, that it
+// is waiting.
+export async function softSlot({ dir = SLOT_DIR, slots = SOFT_SLOTS, say = (m) => process.stderr.write(`${m}\n`) } = {}) {
+  mkdirSync(dir, { recursive: true });
+  let told = false;
+  for (;;) {
+    for (let i = 0; i < slots; i++) {
+      const lock = join(dir, `slot-${i}.lock`);
+      try {
+        const fd = openSync(lock, 'wx');
+        writeSync(fd, String(process.pid));
+        closeSync(fd);
+      } catch {
+        // Held: by someone alive, or left by someone who is not, which frees it for the next look.
+        let owner = NaN;
+        try {
+          owner = Number(readFileSync(lock, 'utf8'));
+        } catch {}
+        if (owner && !alive(owner)) {
+          try {
+            unlinkSync(lock);
+          } catch {}
+        }
+        continue;
+      }
+      // Two waiters can both take a slot left by the dead in the same moment; the one whose pid
+      // is not in it a moment later gives way and looks again.
+      await pause(30);
+      let mine = false;
+      try {
+        mine = readFileSync(lock, 'utf8') === String(process.pid);
+      } catch {}
+      if (!mine) continue;
+      const free = () => {
+        process.off('exit', free);
+        try {
+          if (readFileSync(lock, 'utf8') === String(process.pid)) unlinkSync(lock);
+        } catch {}
+      };
+      process.on('exit', free);
+      return free;
+    }
+    if (!told) say(`waiting for one of the ${slots} slots for a browser on the CPU adapter (${dir})`);
+    told = true;
+    await pause(500);
+  }
+}
 
 // mode: 'soft' (liquid on the CPU), 'dry' (no liquid, no GPU at all) or 'gpu' (the real one).
 // `level` is the id of the level to open, from src/levels/index.js, or the first if none is
@@ -23,7 +92,10 @@ const { chromium } = createRequire(from.endsWith('/') ? from : from + '/')('play
 // the post pass's quality is pinned at 2 (`?quality=2`) unless the tool asks for the
 // `governor` or names a quality in `query`: a governor that read this machine's frame times
 // would give each run of a tool a different picture.
+//
+// On the CPU adapter it first waits for one of the machine's `SOFT_SLOTS`, and frees it on close.
 export async function open({ mode = 'soft', level = null, query = '', viewport = { width: 960, height: 540 }, context = {}, title = false, governor = false } = {}) {
+  const slot = mode === 'soft' ? await softSlot() : () => {};
   const server = await serve(0);
   const args = ['--autoplay-policy=no-user-gesture-required'];
   if (mode === 'dry') args.push('--disable-gpu');
@@ -66,6 +138,7 @@ export async function open({ mode = 'soft', level = null, query = '', viewport =
     async close() {
       await browser.close();
       server.close();
+      slot();
     },
   };
 }
