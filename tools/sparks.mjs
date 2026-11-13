@@ -64,15 +64,11 @@ const all = (where, kind) => where.parts.filter((p) => p.kind === kind);
 const one = (where, kind, flavour) => where.parts.find((p) => p.kind === kind && (!flavour || p.flavour === flavour));
 
 // Puts parts of a kind into a level's list after the last of that kind, each with the next id,
-// which is where and what the game would make of them. The level's old list of that kind (a view
-// `src/lights.js` still reads, until K3 takes it away) is made again from the parts, so that it
-// and the parts agree and the game takes the parts as they are.
-const VIEWS = { gem: 'gems', sprout: 'sprouts' };
+// which is where and what the game would make of them.
 function addParts(level, kind, defs) {
   const mine = all(level, kind);
   const at = level.parts.indexOf(mine[mine.length - 1]) + 1;
   level.parts.splice(at, 0, ...defs.map((d, i) => ({ kind, id: `${kind}${mine.length + i + 1}`, ...d })));
-  if (VIEWS[kind] in level) level[VIEWS[kind]] = all(level, kind);
 }
 
 // A level with more in it than level one, for the effects to be crowded: gems all over, a crowd
@@ -477,7 +473,8 @@ check('the game runs the same with none of it there', first.state === bare.state
   const after = collectLights(g2, fx2, out);
   check('a burst flashes a light and the light goes out', flash > base && after === base, `${base} lights, ${flash} at the burst, ${after} ten seconds on`);
 
-  const lamps = lightsModule.LAMPS ?? [];
+  // The wall lamps are the level's own parts, as every other light is.
+  const lamps = all(buildLevel(), 'lamp');
   const tiles = g2.level.tiles;
   const buried = lamps.filter((l) => !(l.x > 0 && l.y > 0 && l.x < PX_W && l.y < PX_H) || tiles[Math.floor(l.y / TILE) * W + Math.floor(l.x / TILE)] !== EMPTY);
   check(
@@ -574,7 +571,8 @@ function middle(p) {
     };
     // Each event its effect throws something up for, said by the first of the pair.
     for (const type of Object.keys(effect.sparks ?? {})) {
-      if (effect.nameless?.includes(type)) continue;
+      // The win is tried below, by itself: the rain that comes after it is the run's, and falls everywhere.
+      if (type === 'win') continue;
       const { game, fx } = fresh();
       const [x, y] = middle(game.byId[a.id]);
       fx.event({ type, id: a.id, x, y, index: 0, got: 1 }, game);
@@ -618,12 +616,21 @@ function middle(p) {
   }
   check('with two of everything, each part sparks and sprays at its own place and not at its twin', wrong.length === 0 && tried.length >= 34, wrong.join('; ') || `${tried.length} tried: ${tried.join(', ')}`);
 
-  // The win names no exit, so every exit answers it, each where it is.
+  // The win names the exit that was reached, and bursts there and not at the other. It is said
+  // as the game says it: the second exit is reached, in a step of the game.
   const { game, fx } = fresh(true);
-  fx.event({ type: 'win' }, game);
+  const [first, second] = all(game, 'exit');
+  Object.assign(game.player, { x: second.x + 4, y: second.y + 10, vx: 0, vy: 0 });
+  step(game, {}, sensors, new Float32Array(PROBES * 4), dt);
+  const win = game.events.find((e) => e.type === 'win');
+  for (const e of game.events) fx.event(e, game);
   const dots = look(fx);
-  const exits = all(game, 'exit').map((e) => around(dots, e));
-  check('a win, which names no exit, bursts at every exit, each at its own place', exits.length === 2 && exits.every((n) => n > 0), exits.join(' and '));
+  const [atFirst, atSecond] = [around(dots, first), around(dots, second)];
+  check(
+    'a win names the exit reached, with its middle, and bursts there and not at the other',
+    win?.id === second.id && win.x === second.x + second.w / 2 && win.y === second.y + second.h / 2 && atSecond > 0 && atFirst === 0,
+    `${JSON.stringify(win)}; ${atSecond} by ${second.id}, ${atFirst} by ${first.id}`,
+  );
 }
 
 console.log(failed ? `${failed} failed` : 'sparks, camera and lights hold');

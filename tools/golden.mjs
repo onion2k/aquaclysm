@@ -148,7 +148,7 @@ function play() {
       for (const e of g.events) events.push([n, { ...e }]);
       const p = g.player;
       trace.push([p.x, p.y, p.vx, p.vy]);
-      most.raft = Math.max(most.raft, g.rafts[0].rise);
+      most.raft = Math.max(most.raft, g.byId.raft.rise);
       if (g.maskDirty) {
         let h = 2166136261;
         for (let i = 0; i < g.mask.length; i++) h = Math.imul(h ^ g.mask[i], 16777619) >>> 0;
@@ -199,25 +199,26 @@ const { trace, events, masks, game, most } = run;
 const said = (type) => events.filter(([, e]) => e.type === type).length;
 const partAt = (n) => SCRIPT.find((p) => (n -= p.steps) < 0)?.name;
 const when = (type) => events.filter(([, e]) => e.type === type).map(([n]) => partAt(n));
+const kind = (k) => game.parts.filter((p) => p.kind === k);
 const reached = [
-  ['every valve opened', said('valve') === game.valves.length],
+  ['every valve opened', said('valve') === kind('valve').length],
   ['the bucket filled, after a splash that did not count', said('bucketFull') === 1 && when('bucketFull')[0] === 'the bucket fills'],
   ['the gate opened', said('gateOpen') === 1],
   ['the lift reached the top', said('liftTop') >= 1],
   ['the door opened', said('doorOpen') === 1],
   ['a sprout flowered', said('bloom') >= 1],
   ['gems were taken', said('gem') >= 4],
-  ['the golden gem was taken', game.gems.list.some((m) => m.gold && m.taken)],
+  ['the golden gem was taken', kind('gem').some((m) => m.gold && m.taken)],
   ['the player went under and came out', said('splash') >= 1 && said('surface') >= 1],
   ['the jet lit, cut and ran dry, and the player landed', said('jetOn') >= 1 && said('jetOff') >= 1 && said('fuelOut') >= 1 && said('land') >= 1],
-  ['the raft rose to the top and came back down', most.raft === game.level.rafts[0].travel && game.rafts[0].rise === 0],
+  ['the raft rose to the top and came back down', most.raft === game.byId.raft.rest.travel && game.byId.raft.rise === 0],
   ['the exit was reached', said('win') === 1 && game.won],
 ];
 const short = reached.filter(([, ok]) => !ok);
 for (const [what, ok] of reached) console.log(`${ok ? 'ok  ' : 'FAIL'} the script: ${what}`);
 const counts = {};
 for (const [, e] of events) counts[e.type] = (counts[e.type] ?? 0) + 1;
-console.log(`     ${trace.length} steps, ${events.length} events (${Object.entries(counts).map(([k, v]) => `${k} ${v}`).join(', ')}), ${masks.length} masks, gems ${game.gems.got}/${game.gems.total}, blooms ${game.blooms.got}/${game.blooms.total}`);
+console.log(`     ${trace.length} steps, ${events.length} events (${Object.entries(counts).map(([k, v]) => `${k} ${v}`).join(', ')}), ${masks.length} masks, gems ${game.tally.gems.got}/${game.tally.gems.total}, blooms ${game.tally.blooms.got}/${game.tally.blooms.total}`);
 
 if (!checking) {
   if (short.length) {

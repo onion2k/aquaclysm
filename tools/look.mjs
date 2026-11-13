@@ -20,7 +20,8 @@ const [width, height] = arg('--size', '960x540').split('x').map(Number);
 const phone = process.argv.includes('--phone');
 const game = await open({
   mode: arg('--mode', 'soft'),
-  query: [arg('--query', ''), arg('--level') ? `level=${arg('--level')}` : ''].filter(Boolean).join('&'),
+  level: arg('--level'),
+  query: arg('--query', ''),
   viewport: { width, height },
   context: phone ? { hasTouch: true, isMobile: true, deviceScaleFactor: 2 } : {},
 });

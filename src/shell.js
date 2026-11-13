@@ -24,11 +24,6 @@ export const SHELL = {
   hardLanding: 200,
 };
 
-// The events a run is split at, in the order the level meets them, and what each is called
-// on the readouts. `valve` is the first valve opened: the others follow from their mechanisms.
-export const SPLITS = ['valve', 'gateOpen', 'liftTop', 'doorOpen', 'win'];
-export const SPLIT_NAMES = ['VALVE', 'GATE', 'LIFT', 'DOOR', 'EXIT'];
-
 const isTime = (t) => typeof t === 'number' && Number.isFinite(t) && t > 0;
 
 // A level's medals, as its `build()` gives them: `[{ name, time }, ...]`, best first, each the
@@ -51,14 +46,16 @@ export function nextMedal(time, medals) {
   return next ? { name: next.name, time: next.time, off: time - next.time } : null;
 }
 
-// The splits of one run: the game's clock the first time each event in SPLITS is seen.
-export function createSplits() {
-  const times = SPLITS.map(() => null);
+// The splits of one run: the game's clock the first time each of a level's splits is seen. A
+// level's splits are its own (`splits` in what its `build()` gives back), each `{ event, id, say }`:
+// the event, the part it must come from, and what the readouts call it.
+export function createSplits(list = []) {
+  const times = list.map(() => null);
   return {
     times,
     // Told of every event with the game's clock. Says which split it made, or -1.
     note(e, time) {
-      const i = SPLITS.indexOf(e.type);
+      const i = list.findIndex((s) => s.event === e.type && s.id === e.id);
       if (i < 0 || times[i] !== null || !isTime(time)) return -1;
       times[i] = time;
       return i;

@@ -431,11 +431,13 @@ export function createFx() {
     },
 
     // Called once for every event of every step, straight after the step. A part's event is its
-    // effect's to answer, and one that is nobody's is answered here.
+    // effect's to answer. What the player and the run throw up is answered here whoever said it:
+    // the win is said by the exit that was reached, and the rain after it is the run's. An event
+    // naming a part that is not in the game is nobody's to answer.
     event(e, game) {
       if (!e || !game) return;
       mask = game.mask;
-      if (!partOf(e, game) && (e.id === undefined || e.id === null)) nobodys(e, game);
+      if (partOf(e, game) || e.id === undefined || e.id === null) nobodys(e, game);
       answer(e, game, 'sparks', (sparks, part) => sparks(kit, e, part, game));
     },
 

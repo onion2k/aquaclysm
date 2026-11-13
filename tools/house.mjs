@@ -10,16 +10,17 @@
 //
 // It exits non-zero when anything fails.
 import { mkdirSync, readFileSync } from 'node:fs';
+import * as shellModule from '../src/shell.js';
 import { open } from './browser.mjs';
 import { T } from '../src/tuning.js';
-import { SHELL, SPLITS, medalFor, nextMedal, createSplits, splitDelta, buzzFor, createShell, createGovernor, GOVERNOR } from '../src/shell.js';
+import { SHELL, medalFor, nextMedal, createSplits, splitDelta, buzzFor, createShell, createGovernor, GOVERNOR } from '../src/shell.js';
 import { loadSave, saveRun, readRecord, SAVE } from '../src/save.js';
 import { createRecorder, createGhost, cleanGhost, GHOST } from '../src/ghost.js';
 import { levelById } from '../src/levels/index.js';
 import { EFFECTS } from '../src/effects/index.js';
 
-// Level one's medals, which are the level's own.
-const MEDALS = levelById('one').build().medals;
+// Level one's medals and splits, which are the level's own.
+const { medals: MEDALS, splits: SPLITS } = levelById('one').build();
 
 const arg = (name) => {
   const i = process.argv.indexOf(name);
@@ -64,13 +65,31 @@ console.log('-- medals and splits, from made-up times');
   check('the next medal up from a slow bronze is silver', nextMedal(silver.time + 5, MEDALS)?.name === 'silver');
   check('there is nothing up from gold', nextMedal(gold.time - 1, MEDALS) === null);
 
-  const s = createSplits();
-  const made = [s.note({ type: 'jetOn' }, 1), s.note({ type: 'valve' }, 4.5), s.note({ type: 'valve' }, 9), s.note({ type: 'gateOpen' }, 20.25), s.note({ type: 'win' }, 99)];
-  check('a split is made at the first of each event and no other', made.join() === '-1,0,-1,1,4' && s.times.join() === '4.5,20.25,,,99', s.times.join());
+  const s = createSplits(SPLITS);
+  const made = [
+    s.note({ type: 'jetOn' }, 1),
+    s.note({ type: 'valve', id: 'valve1' }, 4.5),
+    s.note({ type: 'valve', id: 'valve1' }, 9),
+    s.note({ type: 'valve', id: 'valve2' }, 9.5),
+    s.note({ type: 'gateOpen', id: 'gate' }, 20.25),
+    s.note({ type: 'doorOpen', id: 'gate' }, 21),
+    s.note({ type: 'win', id: 'exit' }, 99),
+  ];
+  check('a split is made at the first of each event from its own part, and no other', made.join() === '-1,0,-1,-1,1,-1,4' && s.times.join() === '4.5,20.25,,,99', `${made.join()}; ${s.times.join()}`);
+  // A made-up level of three splits, one of them a win at its second exit: the run has three.
+  const three = createSplits([
+    { event: 'gem', id: 'g2', say: 'GEM' },
+    { event: 'win', id: 'east', say: 'EAST' },
+    { event: 'bloom', id: 's1', say: 'BLOOM' },
+  ]);
+  const said = [three.note({ type: 'win', id: 'west' }, 3), three.note({ type: 'gem', id: 'g2' }, 4), three.note({ type: 'win', id: 'east' }, 7), three.note({ type: 'valve', id: 'valve1' }, 8)];
+  check("a level's splits are its own, as many as it says, each from its own part", three.times.length === 3 && said.join() === '-1,0,1,-1' && three.times.join() === '4,7,', `${said.join()}; ${three.times.join()}`);
+  check('a level with no splits splits nowhere', createSplits([]).times.length === 0 && createSplits([]).note({ type: 'win', id: 'exit' }, 5) === -1 && createSplits().times.length === 0);
   const best = [5, 19, 40, 60, 100];
   check('a split ahead of the best is negative, behind is positive', near(splitDelta(s.times, best, 0), -0.5) && near(splitDelta(s.times, best, 1), 1.25) && near(splitDelta(s.times, best, 4), -1));
   check('a split that is missing on either side has no delta', splitDelta(s.times, best, 2) === null && splitDelta(s.times, [null, 1, 1, 1, 1], 0) === null && splitDelta(s.times, 'rubbish', 0) === null);
-  check('the splits are the five mechanisms in order', SPLITS.join() === 'valve,gateOpen,liftTop,doorOpen,win');
+  check("level one's splits are its five mechanisms in order, each from its part", SPLITS.map((x) => `${x.event}@${x.id}:${x.say}`).join() === 'valve@valve1:VALVE,gateOpen@gate:GATE,liftTop@lift:LIFT,doorOpen@door:DOOR,win@exit:EXIT');
+  check('the shell keeps no splits of its own', !('SPLITS' in shellModule) && !('SPLIT_NAMES' in shellModule));
   check('a buzz for a valve and a win, a hard landing, and none for a soft one or a jet', buzzFor({ type: 'valve' }) && buzzFor({ type: 'win' }) && buzzFor({ type: 'land', speed: 400 }) && !buzzFor({ type: 'land', speed: 50 }) && !buzzFor({ type: 'jetOn' }));
   check("a part's buzz is its effect's", JSON.stringify(buzzFor({ type: 'gem' })) === JSON.stringify(EFFECTS.gem.buzz.gem) && JSON.stringify(buzzFor({ type: 'gateOpen' })) === JSON.stringify(EFFECTS.bars.buzz.gateOpen));
 }
@@ -114,10 +133,10 @@ console.log('-- the saved record, read as if anyone had written it');
 {
   const L = 'one';
   const fresh = loadSave(L, fakeStore());
-  check('an empty store is an empty record', fresh.best.time === null && fresh.best.gems === 0 && fresh.ghost === null && fresh.best.splits.length === SPLITS.length);
+  check('an empty store is an empty record, with no splits', fresh.best.time === null && fresh.best.gems === 0 && fresh.ghost === null && Array.isArray(fresh.best.splits) && fresh.best.splits.length === 0);
 
   const v1 = loadSave(L, fakeStore({ [SAVE.old]: JSON.stringify({ time: 123.4, gems: 3, blooms: 2 }) }));
-  check('an old v1 record loads, with no splits and no ghost', v1.best.time === 123.4 && v1.best.gems === 3 && v1.best.blooms === 2 && v1.ghost === null && v1.best.splits.every((t) => t === null));
+  check('an old v1 record loads, with no splits and no ghost', v1.best.time === 123.4 && v1.best.gems === 3 && v1.best.blooms === 2 && v1.ghost === null && v1.best.splits.length === 0);
   check('the v1 record belongs to the first level only', loadSave('two', fakeStore({ [SAVE.old]: JSON.stringify({ time: 50, gems: 1, blooms: 1 }) })).best.time === null);
 
   const rec = createRecorder();
@@ -153,18 +172,23 @@ console.log('-- the saved record, read as if anyone had written it');
     JSON.stringify({ v: 2, levels: { one: { time: 50, ghost: { every: 6, data: 'A'.repeat(GHOST.most * 4 + 4) } } } }),
     JSON.stringify({ v: 2, levels: { one: { time: 50, splits: new Array(100000).fill(1) } } }),
     'x'.repeat(SAVE.most + 1),
+    JSON.stringify({ v: 2, levels: { one: { time: 50, splits: new Array(SAVE.splits + 1).fill(1) } } }),
+    JSON.stringify({ v: 2, levels: { one: { time: 50, splits: 'rubbish' } } }),
+    JSON.stringify({ v: 2, levels: { one: { time: 50, splits: [1, 'two', -3, null, 1e9, { t: 1 }, 7] } } }),
   ];
   const results = junk.map((raw) => {
     try {
       const s = loadSave(L, fakeStore({ [SAVE.key]: raw }));
-      return { time: s.best.time, gems: s.best.gems, blooms: s.best.blooms, ghost: s.ghost, splits: s.best.splits.length };
+      return { time: s.best.time, gems: s.best.gems, blooms: s.best.blooms, ghost: s.ghost, splits: s.best.splits.length, list: s.best.splits };
     } catch (err) {
       return { threw: err.message };
     }
   });
   check('rubbish never throws', results.every((r) => !r.threw), results.filter((r) => r.threw).map((r) => r.threw).join());
   check('rubbish never gives a negative, huge or wrong-typed number', results.every((r) => (r.time === null || (r.time > 0 && r.time < SAVE.longest)) && Number.isInteger(r.gems) && r.gems >= 0 && Number.isInteger(r.blooms)));
-  check('a wrong ghost or wrong splits are refused, and the sound clock beside them kept', results[9].time === 50 && results[9].ghost === null && results[10].ghost === null && results[11].splits === SPLITS.length && results[11].time === 50);
+  check('a wrong ghost or wrong splits are refused, and the sound clock beside them kept', results[9].time === 50 && results[9].ghost === null && results[10].ghost === null && results[11].splits === 0 && results[11].time === 50);
+  check(`splits longer than ${SAVE.splits}, or not a list, are none at all, the clock kept`, results[13].splits === 0 && results[14].splits === 0 && results[13].time === 50 && results[14].time === 50, `${results[13].splits} and ${results[14].splits}`);
+  check('each split is a clock or null, whatever was written in its place', results[15].list.join() === '1,,,,,,7' && results[15].list.length === 7, JSON.stringify(results[15].list));
   check('a negative clock, a clock of a billion seconds and a string are each no clock', results[6].time === null && results[7].time === null && results[8].time === null && results[7].gems === 0);
   check('a record too long to be ours is not even parsed', results[12].time === null);
 
@@ -173,6 +197,15 @@ console.log('-- the saved record, read as if anyone had written it');
   check('an empty store, an old v1 record and a v2 record from before the field have no golden gem', fresh.best.gold === false && v1.best.gold === false && back.best.gold === false);
   const before = loadSave(L, fakeStore({ [SAVE.key]: JSON.stringify({ v: 2, levels: { one: { time: 50, gems: 4, blooms: 1, splits: [1, 2, 3, 4, 50], ghost: null } } }) }));
   check('a record written before the field loads whole', before.best.time === 50 && before.best.gems === 4 && before.best.splits.join() === '1,2,3,4,50' && before.best.gold === false);
+  // Any length from none to SAVE.splits is a level's own splits, and is kept as it was.
+  const lengths = [0, 1, 3, 5, SAVE.splits].map((n) => {
+    const list = Array.from({ length: n }, (_, i) => i + 1);
+    const store = fakeStore({ [SAVE.key]: JSON.stringify({ v: 2, levels: { one: { time: 50, splits: list } } }) });
+    const read = loadSave(L, store).best.splits;
+    const kept = saveRun(L, loadSave(L, fakeStore()), { time: 40, splits: list }, store);
+    return read.join() === list.join() && read.length === n && kept.best.splits.length === n && loadSave(L, store).best.splits.join() === list.join();
+  });
+  check(`splits of any length from none to ${SAVE.splits} are read, saved and read back whole`, lengths.every(Boolean), lengths.join());
   const goldStore = fakeStore();
   const found = saveRun(L, fresh, { ...run, gold: true }, goldStore);
   const later = saveRun(L, found, { ...run, time: 9, gold: false }, goldStore);
@@ -294,6 +327,37 @@ const desk = await open({ mode: 'dry', title: true, governor: true });
   await waitShell(1);
   check('the title shows first, its name drawn on the readouts', (await shell()) === 'title' && (await lit(140, 30, 340, 90)) > 2000, `${await lit(140, 30, 340, 90)} lit pixels where the name is`);
   check("the game's clock does not move on the title", (await time()) === 0);
+  // The wall lanterns flicker on the title, where the game's clock stands still: the picture has
+  // a clock of its own. The flame is a white stroke in the lantern, a row higher or lower as it
+  // flickers; it is found on the screen behind the liquid, wherever the title's slow drift has
+  // put it, by how far it stands above the lantern's slate foot, a row of five.
+  const flame = () =>
+    read(async () => {
+      const { C } = await import('/src/palette.js');
+      const rgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)).join();
+      const cam = sluice.camera.view();
+      const lamps = sluice.game.parts.filter((p) => p.kind === 'lamp').map((l) => ({ x: Math.round(l.x - cam.x), y: Math.round(l.y - cam.y) }));
+      const l = lamps.find((l) => l.x > 20 && l.y > 20 && l.x < 460 && l.y < 250);
+      if (!l) return null;
+      const [x0, y0, w, h] = [l.x - 12, l.y - 12, 24, 24];
+      const d = document.getElementById('back').getContext('2d').getImageData(x0, y0, w, h).data;
+      const at = (want) => {
+        const out = [];
+        for (let i = 0; i < w * h; i++) if (`${d[i * 4]},${d[i * 4 + 1]},${d[i * 4 + 2]}` === want) out.push({ x: i % w, y: Math.floor(i / w) });
+        return out;
+      };
+      const slate = new Set(at(rgb(C.slate)).map((p) => `${p.x},${p.y}`));
+      const white = at(rgb(C.white));
+      const above = (f) => white.filter((p) => p.x === f.x && f.y - p.y >= 1 && f.y - p.y <= 3).map((p) => f.y - p.y);
+      const foot = at(rgb(C.slate)).find((f) => [-2, -1, 1, 2].every((dx) => slate.has(`${f.x + dx},${f.y}`)) && above(f).length);
+      return foot ? Math.max(...above(foot)) : null;
+    });
+  const flames = new Set();
+  for (let i = 0; i < 24; i++) {
+    flames.add(await flame());
+    await page.waitForTimeout(60);
+  }
+  check('the lanterns flicker on the title, where the game stands still', flames.size >= 2 && !flames.has(null) && (await time()) === 0 && (await shell()) === 'title', [...flames].join(' and '));
   if (shots) await desk.shot(`${shots}/title-960.png`);
 
   await page.keyboard.press('Space');
@@ -427,6 +491,11 @@ console.log('-- the tools still open straight into play');
   check('pause and resume from a test', p.join() === 'paused,playing');
   check('no errors', tool.errors.length === 0, tool.errors.join(' | '));
   await tool.close();
+  // A tool asks for a level by its id, and the page is opened on it.
+  const named = await open({ mode: 'dry', level: 'one' });
+  const where = await named.read(() => ({ search: location.search, level: sluice.level.id }));
+  check('open({ level }) puts the level in the address, and the page plays it', new URLSearchParams(where.search).get('level') === 'one' && where.level === 'one', where.search);
+  await named.close();
 }
 
 console.log('-- the panel hook');

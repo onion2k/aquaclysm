@@ -45,7 +45,8 @@
 //   touching(box)   whether the player's box overlaps a box in level pixels
 //   fits(x, y)      whether the player's box would be clear of everything solid there
 //   score()         counts the part in its kind's tally and gives back the count
-//   win()           the run is over: the exit was reached
+//   win()           the run is over: this part was reached, and the win is said with its id
+//                   and the middle of its `box` (of the part itself, if it has none)
 export { default as tank } from './tank.js';
 export { default as pool } from './pool.js';
 export { default as valve } from './valve.js';

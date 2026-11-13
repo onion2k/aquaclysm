@@ -2,10 +2,16 @@
 // and a light that breathes, and blazes once the exit is reached.
 import { C } from '../palette.js';
 import { drawText } from '../font.js';
-import { LIGHTS } from '../lights.js';
 import { seen } from './common.js';
 
+// Its light, kept here and lent to `LIGHTS` in src/lights.js, where the tuning panel finds it.
+// The exit breathes, and blazes once it is reached.
+const LIGHTS = {
+  exit: { radius: 70, strength: 1, breath: 0.15, won: 1.5, rgb: [0.5, 1, 0.5] },
+};
+
 export default {
+  knobs: { lights: LIGHTS },
   depth: 100,
   front(ctx, e, game, view) {
     const time = game.time;

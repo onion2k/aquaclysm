@@ -16,8 +16,6 @@
 //                                        `burst`, `shock`, `spill`, `flash`, `range`, `either`,
 //                                        `times`, `chance()`, `near`, `stream`, `K` (the kinds of
 //                                        particle), the lights' colours and `FX` (the knobs)
-//   nameless: ['event', ...]             events the game says without naming any part, which are
-//                                        offered to every part of this kind all the same
 //   voice(part, game, S)                 the running water it is heard as, or null: { timbre, x, y,
 //                                        w, h, slot }, a box in level pixels and the sensor read
 //   grind(part, game, S)                 the machinery's grind, or null: { timbre, x, y, w, h } and
@@ -41,8 +39,9 @@
 //                                        `FX`, and `camera.shakes` into `CAM.shakes`
 //
 // An event that carries an `id` is its part's, and that part's effect answers it. An event with
-// no id is nobody's (the jetpack, a landing, the win): the machinery answers it itself, and so
-// does every part whose effect names it in `nameless`.
+// no id is nobody's (the jetpack, a landing): the machinery answers it itself. The win is the
+// exit's that was reached, and the machinery answers it too, since its fanfare and its rain are
+// the run's.
 //
 // The order here is part of the effects. Each step `spray`, then `moving`, then `ambient` are
 // asked of every part, kind by kind in this order and the parts of a kind in the level's order,
@@ -92,20 +91,10 @@ export const effectOf = (part) => (part && Object.hasOwn(EFFECTS, part.kind) ? E
 // The part an event names, or null: the one with its id in this game.
 export const partOf = (e, game) => (e && e.id !== undefined && e.id !== null && game?.byId ? (game.byId[e.id] ?? null) : null);
 
-// Calls `handler(effect, part)` for whoever answers an event besides the machinery: the part it
-// names, or, when it names none, every part whose effect says it answers it all the same.
+// Calls `handler(fn, part)` for the part an event names, if its effect answers that event.
 export function answer(e, game, member, handler) {
   if (!e || !game) return;
   const named = partOf(e, game);
-  if (named) {
-    const fn = effectOf(named)?.[member]?.[e.type];
-    if (fn) handler(fn, named);
-    return;
-  }
-  if (e.id !== undefined && e.id !== null) return;
-  for (const { effect, parts } of effectsOf(game)) {
-    const fn = effect[member]?.[e.type];
-    if (!fn || !effect.nameless?.includes(e.type)) continue;
-    for (const p of parts) handler(fn, p);
-  }
+  const fn = named && effectOf(named)?.[member]?.[e.type];
+  if (fn) handler(fn, named);
 }

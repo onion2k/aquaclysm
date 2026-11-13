@@ -3,8 +3,13 @@
 // down to it and over to what it hauls, which pay out as it sinks.
 import { TILE, EMPTY } from '../level.js';
 import { C } from '../palette.js';
-import { LIGHTS } from '../lights.js';
 import { sprite, seen, snap, inTiles, LANTERN, LANTERN_KEY } from './common.js';
+
+// Its light, kept here and lent to `LIGHTS` in src/lights.js, where the tuning panel finds it:
+// a work lamp hung over the bucket from its beam, so it reads in the dark.
+const LIGHTS = {
+  bucket: { radius: 56, strength: 1, waver: 0.06, shadow: 0.6, rgb: [1, 0.75, 0.45] },
+};
 
 // Where the bucket's beam and lamp are, worked out once a level from the tiles over it and the
 // streams into it: `beam` is the row of pixels the beam hangs at, and `lamp` where its work lamp
@@ -25,6 +30,7 @@ function rig(b, place) {
 const hauls = (b, byId, place) => byId[place.driven(b.id)[0]];
 
 export default {
+  knobs: { lights: LIGHTS },
   depth: 50,
   // The beam, under what is above the bucket, out to what it hauls, and the bracket its lamp hangs from.
   paint({ back: x }, b, level, place) {

@@ -103,7 +103,7 @@ let save = loadSave(level.id);
 let ghost = createGhost(save.ghost);
 let ghostDrawn = false;
 let recorder = createRecorder();
-let splits = createSplits();
+let splits = createSplits(level.splits);
 // The best run's splits as they stood when this run began: a run beating them changes the
 // save at the exit, and must not be judged against itself.
 let against = save.best.splits;
@@ -149,7 +149,7 @@ const restart = () => {
   fx.reset();
   sound.event({ type: 'restart' }, game);
   recorder = createRecorder();
-  splits = createSplits();
+  splits = createSplits(level.splits);
   against = save.best.splits;
   ghost = createGhost(save.ghost);
   lastSplit = null;
@@ -406,7 +406,8 @@ function frame(now) {
   stats.steps = n;
   stats.quality = quality;
 
-  const cam = view();
+  // The picture is handed its clock with the view, so that what flickers in it runs on the title.
+  const cam = { ...view(), clock: shown };
   drawBack(backCtx, art, game, cam);
   fx.drawBack(backCtx, cam);
   drawFront(frontCtx, art, game, cam);

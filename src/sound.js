@@ -538,9 +538,10 @@ export function buildSound(ctx) {
       if (named) {
         if (!heard.has(named.id)) heard.set(named.id, new Set());
         heard.get(named.id).add(e.type);
-      } else if (e.id === undefined || e.id === null) {
-        on[e.type]?.(e, game, t);
       }
+      // The player's and the run's own are answered here whoever said them: the win is said by
+      // the exit that was reached, and its fanfare is still the run's.
+      if ((named || e.id === undefined || e.id === null) && Object.hasOwn(on, e.type)) on[e.type](e, game, t);
       say.t = t;
       say.game = game;
       answer(e, game, 'sounds', (sound, part) => sound(say, e, part));

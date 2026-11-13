@@ -2,8 +2,14 @@
 // turning and green; and a light that beats with the blink, and is steady once it is open.
 import { TILE } from '../level.js';
 import { C } from '../palette.js';
-import { LIGHTS } from '../lights.js';
 import { sprite, seen, around } from './common.js';
+
+// Its lights, kept here and lent to `LIGHTS` in src/lights.js, where the tuning panel finds them.
+// A shut valve beats with its blinking handle; an open one is steady.
+const LIGHTS = {
+  valveShut: { radius: 34, strength: 0.9, beat: 0.25, rgb: [1, 0.25, 0.3] },
+  valveOpen: { radius: 34, strength: 0.8, rgb: [0.5, 1, 0.3] },
+};
 
 const VALVE = [
   ['....XXXX....', '..XX.XX.XX..', '.X...XX...X.', '.X...XX...X.', 'X....XX....X', 'XXXXXXXXXXXX', 'XXXXXXXXXXXX', 'X....XX....X', '.X...XX...X.', '.X...XX...X.', '..XX.XX.XX..', '....XXXX....'],
@@ -11,6 +17,7 @@ const VALVE = [
 ];
 
 export default {
+  knobs: { lights: LIGHTS },
   depth: 80,
   front(ctx, v, game, view) {
     if (!seen(view, v.x, v.y - TILE, v.w, v.h + TILE)) return;

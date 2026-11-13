@@ -5,7 +5,7 @@
 // sensor readings (how many particles are in a box, and how fast they move), so it can be
 // stepped in Node with made-up readings, and the liquid can lag a frame or two behind without
 // the rules noticing.
-import { CELL, GW, GH, SOLID_PLAYER, partsOf } from './level.js';
+import { CELL, GW, GH, SOLID_PLAYER } from './level.js';
 import * as KINDS from './parts/index.js';
 import { T } from './tuning.js';
 
@@ -17,16 +17,14 @@ export { floatRaft, raftTop } from './parts/raft.js';
 //   gateOpen, doorOpen    it finished opening      liftTop               the lift arrived at the top
 //   jetOn, jetOff         the jetpack lit or cut   fuelOut               the tank ran dry mid-burn
 //   land {speed}          feet touched down        splash {speed, x, y}  the player went under
-//   surface {x, y}        the player came out      win                   the exit was reached
+//   surface {x, y}        the player came out      win {x, y}            the exit was reached
 //   gem {x, y, got}       a gem was picked up      bloom {x, y, index}   a sprout was watered into flower
 //
 // Which sensor is which. Each reading is four floats: count, summed x velocity, summed y
 // velocity, spare. The player's three come first in every level: the box they are in, the one
 // above it and the one below. The rest are handed out in the order the level's parts ask for
-// them, and each part is told its first as `slot`. These are where level one's land, for the
-// modules that still find a mechanism's sensor by its name: SPROUT is the first of a run of
-// them, one for each sprout in the level's order, and RAFT the first of a run, one for each raft.
-export const PROBE = { PLAYER: 0, ABOVE: 1, BELOW: 2, BUCKET: 3, WELL: 4, WHEEL: 5, PIT: 6, SPROUT: 7, RAFT: 11 };
+// them, and each part is told its first as `slot`, which is the only way a part's sensor is found.
+export const PROBE = { PLAYER: 0, ABOVE: 1, BELOW: 2 };
 export const PROBES = 32;
 const PLAYER_PROBES = 3;
 
@@ -44,7 +42,7 @@ const WIRED = new WeakMap();
 // not there, or asks for more sensors than there are, is refused here, by name.
 export function createGame(level, kinds = KINDS) {
   const name = `level "${level.id ?? 'unnamed'}"`;
-  const defs = partsOf(level);
+  const defs = level.parts ?? [];
   const byId = {};
   const among = {};
   const parts = defs.map((def) => {
@@ -89,8 +87,6 @@ export function createGame(level, kinds = KINDS) {
   for (const kind of Object.values(kinds)) if (kind.tally) tally[kind.tally] ??= { got: 0, total: 0, at: null };
   parts.forEach((p, i) => wired.kinds[i].tally && tally[wired.kinds[i].tally].total++);
 
-  const all = (kind) => parts.filter((p) => p.kind === kind);
-  const first = (kind, flavour) => parts.find((p) => p.kind === kind && (!flavour || p.flavour === flavour));
   const g = {
     level,
     // Every part, in the level's order, and each by its id.
@@ -107,18 +103,6 @@ export function createGame(level, kinds = KINDS) {
     moved: false,
     events: [],
     player: { x: level.start.x, y: level.start.y, vx: 0, vy: 0, onGround: true, fuel: 1, thrusting: false, facing: 1, wet: 0, walk: 0, swimming: false, dry: false },
-    // The names from when every mechanism was one of a kind, each the first part of its kind
-    // (or all of them, for a list), kept so the picture, the sound, the sparks and the lights
-    // run as they did. They are the parts themselves, not copies.
-    valves: all('valve'),
-    bucket: first('bucket'),
-    gate: first('bars', 'gate'),
-    lift: first('lift'),
-    wheel: first('wheel'),
-    door: first('bars', 'door'),
-    gems: Object.assign(tally.gems ?? { got: 0, total: 0, at: null }, { list: all('gem') }),
-    blooms: Object.assign(tally.blooms ?? { got: 0, total: 0, at: null }, { list: all('sprout') }),
-    rafts: all('raft'),
     // Everything solid that moves: each part's boxes of cells, stamped into the mask over the
     // static level, in the list's order, one list for each part and empty if it has none.
     solids: parts.map(() => []),
@@ -371,10 +355,14 @@ function context(g, wired) {
       t.at = g.time;
       return t.got;
     },
+    // Said by the part that was reached, which is named with the middle of where it is touched,
+    // so that a level with two ways out answers the win at the one the player came to.
     win() {
+      const part = g.parts[at];
+      const box = wired.kinds[at].box?.(part) ?? part;
       g.won = true;
       g.wonAt = g.time;
-      g.events.push({ type: 'win' });
+      g.events.push({ type: 'win', x: box.x + (box.w ?? 0) / 2, y: box.y + (box.h ?? 0) / 2, id: part.id });
     },
     read(sensors, seen) {
       if (views.sensors === sensors && views.boxes === seen) return;

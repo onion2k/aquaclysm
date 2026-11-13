@@ -9,7 +9,7 @@ import { effectsOf } from './effects/index.js';
 import { C } from './palette.js';
 import { drawText, textWidth, centred, eachCell } from './font.js';
 import { sprite, GEM, GEM_KEY, GOLD, GOLD_SMALL, GOLD_KEY, FLOWER, PLANT_KEY } from './draw.js';
-import { SHELL, SPLIT_NAMES } from './shell.js';
+import { SHELL } from './shell.js';
 
 // Every number of the screens' look, in canvas pixels and seconds of the shell's clock.
 export const HUD = {
@@ -145,7 +145,7 @@ function readouts(ctx, g, ui) {
   // A split, just made: where, when, and how far ahead of the best run's (green) or behind.
   const sp = ui.split;
   if (sp && g.time - sp.at < SHELL.splitShown) {
-    const name = SPLIT_NAMES[sp.i];
+    const name = splitName(g, sp.i);
     const when = clock(sp.time, true);
     const d = sp.delta === null ? '' : delta(sp.delta);
     const w = textWidth(name) + textWidth(when) + (d ? textWidth(d) + 6 : 0) + 10;
@@ -359,13 +359,16 @@ function drawTitle(ctx, ui, targets) {
   }
 }
 
+// What the readouts call a split: the level's name for it, as its `splits` give it.
+const splitName = (g, i) => g.level?.splits?.[i]?.say ?? '';
+
 // A table of splits: this run's clock at each, and how far off the best run's it was.
-function splitTable(ctx, x, y, times, against, upTo = times.length) {
+function splitTable(ctx, g, x, y, times, against, upTo = times.length) {
   for (let i = 0; i < upTo; i++) {
     const t = times[i];
     const b = against?.[i] ?? null;
     const row = y + i * 9;
-    drawText(ctx, SPLIT_NAMES[i], x, row, C.steel);
+    drawText(ctx, splitName(g, i), x, row, C.steel);
     drawText(ctx, t === null ? '-' : clock(t, true), x + 30, row, t === null ? C.slate : C.white);
     if (t !== null && b !== null) drawText(ctx, delta(t - b), x + 62, row, t - b <= 0 ? C.lime : C.orange);
   }
@@ -382,8 +385,9 @@ function drawPause(ctx, g, ui) {
   const reach = ui.reach ? `${ui.reach.toUpperCase()} STILL IN REACH` : 'NO MEDAL IN REACH - FINISH IT ANYWAY';
   centred(ctx, reach, 114, ui.reach ? C.yellow : C.steel);
   if (ui.splits.some((t) => t !== null)) {
-    plate(ctx, 186, 128, 108, 50, 0.7);
-    splitTable(ctx, 192, 133, ui.splits, ui.against);
+    // As tall as the level has splits, nine pixels a row.
+    plate(ctx, 186, 128, 108, ui.splits.length * 9 + 5, 0.7);
+    splitTable(ctx, g, 192, 133, ui.splits, ui.against);
   }
   centred(ctx, ui.touch ? 'TAP TO GO ON' : 'ANY KEY TO GO ON', 196, C.yellow, 2);
   centred(ctx, ui.touch ? 'OR THE ARROW TOP RIGHT TO START AGAIN' : 'R TO START AGAIN - M SOUND', 216, C.silver);
@@ -434,7 +438,7 @@ function drawCleared(ctx, g, ui, targets) {
   const ty = py + 98;
   drawText(ctx, 'SPLITS', px + 18, ty, C.silver);
   drawText(ctx, 'VS BEST', px + 80, ty, C.steel);
-  splitTable(ctx, px + 18, ty + 11, run.splits, run.prev.splits);
+  splitTable(ctx, g, px + 18, ty + 11, run.splits, run.prev.splits);
   const fx = px + 196;
   drawText(ctx, 'FOUND', fx, ty, C.silver);
   sprite(ctx, GEM, fx, ty + 12, false, GEM_KEY);

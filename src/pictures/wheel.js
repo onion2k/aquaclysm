@@ -4,9 +4,18 @@
 // from that, under the tiles so that its lower edge tucks into the grate.
 import { TILE, H, EMPTY } from '../level.js';
 import { C } from '../palette.js';
-import { DRAW } from '../draw.js';
-import { LIGHTS } from '../lights.js';
 import { sprite, seen, fract, line, canvasOf, inTiles, LANTERN, LANTERN_KEY } from './common.js';
+
+// Its light, kept here and lent to `LIGHTS` in src/lights.js, where the tuning panel finds it:
+// a work lamp on the waterwheel's housing that brightens as the wheel gets going.
+const LIGHTS = {
+  wheel: { radius: 56, strength: 0.85, turning: 0.35, shadow: 0.6, rgb: [1, 0.8, 0.5] },
+};
+// Its number of the drawing, lent to `DRAW` in src/draw.js likewise: how many turns of the
+// waterwheel are painted for an eighth of a turn.
+const DRAW = {
+  wheelFrames: 12,
+};
 
 // Where the lamp on the housing is, on the side the water is not, once a level.
 function lampOf(wl, place) {
@@ -20,6 +29,7 @@ function lampOf(wl, place) {
 }
 
 export default {
+  knobs: { lights: LIGHTS, picture: DRAW },
   depth: 72,
   paint({ back, front }, wl, level, place) {
     // The stand: two legs from its axle down to whatever is under it.

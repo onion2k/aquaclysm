@@ -11,7 +11,7 @@
 //   mushrooms        [{ x, y, seed }]: the middle of a clump and the top of the floor it grows on
 //   once(key, make)  what `make` gives, made the first time it is asked for under that key, so a
 //                    picture works out where its own fixtures are once a level
-import { W, H, EMPTY, ROCK, TILE, partsOf } from '../level.js';
+import { W, H, EMPTY, ROCK, TILE } from '../level.js';
 import * as PICTURES from './index.js';
 import { hash, around } from './common.js';
 
@@ -22,7 +22,7 @@ const placed = new WeakMap();
 export function placeOf(level) {
   if (placed.has(level)) return placed.get(level);
   const at = (tx, ty) => (tx < 0 || ty < 0 || tx >= W || ty >= H ? ROCK : level.tiles[ty * W + tx]);
-  const parts = partsOf(level);
+  const parts = level.parts;
   const byId = {};
   const driven = {};
   const streams = [];

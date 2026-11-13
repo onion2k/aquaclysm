@@ -5,19 +5,49 @@
 // the level's own gems, sprouts and raft are somewhere a player and a sensor can get at. And
 // every particle is laid knowing which tank or pool it came from. And the kit of parts: a
 // made-up level with two of each, and a kind made up here, each worked alone without moving
-// any other; a level that cannot be wired refused by name; and level one's old names still
-// views onto its parts.
+// any other; a level that cannot be wired refused by name. And what holds the kit together:
+// no part is found by an old one-of-a-kind name, nothing outside the kit's folders names a kind,
+// the win says which exit was reached, and every level in the registry gives back all of what
+// a level is, or is refused by name.
 //
 //   node tools/rules.mjs
 import * as levelModule from '../src/level.js';
 import { buildLevel, seedParticles, sheet, maskOf, TILE, CELL, CPT, W, H, GW, GH, EMPTY, ROCK, GRATE, FLAP, SOLID_WATER, SOLID_PLAYER } from '../src/level.js';
 import { createGame, step, probeRects, hits, floatRaft, PROBE, PROBES } from '../src/game.js';
 import * as kinds from '../src/parts/index.js';
-import { LEVELS } from '../src/levels/index.js';
+import { LEVELS, LEVEL_HAS, checkLevel } from '../src/levels/index.js';
+import { SAVE } from '../src/save.js';
 import { T } from '../src/tuning.js';
+import { readFileSync, readdirSync } from 'node:fs';
 
 const dt = T.step;
 const real = buildLevel();
+
+// Level one's entry in the registry, and how many splits it has.
+const one_ = LEVELS.find((l) => l.id === 'one');
+const splitsOf = (entry) => entry.build().splits.length;
+
+// The parts of a level, or of a game, of one kind, in the level's order, and the first of them.
+const all = (where, kind) => where.parts.filter((p) => p.kind === kind);
+const one = (where, kind) => where.parts.find((p) => p.kind === kind);
+
+// A level with its parts of one kind swapped for these, each given that kind and an id: put where
+// the first of the kind was, or before the exit if the level had none, so that they are stepped
+// in the same place among the parts and before the step that the exit ends.
+function withKind(level, kind, defs) {
+  const ids = new Set(level.parts.filter((p) => p.kind !== kind).map((p) => p.id));
+  const mine = defs.map((d, i) => {
+    let id = d.id ?? `${kind}${i + 1}`;
+    while (ids.has(id)) id += "'";
+    ids.add(id);
+    return { ...d, kind, id };
+  });
+  const at = level.parts.findIndex((p) => p.kind === kind);
+  const others = level.parts.filter((p) => p.kind !== kind);
+  const exit = others.findIndex((p) => p.kind === 'exit');
+  const place = at >= 0 ? level.parts.slice(0, at).filter((p) => p.kind !== kind).length : exit >= 0 ? exit : others.length;
+  return { ...level, parts: [...others.slice(0, place), ...mine, ...others.slice(place)] };
+}
 let failed = 0;
 const check = (name, ok, detail = '') => {
   if (!ok) failed++;
@@ -27,7 +57,7 @@ const check = (name, ok, detail = '') => {
 // A game on the real level with its gems and sprouts swapped for the ones a check needs, and
 // the sensors it will be fed. The player stands at the start unless a check moves them.
 function rig(gems, sprouts) {
-  const g = createGame({ ...real, gems, sprouts });
+  const g = createGame(withKind(withKind(real, 'gem', gems), 'sprout', sprouts));
   const sensors = new Float32Array(PROBES * 4);
   const seen = new Float32Array(PROBES * 4);
   const log = [];
@@ -37,7 +67,7 @@ function rig(gems, sprouts) {
       log.push(...g.events.filter((e) => e.type === 'gem' || e.type === 'bloom').map((e) => ({ ...e })));
     }
   };
-  const water = (index, n) => (sensors[g.blooms.list[index].slot * 4] = n);
+  const water = (index, n) => (sensors[all(g, 'sprout')[index].slot * 4] = n);
   const put = (x, y) => Object.assign(g.player, { x: x - T.playerW / 2, y: y - T.playerH / 2, vx: 0, vy: 0 });
   return { g, log, run, water, put };
 }
@@ -48,18 +78,18 @@ const far = { x: start.x + 90, y: start.y };
 
 {
   const { g, log, run } = rig([near, far], []);
-  check('a game counts the gems it was given', g.gems.total === 2 && g.gems.got === 0 && g.gems.list.every((m) => !m.taken));
+  check('a game counts the gems it was given', g.tally.gems.total === 2 && g.tally.gems.got === 0 && all(g, 'gem').every((m) => !m.taken));
   run(30);
-  check('a gem out of reach is left alone', g.gems.got === 0 && log.length === 0);
+  check('a gem out of reach is left alone', g.tally.gems.got === 0 && log.length === 0);
   run(30, { right: true });
   const first = log[0];
-  check('touching a gem takes it', g.gems.list[0].taken && g.gems.got === 1, `got ${g.gems.got}`);
+  check('touching a gem takes it', all(g, 'gem')[0].taken && g.tally.gems.got === 1, `got ${g.tally.gems.got}`);
   check('and says so once, with where and how many', log.length === 1 && first?.type === 'gem' && first.x === near.x && first.y === near.y && first.got === 1, JSON.stringify(log));
   run(20, { left: true });
   run(20, { right: true });
-  check('a gem taken is not taken again', g.gems.got === 1 && log.length === 1, `got ${g.gems.got}, ${log.length} events`);
+  check('a gem taken is not taken again', g.tally.gems.got === 1 && log.length === 1, `got ${g.tally.gems.got}, ${log.length} events`);
   run(60, { right: true });
-  check('the count climbs with each gem', g.gems.got === 2 && log.length === 2 && log[1].got === 2 && log[1].x === far.x, JSON.stringify(log.slice(1)));
+  check('the count climbs with each gem', g.tally.gems.got === 2 && log.length === 2 && log[1].got === 2 && log[1].x === far.x, JSON.stringify(log.slice(1)));
 }
 
 {
@@ -72,55 +102,56 @@ const far = { x: start.x + 90, y: start.y };
   const hit = rig([gem], []);
   hit.put(gem.x + T.gemReach + T.playerW / 2 - 1, gem.y);
   step(hit.g, {}, new Float32Array(PROBES * 4), new Float32Array(PROBES * 4), 1e-6);
-  check('a gem is taken by touch and not from a distance', !miss.g.gems.list[0].taken && hit.g.gems.list[0].taken);
+  check('a gem is taken by touch and not from a distance', !all(miss.g, 'gem')[0].taken && all(hit.g, 'gem')[0].taken);
 }
 
 {
   const { g, log, run, water } = rig([], [near, far]);
-  check('a game counts the sprouts it was given', g.blooms.total === 2 && g.blooms.got === 0 && g.blooms.list.every((s) => s.water === 0 && !s.open));
+  check('a game counts the sprouts it was given', g.tally.blooms.total === 2 && g.tally.blooms.got === 0 && all(g, 'sprout').every((s) => s.water === 0 && !s.open));
   run(600);
-  check('a dry sprout stays shut', g.blooms.got === 0 && g.blooms.list[0].water === 0 && log.length === 0);
+  check('a dry sprout stays shut', g.tally.blooms.got === 0 && all(g, 'sprout')[0].water === 0 && log.length === 0);
   water(0, T.sproutSip - 1);
   run(600);
-  check('a stray drop is not enough to drink', g.blooms.list[0].water === 0 && log.length === 0, `water ${g.blooms.list[0].water}`);
+  check('a stray drop is not enough to drink', all(g, 'sprout')[0].water === 0 && log.length === 0, `water ${all(g, 'sprout')[0].water}`);
 
   // A flood: far more than a gulp. It must still take thirst / gulp seconds, and no less.
   water(0, 5000);
   const least = T.sproutThirst / T.sproutGulp;
   run(Math.floor(least / dt) - 2);
-  const part = g.blooms.list[0].water;
-  check('a flood does not flower it at once', !g.blooms.list[0].open && part > 0.8 && part < 1 && log.length === 0, `water ${part.toFixed(3)} after ${(least - 2 * dt).toFixed(2)}s`);
+  const part = all(g, 'sprout')[0].water;
+  check('a flood does not flower it at once', !all(g, 'sprout')[0].open && part > 0.8 && part < 1 && log.length === 0, `water ${part.toFixed(3)} after ${(least - 2 * dt).toFixed(2)}s`);
   water(0, 0);
   run(300);
-  check('what it has drunk is kept while it waits', g.blooms.list[0].water === part && !g.blooms.list[0].open);
+  check('what it has drunk is kept while it waits', all(g, 'sprout')[0].water === part && !all(g, 'sprout')[0].open);
   water(0, 5000);
   run(10);
   const e = log[0];
-  check('enough water flowers it', g.blooms.list[0].open && g.blooms.list[0].water === 1 && g.blooms.got === 1);
+  check('enough water flowers it', all(g, 'sprout')[0].open && all(g, 'sprout')[0].water === 1 && g.tally.blooms.got === 1);
   check('and says so once, with where and which', log.length === 1 && e?.type === 'bloom' && e.x === near.x && e.y === near.y && e.index === 0, JSON.stringify(log));
-  check('each sprout drinks from its own sensor', g.blooms.list[1].water === 0 && !g.blooms.list[1].open);
+  check('each sprout drinks from its own sensor', all(g, 'sprout')[1].water === 0 && !all(g, 'sprout')[1].open);
   run(600);
-  check('a flower does not flower again', g.blooms.got === 1 && log.length === 1 && g.blooms.list[0].water === 1);
+  check('a flower does not flower again', g.tally.blooms.got === 1 && log.length === 1 && all(g, 'sprout')[0].water === 1);
 
   // A trickle, just over a sip, gets there in the time the sum says and not before.
   water(1, T.sproutSip);
   const slow = T.sproutThirst / T.sproutSip;
   run(Math.floor((slow * 0.9) / dt));
-  const before = g.blooms.list[1].open;
+  const before = all(g, 'sprout')[1].open;
   run(Math.ceil((slow * 0.2) / dt));
-  check('a trickle flowers it in the end', !before && g.blooms.list[1].open && g.blooms.got === 2 && log.length === 2 && log[1].index === 1, `${slow.toFixed(0)}s of it`);
+  check('a trickle flowers it in the end', !before && all(g, 'sprout')[1].open && g.tally.blooms.got === 2 && log.length === 2 && log[1].index === 1, `${slow.toFixed(0)}s of it`);
 }
 
 {
   // After the exit nothing more is counted, so the end screen and the saved best are the same run.
   const { g, log, run, water, put } = rig([near], [far]);
-  put(real.exit.x + real.exit.w / 2, real.exit.y + real.exit.h - T.playerH / 2);
+  const exit = one(real, 'exit');
+  put(exit.x + exit.w / 2, exit.y + exit.h - T.playerH / 2);
   run(2);
   const wonAt = g.wonAt;
   put(near.x, near.y);
   water(0, 5000);
   run(300);
-  check('nothing is counted after the exit', g.won && g.wonAt === wonAt && g.gems.got === 0 && g.blooms.got === 0 && log.length === 0, `gems ${g.gems.got}, blooms ${g.blooms.got}`);
+  check('nothing is counted after the exit', g.won && g.wonAt === wonAt && g.tally.gems.got === 0 && g.tally.blooms.got === 0 && log.length === 0, `gems ${g.tally.gems.got}, blooms ${g.tally.blooms.got}`);
 }
 
 {
@@ -128,13 +159,13 @@ const far = { x: start.x + 90, y: start.y };
   const g = createGame(real);
   const rects = probeRects(g, new Float32Array(PROBES * 4));
   const box = (i) => [...rects.slice(i * 4, i * 4 + 4)];
-  const slots = g.blooms.list.map((s) => s.slot);
-  check('there is a sensor for every sprout', real.sprouts.length >= 3 && real.sprouts.length <= 4 && slots.every((s) => s >= 3 && s < PROBES), `${real.sprouts.length} sprouts in slots ${slots.join(',')} of ${PROBES}`);
+  const slots = all(g, 'sprout').map((s) => s.slot);
+  check('there is a sensor for every sprout', all(real, 'sprout').length >= 3 && all(real, 'sprout').length <= 4 && slots.every((s) => s >= 3 && s < PROBES), `${all(real, 'sprout').length} sprouts in slots ${slots.join(',')} of ${PROBES}`);
   const taken = new Set(g.parts.filter((p) => p.kind !== 'sprout' && p.slot !== undefined).map((p) => p.slot));
   check('and none shares a slot with a mechanism or the player', slots.every((s) => !taken.has(s) && s > PROBE.BELOW) && new Set(slots).size === slots.length);
   const solid = (px, py) => (real.base[Math.floor(py / CELL) * GW + Math.floor(px / CELL)] & 1) !== 0;
-  real.sprouts.forEach((s, i) => {
-    const [x0, y0, x1, y1] = box(g.blooms.list[i].slot);
+  all(real, 'sprout').forEach((s, i) => {
+    const [x0, y0, x1, y1] = box(all(g, 'sprout')[i].slot);
     const foot = s.y + T.sproutH / 2;
     const around = x0 * CELL <= s.x - 8 && x1 * CELL >= s.x + 8 && y1 * CELL === foot && y0 * CELL < s.y;
     const inside = x0 >= 0 && y0 >= 0 && x1 <= GW && y1 <= GH && x1 > x0 && y1 > y0;
@@ -144,22 +175,23 @@ const far = { x: start.x + 90, y: start.y };
     const t = real.tiles[Math.floor(m.y / TILE) * W + Math.floor(m.x / TILE)];
     return m.x > 0 && m.y > 0 && m.x < W * TILE && m.y < H * TILE && (t === EMPTY || t === GRATE);
   };
-  check('about a dozen gems and a cache, each in open air', real.gems.length >= 14 && real.gems.length <= 18 && real.gems.every(open), `${real.gems.length} gems`);
-  check('and one of them is the golden one', real.gems.filter((m) => m.gold).length === 1 && g.gems.list.filter((m) => m.gold).length === 1 && g.gems.total === real.gems.length);
+  check('about a dozen gems and a cache, each in open air', all(real, 'gem').length >= 14 && all(real, 'gem').length <= 18 && all(real, 'gem').every(open), `${all(real, 'gem').length} gems`);
+  check('and one of them is the golden one', all(real, 'gem').filter((m) => m.gold).length === 1 && all(g, 'gem').filter((m) => m.gold).length === 1 && g.tally.gems.total === all(real, 'gem').length);
   const fresh = createGame(real);
   step(fresh, {}, new Float32Array(PROBES * 4), new Float32Array(PROBES * 4), dt);
-  check('nothing is picked up or flowered by standing at the start', fresh.gems.got === 0 && fresh.blooms.got === 0);
-  check('the level has a valve for every plug', real.valves.length === real.plugs.length, `${real.valves.length} valves, ${real.plugs.length} plugs`);
+  check('nothing is picked up or flowered by standing at the start', fresh.tally.gems.got === 0 && fresh.tally.blooms.got === 0);
+  const plugs = all(real, 'tank').filter((t) => t.plug);
+  check('the level has a valve for every plug', all(real, 'valve').length === plugs.length, `${all(real, 'valve').length} valves, ${plugs.length} plugs`);
 }
 
 // A raft, with the readings its sensor would give made up. The first is the level's own, in its
 // shaft; `fill` sets how full its vessel reads, from 0 to 1, and `aboard` stands the player on it.
 function afloat(level = real) {
-  const g = createGame({ ...level, gems: [], sprouts: [] });
+  const g = createGame(withKind(withKind(level, 'gem', []), 'sprout', []));
   const sensors = new Float32Array(PROBES * 4);
   const seen = new Float32Array(PROBES * 4);
-  const r = g.rafts[0];
-  const rest = level.rafts[0];
+  const r = one(g, 'raft');
+  const rest = one(level, 'raft');
   const p = g.player;
   const trace = { moves: 0, fastest: 0, inside: 0, offDeck: 0, events: 0 };
   let noise = () => 0;
@@ -189,7 +221,7 @@ function afloat(level = real) {
   const { g, r, rest, p, trace, fill, run, aboard } = afloat();
   const cell = (x, y) => g.mask[Math.floor(y / CELL) * GW + Math.floor(x / CELL)];
   const onFloor = (real.base[Math.floor((rest.y + rest.h) / CELL) * GW + Math.floor(rest.x / CELL)] & SOLID_PLAYER) !== 0;
-  check('the level has a raft, at rest on a floor', real.rafts.length === 1 && r.x === rest.x && r.y === rest.y && r.w === rest.w && r.h === rest.h && onFloor, JSON.stringify(rest));
+  check('the level has a raft, at rest on a floor', all(real, 'raft').length === 1 && r.x === rest.x && r.y === rest.y && r.w === rest.w && r.h === rest.h && onFloor, JSON.stringify(rest));
   check('a raft is solid to the player and not to the water', cell(r.x + 1, r.y + 1) === SOLID_PLAYER && cell(r.x + r.w - 1, r.y + r.h - 1) === SOLID_PLAYER, `mask ${cell(r.x + 1, r.y + 1)}`);
   const rects = probeRects(g, new Float32Array(PROBES * 4));
   const v = rest.vessel;
@@ -281,7 +313,7 @@ function afloat(level = real) {
 {
   // A made-up raft under the low ledge by the start, with travel enough to press a rider into it.
   const ledge = { x: 12 * TILE, foot: 51 * TILE };
-  const low = { ...real, rafts: [{ x: ledge.x + 8, y: 56 * TILE - 4, w: 24, h: 4, travel: 40, vessel: real.rafts[0].vessel }] };
+  const low = withKind(real, 'raft', [{ x: ledge.x + 8, y: 56 * TILE - 4, w: 24, h: 4, travel: 40, vessel: one(real, 'raft').vessel }]);
   const { r, p, trace, fill, run, aboard } = afloat(low);
   aboard();
   fill(1);
@@ -296,7 +328,7 @@ function afloat(level = real) {
 {
   // The level's own: room to come up past the raft, a flap that holds water and not the player, and the golden gem.
   const g = createGame(real);
-  const rest = real.rafts[0];
+  const rest = one(real, 'raft');
   const v = rest.vessel;
   const gapLeft = rest.x - v.x * TILE;
   const gapRight = (v.x + v.w) * TILE - (rest.x + rest.w);
@@ -306,7 +338,7 @@ function afloat(level = real) {
   check('a flap holds water and lets the player through', flaps.length >= 2 && watertight, `${flaps.length} tiles of it`);
   const sensors = new Float32Array(PROBES * 4);
   const seen = new Float32Array(PROBES * 4);
-  const gold = g.gems.list.find((m) => m.gold);
+  const gold = all(g, 'gem').find((m) => m.gold);
   let said = 0;
   const run = (steps, input = {}) => {
     for (let i = 0; i < steps; i++) {
@@ -317,11 +349,11 @@ function afloat(level = real) {
   // The player is stood on the shelf beside it and walks over it, back, and over it again.
   Object.assign(g.player, { x: gold.x + 16, y: 10 * TILE - T.playerH, vx: 0, vy: 0 });
   run(5);
-  const before = g.gems.got;
+  const before = g.tally.gems.got;
   run(25, { left: true });
   run(25, { right: true });
   run(25, { left: true });
-  check('the golden gem is counted once, as a gem, and said once', gold.taken && g.gems.got - before === 1 && said === 1 && g.gems.total === real.gems.length, `got ${g.gems.got - before}, said ${said}`);
+  check('the golden gem is counted once, as a gem, and said once', gold.taken && g.tally.gems.got - before === 1 && said === 1 && g.tally.gems.total === all(real, 'gem').length, `got ${g.tally.gems.got - before}, said ${said}`);
 }
 
 {
@@ -343,8 +375,8 @@ function afloat(level = real) {
     else counts[tag - 1]++;
   }
   const order = list.map((s) => s.kind + s.index).join();
-  const want = [...real.tanks.map((_, i) => 'tank' + i), ...real.pools.map((_, i) => 'pool' + i)].join();
-  check('the level says how many sources there are and which is which', list.length === real.tanks.length + real.pools.length && order === want && list.every((s, i) => s.source === i), order);
+  const want = [...all(real, 'tank').map((_, i) => 'tank' + i), ...all(real, 'pool').map((_, i) => 'pool' + i)].join();
+  check('the level says how many sources there are and which is which', list.length === all(real, 'tank').length + all(real, 'pool').length && order === want && list.every((s, i) => s.source === i), order);
   check('every particle is laid in the source its last float names, and every source has some', !bad && counts.every((c) => c > 0), bad || counts.join(','));
   check('and every one is still alive to the shaders', [...Array(n).keys()].every((i) => parts[i * 6 + 5] >= 0.5));
 }
@@ -527,19 +559,22 @@ function twins() {
 }
 
 {
-  // Level one's parts, as the old names see them: the sensors where `PROBE` says, and each
-  // view the very part it names, so a write through one is a write to the other.
+  // Level one's sensors are handed out in the order its parts ask for them, after the player's
+  // three, and every other part is found by its id or its kind: the old one-of-a-kind names are gone.
   const g = createGame(real);
   const at = (id) => g.byId[id].slot;
-  const sprouts = g.blooms.list.map((s) => s.slot).join();
+  const sprouts = all(g, 'sprout').map((s) => s.slot).join();
   check(
-    "level one's sensors are where PROBE names them, the player's three first",
-    at('bucket') === PROBE.BUCKET && at('well') === PROBE.WELL && at('wheel') === PROBE.WHEEL && at('pit') === PROBE.PIT && at('raft') === PROBE.RAFT && sprouts === '7,8,9,10' && PROBE.PLAYER === 0 && PROBE.ABOVE === 1 && PROBE.BELOW === 2,
+    "level one's sensors are handed out in its order, the player's three first",
+    at('bucket') === 3 && at('well') === 4 && at('wheel') === 5 && at('pit') === 6 && at('raft') === 11 && sprouts === '7,8,9,10' && PROBE.PLAYER === 0 && PROBE.ABOVE === 1 && PROBE.BELOW === 2,
     `bucket ${at('bucket')}, well ${at('well')}, wheel ${at('wheel')}, pit ${at('pit')}, sprouts ${sprouts}, raft ${at('raft')}`,
   );
-  const views = g.bucket === g.byId.bucket && g.gate === g.byId.gate && g.door === g.byId.door && g.lift === g.byId.lift && g.wheel === g.byId.wheel && g.rafts[0] === g.byId.raft && g.valves[4] === g.byId.valve5 && g.gems.list[15] === g.byId.gem16 && g.blooms.list[0] === g.byId.sprout1 && g.gems === g.tally.gems;
-  const level = real.bucket === real.parts.find((p) => p.id === 'bucket') && real.plugs[1] === real.parts.find((p) => p.id === 'tank2').plug && real.exit.kind === 'exit' && real.gate.flavour === 'gate' && real.door.flavour === 'door';
-  check('the old names are views onto the first part of each kind, in the game and in the level', views && level);
+  const OLD = { game: ['valves', 'bucket', 'gate', 'lift', 'wheel', 'door', 'gems', 'blooms', 'rafts'], level: ['tanks', 'plugs', 'pools', 'valves', 'bucket', 'gate', 'well', 'lift', 'wheel', 'door', 'pit', 'exit', 'gems', 'sprouts', 'rafts'] };
+  const left = [...OLD.game.filter((k) => k in g).map((k) => `game.${k}`), ...OLD.level.filter((k) => k in real).map((k) => `level.${k}`), ...Object.keys(PROBE).filter((k) => !['PLAYER', 'ABOVE', 'BELOW'].includes(k)).map((k) => `PROBE.${k}`), ...('partsOf' in levelModule ? ['partsOf'] : [])];
+  check('no old one-of-a-kind name is left on the game, the level, PROBE or src/level.js', left.length === 0, left.join(', '));
+  // A tool that lists more of a kind in a level of its own changes its parts, and the game takes them as they are.
+  const crowd = createGame(withKind(real, 'gem', [{ x: 100, y: 100 }, { x: 200, y: 100 }]));
+  check('a level with its gems swapped is a game of those gems', all(crowd, 'gem').length === 2 && crowd.tally.gems.total === 2 && crowd.parts.indexOf(one(crowd, 'gem')) < crowd.parts.indexOf(one(crowd, 'exit')));
   check('and every part of level one is a kind there is, wired from a part there is', real.parts.every((p) => kinds[p.kind] && (!p.from || real.parts.some((q) => q.id === p.from))) && LEVELS[0].id === 'one');
   // A level is refused as it is made into a game; every one in the registry is made into one here.
   const built = LEVELS.map((l) => {
@@ -550,6 +585,71 @@ function twins() {
     }
   });
   check('every level in the registry builds into a game', built.every(Boolean), LEVELS.map((l) => l.id).join(', '));
+}
+
+{
+  // The win is said by the exit that was reached, with its id and the middle of its box, so that a
+  // level with two ways out is answered at the one the player came to.
+  const exit = one(real, 'exit');
+  const twoWays = withKind(real, 'exit', [{ ...exit, id: 'west', x: exit.x - 60 * TILE }, { ...exit, id: 'east' }]);
+  const reach = (id) => {
+    const g = createGame(twoWays);
+    const e = g.byId[id];
+    Object.assign(g.player, { x: e.x + 4, y: e.y + 10, vx: 0, vy: 0 });
+    step(g, {}, new Float32Array(PROBES * 4), new Float32Array(PROBES * 4), dt);
+    return { g, e, said: g.events.filter((x) => x.type === 'win') };
+  };
+  const results = ['west', 'east'].map(reach);
+  check(
+    'the win names the exit reached, at the middle of its box, of two ways out',
+    results.every(({ g, e, said }) => g.won && said.length === 1 && said[0].id === e.id && said[0].x === e.x + e.w / 2 && said[0].y === e.y + e.h / 2 && Object.keys(said[0]).sort().join() === 'id,type,x,y'),
+    results.map(({ said }) => JSON.stringify(said)).join(' and '),
+  );
+}
+
+{
+  // Nothing outside the kit's own folders names a kind of part: not as a quoted string, not as a
+  // property read, and not as a key. The kinds are read from src/parts/index.js, so a new one is
+  // looked for without this file being told; comments are left out, since saying what a thing is
+  // for in words is not reaching for it.
+  const src = new URL('../src/', import.meta.url);
+  const KIT = ['parts', 'pictures', 'effects', 'levels'];
+  const files = readdirSync(src, { recursive: true })
+    .filter((f) => f.endsWith('.js') && !KIT.includes(f.split('/')[0]))
+    .sort();
+  const names = Object.keys(kinds);
+  const found = [];
+  for (const f of files) {
+    const lines = readFileSync(new URL(f, src), 'utf8')
+      .replace(/\/\*[\s\S]*?\*\//g, (c) => c.replace(/[^\n]/g, ' '))
+      .split('\n')
+      .map((l) => l.replace(/(^|\s)\/\/.*$/, ''));
+    lines.forEach((line, i) => {
+      for (const k of names) {
+        const said = new RegExp(`(['"\`])${k}\\1|\\.${k}\\b|(^|[{,\\s])${k}\\s*:(?!:)`).exec(line);
+        if (said) found.push(`src/${f}:${i + 1} names "${k}": ${line.trim().slice(0, 80)}`);
+      }
+    });
+  }
+  check(`nothing outside src/${KIT.join(', src/')} names a kind of part`, files.length >= 15 && names.length >= 14 && found.length === 0, found.slice(0, 6).join('; ') || `${files.length} files, ${names.length} kinds`);
+}
+
+{
+  // Every level in the registry gives back all of what a level is, and one that leaves anything
+  // out, or splits at a part it does not have, is refused by its name and what it lacks.
+  const problems = LEVELS.flatMap((l) => checkLevel(l, SAVE.splits));
+  check('every level in the registry gives back all of what a level is', LEVELS.length >= 1 && problems.length === 0, problems.join('; ') || `${LEVELS.map((l) => l.id).join(', ')}: ${LEVEL_HAS.join(', ')}`);
+  const without = LEVEL_HAS.map((k) => {
+    const said = checkLevel({ id: 'short', name: 'Short', build: () => ({ ...one_.build(), [k]: undefined }) }, SAVE.splits);
+    return said.length === 1 && said[0].includes('"short"') && said[0].includes(` no ${k}`) ? '' : `${k}: ${said.join(' / ') || 'not refused'}`;
+  });
+  check(`a level that leaves out any of ${LEVEL_HAS.join(', ')} is refused, by its name and what it left out`, without.every((w) => !w), without.filter(Boolean).join('; '));
+  const odd = (splits) => checkLevel({ id: 'odd', name: 'Odd', build: () => ({ ...one_.build(), splits }) }, SAVE.splits);
+  const nowhere = odd([{ event: 'win', id: 'nowhere', say: 'EXIT' }]);
+  check('a split at a part the level does not have is refused by both names', nowhere.length === 1 && nowhere[0].includes('"odd"') && nowhere[0].includes('"nowhere"'), nowhere.join(' / '));
+  const many = odd(Array.from({ length: SAVE.splits + 1 }, (_, i) => ({ event: 'gem', id: `gem${(i % 16) + 1}`, say: `G${i}` })));
+  check(`a level with more splits than the record keeps (${SAVE.splits}) is refused`, many.some((m) => m.includes(`${SAVE.splits + 1} splits`)), many.join(' / '));
+  check('a level with no splits is a level', odd([]).length === 0 && splitsOf(one_) === 5);
 }
 
 console.log(failed ? `\n${failed} failed` : '\nall rules hold');
