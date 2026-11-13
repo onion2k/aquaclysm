@@ -107,3 +107,5 @@ export { default as gem } from './gem.js';
 export { default as sprout } from './sprout.js';
 export { default as exit } from './exit.js';
 export { default as lamp } from './lamp.js';
+export { default as fountain } from './fountain.js';
+export { default as crate } from './crate.js';
