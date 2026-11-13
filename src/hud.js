@@ -37,6 +37,19 @@ export const HUD = {
   levelsLine: 14,
   levelsX: 88,
   levelsW: 300,
+  // On a coarse pointer each line is as tall as a thumb's target (48 CSS pixels is 35 of these at
+  // 667 by 375, and 37 with a notch at the side), and the list begins a little lower, clear of the
+  // words under the name. Its arrows are as large.
+  levelsYTouch: 104,
+  levelsGapTouch: 38,
+  levelsLineTouch: 32,
+  // The best run and the medals' ladder under the list: lower on a coarse pointer, under its taller lines.
+  recordY: 186,
+  recordYTouch: 192,
+  // How tall a thing to be touched is drawn on a coarse pointer, and how far its target reaches
+  // beyond that each way: 38 in all.
+  plateTouch: 30,
+  reachTouch: 4,
   // How long the title says what opens a shut level after a start was asked of it, in seconds.
   shutShown: 1.6,
   // The readouts that parts give run along the top after the gems and the blooms, and onto a
@@ -408,23 +421,27 @@ function riveted(ctx, x, y, w, h) {
 function drawLevels(ctx, ui, targets) {
   const list = ui.list ?? (ui.levels ?? []).map((name) => ({ name, time: null, medal: null, marks: {}, open: true }));
   if (!list.length) return;
-  const most = SHELL.rows;
+  // On a coarse pointer the lines are taller and fewer are listed at once.
+  const touch = !!ui.touch;
+  const most = touch ? SHELL.rowsTouch : SHELL.rows;
+  const gap = touch ? HUD.levelsGapTouch : HUD.levelsGap;
   const rows = Math.min(list.length, most);
   const first = Math.max(0, Math.min(list.length - rows, ui.top ?? 0));
   const x0 = HUD.levelsX;
   const w = HUD.levelsW;
-  const h = HUD.levelsLine;
+  const h = touch ? HUD.levelsLineTouch : HUD.levelsLine;
   // A short list is centred in the band a full one fills.
-  const top = HUD.levelsY + Math.round(((most - rows) * HUD.levelsGap) / 2);
+  const top = (touch ? HUD.levelsYTouch : HUD.levelsY) + Math.round(((most - rows) * gap) / 2);
   const paged = list.length > rows;
   // The plate under the list, wider on the right when there are arrows on it.
-  riveted(ctx, x0 - 10, top - 3, w + (paged ? 30 : 20), rows * HUD.levelsGap + 4);
+  riveted(ctx, x0 - 10, top - 3, w + (paged ? (touch ? 52 : 30) : 20), rows * gap + 4);
   const pad = Math.floor((h - 10) / 2);
   for (let r = 0; r < rows; r++) {
     const i = first + r;
     const l = list[i];
     const chosen = i === ui.chosen;
-    const y = top + r * HUD.levelsGap;
+    // A line's plate sits in the middle of its target.
+    const y = top + r * gap + (touch ? Math.floor((gap - h) / 2) : 0);
     if (chosen) {
       ctx.fillStyle = C.deep;
       ctx.fillRect(x0, y, w, h);
@@ -447,9 +464,25 @@ function drawLevels(ctx, ui, targets) {
       drawText(ctx, best, x0 + w - 52 - textWidth(best), y + pad + 3, l.time === null ? C.steel : C.silver);
       MARKS.forEach((k, j) => mark(ctx, k, l.marks?.[k], x0 + w - 46 + j * 11, y + pad + 1));
     }
-    targets.push({ on: { level: i }, x: x0 - 8, y, w: w + 8, h: HUD.levelsGap });
+    targets.push({ on: { level: i }, x: x0 - 8, y: top + r * gap, w: w + 8, h: gap });
   }
-  // The arrows that turn the list, beside its first and last lines, where there is more to see.
+  // The arrows that turn the list, beside its first and last lines, where there is more to see:
+  // on a coarse pointer each a target as large as a line is tall.
+  if (touch) {
+    const ax = x0 + w + 2;
+    const tw = HUD.plateTouch + 2 * HUD.reachTouch;
+    const sx = ax + Math.floor((tw - ARROW[0].length) / 2);
+    const sy = (r) => top + r * gap + Math.floor((gap - ARROW.length) / 2);
+    if (first > 0) {
+      sprite(ctx, ARROW, sx, sy(0), false, C.silver);
+      targets.push({ on: { page: -1 }, x: ax, y: top, w: tw, h: gap });
+    }
+    if (first + rows < list.length) {
+      sprite(ctx, [...ARROW].reverse(), sx, sy(rows - 1), false, C.silver);
+      targets.push({ on: { page: 1 }, x: ax, y: top + (rows - 1) * gap, w: tw, h: gap });
+    }
+    return;
+  }
   const ax = x0 + w + 6;
   if (first > 0) {
     sprite(ctx, ARROW, ax, top + pad + 3, false, C.silver);
@@ -499,7 +532,7 @@ function drawTitle(ctx, ui, targets, pictures) {
   // The best run, and the three medals, the ones won lit; or, for a level that is shut, what
   // opens it, shaken for a moment when a start was asked of it.
   const best = ui.best;
-  const y = 186;
+  const y = ui.touch ? HUD.recordYTouch : HUD.recordY;
   // A plate under the record, since the drifting view can put anything behind it.
   plate(ctx, Math.round(W / 2) - 112, y - 9, 224, 46, 0.55);
   const chosen = ui.list?.[ui.chosen];
@@ -536,8 +569,8 @@ function drawTitle(ctx, ui, targets, pictures) {
   if (!chosen || chosen.open)
     rungs.forEach((r, i) => {
       const won = best.time !== null && best.time <= r.time;
-      drawMedal(ctx, won ? r.name : null, x, 211, 1);
-      say(ctx, r.label, x + 11, 214, won ? C.white : C.steel);
+      drawMedal(ctx, won ? r.name : null, x, y + 25, 1);
+      say(ctx, r.label, x + 11, y + 28, won ? C.white : C.steel);
       x += widths[i] + 14;
     });
 
@@ -588,7 +621,7 @@ function drawPause(ctx, g, ui, targets) {
   }
   centred(ctx, ui.touch ? 'TAP TO GO ON' : 'ANY KEY TO GO ON', 196, C.yellow, 2);
   centred(ctx, ui.touch ? 'OR THE ARROW TOP RIGHT TO START AGAIN' : 'R TO START AGAIN - M SOUND', 216, C.silver);
-  drawEntry(ctx, 0, 232, ui.touch, targets, true);
+  drawEntry(ctx, 0, ui.touch ? 230 : 232, ui.touch, targets, true);
 }
 
 // The cleared screen: the medal, the clock against the best, the splits, what was found, and
@@ -670,6 +703,18 @@ function drawCleared(ctx, g, ui, targets) {
     const line = `${ui.touch ? 'TAP HERE' : 'N'} - ON TO ${ui.onward.toUpperCase()}${run.opened ? ', NOW OPEN' : ''}`;
     const w = textWidth(line) + 8;
     const x = Math.round((W - w) / 2);
+    if (ui.touch) {
+      // On a coarse pointer, a plate a thumb can find, under the panel.
+      const ty = py + ph + 4;
+      const r = HUD.reachTouch;
+      plate(ctx, x, ty, w, HUD.plateTouch, 0.9);
+      ctx.fillStyle = C.green;
+      ctx.fillRect(x, ty, w, 1);
+      ctx.fillRect(x, ty + HUD.plateTouch - 1, w, 1);
+      drawText(ctx, line, x + 4, ty + Math.floor((HUD.plateTouch - 5) / 2), C.lime);
+      targets.push({ on: 'onward', x: x - r, y: ty - r, w: w + 2 * r, h: HUD.plateTouch + 2 * r });
+      return;
+    }
     const y = py + ph - 9;
     plate(ctx, x, y - 2, w, 9, 0.9);
     drawText(ctx, line, x + 4, y, C.lime);

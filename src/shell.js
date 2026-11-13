@@ -24,8 +24,10 @@ export const SHELL = {
   // A landing buzzes only when it was hard, by the speed the game gives with it.
   hardLanding: 200,
   // How many levels the title lists at once: more than this and the list is paged, so that eight
-  // levels fit the screen as well as three do.
+  // levels fit the screen as well as three do. On a coarse pointer the lines are as tall as a thumb
+  // and fewer are listed, the list turned by its arrows or by a thumb drawn up or down it.
   rows: 4,
+  rowsTouch: 2,
 };
 
 const isTime = (t) => typeof t === 'number' && Number.isFinite(t) && t > 0;
@@ -130,20 +132,39 @@ const ONWARD = new Set(['KeyN', 'Enter', 'NumpadEnter']);
 // there are, and `chosen` the place of the one being played, or to be, in their order.
 // `open` says which levels may be started from the title, one true or false for each level in
 // their order (all of them if not said); `top` is the first of the levels the title lists, when
-// there are more than it lists at once.
-export function createShell(state = 'title', levels = 1, chosen = 0, open = null) {
+// there are more than it lists at once. `coarse` says the pointer is a thumb: the title then lists
+// `SHELL.rowsTouch` at once, not `SHELL.rows`.
+export function createShell(state = 'title', levels = 1, chosen = 0, open = null, coarse = false) {
   const to = (next) => {
     s.state = next;
     s.since = 0;
     s.settings = null;
     return true;
   };
-  const most = () => Math.max(0, s.levels - SHELL.rows);
+  const most = () => Math.max(0, s.levels - s.rows);
   // Keeps the chosen level among those the title lists.
   const follow = () => {
     if (s.chosen < s.top) s.top = s.chosen;
-    else if (s.chosen >= s.top + SHELL.rows) s.top = s.chosen - SHELL.rows + 1;
+    else if (s.chosen >= s.top + s.rows) s.top = s.chosen - s.rows + 1;
     s.top = Math.max(0, Math.min(most(), s.top));
+  };
+  // How many lines the thumb drawing the list has turned it by so far.
+  let drawn = 0;
+  // What a key asks for.
+  const answer = (code) => {
+    if (QUIET.test(code)) return null;
+    if (s.settings) return screenKey(s.settings, code);
+    if (code === 'KeyO' && (s.state === 'title' || s.state === 'paused')) return 'settings';
+    if (code === 'KeyM') return 'mute';
+    if (code === 'KeyF') return 'fullscreen';
+    if (s.state === 'title' && s.levels > 1 && EARLIER.has(code)) return 'earlier';
+    if (s.state === 'title' && s.levels > 1 && LATER.has(code)) return 'later';
+    if (s.state === 'title') return s.isOpen(s.chosen) ? 'start' : 'shut';
+    if (s.state === 'paused') return code === 'KeyR' ? 'restart' : 'resume';
+    if (s.state === 'cleared' && s.ready && s.onward && ONWARD.has(code)) return 'onward';
+    if (s.state === 'cleared') return s.ready ? 'again' : null;
+    if (code === 'Escape' || code === 'KeyP') return 'pause';
+    return code === 'KeyR' ? 'restart' : null;
   };
   const s = {
     state,
@@ -153,6 +174,7 @@ export function createShell(state = 'title', levels = 1, chosen = 0, open = null
     chosen,
     open: Array.isArray(open) ? [...open] : null,
     top: 0,
+    rows: coarse ? SHELL.rowsTouch : SHELL.rows,
     // Whether the level at this place may be started. With nothing said of which are open, all are.
     isOpen: (i) => !s.open || s.open[i] === true,
     // Whether there is a level after the one chosen, for the cleared screen to offer.
@@ -172,10 +194,28 @@ export function createShell(state = 'title', levels = 1, chosen = 0, open = null
     // Turns the title's list a page on (1) or back (-1), leaving the chosen level as it is. Says
     // whether it changed anything.
     page(by) {
-      const top = Math.max(0, Math.min(most(), s.top + Math.sign(by) * SHELL.rows));
+      return s.scroll(Math.sign(by) * s.rows);
+    },
+    // Turns the title's list this many lines on (or back, if negative), leaving the chosen level as
+    // it is, and stopping at its ends. Says whether it changed anything.
+    scroll(by) {
+      const top = Math.max(0, Math.min(most(), s.top + Math.trunc(by)));
       if (top === s.top) return false;
       s.top = top;
       return true;
+    },
+    // A thumb drawn up or down the title's list, `lines` the distance it has gone since it went
+    // down, in lines of the list, down the screen positive; `fresh` for the first word of a new
+    // stroke. Drawn up a line, the list shows the next level; down, the one before. Says whether it
+    // turned the list.
+    drag(lines, fresh = false) {
+      if (fresh) drawn = 0;
+      if (s.state !== 'title' || s.settings || !Number.isFinite(lines)) return false;
+      const want = -Math.trunc(lines);
+      const before = s.top;
+      if (want !== drawn) s.scroll(want - drawn);
+      drawn = want;
+      return s.top !== before;
     },
     tick(dt) {
       s.clock += dt;
@@ -206,19 +246,7 @@ export function createShell(state = 'title', levels = 1, chosen = 0, open = null
     // 'fullscreen' or null; and while the settings screen is open, what it says a key means
     // (`screenKey` in src/settings-screen.js). It changes nothing: the caller does what is asked.
     key(code) {
-      if (typeof code !== 'string' || QUIET.test(code)) return null;
-      if (s.settings) return screenKey(s.settings, code);
-      if (code === 'KeyO' && (s.state === 'title' || s.state === 'paused')) return 'settings';
-      if (code === 'KeyM') return 'mute';
-      if (code === 'KeyF') return 'fullscreen';
-      if (s.state === 'title' && s.levels > 1 && EARLIER.has(code)) return 'earlier';
-      if (s.state === 'title' && s.levels > 1 && LATER.has(code)) return 'later';
-      if (s.state === 'title') return s.isOpen(s.chosen) ? 'start' : 'shut';
-      if (s.state === 'paused') return code === 'KeyR' ? 'restart' : 'resume';
-      if (s.state === 'cleared' && s.ready && s.onward && ONWARD.has(code)) return 'onward';
-      if (s.state === 'cleared') return s.ready ? 'again' : null;
-      if (code === 'Escape' || code === 'KeyP') return 'pause';
-      return code === 'KeyR' ? 'restart' : null;
+      return typeof code === 'string' ? answer(code) : null;
     },
     // The same for a touch or a click: on a button ('pause', 'restart', 'mute', 'full'), on
     // something the readouts drew to be touched (`{ level: i }`, a level on the title;

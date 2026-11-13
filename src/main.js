@@ -13,7 +13,7 @@ import { createLiquid } from './liquid.js';
 import { returnTable } from './returns.js';
 import { createPost, P } from './post.js';
 import { createArt, drawBack, drawFront, DRAW } from './draw.js';
-import { drawHud } from './hud.js';
+import { drawHud, HUD } from './hud.js';
 import { createInput, CONTROLS } from './input.js';
 import { createCamera, CAM } from './camera.js';
 import { createFx, FX } from './fx.js';
@@ -136,7 +136,7 @@ let bests = LEVELS.map((l) => loadSave(l.id).best);
 const named = new URLSearchParams(location.search).get('level');
 const openNow = () => progress(bests).map((p, i) => p.open || LEVELS[i].id === named);
 // The session around the game, and what the run being played is judged against.
-const shell = createShell(query.has('play') ? 'playing' : 'title', LEVELS.length, LEVELS.findIndex((l) => l.id === askedFor), openNow());
+const shell = createShell(query.has('play') ? 'playing' : 'title', LEVELS.length, LEVELS.findIndex((l) => l.id === askedFor), openNow(), matchMedia('(pointer: coarse)').matches);
 // When a start was last asked of a level that is shut, by the shell's clock, for the title to
 // say what opens it.
 let shutAt = null;
@@ -177,6 +177,7 @@ quieten();
 // then said to be on: a level's line on the title, or the next level on the cleared screen.
 let targets = [];
 let touched = null;
+let pressedOn = '';
 
 // Plays another level from the registry: everything made of a level is made again, its record
 // is read, and the run begins again on it.
@@ -303,10 +304,14 @@ const input = createInput({
     // chosen before the touch starts it.
     const target = on === 'screen' ? touched : null;
     touched = null;
+    // A touch lifted on a screen other than the one it went down on is not a tap on it.
+    if (on === 'screen' && pressedOn !== `${shell.state}${!!shell.settings}`) return;
     if (target && Number.isInteger(target.level) && shell.state === 'title' && shell.choose(target.level)) switchLevel(LEVELS[shell.chosen].id);
     act(shell.touch(target ?? on));
   },
   onFirstTouch: () => sound.unlock(),
+  // A thumb drawn along the title's list turns it, a line for each line's height it goes.
+  onDrag: (dy, fresh) => shell.drag(dy / (layers.hud.getBoundingClientRect().height / layers.hud.height) / HUD.levelsGapTouch, fresh),
 });
 // Where a touch landed on the readouts, found before the input is told of it (this listens on the
 // way down, the input on the way back up), in the readouts' own pixels.
@@ -317,6 +322,7 @@ addEventListener(
     const x = ((e.clientX - box.left) / box.width) * layers.hud.width;
     const y = ((e.clientY - box.top) / box.height) * layers.hud.height;
     touched = targets.find((t) => x >= t.x && x < t.x + t.w && y >= t.y && y < t.y + t.h)?.on ?? null;
+    pressedOn = `${shell.state}${!!shell.settings}`;
   },
   { capture: true },
 );

@@ -59,6 +59,26 @@ export const SCREEN = {
   reach: 4,
   // The entry on the title and the pause that opens the screen.
   entryH: 13,
+  // How tall a choice's plate is, and how narrow it may be (as narrow as its word).
+  plateH: 13,
+  plateW: 0,
+};
+
+// The same on a coarse pointer, where everything to be touched is a thumb's target: 38 of these
+// pixels each way at the least (48 CSS pixels at 667 by 375 is 35, and 37 with a notch at the side),
+// and the lines as far apart, so no target is over another. The panel fills the height.
+export const SCREEN_TOUCH = {
+  ...SCREEN,
+  y: 4,
+  h: 262,
+  head: 24,
+  firstLine: 34,
+  gap: 38,
+  choiceGap: 8,
+  reach: 4,
+  entryH: 30,
+  plateH: 30,
+  plateW: 30,
 };
 
 // What the screen is while it is open: the place it was opened from, and the line chosen.
@@ -116,19 +136,25 @@ function pointer(ctx, x, y, color) {
   POINTER.forEach((row, r) => [...row].forEach((c, i) => c === 'X' && ctx.fillRect(x + i, y + r, 1, 1)));
 }
 
-// A tap target `{ on, x, y, w, h }` round what was drawn at x, y, w, h.
-const target = (on, x, y, w, h) => ({ on, x: x - SCREEN.reach, y: y - SCREEN.reach, w: w + SCREEN.reach * 2, h: h + SCREEN.reach * 2 });
+// A tap target `{ on, x, y, w, h }` round what was drawn at x, y, w, h, reaching `L.reach` beyond it.
+const target = (on, x, y, w, h, L = SCREEN) => ({ on, x: x - L.reach, y: y - L.reach, w: w + L.reach * 2, h: h + L.reach * 2 });
+// How far down a plate of this height a line of text sits, to be in its middle.
+const middle = (h) => Math.floor((h - 5) / 2);
+// The screen's look for this pointer.
+const layout = (touch) => (touch ? SCREEN_TOUCH : SCREEN);
 
 // The entry that opens the screen, drawn on the title and the pause where they say: a small
 // plate reading SETTINGS, with the key that opens it on a desk. Records where it is to be touched.
 export function drawEntry(ctx, x, y, touch, targets, centre = false) {
+  const L = layout(touch);
   const say = touch ? 'SETTINGS' : 'O  SETTINGS';
-  const w = textWidth(say) + 10;
+  const w = Math.max(L.plateW, textWidth(say) + 10);
   const left = centre ? Math.round((ctx.canvas.width - w) / 2) : x;
-  button(ctx, left, y, w, SCREEN.entryH, false);
-  drawText(ctx, say, left + 5, y + 4, C.silver);
-  if (!touch) drawText(ctx, 'O', left + 5, y + 4, C.yellow);
-  targets.push(target({ settings: 'open' }, left, y, w, SCREEN.entryH));
+  const ty = y + middle(L.entryH);
+  button(ctx, left, y, w, L.entryH, false);
+  drawText(ctx, say, left + 5, ty, C.silver);
+  if (!touch) drawText(ctx, 'O', left + 5, ty, C.yellow);
+  targets.push(target({ settings: 'open' }, left, y, w, L.entryH, L));
 }
 
 // The screen, over whatever is behind it. `ui.settings` is `{ line, values, quality, from }`:
@@ -138,59 +164,65 @@ export function drawEntry(ctx, x, y, touch, targets, centre = false) {
 export function drawScreen(ctx, ui, targets) {
   const W = ctx.canvas.width;
   const H = ctx.canvas.height;
+  const L = layout(ui.touch);
   const { line, values } = ui.settings;
   ctx.fillStyle = 'rgba(11,12,20,0.72)';
   ctx.fillRect(0, 0, W, H);
 
   // The panel, riveted as the title's plates are, with its name on a band across the top.
-  const px = Math.round((W - SCREEN.w) / 2);
-  const py = SCREEN.y;
+  const px = Math.round((W - L.w) / 2);
+  const py = L.y;
   ctx.fillStyle = 'rgba(26,28,44,0.96)';
-  ctx.fillRect(px, py, SCREEN.w, SCREEN.h);
+  ctx.fillRect(px, py, L.w, L.h);
   ctx.fillStyle = C.slate;
-  ctx.fillRect(px, py, SCREEN.w, 1);
-  ctx.fillRect(px, py + SCREEN.h - 1, SCREEN.w, 1);
-  ctx.fillRect(px, py, 1, SCREEN.h);
-  ctx.fillRect(px + SCREEN.w - 1, py, 1, SCREEN.h);
+  ctx.fillRect(px, py, L.w, 1);
+  ctx.fillRect(px, py + L.h - 1, L.w, 1);
+  ctx.fillRect(px, py, 1, L.h);
+  ctx.fillRect(px + L.w - 1, py, 1, L.h);
   ctx.fillStyle = C.deep;
-  ctx.fillRect(px + 1, py + 1, SCREEN.w - 2, SCREEN.head - 2);
+  ctx.fillRect(px + 1, py + 1, L.w - 2, L.head - 2);
   ctx.fillStyle = C.steel;
-  for (const [rx, ry] of [[px + 3, py + 3], [px + SCREEN.w - 5, py + 3], [px + 3, py + SCREEN.h - 5], [px + SCREEN.w - 5, py + SCREEN.h - 5]]) ctx.fillRect(rx, ry, 2, 2);
+  for (const [rx, ry] of [[px + 3, py + 3], [px + L.w - 5, py + 3], [px + 3, py + L.h - 5], [px + L.w - 5, py + L.h - 5]]) ctx.fillRect(rx, ry, 2, 2);
   const title = 'SETTINGS';
   drawText(ctx, title, Math.round((W - textWidth(title, 3)) / 2) + 1, py + 6, C.pitch, 3);
   drawText(ctx, title, Math.round((W - textWidth(title, 3)) / 2), py + 5, C.sky, 3);
 
   const lx = px + 20;
+  // A line's plates start three pixels over its words' line on a desk, and are centred on it on a
+  // coarse pointer; its words sit in the middle of its plates.
+  const ph = L.plateH;
+  const text = middle(ph);
   LINES.forEach((l, i) => {
-    const y = SCREEN.firstLine + i * SCREEN.gap;
+    const y = L.firstLine + i * L.gap;
+    const top = y - 3;
     const chosen = i === line;
     if (chosen) {
       ctx.fillStyle = C.brick;
-      ctx.fillRect(px + 8, y - 6, SCREEN.w - 16, 19);
-      pointer(ctx, px + 10, y + 1, C.yellow);
+      ctx.fillRect(px + 8, top - 3, L.w - 16, ph + 6);
+      pointer(ctx, px + 10, top + text, C.yellow);
     } else if (i > 0) {
       // A seam between lines, as the title's list has.
       ctx.fillStyle = C.brick;
-      ctx.fillRect(px + 12, y - 7, SCREEN.w - 24, 1);
+      ctx.fillRect(px + 12, top - 4, L.w - 24, 1);
     }
     if (!l.choices) {
       // The line that puts everything back is a button of its own.
-      const w = textWidth(l.say) + 12;
-      button(ctx, lx, y - 3, w, 13, chosen);
-      drawText(ctx, l.say, lx + 6, y + 1, chosen ? C.yellow : C.white);
-      targets.push(target({ settings: 'putBack' }, lx, y - 3, w, 13));
+      const w = Math.max(L.plateW, textWidth(l.say) + 12);
+      button(ctx, lx, top, w, ph, chosen);
+      drawText(ctx, l.say, lx + 6, top + text, chosen ? C.yellow : C.white);
+      targets.push(target({ settings: 'putBack' }, lx, top, w, ph, L));
       return;
     }
-    drawText(ctx, l.say, lx, y + 1, chosen ? C.yellow : C.white);
-    let x = px + SCREEN.choicesX;
+    drawText(ctx, l.say, lx, top + text, chosen ? C.yellow : C.white);
+    let x = px + L.choicesX;
     for (const c of l.choices) {
       const name = l.names[c];
-      const w = textWidth(name) + 10;
+      const w = Math.max(L.plateW, textWidth(name) + 10);
       const on = values[l.id] === c;
-      button(ctx, x, y - 3, w, 13, on);
-      drawText(ctx, name, x + 5, y + 1, on ? C.yellow : C.steel);
-      targets.push(target({ settings: { name: l.id, to: c } }, x, y - 3, w, 13));
-      x += w + SCREEN.choiceGap;
+      button(ctx, x, top, w, ph, on);
+      drawText(ctx, name, x + Math.floor((w - textWidth(name)) / 2), top + text, on ? C.yellow : C.steel);
+      targets.push(target({ settings: { name: l.id, to: c } }, x, top, w, ph, L));
+      x += w + L.choiceGap;
     }
   });
 
@@ -198,17 +230,17 @@ export function drawScreen(ctx, ui, targets) {
   const l = LINES[line] ?? LINES[0];
   let note = l.choices ? l.note[values[l.id]] : l.note;
   if (l.id === 'picture' && values.picture === 'auto' && Number.isInteger(ui.settings.quality)) note += ` - ${['LOW', 'MIDDLE', 'HIGH'][ui.settings.quality] ?? ''} NOW`;
-  const ny = SCREEN.firstLine + LINES.length * SCREEN.gap - 4;
+  const ny = L.firstLine + LINES.length * L.gap - (ui.touch ? 3 : 4);
   centred(ctx, note, ny, C.sky);
 
   // The way back, at the foot of the panel; on a desk, the keys as well.
   const back = ui.touch ? 'BACK' : 'ESC  BACK';
-  const bw = textWidth(back) + 12;
+  const bw = Math.max(L.plateW, textWidth(back) + 12);
   const bx = Math.round((W - bw) / 2);
-  const by = py + SCREEN.h - 22;
-  button(ctx, bx, by, bw, 13, false);
-  drawText(ctx, back, bx + 6, by + 4, C.silver);
-  if (!ui.touch) drawText(ctx, 'ESC', bx + 6, by + 4, C.yellow);
-  targets.push(target({ settings: 'back' }, bx, by, bw, 13));
+  const by = py + L.h - (ui.touch ? ph + 3 : 22);
+  button(ctx, bx, by, bw, ph, false);
+  drawText(ctx, back, bx + Math.floor((bw - textWidth(back)) / 2), by + text, C.silver);
+  if (!ui.touch) drawText(ctx, 'ESC', bx + 6, by + text, C.yellow);
+  targets.push(target({ settings: 'back' }, bx, by, bw, ph, L));
   if (!ui.touch) centred(ctx, 'UP AND DOWN TO CHOOSE - LEFT AND RIGHT TO CHANGE', by - 13, C.steel);
 }

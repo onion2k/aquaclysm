@@ -22,10 +22,17 @@ const KEYS = {
 // Keys the page would otherwise act on: scrolling, and Escape leaving fullscreen is the browser's own.
 const QUIET_PAGE = new Set(['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight']);
 
+// How far a touch on the screen may move, in CSS pixels, and still be a tap: further, and it is a
+// thumb drawn across the screen.
+export const SLOP = 10;
+
 // `onKey(code)` is told of every fresh key press, `onTap(name)` of every touch or click, with
 // the name of the `data-tap` button it was on or 'screen', and `onFirstTouch` of the first of
-// either, which is when sound may start.
-export function createInput({ onKey, onTap, onFirstTouch }) {
+// either, which is when sound may start. A touch on a named button or a hold button says so as it
+// goes down; one on the screen itself says 'screen' as it is lifted, unless it was drawn further
+// than `SLOP` first, in which case `onDrag(dy, fresh)` is told how far down it has gone since it
+// went down, in CSS pixels, as it moves (`fresh` the first time for each stroke), and it is no tap.
+export function createInput({ onKey, onTap, onFirstTouch, onDrag = () => {} }) {
   const none = () => Object.fromEntries(CONTROLS.map((k) => [k, false]));
   const keys = none();
   const touch = none();
@@ -67,11 +74,31 @@ export function createInput({ onKey, onTap, onFirstTouch }) {
 
   // A touch or a click anywhere is a tap on the screen, unless it was on a named button, which
   // says its own name. A hold button is the screen too, so a thumb already on the jet can start.
+  // Anywhere else, the tap is the lifting of a touch that did not travel, so that a thumb drawn
+  // along the title's list turns it and starts nothing.
+  let press = null;
   addEventListener('pointerdown', (e) => {
     first();
-    const button = e.target instanceof Element ? e.target.closest('[data-tap]') : null;
-    onTap(button ? button.dataset.tap : 'screen');
+    const on = e.target instanceof Element ? e.target : null;
+    const button = on?.closest('[data-tap]');
+    if (button || on?.closest('[data-hold]')) return onTap(button ? button.dataset.tap : 'screen');
+    press = { id: e.pointerId, y: e.clientY, x: e.clientX, drawn: false };
   });
+  addEventListener('pointermove', (e) => {
+    if (!press || e.pointerId !== press.id) return;
+    const dy = e.clientY - press.y;
+    const fresh = !press.drawn;
+    if (fresh && Math.hypot(dy, e.clientX - press.x) <= SLOP) return;
+    press.drawn = true;
+    onDrag(dy, fresh);
+  });
+  addEventListener('pointerup', (e) => {
+    if (!press || e.pointerId !== press.id) return;
+    const tap = !press.drawn;
+    press = null;
+    if (tap) onTap('screen');
+  });
+  addEventListener('pointercancel', (e) => press?.id === e.pointerId && (press = null));
 
   for (const el of document.querySelectorAll('[data-hold]')) {
     const k = el.dataset.hold;
