@@ -1,0 +1,19 @@
+// A pit: a box of tiles to be flooded, where water lets the player swim to what they could not
+// fly to. Nothing in it moves; its water is counted, and its `out` is how full it is, from 0
+// to 1 of what the box holds at rest.
+//
+//   { kind: 'pit', id, x, y, w, h }
+import { TILE, CPT } from '../levels/grid.js';
+import { T } from '../tuning.js';
+
+const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v);
+
+export default {
+  probes: (pit) => [[pit.x * CPT, pit.y * CPT, (pit.x + pit.w) * CPT, (pit.y + pit.h) * CPT]],
+  step(pit, ctx) {
+    pit.out = clamp(ctx.readings[0][0] / (pit.w * pit.h * CPT * CPT * T.rest), 0, 1);
+  },
+  // Worked without the liquid, as tools/reach.mjs needs: still water to its brim, with no
+  // floor to it, since what is under the pit is rock.
+  work: (pit) => ({ water: { x0: pit.x * TILE, x1: (pit.x + pit.w) * TILE, surface: pit.y * TILE, bed: Infinity } }),
+};
