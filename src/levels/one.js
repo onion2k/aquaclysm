@@ -21,7 +21,9 @@ function build() {
 
   // Area 1: a tank over a hanging bucket. The bucket's weight hauls the gate open.
   fill(12, 50, 17, 50, ROCK);
-  fill(20, 44, 25, 44, ROCK);
+  // The ledge the player starts on runs on under the tank to the bucket's rim, so that a burn
+  // from it, with the tank's floor for a ceiling, slides them along into the first valve.
+  fill(20, 44, 31, 44, ROCK);
   held(1, tank(29, 25, 42, 36, 37, 38));
   // Three ledges up the bare left side, to the corner under the roof and on to the rim of the tank.
   fill(10, 38, 14, 38, ROCK);
@@ -147,8 +149,27 @@ function build() {
     [804, 288],
   ].map(([x, ground], i) => ({ kind: 'sprout', id: `sprout${i + 1}`, x, y: ground - T.sproutH / 2 }));
 
-  const parts = [...valves, ...tanks, pool, bucket, gate, well, lift, wheel, door, pit, ...gems.map(({ stage, ...m }) => m), ...sprouts, raft, exit, ...lamps()];
-  return { tiles, base: maskOf(tiles), start: { x: 6 * TILE, y: 56 * TILE - T.playerH }, parts, stages: stages({ gems, well, gate, door, raft }), medals: MEDALS, splits: SPLITS };
+  const parts = [...valves, ...tanks, pool, bucket, gate, well, lift, wheel, door, pit, ...gems.map(({ stage, ...m }) => m), ...sprouts, raft, exit, ...lamps(), ...murals()];
+  // The player starts at the right end of the second ledge, under the first tank, facing the
+  // first valve: a burn up and to the right from here carries them into it, so the first thing
+  // the jetpack does is open it, and the first tank pours before they have had to find anything.
+  return { tiles, base: maskOf(tiles), start: { x: 196, y: 44 * TILE - T.playerH }, parts, stages: stages({ gems, well, gate, door, raft }), medals: MEDALS, splits: SPLITS };
+}
+
+// The pictures on the walls that teach the first room without a word, each where the eye already
+// is: the controls over the start, how a valve is flown into beside it, under the tank it opens,
+// and fuel coming back on the ground just past the gate, at the foot of the ledges up to the
+// second valve, the first climb that needs more than one burn, and in sight of the start, where
+// the first burn has just run dry. Each stops beckoning once its lesson is learnt (`until`). A
+// sprout's lesson, that water makes it flower, is on the wall over the one under the trough's
+// lip, the first a player must water themselves. They do nothing, so they come last of all.
+function murals() {
+  return [
+    { kind: 'mural', id: 'mural-controls', x: 148, y: 262, show: 'controls', until: 'valve1' },
+    { kind: 'mural', id: 'mural-valve', x: 214, y: 306, show: 'valve', until: 'valve1' },
+    { kind: 'mural', id: 'mural-refuel', x: 400, y: 358, show: 'refuel', until: 'valve2' },
+    { kind: 'mural', id: 'mural-bloom', x: 404, y: 284, show: 'bloom', until: 'sprout2' },
+  ];
 }
 
 // Where a run is split, in the order the level meets them: each an event, the part it must come

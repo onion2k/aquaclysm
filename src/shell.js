@@ -22,9 +22,43 @@ export const SHELL = {
   },
   // A landing buzzes only when it was hard, by the speed the game gives with it.
   hardLanding: 200,
+  // How many levels the title lists at once: more than this and the list is paged, so that eight
+  // levels fit the screen as well as three do.
+  rows: 4,
 };
 
 const isTime = (t) => typeof t === 'number' && Number.isFinite(t) && t > 0;
+
+// Which levels have been cleared and which are open, from each level's best as the saved record
+// keeps it, in the levels' order. A level with a best clock has been cleared, since a clock is
+// only ever kept for a run that reached the exit, so this needs nothing in the record beyond what
+// was always there and every record already written says it. A level is open once the one
+// before it has been cleared, and the first always is.
+export function progress(bests = []) {
+  const cleared = bests.map((b) => isTime(b?.time));
+  return cleared.map((c, i) => ({ cleared: c, open: i === 0 || cleared[i - 1] }));
+}
+
+// The four marks a level is played for: every gem, every bloom, the golden gem and a gold medal,
+// each true once got, false while still to get, and null where the level has none of it to get
+// (no gems, no sprouts, no golden gem, no gold medal on its ladder). `best` is a best or a run,
+// `{ time, gems, blooms, gold }`; `totals` how many gems and blooms the level has; `medals` its
+// ladder; `golden` whether it has a golden gem at all.
+export function marksOf(best, totals = {}, medals = [], golden = false) {
+  const of = (got, total) => (Number.isInteger(total) && total > 0 ? Number.isInteger(got) && got >= total : null);
+  const hasGold = ladder(medals).some((m) => m.name === 'gold');
+  return {
+    gems: of(best?.gems, totals.gems),
+    blooms: of(best?.blooms, totals.blooms),
+    gold: golden ? best?.gold === true : null,
+    medal: hasGold ? medalFor(best?.time, medals) === 'gold' : null,
+  };
+}
+
+// The marks a run added to a level's record: those it got that the best before it had not.
+export function marksAdded(before, after) {
+  return Object.fromEntries(Object.keys(after).map((k) => [k, after[k] === true && before?.[k] !== true]));
+}
 
 // A level's medals, as its `build()` gives them: `[{ name, time }, ...]`, best first, each the
 // clock a run has to beat for it. A level without them has none to win.
@@ -93,11 +127,21 @@ const ONWARD = new Set(['KeyN', 'Enter', 'NumpadEnter']);
 // seconds, whatever the state, and `since` the same since the state last changed: the
 // screens are animated from them, never from the wall clock. `levels` is how many levels
 // there are, and `chosen` the place of the one being played, or to be, in their order.
-export function createShell(state = 'title', levels = 1, chosen = 0) {
+// `open` says which levels may be started from the title, one true or false for each level in
+// their order (all of them if not said); `top` is the first of the levels the title lists, when
+// there are more than it lists at once.
+export function createShell(state = 'title', levels = 1, chosen = 0, open = null) {
   const to = (next) => {
     s.state = next;
     s.since = 0;
     return true;
+  };
+  const most = () => Math.max(0, s.levels - SHELL.rows);
+  // Keeps the chosen level among those the title lists.
+  const follow = () => {
+    if (s.chosen < s.top) s.top = s.chosen;
+    else if (s.chosen >= s.top + SHELL.rows) s.top = s.chosen - SHELL.rows + 1;
+    s.top = Math.max(0, Math.min(most(), s.top));
   };
   const s = {
     state,
@@ -105,24 +149,39 @@ export function createShell(state = 'title', levels = 1, chosen = 0) {
     since: 0,
     levels: Math.max(1, levels),
     chosen,
+    open: Array.isArray(open) ? [...open] : null,
+    top: 0,
+    // Whether the level at this place may be started. With nothing said of which are open, all are.
+    isOpen: (i) => !s.open || s.open[i] === true,
     // Whether there is a level after the one chosen, for the cleared screen to offer.
     get onward() {
       return s.chosen < s.levels - 1;
     },
     // Chooses the level at this place, or the one this many on from the chosen one, wrapping
-    // round. Says whether it changed anything.
+    // round. Says whether it changed anything. A level that is shut may be chosen, to be shown
+    // with what opens it; it is only not started.
     choose(at, by = false) {
       const next = by ? (((s.chosen + at) % s.levels) + s.levels) % s.levels : Math.max(0, Math.min(s.levels - 1, at));
       if (next === s.chosen) return false;
       s.chosen = next;
+      follow();
+      return true;
+    },
+    // Turns the title's list a page on (1) or back (-1), leaving the chosen level as it is. Says
+    // whether it changed anything.
+    page(by) {
+      const top = Math.max(0, Math.min(most(), s.top + Math.sign(by) * SHELL.rows));
+      if (top === s.top) return false;
+      s.top = top;
       return true;
     },
     tick(dt) {
       s.clock += dt;
       s.since += dt;
     },
-    // Each of these says whether it changed anything, so the caller acts once.
-    start: () => s.state === 'title' && to('playing'),
+    // Each of these says whether it changed anything, so the caller acts once. A shut level is
+    // not started from the title.
+    start: () => s.state === 'title' && s.isOpen(s.chosen) && to('playing'),
     pause: () => s.state === 'playing' && to('paused'),
     resume: () => s.state === 'paused' && to('playing'),
     clear: () => s.state === 'playing' && to('cleared'),
@@ -132,16 +191,17 @@ export function createShell(state = 'title', levels = 1, chosen = 0) {
     get ready() {
       return s.state !== 'cleared' || s.since >= SHELL.clearedHold;
     },
-    // What a freshly pressed key asks for: 'start', 'pause', 'resume', 'restart', 'again',
-    // 'onward', 'earlier' or 'later' (the level before or after the chosen one), 'mute',
-    // 'fullscreen' or null. It changes nothing: the caller does what is asked.
+    // What a freshly pressed key asks for: 'start', 'shut' (a start asked of a level that is
+    // shut, which the title answers by saying what opens it), 'pause', 'resume', 'restart',
+    // 'again', 'onward', 'earlier' or 'later' (the level before or after the chosen one),
+    // 'mute', 'fullscreen' or null. It changes nothing: the caller does what is asked.
     key(code) {
       if (typeof code !== 'string' || QUIET.test(code)) return null;
       if (code === 'KeyM') return 'mute';
       if (code === 'KeyF') return 'fullscreen';
       if (s.state === 'title' && s.levels > 1 && EARLIER.has(code)) return 'earlier';
       if (s.state === 'title' && s.levels > 1 && LATER.has(code)) return 'later';
-      if (s.state === 'title') return 'start';
+      if (s.state === 'title') return s.isOpen(s.chosen) ? 'start' : 'shut';
       if (s.state === 'paused') return code === 'KeyR' ? 'restart' : 'resume';
       if (s.state === 'cleared' && s.ready && s.onward && ONWARD.has(code)) return 'onward';
       if (s.state === 'cleared') return s.ready ? 'again' : null;
@@ -149,22 +209,27 @@ export function createShell(state = 'title', levels = 1, chosen = 0) {
       return code === 'KeyR' ? 'restart' : null;
     },
     // The same for a touch or a click: on a button ('pause', 'restart', 'mute', 'full'), on
-    // something the readouts drew to be touched (`{ level: i }`, a level on the title, or
-    // 'onward', the next level on the cleared screen), or anywhere else ('screen'). A level
-    // touched on the title is chosen and started; the caller chooses it, with `choose`.
+    // something the readouts drew to be touched (`{ level: i }`, a level on the title;
+    // `{ page: 1 }` or `{ page: -1 }`, the arrows that turn the title's list, which ask for
+    // 'pageOn' and 'pageBack'; or 'onward', the next level on the cleared screen), or anywhere
+    // else ('screen'). A level touched on the title is chosen and started, or, if it is shut,
+    // chosen and answered with 'shut'; the caller chooses it first, with `choose`, so the answer
+    // is for the level touched.
     touch(on) {
-      if (on && typeof on === 'object' && Number.isInteger(on.level)) return s.state === 'title' ? 'start' : s.touch('screen');
+      if (on && typeof on === 'object' && Number.isInteger(on.level)) return s.state === 'title' ? (s.isOpen(on.level) ? 'start' : 'shut') : s.touch('screen');
+      if (on && typeof on === 'object' && (on.page === 1 || on.page === -1)) return s.state === 'title' ? (on.page > 0 ? 'pageOn' : 'pageBack') : s.touch('screen');
       if (on === 'onward') return s.state === 'cleared' && s.ready && s.onward ? 'onward' : s.touch('screen');
       if (on === 'mute') return 'mute';
       if (on === 'full') return 'fullscreen';
       if (on === 'pause') return s.state === 'playing' ? 'pause' : s.state === 'paused' ? 'resume' : null;
-      if (on === 'restart') return s.state === 'title' ? 'start' : s.state === 'cleared' && !s.ready ? null : 'restart';
-      if (s.state === 'title') return 'start';
+      if (on === 'restart') return s.state === 'title' ? (s.isOpen(s.chosen) ? 'start' : 'shut') : s.state === 'cleared' && !s.ready ? null : 'restart';
+      if (s.state === 'title') return s.isOpen(s.chosen) ? 'start' : 'shut';
       if (s.state === 'paused') return 'resume';
       if (s.state === 'cleared') return s.ready ? 'again' : null;
       return null;
     },
   };
+  follow();
   return s;
 }
 

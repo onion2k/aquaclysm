@@ -7,6 +7,7 @@
 // the address asks for another by its id (`?level=one`), and the title chooses among them.
 import { buildLevel, seedParticles, PX_W, PX_H } from './level.js';
 import { LEVELS } from './levels/index.js';
+import * as KINDS from './parts/index.js';
 import { createGame, step, relay, probeRects, ruleKnobs, PROBES } from './game.js';
 import { createLiquid } from './liquid.js';
 import { returnTable } from './returns.js';
@@ -19,7 +20,7 @@ import { createFx, FX } from './fx.js';
 import { createSound, S } from './sound.js';
 import { collectLights, MAX_LIGHTS, LIGHT_FLOATS, LIGHTS } from './lights.js';
 import { loadSave, saveRun, loadFound, noteFound } from './save.js';
-import { createShell, createGovernor, createSplits, splitDelta, medalFor, nextMedal, buzzFor } from './shell.js';
+import { createShell, createGovernor, createSplits, splitDelta, medalFor, nextMedal, buzzFor, progress, marksOf, marksAdded } from './shell.js';
 import { createRecorder, createGhost, drawGhost } from './ghost.js';
 import { T } from './tuning.js';
 
@@ -97,8 +98,28 @@ const governor = createGovernor();
 governor.pinned = pinned !== null;
 let quality = pinned ?? 2;
 
+// What the title shows of every level, worked out once: how many gems and blooms it has, which
+// is counted as the game counts them (each kind's `tally`), its medals, and whether it has a
+// golden gem at all.
+const FACTS = LEVELS.map((l) => {
+  const built = l.build();
+  const count = (name) => built.parts.filter((p) => KINDS[p.kind]?.tally === name).length;
+  return { totals: { gems: count('gems'), blooms: count('blooms') }, medals: built.medals ?? [], golden: built.parts.some((p) => p.gold) };
+});
+// Each level's best as the saved record keeps it, in the levels' order, for the title to list
+// and for which are open to be worked out from.
+let bests = LEVELS.map((l) => loadSave(l.id).best);
+// Which levels may be started from the title: those the record says are open, and the one the
+// address names, whatever the record says. The address is how the tools reach a level to check
+// it (`?level=id`, and `open({ level })` in tools/browser.mjs), so a level named there is open
+// for that visit whether or not the one before it has been cleared.
+const named = new URLSearchParams(location.search).get('level');
+const openNow = () => progress(bests).map((p, i) => p.open || LEVELS[i].id === named);
 // The session around the game, and what the run being played is judged against.
-const shell = createShell(query.has('play') ? 'playing' : 'title', LEVELS.length, LEVELS.findIndex((l) => l.id === askedFor));
+const shell = createShell(query.has('play') ? 'playing' : 'title', LEVELS.length, LEVELS.findIndex((l) => l.id === askedFor), openNow());
+// When a start was last asked of a level that is shut, by the shell's clock, for the title to
+// say what opens it.
+let shutAt = null;
 let save = loadSave(level.id);
 // Every gift ever found, in any level, for the title to show.
 let found = loadFound();
@@ -197,6 +218,8 @@ function act(what) {
     switchLevel(chosen());
     shell.again();
   } else if (what === 'start' && shell.start()) blend = { view: titleView(), at: shell.clock };
+  else if (what === 'shut') shutAt = shell.clock;
+  else if (what === 'pageOn' || what === 'pageBack') shell.page(what === 'pageOn' ? 1 : -1);
   else if (what === 'pause') shell.pause();
   else if (what === 'resume') shell.resume();
   else if (what === 'restart' || what === 'again') {
@@ -290,6 +313,15 @@ function clearRun() {
   };
   save = saveRun(level.id, save, { time, gems: run.gems, blooms: run.blooms, splits: run.splits, ghost: recorder.finish(), gold: run.gold });
   run.ghost = !!save.ghost;
+  // The four marks this run made, and those it added to the level's record; and the level after
+  // it, if this run is what opened it.
+  const facts = FACTS[shell.chosen];
+  run.marks = marksOf(run, facts.totals, facts.medals, facts.golden);
+  run.added = marksAdded(marksOf(prev, facts.totals, facts.medals, facts.golden), marksOf(save.best, facts.totals, facts.medals, facts.golden));
+  const wasOpen = shell.isOpen(shell.chosen + 1);
+  bests[shell.chosen] = save.best;
+  shell.open = openNow();
+  run.opened = shell.onward && !wasOpen && shell.isOpen(shell.chosen + 1) ? LEVELS[shell.chosen + 1].name : null;
   shell.clear();
   document.body.dataset.shell = shell.state;
 }
@@ -381,6 +413,11 @@ function ui() {
     medals: level.medals ?? [],
     totals: { gems: gems.total, blooms: blooms.total },
     levels: LEVELS.map((l) => l.name),
+    // Every level as the title lists it: its name, its best clock and medal, its four marks, and
+    // whether it is open; the first of them listed; and when a start was last refused.
+    list: LEVELS.map((l, i) => ({ name: l.name, time: bests[i].time, medal: medalFor(bests[i].time, FACTS[i].medals), marks: marksOf(bests[i], FACTS[i].totals, FACTS[i].medals, FACTS[i].golden), open: shell.isOpen(i) })),
+    top: shell.top,
+    shutAt,
     chosen: shell.chosen,
     onward: shell.onward ? LEVELS[shell.chosen + 1].name : null,
     reach,
@@ -530,4 +567,10 @@ window.sluice = {
     return quality;
   },
   governor,
+  // The title's list as it stands: the chosen level's place, the first listed, which levels are
+  // open and which cleared, and what the readouts last drew to be touched, each `{ on, x, y, w,
+  // h }` in the readouts' pixels.
+  get title() {
+    return { chosen: shell.chosen, top: shell.top, open: LEVELS.map((l, i) => shell.isOpen(i)), cleared: progress(bests).map((p) => p.cleared), targets };
+  },
 };

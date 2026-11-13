@@ -1,6 +1,6 @@
 // What answers a valve: the squeal of its wheel, the clunk of the plug and the first rush behind
-// it, a burst of sparks and steam, steam for as long as its handle turns, and the hint that the
-// first one is what to fly into. Its rule is in `src/parts/valve.js`.
+// it, a burst of sparks and steam, and steam for as long as its handle turns. That a valve is
+// flown into is shown on the wall by a mural, not said. Its rule is in `src/parts/valve.js`.
 export default {
   knobs: {
     sound: { shots: { valve: 1 } },
@@ -41,6 +41,4 @@ export default {
     if (valve.open && valve.spin < 1 && fx.chance() < fx.FX.steamChance)
       fx.emit(fx.K.steam, valve.x + valve.w / 2 + fx.range(-3, 3), valve.y + valve.h / 2, fx.range(-25, 25), -fx.range(10, 50), fx.range(0.4, 0.9));
   },
-  // The first valve is the first thing to do, and until it is open the readouts say so.
-  hint: (v) => (v.index === 0 && !v.open ? 'FLY INTO THE RED VALVE' : null),
 };
