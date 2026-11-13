@@ -18,8 +18,9 @@ renderer's own noise, the panel's knobs at the same paths and values).
 
 - [x] **S. Sockets**, alone, first (landed 2026-11-13): the few things the kit lacks that more than one of
   the parts below would otherwise each have to cut into shared files for.
-- [ ] Then side by side: **I** (ice, landed 2026-11-13), **U** (improvements, landed 2026-11-13), **R** (routing, landed 2026-11-13), **T** (toys).
+- [ ] Then side by side: **I** (ice, landed 2026-11-13), **U** (improvements, landed 2026-11-13), **R** (routing, landed 2026-11-13), **T** (toys, landed 2026-11-13).
 - [ ] Then **Z** (the freeze tool), which makes ice and so needs I.
+- [ ] Then **Y** (the tidy before levels): what the builders above found wanting in the kit.
 
 ## Adding a kind
 
@@ -210,3 +211,45 @@ Events: none new. A fountain sounds as running water does, from its sensor.
 
 Proved by: rules in Node (a crate floats, drifts, is shoved, never overlaps the player);
 on the liquid, a fountain lifts the player a stated height and a crate rides a flooding pit.
+
+## Y. The tidy before levels
+
+What the five builders found wanting. One part, alone, after Z, before any level is built
+on the kit. Level one does not change (the trace, its picture, its sound within the
+renderer's noise, its knobs), and every kind's own check stays green.
+
+1. **The search remembers everything.** `tools/reach.mjs` keeps, with each resting place,
+   only the state of parts that have `solids`. So a gift picked up, a lever thrown or ice
+   melted in one trial flight stays so for the rest of the search, and "nowhere to be
+   stuck" is said of a level kinder than the real one. It keeps the whole of the game's
+   state with each place (what is held, the pack, every part, every field) and puts it
+   back. The lever's empty `solids` goes.
+2. **A source is a part's to say, not a kind's.** Dry ice takes one of the sixteen
+   sources the liquid has, and gives nothing back. Only a part that lays water or takes it
+   back is a source.
+3. **Held water is not drawn as water.** The liquid draws every particle as a dot,
+   those held in ice among them, so wet ice has to be drawn opaque to hide them. It draws
+   none that lies in an ice cell.
+4. **The lens knows which level it is in.** The post pass builds its map of what lets
+   light through (glass, grates) from level one whatever level is played.
+5. **What is held is shown, plinth or no.** A level that assumes gifts and has no plinth
+   shows nothing held. A picture can give a readout for its kind with no part.
+6. **A part can carry the player sideways,** so a crate drifts with its rider and does
+   not stand still under them; and a crate meets the game's solids as they are now (a gate,
+   a lift, another crate), not only the level's rock.
+7. **The rules' numbers are in the panel.** A part's rule has numbers that decide the
+   feel (how fast ice melts, how long frost lasts, how far a tipper leans, the twin
+   burner's multiples, the magnet's reach) and no way to lend them to the panel as pictures
+   and effects do. It gets one, under a group of their own.
+8. **One name, one thing.** The tile `FLAP` (a hatch the player walks through) and the
+   kind `flap` (a plate at a fork) are two things; the tile is renamed.
+9. **One shape for a kind's checks.** In Node, `tools/kinds/<k>.mjs`, run by the quick
+   check, which goes back under ninety seconds; with the real liquid,
+   `tools/kinds/<k>/liquid.mjs`, run by the full check. One helper serves a made-up level
+   to the page for all of them, and `tools/look.mjs` can be handed one to take pictures of.
+10. **The two-of-everything levels take in every kind.** `tools/drawn.mjs` and
+    `tools/sparks.mjs` each build a level of every kind there is from what each kind says
+    a made-up one of it looks like, so a new kind is drawn and stormed without either tool
+    being told.
+11. **The headers say what there is.** Every member a kind may have, in the three index
+    files; `CLAUDE.md` is brought up to date by whoever holds it.

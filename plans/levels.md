@@ -63,9 +63,13 @@ and the magnet, which the player holds from its first step.
    the gate only twitches. Frozen while water is in it, it holds its weight, and the gate
    stays open until the frost thaws, twenty-five seconds on. Through, at a run. Lesson:
    frozen water stays where it is, for a while.
-3. **The fork.** A lever throws a flap: left, the stream fills a well and a lift rises;
-   right, it feeds a fountain. The lift's ledge has gems and nothing else. The fountain
-   carries the player up a shaft to the level's upper half, and to a second lever that
+3. **The fork.** A lever throws a flap and wakes a fountain: left, the stream fills a well
+   and a lift rises; right, the stream goes to a drain and the fountain, which has water
+   of its own, runs (a fountain cannot be fed from another source: water returns only to
+   the source it came from). The lift's ledge has gems and nothing else. The fountain
+   (in a shaft nine tiles wide or more, with a wall against its nozzle to walk into, a drain
+   under it, and a ledge to step off a tile below where it holds the feet) carries the
+   player up to the level's upper half, and to a second lever that
    sends the same water on. Lesson: one stream, more than one use, in an order.
 4. **The shallows.** A wide basin under a low roof, too shallow to float in and too wide
    to fly. A crate drifts in it. Freeze the surface ahead and walk; or ride the crate; or
