@@ -35,8 +35,12 @@ export default {
       if (lift.rise >= lift.travel) ctx.emit({ type: 'liftTop', x: (lift.x + lift.w / 2) * TILE, y: lift.y * TILE - lift.rise, id: lift.id });
     } else if (lift.rise > target) {
       const next = Math.max(target, lift.rise - T.liftDown * ctx.dt);
-      // It does not come down onto a player standing under it.
-      const slab = { x: lift.x * TILE, y: lift.y * TILE - next, w: lift.w * TILE, h: TILE + CELL };
+      // It does not come down onto a player under it: on a step where its move down would bring
+      // its platform into the player's box, or into the tile over their head, it stays where it
+      // is, and goes on down once the way is clear. The tile is the depth of its seat: a player
+      // caught in the seat must be able to rise out of it and walk away, and a lift that stopped
+      // at their head would leave them a tile under the floor with no room to climb.
+      const slab = { x: lift.x * TILE, y: lift.y * TILE - next, w: lift.w * TILE, h: 2 * TILE + CELL };
       if (!ctx.touching(slab)) lift.rise = next;
     }
     lift.out = lift.rise / lift.travel;

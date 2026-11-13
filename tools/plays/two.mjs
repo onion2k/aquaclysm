@@ -5,14 +5,15 @@
 //      its water runs to the first sprout by where the player lands
 //   2. the valve lets the tank out onto the frozen store, where the water lies; the store burnt over
 //      the near grate sends it the long way round to the third sprout and not into the bucket, and
-//      burnt over the far grate, a spot at a time as a player would, fills the bucket, which opens
-//      the gate
+//      burnt over the far grate, one hole is enough to fill the bucket, which opens the gate
 //   3. the chimney is too tall for the plain pack before the gate opens, with the jet held, which
-//      is the best way up there is (tapped, it rises less), and is flown up once the twin burner is
-//      taken from behind it
+//      is the best way up there is (tapped, it rises less), falling well short of the hall floor;
+//      and once the twin burner is taken from behind it, the jet held straight up from its foot
+//      comes well over the floor
 //   4. the magnet is taken at the chimney's mouth, and walking the hall draws its gems in
 //   5. the frozen fall is burnt from the top, the reservoir runs over it, the wheel turns, the door
-//      opens, the wheel's water waters the second sprout, and the exit is walked to
+//      opens within thirty seconds of the first water reaching the wheel, the wheel's water waters
+//      the second sprout, and the exit is walked to
 //
 // and off the main line, the golden gem under its lid, and the route for the quick (a flight from
 // the middle ledge of the fall straight onto its top). The real controls are held for every walk,
@@ -113,6 +114,7 @@ export default async function play({ read, teleport, waitGame, waitFor, check, s
     tried.arg.top > hallFloor && where.feet > hallFloor && plain,
     `feet as high as ${f1(tried.arg.top)}, the hall floor at ${hallFloor}, ${f1(foot.feet - tried.arg.top)}px climbed`,
   );
+  check('and well short of it: the feet come no nearer the hall floor than 40 pixels', tried.arg.top - hallFloor >= 40 && plain, `${f1(tried.arg.top - hallFloor)}px short`);
   check('and tapped, it rises less than held', tapped.arg.top > tried.arg.top && plain, `${f1(foot.feet - tapped.arg.top)}px climbed tapped, ${f1(foot.feet - tried.arg.top)}px held`);
   await shot('3-too-tall');
 
@@ -141,18 +143,22 @@ export default async function play({ read, teleport, waitGame, waitFor, check, s
   await feetAt(66.5 * TILE, 36 * TILE);
   const far = await burn(through('store', 59 * TILE, 75 * TILE), 25);
   check('the store is burnt through over the far grate', far.met, `in ${f1(far.t)}s`);
-  // A player who sees the bucket fill and stop goes on burning over the far grate, a spot at a
-  // time, as long as the gate is shut: each spot is stood on and burnt until the water from it has
-  // run, and the next is a little further along.
+  // One hole is enough: nothing more is burnt, and what that hole lets through fills the bucket.
+  // How much it holds is watched every frame for as long as the gate takes, or would have taken.
+  const need = byId.bucket.need ?? T.bucketNeed;
+  const one = await drive("const n = sluice.sensors[g.byId.bucket.slot * 4]; arg.most = Math.max(arg.most, n); arg.at = n; return {};", 'g.byId.gate.open >= 1', 30, { most: 0, at: 0 });
+  check('one hole burnt over the far grate fills the bucket, and the gate opens', one.met, `the bucket held as many as ${Math.round(one.arg.most)} (${Math.round(one.arg.at)} at the end) of the ${need} it needs, gate open ${f1(one.t)}s after the hole`);
+  // Should it not, a player who sees the bucket fill and stop goes on burning over the far grate,
+  // a spot at a time, as long as the gate is shut, so that the rest of the level is still played.
   let spots = 1;
-  for (const x of [62, 71, 60, 73]) {
+  for (const x of one.met ? [] : [62, 71, 60, 73]) {
     if (await waitFor(() => sluice.game.byId.gate.open >= 1, 12)) break;
     await feetAt(x * TILE, 36 * TILE);
     await burn(through('store', (x - 1) * TILE, (x + 1) * TILE), 12);
     spots++;
   }
   const opened = await waitFor(() => sluice.game.byId.gate.open >= 1, 40);
-  check('its water fills the bucket, and the gate opens', opened, `bucket ${await sensor('bucket')} of ${T.bucketNeed}, ${spots} spots burnt over the far grate`);
+  if (!one.met) check('its water fills the bucket, and the gate opens', opened, `bucket ${await sensor('bucket')} of ${need}, ${spots} spots burnt over the far grate`);
   await shot('2-gate');
 
   // Beat 3, the twin burner: from the lowest ledge of the bucket's room, a level hop across into
@@ -165,11 +171,18 @@ export default async function play({ read, teleport, waitGame, waitFor, check, s
   // Moved back to the chimney's foot, under the niche; then flown up it with the real controls.
   await feetAt(foot.x, foot.feet);
   await waitGame(0.5);
-  // The jet held, which is the best way up, straight up the middle under the gem over the mouth;
-  // the held climb comes up only a few pixels over the hall floor, so it is steered for the floor
-  // from just under it, and the head takes the gem as it passes.
-  const up = await drive(`return { jet: true, right: g.player.y + 14 < ${hallFloor + 6} && g.player.x < ${foot.x + 3 * TILE + 6} };`, `g.player.onGround && g.player.y + 14 <= ${hallFloor}`, 5);
+  // The jet held, which is the best way up, straight up the middle under the gem over the mouth,
+  // and the head takes the gem as it passes. The climb comes well over the hall floor, so nothing
+  // is asked of the hand but what a player does without thinking: once the feet are over the
+  // floor, go right, onto it. Going sideways does not change how high the burn rises.
+  const up = await drive(
+    `arg.top = Math.min(arg.top ?? 1e9, g.player.y + 14); return { jet: true, right: g.player.y + 14 < ${hallFloor - 4} };`,
+    `g.player.onGround && g.player.y + 14 <= ${hallFloor}`,
+    5,
+    {},
+  );
   check('with the twin burner the chimney is flown up, onto the hall floor', up.met, `feet at ${f1(up.feet)}`);
+  check('held straight up from the foot, the feet peak at least 24 pixels over the hall floor', hallFloor - up.arg.top >= 24, `${f1(hallFloor - up.arg.top)}px over it, ${f1(foot.feet - up.arg.top)}px climbed`);
 
   // Beat 4, the magnet, at the mouth of the hall: walked into, and the hall walked through. Each
   // gem of the cloud is watched every frame of the walk, from the step off the chimney's lip, for
@@ -219,6 +232,19 @@ export default async function play({ read, teleport, waitGame, waitFor, check, s
   // reservoir runs over, the wheel turns and the door opens.
   await feetAt((fall.x + fall.w / 2) * TILE, fall.y * TILE);
   await shot('5-fall-top');
+  // The clock of the game when water first reaches the wheel, and when the door is all the way
+  // open, kept by the page every frame from here on, whatever the script is waiting on.
+  await read(() => {
+    const k = (sluice.wheelClock = { first: null, open: null, wound: [] });
+    const tick = () => {
+      const g = sluice.game;
+      if (k.first === null && sluice.sensors[g.byId.wheel.slot * 4] > 0) k.first = g.time;
+      if (k.first !== null && k.wound.length < 200 && g.time - k.first >= k.wound.length) k.wound.push(+g.byId.wheel.progress.toFixed(3));
+      if (k.open === null && g.byId.door.open >= 1) k.open = g.time;
+      if (k.open === null) requestAnimationFrame(tick);
+    };
+    tick();
+  });
   const cut = await burn(`g.byId.wheel.progress > 0.02`, 40);
   check('burnt from the top, the frozen fall lets the reservoir run over it, through the wheel', cut.met, `in ${f1(cut.t)}s, ${await read(() => sluice.game.byId.fall.f.total - sluice.game.byId.fall.f.left)} cells melted`);
   await shot('5-running');
@@ -227,6 +253,13 @@ export default async function play({ read, teleport, waitGame, waitFor, check, s
   await burn(`g.byId.wheel.progress > 0.5`, 40);
   const wound = await waitFor(() => sluice.game.byId.door.open >= 1, 90);
   check('the wheel turns, and the door opens', wound, `wheel ${f1(await read(() => sluice.game.byId.wheel.progress))}`);
+  const clock = await read(() => sluice.wheelClock);
+  const took = clock.open !== null && clock.first !== null ? clock.open - clock.first : Infinity;
+  check(
+    'the door is all the way open within 30 seconds of the first water reaching the wheel',
+    took <= 30,
+    `${f1(took)}s, need ${byId.wheel.need ?? T.wheelNeed}; wound each second: ${clock.wound.join(' ')}`,
+  );
   await shot('5-door');
   const bloom2 = await waitFor(() => sluice.game.byId.sprout2.open, 30);
   check("the wheel's water, running to the drain, waters the second sprout into flower", bloom2, `sensor ${await sensor('sprout2')}`);
