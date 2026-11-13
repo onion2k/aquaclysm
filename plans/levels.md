@@ -133,12 +133,22 @@ stage by stage, what share of the proof's resting places it stood in. On level o
 was 11 to 50 in a hundred after twenty minutes, and it did not find the well without its
 grate from the level's real start: a wanderer that knows nothing does not cover a stage.
 
-So the tool stops relying on one (being built): at each stage it sweeps, setting the
-player down at every resting place the proof knows, one a square, letting the real game
-bring them to rest, and asking from there with the water as it lies. A place lost twice is
-a finding. That asks from every place by construction; the wanderer is kept for what lies
-between. A level is finished when its sweep finds nothing and an hour's wander finds
-nothing.
+So the tool stops relying on one (landed the same day): at each stage it sweeps, setting
+the player down at every resting place the proof knows, one a square, letting the real
+game bring them to rest, and asking from there with the water as it lies. A place lost
+twice is a finding. That asks from every place by construction; the wanderer is kept for
+what lies between. A level is finished when its sweep finds nothing and an hour's wander
+finds nothing.
+
+What the sweep has said: the leaking tank and the well without its grate are both found
+by the sweep alone. Level one, swept from 688 places in sixteen minutes, gives nothing.
+Level two is swept only at its start: its later stages are come to by melting ice, which
+is no goal to be set down on, or set the player down somewhere of their own, and the carry
+can come to neither.
+
+- [ ] The carry follows the level's play where the stages cannot be come to by goals: the
+  play says when each stage has been reached, and the sweep is made there, with the game
+  as the play left it. Levels two and three are swept whole that way.
 
 What it cannot see: a trap made by moving water (it asks with the water standing still),
 or one shorter than the 45 seconds a goal must stay lost before it counts.
