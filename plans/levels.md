@@ -50,15 +50,17 @@ Off the main line: a golden gem under a lid of ice in a basin of water, which mu
 melted without flooding the way out; three sprouts, one watered only by meltwater sent
 the long way round.
 
-Landed 2026-11-13 (merged; its play passes on the GPU, 30 of 30, in 128 to 208 seconds).
-Still to tune, once the wheel takes a need of its own (it does on level three's branch):
+Landed 2026-11-13, and tuned the same day: its play passes on the GPU, 34 of 34, in 73 to
+82 seconds.
 
-- [ ] The last door rises in 40 to 90 seconds of burning the fall. The bar is level
-  three's: open within 30 seconds of the first water on the wheel.
-- [ ] The store's bucket fills only after two to four holes are burnt, and a player may
-  take the first hole for the wrong one. The bucket takes a need of its own, set so one
-  good hole over the far grate fills it, or the tank over it is made deeper where the
-  ice is.
+- [x] The last door: the wheel's own need (2000) opens it 15 to 23 seconds after the first
+  water reaches the wheel, against a bar of 30.
+- [x] The bucket: its own need (600), so one hole burnt over the far grate fills it and the
+  gate opens about 7 seconds on. A hole over the near grate still sends it nothing.
+- [x] The chimney: 16 tiles. The plain pack held stops 43 pixels short; the twin burner
+  held straight up clears the hall floor by 30.
+
+Medals 70, 110 and 145 seconds, from a scripted run of 73: no person has played to them.
 
 ## Level three: Floodgate
 
@@ -184,10 +186,9 @@ higher than the pack's held reach; level two's proof is unchanged.
   The seat now runs on under the wall as a drain.
 - [x] Levels one and two proved and played again.
 - [ ] Level three takes the rule (its builder has it).
-- [ ] Level two's chimney is 152 pixels and the twin burner's held climb 158: six pixels to
-  spare is too few for the main line. Shortened so the twin clears it by three tiles or
-  so and the plain pack still falls well short.
-- [ ] The lift is taught to wait for a player under it, so no level's lift can pin one.
+- [x] Level two's chimney was 152 pixels against the twin burner's held 158: shortened to
+  128, so the twin clears it by 30 and the plain pack falls 43 short.
+- [x] The lift waits a tile over the head of a player under it, so no level's lift pins one.
 
 ## What the kit can and cannot do, as the levels' builders found it
 

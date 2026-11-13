@@ -162,9 +162,12 @@ Every path a new thing can reach:
   the most a player can climb, and it is what `tools/reach.mjs` and a level's walls are
   built on. A new pack, or a change to thrust, climbing speed or the tank, is put through
   `tools/jet.mjs`: `letGo` must stay under the share a held climb is of the best tapped one.
-- **A lift comes down on what is under it.** A player under a descending lift is pinned in
-  its seat; level one's seat has a way out under the wall, and a new level's lift wants one
-  until the lift itself is taught to wait.
+- **A lift waits for a player under it.** Coming down, it stops a tile over the player's
+  head, so they can walk or jet out of its seat, and goes on down when the way is clear
+  (`tools/kinds/lift.mjs`).
+- **A bucket and a wheel may each say their own `need`** on the level's entry, in place of
+  `T.bucketNeed` and `T.wheelNeed`: a hole's worth of meltwater or a tipper's throws are
+  far less than a tank's whole stream.
 - **Three ways to run:** `?dry` (sensors all zero), `?soft`, and the GPU. And `?flat`.
 - **Two clocks.** `game.time` stands still on the title and while paused; the picture's
   clock (`view.clock` in a picture) runs whenever the picture is alive. What should move on
