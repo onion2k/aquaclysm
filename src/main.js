@@ -490,7 +490,7 @@ function ui() {
 }
 
 // What the post pass was last passed of the shake and the flashes (see `frame`).
-const passed = { shake: 0, flash: 1, wet: 0 };
+const passed = { shake: 0, flash: 1, wet: 0, motion: 1 };
 
 let last = performance.now();
 let owed = 0;
@@ -530,13 +530,14 @@ function frame(now) {
   // worked out with no post pass too, for a tool to read (`sluice.passed`).
   passed.shake = camera.shake * motion;
   passed.flash = motion;
+  // A player floating with their head out is mostly wet, and the lens should not be: it goes
+  // under only over the last quarter, as the head does. Under, the picture is tinted whatever the
+  // motion, and wobbles and splits its colour as much as motion allows.
+  passed.wet = Math.max(0, (game.player.wet - 0.75) * 4);
+  passed.motion = motion;
   if (post) {
     const lightCount = collectLights(game, litFx, lights);
-    // A player floating with their head out is mostly wet, and the lens should not be: it goes
-    // under only over the last quarter, as the head does.
-    const under = Math.max(0, (game.player.wet - 0.75) * 4);
-    passed.wet = under;
-    post.draw({ cam, time: shown, lights, lightCount, shake: passed.shake, wet: under, quality });
+    post.draw({ cam, time: shown, lights, lightCount, shake: passed.shake, wet: passed.wet, motion: passed.motion, quality });
   } else {
     liquid.draw(cam.x, cam.y, shown);
   }
@@ -637,7 +638,7 @@ window.sluice = {
   governor,
   // The player's settings as they stand, and the settings screen, if it is open: `{ motion, picture,
   // sound, open, line, from, motionShown }`. And what the post pass was last passed of the shake and
-  // the flashes (`{ shake, flash, wet }`, worked out with no post pass too).
+  // the flashes, how far under, and the motion the wobble and colour split under water are given (`{ shake, flash, wet, motion }`, worked out with no post pass too).
   get settings() {
     return { ...settings, open: !!shell.settings, line: shell.settings?.line ?? null, from: shell.settings?.from ?? null, motionShown: camera.motion };
   },

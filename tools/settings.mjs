@@ -454,6 +454,30 @@ const reload = async (tool) => {
 }
 
 {
+  // Going under: the post pass is handed how far under the player is (the tint) whole, and the motion
+  // its wobble and colour split under water are multiplied by. There is no water in dry mode, so the
+  // player is put under by hand, paused, where the game does not step to dry them off.
+  const tool = await open({ mode: 'dry' });
+  const { read } = tool;
+  const handed = {};
+  for (const motion of ['full', 'less', 'still']) {
+    await read((m) => localStorage.setItem('sluice.settings.v1', JSON.stringify({ v: 1, motion: m, picture: 'auto', sound: 'on' })), motion);
+    await reload(tool);
+    handed[motion] = await read(async () => {
+      sluice.pause();
+      sluice.game.player.wet = 1;
+      await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+      return { ...sluice.passed, setting: sluice.settings.motion };
+    });
+  }
+  const said = Object.entries(handed).map(([m, p]) => `${m}: wet ${p.wet}, motion ${p.motion}`).join('; ');
+  check('under water, the post pass is handed the tint whole at every motion, and the motion for its wobble and colour split', ['full', 'less', 'still'].every((m) => handed[m].setting === m && handed[m].wet === 1) && handed.full.motion === 1 && handed.less.motion === 0.5 && handed.still.motion === 0, said);
+  await read(() => localStorage.clear());
+  check('no errors going under', tool.errors.length === 0, tool.errors.join(' | '));
+  await tool.close();
+}
+
+{
   // On a phone, by touch, from the title and from the pause.
   const tool = await open({ mode: 'dry', title: true, viewport: { width: 844, height: 390 }, context: { hasTouch: true, isMobile: true, deviceScaleFactor: 2 } });
   const { page, read } = tool;

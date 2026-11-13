@@ -3,9 +3,11 @@
 // are simply stacked, which is what `createPost` returning null means.
 //
 // `layers` is { back, water, front, hud, screen }, the page's canvases. `draw` is given
-// { cam, time, lights, lightCount, shake, wet, quality }: the camera's view, the game's clock,
-// the lights from lights.js, the camera's shake from 0 to 1, how far under the player is, and
-// how much of the pass to do, from 2 (everything) to 0 (the least that still reads as lit).
+// { cam, time, lights, lightCount, shake, wet, motion, quality }: the camera's view, the game's
+// clock, the lights from lights.js, the camera's shake from 0 to 1, how far under the player is
+// (the tint), how much of the screen's motion the player allows from 0 to 1 (the wobble and the
+// colour split under water are multiplied by it; 1 if not given), and how much of the pass to do,
+// from 2 (everything) to 0 (the least that still reads as lit).
 //
 // The picture is made in these stages, each as small as it can be and still look right:
 //
@@ -1002,8 +1004,11 @@ const FINAL_KNOBS = {
   vignette: () => P.vignette,
   vignetteWet: () => P.vignetteWet,
 };
+// Beside them, how much of the screen's motion the player allows (`motion` in `draw`): it is
+// changed seldom, on the settings screen, and as a constant it multiplies out at 1, so the picture
+// at full motion is the picture as it was before it was asked.
 const FINAL = /* wgsl */ `${COMMON}
-${Object.keys(FINAL_KNOBS).map((k) => `override ${k}: f32;`).join('\n')}
+${[...Object.keys(FINAL_KNOBS), 'motion'].map((k) => `override ${k}: f32;`).join('\n')}
 @group(0) @binding(0) var<uniform> frame: Frame;
 @group(0) @binding(1) var sceneTex: texture_2d<f32>;
 @group(0) @binding(2) var glowTex: texture_2d<f32>;
@@ -1015,14 +1020,16 @@ ${Object.keys(FINAL_KNOBS).map((k) => `override ${k}: f32;`).join('\n')}
 fn fs(in: V) -> @location(0) vec4f {
   let centre = in.uv - 0.5;
   var px = in.uv * frame.res;
-  px += frame.wet * wobble * vec2f(sin(px.y * 0.09 + frame.time * 2.1), cos(px.x * 0.07 + frame.time * 1.7));
+  // Under water the picture wobbles and its colour splits, as much as the screen's motion allows;
+  // the tint below is how the player knows they are under, and is the same at every motion.
+  px += frame.wet * motion * wobble * vec2f(sin(px.y * 0.09 + frame.time * 2.1), cos(px.x * 0.07 + frame.time * 1.7));
   // The jolt changes direction every frame, which is what makes it a shake and not a slide.
   px += frame.shake * jolt * vec2f(sin(frame.time * 113.0), cos(frame.time * 157.0));
   let uv = px / frame.res;
 
   let scene = textureSampleLevel(sceneTex, hard, uv, 0.0);
   var col = scene.rgb;
-  let part = (frame.shake * fringe + frame.wet * fringeWet) * frame.fringe;
+  let part = (frame.shake * fringe + frame.wet * motion * fringeWet) * frame.fringe;
   if (part > 0.01) {
     // Red and blue part ways from the middle outwards, as they do at the edge of a cheap lens.
     let off = centre * 2.0 * part / frame.res;
@@ -1086,7 +1093,8 @@ export async function createPost(liquid, layers, tiles) {
   });
   const pipeline = (code, label, formats, options) => device.createRenderPipelineAsync(described(module(code, label), label, formats, options));
   // The last pass's numbers of P as its constants, and the same as text, to see when one has changed.
-  const finalConstants = () => Object.fromEntries(Object.entries(FINAL_KNOBS).map(([k, get]) => [k, get()]));
+  let motionNow = 1;
+  const finalConstants = () => ({ ...Object.fromEntries(Object.entries(FINAL_KNOBS).map(([k, get]) => [k, get()])), motion: motionNow });
   const finalModule = module(FINAL, 'post final');
   let finalSaid = JSON.stringify(finalConstants());
   const adding = { color: { srcFactor: 'one', dstFactor: 'one' }, alpha: { srcFactor: 'one', dstFactor: 'one' } };
@@ -1419,7 +1427,8 @@ export async function createPost(liquid, layers, tiles) {
     before = order.map((i) => [lights[i * LIGHT_FLOATS], lights[i * LIGHT_FLOATS + 1]]);
   }
 
-  function draw({ cam, time, lights, lightCount, shake, wet, quality = 2 }) {
+  function draw({ cam, time, lights, lightCount, shake, wet, motion = 1, quality = 2 }) {
+    motionNow = Math.max(0, Math.min(1, Number.isFinite(motion) ? motion : 1));
     for (const layer of [back, front, hud]) {
       device.queue.copyExternalImageToTexture({ source: layer.canvas }, { texture: layer.tex, premultipliedAlpha: true }, [W, H]);
     }

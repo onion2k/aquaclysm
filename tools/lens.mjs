@@ -7,6 +7,9 @@
 //     the length of the check.
 //   - a moment held still is the same picture twice: two fresh games played by the same script,
 //     frame by frame on a held clock, give the same pixels.
+//   - going under with motion still keeps the tint and has no wobble or colour split: held deep in
+//     a full tank, at two moments a second apart, the picture is the one a game at full motion
+//     gives with the lens's wobble and colour split made nought, to the pixel.
 //   - every number of the lens is live: changed in the tuning panel it changes the picture at the
 //     next frame, and put back the picture is what it was. The game is paused for it, so nothing
 //     else moves; each number is halved (a nought made a half) and reset with the panel's button.
@@ -233,6 +236,48 @@ if (against) {
     await now.close();
     await was.close();
   }
+}
+
+if (!narrow) {
+  console.log('\n-- going under, with motion still');
+  // Held deep in the full tank, at two moments a second apart, with the motion the settings say.
+  // The scene under water has a life of its own (the lamps flicker, the water shimmers, the shafts'
+  // dust drifts) on the same clock as the wobble, so a second apart it is not the same picture
+  // whatever the motion. What the motion owns is the wobble and the colour split: so a game at full
+  // motion with those two of the lens's numbers made nought in the page is what still must be, to
+  // the pixel, at both moments, tint and all; and full motion as it is must not be.
+  const under = async (motion, zeroed = false) => {
+    const t = await held({ tier: 2 });
+    await t.read((m) => localStorage.setItem('sluice.settings.v1', JSON.stringify({ v: 1, motion: m, picture: 'auto', sound: 'on' })), motion);
+    await t.go();
+    if (zeroed) await t.read(async () => Object.assign((await import('/src/post.js')).P, { wobble: 0, fringeWet: 0 }));
+    await t.frames(30);
+    await t.frames(60, L.tank);
+    const name = `under-${motion}${zeroed ? '-zeroed' : ''}`;
+    const a = await t.picture(`${name}-a`);
+    const passed = await t.read(() => sluice.passed);
+    await t.frames(60, L.tank);
+    const b = await t.picture(`${name}-b`);
+    const errors = [...t.errors];
+    await t.close();
+    return { a, b, passed, errors };
+  };
+  const still = await under('still');
+  const full = await under('full');
+  const none = await under('full', true);
+  const mean = (p) => {
+    const m = [0, 0, 0];
+    for (let i = 0; i < p.rgba.length; i += 4) for (let c = 0; c < 3; c++) m[c] += p.rgba[i + c];
+    return m.map((v) => v / (p.rgba.length / 4));
+  };
+  const [sa, sb, fa] = [compare(still.a, none.a), compare(still.b, none.b), compare(full.a, none.a)];
+  check('with still, under water, the post pass is handed the tint whole and no motion', still.passed.wet === 1 && still.passed.motion === 0 && full.passed.motion === 1, `still ${JSON.stringify(still.passed)}, full ${JSON.stringify(full.passed)}`);
+  check('with still, under water, the picture at two moments a second apart is the picture with no wobble and no colour split, to the pixel', sa.pixels === 0 && sb.pixels === 0, `${sa.pixels} and ${sb.pixels} pixels differ`);
+  check('and at full motion it wobbles and splits', fa.pixels > 10000, `${fa.pixels} pixels differ from it`);
+  const [ms, mf] = [mean(still.a), mean(full.a)];
+  check('the tint is there with still: the picture is as blue against red as at full motion', Math.abs(ms[2] / ms[0] - mf[2] / mf[0]) < 0.01 * (mf[2] / mf[0]), `blue over red ${(ms[2] / ms[0]).toFixed(3)} still, ${(mf[2] / mf[0]).toFixed(3)} full`);
+  const errors = [...still.errors, ...full.errors, ...none.errors];
+  check('no errors going under', errors.length === 0, [...new Set(errors)].slice(0, 3).join(' | '));
 }
 
 if (!narrow) {
