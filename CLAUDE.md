@@ -14,7 +14,8 @@ is being grown; _What is not held_ is long.
 ## Commands
 
     node serve.mjs            the game at http://localhost:5190 (or $PORT)
-    npm run check             the quick check: every module parses, then rules, golden, sparks, drawn and reach (~75 s)
+    npm run check             the quick check: every module parses, then rules, golden, sparks, drawn, reach,
+                              and every check under tools/kinds/ (~80 s)
     npm run full              the full check: the quick check, then house, panel, hear, liquid and play (~12 min on the CPU adapter)
     node tools/play.mjs --gpu the same play on the machine's GPU, in real time (~45 s)
     node tools/rules.mjs      gems and sprouts, in Node, with made-up sensor readings
@@ -113,7 +114,7 @@ A change is played on both before it lands.
 `game.byId[id]`, the counts are `game.tally.gems` and `game.tally.blooms`), `level` and
 `levels`, `sensors`,
 `particles`, `best`, `posted`, `log` (the last 400 events), `tuning`, `camera`, `fx`,
-`sound`, `restart()`, `teleport(x, y)`, `hold({ left, right, jet })`; and for the front of
+`sound`, `restart()`, `teleport(x, y)`, `hold({ left, right, jet, freeze })`, `held`, `window`; and for the front of
 house `shell`, `start()`, `pause()`, `resume()`, `again()`, `ghost`, `ghostDrawn`, `save`,
 `run`, `splits`, `quality`, `governor`. `tools/browser.mjs` opens the game for a tool,
 straight into play with the quality held at 2 unless asked for `title` or `governor`, and
@@ -144,8 +145,18 @@ Every path a new thing can reach:
   skippable or unfinishable. `tools/reach.mjs` after either.
 - **Thirty-two sensors**, in one uniform array: `PROBES`. Twelve are used (four of them the
   sprouts', one a raft's). A new one takes a slot and a box in `probeRects`.
-- **A new event** is added to the header of `src/game.js`, and then `tools/hear.mjs` fails
-  until `src/sound.js` gives it a sound. `src/fx.js` and `src/camera.js` take it by name.
+- **A new event** is said in its kind's `events` (`name: '{fields} meaning'`); the game's
+  own are `EVENTS` in `src/game.js`. `listEvents()` gathers both, and `tools/hear.mjs`
+  fails until each has a sound.
+- **Four controls.** The fourth, `freeze` (X or either Shift), has a touch button shown
+  only while something in the game wants it (`game.wants.freeze`).
+- **What the player holds.** `game.kit` (gifts) and `game.pack` (the jetpack's numbers as
+  multiples of `T`'s). A level's `assumes` and a stage's `holds` change what
+  `tools/reach.mjs` proves.
+- **Ice** is mask bit 8 (`ICE`), put there by a kind's `field` of cells; the liquid in an
+  ice cell is held still, and `ctx.ice(box)` counts it, since no sensor does.
+- **No liquid, no window.** `ctx.window` (where water is, asked with `ctx.look`) is null
+  in `?dry` and in Node unless a check hands one in.
 - **Twenty-four lights** at most reach the post pass (`MAX_LIGHTS`); `collectLights` picks
   the ones that matter. Six of them at most cast shadows, chosen in the post pass.
 - **Three tiers of the post pass** (`quality` 0, 1, 2; `?quality=N` or `?tier=N` holds one).

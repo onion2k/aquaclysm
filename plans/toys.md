@@ -16,7 +16,7 @@ renderer's own noise, the panel's knobs at the same paths and values).
 
 ## Order
 
-- [ ] **S. Sockets**, alone, first: the few things the kit lacks that more than one of
+- [x] **S. Sockets**, alone, first (landed 2026-11-13): the few things the kit lacks that more than one of
   the parts below would otherwise each have to cut into shared files for.
 - [ ] Then side by side: **I** (ice), **U** (improvements), **R** (routing), **T** (toys).
 - [ ] Then **Z** (the freeze tool), which makes ice and so needs I.
@@ -35,14 +35,24 @@ The recipe, from the builder who finished the kit. A kind `<k>` is three files a
 3. **The effect:** `src/effects/<k>.js` (`sounds`, `sparks`, `voice`, `grind`, `spray` and
    the rest, with `knobs: { sound, sparks, camera }`). Its line goes at the **end** of
    `EFFECTS` in `src/effects/index.js`: the order there is the order chance is drawn in.
-4. **A new event** carries `x`, `y` and `id: part.id`, is documented where the sockets
-   part says events are documented, and has a sound in the effect, or `tools/hear.mjs` fails.
+4. **A new event** carries `x`, `y` and `id: part.id`, is said in the kind's `events` as
+   `name: '{fields} what it means'` (there is no shared header), and has a sound in the
+   effect, or `tools/hear.mjs` fails.
 5. **`<k>` is named nowhere else in `src/`.** `tools/rules.mjs` greps for it. Tools may name it.
-6. **It is proved in a made-up level,** in a check of its own under `tools/kinds/`:
-   `createGame` takes `{ id, tiles, base, start, parts }`.
+6. **It is proved in a made-up level,** in a check of its own, `tools/kinds/<k>.mjs` (run by
+   `npm run check`; `tools/kinds/sockets.mjs` is the shape to copy): `createGame(level,
+   { ...KINDS, ...more })` takes `{ id, tiles, base, start, parts, assumes? }` and every kind
+   as its second argument, and `explore(level, stage, kinds)` from `tools/reach.mjs` searches it.
 7. **The checks:** `npm run check` (rules with its grep, the recorded trace, sparks,
    drawn, reach, and every check under `tools/kinds/`), `node tools/hear.mjs`,
    `node tools/panel.mjs`, `node tools/play.mjs --gpu`, then `npm run full`.
+
+8. **The sockets,** each documented in the three index headers. On the rule: `field` (a
+   box of cells and a byte of mask bits for each, stamped again when its `stamp` rises:
+   how ice is put in the mask), `begin(game, level)`, `inlet(part)`, `events`. On the
+   picture: `readout(part, game)`. In a step, on `ctx`: `input` (the controls, `freeze`
+   among them), `ice(box)`, `look(cx, cy)` and `window`, `kit` and `pack` (what the player
+   holds, and the jetpack's numbers as multiples of `T`'s), `want(name, on)`, `inlet(entry)`.
 
 ## S. Sockets
 
