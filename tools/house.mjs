@@ -28,7 +28,10 @@ const { medals: MEDALS, splits: SPLITS } = levelById('one').build();
 // one given, `code` put before it: whatever levels the registry has, the check plays only those
 // it names.
 const REGISTRY = readFileSync(new URL('../src/levels/index.js', import.meta.url), 'utf8');
-const registry = (code, list) => REGISTRY.replace(/export const LEVELS = \[[^\]]*\];/, `${code}\nexport const LEVELS = [${list}];`);
+// The other levels' imports go too, so a made-up level may take the name of a real one.
+const registry = (code, list, from = REGISTRY) => from
+  .replace(/^import (?!one\b)\w+ from '\.\/\w+\.js';\n/gm, '')
+  .replace(/export const LEVELS = \[[^\]]*\];/, `${code}\nexport const LEVELS = [${list}];`);
 
 const arg = (name) => {
   const i = process.argv.indexOf(name);
@@ -586,6 +589,9 @@ console.log('-- two levels, with a made-up second one in the registry');
   const TWO = `const two = { id: 'two', name: 'Level two', build() { const b = one.build(); return { ...b, start: { x: b.start.x + 40, y: b.start.y }, medals: [{ name: 'gold', time: 0.1 }, { name: 'silver', time: 0.2 }, { name: 'bronze', time: 600 }] }; } };`;
   const served = registry(TWO, 'one, two');
   check('the registry can be given a second level for the check', served !== REGISTRY && served.includes('LEVELS = [one, two]'));
+  // A registry of three real levels gives the same: its own two and three are gone, list and import.
+  const three = registry(TWO, 'one, two', `import one from './one.js';\nimport two from './two.js';\nimport three from './three.js';\n\nexport const LEVELS = [one, two, three];\n`);
+  check('and so can a registry that has three levels already: theirs are left out, list and import', three === `import one from './one.js';\n\n${TWO}\nexport const LEVELS = [one, two];\n`);
   const tool = await open({ mode: 'dry', title: true });
   const { page, read } = tool;
   await page.route('**/src/levels/index.js', (route) => route.fulfill({ contentType: 'text/javascript', body: served }));
