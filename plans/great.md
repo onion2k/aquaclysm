@@ -74,12 +74,36 @@ rule lives in one file. This pass makes room.
 - [ ] Reasons to master it: medals for each level, routes for the quick, challenges. (10)
 - [ ] A random-play check that hunts for places the player can be stuck, on every level. (16)
 
-### Pass 5: finish (`plans/finish.md`, planned)
+### Faster levels (`plans/faster-levels.md`, planned)
+
+- [ ] Asked for by the user on 2026-11-13: at least ten levels eventually, each made and
+  proved far faster than the four hours levels two and three took. Tools at speed, a play
+  that begins at a stage, rooms made once and used again, one pilot, the kit's lessons as
+  rules. The user's order (2026-11-13): after pass 5. Levels four and five are built with it and timed.
+
+### Pass 5: finish (`plans/finish.md`, building)
 
 - [ ] Comfort and access: reduced motion, states told by shape as well as colour, a
   gamepad, keys that can be changed. (14)
 - [x] Sound (11): the user heard it on 2026-11-12 and said it is good as it is. Nothing is to be done to it but give new things their sounds.
 - [ ] A phone pass: buttons, buzz, performance, and how to get it onto a real phone. (15) The user will test on a phone later and is not available for it during this phase: build what can be built without one, and leave what needs one written down for them.
+
+## For later, from the user
+
+- **Melting ice is hard** (said 2026-11-13, after playing): the jet has to be feathered just
+  above the ice, and under water that is harder still. Their idea: a key or button that
+  fires the jetpack where the player stands, without flying. To be designed, not built yet.
+  What to weigh: a burn that gives flame and no lift (so the player stands on the ice and
+  melts through it); whether it wants a fourth button on a phone or can be the down key
+  and a hold; what it does under water; what it costs in fuel; and that since holding
+  became the best way up (the same day) a tapped hover sits lower and melts slower (level
+  two's ice went from about 2 seconds to about 3), which made this worse.
+- **The burn should be wider than the player, or slivers should go** (the same day): at
+  the frozen fall at the end of level two, a burn that is not dead centre leaves a column
+  of ice a pixel wide standing. Their two ideas: the burn in place melts wider than the
+  player; or a very thin column of ice melts away quickly. Both are worth having: the
+  second is a rule of the ice itself (ice too thin to stand, a cell or two wide with
+  nothing beside it, goes in a moment), and would tidy every melt, flown or standing.
 
 ## What only the user can do
 

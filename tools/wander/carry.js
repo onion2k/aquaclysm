@@ -36,6 +36,29 @@ export function carryPlan(level, kinds = KINDS) {
     }));
 }
 
+// The stages the plain carry cannot come to, each with why: one without a place of its own whose
+// worked parts are all the water's or the flame's to work (ice melted, a bucket filled by it), with
+// no goal to set the player down on to set them going; and one with a place of its own whose
+// worked parts and gifts held are not those of a stage the carry does come to, so that it is not
+// that stage's water seen from another place (level one's shelf with the shaft dry is; level two's
+// stages holding the twin burner are not). A level with none of these is carried, and one with any
+// is swept along its play (tools/wander/along.js).
+export function uncarried(level, kinds = KINDS) {
+  const plan = carryPlan(level, kinds);
+  const stages = level.stages ?? [];
+  const carried = stages.filter((s) => !s.from && (!s.worked.length || plan.find((c) => c.name === s.name).setDown.length));
+  const out = [];
+  for (const s of stages) {
+    if (!s.from) {
+      if (!carried.includes(s)) out.push({ stage: s.name, why: `its worked parts (${s.worked.join(', ')}) are no goal and nothing sets them going` });
+      continue;
+    }
+    const within = (a, b) => a.every((x) => b.includes(x));
+    if (!carried.some((c) => within(s.worked, c.worked) && within(s.holds ?? [], c.holds ?? []))) out.push({ stage: s.name, why: `no stage the carry comes to works ${s.worked.join(', ') || 'nothing'}${s.holds?.length ? ` holding ${s.holds.join(', ')}` : ''}` });
+  }
+  return out;
+}
+
 // The share of a stage's resting places that a wander looked at: each place (the top-left of the
 // player's box, as tools/reach.mjs keeps it) counted by the square the middle of the player's box
 // is in, and looked at if the wanderer's middle was ever in that square while it wandered the stage.

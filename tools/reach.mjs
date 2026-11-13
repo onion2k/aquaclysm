@@ -142,7 +142,10 @@ export function explore(level, { worked, reach, not, from = null, holds = [] }, 
 // got to from there; `wanted`, a list of goals' ids, ends the search as soon as every one of them
 // has been touched, which is all that a search from a snapshot asks (`exploreFrom`). A stage
 // leaves it out and searches to the end, so that it can say where the player would be stuck.
-function search(g, tick, kinds, { watch = [], seed = 7, trials = 50, wanted = null }) {
+// `places` are targets that are places (`rest` and `past`, as a stage's are), each touched by its
+// `say` once met; a part watched is touched by its id once its `out` has risen, so that `wanted`
+// may name a part that is no goal (a gift's plinth) and a place. A stage asks for neither.
+function search(g, tick, kinds, { watch = [], seed = 7, trials = 50, wanted = null, places = [] }) {
   const kindOf = (part) => kinds[part.kind];
   const rnd = mulberry32(seed);
   // What the player must never lose the way to: every part whose kind says so.
@@ -182,6 +185,7 @@ function search(g, tick, kinds, { watch = [], seed = 7, trials = 50, wanted = nu
   const rest = () => {
     const p = g.player;
     if (!(p.onGround || p.wet > 0.4)) return;
+    for (const t of places) if (t.rest && inBox(t.rest)(p)) touched.add(say(t));
     const k = keyAt(p);
     if (leaving !== null) ways.get(leaving).add(k);
     if (visited.has(k)) return;
@@ -196,6 +200,7 @@ function search(g, tick, kinds, { watch = [], seed = 7, trials = 50, wanted = nu
     const p = g.player;
     // A part is reached once its `out` has risen: a valve opened, a gem taken, the exit come to.
     for (const part of watched) if (part.out > 0) found.reached.add(part.id);
+    for (const t of places) if (t.past !== undefined && p.x >= t.past) touched.add(say(t));
     if (leaving !== null)
       for (const [box, goal] of boxes)
         if (overlaps(p, box(goal))) {
@@ -204,7 +209,7 @@ function search(g, tick, kinds, { watch = [], seed = 7, trials = 50, wanted = nu
         }
     found.maxX = Math.max(found.maxX, p.x);
   };
-  const done = () => wanted !== null && wanted.every((id) => touched.has(id));
+  const done = () => wanted !== null && wanted.every((id) => touched.has(id) || found.reached.has(id));
   rest();
 
   // The fixed tries cover what random ones are slow to find: waiting on a lift, and full burns.
@@ -247,7 +252,9 @@ function search(g, tick, kinds, { watch = [], seed = 7, trials = 50, wanted = nu
 
 // A search from a snapshot of a game in play, as tools/wander.mjs asks it: from exactly where the
 // player is, with every part as it is there, can each goal in `wanted` (a list of ids) still be
-// got to? `snap` is what `snapshot` in src/game.js gives, carried across from the page, and
+// got to? A wanted target may also be a part that is no goal (a gift's plinth: got to once its
+// `out` rises) or a place, as a stage names one (`{ say, rest }` or `{ say, past }`), and is then
+// said by its `say` in what is given back. `snap` is what `snapshot` in src/game.js gives, carried across from the page, and
 // `water` is where the liquid lay when it was taken: `{ cells }`, the particles in each 2px cell
 // of the level, row by row, as `sluice.water()` gives it.
 //
@@ -309,9 +316,15 @@ export function exploreFrom(level, snap, water, { wanted, seed = 7, trials = 50 
   // The player is given time to come to rest first, as a stage's is, and more of it, since a
   // snapshot may be taken in the middle of a flight high over the floor.
   for (let i = 0; i < 600 && (i < 30 || !(g.player.onGround || g.player.wet > 0.4)); i++) tick({});
-  const { found, does, began, touched } = search(g, tick, kinds, { seed, trials, wanted });
+  // A wanted target may be a part that is no goal, got to once its `out` rises, or a place (a
+  // stage's `rest` or `past`), got to once met; each is said by its id or its `say`.
+  const ids = wanted.filter((t) => typeof t === 'string');
+  const places = wanted.filter((t) => typeof t !== 'string');
+  const names = wanted.map(say);
+  const { found, does, began, touched } = search(g, tick, kinds, { seed, trials, wanted: names, watch: ids, places });
   const unsettled = !does.has(began);
-  return { touched: [...touched], lost: unsettled ? [...wanted] : wanted.filter((id) => !touched.has(id)), rests: found.rests, unsettled, steps, maxX: Math.round(found.maxX) };
+  const got = (n) => touched.has(n) || found.reached.has(n);
+  return { touched: names.filter(got), lost: unsettled ? names : names.filter((n) => !got(n)), rests: found.rests, unsettled, steps, maxX: Math.round(found.maxX) };
 }
 
 // How many particles lie in a box of cells, from the count of them in every cell: what a sensor

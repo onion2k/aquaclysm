@@ -1,8 +1,8 @@
 # Finish: comfort, access, and a phone
 
-State: planned, 2026-11-13, on branch `juice`. Not started: it begins when pass 4's levels
-have landed, since both touch the front of house and the machine is full. Pass 5 of
-`plans/great.md`.
+State: building, 2026-11-13, on branch `juice`. The user set the order the same day: this
+pass first, then `plans/faster-levels.md`. Parts A, B and D are being built side by side
+while level three is finished; C follows A, and E comes last. Pass 5 of `plans/great.md`.
 
 What this pass is for: anyone can play it. A player who is made ill by a shaking screen,
 who cannot tell red from green, who holds a gamepad, who wants the jet on another key, or

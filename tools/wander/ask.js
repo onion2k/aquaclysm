@@ -4,7 +4,7 @@
 // asked again from a finding's saved files alone by `node tools/wander.mjs --load <folder>`. It is
 // not a check, which is why it is not an .mjs.
 import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { createGame } from '../../src/game.js';
 import * as KINDS from '../../src/parts/index.js';
@@ -48,7 +48,10 @@ export function readFinding(dir) {
   const level = parsePlain(read('level.json'));
   const snapText = read('snapshot.json');
   const water = waterOf(JSON.parse(read('water.json')));
-  return { finding, level, snapText, water };
+  // What was asked for, as targets, where a finding asked for a place: a part by its id, a place as
+  // the stages name it. A finding that asked only for goals has none, and its `wanted` is that.
+  const targets = existsSync(join(dir, 'targets.json')) ? parsePlain(read('targets.json')) : null;
+  return { finding, level, snapText, water, targets };
 }
 
 // Workers, each holding the level once, handed askings one at a time. `free()` says whether one is
