@@ -83,6 +83,8 @@ watered only by a thrown bucketful.
 
 ## Level one, taught without words
 
+Landed 2026-11-13: four murals in the first room, and no hint in words but how to restart.
+
 The first thirty seconds of level one, redrawn: the player starts facing a wall painting
 of a figure, a flame under it, rising to a valve; the first valve is where the first
 burn carries them; the first tank pours before they have had to find anything. Every hint
@@ -91,7 +93,7 @@ restart.
 
 ## Reasons to play again
 
-- **A title that lists the levels,** each with its best clock, its medal, and four marks:
+- **A title that lists the levels (landed 2026-11-13),** each with its best clock, its medal, and four marks:
   every gem, every bloom, the golden gem, and a gold medal. A level is open when the one
   before it has been cleared once.
 - **Medals** for each level, set from its builder's own clean run: gold a little under

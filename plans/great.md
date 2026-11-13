@@ -1,6 +1,6 @@
 # Great: the road from a good level to a great game
 
-State: building, on branch `juice`. Passes 1, 2 and 3 landed by 2026-11-13; pass 4 is next.
+State: building, on branch `juice`. Passes 1, 2 and 3 landed by 2026-11-13; pass 4 is building.
 
 The user asked for all of it: the sixteen things listed on 2026-11-12 that would take the
 game from good to great, and three more of their own: improvements to collect (a better
@@ -64,12 +64,13 @@ rule lives in one file. This pass makes room.
 - [x] R. Routing: levers and flaps that send a flow one way or the other. (7)
 - [x] T. Water toys: a tipping bucket, a fountain to ride, floating crates. (8)
 
-### Pass 4: levels and the reasons to play them (`plans/levels.md`, to be written)
+### Pass 4: levels and the reasons to play them (`plans/levels.md`)
 
-- [ ] A level select, and levels two and three, each built around what pass 3 added: one
-  where ice must be melted and an improvement is found, one where water must be frozen
-  and sent the right way. (9)
-- [ ] Level one's first thirty seconds as a lesson without words. (13)
+- [x] A level select: the title's list, with bests, medals and marks. (Landed 2026-11-13.)
+- [ ] Levels two and three, each built around what pass 3 added: one where ice must be
+  melted and an improvement is found, one where water must be frozen and sent the right
+  way. (9)
+- [x] Level one's first thirty seconds as a lesson without words. (13) (Landed 2026-11-13.)
 - [ ] Reasons to master it: medals for each level, routes for the quick, challenges. (10)
 - [ ] A random-play check that hunts for places the player can be stuck, on every level. (16)
 

@@ -97,7 +97,13 @@ A change is played on both before it lands.
   and is never written. Everything read back is treated as if anyone had written it.
 - **The front of house:** `src/shell.js` (title, playing, paused, cleared; medals, splits,
   the governor that sets the post pass's quality) and `src/ghost.js` (the best run's path,
-  recorded and replayed). `src/main.js` steps the game only while playing.
+  recorded and replayed). `src/main.js` steps the game only while playing. The title lists
+  every level in the registry with its best clock, its medal and four marks (every gem,
+  every bloom, the golden gem, a gold medal); a level is shut until the one before it has
+  been cleared once, and `?level=id` opens any of them for the tools.
+- **Lessons are pictures on the wall:** the `mural` kind (`src/pictures/mural.js`), which
+  has no rule to speak of and no effect. Level one says nothing in words but how to
+  restart; a new level teaches the same way.
 - **The tuning panel:** `src/panel.js`, fetched only when asked for (the backtick, or
   `?panel`). It lists every number in each module's knobs, changes them live, and keeps
   what was changed under `sluice.panel.v1`, applied only when the panel is opened. A knob
