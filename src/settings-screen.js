@@ -20,7 +20,7 @@
 // and the next key pressed is given to it. It is shown where keys can be pressed: on a fine pointer,
 // or once a key has been (`screen.keys`), and not on a phone that has only been touched.
 import { C } from './palette.js';
-import { drawText, textWidth, centred } from './font.js';
+import { drawText, textWidth, centred, eachCell } from './font.js';
 import { CHOICES, CONTROLS, MOST_KEYS } from './settings.js';
 
 // The lines, in order: a setting's line names its choices and what each is called; the controls
@@ -359,4 +359,40 @@ function drawControls(ctx, ui, targets, L, px, py, lx) {
   if (!ui.touch) drawText(ctx, 'ESC', bx + 6, by + text, C.yellow);
   targets.push(target({ settings: 'controlsBack' }, bx, by, bw, ph, L));
   if (!ui.touch) centred(ctx, 'UP AND DOWN, LEFT AND RIGHT TO CHOOSE', by - 13, C.steel);
+}
+
+// What the wall picture of the controls is to show (the `mural` kind's `controls` lesson, in
+// src/pictures/mural.js), as src/main.js hands it to the drawing: `{ show, caps }`, `show` the keys
+// ('keys'), a pad's buttons ('pad') or the on-screen buttons ('thumbs'), by what was `last` used to
+// play, and `caps` what is on each of left, right and the jet, as rows of a picture five wide at
+// most and five tall ('X' lit, '.' not): a key's own letter or sign, or a pad's d-pad arrows and its
+// A. The picture knows nothing of keys and draws what it is handed. Made again only when the keys
+// or `last` change.
+const CAP = {
+  ArrowUp: ['..X..', '.XXX.', 'XXXXX', '..X..', '..X..'],
+  ArrowDown: ['..X..', '..X..', 'XXXXX', '.XXX.', '..X..'],
+  ArrowLeft: ['..X..', '.XX..', 'XXXXX', '.XX..', '..X..'],
+  ArrowRight: ['..X..', '..XX.', 'XXXXX', '..XX.', '..X..'],
+  Space: ['.....', '.....', '.....', 'X...X', 'XXXXX'],
+  ShiftLeft: ['..X..', '.X.X.', 'X...X', '.X.X.', '.XXX.'],
+  ControlLeft: ['..X..', '.X.X.', 'X...X', '.....', '.....'],
+  AltLeft: ['XX...', '..X..', '...X.', '...XX', '.....'],
+};
+const MARKS = { Comma: ',', Period: '.', Slash: '/', Minus: '-', Quote: "'" };
+// A key's cap as rows: its sign, or its one letter in the game's lettering.
+export function keyCap(code) {
+  if (Object.hasOwn(CAP, code)) return CAP[code];
+  const one = MARKS[code] ?? /^(?:Key|Digit)(\w)$/.exec(code ?? '')?.[1];
+  const rows = Array.from({ length: 5 }, () => [...'...']);
+  if (one) eachCell(one, (c, r) => (rows[r][c] = 'X'));
+  return rows.map((r) => r.join(''));
+}
+const PAD_CAPS = { left: CAP.ArrowLeft, right: CAP.ArrowRight, jet: keyCap('KeyA') };
+let shownBefore = null;
+export function controlsShown(last, keys) {
+  if (shownBefore && shownBefore.last === last && shownBefore.keys === keys) return shownBefore.out;
+  const show = last === 'pad' ? 'pad' : last === 'touch' ? 'thumbs' : 'keys';
+  const caps = show === 'pad' ? PAD_CAPS : Object.fromEntries(['left', 'right', 'jet'].map((k) => [k, keyCap(keys?.[k]?.[0])]));
+  shownBefore = { last, keys, out: { show, caps } };
+  return shownBefore.out;
 }

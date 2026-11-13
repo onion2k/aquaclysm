@@ -22,6 +22,7 @@ import { collectLights, MAX_LIGHTS, LIGHT_FLOATS, LIGHTS } from './lights.js';
 import { loadSave, saveRun, loadFound, noteFound } from './save.js';
 import { createShell, createGovernor, createSplits, splitDelta, medalFor, nextMedal, buzzFor, progress, marksOf, marksAdded } from './shell.js';
 import { createRecorder, createGhost, drawGhost } from './ghost.js';
+import { controlsShown } from './settings-screen.js';
 import { loadSettings, saveSettings, putBack, nextChoice, withChoice, withKey, motionOf, pictureOf, asksReducedMotion } from './settings.js';
 import { T } from './tuning.js';
 
@@ -539,7 +540,9 @@ function frame(now) {
   // A control beyond the three has its button only while the game wants it.
   input.show('freeze', game.wants.freeze);
   // The picture is handed its clock with the view, so that what flickers in it runs on the title.
-  const cam = { ...view(), clock: shown };
+  // And what the wall picture of the controls is to show: the keys as they are bound, a pad's
+  // buttons when a pad was the last thing used, or the on-screen buttons on a phone.
+  const cam = { ...view(), clock: shown, controls: controlsShown(input.last, settings.keys) };
   drawBack(backCtx, art, game, cam);
   fx.drawBack(backCtx, cam);
   drawFront(frontCtx, art, game, cam);

@@ -9,8 +9,11 @@
 //
 // The pictures are drawn for anyone who has never seen the game and cannot read English: a
 // small figure in the player's suit, the flame of the jetpack, the red valve, water, ice, the
-// fuel gauge as the readouts draw it, and arrows. Keys carry their arrows as key caps do. They
-// are kept to whole pixels in the palette, as everything in the level is.
+// fuel gauge as the readouts draw it, and arrows. Keys carry what their caps carry, a pad its
+// d-pad's arrows and its A, as the drawing is handed them (`view.controls`, which src/main.js hands
+// with the view: `{ show: 'keys' | 'pad' | 'thumbs', caps: { left, right, jet } }`, each cap rows of
+// a picture five wide at most and five tall); handed nothing, the keys carry arrows. The picture
+// names no key itself. They are kept to whole pixels in the palette, as everything in the level is.
 import { C } from '../palette.js';
 import { sprite, seen, around } from './common.js';
 
@@ -43,6 +46,7 @@ const FINGER = ['SWS', 'SWS', 'SWS', '.S.'];
 const THUMB = ['..SS..', '.SWWS.', 'SWWWWS', 'SWWWWS', 'SWWWWS'];
 // Round touch buttons, as the screen's are: small and large.
 const ROUND9 = ['..XXXXX..', '.X.....X.', 'X.......X', 'X.......X', 'X.......X', 'X.......X', 'X.......X', '.X.....X.', '..XXXXX..'];
+const ROUND7 = ['.XXXXX.', 'X.....X', 'X.....X', 'X.....X', 'X.....X', 'X.....X', '.XXXXX.'];
 const ROUND11 = ['...XXXXX...', '.XX.....XX.', '.X.......X.', 'X.........X', 'X.........X', 'X.........X', 'X.........X', 'X.........X', '.X.......X.', '.XX.....XX.', '...XXXXX...'];
 const TRI_UP = ['..X..', '.XXX.', 'XXXXX'];
 const TRI_LEFT = ['..X', '.XX', 'XXX', '.XX', '..X'];
@@ -68,15 +72,23 @@ function ground(p, x, y, w) {
   p.rect(x, y + 2, w, 1, C.slate);
 }
 
-// A key cap, nine by eight: lit along its top and left, in shadow along its bottom and right.
-function cap(p, x, y, arrow, down = false) {
+// A key cap, nine by eight: lit along its top and left, in shadow along its bottom and right, and
+// what it carries in the middle of its face.
+function cap(p, x, y, face, down = false) {
   p.rect(x, y, 9, 1, C.silver);
   p.rect(x, y, 1, 8, C.silver);
   p.rect(x + 8, y, 1, 8, C.steel);
   p.rect(x, y + 7, 9, 1, C.steel);
   p.rect(x + 1, y + 1, 7, 6, down ? C.yellow : C.slate);
-  p.spr(arrow, x + 2, y + 1, down ? C.night : C.white);
+  p.spr(face, x + 2 + Math.floor((5 - face[0].length) / 2), y + 1, down ? C.night : C.white);
 }
+// What the caps carry when the drawing is handed nothing: arrows.
+const ARROWS = { left: ARROW_LEFT, right: ARROW_RIGHT, jet: ARROW_UP };
+// The rows a cap is to carry: what was handed, if it is a picture that fits, or the arrow.
+const capOf = (caps, k) => {
+  const r = caps?.[k];
+  return Array.isArray(r) && r.length === 5 && r.every((row) => typeof row === 'string' && row.length >= 1 && row.length <= 5 && row.length === r[0].length) ? r : ARROWS[k];
+};
 
 // A round touch button with its arrow, lit yellow while pressed.
 function round(p, shape, x, y, tri, down = false) {
@@ -102,32 +114,72 @@ const trail = (p, points, colour = C.steel) => points.forEach(([x, y]) => p.rect
 // The pictures, each { w, h, moves, still, base(p), move(p, m) }: its size in pixels, how many
 // moves it plays while it matters, the move it rests on otherwise, what of it is painted once,
 // and what is drawn each frame for move `m`.
+// The figure on the right of a picture of the controls, doing what the control in use does: move
+// 1 walks right, 2 flies, 3 walks left. `dy` puts it lower.
+function doing(p, m, dy) {
+  if (m === 2) {
+    figure(p, 'fly', 32, 7 + dy);
+    trail(p, [[34, 18 + dy], [34, 20 + dy], [34, 22 + dy]]);
+  } else if (m === 1) {
+    figure(p, 'stand', 36, 17 + dy);
+    trail(p, [[31, 19 + dy], [29, 19 + dy], [32, 21 + dy], [30, 21 + dy]]);
+  } else if (m === 3) {
+    figure(p, 'stand', 28, 17 + dy, true);
+    trail(p, [[37, 19 + dy], [39, 19 + dy], [36, 21 + dy], [38, 21 + dy]]);
+  } else figure(p, 'stand', 32, 17 + dy);
+}
+
+// The three pictures of the controls are one size, so the plaque painted once on the wall holds
+// whichever is shown; each draws all of itself each frame, `caps` being what the drawing was handed.
 export const PICTURES = {
-  // The controls on a keyboard: the arrow keys, and the figure doing what each does. Up flies.
+  // The controls on a keyboard: the keys as they are, and the figure doing what each does. The
+  // one on top flies.
   keys: {
     w: 46,
-    h: 30,
+    h: 34,
     moves: 4,
     still: 2,
-    base(p) {
-      ground(p, 27, 25, 17);
-    },
-    move(p, m) {
-      cap(p, 10, 4, ARROW_UP, m === 2);
-      cap(p, 5, 14, ARROW_LEFT, m === 3);
-      cap(p, 15, 14, ARROW_RIGHT, m === 1);
-      const finger = [null, [18, 10], [13, 0], [8, 10]][m];
+    controls: true,
+    base() {},
+    move(p, m, caps) {
+      ground(p, 27, 27, 17);
+      cap(p, 10, 6, capOf(caps, 'jet'), m === 2);
+      cap(p, 5, 16, capOf(caps, 'left'), m === 3);
+      cap(p, 15, 16, capOf(caps, 'right'), m === 1);
+      const finger = [null, [18, 12], [13, 2], [8, 12]][m];
       if (finger) p.spr(FINGER, finger[0], finger[1]);
-      if (m === 2) {
-        figure(p, 'fly', 32, 7);
-        trail(p, [[34, 18], [34, 20], [34, 22]]);
-      } else if (m === 1) {
-        figure(p, 'stand', 36, 17);
-        trail(p, [[31, 19], [29, 19], [32, 21], [30, 21]]);
-      } else if (m === 3) {
-        figure(p, 'stand', 28, 17, true);
-        trail(p, [[37, 19], [39, 19], [36, 21], [38, 21]]);
-      } else figure(p, 'stand', 32, 17);
+      doing(p, m, 2);
+    },
+  },
+  // The controls on a gamepad: its d-pad, left and right lit in turn, and its A, which flies.
+  pad: {
+    w: 46,
+    h: 34,
+    moves: 4,
+    still: 2,
+    controls: true,
+    base() {},
+    move(p, m, caps) {
+      ground(p, 27, 27, 17);
+      // The pad's body, a rounded slab, with the d-pad on the left and A on the right.
+      p.rect(3, 9, 22, 18, C.slate);
+      p.rect(2, 11, 24, 14, C.slate);
+      p.rect(3, 9, 22, 1, C.steel);
+      // The d-pad: a cross, its left and right arms lit while they are pressed.
+      p.rect(8, 16, 3, 9, C.night);
+      p.rect(4, 19, 11, 3, C.night);
+      p.rect(4, 19, 3, 3, m === 3 ? C.yellow : C.night);
+      p.rect(12, 19, 3, 3, m === 1 ? C.yellow : C.night);
+      p.spr(capOf(caps, 'left'), 3, 12, m === 3 ? C.yellow : C.silver);
+      p.spr(capOf(caps, 'right'), 11, 12, m === 1 ? C.yellow : C.silver);
+      // The A button, round, lit while it flies, carrying what it was handed.
+      const face = capOf(caps, 'jet');
+      if (m === 2) p.rect(18, 15, 5, 5, C.yellow);
+      p.spr(ROUND7, 17, 14, m === 2 ? C.yellow : C.silver);
+      p.spr(face, 18 + Math.floor((5 - face[0].length) / 2), 15, m === 2 ? C.night : C.white);
+      // A thumb on the A while it flies; the d-pad's lit arm says the walk.
+      if (m === 2) p.spr(FINGER, 19, 9);
+      doing(p, m, 2);
     },
   },
   // The controls on a phone: the round buttons where the screen has them, a thumb on the one in
@@ -137,10 +189,10 @@ export const PICTURES = {
     h: 34,
     moves: 4,
     still: 2,
-    base(p) {
-      ground(p, 14, 19, 18);
-    },
+    controls: true,
+    base() {},
     move(p, m) {
+      ground(p, 14, 19, 18);
       round(p, ROUND9, 2, 23, TRI_LEFT, m === 3);
       round(p, ROUND9, 12, 23, TRI_RIGHT, m === 1);
       round(p, ROUND11, 33, 21, TRI_UP, m === 2);
@@ -333,11 +385,13 @@ export const PICTURES = {
   },
 };
 
-// Which picture a mural shows. The controls are shown as the player will work them: the round
-// buttons on a screen that is touched, and the keys otherwise. Whether the screen is touched is
-// asked as `src/input.js` asks it, of the pointer, so that the picture and the buttons agree.
+// Which picture a mural shows. The controls are shown as the player works them: as the drawing is
+// handed (`view.controls.show`), or, handed nothing, the round buttons on a screen that is touched
+// and the keys otherwise. Whether the screen is touched is asked as `src/input.js` asks it, of the
+// pointer, so that the picture and the buttons agree.
 const touched = () => globalThis.matchMedia?.('(pointer: coarse)')?.matches === true;
-const pictureOf = (m, touch) => PICTURES[m.show === 'controls' ? (touch ? 'thumbs' : 'keys') : m.show] ?? null;
+const SHOWN = new Set(['keys', 'pad', 'thumbs']);
+const pictureOf = (m, touch, shown) => PICTURES[m.show === 'controls' ? (SHOWN.has(shown) ? shown : touch ? 'thumbs' : 'keys') : m.show] ?? null;
 
 // Whether a mural's lesson still matters: until the part it names has worked, or always.
 const matters = (m, game) => !m.until || !(game.byId?.[m.until]?.out > 0);
@@ -371,11 +425,11 @@ export default {
   // What moves in it, each frame: its moves played by the picture's clock while it matters, so
   // that it plays on the title too, and its resting move otherwise.
   back(ctx, m, game, view) {
-    const pic = pictureOf(m, view.own?.touch === true);
+    const pic = pictureOf(m, view.own?.touch === true, view.controls?.show);
     if (!pic || !seen(view, m.x, m.y, pic.w, pic.h)) return;
     const p = pen(ctx, Math.round(m.x), Math.round(m.y));
     const lit = matters(m, game);
-    pic.move(p, lit ? Math.floor((view.clock ?? 0) * PICTURE.muralRate) % pic.moves : pic.still);
+    pic.move(p, lit ? Math.floor((view.clock ?? 0) * PICTURE.muralRate) % pic.moves : pic.still, view.controls?.caps);
     if (lit) {
       p.rect(0, 0, pic.w, 1, C.steel);
       p.rect(0, pic.h - 1, pic.w, 1, C.steel);
