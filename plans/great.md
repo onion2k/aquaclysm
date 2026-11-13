@@ -27,6 +27,15 @@ Changed on 2026-11-12, by asking for the list below:
 - **A fourth control.** Left, right and jetpack were the only controls in play. The freeze
   tool is a button of its own, on the keyboard and on the touch screen.
 
+Said on 2026-11-13:
+
+- **Holding the jet is the best way up** (the rule is in `plans/levels.md`).
+- **The order:** pass 5, then faster levels, then more levels. At least ten levels in the end.
+- **While they are away** (said for some hours of 2026-11-13, and the nearest thing there
+  is to a standing word on it): when the planned work runs out, what is complete is
+  committed and pushed, and then more levels are made; new mechanics, tools and effects
+  may be invented for them without asking. Merging `juice` into `main` is still asked.
+
 ## The passes
 
 Each is a set of parts that can be built side by side, then merged, played and pushed.
