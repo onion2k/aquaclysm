@@ -209,9 +209,12 @@ export default async function play({ read, teleport, waitGame, waitFor, check, s
   // reservoir runs over, the wheel turns and the door opens.
   await feetAt((fall.x + fall.w / 2) * TILE, fall.y * TILE);
   await shot('5-fall-top');
-  const cut = await burn(`g.byId.wheel.progress > 0.5`, 50);
+  const cut = await burn(`g.byId.wheel.progress > 0.02`, 40);
   check('burnt from the top, the frozen fall lets the reservoir run over it, through the wheel', cut.met, `in ${f1(cut.t)}s, ${await read(() => sluice.game.byId.fall.f.total - sluice.game.byId.fall.f.left)} cells melted`);
   await shot('5-running');
+  // A player who sees the water run goes on burning down, a little at a time, for as long as the
+  // wheel is slow: the lower the fall is cut, the more of the reservoir comes over at once.
+  await burn(`g.byId.wheel.progress > 0.5`, 40);
   const wound = await waitFor(() => sluice.game.byId.door.open >= 1, 90);
   check('the wheel turns, and the door opens', wound, `wheel ${f1(await read(() => sluice.game.byId.wheel.progress))}`);
   await shot('5-door');
