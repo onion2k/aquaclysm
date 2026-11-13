@@ -12,6 +12,7 @@ import { T } from '../../src/tuning.js';
 import { toPlain, parsePlain, relink } from './plain.js';
 import { dueGoals } from './ask.js';
 import { leak, sound, nograte } from './levels.mjs';
+import { carryPlan, coverage, squareOf } from './carry.js';
 
 let failed = 0;
 const check = (name, ok, detail = '') => {
@@ -118,6 +119,36 @@ const at = (level, x, y) => {
   const s = relink(level, parsePlain(toPlain({ snapshot: snapshot(g) })).snapshot);
   const r = exploreFrom(level, s, { cells: new Uint8Array(GW * GH) }, { wanted: ['valve2'] });
   check('in the dry well of level one without its grate, the second valve is lost', r.lost.includes('valve2') && !r.unsettled, `${r.rests} resting places, ${r.steps} steps`);
+}
+
+{
+  // The carry, from level one's stages: in their order, those that set the player down somewhere of
+  // their own left out; at each, set down on the goals it says are worked, in its order, and the
+  // water's parts waited for.
+  const plan = carryPlan(buildLevel('one'));
+  const want = [
+    ['start', '', ''],
+    ['gate open', 'valve1', 'bucket'],
+    ['well full', 'valve1,valve2', 'bucket,well'],
+    ['door open, pit dry', 'valve1,valve2,valve3', 'bucket,well,wheel'],
+    ['pit flooded, shaft dry', 'valve1,valve2,valve3', 'bucket,well,wheel,pit'],
+    ['shaft flooded', 'valve1,valve2,valve3,valve5', 'bucket,well,wheel,pit,raft'],
+  ];
+  const got = plan.map((s) => [s.name, s.setDown.join(), s.water.join()]);
+  check("level one is carried along its six stages without a place of their own, in order, set down on each stage's worked goals", JSON.stringify(got) === JSON.stringify(want), got.map((g) => `${g[0]}: ${g[1] || '-'}`).join('; '));
+  // A stage that holds a gift is come to by its plinth: a made-up level with one.
+  const gifted = { parts: [{ kind: 'valve', id: 'tap', x: 0, y: 0, w: 16, h: 16 }, { kind: 'upgrade', id: 'plinth', x: 40, y: 40, gift: 'twin' }, { kind: 'gem', id: 'g', x: 9, y: 9 }], stages: [{ name: 'held', worked: ['tap'], holds: ['twin'], reach: [], not: [] }, { name: 'elsewhere', worked: [], from: { x: 0, y: 0 }, reach: [], not: [] }] };
+  const held = carryPlan(gifted);
+  check('a stage that holds a gift is come to by the plinth that gives it, after its goals; a stage with a place of its own is not carried to', held.length === 1 && held[0].setDown.join() === 'tap,plinth' && !held[0].water.length, JSON.stringify(held));
+}
+
+{
+  // What was looked at: places counted by the square the middle of the player's box is in, twice in
+  // one square counted once, and looked at when the wanderer was in that square.
+  const rests = [{ x: 0, y: 0 }, { x: 10, y: 4 }, { x: 40, y: 0 }, { x: 100, y: 100 }];
+  const c = coverage(rests, new Set([squareOf(5, 7), squareOf(110, 110), squareOf(400, 400)]));
+  check('coverage counts a stage\'s resting places by square and the share of them the wanderer was in', c.places === 3 && c.looked === 2 && Math.abs(c.share - 2 / 3) < 1e-9, JSON.stringify(c));
+  check('and a stage with no resting places is none looked at, not a division by nought', coverage([], new Set()).share === 0);
 }
 
 process.exit(failed ? 1 : 0);

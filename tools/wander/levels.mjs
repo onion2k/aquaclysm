@@ -9,7 +9,8 @@
 //   sound    the same room with the same leak, the tank shallow enough to jump out of dry: no trap.
 //   nograte  level one with the grate over the dry well's mouth taken away, which is the one
 //            thing that keeps the player out of a well too deep to climb out of until it is full;
-//            begun in the well's room (see below).
+//            from level one's own start, with its stages, so that a carried wander comes to it.
+//   wellstep the same, begun on the step by the well with the gate taken out (see below).
 import { sheet, maskOf, TILE, W, H, ROCK, GRATE, EMPTY } from '../../src/levels/grid.js';
 import { T } from '../../src/tuning.js';
 import one from '../../src/levels/one.js';
@@ -64,19 +65,24 @@ export const nograte = {
       taken++;
     }
     if (!taken) throw new Error('level one has no grate over its well any more: tools/wander/levels.mjs looks for it on the well\'s top row');
-    // It begins on the step beside the well's far wall, with the gate between the two rooms taken
-    // out, so that a wander of it tests the hunt on the trap and not the wanderer on the climb to
-    // the well's mouth: from level one's start the wanderer opened the first valve in about half
-    // of its ten-minute wanders in Node, and from the floor of the well's room it went on to the
-    // second valve (which fills the well) before it ever dropped in; from the step, half of them
-    // drop in within seconds. The stages are level one's, so the first valve is what is due until
-    // it is opened, and from the dry well it is out of reach, as every goal is.
+    return { ...level, tiles, base: maskOf(tiles) };
+  },
+};
+
+// The same copy begun on the step beside the well's far wall, with the gate between the two rooms
+// taken out: how the uncarried wander was first seen to find the well, since from level one's start
+// it never left the first room. The stages are level one's, so the first valve is what is due until
+// it is opened, and from the dry well it is out of reach, as every goal is.
+export const wellstep = {
+  id: 'wellstep',
+  name: 'Level one without its grate, begun by the well',
+  build() {
+    const level = nograte.build();
+    const well = level.parts.find((p) => p.kind === 'well');
     const bucket = level.parts.find((p) => p.kind === 'bucket');
     const gate = level.parts.find((p) => p.kind === 'bars' && p.from === bucket.id);
     return {
       ...level,
-      tiles,
-      base: maskOf(tiles),
       start: { x: (well.x + well.w + 2) * TILE, y: (well.y + 7) * TILE - T.playerH },
       parts: level.parts.filter((p) => p !== gate),
       splits: level.splits.filter((s) => s.id !== gate.id),
@@ -84,4 +90,4 @@ export const nograte = {
   },
 };
 
-export default [leak, sound, nograte];
+export default [leak, sound, nograte, wellstep];
