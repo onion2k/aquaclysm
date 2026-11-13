@@ -1,3 +1,5 @@
+import { CONTROLS, KEYS, sameKey } from './settings.js';
+
 // The browser's keys, touches and gamepads turned into the things the game asks about: left,
 // right, jet and freeze. Keyboard, on-screen buttons and pads are kept apart and merged, so letting
 // go of one never cancels another. Every fresh key press, tap and press of a pad's button is also
@@ -7,19 +9,9 @@
 // The controls held in play, and the keys for each. Each has a `data-hold` button in index.html
 // too. The fourth, `freeze`, is a tool's: its button is shown only while the game wants it
 // (`game.wants.freeze`), and its keys do nothing until something in the game reads them.
-export const CONTROLS = ['left', 'right', 'jet', 'freeze'];
-const KEYS = {
-  ArrowLeft: 'left',
-  KeyA: 'left',
-  ArrowRight: 'right',
-  KeyD: 'right',
-  ArrowUp: 'jet',
-  KeyW: 'jet',
-  Space: 'jet',
-  KeyX: 'freeze',
-  ShiftLeft: 'freeze',
-  ShiftRight: 'freeze',
-};
+// The keys are the player's, kept in the settings (`keys` in src/settings.js) and read live, so a
+// key given on the settings screen works at once; either Shift, Control or Alt is the one bound.
+export { CONTROLS };
 // Keys the page would otherwise act on: scrolling, and Escape leaving fullscreen is the browser's own.
 const QUIET_PAGE = new Set(['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight']);
 
@@ -42,7 +34,8 @@ export const SLOP = 10;
 // than `SLOP` first, in which case `onDrag(dy, fresh)` is told how far down it has gone since it
 // went down, in CSS pixels, as it moves (`fresh` the first time for each stroke), and it is no tap.
 // `onPad(name)` is told of every fresh press of a pad's button or push of its stick (see `PAD_NAMES`).
-export function createInput({ onKey, onTap, onFirstTouch, onDrag = () => {}, onPad = () => {} }) {
+// `keysOf()` gives the keys as they are now, each control's list of key codes.
+export function createInput({ onKey, onTap, onFirstTouch, onDrag = () => {}, onPad = () => {}, keysOf = () => KEYS }) {
   const none = () => Object.fromEntries(CONTROLS.map((k) => [k, false]));
   const keys = none();
   const touch = none();
@@ -63,26 +56,38 @@ export function createInput({ onKey, onTap, onFirstTouch, onDrag = () => {}, onP
     onFirstTouch();
   };
 
+  // The control a key is bound to now, or undefined; and every key held, with the control it held
+  // as it went down, so a key let go lets go of what it held even if the keys were changed between.
+  const bound = (code) => {
+    const map = keysOf() ?? KEYS;
+    const key = sameKey(code);
+    return CONTROLS.find((c) => Array.isArray(map[c]) && map[c].includes(key));
+  };
+  const down = new Map();
+  const fromKeys = () => {
+    for (const k of CONTROLS) keys[k] = false;
+    for (const k of down.values()) keys[k] = true;
+    merge();
+  };
   addEventListener('keydown', (e) => {
     first();
     last = 'keys';
-    const k = KEYS[e.code];
+    const k = bound(e.code);
     // A held key repeats: the page is still kept from scrolling, and nothing else is done twice.
     if (k || QUIET_PAGE.has(e.code)) e.preventDefault();
     if (e.repeat) return;
     onKey(e.code);
     if (!k) return;
-    keys[k] = true;
-    merge();
+    down.set(e.code, k);
+    fromKeys();
   });
   addEventListener('keyup', (e) => {
-    const k = KEYS[e.code];
-    if (!k) return;
-    keys[k] = false;
-    merge();
+    if (!down.delete(e.code)) return;
+    fromKeys();
   });
   // A key held while the window loses focus never sends its keyup, and would stick.
   addEventListener('blur', () => {
+    down.clear();
     for (const k of CONTROLS) keys[k] = touch[k] = false;
     for (const el of document.querySelectorAll('[data-hold].down')) el.classList.remove('down');
     merge();

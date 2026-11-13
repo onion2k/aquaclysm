@@ -8,16 +8,24 @@
 //   { line: i }               the line at this place is the one chosen
 //   { change: name, by: ±1 }  that setting goes on to its next choice, or back to the one before
 //   { set: name, to: choice } that setting is set to this choice
-//   'putBack'                 every setting put back as it was
+//   'putBack'                 every setting put back as it was, the keys too
 //   'back'                    the screen is left, for the title or the pause it was opened from
 //   'mute', 'fullscreen'      as everywhere else
+//   { screen: {...} }         the screen's own state changed: the list of controls opened, left or
+//                             moved about in (`controls`), with nothing kept
+//   { bind: { control, slot, code } }  that key given to that control's slot (`withKey` in
+//                             src/settings.js), which may refuse it; the screen then says why
+//
+// The controls line opens a list of the four controls, each with up to two keys: a slot is chosen
+// and the next key pressed is given to it. It is shown where keys can be pressed: on a fine pointer,
+// or once a key has been (`screen.keys`), and not on a phone that has only been touched.
 import { C } from './palette.js';
 import { drawText, textWidth, centred } from './font.js';
-import { CHOICES } from './settings.js';
+import { CHOICES, CONTROLS, MOST_KEYS } from './settings.js';
 
-// The lines, in order: a setting's line names its choices and what each is called; part C's
-// controls are a line of their own, put in before `putBack`. `note` says, for each choice, what it
-// does, on the line under the list.
+// The lines, in order: a setting's line names its choices and what each is called; the controls
+// are a line of their own, before `putBack`. `note` says, for each choice, what it does, on the line
+// under the list.
 export const LINES = [
   {
     id: 'motion',
@@ -40,17 +48,47 @@ export const LINES = [
     names: { on: 'ON', off: 'OFF' },
     note: { on: 'M TURNS IT OFF ANYWHERE', off: 'M TURNS IT ON ANYWHERE' },
   },
-  { id: 'putBack', say: 'PUT BACK AS IT WAS', note: 'EVERY SETTING TO WHAT IT WAS AT FIRST' },
+  { id: 'controls', say: 'CONTROLS', note: 'THE KEYS FOR WALKING, THE JET AND THE FREEZE' },
+  { id: 'putBack', say: 'PUT BACK AS IT WAS', note: 'EVERY SETTING TO WHAT IT WAS AT FIRST - THE KEYS TOO' },
 ];
+
+// The lines this screen shows: the controls only where keys can be pressed.
+export const linesOf = (screen) => LINES.filter((l) => l.id !== 'controls' || screen?.keys !== false);
+
+// What the list of controls calls each control, and each key.
+export const CONTROL_NAMES = { left: 'LEFT', right: 'RIGHT', jet: 'JET', freeze: 'FREEZE' };
+const SPECIAL = { ArrowLeft: 'LEFT ARROW', ArrowRight: 'RIGHT ARROW', ArrowUp: 'UP ARROW', ArrowDown: 'DOWN ARROW', Space: 'SPACE', ShiftLeft: 'SHIFT', ControlLeft: 'CTRL', AltLeft: 'ALT', Comma: ',', Period: '.', Slash: '/', Minus: '-', Quote: "'" };
+export function keyName(code) {
+  if (typeof code !== 'string') return '-';
+  if (Object.hasOwn(SPECIAL, code)) return SPECIAL[code];
+  const m = /^(?:Key|Digit)(\w)$/.exec(code);
+  return m ? m[1] : code.toUpperCase();
+}
+// Why a key was not given, as the list of controls says it.
+const REFUSED = {
+  Escape: 'ESC IS FOR GOING BACK',
+  Backquote: 'THE BACKTICK OPENS THE PANEL',
+  KeyO: 'O OPENS THE SETTINGS',
+  KeyP: 'P PAUSES',
+  KeyR: 'R STARTS AGAIN',
+  KeyM: 'M TURNS THE SOUND ON AND OFF',
+  KeyF: 'F IS FULLSCREEN',
+  KeyN: 'N GOES ON TO THE NEXT LEVEL',
+  Enter: 'ENTER CHOOSES',
+  NumpadEnter: 'ENTER CHOOSES',
+  last: 'IT WOULD LEAVE ANOTHER CONTROL NO KEY',
+  unknown: 'THAT KEY CANNOT BE GIVEN TO A CONTROL',
+};
+export const refusal = (code) => `NOT THAT ONE - ${REFUSED[code] ?? REFUSED.unknown}`;
 
 // Every number of the screen's look, in the readouts' pixels.
 export const SCREEN = {
   // The panel, centred across the screen, from this far down, and how far apart its lines are.
   w: 336,
-  y: 34,
-  h: 204,
+  y: 22,
+  h: 228,
   head: 24,
-  firstLine: 72,
+  firstLine: 60,
   gap: 26,
   // Where the choices start across the panel, and the room between two.
   choicesX: 112,
@@ -81,10 +119,17 @@ export const SCREEN_TOUCH = {
   plateW: 30,
 };
 
-// What the screen is while it is open: the place it was opened from, and the line chosen.
-export function openScreen(from) {
-  return { from, line: 0 };
+// How wide a key's slot is in the list of controls, and where the slots start across the panel.
+const SLOT_W = 64;
+
+// What the screen is while it is open: the place it was opened from, the line chosen, whether keys
+// can be pressed (and the controls line is shown), and the list of controls if it is open:
+// `{ row, slot, waiting, said }`, the control and slot chosen, whether the next key is to be given
+// to it, and the key last refused, if one was.
+export function openScreen(from, keys = true) {
+  return { from, line: 0, keys, controls: null };
 }
+const listOpen = () => ({ screen: { controls: { row: 0, slot: 0, waiting: false, said: null } } });
 
 const UP = new Set(['ArrowUp', 'KeyW']);
 const DOWN = new Set(['ArrowDown', 'KeyS']);
@@ -95,13 +140,30 @@ const BACK = new Set(['Escape', 'Backspace', 'KeyO']);
 
 // What a freshly pressed key asks for while the screen is open, or null. It changes nothing.
 export function screenKey(screen, code) {
-  const line = LINES[screen.line] ?? LINES[0];
+  const c = screen.controls;
+  if (c) {
+    // Waiting, every key is the one to give, the kept ones too, which are refused and said so.
+    if (c.waiting) return { bind: { control: CONTROLS[c.row] ?? CONTROLS[0], slot: c.slot, code } };
+    const move = (to) => ({ screen: { controls: { ...c, ...to, said: null } } });
+    if (BACK.has(code)) return { screen: { controls: null } };
+    if (code === 'KeyM') return 'mute';
+    if (code === 'KeyF') return 'fullscreen';
+    if (UP.has(code)) return c.row > 0 ? move({ row: c.row - 1 }) : null;
+    if (DOWN.has(code)) return c.row < CONTROLS.length - 1 ? move({ row: c.row + 1 }) : null;
+    if (LEFT.has(code)) return c.slot > 0 ? move({ slot: 0 }) : null;
+    if (RIGHT.has(code)) return c.slot < MOST_KEYS - 1 ? move({ slot: 1 }) : null;
+    if (CHOOSE.has(code)) return move({ waiting: true });
+    return null;
+  }
+  const lines = linesOf(screen);
+  const line = lines[screen.line] ?? lines[0];
   if (BACK.has(code)) return 'back';
   if (code === 'KeyM') return 'mute';
   if (code === 'KeyF') return 'fullscreen';
   if (UP.has(code)) return screen.line > 0 ? { line: screen.line - 1 } : null;
-  if (DOWN.has(code)) return screen.line < LINES.length - 1 ? { line: screen.line + 1 } : null;
+  if (DOWN.has(code)) return screen.line < lines.length - 1 ? { line: screen.line + 1 } : null;
   if (line.choices && (LEFT.has(code) || RIGHT.has(code) || CHOOSE.has(code))) return { change: line.id, by: LEFT.has(code) ? -1 : 1 };
+  if (line.id === 'controls' && (RIGHT.has(code) || CHOOSE.has(code))) return listOpen();
   if (line.id === 'putBack' && CHOOSE.has(code)) return 'putBack';
   return null;
 }
@@ -111,9 +173,16 @@ export function screenKey(screen, code) {
 // go on from the pause under the screen.
 export function screenTouch(screen, on) {
   const s = on && typeof on === 'object' ? on.settings : undefined;
-  if (s === 'back') return 'back';
-  if (s === 'putBack') return 'putBack';
-  if (s && typeof s === 'object' && typeof s.name === 'string' && typeof s.to === 'string') return { set: s.name, to: s.to };
+  if (screen.controls) {
+    if (s === 'controlsBack') return { screen: { controls: null } };
+    const row = CONTROLS.indexOf(s?.control);
+    if (row >= 0 && (s.slot === 0 || s.slot === 1)) return { screen: { controls: { row, slot: s.slot, waiting: true, said: null } } };
+  } else {
+    if (s === 'back') return 'back';
+    if (s === 'putBack') return 'putBack';
+    if (s === 'controls' && screen.keys !== false) return listOpen();
+    if (s && typeof s === 'object' && typeof s.name === 'string' && typeof s.to === 'string') return { set: s.name, to: s.to };
+  }
   if (on === 'mute') return 'mute';
   if (on === 'full') return 'fullscreen';
   return null;
@@ -166,6 +235,8 @@ export function drawScreen(ctx, ui, targets) {
   const H = ctx.canvas.height;
   const L = layout(ui.touch);
   const { line, values } = ui.settings;
+  const LINES = linesOf(ui.settings);
+  const list = ui.settings.controls;
   ctx.fillStyle = 'rgba(11,12,20,0.72)';
   ctx.fillRect(0, 0, W, H);
 
@@ -183,11 +254,12 @@ export function drawScreen(ctx, ui, targets) {
   ctx.fillRect(px + 1, py + 1, L.w - 2, L.head - 2);
   ctx.fillStyle = C.steel;
   for (const [rx, ry] of [[px + 3, py + 3], [px + L.w - 5, py + 3], [px + 3, py + L.h - 5], [px + L.w - 5, py + L.h - 5]]) ctx.fillRect(rx, ry, 2, 2);
-  const title = 'SETTINGS';
+  const title = list ? 'CONTROLS' : 'SETTINGS';
   drawText(ctx, title, Math.round((W - textWidth(title, 3)) / 2) + 1, py + 6, C.pitch, 3);
   drawText(ctx, title, Math.round((W - textWidth(title, 3)) / 2), py + 5, C.sky, 3);
 
   const lx = px + 20;
+  if (list) return drawControls(ctx, ui, targets, L, px, py, lx);
   // A line's plates start three pixels over its words' line on a desk, and are centred on it on a
   // coarse pointer; its words sit in the middle of its plates.
   const ph = L.plateH;
@@ -206,11 +278,11 @@ export function drawScreen(ctx, ui, targets) {
       ctx.fillRect(px + 12, top - 4, L.w - 24, 1);
     }
     if (!l.choices) {
-      // The line that puts everything back is a button of its own.
+      // The line that puts everything back, and the one that opens the controls, are buttons.
       const w = Math.max(L.plateW, textWidth(l.say) + 12);
       button(ctx, lx, top, w, ph, chosen);
       drawText(ctx, l.say, lx + 6, top + text, chosen ? C.yellow : C.white);
-      targets.push(target({ settings: 'putBack' }, lx, top, w, ph, L));
+      targets.push(target({ settings: l.id }, lx, top, w, ph, L));
       return;
     }
     drawText(ctx, l.say, lx, top + text, chosen ? C.yellow : C.white);
@@ -243,4 +315,48 @@ export function drawScreen(ctx, ui, targets) {
   if (!ui.touch) drawText(ctx, 'ESC', bx + 6, by + text, C.yellow);
   targets.push(target({ settings: 'back' }, bx, by, bw, ph, L));
   if (!ui.touch) centred(ctx, 'UP AND DOWN TO CHOOSE - LEFT AND RIGHT TO CHANGE', by - 13, C.steel);
+}
+
+// The list of controls, in the panel: each control's name and its two slots, the one chosen lit, the
+// one waiting for a key saying so; under them why a key was refused, or how a key is given; and the
+// way back to the settings.
+function drawControls(ctx, ui, targets, L, px, py, lx) {
+  const W = ctx.canvas.width;
+  const { values, controls: c } = ui.settings;
+  const ph = L.plateH;
+  const text = middle(ph);
+  CONTROLS.forEach((k, i) => {
+    const top = L.firstLine + i * L.gap - 3;
+    const chosen = i === c.row;
+    if (chosen) {
+      ctx.fillStyle = C.brick;
+      ctx.fillRect(px + 8, top - 3, L.w - 16, ph + 6);
+      pointer(ctx, px + 10, top + text, C.yellow);
+    } else if (i > 0) {
+      ctx.fillStyle = C.brick;
+      ctx.fillRect(px + 12, top - 4, L.w - 24, 1);
+    }
+    drawText(ctx, CONTROL_NAMES[k], lx, top + text, chosen ? C.yellow : C.white);
+    for (let slot = 0; slot < MOST_KEYS; slot++) {
+      const x = px + L.choicesX + slot * (SLOT_W + L.choiceGap);
+      const here = chosen && slot === c.slot;
+      const waiting = here && c.waiting;
+      const say = waiting ? 'PRESS A KEY' : keyName(values.keys?.[k]?.[slot]);
+      button(ctx, x, top, SLOT_W, ph, here);
+      drawText(ctx, say, x + Math.floor((SLOT_W - textWidth(say)) / 2), top + text, waiting ? C.yellow : here ? C.white : C.silver);
+      targets.push(target({ settings: { control: k, slot } }, x, top, SLOT_W, ph, L));
+    }
+  });
+  const ny = L.firstLine + CONTROLS.length * L.gap - (ui.touch ? 3 : 4);
+  if (c.said) centred(ctx, refusal(c.said), ny, C.orange);
+  else centred(ctx, c.waiting ? 'THE NEXT KEY PRESSED IS GIVEN TO IT' : ui.touch ? 'TAP A KEY, THEN PRESS THE NEW ONE' : 'ENTER, THEN THE NEW KEY - ONE TAKEN SWAPS', ny, C.sky);
+  const back = ui.touch ? 'BACK' : 'ESC  BACK';
+  const bw = Math.max(L.plateW, textWidth(back) + 12);
+  const bx = Math.round((W - bw) / 2);
+  const by = py + L.h - (ui.touch ? ph + 3 : 22);
+  button(ctx, bx, by, bw, ph, false);
+  drawText(ctx, back, bx + Math.floor((bw - textWidth(back)) / 2), by + text, C.silver);
+  if (!ui.touch) drawText(ctx, 'ESC', bx + 6, by + text, C.yellow);
+  targets.push(target({ settings: 'controlsBack' }, bx, by, bw, ph, L));
+  if (!ui.touch) centred(ctx, 'UP AND DOWN, LEFT AND RIGHT TO CHOOSE', by - 13, C.steel);
 }

@@ -22,7 +22,7 @@ import { collectLights, MAX_LIGHTS, LIGHT_FLOATS, LIGHTS } from './lights.js';
 import { loadSave, saveRun, loadFound, noteFound } from './save.js';
 import { createShell, createGovernor, createSplits, splitDelta, medalFor, nextMedal, buzzFor, progress, marksOf, marksAdded } from './shell.js';
 import { createRecorder, createGhost, drawGhost } from './ghost.js';
-import { loadSettings, saveSettings, putBack, nextChoice, withChoice, motionOf, pictureOf, asksReducedMotion } from './settings.js';
+import { loadSettings, saveSettings, putBack, nextChoice, withChoice, withKey, motionOf, pictureOf, asksReducedMotion } from './settings.js';
 import { T } from './tuning.js';
 
 const SEED = 1;
@@ -261,6 +261,13 @@ function act(what) {
   else if (what && typeof what === 'object' && shell.settings) {
     // What the settings screen asked for: a line chosen, a setting moved on or set.
     if (Number.isInteger(what.line)) shell.settings.line = what.line;
+    else if (what.screen) Object.assign(shell.settings, what.screen);
+    else if (what.bind) {
+      // A key given to a control, kept, or refused and said so.
+      const given = withKey(settings, what.bind.control, what.bind.slot, what.bind.code);
+      shell.settings.controls = { ...shell.settings.controls, waiting: false, said: given.refused ?? null };
+      useSettings(given.settings);
+    }
     else if (what.change) useSettings(withChoice(settings, what.change, nextChoice(settings, what.change, what.by)));
     else if (what.set) useSettings(withChoice(settings, what.set, what.to));
   }
@@ -299,8 +306,10 @@ async function togglePanel() {
 if (query.has('panel')) togglePanel();
 
 const input = createInput({
-  // The backtick is the panel's alone: on the title it does not start the game as other keys do.
-  onKey: (code) => (code === 'Backquote' ? togglePanel() : act(shell.key(code))),
+  // The backtick is the panel's alone: on the title it does not start the game as other keys do;
+  // only a control waiting for a key is told of it, to refuse it.
+  onKey: (code) => (code === 'Backquote' && !shell.settings?.controls?.waiting ? togglePanel() : act(shell.key(code))),
+  keysOf: () => settings.keys,
   onTap: (on) => {
     // A touch on something the readouts drew is on that thing. A level touched on the title is
     // chosen before the touch starts it.
@@ -495,7 +504,7 @@ function ui() {
     // How much of the screen's motion is shown: with none, the readouts blink nothing.
     motion,
     // The settings screen, when it is open: the line chosen, the settings, the tier the post pass is at.
-    settings: shell.settings && { line: shell.settings.line, from: shell.settings.from, values: settings, quality },
+    settings: shell.settings && { ...shell.settings, values: settings, quality },
   };
 }
 
@@ -650,7 +659,7 @@ window.sluice = {
   // sound, open, line, from, motionShown }`. And what the post pass was last passed of the shake and
   // the flashes (`{ shake, flash, wet }`, worked out with no post pass too).
   get settings() {
-    return { ...settings, open: !!shell.settings, line: shell.settings?.line ?? null, from: shell.settings?.from ?? null, motionShown: camera.motion };
+    return { ...settings, open: !!shell.settings, line: shell.settings?.line ?? null, from: shell.settings?.from ?? null, controls: shell.settings?.controls ?? null, shown: shell.settings?.keys ?? null, motionShown: camera.motion };
   },
   get passed() {
     return { ...passed };

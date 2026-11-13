@@ -136,7 +136,8 @@ const PAD_KEYS = { ...PAD_MOVES, a: 'Enter' };
 // `open` says which levels may be started from the title, one true or false for each level in
 // their order (all of them if not said); `top` is the first of the levels the title lists, when
 // there are more than it lists at once. `coarse` says the pointer is a thumb: the title then lists
-// `SHELL.rowsTouch` at once, not `SHELL.rows`.
+// `SHELL.rowsTouch` at once, not `SHELL.rows`, and the settings screen shows no controls until a key
+// has been pressed.
 export function createShell(state = 'title', levels = 1, chosen = 0, open = null, coarse = false) {
   const to = (next) => {
     s.state = next;
@@ -153,10 +154,11 @@ export function createShell(state = 'title', levels = 1, chosen = 0, open = null
   };
   // How many lines the thumb drawing the list has turned it by so far.
   let drawn = 0;
-  // What a key asks for.
+  // What a key asks for. The settings screen is told of every key, a Shift too, since one may be
+  // given to a control.
   const answer = (code) => {
-    if (QUIET.test(code)) return null;
     if (s.settings) return screenKey(s.settings, code);
+    if (QUIET.test(code)) return null;
     if (code === 'KeyO' && (s.state === 'title' || s.state === 'paused')) return 'settings';
     if (code === 'KeyM') return 'mute';
     if (code === 'KeyF') return 'fullscreen';
@@ -178,6 +180,9 @@ export function createShell(state = 'title', levels = 1, chosen = 0, open = null
     open: Array.isArray(open) ? [...open] : null,
     top: 0,
     rows: coarse ? SHELL.rowsTouch : SHELL.rows,
+    // Whether a key has been pressed this visit: a phone that has only been touched is not shown
+    // what only keys can do (the settings screen's controls).
+    keyed: false,
     // Whether the level at this place may be started. With nothing said of which are open, all are.
     isOpen: (i) => !s.open || s.open[i] === true,
     // Whether there is a level after the one chosen, for the cleared screen to offer.
@@ -236,7 +241,7 @@ export function createShell(state = 'title', levels = 1, chosen = 0, open = null
     // stays what it was, so the game stays paused behind it and the title stays alive, and leaving
     // it is going back to that. `screen` opens it and `unscreen` leaves it.
     settings: null,
-    screen: () => (s.state === 'title' || s.state === 'paused') && !s.settings && !!(s.settings = openScreen(s.state)),
+    screen: () => (s.state === 'title' || s.state === 'paused') && !s.settings && !!(s.settings = openScreen(s.state, s.keyed || !coarse)),
     unscreen: () => !!s.settings && !(s.settings = null),
     // Whether the cleared screen has stood long enough to be dismissed.
     get ready() {
@@ -249,7 +254,10 @@ export function createShell(state = 'title', levels = 1, chosen = 0, open = null
     // 'fullscreen' or null; and while the settings screen is open, what it says a key means
     // (`screenKey` in src/settings-screen.js). It changes nothing: the caller does what is asked.
     key(code) {
-      return typeof code === 'string' ? answer(code) : null;
+      if (typeof code !== 'string') return null;
+      s.keyed = true;
+      if (s.settings) s.settings.keys = true;
+      return answer(code);
     },
     // The same for a fresh press of a gamepad's button, by its name as src/input.js gives it: 'up',
     // 'down', 'left' and 'right' (the d-pad, or the left stick pushed past its dead middle), 'a',
@@ -259,6 +267,10 @@ export function createShell(state = 'title', levels = 1, chosen = 0, open = null
     // Select opens the settings where O would. In play the other buttons are controls, not the shell's.
     pad(button) {
       if (s.settings) {
+        // While a control waits for a key, B or Start stops it waiting and nothing else does anything:
+        // a pad's button is not a key to give it.
+        const c = s.settings.controls;
+        if (c?.waiting) return button === 'b' || button === 'start' ? { screen: { controls: { ...c, waiting: false } } } : null;
         const code = PAD_KEYS[button] ?? (button === 'b' || button === 'start' || button === 'select' ? 'Escape' : null);
         return code ? answer(code) : null;
       }

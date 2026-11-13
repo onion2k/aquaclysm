@@ -20,8 +20,8 @@
 //     each level; and the share of the picture the buttons cover, said, not judged
 //   - left, right, jet and freeze held at once by four touches, each let go on its own
 //   - the title's list, pause and the cleared screen, worked by taps alone; and every thing drawn
-//     to be touched on the title, the settings screen (from the title and from the pause), the
-//     pause and the cleared screen, measured as its target: 48 pixels each way at the least, and
+//     to be touched on the title, the settings screen (from the title and from the pause, and
+//     with its controls line and list once a key is pressed), the pause and the cleared screen, measured as its target: 48 pixels each way at the least, and
 //     none over another
 //   - ten made-up levels on the title: two lines at once, turned by a thumb drawn up and down the
 //     list and by its arrows, and a stroke starting nothing
@@ -306,6 +306,18 @@ for (const size of SIZES) {
   await tapAt(page, await targetBox(tool, (t) => t.on?.settings === 'back'));
   await frames(page);
   check(`${where}: a tap on back leaves it for the title`, (await read(() => sluice.settings.open)) === false && (await state()).shell === 'title');
+  // A key pressed (a keyboard on the phone): the settings show the controls line, and its list.
+  await page.keyboard.press('KeyO');
+  await frames(page);
+  await thumbs(where, 'the settings, a key pressed', tool, 12);
+  await tapAt(page, await targetBox(tool, (t) => t.on?.settings === 'controls'));
+  await frames(page);
+  check(`${where}: with a key pressed, a tap on the controls line opens the list of controls`, !!(await read(() => sluice.settings.controls)));
+  await thumbs(where, 'the list of controls', tool, 9);
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Escape');
+  await frames(page);
+  check(`${where}: Escape twice leaves the list and the settings`, (await read(() => sluice.settings.open)) === false && (await state()).shell === 'title');
   if (LEVELS.length > 1) {
     await tapAt(page, lines[1]);
     await frames(page);

@@ -2,12 +2,14 @@
 // visits. One record in `localStorage` under `sluice.settings.v1`, beside the saved runs and
 // never in them (`src/save.js` is not touched by it):
 //
-//   { v: 1, motion: 'full' | 'less' | 'still', picture: 'auto' | 'low' | 'middle' | 'high', sound: 'on' | 'off' }
+//   { v: 1, motion: 'full' | 'less' | 'still', picture: 'auto' | 'low' | 'middle' | 'high', sound: 'on' | 'off',
+//     keys: { left: [code, code?], right: [...], jet: [...], freeze: [...] } }
 //
-// Every setting is one of a few choices, said in `CHOICES` in the order the settings screen
-// lists them (`src/settings-screen.js`). A new setting is a new entry there and in `start`, and
-// the screen finds it; part C's controls are to be kept here too, as a field of their own beside
-// these, cleaned as these are.
+// Every setting but the keys is one of a few choices, said in `CHOICES` in the order the settings
+// screen lists them (`src/settings-screen.js`). A new setting is a new entry there and in `start`,
+// and the screen finds it. The keys are each control's one or two keys, by the browser's key codes
+// (`KeyA`, `ArrowUp`, `Space`), as `src/input.js` reads them; a map that is not the four controls
+// with one or two known keys each, no key given twice and none the shell keeps, is the default map.
 //
 // It is the picture's and the sound's, never the game's: the game, the ghost and the proof do not
 // read it, so nothing here can change a run.
@@ -36,13 +38,75 @@ export const MOTION = { full: 1, less: 0.5, still: 0 };
 // The post pass's tier each choice of `picture` holds it at, or null for the governor's.
 export const PICTURE = { auto: null, low: 0, middle: 1, high: 2 };
 
+// The controls, in the order the settings screen lists them, and the keys each has at first.
+export const CONTROLS = ['left', 'right', 'jet', 'freeze'];
+export const KEYS = { left: ['ArrowLeft', 'KeyA'], right: ['ArrowRight', 'KeyD'], jet: ['ArrowUp', 'Space'], freeze: ['KeyX', 'ShiftLeft'] };
+// How many keys a control may have.
+export const MOST_KEYS = 2;
+// Keys that are kept for something else, and so never given to a control, each with what it is for.
+export const KEPT = { Escape: 'back', Backquote: 'panel', KeyO: 'settings', KeyP: 'pause', KeyR: 'restart', KeyM: 'sound', KeyF: 'fullscreen', KeyN: 'onward', Enter: 'choose', NumpadEnter: 'choose' };
+// The keys a control may have: letters, digits, the arrows, the space bar, a Shift, a Control or an
+// Alt, and a few marks; the shell's own among them are `KEPT`. The two Shifts are one key, as are the
+// two Controls and the two Alts: either works one bound, and the left one's code is kept.
+const LETTERS = [...'ABCDEFGHIJKLMNOPQRSTUVWXYZ'].map((c) => `Key${c}`);
+const DIGITS = [...'0123456789'].map((c) => `Digit${c}`);
+export const KNOWN = new Set([...LETTERS, ...DIGITS, 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Space', 'ShiftLeft', 'ControlLeft', 'AltLeft', 'Comma', 'Period', 'Slash', 'Minus', 'Quote']);
+const ONE_KEY = { ShiftRight: 'ShiftLeft', ControlRight: 'ControlLeft', AltRight: 'AltLeft' };
+export const sameKey = (code) => (typeof code === 'string' && Object.hasOwn(ONE_KEY, code) ? ONE_KEY[code] : code);
+const copyKeys = (keys) => Object.fromEntries(CONTROLS.map((c) => [c, [...keys[c]]]));
+
 const isRecord = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
+
+// A map of keys as written, or null if it is not one: the four controls and nothing else, each with
+// one or two keys that are known and not kept, and no key given twice.
+export function cleanKeys(raw) {
+  if (!isRecord(raw)) return null;
+  const names = Object.keys(raw);
+  if (names.length !== CONTROLS.length || !CONTROLS.every((c) => Object.hasOwn(raw, c))) return null;
+  const seen = new Set();
+  for (const c of CONTROLS) {
+    const list = raw[c];
+    if (!Array.isArray(list) || list.length < 1 || list.length > MOST_KEYS) return null;
+    for (const code of list) {
+      if (typeof code !== 'string' || !KNOWN.has(code) || Object.hasOwn(KEPT, code) || seen.has(code)) return null;
+      seen.add(code);
+    }
+  }
+  return copyKeys(raw);
+}
+
+// The settings with `code` given to a control's slot (0 or 1), and why not if it is refused:
+// `{ settings, refused }`, `refused` the code that was refused or 'unknown' for a key no control may
+// have, or 'last' when it would leave another control with no key at all. A key already another
+// control's swaps with it: that control has, in that slot, the key this slot had.
+export function withKey(settings, control, slot, code) {
+  code = sameKey(code);
+  if (!CONTROLS.includes(control) || !(slot === 0 || slot === 1)) return { settings, refused: 'unknown' };
+  if (typeof code !== 'string' || Object.hasOwn(KEPT, code)) return { settings, refused: typeof code === 'string' ? code : 'unknown' };
+  if (!KNOWN.has(code)) return { settings, refused: 'unknown' };
+  const keys = copyKeys(cleanKeys(settings?.keys) ?? KEYS);
+  const mine = keys[control];
+  const at = Math.min(slot, mine.length);
+  const old = mine[at] ?? null;
+  if (old === code) return { settings: { ...settings, keys } };
+  const owner = CONTROLS.find((c) => keys[c].includes(code));
+  if (owner) {
+    const theirs = keys[owner];
+    const i = theirs.indexOf(code);
+    if (old === null) {
+      if (theirs.length === 1) return { settings, refused: 'last' };
+      theirs.splice(i, 1);
+    } else theirs[i] = old;
+  }
+  mine[at] = code;
+  return { settings: { ...settings, keys } };
+}
 const choice = (name, v, fallback) => (CHOICES[name].includes(v) ? v : fallback);
 
 // Every setting at its default: motion is still where the browser says its player wants less
 // motion (`prefers-reduced-motion: reduce`), and full otherwise.
 export function start({ reducedMotion = false } = {}) {
-  return { motion: reducedMotion ? 'still' : 'full', picture: 'auto', sound: 'on' };
+  return { motion: reducedMotion ? 'still' : 'full', picture: 'auto', sound: 'on', keys: copyKeys(KEYS) };
 }
 
 // Whether this page's browser asks for less motion. False where it cannot be asked.
@@ -59,6 +123,7 @@ export function cleanSettings(raw, base = start()) {
   const out = { ...base };
   if (!isRecord(raw) || raw.v !== 1) return out;
   for (const name of Object.keys(CHOICES)) out[name] = choice(name, raw[name], base[name]);
+  out.keys = cleanKeys(raw.keys) ?? copyKeys(base.keys ?? KEYS);
   return out;
 }
 
