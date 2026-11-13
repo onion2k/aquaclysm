@@ -1,0 +1,106 @@
+# Levels: two more, and the reasons to play all three
+
+State: designed, 2026-11-13. Not building: it waits on pass 3 (`plans/toys.md`), whose
+parts these levels are made of, and is to be read against the code as it stands then.
+Pass 4 of `plans/great.md`.
+
+A level is a module in `src/levels/`: its tiles, its parts in order, the `stages` that
+`tools/reach.mjs` proves, its medals. Every level is the size of the liquid's grid (180 by
+64 tiles), holds at most sixteen sources of water and thirty-two sensors, and keeps the
+count of particles near level one's (about 19,000), since that is what has been seen to
+hold a frame.
+
+What holds for every level: the player is never stuck (the proof finds nowhere to be
+stuck at every stage); nothing hurts them; the first use of a new thing is safe, alone on
+the screen, and cannot be missed; the second use asks a little of the player; the third
+is combined with something they already know. A level teaches without words: a thing is
+shown working before the player must work it, and where a picture on the wall helps, it is
+a picture.
+
+Each level is one builder's part, built beside the other. A level's builder lays the
+tiles, places the parts, writes the stages, and plays it through with the real liquid in
+`tools/play.mjs` (which takes a level's own script from `tools/plays/<id>.mjs`).
+
+## Level two: Coldstore
+
+What it is for: ice melted by the jetpack, and two improvements found. It assumes nothing:
+the player arrives with the plain pack.
+
+1. **Thin ice.** The way on is a floor of ice over a drop, with a gem frozen under it in
+   plain sight. Walking on it is safe. The gem is the bait: hover over it and the flame
+   opens the floor. The player falls through, takes the gem, and lands by a sprout that
+   the meltwater (the ice was wet) is already running towards. Lesson: the flame melts
+   what is under it.
+2. **The frozen store.** A tank frozen solid, open at the top, over two chutes: one runs
+   to a bucket on a gate, the other to a drain. The player stands on the ice and burns a
+   hole down through it. Burn over the right chute and the gate opens; burn over the
+   wrong one and the water goes to the drain and comes back as water, lying on the ice,
+   to be sent again. Lesson: where it is melted is where it goes.
+3. **The twin burner,** on a plinth behind that gate, at the foot of a chimney too tall
+   for the plain pack. The first half of the level is proved with the plain pack and the
+   second with the twin: the chimney is the proof the player feels.
+4. **The magnet,** at the top of the chimney, at the mouth of a hall hung with a loose
+   cloud of gems. Run through and they come. This is the level's moment of plain joy and
+   asks nothing.
+5. **The frozen fall.** A waterfall frozen where it stands, damming the channel that feeds
+   a wheel. It is melted from the top, a little at a time, with ledges beside it to land
+   and refuel on; as it goes the water runs, the wheel turns, the door opens. The exit.
+
+Off the main line: a golden gem under a lid of ice in a basin of water, which must be
+melted without flooding the way out; three sprouts, one watered only by meltwater sent
+the long way round.
+
+## Level three: Floodgate
+
+What it is for: the freeze tool, routing and the water toys. It assumes the twin burner
+and the magnet, which the player holds from its first step.
+
+1. **The frost coil,** found in the first room, beside a stream that falls across the way
+   on from a tank that never empties (its water drains and comes back). The ledge beyond
+   is too high. Freeze the stream and it is a pillar: land on it, refuel, hop up. Lesson:
+   frozen water is somewhere to stand.
+2. **The leaking bucket,** on a gate. It has a hole: it empties as fast as it fills, and
+   the gate only twitches. Frozen while water is in it, it holds its weight, and the gate
+   stays open until the frost thaws, twenty-five seconds on. Through, at a run. Lesson:
+   frozen water stays where it is, for a while.
+3. **The fork.** A lever throws a flap: left, the stream fills a well and a lift rises;
+   right, it feeds a fountain. The lift's ledge has gems and nothing else. The fountain
+   carries the player up a shaft to the level's upper half, and to a second lever that
+   sends the same water on. Lesson: one stream, more than one use, in an order.
+4. **The shallows.** A wide basin under a low roof, too shallow to float in and too wide
+   to fly. A crate drifts in it. Freeze the surface ahead and walk; or ride the crate; or
+   both. The first place the level lets the player choose.
+5. **The tipper,** filling and throwing in time across a gap, onto the paddles of a wheel
+   that winds the last door. Between throws the player crosses under its arc. The exit.
+
+Off the main line: a golden gem in a tank that can only be reached by freezing a stair of
+three pillars out of one falling stream before the first thaws; four sprouts, one of them
+watered only by a thrown bucketful.
+
+## Level one, taught without words
+
+The first thirty seconds of level one, redrawn: the player starts facing a wall painting
+of a figure, a flame under it, rising to a valve; the first valve is where the first
+burn carries them; the first tank pours before they have had to find anything. Every hint
+that is text today becomes a picture on a wall or goes. One hint may stay in words: how to
+restart.
+
+## Reasons to play again
+
+- **A title that lists the levels,** each with its best clock, its medal, and four marks:
+  every gem, every bloom, the golden gem, and a gold medal. A level is open when the one
+  before it has been cleared once.
+- **Medals** for each level, set from its builder's own clean run: gold a little under
+  it, silver half as long again, bronze twice.
+- **Routes for the quick.** In each level one shortcut that skips nothing the proof needs
+  but saves seconds for a player who has the knack: a burn held to the last drop, a wall
+  cleared by a hair. Each is shown possible by `tools/reach.mjs` and is not needed.
+
+## A hunt for places to be stuck
+
+`tools/wander.mjs`: a player that knows nothing, playing each level with the real liquid
+on the GPU for some minutes: random flights, every valve and lever it meets, the freeze
+tool at random. Every few seconds it stops and asks the proof's own question from where
+it stands, with the water as it now lies: can every goal still be reached? It keeps what
+it did, so a place it finds can be walked to again. It runs outside the full check, and a
+level is not finished until an hour of it finds nothing.
