@@ -15,6 +15,13 @@
 //            the event, the id of the part it must come from, and the short name the readouts
 //            show; [] for none, and no more than the saved record keeps
 //
+// and it may give back as well:
+//
+//   assumes  the gifts the player holds from the first step, as names: the game starts with them
+//            in `game.kit`, whatever the saved record says, and each kind's `begin` hands over
+//            what holding them does. Left out, the player holds nothing. A stage in `stages` may
+//            say `holds`, the gifts held while tools/reach.mjs searches it.
+//
 // `checkLevel` says what is wrong with one, and tools/rules.mjs runs it over the registry.
 import one from './one.js';
 

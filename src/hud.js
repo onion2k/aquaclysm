@@ -3,9 +3,10 @@
 // drawn on a layer of their own, so whatever is done to the picture of the world (light,
 // glow, shake) is not done to them. Nothing here decides anything: what a medal is, which
 // split was made and how far ahead it is all arrive worked out, and are only shown. It knows no
-// kind of part: it counts the game's tallies, and a hint is whatever a part's effect says is the
-// thing to do.
+// kind of part: it counts the game's tallies, a hint is whatever a part's effect says is the
+// thing to do, and a readout beyond the gems and blooms is whatever a part's picture gives.
 import { effectsOf } from './effects/index.js';
+import * as PICTURES from './pictures/index.js';
 import { C } from './palette.js';
 import { drawText, textWidth, centred, eachCell } from './font.js';
 import { sprite, GEM, GEM_KEY, GOLD, GOLD_SMALL, GOLD_KEY, FLOWER, PLANT_KEY } from './draw.js';
@@ -32,6 +33,12 @@ export const HUD = {
   levelsY: 116,
   levelsGap: 11,
   levelsMost: 5,
+  // The readouts that parts give run along the top after the gems and the blooms, and onto a
+  // second row under them when the first is full: on a phone they keep left of this, clear of
+  // the buttons along the top right, and on a desk left of this.
+  rowTouch: 320,
+  rowDesk: 470,
+  rowTwoX: 73,
 };
 
 const MEDAL = {
@@ -102,18 +109,40 @@ export function drawMedal(ctx, name, x, y, s = 1) {
 
 // One readout: a dark plate, a small picture and a count. The count is lit for a moment after it
 // changes. A badge, if there is one, is a smaller picture after the count, on the same plate.
-function readout(ctx, x, rows, key, text, lit, badge = null) {
+// `y` is the top of its plate.
+const readoutWidth = (rows, text, badge = null) => rows[0].length + 6 + textWidth(text) + (badge ? badge[0].length + 3 : 0);
+function readout(ctx, x, rows, key, text, lit, badge = null, y = 5) {
   const icon = rows[0].length;
-  const w = icon + 6 + textWidth(text) + (badge ? badge[0].length + 3 : 0);
+  const w = readoutWidth(rows, text, badge);
   ctx.fillStyle = C.night;
-  ctx.fillRect(x, 5, w, 9);
-  sprite(ctx, rows, x + 2, 6, false, key);
-  drawText(ctx, text, x + icon + 4, 7, lit ? C.yellow : C.silver);
-  if (badge) sprite(ctx, badge, x + icon + 6 + textWidth(text), 7, false, GOLD_KEY);
+  ctx.fillRect(x, y, w, 9);
+  sprite(ctx, rows, x + 2, y + 1, false, key);
+  drawText(ctx, text, x + icon + 4, y + 2, lit ? C.yellow : C.silver);
+  if (badge) sprite(ctx, badge, x + icon + 6 + textWidth(text), y + 2, false, GOLD_KEY);
   return x + w + 4;
 }
 
-function readouts(ctx, g, ui) {
+// What every part's picture gives for the readouts this frame, in the level's order: each
+// { icon, key, text, lit }, `icon` rows of letters and `key` their colours as `sprite` takes
+// them, `text` a few characters, and `lit` whether to light it as a count is lit when it rises.
+// The parts that have a picture with a readout are found once for each game.
+const READS = new WeakMap();
+function partReadouts(g, pictures) {
+  let list = READS.get(g);
+  if (!list || list.pictures !== pictures) {
+    list = (g.parts ?? []).filter((p) => Object.hasOwn(pictures, p.kind) && pictures[p.kind].readout);
+    list.pictures = pictures;
+    READS.set(g, list);
+  }
+  const out = [];
+  for (const part of list) {
+    const said = pictures[part.kind].readout(part, g);
+    if (said && said.icon?.length && typeof said.text === 'string') out.push(said);
+  }
+  return out;
+}
+
+function readouts(ctx, g, ui, pictures) {
   const p = g.player;
   ctx.fillStyle = C.night;
   ctx.fillRect(5, 5, 64, 9);
@@ -131,6 +160,16 @@ function readouts(ctx, g, ui) {
   let x = readout(ctx, 73, GEM, GEM_KEY, `${gems.got}/${gems.total}`, lit(gems.at), gold ? GOLD_SMALL : null);
   x = readout(ctx, x, FLOWER, PLANT_KEY, `${blooms.got}/${blooms.total}`, lit(blooms.at));
   const time = clock(g.won ? g.wonAt : g.time, false);
+  // Then what the parts give, as many on the first row as leave room for the clock and its
+  // medal, and the rest on a second row under the gems.
+  const tail = textWidth(time) + 8 + (ui.reach ? 15 : 0);
+  const edge = ui.touch ? HUD.rowTouch : HUD.rowDesk;
+  let x2 = HUD.rowTwoX;
+  for (const r of partReadouts(g, pictures)) {
+    const w = readoutWidth(r.icon, r.text) + 4;
+    if (x2 === HUD.rowTwoX && x + w + tail <= edge) x = readout(ctx, x, r.icon, r.key, r.text, !!r.lit);
+    else if (x2 + w <= edge) x2 = readout(ctx, x2, r.icon, r.key, r.text, !!r.lit, null, 16);
+  }
   ctx.fillStyle = C.night;
   ctx.fillRect(x, 5, textWidth(time) + 4, 9);
   drawText(ctx, time, x + 2, 7, g.won ? C.lime : C.silver);
@@ -144,15 +183,17 @@ function readouts(ctx, g, ui) {
 
   // A split, just made: where, when, and how far ahead of the best run's (green) or behind.
   const sp = ui.split;
+  // It goes under the second row of readouts, if there is one.
+  const sy = x2 === HUD.rowTwoX ? 16 : 27;
   if (sp && g.time - sp.at < SHELL.splitShown) {
     const name = splitName(g, sp.i);
     const when = clock(sp.time, true);
     const d = sp.delta === null ? '' : delta(sp.delta);
     const w = textWidth(name) + textWidth(when) + (d ? textWidth(d) + 6 : 0) + 10;
-    plate(ctx, 5, 16, w, 9, 0.9);
-    drawText(ctx, name, 7, 18, C.steel);
-    drawText(ctx, when, 11 + textWidth(name), 18, C.white);
-    if (d) drawText(ctx, d, 17 + textWidth(name) + textWidth(when), 18, sp.delta <= 0 ? C.lime : C.orange);
+    plate(ctx, 5, sy, w, 9, 0.9);
+    drawText(ctx, name, 7, sy + 2, C.steel);
+    drawText(ctx, when, 11 + textWidth(name), sy + 2, C.white);
+    if (d) drawText(ctx, d, 17 + textWidth(name) + textWidth(when), sy + 2, sp.delta <= 0 ? C.lime : C.orange);
   }
 }
 
@@ -476,7 +517,8 @@ function drawCleared(ctx, g, ui, targets) {
 // gem was ever found and found in this run, `medals` are the level's, `levels` the names of the
 // levels there are, `chosen` the place of the one chosen, and `onward` the next one's name or null.
 // Gives back what was drawn to be touched, each `{ on, x, y, w, h }` in the layer's pixels.
-export function drawHud(ctx, g, ui) {
+// `pictures` is every kind's picture, unless a tool hands it others besides.
+export function drawHud(ctx, g, ui, pictures = PICTURES) {
   ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height);
   const targets = [];
   const state = ui.state ?? 'playing';
@@ -484,7 +526,7 @@ export function drawHud(ctx, g, ui) {
     drawTitle(ctx, ui, targets);
     return targets;
   }
-  readouts(ctx, g, ui);
+  readouts(ctx, g, ui, pictures);
   if (state === 'playing') hints(ctx, g, ui);
   else if (state === 'paused') drawPause(ctx, g, ui);
   else if (state === 'cleared') drawCleared(ctx, g, ui, targets);

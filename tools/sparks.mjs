@@ -93,7 +93,7 @@ const still = (game) => {
   return game;
 };
 
-// Every event in the header of src/game.js, with made-up particulars, and one nobody has heard of.
+// Every event the game had when this list was written (`listEvents` in src/game.js has them all), with made-up particulars, and one nobody has heard of.
 function madeUpEvent(i, game, rnd) {
   const p = game.player;
   const x = p.x + T.playerW / 2;

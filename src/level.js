@@ -30,11 +30,12 @@ export function buildLevel(id = 'one') {
 // the level's order (in level one, every tank and then the pool). Each is { kind, index, id,
 // source, x, y, w, h }: `index` is its place among its own kind, `source` its place in this
 // list, and the box is in tiles. A particle's last float is its `source` plus one, so a tool or
-// a shader can tell which source a drop came from and where it is to go back to.
-export function sources(level) {
+// a shader can tell which source a drop came from and where it is to go back to. `kinds` is
+// every kind there is, unless a tool hands it others besides, as `createGame` takes them.
+export function sources(level, kinds = KINDS) {
   const seen = {};
   return level.parts
-    .filter((p) => KINDS[p.kind]?.source)
+    .filter((p) => kinds[p.kind]?.source)
     .map((p, source) => ({ kind: p.kind, index: (seen[p.kind] = (seen[p.kind] ?? -1) + 1), id: p.id, x: p.x, y: p.y, w: p.w, h: p.h, source }));
 }
 
@@ -42,12 +43,12 @@ export function sources(level) {
 // Six floats a particle: position, velocity, a drying timer, and which source it was laid in,
 // plus one. The shaders take anything of a half or more in that last float as alive, and a
 // particle that dries or drains is set to nought, so a source's number is its alive flag too.
-export function seedParticles(level, seed) {
+export function seedParticles(level, seed, kinds = KINDS) {
   const rnd = mulberry32(seed);
   const out = [];
   let source = 0;
   for (const p of level.parts) {
-    const kind = KINDS[p.kind];
+    const kind = kinds[p.kind];
     if (!kind?.source) continue;
     const tag = ++source;
     kind.lay?.(p, rnd, (x, y) => out.push(x, y, 0, 0, 0, tag));

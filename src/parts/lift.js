@@ -10,6 +10,7 @@ import { TILE, CELL, CPT, SOLID_PLAYER } from '../levels/grid.js';
 import { T } from '../tuning.js';
 
 export default {
+  events: { liftTop: 'the lift arrived at the top' },
   create: (def) => ({ ...def, rise: 0, charge: 0 }),
   step(lift, ctx) {
     const p = ctx.player;

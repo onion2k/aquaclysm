@@ -11,6 +11,7 @@ const near = { x: 0, y: 0, w: 0, h: 0 };
 export default {
   // Its count is kept by the game as `game.tally.gems`, so the readouts can say so many of so many.
   tally: 'gems',
+  events: { gem: '{x, y, got} a gem was picked up' },
   create: (def) => ({ ...def, taken: false }),
   // Asked each step, so that the reach in `src/tuning.js` can be changed while the game runs. A
   // box is looked at once and let go, so every gem's is the same object, filled in afresh: there

@@ -7,16 +7,16 @@
 //   node tools/hear.mjs --wav tmp/a.wav  and the scripted minute written out, for a person to play
 //
 // It exits non-zero on silence, on a sample over full scale, on a NaN, on any event in the
-// header of src/game.js that adds no sound, and on any of the things the sound is meant to
+// game's list of events (`listEvents` in src/game.js) that adds no sound, and on any of the things the sound is meant to
 // follow (thrust, fuel, flow, nearness, side, wetness, moving machinery, progress, mute,
 // restart) making no difference. It says what it measured either way. It cannot say whether
 // any of it sounds good: only a person can.
 //
 // The browser runs in mode `dry`: no liquid and no GPU, which sound does not need.
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { open } from './browser.mjs';
+import { listEvents } from '../src/game.js';
 
 // What counts as heard, in decibels below full scale. The bed of cave air sits near -45, so a
 // sound that adds less than this to it would be lost under it.
@@ -29,19 +29,11 @@ const arg = (name) => {
   return i < 0 ? null : (process.argv[i + 1] ?? '');
 };
 
-// The events are read from the game's own header, so one added there and not given a sound
-// fails here without this file being told. A name is whatever stands at the start of a
-// column, with its fields in braces; the words that describe it never end in a wide gap.
+// The events are gathered from where they are said: each kind's `events`, and the game's own
+// (`listEvents` in src/game.js), so one added to a kind and not given a sound fails here
+// without this file being told.
 function eventList() {
-  const src = readFileSync(fileURLToPath(new URL('../src/game.js', import.meta.url)), 'utf8');
-  const head = src.slice(src.indexOf('// What happened'), src.indexOf('// Which sensor'));
-  const out = [];
-  for (const line of head.split('\n')) {
-    for (const m of line.matchAll(/(?:^\/\/ {2,}| {2,})([a-z]\w*(?:, [a-z]\w*)*)(?: \{([^}]*)\})?(?= {2,}\S)/g)) {
-      for (const name of m[1].split(', ')) out.push({ name, fields: m[2] ? m[2].split(',').map((f) => f.trim()) : [] });
-    }
-  }
-  return out;
+  return listEvents().map(({ name, fields }) => ({ name, fields }));
 }
 
 // Everything below this line and above `install`'s end runs in the page. It is one function
@@ -439,7 +431,7 @@ try {
   const take = (name, seconds, scene, ...args) => read((a) => hear.take(...a), [name, seconds, scene, ...args]);
   const measure = (a, b, from, to) => read((x) => hear.measure(...x), [a, b, from, to]);
 
-  check('the list of events is read from the header of src/game.js', events.length >= 14, events.map((e) => e.name).join(' '));
+  check('the list of events is gathered from the kinds and the game', events.length >= 14, events.map((e) => e.name).join(' '));
 
   // Nothing before the first touch.
   const live = await read(() => hear.live());

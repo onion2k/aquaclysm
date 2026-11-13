@@ -3,8 +3,10 @@
 // so a flow sent the wrong way can always be sent again and the player is never stuck for
 // want of water. This is the table the liquid is handed: one inlet for each of the level's
 // sources, in the order `sources(level)` numbers them, which is the order the particles
-// were told their source in.
+// were told their source in. Each source's kind is asked for its inlet (`inlet(part)`, see
+// src/parts/index.js), and one that says nothing has the band below. This file knows no kind.
 import { TILE, sources } from './level.js';
+import * as KINDS from './parts/index.js';
 
 export const RETURNS = {
   // The inlet is a band this many pixels deep along the top of the source, so returning water
@@ -14,14 +16,27 @@ export const RETURNS = {
   inset: 2,
 };
 
-// An entry is { x, y, w, h, vx, vy } in level pixels and pixels a second: see `reset` in liquid.js.
-export function returnTable(level) {
-  return sources(level).map((s) => ({
+// The inlet a source has if its kind says nothing: the band along the top of its box, which is
+// in tiles, as `sources(level)` gives it and as the level's entry has it.
+export function band(s) {
+  return {
     x: s.x * TILE + RETURNS.inset,
     y: s.y * TILE + RETURNS.inset,
     w: s.w * TILE - RETURNS.inset * 2,
     h: Math.min(RETURNS.band, s.h * TILE - RETURNS.inset * 2),
     vx: 0,
     vy: 0,
-  }));
+  };
+}
+
+// An entry is { x, y, w, h, vx, vy, back, hold } in level pixels and pixels a second, or null
+// for a source that takes nothing back: see `reset` in liquid.js. `kinds` is every kind there
+// is unless a tool hands it others besides, as `createGame` takes them.
+export function returnTable(level, kinds = KINDS) {
+  const byId = new Map(level.parts.map((p) => [p.id, p]));
+  // A kind that gives back nothing (undefined) for a part has the band; null is no inlet at all.
+  return sources(level, kinds).map((s) => {
+    const said = kinds[s.kind].inlet?.(byId.get(s.id));
+    return said === undefined ? band(s) : said;
+  });
 }

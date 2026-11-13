@@ -7,7 +7,7 @@
 // the address asks for another by its id (`?level=one`), and the title chooses among them.
 import { buildLevel, seedParticles, PX_W, PX_H } from './level.js';
 import { LEVELS } from './levels/index.js';
-import { createGame, step, probeRects, PROBES } from './game.js';
+import { createGame, step, relay, probeRects, PROBES } from './game.js';
 import { createLiquid } from './liquid.js';
 import { returnTable } from './returns.js';
 import { createPost, P } from './post.js';
@@ -302,8 +302,12 @@ function world() {
 }
 
 // One step of the game. A live step is the run itself: it is split, recorded and buzzed for.
+// The game is handed the last window of the liquid to land, and what it asked of the liquid in
+// the step (a window, an inlet changed) is handed on before the liquid's own step, so that it
+// is sent with it. With no table of inlets (`?noreturn`) a changed inlet is not handed on.
 function advance(controls, live) {
-  step(game, controls, liquid.sensors, liquid.seen, T.step);
+  step(game, controls, liquid.sensors, liquid.seen, T.step, liquid.window);
+  relay(game, liquid, returns !== undefined);
   let won = false;
   for (const e of game.events) {
     fx.event(e, game);
@@ -406,6 +410,8 @@ function frame(now) {
   stats.steps = n;
   stats.quality = quality;
 
+  // A control beyond the three has its button only while the game wants it.
+  input.show('freeze', game.wants.freeze);
   // The picture is handed its clock with the view, so that what flickers in it runs on the title.
   const cam = { ...view(), clock: shown };
   drawBack(backCtx, art, game, cam);
@@ -428,7 +434,8 @@ function frame(now) {
 requestAnimationFrame(frame);
 
 // The test API, and the same thing for poking at the game from the console: read the state,
-// move the player, hold a control, see what has happened, and drive the shell.
+// move the player, hold a control ({ left, right, jet, freeze }), see what has happened, and
+// drive the shell.
 window.sluice = {
   get game() {
     return game;
@@ -438,6 +445,10 @@ window.sluice = {
   },
   get particles() {
     return liquid.count;
+  },
+  // The last window of the liquid's density to land, as the game is handed it each step, or null.
+  get window() {
+    return liquid.window;
   },
   get best() {
     return save.best;
@@ -464,6 +475,10 @@ window.sluice = {
   },
   hold(controls) {
     Object.assign(input.state, controls);
+  },
+  // The controls as they are held now, by the keys, the buttons or `hold`: a copy, to be read.
+  get held() {
+    return { ...input.state };
   },
   // The shell: its state ('title', 'playing', 'paused' or 'cleared') and its clock, and the
   // ways out of each, as a key or a tap would take them.

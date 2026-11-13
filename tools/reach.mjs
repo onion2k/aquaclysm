@@ -5,7 +5,10 @@
 //
 // The stages are the level's own data (`stages`, from its file in src/levels/): each names the
 // parts already worked, which each kind knows how to stand in for without the liquid (`work`),
-// what must be reached and what must not. Nothing here knows what a bucket or a raft is.
+// what must be reached and what must not, and may name the gifts the player holds while it is
+// searched (`holds`, a list of names: the stage's game assumes them, as a level's `assumes` are,
+// so a level with an improvement in it is proved in two halves, before and after it is found).
+// Nothing here knows what a bucket or a raft is.
 //
 // It explores by playing: from every place the player can stand it tries a few hundred random
 // flights and walks, and keeps each new place they come to rest. That finds what can be
@@ -14,31 +17,23 @@
 //   node tools/reach.mjs              level one's stages, pass or fail
 //   node tools/reach.mjs --level id   another level's
 //   node tools/reach.mjs --map        the level drawn as text first
+//
+// A check of a kind of its own (tools/kinds/) imports `explore` and `met` to search a made-up
+// level with made-up kinds; run as a command, this file proves a level of the registry.
+import { pathToFileURL } from 'node:url';
 import { buildLevel, mulberry32, TILE, CELL, W, H, ROCK, METAL, GLASS, GRATE, DRAINPIT, LIP } from '../src/level.js';
 import { createGame, step, PROBE, PROBES } from '../src/game.js';
 import * as KINDS from '../src/parts/index.js';
 import { T } from '../src/tuning.js';
 
-const arg = (name) => {
-  const i = process.argv.indexOf(name);
-  return i < 0 ? null : process.argv[i + 1];
-};
-const level = buildLevel(arg('--level') ?? 'one');
 const dt = T.step;
-const kindOf = (part) => KINDS[part.kind];
 
-if (process.argv.includes('--map')) {
-  const glyph = { [ROCK]: '#', [METAL]: 'M', [GLASS]: '|', [GRATE]: '=', [DRAINPIT]: 'v', [LIP]: '[' };
-  for (let y = 0; y < H; y++) {
-    let row = '';
-    for (let x = 0; x < W; x++) row += glyph[level.tiles[y * W + x]] ?? ' ';
-    console.log(row);
-  }
-}
+// The game a stage is searched in: the level, assuming besides its own whatever the stage holds.
+const gameOf = (level, kinds, holds = []) => createGame(holds.length ? { ...level, assumes: [...(level.assumes ?? []), ...holds] } : level, kinds);
 
 // How high one tank of fuel lifts the player off flat ground, measured rather than worked out.
-function maxRise() {
-  const g = createGame(level);
+function maxRise(level, kinds = KINDS) {
+  const g = gameOf(level, kinds);
   const sensors = new Float32Array(PROBES * 4);
   const seen = new Float32Array(PROBES * 4);
   for (let i = 0; i < 30; i++) step(g, {}, sensors, seen, dt);
@@ -54,8 +49,9 @@ function maxRise() {
 // A stage is the level with some of its parts already worked, each as its kind says: its state
 // put as if the liquid had done it, its sensors reading what they would, step after step, and
 // any water it would leave standing felt by the player.
-function stage(worked) {
-  const g = createGame(level);
+function stage(level, kinds, worked, holds) {
+  const kindOf = (part) => kinds[part.kind];
+  const g = gameOf(level, kinds, holds);
   const sensors = new Float32Array(PROBES * 4);
   const seen = new Float32Array(PROBES * 4);
   const waters = [];
@@ -86,9 +82,11 @@ function stage(worked) {
 
 const overlaps = (p, r) => p.x < r.x + r.w && p.x + T.playerW > r.x && p.y < r.y + r.h && p.y + T.playerH > r.y;
 
-// `from` puts the player somewhere other than the start before the search begins.
-function explore({ worked, reach, not, from = null }, seed = 7) {
-  const { g, sensors, seen, feel } = stage(worked);
+// `from` puts the player somewhere other than the start before the search begins. `kinds` is
+// every kind there is, unless a check hands it others besides, as `createGame` takes them.
+export function explore(level, { worked, reach, not, from = null, holds = [] }, kinds = KINDS, seed = 7) {
+  const kindOf = (part) => kinds[part.kind];
+  const { g, sensors, seen, feel } = stage(level, kinds, worked, holds);
   const rnd = mulberry32(seed);
   const tick = (input) => {
     feel();
@@ -208,7 +206,7 @@ const inBox = ([x0, y0, x1, y1]) => (p) => {
   const feet = p.y + T.playerH;
   return cx > x0 && cx < x1 && feet > y0 && feet <= y1;
 };
-const met = (target, f) => {
+export const met = (target, f) => {
   if (typeof target === 'string') return f.reached.has(target);
   if (target.past !== undefined) return f.maxX >= target.past;
   return f.rested.some(inBox(target.rest));
@@ -216,34 +214,54 @@ const met = (target, f) => {
 const say = (target) => (typeof target === 'string' ? target : (target.say ?? JSON.stringify(target)));
 const list = (targets) => targets.map(say).join(', ');
 
-const stages = level.stages ?? [];
-let failed = 0;
-const report = (name, pass, detail = '') => {
-  if (!pass) failed++;
-  console.log(`${pass ? 'ok  ' : 'FAIL'} ${name}${detail ? '   (' + detail + ')' : ''}`);
-};
+// Run as a command: the level named, or level one, stage by stage.
+if (import.meta.url === pathToFileURL(process.argv[1]).href) main();
 
-// What the stages name must be in the level, and every gem must be somewhere a stage asks for.
-const ids = new Set(level.parts.map((p) => p.id));
-const named = stages.flatMap((s) => [...s.worked, ...s.reach, ...s.not].filter((t) => typeof t === 'string'));
-const strays = named.filter((id) => !ids.has(id));
-report('every part a stage names is in the level', stages.length > 0 && !strays.length, strays.length ? `not in it: ${[...new Set(strays)].join(', ')}` : `${stages.length} stages`);
-const takes = level.parts.filter((p) => KINDS[p.kind]?.tally && KINDS[p.kind]?.touch).map((p) => p.id);
-const asked = new Set(stages.flatMap((s) => s.reach));
-const unasked = takes.filter((id) => !asked.has(id));
-report('every gem has a stage', !unasked.length, unasked.length ? `none asks for ${unasked.join(', ')}` : `${takes.length} of them`);
+function main() {
+  const arg = (name) => {
+    const i = process.argv.indexOf(name);
+    return i < 0 ? null : process.argv[i + 1];
+  };
+  const level = buildLevel(arg('--level') ?? 'one');
 
-const rise = maxRise();
-console.log(`one tank of fuel lifts the player ${rise.toFixed(1)}px (${(rise / TILE).toFixed(1)} tiles)\n`);
+  if (process.argv.includes('--map')) {
+    const glyph = { [ROCK]: '#', [METAL]: 'M', [GLASS]: '|', [GRATE]: '=', [DRAINPIT]: 'v', [LIP]: '[' };
+    for (let y = 0; y < H; y++) {
+      let row = '';
+      for (let x = 0; x < W; x++) row += glyph[level.tiles[y * W + x]] ?? ' ';
+      console.log(row);
+    }
+  }
 
-const where = (list) => list.slice(0, 6).map((s) => `${Math.round(s.x)},${Math.round(s.y)}`).join(' ') || 'none';
-for (const s of stages) {
-  const f = explore(s);
-  const tail = `reached ${[...f.reached].filter((id) => ids.has(id)).join(',') || 'nothing'}, furthest x ${Math.round(f.maxX)}px, ${f.rests} resting places`;
-  const short = s.reach.filter((t) => !met(t, f));
-  if (s.reach.length) report(`${s.name}: ${list(s.reach)} reachable`, !short.length, short.length ? `not reached: ${list(short)}` : '');
-  const leaks = s.not.filter((t) => met(t, f));
-  if (s.not.length) report(`${s.name}: ${list(s.not)} not yet`, !leaks.length, leaks.length ? `reached: ${list(leaks)}` : '');
-  report(`${s.name}: nowhere to be stuck`, !f.stuck.length && !f.unsettled, `${f.unsettled ? 'the search began where the player cannot rest; ' : ''}stuck at ${where(f.stuck)}; ${tail}`);
+  const stages = level.stages ?? [];
+  let failed = 0;
+  const report = (name, pass, detail = '') => {
+    if (!pass) failed++;
+    console.log(`${pass ? 'ok  ' : 'FAIL'} ${name}${detail ? '   (' + detail + ')' : ''}`);
+  };
+
+  // What the stages name must be in the level, and every gem must be somewhere a stage asks for.
+  const ids = new Set(level.parts.map((p) => p.id));
+  const named = stages.flatMap((s) => [...s.worked, ...s.reach, ...s.not].filter((t) => typeof t === 'string'));
+  const strays = named.filter((id) => !ids.has(id));
+  report('every part a stage names is in the level', stages.length > 0 && !strays.length, strays.length ? `not in it: ${[...new Set(strays)].join(', ')}` : `${stages.length} stages`);
+  const takes = level.parts.filter((p) => KINDS[p.kind]?.tally && KINDS[p.kind]?.touch).map((p) => p.id);
+  const asked = new Set(stages.flatMap((s) => s.reach));
+  const unasked = takes.filter((id) => !asked.has(id));
+  report('every gem has a stage', !unasked.length, unasked.length ? `none asks for ${unasked.join(', ')}` : `${takes.length} of them`);
+
+  const rise = maxRise(level);
+  console.log(`one tank of fuel lifts the player ${rise.toFixed(1)}px (${(rise / TILE).toFixed(1)} tiles)\n`);
+
+  const where = (list) => list.slice(0, 6).map((s) => `${Math.round(s.x)},${Math.round(s.y)}`).join(' ') || 'none';
+  for (const s of stages) {
+    const f = explore(level, s);
+    const tail = `reached ${[...f.reached].filter((id) => ids.has(id)).join(',') || 'nothing'}, furthest x ${Math.round(f.maxX)}px, ${f.rests} resting places`;
+    const short = s.reach.filter((t) => !met(t, f));
+    if (s.reach.length) report(`${s.name}: ${list(s.reach)} reachable`, !short.length, short.length ? `not reached: ${list(short)}` : '');
+    const leaks = s.not.filter((t) => met(t, f));
+    if (s.not.length) report(`${s.name}: ${list(s.not)} not yet`, !leaks.length, leaks.length ? `reached: ${list(leaks)}` : '');
+    report(`${s.name}: nowhere to be stuck`, !f.stuck.length && !f.unsettled, `${f.unsettled ? 'the search began where the player cannot rest; ' : ''}stuck at ${where(f.stuck)}; ${tail}`);
+  }
+  process.exit(failed ? 1 : 0);
 }
-process.exit(failed ? 1 : 0);

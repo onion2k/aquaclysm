@@ -12,6 +12,7 @@ const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v);
 const top = (b) => b.y * CPT + Math.round(b.dy / CELL);
 
 export default {
+  events: { bucketFull: 'the bucket began to sink' },
   create: (def) => ({ ...def, dy: 0, held: 0, full: false, fill: 0 }),
   // The box moves down with the bucket, so it is always its inside that is counted.
   probes: (b) => [[(b.x + 1) * CPT, top(b) + CPT, (b.x + b.w - 1) * CPT, top(b) + (b.h - 1) * CPT]],
