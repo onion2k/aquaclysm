@@ -215,7 +215,7 @@ export default async function play({ read, hold, waitGame, waitFor, gameTime, ch
   const mid = { x: ((AT.mid.x0 + AT.mid.x1) / 2) * TILE, feet: AT.mid.y * TILE };
   // The high trough is stood on at its right end, clear of the gold tank's stream and as near as it can
   // be to the gap that climbs to the rim: the held burn from there has the climb and little more.
-  const high = { right: AT.high.x1 * TILE - 4, feet: AT.high.y * TILE };
+  const high = { right: AT.high.x1 * TILE, feet: AT.high.y * TILE };
   await waitCharges(2);
   const s1 = await fly('to over the middle trough, frozen, and onto it', [{ x: mid.x, feet: mid.feet - 6, freeze: true }, { x: mid.x, land: true }], 8);
   await waitGame(0.4);
@@ -435,13 +435,15 @@ export default async function play({ read, hold, waitGame, waitFor, gameTime, ch
   await shot('6-lever2');
 
   // Across on frost: out over the water, a pulse, onto it; again; and onto the far bank.
-  // A pulse that leaves too little frost under the feet to stand on is pressed again before the player
-  // comes down, as a player who sees no ice under them would.
+  // A pulse that leaves too little frost under the feet to stand on (the flame of a hover blows the
+  // shallow water about) is pressed again before the player comes down, as a player who sees no ice
+  // under them would. Pressed instead as the player drops the last pixels, the flame off, it was
+  // seen to leave less ice here, not more: a basin a tile deep is gone from under a falling player.
   await waitCharges(3);
   const hop = async (name, x) => {
     for (let i = 0; i < 2; i++) {
       if (!(await fly(name, [{ x, feet: surface - 6, freeze: true, tol: 3 }], 6))) return false;
-      if ((await frostIn([x - 8, surface - 4, x + 8, surface + 8])).n >= 6) break;
+      if ((await frostIn([x - 6, surface - 2, x + 6, surface + 8])).n >= 10) break;
     }
     return fly(name, [{ x, land: true, tol: 3 }], 4);
   };

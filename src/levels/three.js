@@ -15,10 +15,11 @@
 //      thing to try is the new button, beside the stream, where a pulse leaves a pillar three to
 //      four tiles under the tank's mouth (the stream is thick there; lower it breaks into drops).
 //   2. The tub and the gate, in the same room. The tub is sunk in the floor (its rim is no step)
-//      and leaks through a grate at its right end as fast as the stream fills it, so the gate on the
-//      ledge, which reads its top row, only twitches. Frozen over its leak, the tub fills in two or
-//      three seconds and the gate stands open until the frost thaws (twenty-five to twenty-eight
-//      seconds): the player needs a second pillar to get up to it, which is the second use asking a
+//      and leaks through a grate a tile wide at its right end as fast as the stream fills it (a hatch
+//      beside it catches what the cup spills into it), so the gate on the ledge, which reads its top
+//      row, only twitches. Frozen over its leak, the tub fills in two or three seconds and the gate
+//      stands open until the frost thaws (twenty-five to twenty-eight seconds); a pulse that finds too
+//      little water at the leak to plug it leaves the gate shut, and is pressed again. The player needs a second pillar to get up to it, which is the second use asking a
 //      little more, and the third combined with the first. Too slow, they are on the near side, the
 //      tub leaks again and the charges come back.
 //   3. The fork. Past the gate, a lever on the corridor floor throws the flap under the fork's tank:
@@ -34,7 +35,7 @@
 //      carry no current (see the far side).
 //   5. The far side. The second lever, on the near bank, sends the fork's stream on along a channel
 //      in the shallows' roof that steps down a tile at a time and pours into the tipper. The tipper
-//      throws across the hall onto the wheel, whose four thousand particles wind the last door; the
+//      throws across the hall onto the wheel, three throws of which wind the last door; the
 //      way to the door is along the hall floor, under the arc. The exit is beyond.
 //
 // Off the main line: the gold stair, in the coil room over the ledge, the pillar, the middle
@@ -226,11 +227,11 @@ function build() {
   const pool = { kind: 'pool', id: 'shallows', x: s.x0, y: s.y, w: s.x1 - s.x0 + 1, h: 1 };
 
   // The far side: the far bank, and past it the hall the tipper throws across. The tipper stands
-  // on a ledge of grate under the stream, so that what the stream pours onto the ledge while the
-  // tipper is over goes back to the fork's tank rather than lying there; the
-  // wheel stands where a throw lands, from one tile out to twelve and five down, over a drain,
-  // since it needs four thousand particles through it to wind the door and a throw is two hundred;
-  // and the way to the last door is along the hall's floor, under the arc of the throw.
+  // on a ledge under the stream, which drains at its far end, so that what the stream pours onto the
+  // ledge while the tipper is over goes back to the fork's tank rather than lying there; the wheel
+  // stands where a throw lands, from one tile out to twelve and five down, over a drain, since it
+  // needs three throws through it to wind the door (see NEED); and the way to the last door is
+  // along the hall's floor, under the arc of the throw.
   carve(s.x1 + 1, a.roof + 1, 146, s.y - 1);
   carve(tp.x, s.y, 146, tp.y - 1);
   carve(tp.x - 4, tp.y, tp.x + tp.w - 1, tp.y + tp.h - 1);
@@ -292,11 +293,13 @@ function build() {
   };
 }
 
-// What the wheel needs to wind the last door: particles through its zone. A throw puts about two
-// hundred through it (measured on the GPU: 150 to 225), and with the well full the tipper throws
-// every seven and a half seconds, so this is three throws, the last of them about twenty-four
-// seconds after the second lever is thrown: the door opens as the player, having crossed the
-// shallows and watched a throw or two land, comes down into the hall.
+// What the wheel needs to wind the last door, in particles through its zone, and what the tipper
+// tips at. A tipper that tips at 350 throws every five seconds or so with the well full, and a throw
+// puts 70 to 100 particles through the wheel (measured on the GPU), so this is three throws: the
+// door opens about fourteen seconds after the second lever, as the player, who reached the far
+// bank at seven and has watched two throws land, comes along the hall to it. A tipper brim-full
+// (616) threw every seven and a half seconds, and the door could not both wait for two throws
+// seen from the far bank and keep a player waiting at it under five seconds.
 const NEED = 250;
 const TIP = 350;
 
@@ -312,10 +315,13 @@ const SPLITS = [
 
 // The clock a run has to beat for each medal, in seconds, best first: set from the builder's own
 // clean run, as plans/levels.md says, gold a little under it, silver half as long again, bronze twice.
+// The clean run is tools/plays/three.mjs on the GPU, 2026-11-13: 157.4 seconds, and it takes the
+// gold stair, both tries at the gate, the lift and the fall through the shallows on the way, which
+// a player after the clock need not.
 const MEDALS = [
   { name: 'gold', time: 150 },
-  { name: 'silver', time: 225 },
-  { name: 'bronze', time: 300 },
+  { name: 'silver', time: 236 },
+  { name: 'bronze', time: 315 },
 ];
 
 // The wall lamps, in tiles, each lit in the middle of its tile. They do nothing; they give the
