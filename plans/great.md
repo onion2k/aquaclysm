@@ -74,6 +74,13 @@ rule lives in one file. This pass makes room.
 - [ ] Reasons to master it: medals for each level, routes for the quick, challenges. (10)
 - [ ] A random-play check that hunts for places the player can be stuck, on every level. (16)
 
+### Faster levels (`plans/faster-levels.md`, planned)
+
+- [ ] Asked for by the user on 2026-11-13: at least ten levels eventually, each made and
+  proved far faster than the four hours levels two and three took. Tools at speed, a play
+  that begins at a stage, rooms made once and used again, one pilot, the kit's lessons as
+  rules. Begins when level three has landed; levels four and five are built with it and timed.
+
 ### Pass 5: finish (`plans/finish.md`, planned)
 
 - [ ] Comfort and access: reduced motion, states told by shape as well as colour, a
