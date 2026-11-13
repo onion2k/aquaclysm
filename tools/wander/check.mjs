@@ -2,7 +2,10 @@
 // a snapshot read back is the game it was; a tank full of water is swum out of and the same tank
 // drained is a pit nobody leaves; a part's sensor reads the water in its box, half full as half;
 // the goals due follow the stages; and level one's stages, asked from their own start with the
-// water laid as it starts, find nothing lost. Run by hand beside the wander:
+// water laid as it starts, find nothing lost. And the sweep along a play: a name the level does not
+// list is refused by name; what is asked at a stage that names no goal; a place where being set
+// down would undo what the play has done is left alone; which levels the plain carry cannot come
+// to; and an asking for a part that is no goal and for a place. Run by hand beside the wander:
 //
 //   node tools/wander/check.mjs
 import { buildLevel, seedParticles, CELL, GW, GH, TILE } from '../../src/level.js';
@@ -12,7 +15,8 @@ import { T } from '../../src/tuning.js';
 import { toPlain, parsePlain, relink } from './plain.js';
 import { dueGoals } from './ask.js';
 import { leak, sound, nograte } from './levels.mjs';
-import { carryPlan, coverage, squareOf } from './carry.js';
+import { carryPlan, coverage, squareOf, uncarried } from './carry.js';
+import { askedAt, nameOf, openFrom, predictSettle, stageIndex, watchedStages } from './along.js';
 import { sweepPlaces, sweepOrder, sweepStage, moving, STILL } from './sweep.js';
 
 let failed = 0;
@@ -209,6 +213,120 @@ const at = (level, x, y) => {
   check('water jittering between cells inside a square is still', moving(a, jitter, gw) === 0, String(moving(a, jitter, gw)));
   const m = moving(a, flowed, gw);
   check('and water that has gone to another square moves, as its share of all the water', Math.abs(m - 32 / 256) < 1e-9 && m > STILL, m.toFixed(3));
+}
+
+{
+  // A play that says it has come to a stage the level does not list is refused, by that name.
+  const level = buildLevel('two');
+  let said = null;
+  try {
+    stageIndex(level, 'the gate open');
+  } catch (e) {
+    said = e.message;
+  }
+  check('a stage the play names that the level does not list is refused by name', said !== null && said.includes('"the gate open"') && said.includes('"gate open"'), said ?? 'not refused');
+  check('and one it lists is found by its place in the list', stageIndex(level, 'the magnet held') === 3);
+}
+
+{
+  // Which levels the plain carry cannot come to: none of level one's stages (those with a place of
+  // their own are the same water as a stage it does come to), and all of level two's after its start.
+  const one = uncarried(buildLevel('one')).map((c) => c.stage);
+  const two = uncarried(buildLevel('two')).map((c) => c.stage);
+  check('the plain carry comes to all of level one, and to nothing of level two after its start', !one.length && two.join() === 'gate open,the twin burner held,the magnet held,the fall melted, the door open,the route for the quick', `one: ${one.join(', ') || 'none'}; two: ${two.join(', ')}`);
+}
+
+{
+  // What is asked at a stage that names no goal: level two's parts, with made-up stages. The valve
+  // is the one goal any stage without a place of its own names; once it is open nothing is due, and
+  // what is asked is what this stage and those after it name, a part to be worked or a place, as far
+  // as this stage's proof got to it: never a gem, never a part already worked, never what the proof
+  // did not reach.
+  const base = buildLevel('two');
+  const hall = { say: 'the hall', rest: [81 * TILE, -Infinity, 132 * TILE, 40 * TILE] };
+  const nowhere = { say: 'nowhere', rest: [0, 0, 1, 1] };
+  const stages = [
+    { name: 'first', worked: [], reach: ['valve', 'gem1'], not: [] },
+    { name: 'second', worked: ['store', 'bucket'], reach: ['twin', 'gem7'], not: [] },
+    { name: 'third', worked: ['store', 'bucket'], holds: ['twin'], from: { x: 0, y: 0 }, reach: ['magnet', hall, nowhere], not: [] },
+    { name: 'fourth', worked: ['store', 'bucket', 'fall', 'wheel'], from: { x: 0, y: 0 }, reach: ['exit', 'twin'], not: [] },
+  ];
+  const level = { ...base, stages };
+  const g = createGame(level);
+  const open = (ids) => {
+    const s = snapshot(g);
+    s.parts.forEach((p) => ids.includes(p.id) && (p.out = 1));
+    return s;
+  };
+  const proof = { reached: new Set(['valve', 'twin', 'magnet', 'gem7']), rested: [{ x: 100 * TILE, y: 40 * TILE - T.playerH }], maxX: 0 };
+  const say = (a) => `${a.by}: ${a.asked.map(nameOf).join(', ') || '-'}`;
+  const atStart = askedAt(level, 0, open([]), proof);
+  check('where the stages say a goal is due, it is what is asked for', say(atStart) === 'due: valve', say(atStart));
+  const second = askedAt(level, 1, open(['valve']), proof);
+  check('where none is, what this stage and those after it name, as far as its proof got: no gem, nothing it did not reach', say(second) === 'on: twin, magnet, the hall', say(second));
+  const third = askedAt(level, 2, open(['valve', 'twin']), proof);
+  check('and never a part already worked', say(third) === 'on: magnet, the hall', say(third));
+  const none = askedAt(level, 3, open(['valve']), { reached: new Set(), rested: [], maxX: 0 });
+  check('where the proof got to none of it, there is nothing to ask, and it is said so', say(none) === 'nothing: -', say(none));
+  const watched = watchedStages(level);
+  check("each stage's proof watches every part any stage could ask for", watched.every((s) => ['valve', 'twin', 'magnet', 'exit'].every((id) => s.reach.includes(id) || s.not.includes(id))) && !watched.some((s) => s.not.includes('gem1')), watched.map((s) => s.not.join('/')).join(' | '));
+}
+
+{
+  // A place is left alone where being set down there would change what the play depends on: inside
+  // the first valve's box while it is shut, on a gem not yet taken; and one inside the rock is
+  // inside something solid. The same place by the valve once it is open changes nothing.
+  const level = buildLevel('one');
+  const valve = level.parts.find((p) => p.id === 'valve1');
+  const gem = level.parts.find((p) => p.id === 'gem1');
+  const g = createGame(level);
+  const z = new Float32Array(PROBES * 4);
+  for (let i = 0; i < 5; i++) step(g, {}, z, z, T.step);
+  const shut = snapshot(g);
+  const dry = new Uint8Array(GW * GH);
+  const work = createGame(level);
+  const inValve = { x: valve.x + 3, y: valve.y + 1 };
+  const r = predictSettle(level, work, shut, dry, inValve);
+  check("a place inside a shut valve's box is left out: being set down there opens it", !r.solid && r.changes.some((c) => c.what === 'valve1'), JSON.stringify(r.changes));
+  const onGem = predictSettle(level, work, shut, dry, { x: gem.x - T.playerW / 2, y: gem.y - T.playerH / 2 });
+  check('and a place on a gem not yet taken, which it would take', onGem.changes.some((c) => c.what === gem.id), JSON.stringify(onGem.changes));
+  const fine = predictSettle(level, work, shut, dry, { x: level.start.x, y: level.start.y });
+  check('the start is no such place', !fine.solid && !fine.changes.length, JSON.stringify(fine));
+  const opened = structuredClone(shut);
+  const k = opened.parts.findIndex((p) => p.id === 'valve1');
+  Object.assign(opened.parts[k], { open: true, out: 1 });
+  const again = predictSettle(level, work, relink(level, parsePlain(toPlain({ snapshot: opened })).snapshot), dry, inValve);
+  check("and the valve's box once it is open is", !again.changes.length, JSON.stringify(again.changes));
+  const rock = predictSettle(level, work, shut, dry, { x: 4, y: 4 });
+  check('a place inside the rock is inside something solid', rock.solid);
+}
+
+{
+  // The proof's search melts ice as it flies, so it rests in places the play has not opened the way
+  // to. At level two's start, with the thin ice whole under the start room, room B under it is sealed
+  // off from the player, and a place there is left alone; the start room's floor is not.
+  const level = buildLevel('two');
+  const g = createGame(level);
+  const z = new Float32Array(PROBES * 4);
+  for (let i = 0; i < 5; i++) step(g, {}, z, z, T.step);
+  const s = snapshot(g);
+  const work = createGame(level);
+  const open = openFrom(work, s);
+  const dry = new Uint8Array(GW * GH);
+  const under = predictSettle(level, work, s, dry, { x: 20 * TILE, y: 36 * TILE - T.playerH }, undefined, undefined, open);
+  const here = predictSettle(level, work, s, dry, { x: 8 * TILE, y: 22 * TILE - T.playerH }, undefined, undefined, open);
+  check('a place under ice the play has not melted is sealed off from the player, and left alone', under.sealed && !under.solid, JSON.stringify(under));
+  check('and a place in the room the player is in is not', !here.sealed && !here.solid, JSON.stringify(here));
+}
+
+{
+  // An asking may be for a part that is no goal (a gem here, got to once taken) and for places, as a
+  // stage names them: from level one's start, the first gem and a place just along are got to, and a
+  // place off the level is not.
+  const level = buildLevel('one');
+  const s = at(level, level.start.x, level.start.y);
+  const r = exploreFrom(level, s, { cells: new Uint8Array(GW * GH) }, { wanted: ['gem2', { say: 'along', past: level.start.x + 40 }, { say: 'off the level', past: 1e9 }], trials: 12 });
+  check('an asking for a part that is no goal and for places says each by its name, and loses only the place that is not there', r.lost.join() === 'off the level' && r.touched.join() === 'gem2,along', `lost ${r.lost.join(', ')}; got ${r.touched.join(', ')}`);
 }
 
 process.exit(failed ? 1 : 0);
