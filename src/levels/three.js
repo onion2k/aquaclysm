@@ -48,7 +48,7 @@ export const AT = {
   floor: 58,
   plinth: 14,
   tub: { x: 17, y: 58, w: 9, h: 4 },
-  leak: { x: 24, w: 2 },
+  leak: { x: 25, w: 1 },
   // The cascade, top to bottom: the gold tank under the roof, two troughs (hatch, so that only
   // frozen water in them can be stood on), each spilling over its left lip into the one below, and
   // the beat-one tank over the tub. Each trough is its row of water and the tiles it spans.
@@ -62,7 +62,7 @@ export const AT = {
   ledge: 35,
   gate: { x: 33, y: 32, w: 2, h: 3 },
   // The fork: the tank that feeds it, the hinge and mouths, the well and the lift beside it.
-  fork: { x0: 30, y0: 2, x1: 62, y1: 8, m0: 54, m1: 55 },
+  fork: { x0: 30, y0: 1, x1: 62, y1: 8, m0: 54, m1: 55 },
   hinge: { x: 55, y: 12 },
   well: { x: 49, y: 14, w: 6, h: 4 },
   lift: { x: 42, w: 6, travel: 22 },
@@ -136,6 +136,11 @@ function build() {
   fill(c.x0, c.y + 2, c.x1, c.y + 2, HATCH);
   fill(c.x0, c.y, c.x0, c.y + 1, HATCH);
   fill(c.x1, c.y - 1, c.x1, c.y + 1, HATCH);
+  // What spills over that lip is thrown clear of it, two tiles out, and would land on the floor
+  // short of the tub, lie there and reach the tub only as a trickle: so the tub would hold too little
+  // at its leak for a pulse there to plug it. A curtain of hatch beside the tub's near end, from the
+  // cup's lip to the floor, catches the spill and drops it into the tub, and lets the player through.
+  fill(a.tub.x - 1, c.y - 1, a.tub.x - 1, a.floor - 1, HATCH);
 
   // The corridor from the ledge to the fork, with the gate across it in a doorway three tiles
   // high: the bars rise as far as the tub's top row is full, and a doorway this low is shut to
@@ -145,6 +150,10 @@ function build() {
 
   // The fork. Its tank pours onto the hinge between two mouths: the left over the well, the right
   // into a channel that runs over the fountain's shaft and down into the near end of the shallows.
+  // The tank is six tiles deep, a tile deeper than it was laid: the well, once full, keeps seven
+  // hundred particles out of the stream for good, and the channel holds two thousand more while it
+  // runs, so a five-tile tank left the tipper filling in seven seconds and more, and the door a throw
+  // further off than the far bank is from the second lever.
   const f = a.fork;
   carve(f.x0 + 1, f.y0 + 1, f.x1 - 1, f.y1 - 1);
   const forkTank = { kind: 'tank', id: 'forktank', from: 'mains', ...tank(f.x0, f.y0, f.x1, f.y1, f.m0, f.m1) };
@@ -194,6 +203,11 @@ function build() {
   // The ledge at the fountain's head, of grate so the spray falls through, and the near bank.
   fill(68, a.head, 71, a.head, GRATE);
   carve(72, a.roof + 1, 73, a.head - 1);
+  // A notch in the roof over the second lever and the near end of the shallows, so that the lever,
+  // which stands the whole height of the way under the low roof, can be hopped over and not only
+  // walked into: a player going to look at the water, or coming back up the fountain after falling
+  // through it, need not throw the lever each time they pass it.
+  carve(72, a.roof - 2, 75, a.roof);
 
   // The shallows: a basin a tile deep lying on hatches, which hold the water and not the player,
   // over a pit as deep as the fountain is tall, so that a player who walks in falls through to the
@@ -204,8 +218,8 @@ function build() {
   const pool = { kind: 'pool', id: 'shallows', x: s.x0, y: s.y, w: s.x1 - s.x0 + 1, h: 1 };
 
   // The far side: the far bank, and past it the hall the tipper throws across. The tipper stands
-  // on a ledge under the stream with no drain behind it, so that what the stream pours onto the
-  // ledge while the tipper is over runs off the ledge's edge and down past the wheel as well; the
+  // on a ledge of grate under the stream, so that what the stream pours onto the ledge while the
+  // tipper is over goes back to the fork's tank rather than lying there; the
   // wheel stands where a throw lands, from one tile out to twelve and five down, over a drain,
   // since it needs four thousand particles through it to wind the door and a throw is two hundred;
   // and the way to the last door is along the hall's floor, under the arc of the throw.
@@ -213,7 +227,16 @@ function build() {
   carve(tp.x, s.y, 146, tp.y - 1);
   carve(tp.x - 4, tp.y, tp.x + tp.w - 1, tp.y + tp.h - 1);
   carve(tp.x + tp.w, tp.y, 146, a.low - 1);
-  drain(a.wheel.x - 4, a.wheel.x + a.wheel.w + 2, a.low);
+  // Every floor the stream's water can reach on this side is a drain, so that all of it goes back
+  // to the fork's tank: the ledge, behind and under the tipper, which would otherwise hold a pool
+  // of what the stream pours while the tipper is over; and the hall's floor and the room beyond the
+  // door, which a throw's spray reaches. Water left lying there is out of the stream for good, and
+  // the stream thins, throw by throw, until the wheel is a minute or more from winding.
+  drain(tp.x - 4, tp.x + tp.w - 1, tp.y + tp.h);
+  // Save a few tiles of rock beyond the wheel, where the furthest of a throw lands and lies a moment
+  // before it runs off to the drains either side: the fourth sprout grows there.
+  drain(a.wheel.x - 4, a.wheel.x + a.wheel.w, a.low);
+  drain(a.wheel.x + a.wheel.w + 6, 165, a.low);
   // A step on the hall's far wall, beyond the throw, for the way back up to the far bank.
   fill(140, 37, 146, 37, ROCK);
   // The last door, and the room beyond it with the way out.
@@ -260,10 +283,12 @@ function build() {
   };
 }
 
-// What the wheel needs to wind the last door: particles through its zone. A throw puts about
-// three hundred through it, so this is about five throws, and the door opens soon after the
-// player arrives on the far side rather than long after.
-const NEED = 1500;
+// What the wheel needs to wind the last door: particles through its zone. A throw puts about two
+// hundred through it (measured on the GPU: 150 to 225), and with the well full the tipper throws
+// every seven and a half seconds, so this is three throws, the last of them about twenty-four
+// seconds after the second lever is thrown: the door opens as the player, having crossed the
+// shallows and watched a throw or two land, comes down into the hall.
+const NEED = 500;
 
 // Where a run is split, in the order the level meets them.
 const SPLITS = [
@@ -349,7 +374,7 @@ const SPROUTS = [
   // On the tipper's ledge behind it, where what it spills while it is over runs to the drain.
   [924, 328],
   // In the hall beyond the wheel, where only the furthest of a throw lands.
-  [1148, 400],
+  [1136, 400],
 ];
 
 // The frost the proof stands, in level pixels: what a player would make there at its most. The
