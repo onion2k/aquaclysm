@@ -353,6 +353,9 @@ console.log('-- how frost goes');
   let differ = -1;
   let melts = 0;
   for (let i = 0; i < 600 && differ < 0; i++) {
+    // A tapped hover. Since letting go cuts the climb (src/game.js) each tap hops lower, and over
+    // the ten seconds the melt is said 7 times where it was 13, with nearly as much melted (72
+    // cells where it was 80): the floor on how often it is said is set under that.
     const input = { jet: i % 20 < 8, right: i % 200 > 170 };
     const a = t.tick(input).filter((e) => e.type === 'melt');
     const b = other.tick(input).filter((e) => e.type === 'melt');
@@ -361,7 +364,7 @@ console.log('-- how frost goes');
     if (!same || t.g.mask.some((v, k) => v !== other.g.mask[k]) || t.g.player.y !== other.g.player.y || t.g.player.x !== other.g.player.x) differ = i;
   }
   const melted = f.total - f.left;
-  check('the flame melts frost step for step as it melts ice of the same helper, and says so as ice does', differ < 0 && melted > 30 && melts > 10, differ < 0 ? `${melted} cells melted alike over ten seconds, melt said ${melts} times` : `they part at step ${differ}`);
+  check('the flame melts frost step for step as it melts ice of the same helper, and says so as ice does', differ < 0 && melted > 30 && melts > 5, differ < 0 ? `${melted} cells melted alike over ten seconds, melt said ${melts} times` : `they part at step ${differ}`);
 }
 {
   // At the bound the oldest pulse gives way to the newest, all of it at once, and says so.

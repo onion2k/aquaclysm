@@ -7,8 +7,9 @@
 //      the near grate sends it the long way round to the third sprout and not into the bucket, and
 //      burnt over the far grate, a spot at a time as a player would, fills the bucket, which opens
 //      the gate
-//   3. the chimney is too tall for the plain pack before the gate opens, even feathered as well as
-//      it can be, and is flown up once the twin burner is taken from behind it
+//   3. the chimney is too tall for the plain pack before the gate opens, with the jet held, which
+//      is the best way up there is (tapped, it rises less), and is flown up once the twin burner is
+//      taken from behind it
 //   4. the magnet is taken at the chimney's mouth, and walking the hall draws its gems in
 //   5. the frozen fall is burnt from the top, the reservoir runs over it, the wheel turns, the door
 //      opens, the wheel's water waters the second sprout, and the exit is walked to
@@ -97,15 +98,22 @@ export default async function play({ read, teleport, waitGame, waitFor, check, s
   const hallFloor = byId.magnet.y + 14;
   await feetAt(foot.x, foot.feet);
   await waitGame(0.5);
-  // The tank burnt as well as it can be, feathered: the jet let go whenever the climb is at full
-  // speed, so none of it is wasted; and steered for the hall floor once the climb runs out.
-  const tried = await drive(`arg.top = Math.min(arg.top ?? 1e9, g.player.y + 14); return { jet: g.player.vy > -95, right: t > 0.5 && g.player.vy > -30 };`, 'false', 4, {});
+  // The tank burnt with the jet held, which is the best way up there is (tools/jet.mjs holds that
+  // no tapping rises higher), and steered for the hall floor once the climb runs out.
+  const tried = await drive(`arg.top = Math.min(arg.top ?? 1e9, g.player.y + 14); return { jet: true, right: t > 0.5 && g.player.vy > -30 };`, 'false', 4, {});
   const where = await read(() => ({ feet: sluice.game.player.y + sluice.tuning.playerH, on: sluice.game.player.onGround }));
+  // And tapped, as a player who has not learnt that would: the jet let go whenever the climb is
+  // near full speed. Letting go mid-climb cuts the climb, so it rises less than holding.
+  await feetAt(foot.x, foot.feet);
+  await waitGame(1);
+  const tapped = await drive(`arg.top = Math.min(arg.top ?? 1e9, g.player.y + 14); return { jet: g.player.vy > -95, right: t > 0.5 && g.player.vy > -30 };`, 'false', 4, {});
+  const plain = !(await read(() => sluice.game.kit.has('twin')));
   check(
-    'with the plain pack, feathered as well as it can be, the chimney is too tall: the feet never come up to the hall floor',
-    tried.arg.top > hallFloor && where.feet > hallFloor && !(await read(() => sluice.game.kit.has('twin'))),
+    'with the plain pack and the jet held, the chimney is too tall: the feet never come up to the hall floor',
+    tried.arg.top > hallFloor && where.feet > hallFloor && plain,
     `feet as high as ${f1(tried.arg.top)}, the hall floor at ${hallFloor}, ${f1(foot.feet - tried.arg.top)}px climbed`,
   );
+  check('and tapped, it rises less than held', tapped.arg.top > tried.arg.top && plain, `${f1(foot.feet - tapped.arg.top)}px climbed tapped, ${f1(foot.feet - tried.arg.top)}px held`);
   await shot('3-too-tall');
 
   // Beat 2, the frozen store. Moved to the store room's door (the walk from room B is a step up).
@@ -157,9 +165,10 @@ export default async function play({ read, teleport, waitGame, waitFor, check, s
   // Moved back to the chimney's foot, under the niche; then flown up it with the real controls.
   await feetAt(foot.x, foot.feet);
   await waitGame(0.5);
-  // The jet feathered, let go while the climb is at full speed, and steered for the hall floor once
-  // the feet are over it.
-  const up = await drive(`return { jet: g.player.vy > -110 && g.player.y + 14 > ${hallFloor - 16}, right: g.player.y + 14 < ${hallFloor - 2} && g.player.x < ${foot.x + 3 * TILE + 6} };`, `g.player.onGround && g.player.y + 14 <= ${hallFloor}`, 5);
+  // The jet held, which is the best way up, straight up the middle under the gem over the mouth;
+  // the held climb comes up only a few pixels over the hall floor, so it is steered for the floor
+  // from just under it, and the head takes the gem as it passes.
+  const up = await drive(`return { jet: true, right: g.player.y + 14 < ${hallFloor + 6} && g.player.x < ${foot.x + 3 * TILE + 6} };`, `g.player.onGround && g.player.y + 14 <= ${hallFloor}`, 5);
   check('with the twin burner the chimney is flown up, onto the hall floor', up.met, `feet at ${f1(up.feet)}`);
 
   // Beat 4, the magnet, at the mouth of the hall: walked into, and the hall walked through. Each
@@ -193,11 +202,12 @@ export default async function play({ read, teleport, waitGame, waitFor, check, s
   check('before the fall is touched, the wheel is still and the door shut', (await read(() => sluice.game.byId.wheel.progress)) === 0 && (await read(() => sluice.game.byId.door.open)) === 0);
 
   // The route for the quick: from the middle ledge of the fall, one flight straight onto its top,
-  // past the top ledge and over the wall beside the fall, feathered to the last drop.
+  // past the top ledge and over the wall beside the fall, the jet held to the last drop and steered
+  // for the fall as soon as the feet are over the top ledge (row 18).
   await feetAt(139 * TILE, 25 * TILE);
   await waitGame(0.5);
   const quick = await drive(
-    `arg.landed ||= g.player.onGround && t > 0.3 && g.player.y + 14 < ${25 * TILE - 4}; return { jet: !arg.landed && g.player.vy > -110 && g.player.y + 14 > ${fall.y * TILE - 14}, right: g.player.y + 14 < ${fall.y * TILE - 6} && g.player.x + 5 < ${(fall.x + 1) * TILE - 4}, left: g.player.x + 5 > ${(fall.x + 1) * TILE + 4} };`,
+    `arg.landed ||= g.player.onGround && t > 0.3 && g.player.y + 14 < ${25 * TILE - 4}; return { jet: !arg.landed, right: g.player.y + 14 < ${18 * TILE - 4} && g.player.x + 5 < ${(fall.x + 1) * TILE - 4}, left: g.player.x + 5 > ${(fall.x + 1) * TILE + 4} };`,
     `arg.landed`,
     4,
     {},

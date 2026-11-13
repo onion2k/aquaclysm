@@ -24,6 +24,11 @@ export const T = {
   gravity: 520,
   thrust: 1100,
   maxRise: 105,
+  // Letting go of the jet mid-climb brings the rise down to this share of the pack's full
+  // climbing speed. It must stay well under the share that a held climb is of the best tapped one
+  // without it (0.58 for the plain pack, 0.51 for the best a gift makes), or tapping climbs higher
+  // than holding: 0.5 already does. tools/jet.mjs searches for a way.
+  letGo: 0.4,
   maxFall: 280,
   maxRun: 85,
   accelGround: 900,

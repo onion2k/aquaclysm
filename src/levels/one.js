@@ -49,7 +49,11 @@ function build() {
   fill(72, 47, 74, 47, ROCK);
   drain(73, 75, 56);
   fill(77, 2, 77, 47, ROCK);
-  fill(78, 56, 83, 56, EMPTY);
+  fill(76, 56, 83, 56, EMPTY);
+  // The lift's seat runs on two tiles to the left as a drain, flush with its floor: a player
+  // caught in the seat under a lift that has come down onto their head walks out under the
+  // wall's foot, and a held burn takes them up its step, where the lift can come down again.
+  drain(76, 77, 57);
 
   // Area 3: the upper level. A tank pours over a waterwheel, through a grate and along a culvert to the pit.
   fill(84, 32, 113, 55, ROCK);

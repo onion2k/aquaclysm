@@ -587,6 +587,9 @@ function stepPlayer(g, input, sensors, seen, dt) {
   p.vy += T.gravity * dt;
   const wasThrusting = p.thrusting;
   p.thrusting = !!input.jet && p.fuel > 0;
+  // Letting go of the jet while climbing cuts the climb, so holding is the best way up and a tap
+  // coasts for nothing. A burn that ends with the tank dry and the jet still held coasts on.
+  if (wasThrusting && !input.jet) p.vy = Math.max(p.vy, -T.letGo * T.maxRise * pack.maxRise);
   if (p.thrusting) {
     g.moved = true;
     p.vy -= T.thrust * pack.thrust * dt;
