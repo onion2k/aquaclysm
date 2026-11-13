@@ -134,7 +134,7 @@ export const P = {
   follow: 16,
   // How much more a light that already casts is worth when the casters are chosen, so that two
   // lights of about the same worth do not trade places from one frame to the next.
-  hold: 1.5,
+  casterHold: 1.5,
   // Shafts: how much of a casting light is seen in the air where it has passed an edge that
   // stopped the light beside it. How many directions either side are looked at for that edge
   // (each is 1.4 degrees), and how much further an edge counts as being for each step round,
@@ -1166,7 +1166,7 @@ export async function createPost(liquid, layers) {
       if (best < 0) continue;
       taken[best] = 1;
       row.i = best;
-      score[best] *= P.hold;
+      score[best] *= P.casterHold;
       kept.push(row);
     }
     const order = [];

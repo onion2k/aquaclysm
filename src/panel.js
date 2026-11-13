@@ -86,7 +86,7 @@ export const HINTS = {
   // unless it is one of the few the post pass reads each frame.
   'lens.**': { fixed: SHADER },
   'lens.follow': {},
-  'lens.hold': {},
+  'lens.casterHold': {},
   'lens.fade': { lo: 0.01 },
   'lens.tiers.*.*': { min: 0, max: 1, lo: 0, hi: 1 },
   'lens.tiers.*.casters': { int: true, min: 0, max: 6, lo: 0, hi: 6, note: 'No more than lens.casters, the rows the shadows are made with.' },

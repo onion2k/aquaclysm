@@ -111,6 +111,8 @@ const quieten = () => sound.setMuted(muted || shell.state === 'paused');
 const restart = () => {
   game = createGame(level);
   liquid.reset(particles, returns);
+  // The post pass keeps a memory of where water has been, and is told that the level has begun again.
+  post?.reset?.();
   camera.reset();
   fx.reset();
   sound.event({ type: 'restart' }, game);
