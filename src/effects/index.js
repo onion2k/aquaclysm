@@ -59,6 +59,9 @@ export const EFFECTS = {
   sprout: (await import('./sprout.js')).default,
   valve: (await import('./valve.js')).default,
   exit: (await import('./exit.js')).default,
+  lever: (await import('./lever.js')).default,
+  flap: (await import('./flap.js')).default,
+  tipper: (await import('./tipper.js')).default,
 };
 
 // Every kind's numbers for one module and one place in it, gathered into one object: the very

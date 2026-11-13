@@ -107,3 +107,6 @@ export { default as gem } from './gem.js';
 export { default as sprout } from './sprout.js';
 export { default as exit } from './exit.js';
 export { default as lamp } from './lamp.js';
+export { default as lever } from './lever.js';
+export { default as flap } from './flap.js';
+export { default as tipper } from './tipper.js';
