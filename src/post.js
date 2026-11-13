@@ -75,7 +75,7 @@
 // The mist and the memory of wetness, which carry over from frame to frame, start again from
 // nothing once they have faded out, so a return to a tier that has them brings nothing stale.
 import { MAX_LIGHTS, LIGHT_FLOATS } from './lights.js';
-import { buildLevel, GLASS, GRATE, CELL, CPT, GW, GH, W as TILES_W, H as TILES_H } from './level.js';
+import { buildLevel, GLASS, GRATE, ICE, CELL, CPT, GW, GH, W as TILES_W, H as TILES_H } from './level.js';
 import { T } from './tuning.js';
 
 // What each kind of tile does to light, where it would otherwise stop it: glass lets it all by
@@ -129,6 +129,10 @@ export const P = {
   shadowDepth: 0.92,
   // How much of a light a grate lets through: it is bars, not a wall.
   grate: 0.55,
+  // How much of a light ice lets through (a cell with the mask's ice bit): most of it, as glass
+  // does, so a block of ice is not as dark as the rock. It moves, being melted, so it is read
+  // from the mask and not from the tiles.
+  iceLight: 0.8,
   // How far a casting light may move between two frames and still be taken for the same
   // light, so that it keeps its row: the jet's flame jumps eight pixels when the player turns.
   follow: 16,
@@ -341,12 +345,15 @@ fn vs(@builtin(vertex_index) i: u32) -> V {
 }
 `;
 
-// What the level does to light at a place: 0 lets it by, 1 dims it (a grate), 2 stops it.
-// One read where there is nothing solid, which is most places, and two where there is.
+// What the level does to light at a place: 0 lets it by, 1 dims it (a grate), 2 stops it, and
+// 3 dims it as ice does. One read where there is nothing solid, which is most places, and two
+// where there is.
 const STOPS = /* wgsl */ `
 fn stops(wp: vec2f) -> u32 {
   let c = clamp(vec2i(floor(wp / ${f(CELL)})), vec2i(0), vec2i(textureDimensions(mask)) - vec2i(1));
-  if ((textureLoad(mask, c, 0).r & 3u) == 0u) { return 0u; }
+  let m = textureLoad(mask, c, 0).r;
+  if ((m & 3u) == 0u) { return 0u; }
+  if ((m & ${ICE}u) != 0u) { return 3u; }
   let see = textureLoad(seeTex, c, 0).r;
   if (see == 0u) { return 2u; }
   return see - 1u;
@@ -383,6 +390,8 @@ fn fs(in: V) -> @location(0) vec4f {
     if (out) {
       if (s == 2u) { return vec4f(r - ${f(P.march / 2)}, grate, 0.0, 1.0); }
       if (s == 1u && grate > 9999.0) { grate = r - ${f(P.march / 2)}; }
+      // Ice is kept where a grate is, as a distance below nought, so the light knows which it passed.
+      if (s == 3u && grate > 9999.0) { grate = -(r - ${f(P.march / 2)}); }
     }
   }
   return vec4f(10000.0, grate, 0.0, 1.0);
@@ -430,7 +439,8 @@ ${STOPS}
 fn reached(slot: u32, column: i32, d: f32, end: f32) -> vec2f {
   let n = ${P.shadowAngles};
   let h = textureLoad(shadowTex, vec2i(((column % n) + n) % n, i32(slot)), 0).rgb;
-  let vis = (1.0 - smoothstep(h.x, h.x + end, d)) * mix(1.0, ${f(P.grate)}, smoothstep(h.y, h.y + ${f(P.edge)}, d));
+  let dim = select(${f(P.grate)}, ${f(P.iceLight)}, h.y < 0.0);
+  let vis = (1.0 - smoothstep(h.x, h.x + end, d)) * mix(1.0, dim, smoothstep(abs(h.y), abs(h.y) + ${f(P.edge)}, d));
   let past = smoothstep(h.z, h.z + ${f(P.shaftStart)}, d) * smoothstep(${f(P.shaftGap[0])}, ${f(P.shaftGap[1])}, h.x - h.z);
   return vec2f(vis, vis * past);
 }
