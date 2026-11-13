@@ -89,7 +89,9 @@ async function sentTo(side, seconds) {
     const t = r.at(-1)?.t ?? 0;
     const last = r.filter((s) => s.t > t - 1);
     const mean = (k) => last.reduce((n, s) => n + s[k], 0) / Math.max(1, last.length);
-    return last.length > 20 && mean(window.__side) > window.__open && mean(window.__other) < window.__shut;
+    // A second's worth of the game's clock recorded, however many frames that was: the CPU adapter
+    // draws as few as twenty a second of the game (three steps a frame), the GPU sixty.
+    return last.length > 1 && t - last[0].t >= 0.9 && mean(window.__side) > window.__open && mean(window.__other) < window.__shut;
   }, seconds);
   return { ok, ...(await lately()), side, other };
 }
@@ -152,9 +154,15 @@ check('each throw is one tip and one return, never two on a fill', alternate && 
 // Where each throw lands: what each gauge counted over the three seconds from the throw, as a
 // share of all of them. Gauge i is tiles 2i to 2i + 2 out from the pivot, five below it.
 const G = AT.gauges;
+// Each frame's reading is weighed by the game's time it stood for, so that what a throw held is
+// particle-seconds and not a count of frames: the same throw read 413 to 588 on the CPU adapter,
+// which draws a third of the GPU's frames, and 1255 to 1739 on the GPU, summed frame by frame.
 const shares = tips.map((i) => {
   const sum = Array(G.n).fill(0);
-  for (const s of rec) if (s.t >= rec[i].t && s.t < rec[i].t + 3) s.g.forEach((v, k) => (sum[k] += v));
+  for (let j = 1; j < rec.length; j++) {
+    const s = rec[j];
+    if (s.t >= rec[i].t && s.t < rec[i].t + 3) s.g.forEach((v, k) => (sum[k] += v * (s.t - rec[j - 1].t)));
+  }
   const all = sum.reduce((a, b) => a + b, 0);
   return { all, share: sum.map((v) => v / Math.max(1, all)) };
 });
@@ -164,7 +172,10 @@ const gap = landed.map(out(0, 4));
 const bulk = landed.map(out(6, 12));
 const peak = landed.map((s) => s.share.indexOf(Math.max(...s.share)) * G.gauge);
 for (const [k, s] of landed.entries()) console.log(`     throw ${k + 1}: ${s.share.map((v) => String(Math.round(v * 100)).padStart(3)).join('')}  (% at 0-2, 2-4 ... 26-28 tiles out)`);
-check('every throw carries: under a fifth of it falls in the first four tiles past the pivot', landed.length >= 4 && landed.every((s) => s.all > 200) && gap.every((v) => v < 0.2), gap.map((v) => `${Math.round(v * 100)}%`).join(' '));
+// A throw that carries anything held about 20 particle-seconds on the gauges or more, on both
+// adapters (the readings above, at sixty and twenty frames a second); the bar is a quarter of
+// that, where the old count of 200 readings was 3 on the GPU and 10 on the CPU adapter.
+check('every throw carries: under a fifth of it falls in the first four tiles past the pivot', landed.length >= 4 && landed.every((s) => s.all > 5) && gap.every((v) => v < 0.2), gap.map((v) => `${Math.round(v * 100)}%`).join(' '));
 // Where a throw lands is the liquid's to say, and one throw in a dozen runs has landed a little
 // short (36% six to twelve tiles out, once): the throws are held to it by their median, which one
 // throw out of the way does not move.
@@ -192,7 +203,7 @@ if (shots) {
   await shot(`lever-${(await read(() => sluice.game.byId.route.on)) ? 'on' : 'off'}`);
 }
 check('no errors on the console', tool.errors.length === 0, [...new Set(tool.errors)].slice(0, 4).join(' | '));
-console.log(`     the tipper tips at ${need} particles; its throws held ${landed.map((s) => Math.round(s.all)).join(', ')} gauge-readings`);
+console.log(`     the tipper tips at ${need} particles; its throws held ${landed.map((s) => s.all.toFixed(1)).join(', ')} particle-seconds on the gauges`);
 await tool.close();
 console.log(failed ? `\n${failed} failed` : '\nthe routing kinds hold with the real liquid');
 process.exit(failed ? 1 : 0);

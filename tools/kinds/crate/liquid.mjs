@@ -32,6 +32,32 @@ const check = (name, ok, detail = '') => {
   console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}${detail ? '   (' + detail + ')' : ''}`);
 };
 
+// The basin's water, from a census, between two columns of level pixels: the top of the highest
+// row of cells there holding half a particle a cell or more.
+function surfaceIn(all, a, b) {
+  const rows = {};
+  for (const p of all) if (p[4] > 0.5 && p[1] > BASIN.top * TILE && p[0] > a && p[0] < b) rows[Math.floor(p[1] / 2)] = (rows[Math.floor(p[1] / 2)] ?? 0) + 1;
+  return Math.min(...Object.entries(rows).filter(([, n]) => n >= (b - a) / 4).map(([r]) => Number(r) * 2));
+}
+// And to a fraction of a pixel: rows a pixel high, the water's own a row taken from 4 to 14 pixels
+// under the first of three rows running with any in them (so that a drop in the air is not the
+// surface), and the surface where the rows first hold half of that, read between the two rows
+// either side of it. A row of cells is two pixels, and the crate's waterline is to be told to less.
+function fine(all, a, b) {
+  const rows = new Map();
+  for (const p of all) if (p[4] > 0.5 && p[1] > BASIN.top * TILE && p[0] > a && p[0] < b) rows.set(Math.floor(p[1]), (rows.get(Math.floor(p[1])) ?? 0) + 1);
+  const ys = [...rows.keys()].sort((x, y) => x - y);
+  const y0 = ys.find((y) => rows.get(y + 1) && rows.get(y + 2));
+  let bulk = 0;
+  for (let y = y0 + 4; y < y0 + 14; y++) bulk += rows.get(y) ?? 0;
+  bulk /= 10;
+  for (let y = y0 - 1; y < y0 + 14; y++) {
+    const n = rows.get(y) ?? 0;
+    if (n >= bulk / 2) return y - (n - bulk / 2) / Math.max(1e-9, n - (rows.get(y - 1) ?? 0));
+  }
+  return NaN;
+}
+
 async function stage(id, query = '') {
   const t = await openLab({ levels: [{ from: 'tools/kinds/water.js', name: 'LABS' }], level: id, mode, query, ...sized });
   t.shoot = async (name) => shots && (await t.shot(`${shots}/${name}-${suffix}.png`));
@@ -75,42 +101,88 @@ async function crate(check) {
     const rose = floor - 8 - cy;
     // No faster than its pace between one frame and the next, whatever the time between them.
     const jumps = rows.slice(1).filter(([time, [y]], i) => Math.abs(y - rows[i][1][0]) > 40 * (time - rows[i][0]) + 1e-3).length;
-    const aboard = rows.filter(([, r]) => r[2]).length;
+    // Each frame weighed by the game's time it stood for, so that a slow adapter, which draws fewer
+    // frames of the game and some of them three steps long, is held to the same.
+    const span = rows.at(-1)[0] - rows[0][0];
+    const aboard = rows.slice(1).reduce((a, [time, r], i) => a + (r[2] ? time - rows[i][0] : 0), 0);
     const inside = rows.filter(([, r]) => r[3]).length;
     check('it rides the flooding basin up', rose > 40 && afloat, `risen ${rose.toFixed(1)}px in 16 seconds`);
     // It drifts with the flood's current, and carries its rider as it goes. Where the flood rises
     // faster than the crate does, it floats the rider off the lid for a moment, and they come back
     // down onto it, carried along with it, not left where it was.
     const back = rows.findLastIndex(([, r]) => !r[2]);
-    check('with the player aboard nearly all the way and back on it after any splash, never inside anything', aboard >= rows.length * 0.9 && back < rows.length - 60 && inside === 0, `aboard ${aboard} of ${rows.length} frames, the last frame off it ${back}, inside anything in ${inside}`);
+    const backFor = back < 0 ? span : rows.at(-1)[0] - rows[back][0];
+    check(
+      'with the player aboard nearly all the way and back on it after any splash, never inside anything',
+      aboard >= span * 0.9 && backFor >= 1 && inside === 0,
+      `aboard ${aboard.toFixed(1)} of ${span.toFixed(1)} seconds, back on it for the last ${backFor.toFixed(1)}, inside anything in ${inside} frames`,
+    );
     // Each frame it moved across with the rider aboard before and after: where they stand on its lid.
     const steps = rows.slice(1).map(([, r], i) => [rows[i][1], r]).filter(([a, b]) => a[2] && b[2] && a[7] !== b[7]);
     const moved = steps.length;
     const kept = steps.filter(([a, b]) => Math.abs(b[5] - b[7] - (a[5] - a[7])) <= 2.5).length;
     check('as it drifts with the current, its rider goes with it', moved > 0 && kept === moved, `${kept} of ${moved} frames it moved across with the rider aboard kept them where they stood on it`);
-    // Once the flood has settled, it sits still: every frame for three seconds, after four more.
+    // Four seconds more, and then four seconds in which where it sits is noted every frame, and the
+    // water every quarter of a second of the game's clock. The basin's water does not come to rest:
+    // it sloshes from wall to wall every two seconds or so, and in some runs the slosh grows rather
+    // than dies away, to 16 pixels from crest to trough at the walls a minute after the flood, with
+    // no player in the basin at all. The flood's current carries the crate, rider and all, towards
+    // a wall, where the slosh is greatest, and there it bobs with the water by a cell or two, which
+    // a check that it sits still once the water is (within a cell, six moves at most in three
+    // seconds) failed one run in three. So it is held to the water it is in.
     await t.waitGame(4);
     await t.record((g) => Math.round(g.byId.crate.y / 2) * 2);
-    await t.waitGame(3);
-    const late = (await t.stop()).map(([, y]) => y);
-    const turns = late.slice(1).filter((y, i) => y !== late[i]).length;
-    // The flood's current carries it, rider and all, to the basin's far wall, where the water laps
-    // a pixel or two against the stone after it has settled: it stays within a cell of where it
-    // sits there, and does not walk about.
+    const t0 = await t.gameTime();
+    const looks = [];
+    for (let k = 0; k < 16; k++) {
+      while ((await t.gameTime()) < t0 + k * 0.25) await t.page.waitForTimeout(50);
+      const [all, at] = await Promise.all([t.census(), t.read(() => ({ x: sluice.game.byId.crate.x, top: Math.round(sluice.game.byId.crate.y / 2) * 2 }))]);
+      looks.push({ ...at, mid: fine(all, (BASIN.x0 + 2) * TILE, (BASIN.x0 + 8) * TILE), beside: surfaceIn(all, at.x - 2, at.x + 14) });
+    }
+    while ((await t.gameTime()) < t0 + 4) await t.page.waitForTimeout(50);
+    const notes = await t.stop();
+    const late = notes.map(([, y]) => y);
+    // A twitch is a move of a cell back the way it came within half a second of the move before it:
+    // a crate chasing its own late reading, which the water does not do. Following the slosh, it
+    // turns at a crest or a trough: untouched, its quickest turn was 0.75 seconds after the move
+    // before it, and it twitched in none of the 22 runs whose every move was noted, 17 on the GPU and 5 on the CPU adapter. With its reading taken raw, without its
+    // slack or its smoothing, it turned 0.02 seconds after on the GPU (26 to 51 twitches in four
+    // seconds) and 0.05 to 0.25 on the CPU adapter (1 to 3).
+    let twitches = 0;
+    let last = null;
+    for (let i = 1; i < notes.length; i++) {
+      if (late[i] === late[i - 1]) continue;
+      const way = Math.sign(late[i] - late[i - 1]);
+      if (last && way !== last.way && notes[i][0] - last.at < 0.5) twitches++;
+      last = { way, at: notes[i][0] };
+    }
+    // And it goes up and down no further than the water beside it does, and a cell for its slack.
     const spread = Math.max(...late) - Math.min(...late);
-    check('never jumping, and settled once the water is: within a cell of where it sits', jumps === 0 && spread <= 2 && turns <= 6, `${jumps} jumps in ${rows.length} frames; it moved ${turns} times in ${late.length} settled frames, at ${[...new Set(late)].join(', ')}`);
+    const beside = looks.map((l) => l.beside);
+    const water = Math.max(...beside) - Math.min(...beside);
+    check(
+      'never jumping, and settled with the water: it bobs no further than the water beside it, and never twitches',
+      jumps === 0 && twitches === 0 && spread <= water + 2 && looks.length === 16,
+      `${jumps} jumps in ${rows.length} frames; over four seconds it moved between ${Math.min(...late)} and ${Math.max(...late)} as the water beside it went between ${Math.min(...beside)} and ${Math.max(...beside)}, twitching ${twitches} times in ${late.length} frames`,
+    );
     const c = await t.read(() => ({ x: sluice.game.byId.crate.x }));
     // It sits in the water, half under: its waterline, half way down it, at the surface the
-    // particles themselves stand at, counted across the middle of the basin, clear of its walls
-    // (where the water stands a few pixels higher) and of the stream that filled it.
+    // particles themselves stand at, across the middle of the basin, clear of its walls (where the
+    // slosh is greatest) and of the stream that filled it. Where the crate sat every frame, and the
+    // surface at each of the sixteen looks, are each taken as their mean over the four seconds,
+    // since one look at a sloshing basin is a look at a crest or a trough. The count puts the
+    // surface a pixel or so under where the crate takes it to be, and the crate rests anywhere
+    // within its slack of where it means to be: untouched, its waterline was 2.5 over the surface to 0.1 under it in 11 runs on the GPU, and 3.2 to 0.9 over
+    // it in 2 on the CPU adapter. Sunk six
+    // pixels deeper than it should be, its lid two pixels under the water, it was 3.7 to 5.1 under in
+    // 13 runs on both adapters. So
+    // the bar is 2.5 under to 5.5 over. A crate sunk four pixels too deep, its lid at the waterline,
+    // read 1.0 to 3.7 under in eight runs, about the bar: that is finer than this can tell from
+    // the wobble of its slack and of the water.
+    const mean = (list) => list.reduce((a, b) => a + b, 0) / list.length;
+    const line = mean(late) + 4 - mean(looks.map((l) => l.mid));
+    check('it sits in the water, its waterline half way down it at the surface', line >= -5.5 && line <= 2.5, `its waterline ${Math.abs(line).toFixed(1)}px ${line > 0 ? 'under' : 'over'} the surface, over four seconds`);
     const w = await t.water(0);
-    // The surface is the top of the highest row of cells there that is at least half full.
-    const rowsOf = {};
-    for (const p of w.laid) if (p[4] > 0.5 && p[1] > BASIN.top * TILE && p[0] > (BASIN.x0 + 2) * TILE && p[0] < (BASIN.x0 + 8) * TILE) rowsOf[Math.floor(p[1] / 2)] = (rowsOf[Math.floor(p[1] / 2)] ?? 0) + 1;
-    const half = (6 * TILE) / 2 / 2;
-    const surface = Math.min(...Object.entries(rowsOf).filter(([, n]) => n >= half).map(([r]) => Number(r) * 2));
-    const now = await t.read(() => Math.round(sluice.game.byId.crate.y / 2) * 2);
-    check('it sits in the water, its waterline half way down it at the surface', Math.abs(now + 4 - surface) <= 3, `its top at ${now}, the surface at ${surface?.toFixed(1)}`);
     check('none of the water is lost', w.gone === 0, `${w.gone} gone`);
     // The rider walks off the crate into the water, on the side with room, away from the wall it
     // has drifted to: it is free of them, and floats on, unridden.
