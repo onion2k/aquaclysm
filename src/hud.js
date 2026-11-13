@@ -1,11 +1,11 @@
-// The readouts: fuel, gems, blooms, the clock, the splits, the hints, and the screens around
+// The readouts: fuel, gems, blooms, the clock, the splits, and the screens around
 // the game (the title, the pause and the cleared screen). They are fixed to the screen and
 // drawn on a layer of their own, so whatever is done to the picture of the world (light,
 // glow, shake) is not done to them. Nothing here decides anything: what a medal is, which
 // split was made and how far ahead it is all arrive worked out, and are only shown. It knows no
-// kind of part: it counts the game's tallies, a hint is whatever a part's effect says is the
-// thing to do, and a readout beyond the gems and blooms is whatever a part's picture gives.
-import { effectsOf } from './effects/index.js';
+// kind of part: it counts the game's tallies, and a readout beyond the gems and blooms is whatever a
+// part's picture gives. How the game is played is shown on the walls of the first level (the
+// `mural` kind), never said here.
 import * as PICTURES from './pictures/index.js';
 import { C } from './palette.js';
 import { drawText, textWidth, centred, eachCell } from './font.js';
@@ -233,28 +233,6 @@ function readouts(ctx, g, ui, pictures) {
 // The two counts the readouts show, as so many of so many: none of none for a level without them.
 const NONE = { got: 0, total: 0, at: null };
 const tallies = (g) => ({ gems: g.tally?.gems ?? NONE, blooms: g.tally?.blooms ?? NONE });
-
-// The first hint any part's effect gives, kind by kind in the effects' order and the parts of
-// a kind in the level's, or null.
-function partHint(g) {
-  for (const { effect, parts } of effectsOf(g)) {
-    if (!effect.hint) continue;
-    for (const part of parts) {
-      const said = effect.hint(part, g);
-      if (said) return said;
-    }
-  }
-  return null;
-}
-
-// How to move, fly and work a valve is shown by the pictures on the first level's walls, and is
-// not said here; a part's effect may still give a line, and none does today.
-function hints(ctx, g) {
-  const y = ctx.canvas.height - 14;
-  if (g.won) return;
-  const said = partHint(g);
-  if (said) centred(ctx, said, y, C.white);
-}
 
 // The name, in the font's cells drawn as riveted metal, with water rising inside the letters
 // and settling to a slow swell, read from the shell's clock.
@@ -526,7 +504,16 @@ function drawTitle(ctx, ui, targets, pictures) {
   shade(ctx, 150, 180, 0, 0.55);
   shade(ctx, 180, H, 0.55, 0.92);
   drawName(ctx, ui);
-  centred(ctx, 'OPEN THE VALVES - LET THE WATER WORK', 93, C.sky);
+  // The words under the name sit on a plate of their own: the first room's wall picture is behind
+  // them as the title opens, and without it neither reads.
+  const words = 'OPEN THE VALVES - LET THE WATER WORK';
+  const ww = textWidth(words) + 12;
+  const wx = Math.round((W - ww) / 2);
+  plate(ctx, wx, 89, ww, 12, 0.94);
+  ctx.fillStyle = C.slate;
+  ctx.fillRect(wx, 89, ww, 1);
+  ctx.fillRect(wx, 100, ww, 1);
+  centred(ctx, words, 93, C.sky);
   drawLevels(ctx, ui, targets);
 
   // The best run, and the three medals, the ones won lit; or, for a level that is shut, what
@@ -740,8 +727,7 @@ export function drawHud(ctx, g, ui, pictures = PICTURES) {
     return targets;
   }
   readouts(ctx, g, ui, pictures);
-  if (state === 'playing') hints(ctx, g);
-  else if (state === 'paused') drawPause(ctx, g, ui, targets);
+  if (state === 'paused') drawPause(ctx, g, ui, targets);
   else if (state === 'cleared') drawCleared(ctx, g, ui, targets);
   return targets;
 }
