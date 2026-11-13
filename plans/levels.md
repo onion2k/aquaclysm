@@ -133,34 +133,45 @@ beside that.
 What it cannot see: a trap made by moving water (it asks with the water standing still),
 or one shorter than the 45 seconds a goal must stay lost before it counts.
 
-## The proof flies as well as a player can
+## Holding the jet is the best way up
 
-Found 2026-11-13 by level two's builder and measured again: the jetpack lifts further
+Found 2026-11-13 by level two's builder and measured again: the jetpack lifted further
 tapped than held. Held from standing, the plain pack rises 85 pixels. Tapped five to seven
-times a second, as a hand can, it rises 115 to 128; tapped to the frame, 145 (the twin
-burner, 310). The reason is the rule's: a held burn at full climbing speed still burns at
-the full rate, though less than half of it is holding the player up, and a tap wastes none.
+times a second, as a hand can, it rose 115 to 128; tapped to the frame, 145 (the twin
+burner: 158 held, 308 tapped). The reason was the rule's: a held burn at full climbing
+speed burns at the full rate though less than half of it is holding the player up, and a
+tap coasts upward for nothing. The proof took the held figure for the pack's reach, so a
+wall it called too tall might not have been.
 
-The proof took 85 for the pack's reach. So a wall it calls too tall may not be, and a place
-it never searched may be somewhere to be stuck.
+The user decided it the same day: holding is to be best.
 
-Decided, pending the user's word (it is the feel of their jetpack): tapping stays, as the
-game's skill. Holding the jet must be enough for everything a level asks; tapping is how
-the quick go further. What follows from that:
+**The rule.** Letting go of the jet while climbing cuts the climb: on the step the jet is
+let go with fuel still in the tank, the player's rise is brought down to `T.letGo` (0.4) of
+the pack's full climbing speed, if it was faster. Nothing else changes. A burn held until
+the tank is dry coasts on as it did, so the held climb is the same to the pixel (85.1, and
+158.4 with the twin). Falling, hovering about a height, and catching a fall never meet the
+cut. Tried in a scratch copy before it was built:
 
-- [ ] `tools/reach.mjs` knows both flights. What a stage must reach is reached with held
-  burns alone. What a stage says is not yet reachable is not reached by the best a
-  player can do, tapped to the frame. Nowhere to be stuck is searched with the best too.
-  A stage may name places only the best reaches: those are its routes for the quick.
-- [ ] Levels one, two and three are put through it, and where a wall falls to tapping it
-  is raised, or the way over it is made a route for the quick that skips nothing the
-  proof needs.
-- [ ] The medals' gold is set from a run that taps.
+| let go at | plain: held, best tapped | twin: held, best tapped |
+|---|---|---|
+| no cut | 85.1, 144.5 | 158.4, 307.8 |
+| 0.6 | 85.1, 99.7 | 158.4, 204.1 |
+| 0.5 | 85.1, 84.1 | 158.4, 171.8 |
+| 0.4 | 85.1, 68.0 | 158.4, 139.1 |
 
-The other way, not taken: change the rule so a burn that is not pushing is not burning.
-Holding would then be the best there is, but the tank would be nearly halved for
-everything that is not a held climb (hovering, catching a fall, crossing a gap), and all
-three levels would be proved and tuned again.
+The best tapping under a cut is to feather just under the cut's speed, which is the old
+trick with a lower ceiling: so the cut must sit under the share that held is of tapped
+(0.59 plain, 0.51 twin), with room. 0.4 leaves a seventh.
+
+What it cost, in the same scratch copy: the recorded trace of level one differs (it lets
+go mid-climb) and is recorded again; level one's proof loses one thing, a place to be
+stuck beside the raft in the dry shaft, which had been got out of by a tapped flight
+higher than the pack's held reach; level two's proof is unchanged.
+
+- [ ] The rule, its number in the tuning, and a check that no way of tapping beats holding,
+  for every pack a gift can make.
+- [ ] Level one's dry shaft given a way out that a held burn makes.
+- [ ] Levels one and two proved and played again; level three takes the rule when it lands.
 
 ## What the kit can and cannot do, as the levels' builders found it
 
