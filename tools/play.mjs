@@ -12,6 +12,9 @@
 // (`read`, `teleport`, `hold`, `waitGame`, `waitFor`, `gameTime`, `page`), `check(name, ok,
 // detail)` and `shot(name)`, and the level's parts as the game was built from them, `parts` and
 // `byId`. It drives the game through the test API (window.sluice) and finds every part by its id.
+// And `stage(name)`, awaited where the play has brought the game to one of the level's `stages`
+// (by its name there): here it does nothing; tools/wander.mjs --along hands the same play one that
+// stops it there and sweeps that stage.
 import { existsSync, mkdirSync } from 'node:fs';
 import { open } from './browser.mjs';
 import { LEVELS } from '../src/levels/index.js';
@@ -46,7 +49,7 @@ check(`the page opened level "${id}"`, opened === id, opened);
 const parts = await game.read(() => sluice.game.level.parts);
 const byId = Object.fromEntries(parts.map((p) => [p.id, p]));
 
-await play({ ...game, check, shot, parts, byId });
+await play({ ...game, check, shot, parts, byId, stage: async () => {} });
 
 check('no errors on the console', game.errors.length === 0, [...new Set(game.errors)].slice(0, 5).join(' | '));
 await game.close();

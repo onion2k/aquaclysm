@@ -14,6 +14,7 @@
 import { sheet, maskOf, TILE, W, H, ROCK, GRATE, EMPTY } from '../../src/levels/grid.js';
 import { T } from '../../src/tuning.js';
 import one from '../../src/levels/one.js';
+import two from '../../src/levels/two.js';
 
 // The room both leaking levels share: a floor at row 40 from wall to wall, the tank sunk in it with
 // `deep` rows inside, its left wall holed at its lowest row into a sump under the floor that holds
@@ -90,4 +91,33 @@ export const wellstep = {
   },
 };
 
-export default [leak, sound, nograte, wellstep];
+// Level two with a dry well dug behind the reservoir, in its second half: the air over the pond is
+// carried on two tiles past its far wall, and from there a shaft two tiles wide goes down thirty
+// rows, deeper than the twin burner lifts. The pond's wall is left standing, so its water stays
+// where it is and the well stays dry. Nothing the plain pack can get to comes near it: only a
+// player holding the twin burner, come to the top of the frozen fall, flies out over the pond and
+// can drop in, so a sweep of the level's start alone cannot find it. It is played by level two's
+// own play (`play`), which never goes there.
+export const pondwell = {
+  id: 'pondwell',
+  name: 'Coldstore with a dry well behind the reservoir',
+  play: 'two',
+  build() {
+    const level = two.build();
+    const pond = level.parts.find((p) => p.id === 'pond');
+    const fall = level.parts.find((p) => p.id === 'fall');
+    if (!pond || !fall) throw new Error('level two has no pond and fall any more: tools/wander/levels.mjs digs its well behind them');
+    const tiles = level.tiles.slice();
+    const wall = pond.x + pond.w;
+    const open = (x0, y0, x1, y1) => {
+      for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) tiles[y * W + x] = EMPTY;
+    };
+    // The air over the pond, from the top of the fall's chamber down to the top of the ice, on past the wall.
+    open(wall, 5, wall + 2, fall.y - 1);
+    // The well, beside the wall and down from the air.
+    open(wall + 1, fall.y, wall + 2, fall.y + 30);
+    return { ...level, tiles, base: maskOf(tiles) };
+  },
+};
+
+export default [leak, sound, nograte, wellstep, pondwell];

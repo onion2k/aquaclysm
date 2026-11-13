@@ -26,7 +26,7 @@
 import { TILE, CPT } from '../../src/level.js';
 import { T } from '../../src/tuning.js';
 
-export default async function play({ read, teleport, waitGame, waitFor, check, shot, parts, byId }) {
+export default async function play({ read, teleport, waitGame, waitFor, check, shot, parts, byId, stage }) {
   const { thin, store, fall, lid, exit } = byId;
   const gems = parts.filter((p) => p.kind === 'gem');
   const gem = (n) => gems[n - 1];
@@ -68,6 +68,7 @@ export default async function play({ read, teleport, waitGame, waitFor, check, s
   console.log(`particles: ${await read(() => sluice.particles)}, post pass: ${await read(() => sluice.posted)}`);
   await waitGame(1);
   await shot('0-start');
+  await stage('start');
 
   // Beat 1, the thin ice. Walked onto, it holds; hovered over, it opens.
   const left0 = await read(() => sluice.game.byId.thin.f.left);
@@ -160,6 +161,7 @@ export default async function play({ read, teleport, waitGame, waitFor, check, s
   const opened = await waitFor(() => sluice.game.byId.gate.open >= 1, 40);
   if (!one.met) check('its water fills the bucket, and the gate opens', opened, `bucket ${await sensor('bucket')} of ${need}, ${spots} spots burnt over the far grate`);
   await shot('2-gate');
+  await stage('gate open');
 
   // Beat 3, the twin burner: from the lowest ledge of the bucket's room, a level hop across into
   // the niche the gate opened, the jet held just enough to keep the feet up.
@@ -168,6 +170,7 @@ export default async function play({ read, teleport, waitGame, waitFor, check, s
   const hop = await drive('return { right: true, jet: g.player.y + 14 > 394 };', "g.kit.has('twin')", 4);
   check('the twin burner is taken from its plinth behind the gate, by a hop into the niche', hop.met && (await read(() => sluice.log.some((e) => e.type === 'upgrade' && e.id === 'twin'))));
   await shot('3-twin');
+  await stage('the twin burner held');
   // Moved back to the chimney's foot, under the niche; then flown up it with the real controls.
   await feetAt(foot.x, foot.feet);
   await waitGame(0.5);
@@ -201,6 +204,8 @@ export default async function play({ read, teleport, waitGame, waitFor, check, s
   const hall = { taken: await read((ids) => ids.filter((id) => sluice.game.byId[id].taken).length, cloud), drifted: Object.keys(walk.arg.drifted).length };
   check('walking the hall floor, its gems drift to the player and are taken', hall.taken >= cloud.length - 1 && hall.drifted >= hall.taken - 1, `${hall.taken} of ${cloud.length} taken, ${hall.drifted} seen drifting`);
   await shot('4-hall');
+  // The magnet has been held since the chimney's mouth; said here, once the hall's gems are seen to come.
+  await stage('the magnet held');
 
   // Off the main line: the golden gem under its lid. Moved onto the lid, it is burnt through.
   const gold = gems.find((m) => m.gold);
@@ -227,6 +232,7 @@ export default async function play({ read, teleport, waitGame, waitFor, check, s
   );
   const onTop = await read(() => ({ x: sluice.game.player.x + 5, feet: sluice.game.player.y + sluice.tuning.playerH }));
   check('the route for the quick: one flight from the middle ledge lands on the frozen fall', quick.met && onTop.feet === fall.y * TILE && onTop.x > fall.x * TILE && onTop.x < (fall.x + fall.w) * TILE, `feet at ${onTop.feet}, x ${Math.round(onTop.x)}`);
+  await stage('the route for the quick');
 
   // Beat 5, the frozen fall. The door is shut, the wheel still; burnt from the top, the
   // reservoir runs over, the wheel turns and the door opens.
@@ -261,6 +267,7 @@ export default async function play({ read, teleport, waitGame, waitFor, check, s
     `${f1(took)}s, need ${byId.wheel.need ?? T.wheelNeed}; wound each second: ${clock.wound.join(' ')}`,
   );
   await shot('5-door');
+  await stage('the fall melted, the door open');
   const bloom2 = await waitFor(() => sluice.game.byId.sprout2.open, 30);
   check("the wheel's water, running to the drain, waters the second sprout into flower", bloom2, `sensor ${await sensor('sprout2')}`);
 

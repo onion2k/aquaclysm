@@ -9,7 +9,7 @@
 import { TILE } from '../../src/level.js';
 import { T } from '../../src/tuning.js';
 
-export default async function play({ read, teleport, hold, waitGame, waitFor, gameTime, page, check, shot, parts, byId }) {
+export default async function play({ read, teleport, hold, waitGame, waitFor, gameTime, page, check, shot, parts, byId, stage }) {
   const kind = (k) => parts.filter((p) => p.kind === k);
   const valves = kind('valve');
   const gems = kind('gem');
@@ -23,6 +23,7 @@ export default async function play({ read, teleport, hold, waitGame, waitFor, ga
   console.log(`particles: ${await read(() => sluice.particles)}, post pass: ${await read(() => sluice.posted)}`);
   await waitGame(1);
   await shot('0-start');
+  await stage('start');
 
   const gem = gems[0];
   await teleport(gem.x - T.playerW / 2, gem.y - T.playerH / 2);
@@ -43,6 +44,8 @@ export default async function play({ read, teleport, hold, waitGame, waitFor, ga
   await teleport(sunk.x - T.playerW / 2, valves[0].y);
   const dived = await waitFor(() => sluice.game.byId.gem3.taken, 3);
   check('a drop into the full bucket reaches the gem in it', sunk.id === 'gem3' && dived, `feet at ${Math.round(await read(() => sluice.game.player.y + sluice.tuning.playerH))}, gem at ${sunk.y}`);
+  // The gate has been open since the first valve; said here, once its bloom and its gem are seen.
+  await stage('gate open');
 
   await intoValve(1);
   const charged = await waitFor(() => sluice.game.byId.lift.charge >= 1, 12);
@@ -75,16 +78,20 @@ export default async function play({ read, teleport, hold, waitGame, waitFor, ga
   await hold({ jet: false });
   if (!thrown) thrown = await waitFor(() => sluice.game.byId.sprout2.open, 3);
   check("the jetpack's wash throws the trough's water onto its sprout", thrown, `${hops} burns, ${drunk(await sprout(SPROUT.trough))}`);
+  // The well has been full since the second valve; said here, once the lift and the trough are seen.
+  await stage('well full');
 
   await intoValve(2);
   const door = await waitFor(() => sluice.game.byId.door.open >= 1, 12);
   check('valve 3 turns the wheel and the door opens', door, `wheel ${(await read(() => sluice.game.byId.wheel.progress)).toFixed(2)}`);
   await shot('4-wheel');
+  await stage('door open, pit dry');
   await waitGame(10);
   const flood = await read(() => sluice.sensors[sluice.game.byId.pit.slot * 4]);
   check('the pit floods', flood > 4200, `${Math.round(flood)} particles`);
   const under = await waitFor(() => sluice.game.byId.sprout4.open, 4);
   check('the culvert carries water over the sprout under the grate', under, drunk(await sprout(SPROUT.culvert)));
+  await stage('pit flooded, shaft dry');
 
   await intoValve(3);
   const last = await waitFor(() => sluice.game.byId.sprout3.open, 12);
@@ -152,6 +159,12 @@ export default async function play({ read, teleport, hold, waitGame, waitFor, ga
     `${took2.taken.filter(Boolean).length} of ${cache.length} taken, ${took2.said.length} said`,
   );
   await shot('5-shelf');
+  // The shaft has been flooded since the raft reached the top; said here, once its cache is taken.
+  await stage('shaft flooded');
+  // The level's last three stages are never come to by this play, and are not said: the shelf with
+  // the shaft dry (the shelf is got to only on the raft, and the water does not leave the shaft),
+  // under the raft at the top, and beside the raft in the dry shaft (the player comes down onto the
+  // raft from the secret valve, and is never beside it or under it).
 
   await teleport((pit.x + 10) * TILE, pit.y * TILE - 24);
   await waitGame(4);
