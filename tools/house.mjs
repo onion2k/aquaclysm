@@ -649,6 +649,70 @@ console.log('-- two levels, with a made-up second one in the registry');
   await tool.close();
 }
 
+console.log('-- what has been found, kept and shown on the title');
+{
+  // A made-up second level that is level one with a magnet on a plinth where the player stands at
+  // the start, assuming the twin burner. Picking up the magnet is finding it; the twin is
+  // assumed, and is not.
+  const real = readFileSync(new URL('../src/levels/index.js', import.meta.url), 'utf8');
+  const GIFTS = `const gifts = { id: 'gifts', name: 'Gifts', build() { const b = one.build(); return { ...b, assumes: ['twin'], parts: [{ kind: 'upgrade', id: 'magnet', gift: 'magnet', x: b.start.x + 5, y: b.start.y + 7 }, ...b.parts] }; } };`;
+  const served = real.replace('export const LEVELS = [one];', `${GIFTS}\nexport const LEVELS = [one, gifts];`);
+  check('the registry can be given a level with a gift in it for the check', served !== real);
+  const tool = await open({ mode: 'dry', title: true });
+  const { page, read } = tool;
+  await page.route('**/src/levels/index.js', (route) => route.fulfill({ contentType: 'text/javascript', body: served }));
+  const fresh = async (search) => {
+    const url = new URL(page.url());
+    url.search = search;
+    await page.goto(url.href);
+    await page.waitForFunction(() => window.sluice, null, { timeout: 20000 });
+    await page.waitForTimeout(400);
+  };
+  // How many bright pixels the title has in its bottom left corner, where what was found is shown.
+  const corner = () =>
+    read(() => {
+      const c = document.getElementById('hud');
+      const d = c.getContext('2d').getImageData(0, c.height - 18, 140, 18).data;
+      let n = 0;
+      for (let i = 0; i < d.length; i += 4) n += d[i + 3] > 200 && d[i] + d[i + 1] + d[i + 2] > 300 ? 1 : 0;
+      return n;
+    });
+  await fresh('?dry&quality=2');
+  await read(() => localStorage.clear());
+  await fresh('?dry&quality=2');
+  const none = await corner();
+  check('with nothing found, the title shows nothing found', none === 0 && (await read(() => sluice.found.length)) === 0, `${none} bright pixels in the corner`);
+
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('Space');
+  await tool.waitGame(0.5);
+  const played = await read(() => ({ level: sluice.level.id, kit: [...sluice.game.kit], found: sluice.found, raw: JSON.parse(localStorage.getItem('sluice.save.v2') ?? 'null'), said: sluice.log.filter((e) => e.type === 'upgrade').length }));
+  check('a gift picked up in a level is held, and said', played.level === 'gifts' && played.kit.join() === 'twin,magnet' && played.said === 1, JSON.stringify(played.kit));
+  check('and kept as found in the record at once, the gift the level assumed not among it', played.found.join() === 'magnet' && played.raw?.found?.join() === 'magnet' && played.raw.v === 2, JSON.stringify(played.raw));
+
+  await fresh('?dry&quality=2');
+  const shown = await corner();
+  check('the title shows what has been found, after a reload', shown > 40 && (await read(() => sluice.found.join())) === 'magnet', `${shown} bright pixels in the corner`);
+  if (shots) await tool.shot(`${shots}/title-found-960.png`);
+  await page.keyboard.press('Space');
+  await tool.waitGame(0.2);
+  const first = await read(() => ({ level: sluice.level.id, kit: [...sluice.game.kit], pack: sluice.game.pack }));
+  check('level one, entered from the title, starts with nothing held, whatever the record has found', first.level === 'one' && first.kit.length === 0 && first.pack.fuelSeconds === 1, JSON.stringify(first));
+
+  await read(() => localStorage.setItem('sluice.save.v2', JSON.stringify({ v: 2, levels: {}, found: ['frost', 'magnet', 'twin'] })));
+  await fresh('?dry&quality=2');
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('Space');
+  const second = await read(() => ({ level: sluice.level.id, kit: [...sluice.game.kit], fuel: sluice.game.pack.fuelSeconds, time: sluice.game.time }));
+  check('the level with a gift in it, entered from the title, starts with what it assumes, whatever the record has found', second.level === 'gifts' && second.kit[0] === 'twin' && !second.kit.includes('frost') && second.fuel === 1.6, JSON.stringify(second));
+  if (shots) {
+    await fresh('?dry&quality=2');
+    await tool.shot(`${shots}/title-found-all-960.png`);
+  }
+  check('no errors with gifts found', tool.errors.length === 0, tool.errors.join(' | '));
+  await tool.close();
+}
+
 console.log('-- the fourth control');
 {
   const tool = await open({ mode: 'dry' });

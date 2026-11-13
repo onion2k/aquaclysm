@@ -1,7 +1,9 @@
 // What is seen of a gem until it is taken: a gem that bobs and now and then catches the light,
 // or, for the one marked `gold`, a bigger one in the warm colours with sparks going round it;
-// and the light each gives. The sprites are kept here for the readouts to show them too.
+// and the light each gives. A gem the magnet is drawing flies straight, with a trail behind it.
+// The sprites are kept here for the readouts to show them too.
 import { C } from '../palette.js';
+import { T } from '../tuning.js';
 import { sprite, seen, around } from './common.js';
 
 // Its lights, kept here and lent to `LIGHTS` in src/lights.js, where the tuning panel finds them.
@@ -17,6 +19,8 @@ const DRAW = {
   goldSparks: 3,
   goldOrbit: 8,
   goldTurn: 0.35,
+  // How many pixels long the trail behind a gem the magnet has is.
+  driftTrail: 4,
 };
 
 export const GEM_KEY = { W: C.white, C: C.cyan, S: C.sky, B: C.blue };
@@ -32,6 +36,7 @@ export default {
   depth: 30,
   front(ctx, gem, game, view) {
     if (gem.taken) return;
+    if (gem.drifting) drawTrail(ctx, gem, game.player, view);
     if (gem.gold) drawGold(ctx, gem, game.time, view);
     else drawGem(ctx, gem, game.time, view);
   },
@@ -44,10 +49,26 @@ export default {
   keep: (gem) => ({ mushrooms: [around(gem.x, gem.y, 12)] }),
 };
 
+// A gem the magnet has does not bob: it is flying. Behind it, away from the player it is flying
+// to, a trail of pixels fades from white through the gem's colours.
+const bob = (gem, time, rate) => (gem.drifting ? 0 : Math.round(Math.sin(time * rate + gem.x * 0.05) * 1.5));
+const TRAIL = [C.white, C.cyan, C.sky, C.blue];
+function drawTrail(ctx, gem, player, view) {
+  const dx = gem.x - (player.x + T.playerW / 2);
+  const dy = gem.y - (player.y + T.playerH / 2);
+  const d = Math.hypot(dx, dy);
+  if (!(d > 0) || !seen(view, gem.x - 16, gem.y - 16, 32, 32)) return;
+  for (let i = 0; i < DRAW.driftTrail; i++) {
+    const k = (4 + i * 3) / d;
+    ctx.fillStyle = TRAIL[Math.min(TRAIL.length - 1, i)];
+    ctx.fillRect(Math.round(gem.x + dx * k), Math.round(gem.y + dy * k), 1, 1);
+  }
+}
+
 // A gem bobs, each a little out of step with the next, and now and then catches the light.
 function drawGem(ctx, gem, time, view) {
   const x = Math.round(gem.x) - 3;
-  const y = Math.round(gem.y) - 3 + Math.round(Math.sin(time * 3 + gem.x * 0.05) * 1.5);
+  const y = Math.round(gem.y) - 3 + bob(gem, time, 3);
   if (!seen(view, x - 2, y - 3, 11, 12)) return;
   sprite(ctx, GEM, x, y, false, GEM_KEY);
   const glint = Math.floor(time * 8 + gem.x) % 24;
@@ -63,7 +84,7 @@ function drawGem(ctx, gem, time, view) {
 function drawGold(ctx, gem, time, view) {
   const r = DRAW.goldOrbit;
   const x = Math.round(gem.x) - 4;
-  const y = Math.round(gem.y) - 4 + Math.round(Math.sin(time * 2 + gem.x * 0.05) * 1.5);
+  const y = Math.round(gem.y) - 4 + bob(gem, time, 2);
   if (!seen(view, x - r, y - r, 9 + r * 2, 9 + r * 2)) return;
   sprite(ctx, GOLD, x, y, false, GOLD_KEY);
   for (let i = 0; i < DRAW.goldSparks; i++) {
