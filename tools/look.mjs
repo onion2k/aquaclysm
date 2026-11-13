@@ -1,8 +1,9 @@
 // Takes a picture of the game at a place, for looking at a change. Everything is optional.
 //
-//   node tools/look.mjs --out shot.png --at 250,330 --wait 2 --do "g.bucket.full = true"
+//   node tools/look.mjs --out shot.png --at 250,330 --wait 2 --do "g.byId.bucket.full = true"
 //
 //   --mode soft|dry|gpu   liquid on the CPU (the default), no liquid, or the real GPU
+//   --level two           the level to look at, by its id in src/levels/index.js (level one if not)
 //   --query flat          anything more for the address
 //   --at x,y              put the player here, in level pixels, before waiting
 //   --do "js"             run this in the page first, with g as the game and sluice as the test API
@@ -19,7 +20,7 @@ const [width, height] = arg('--size', '960x540').split('x').map(Number);
 const phone = process.argv.includes('--phone');
 const game = await open({
   mode: arg('--mode', 'soft'),
-  query: arg('--query', ''),
+  query: [arg('--query', ''), arg('--level') ? `level=${arg('--level')}` : ''].filter(Boolean).join('&'),
   viewport: { width, height },
   context: phone ? { hasTouch: true, isMobile: true, deviceScaleFactor: 2 } : {},
 });

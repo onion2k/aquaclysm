@@ -26,6 +26,6 @@ export default {
     if (m.taken) return;
     m.taken = true;
     m.out = 1;
-    ctx.emit({ type: 'gem', x: m.x, y: m.y, got: ctx.score() });
+    ctx.emit({ type: 'gem', x: m.x, y: m.y, got: ctx.score(), id: m.id });
   },
 };

@@ -13,7 +13,7 @@ export default {
     if (!v.open && ctx.touching(v)) {
       v.open = true;
       v.out = 1;
-      ctx.emit({ type: 'valve', index: v.index, x: v.x + v.w / 2, y: v.y + v.h / 2 });
+      ctx.emit({ type: 'valve', index: v.index, x: v.x + v.w / 2, y: v.y + v.h / 2, id: v.id });
     }
     if (v.open) v.spin = Math.min(1, v.spin + ctx.dt * 2);
   },

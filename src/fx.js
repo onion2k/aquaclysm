@@ -4,14 +4,20 @@
 // the game and the liquid's sensors once a step for what goes on happening, and draws onto the
 // same canvases as the pixel art, a pixel or two at a time.
 //
+// It knows no kind of part. What a part's events throw up and what it sprays, throws off as it
+// moves or gives off as it stands is said by its kind's effect, in `src/effects/`; this file is
+// the machinery they throw with: the pool and its ceiling, the seeded chance, the flashes, how
+// each kind of particle moves and is drawn, and what is nobody's part: the jetpack, the
+// player's landings, splashes and drips, the confetti after a win, and the motes in the air.
+//
 // The particles live in a pool of a fixed size, so an hour of play holds no more than a
 // second does, and all chance comes from one seeded generator advanced only by `update` and
 // `event`, never by drawing, so the same steps make the same picture however many frames
 // were drawn between them.
-import { CELL, CPT, GW, GH, TILE, SOLID_WATER, mulberry32 } from './level.js';
+import { CELL, GW, GH, SOLID_WATER, mulberry32 } from './level.js';
 import { PROBE } from './game.js';
 import { T } from './tuning.js';
-import { LAMPS } from './lights.js';
+import { gather, effectsOf, partOf, answer } from './effects/index.js';
 
 // The Sweetie 16 colours the pixel art in draw.js is drawn with. They are said again here
 // because draw.js keeps its own to itself, and a particle that is not one of them looks pasted on.
@@ -77,20 +83,14 @@ export const FX = {
   // Spray where a stream lands. A sensor's summed fall of this much is a full stream.
   streamFull: 40000,
   spray: 2.5,
-  // The wheel flings water from its rim, fully at this turning speed.
-  wheelFull: 6,
-  wheelFling: 1.6,
   // A stream on the player's head, from this mean fall and this many particles.
   showerFall: 60,
   showerCount: 4,
-  // Things that are there as long as the thing is: glints on gems, pollen, the exit's glow.
-  gemGlint: 0.035,
-  pollenChance: 0.06,
-  portalChance: 0.3,
-  // Machinery that grinds while it moves.
+  // Machinery that grinds while it moves: the chance of dust, and of a spark, in a step.
   grindDust: 0.5,
   grindSpark: 0.12,
-  steamChance: 0.6,
+  // Every kind's own numbers, said in its effect in `src/effects/`, and gathered here for the panel.
+  ...gather('sparks'),
   // Confetti falls from the top of the screen for this long after a win.
   winRain: 3,
   winRainPerStep: 3,
@@ -212,10 +212,14 @@ export function createFx() {
   let stride = 0;
   let dripping = 0;
   let raining = 0;
-  let gateWas = 0;
-  let doorWas = 0;
-  let riseWas = 0;
-  let sinkWas = 0;
+  // The effects' own notes of each part, by its id, kept from one step to the next: how far open
+  // a part was a step ago, say. They are the effects', and never the game's.
+  let memos = new Map();
+  const memo = (part) => {
+    let m = memos.get(part.id);
+    if (!m) memos.set(part.id, (m = {}));
+    return m;
+  };
 
   const range = (lo, hi) => lo + (hi - lo) * rnd();
   const either = () => (rnd() < 0.5 ? -1 : 1);
@@ -292,6 +296,114 @@ export function createFx() {
     for (let i = 0; i < count; i++) emit(k, range(x0, x1), py, range(-across, across), range(slow, fast), range(short, long));
   }
 
+  // Spray where a stream lands in a box whose water is counted in sensor `slot`. The sensor's
+  // summed fall says how much water is coming down and its count how full the box is, which is
+  // how high the surface it lands on is. `cells` is how many cells the box holds.
+  function stream(slot, x0, x1, top, bottom, cells) {
+    const sensors = kit.sensors;
+    const power = clamp(sensors[slot * 4 + 2] / FX.streamFull, 0, 1);
+    if (power < 0.03) return;
+    const full = clamp(sensors[slot * 4] / (cells * T.rest), 0, 1);
+    const sy = bottom - full * (bottom - top);
+    if (!kit.near((x0 + x1) / 2, sy, 40)) return;
+    const reach = Math.sqrt(power);
+    for (let i = times(power * FX.spray); i > 0; i--) emit(K.mist, range(x0, x1), sy - 1, range(-1, 1) * (15 + 50 * reach), -range(15, 30 + 95 * reach), range(0.2, 0.55));
+    if (rnd() < power * 0.5) emit(K.drop, range(x0, x1), sy - 1, range(-1, 1) * (25 + 60 * reach), -range(40, 70 + 80 * reach), range(0.35, 0.7));
+  }
+
+  // What a part's effect is handed to throw things with (see `src/effects/index.js`). `near` and
+  // `sensors` are those of the step being taken.
+  const kit = {
+    emit,
+    burst,
+    shock,
+    spill,
+    flash,
+    stream,
+    range,
+    either,
+    times,
+    chance: () => rnd(),
+    near: () => false,
+    sensors: new Float32Array(0),
+    K,
+    FX,
+    WARM,
+    COOL,
+    LIME,
+  };
+
+  // What the player and the run throw up: dust, a crown of water, bubbles, smoke and embers, and
+  // the confetti that rains after a win.
+  function nobodys(e, game) {
+    const p = game.player;
+    const feetX = p.x + T.playerW / 2;
+    const feetY = p.y + T.playerH;
+    const here = Number.isFinite(e.x) && Number.isFinite(e.y);
+    if (e.type === 'land') {
+      // Nothing is kicked up from under water.
+      if (p.wet > 0.3) return;
+      const hard = clamp(((e.speed || 0) - 40) / (T.maxFall - 40), 0, 1);
+      const count = Math.round(FX.landFew + (FX.landMany - FX.landFew) * hard);
+      for (let i = 0; i < count; i++) {
+        const side = i % 2 ? 1 : -1;
+        emit(K.dust, feetX + side * range(1, 5), feetY - 1, side * range(12, 50 + 130 * hard), -range(2, 12 + 45 * hard), range(0.25, 0.45 + 0.35 * hard));
+      }
+    } else if (e.type === 'splash') {
+      // The event is said when the player is half under, so the surface is about at their middle.
+      const sx = here ? e.x : feetX;
+      const sy = (here ? e.y : feetY) - T.playerH * 0.45;
+      const speed = e.speed || 0;
+      const count = Math.min(FX.crownMost, Math.round(FX.crown + speed / FX.crownPerSpeed));
+      for (let i = 0; i < count; i++) {
+        // Each side fans out from near upright to well over, the outer ones lower: a crown.
+        const side = i % 2 ? 1 : -1;
+        const lean = range(0.15, 1.1);
+        const s = range(60, 105 + speed * 0.5) * (1.15 - lean * 0.4);
+        emit(K.drop, sx + side * range(3, 8), sy, side * Math.sin(lean) * s + p.vx * 0.3, -Math.cos(lean) * s, range(0.45, 0.9));
+      }
+      spill(K.mist, sx - 8, sx + 8, sy, 8, 35, -60, -10, 0.25, 0.5);
+      spill(K.bubble, sx - 5, sx + 5, sy + 6, 7, 12, 10, 50, 0.3, 0.7);
+    } else if (e.type === 'surface') {
+      const sx = here ? e.x : feetX;
+      const sy = (here ? e.y : feetY) - 2;
+      spill(K.drop, sx - 6, sx + 6, sy, 9, 45, -85, -30, 0.35, 0.6);
+      spill(K.mist, sx - 6, sx + 6, sy, 4, 25, -40, -10, 0.2, 0.4);
+      dripping = FX.dripSeconds;
+    } else if (e.type === 'jetOn') {
+      const nx = p.x + (p.facing < 0 ? 9 : 1);
+      if (p.wet > FX.bubbleFrom) return void spill(K.bubble, nx - 2, nx + 2, feetY, 6, 14, 10, 50, 0.3, 0.6);
+      spill(K.ember, nx - 1, nx + 1, feetY, 6, 45, 40, 150, 0.25, 0.55);
+      spill(K.smoke, nx - 2, nx + 2, feetY + 2, 2, 10, 5, 25, 0.5, 0.9);
+      flash(nx, feetY + 3, 34, 0.9, WARM, 0.15);
+    } else if (e.type === 'jetOff') {
+      const nx = p.x + (p.facing < 0 ? 9 : 1);
+      spill(p.wet > FX.bubbleFrom ? K.bubble : K.smoke, nx - 2, nx + 2, feetY + 1, 3, 8, 0, 20, 0.5, 1);
+    } else if (e.type === 'fuelOut') {
+      // The pack coughs: a clot of smoke and the last embers falling out of it.
+      const nx = p.x + (p.facing < 0 ? 9 : 1);
+      spill(K.smoke, nx - 3, nx + 3, feetY, 8, 14, -5, 25, 0.7, 1.3);
+      spill(K.ember, nx - 1, nx + 1, feetY, 5, 25, 10, 70, 0.4, 0.8);
+    } else if (e.type === 'win') {
+      // The burst is at the way out, and its effect throws it; the rain after it is the run's.
+      raining = FX.winRain;
+    }
+  }
+
+  // Each step every part's effect is asked, in three rounds and kind by kind in the order of
+  // `src/effects/index.js`, which is the order the chance is drawn in.
+  const ROUNDS = ['spray', 'moving', 'ambient'];
+  function rounds(game) {
+    const list = effectsOf(game);
+    for (const round of ROUNDS) {
+      for (const { effect, parts } of list) {
+        const ask = effect[round];
+        if (!ask) continue;
+        for (let i = 0; i < parts.length; i++) ask(parts[i], game, kit, round === 'moving' ? memo(parts[i]) : undefined);
+      }
+    }
+  }
+
   const fx = {
     // The most particles there can ever be, motes included.
     ceiling: MAX + FX.motes,
@@ -309,7 +421,7 @@ export function createFx() {
       clock = 0;
       stride = 0;
       dripping = raining = 0;
-      gateWas = doorWas = riseWas = sinkWas = 0;
+      memos = new Map();
       for (const f of flashes) f.ttl = 0;
       // Scattered anywhere at all: `update` wraps them onto wherever the screen is.
       for (let i = 0; i < FX.motes; i++) {
@@ -318,132 +430,19 @@ export function createFx() {
       }
     },
 
-    // Called once for every event of every step, straight after the step.
+    // Called once for every event of every step, straight after the step. A part's event is its
+    // effect's to answer, and one that is nobody's is answered here.
     event(e, game) {
       if (!e || !game) return;
       mask = game.mask;
-      const L = game.level;
-      const p = game.player;
-      const feetX = p.x + T.playerW / 2;
-      const feetY = p.y + T.playerH;
-      const here = Number.isFinite(e.x) && Number.isFinite(e.y);
-
-      if (e.type === 'valve') {
-        const v = game.valves[e.index];
-        const vx0 = here ? e.x : v ? v.x + v.w / 2 : feetX;
-        const vy0 = here ? e.y : v ? v.y + v.h / 2 : feetY;
-        emit(K.flareWarm, vx0, vy0, 0, 0, 0.22);
-        shock(K.ringWarm, vx0, vy0, 26, 150, 0.4);
-        burst(K.sparkWarm, vx0, vy0, 28, 50, 190, 0.45, 1.1, 40);
-        burst(K.steam, vx0, vy0, 8, 5, 30, 0.5, 1, 20);
-        flash(vx0, vy0, 80, 1.6, WARM, 0.45);
-      } else if (e.type === 'gem' && here) {
-        // The last gem of all is a bigger moment than the first.
-        const last = game.gems && game.gems.total > 0 && e.got >= game.gems.total;
-        emit(K.flareCool, e.x, e.y, 0, 0, 0.2);
-        shock(K.ringCool, e.x, e.y, last ? 28 : 14, last ? 150 : 100, 0.3);
-        burst(K.glint, e.x, e.y, last ? 24 : 12, 10, 60, 0.5, 1, 20);
-        burst(K.sparkCool, e.x, e.y, last ? 20 : 9, 40, 130, 0.3, 0.6, 25);
-        flash(e.x, e.y, last ? 90 : 60, 1.4, COOL, 0.4);
-      } else if (e.type === 'bloom' && here) {
-        emit(K.flareLime, e.x, e.y - 3, 0, 0, 0.22);
-        shock(K.ringLime, e.x, e.y - 3, 18, 110, 0.35);
-        burst(K.petal, e.x, e.y - 3, 22, 20, 85, 1, 1.8, 50);
-        burst(K.pollen, e.x, e.y - 3, 8, 5, 30, 0.8, 1.5, 15);
-        flash(e.x, e.y, 75, 1.3, [1, 0.85, 0.5], 0.6);
-      } else if (e.type === 'gateOpen' || e.type === 'doorOpen') {
-        // The bars slam home into the roof of their slot: sparks from there, and dust shaken out of the frame.
-        const r = e.type === 'gateOpen' ? L.gate : L.door;
-        const x0 = r.x * TILE;
-        const x1 = x0 + r.w * TILE;
-        const top = r.y * TILE;
-        spill(K.sparkWarm, x0, x1, top + 2, 16, 70, 10, 130, 0.35, 0.8);
-        for (let i = 0; i < 14; i++) emit(K.dust, range(x0 - 2, x1 + 2), top + rnd() * r.h * TILE, range(-12, 12), range(5, 40), range(0.4, 0.9));
-        flash((x0 + x1) / 2, top + 4, 70, 1.3, WARM, 0.4);
-      } else if (e.type === 'bucketFull') {
-        // Water leaps over the rim as the bucket gives, and its mark turns green.
-        const b = L.bucket;
-        const x0 = b.x * TILE;
-        const x1 = x0 + b.w * TILE;
-        const rim = b.y * TILE + game.bucket.dy;
-        spill(K.drop, x0, x1, rim - 1, 16, 40, -120, -40, 0.4, 0.8);
-        burst(K.sparkLime, x0 + 4, rim + (b.h * TILE) / 2, 10, 20, 90, 0.3, 0.6, 20);
-        shock(K.ringLime, (x0 + x1) / 2, rim + (b.h * TILE) / 2, 14, 90, 0.25);
-        flash((x0 + x1) / 2, rim + (b.h * TILE) / 2, 60, 1, LIME, 0.4);
-      } else if (e.type === 'liftTop') {
-        // The platform knocks against its stops at either end.
-        const lf = L.lift;
-        const x0 = lf.x * TILE;
-        const x1 = x0 + lf.w * TILE;
-        const top = lf.y * TILE - lf.travel;
-        for (const [ex, side] of [
-          [x0, 1],
-          [x1, -1],
-        ])
-          for (let i = 0; i < 7; i++) emit(K.sparkWarm, ex, top + 2, side * range(10, 90), range(-80, 20), range(0.3, 0.6));
-        spill(K.dust, x0, x1, top + TILE, 8, 15, 5, 35, 0.4, 0.8);
-        flash((x0 + x1) / 2, top, 55, 1, WARM, 0.3);
-      } else if (e.type === 'land') {
-        // Nothing is kicked up from under water.
-        if (p.wet > 0.3) return;
-        const hard = clamp(((e.speed || 0) - 40) / (T.maxFall - 40), 0, 1);
-        const count = Math.round(FX.landFew + (FX.landMany - FX.landFew) * hard);
-        for (let i = 0; i < count; i++) {
-          const side = i % 2 ? 1 : -1;
-          emit(K.dust, feetX + side * range(1, 5), feetY - 1, side * range(12, 50 + 130 * hard), -range(2, 12 + 45 * hard), range(0.25, 0.45 + 0.35 * hard));
-        }
-      } else if (e.type === 'splash') {
-        // The event is said when the player is half under, so the surface is about at their middle.
-        const sx = here ? e.x : feetX;
-        const sy = (here ? e.y : feetY) - T.playerH * 0.45;
-        const speed = e.speed || 0;
-        const count = Math.min(FX.crownMost, Math.round(FX.crown + speed / FX.crownPerSpeed));
-        for (let i = 0; i < count; i++) {
-          // Each side fans out from near upright to well over, the outer ones lower: a crown.
-          const side = i % 2 ? 1 : -1;
-          const lean = range(0.15, 1.1);
-          const s = range(60, 105 + speed * 0.5) * (1.15 - lean * 0.4);
-          emit(K.drop, sx + side * range(3, 8), sy, side * Math.sin(lean) * s + p.vx * 0.3, -Math.cos(lean) * s, range(0.45, 0.9));
-        }
-        spill(K.mist, sx - 8, sx + 8, sy, 8, 35, -60, -10, 0.25, 0.5);
-        spill(K.bubble, sx - 5, sx + 5, sy + 6, 7, 12, 10, 50, 0.3, 0.7);
-      } else if (e.type === 'surface') {
-        const sx = here ? e.x : feetX;
-        const sy = (here ? e.y : feetY) - 2;
-        spill(K.drop, sx - 6, sx + 6, sy, 9, 45, -85, -30, 0.35, 0.6);
-        spill(K.mist, sx - 6, sx + 6, sy, 4, 25, -40, -10, 0.2, 0.4);
-        dripping = FX.dripSeconds;
-      } else if (e.type === 'jetOn') {
-        const nx = p.x + (p.facing < 0 ? 9 : 1);
-        if (p.wet > FX.bubbleFrom) return void spill(K.bubble, nx - 2, nx + 2, feetY, 6, 14, 10, 50, 0.3, 0.6);
-        spill(K.ember, nx - 1, nx + 1, feetY, 6, 45, 40, 150, 0.25, 0.55);
-        spill(K.smoke, nx - 2, nx + 2, feetY + 2, 2, 10, 5, 25, 0.5, 0.9);
-        flash(nx, feetY + 3, 34, 0.9, WARM, 0.15);
-      } else if (e.type === 'jetOff') {
-        const nx = p.x + (p.facing < 0 ? 9 : 1);
-        spill(p.wet > FX.bubbleFrom ? K.bubble : K.smoke, nx - 2, nx + 2, feetY + 1, 3, 8, 0, 20, 0.5, 1);
-      } else if (e.type === 'fuelOut') {
-        // The pack coughs: a clot of smoke and the last embers falling out of it.
-        const nx = p.x + (p.facing < 0 ? 9 : 1);
-        spill(K.smoke, nx - 3, nx + 3, feetY, 8, 14, -5, 25, 0.7, 1.3);
-        spill(K.ember, nx - 1, nx + 1, feetY, 5, 25, 10, 70, 0.4, 0.8);
-      } else if (e.type === 'win') {
-        const ex = L.exit.x + L.exit.w / 2;
-        const ey = L.exit.y + L.exit.h / 2;
-        emit(K.flareLime, ex, ey, 0, 0, 0.3);
-        shock(K.ringLime, ex, ey, 32, 190, 0.5);
-        burst(K.confetti, ex, ey - 6, 110, 30, 230, 2.5, 4.5, 100);
-        burst(K.sparkLime, ex, ey, 24, 40, 170, 0.4, 0.9, 40);
-        flash(ex, ey, 150, 2, LIME, 0.9);
-        raining = FX.winRain;
-      }
+      if (!partOf(e, game) && (e.id === undefined || e.id === null)) nobodys(e, game);
+      answer(e, game, 'sparks', (sparks, part) => sparks(kit, e, part, game));
     },
 
     // Called once a step. `sensors` are the liquid's readings, as the game sees them.
     update(game, sensors, dt) {
       mask = game.mask;
       clock += dt;
-      const L = game.level;
       const p = game.player;
       const feetX = p.x + T.playerW / 2;
       const feetY = p.y + T.playerH;
@@ -498,103 +497,10 @@ export function createFx() {
         emit(K.drop, p.x + rnd() * T.playerW, p.y + 1, either() * range(20, 70), -range(10, 60), range(0.3, 0.55));
       }
 
-      // Spray where a stream lands. The sensor's summed fall says how much water is coming
-      // down and its count how full the box is, which is how high the surface it lands on is.
-      const stream = (probe, x0, x1, top, bottom, cells) => {
-        const power = clamp(sensors[probe * 4 + 2] / FX.streamFull, 0, 1);
-        if (power < 0.03) return;
-        const full = clamp(sensors[probe * 4] / (cells * T.rest), 0, 1);
-        const sy = bottom - full * (bottom - top);
-        if (!near((x0 + x1) / 2, sy, 40)) return;
-        const reach = Math.sqrt(power);
-        for (let i = times(power * FX.spray); i > 0; i--)
-          emit(K.mist, range(x0, x1), sy - 1, range(-1, 1) * (15 + 50 * reach), -range(15, 30 + 95 * reach), range(0.2, 0.55));
-        if (rnd() < power * 0.5) emit(K.drop, range(x0, x1), sy - 1, range(-1, 1) * (25 + 60 * reach), -range(40, 70 + 80 * reach), range(0.35, 0.7));
-      };
-      const b = L.bucket;
-      const by = b.y * TILE + game.bucket.dy;
-      stream(PROBE.BUCKET, L.plugs[0].x * TILE, (L.plugs[0].x + L.plugs[0].w) * TILE, by + TILE, by + (b.h - 1) * TILE, (b.w - 2) * (b.h - 2) * CPT * CPT);
-      const w = L.well;
-      stream(PROBE.WELL, L.plugs[1].x * TILE, (L.plugs[1].x + L.plugs[1].w) * TILE, w.y * TILE, (w.y + w.h) * TILE, w.w * w.h * CPT * CPT);
-      const pit = L.pit;
-      stream(PROBE.PIT, pit.x * TILE, pit.x * TILE + 28, pit.y * TILE, (pit.y + pit.h) * TILE, pit.w * pit.h * CPT * CPT);
-
-      // The wheel: mist where the stream strikes its top, and water flung off the rim the
-      // way it turns, faster the faster it goes.
-      const wh = L.wheel;
-      const turning = clamp(game.wheel.omega / FX.wheelFull, 0, 1);
-      if (near(wh.cx, wh.cy, 60)) {
-        const power = clamp(sensors[PROBE.WHEEL * 4 + 2] / FX.streamFull, 0, 1);
-        for (let i = times(power * FX.spray); i > 0; i--) emit(K.mist, wh.cx + range(-9, 9), wh.cy - wh.r - 1, range(-55, 55), -range(10, 80), range(0.2, 0.5));
-        for (let i = times(turning * FX.wheelFling); i > 0; i--) {
-          const a = range(-2.6, 0.9);
-          const rim = game.wheel.omega * wh.r * 0.75;
-          const out = range(5, 30);
-          emit(
-            rnd() < 0.5 ? K.drop : K.mist,
-            wh.cx + Math.cos(a) * wh.r,
-            wh.cy + Math.sin(a) * wh.r,
-            -Math.sin(a) * rim + Math.cos(a) * out,
-            Math.cos(a) * rim + Math.sin(a) * out - 15,
-            range(0.25, 0.6),
-          );
-        }
-      }
-
-      // Machinery grinds while it moves: dust from the foot of the bars as they rise, the
-      // odd spark from the slot, sparks from the lift's ends, drips from under the bucket.
-      const grind = (r, open, was) => {
-        if (!(open > was && open < 1)) return;
-        const x0 = r.x * TILE;
-        const foot = r.y * TILE + r.h * TILE * (1 - open);
-        if (!near(x0, foot)) return;
-        if (rnd() < FX.grindDust) emit(K.dust, x0 + rnd() * r.w * TILE, foot, range(-10, 10), range(5, 30), range(0.3, 0.6));
-        if (rnd() < FX.grindSpark) emit(K.sparkWarm, x0 + rnd() * r.w * TILE, r.y * TILE + 1, range(-40, 40), range(10, 60), range(0.25, 0.5));
-      };
-      grind(L.gate, game.gate.open, gateWas);
-      grind(L.door, game.door.open, doorWas);
-      gateWas = game.gate.open;
-      doorWas = game.door.open;
-      const lf = L.lift;
-      if (game.lift.rise > riseWas && rnd() < FX.grindSpark * 2) {
-        const side = either();
-        emit(
-          K.sparkWarm,
-          lf.x * TILE + (side > 0 ? lf.w * TILE - 1 : 0),
-          lf.y * TILE - game.lift.rise + 4,
-          -side * range(5, 40),
-          range(10, 70),
-          range(0.25, 0.5),
-        );
-      }
-      riseWas = game.lift.rise;
-      if (game.bucket.dy > sinkWas && rnd() < FX.grindDust)
-        emit(K.drop, (b.x + rnd() * b.w) * TILE, by + b.h * TILE, range(-8, 8), range(0, 20), range(0.3, 0.6));
-      sinkWas = game.bucket.dy;
-
-      // A valve hisses steam for as long as its handle is still turning.
-      for (const valve of game.valves) {
-        if (valve.open && valve.spin < 1 && rnd() < FX.steamChance)
-          emit(K.steam, valve.x + valve.w / 2 + range(-3, 3), valve.y + valve.h / 2, range(-25, 25), -range(10, 50), range(0.4, 0.9));
-      }
-
-      // What is there for as long as the thing is: a glint now and then on each gem left, pollen
-      // off each flower, and light rising in the mouth of the exit. Only what is on screen.
-      const gems = game.gems ? game.gems.list : [];
-      for (let i = 0; i < gems.length; i++) {
-        const gem = gems[i];
-        if (!gem.taken && near(gem.x, gem.y, 0) && rnd() < FX.gemGlint) emit(K.glint, gem.x + range(-5, 5), gem.y + range(-5, 5), 0, -6, range(0.3, 0.7));
-      }
-      const sprouts = game.blooms ? game.blooms.list : [];
-      for (let i = 0; i < sprouts.length; i++) {
-        const s = sprouts[i];
-        if (s.open && near(s.x, s.y, 0) && rnd() < FX.pollenChance)
-          emit(K.pollen, s.x + range(-6, 6), s.y + range(-8, 2), range(-6, 6), -range(4, 14), range(0.8, 1.6));
-      }
-      const ex = L.exit;
-      if (near(ex.x + ex.w / 2, ex.y + ex.h / 2, 0) && rnd() < FX.portalChance * (game.won ? 3 : 1)) {
-        emit(K.portal, ex.x + range(4, ex.w - 4), ex.y + ex.h - rnd() * 8, range(-4, 4), -range(8, 30), range(0.5, 1.1));
-      }
+      // What every part sprays, throws off as it moves, and gives off as it stands.
+      kit.near = near;
+      kit.sensors = sensors;
+      rounds(game);
 
       // After a win, confetti keeps coming down across the whole screen for a while.
       if (raining > 0) {
@@ -687,23 +593,6 @@ export function createFx() {
         ctx.fillRect(sx, sy, 1, 1);
       }
 
-      // A lantern on the wall wherever lights.js hangs a lamp, so the light has something to come from.
-      for (let i = 0; i < LAMPS.length; i++) {
-        const lx = Math.round(LAMPS[i].x) - cam.x;
-        const ly = Math.round(LAMPS[i].y) - cam.y;
-        if (lx < 4 || ly < 8 || lx >= w - 4 || ly >= h - 4) continue;
-        ctx.fillStyle = P.steel;
-        ctx.fillRect(lx, ly - 6, 1, 2);
-        ctx.fillRect(lx - 2, ly - 4, 5, 1);
-        ctx.fillStyle = P.orange;
-        ctx.fillRect(lx - 1, ly - 3, 3, 4);
-        ctx.fillStyle = P.yellow;
-        ctx.fillRect(lx - 1, ly - 3, 3, 3);
-        ctx.fillStyle = P.white;
-        ctx.fillRect(lx, ly - 2 + (Math.floor(clock * 7 + i * 3) % 3 === 0 ? 1 : 0), 1, 2);
-        ctx.fillStyle = P.slate;
-        ctx.fillRect(lx - 2, ly + 1, 5, 1);
-      }
       drawLayer(ctx, cam, 'back');
     },
     drawFront(ctx, cam) {

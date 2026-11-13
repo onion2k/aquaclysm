@@ -4,7 +4,7 @@
 // tiles, and the bars are solid to both the player and the water.
 //
 //   { kind: 'bars', id, from, flavour: 'gate' | 'door', x, y, w, h }
-import { CPT, SOLID_WATER, SOLID_PLAYER } from '../levels/grid.js';
+import { TILE, CPT, SOLID_WATER, SOLID_PLAYER } from '../levels/grid.js';
 
 const SAID = { gate: 'gateOpen', door: 'doorOpen' };
 
@@ -14,7 +14,8 @@ export default {
     const was = b.open;
     b.open = ctx.signal(b.from);
     b.out = b.open;
-    if (b.open >= 1 && was < 1) ctx.emit({ type: SAID[b.flavour] });
+    // Said from the middle of the way they bar, in level pixels, so it is answered where it happened.
+    if (b.open >= 1 && was < 1) ctx.emit({ type: SAID[b.flavour], x: (b.x + b.w / 2) * TILE, y: (b.y + b.h / 2) * TILE, id: b.id });
   },
   // They are solid on a cell, so what is left of them is rounded to one.
   solids: (b, put) => put(b.x * CPT, b.y * CPT, b.w * CPT, Math.round(b.h * CPT * (1 - b.open)), SOLID_WATER | SOLID_PLAYER),
