@@ -56,6 +56,8 @@ export const AT = {
   high: { x0: 21, x1: 25, y: 14 },
   mid: { x0: 13, x1: 23, y: 26 },
   upper: { x0: 5, y0: 35, x1: 21, y1: 41, mouth: 20 },
+  // The cup under its mouth: hatch, two rows of water from row `y`, between `x0` and `x1`.
+  cup: { x0: 18, x1: 24, y: 47 },
   // The ledge the pillar reaches, which is the floor of the corridor to the gate and the fork.
   ledge: 35,
   gate: { x: 33, y: 32, w: 2, h: 3 },
@@ -77,7 +79,7 @@ export const AT = {
   island: 88,
   // The second flap, at the end of the channel from the fork, and the far side: the tipper on its
   // ledge, the wheel and the last door.
-  hinge2: { x: 75, y: 16 },
+  hinge2: { x: 120, y: 19 },
   tipper: { x: 119, y: 35, w: 6, h: 6 },
   wheel: { x: 126, y: 41, w: 12, h: 8 },
   door: { x: 147, y: 42, w: 2, h: 8 },
@@ -126,6 +128,14 @@ function build() {
   // Its mouth is two tiles wide, for a stream thick enough to freeze into something to stand on,
   // and a grate, so that the player cannot fly up through it into the tank.
   fill(u.mouth - 1, u.y1, u.mouth, u.y1, GRATE);
+  // The cup the stream fills on its way down, of hatch, so that the player flies through it and its
+  // water and cannot stand there. Frozen, it is a block, which a pulse thrown from a hover over it
+  // always makes: a cup holds still water, where a falling stream is there only in gouts. It spills
+  // over its lower, left lip into the far end of the tub from the leak.
+  const c = a.cup;
+  fill(c.x0, c.y + 2, c.x1, c.y + 2, HATCH);
+  fill(c.x0, c.y, c.x0, c.y + 1, HATCH);
+  fill(c.x1, c.y - 1, c.x1, c.y + 1, HATCH);
 
   // The corridor from the ledge to the fork, with the gate across it in a doorway three tiles
   // high: the bars rise as far as the tub's top row is full, and a doorway this low is shut to
@@ -156,21 +166,21 @@ function build() {
   // lift so that a player over it can always come down past it, and the gems' alcove at its top.
   carve(a.lift.x - 2, 9, a.lift.x + a.lift.w - 1, a.ledge - 1);
   carve(30, 10, a.lift.x - 3, 12);
-  // The channel from the right mouth, over the fountain's shaft, to a drop onto the second flap,
-  // which sends the stream down a drain or on along a channel in the shallows' roof.
+  // The channel from the right mouth runs in the rock over the fountain's shaft and the shallows'
+  // roof, a tile high, stepping down a tile every twelve, so that the stream falls a little at each
+  // step and keeps running all the way and holds little water while it does. It runs whenever the
+  // first lever sends the stream right, to the second flap at its far end, over the tipper: that
+  // flap sends it down a drain or into the tipper, and so the stream is already there, running,
+  // the moment the second lever is thrown.
   const h2 = a.hinge2;
-  carve(56, a.hinge.y, h2.x, a.hinge.y + 1);
-  carve(h2.x - 1, a.hinge.y + 2, h2.x, h2.y - 1);
-  carve(h2.x - 3, h2.y, h2.x - 1, h2.y);
-  drain(h2.x - 3, h2.x - 1, h2.y + 1);
-  fill(h2.x, h2.y, h2.x, h2.y + 1, METAL);
-  // The long channel is a tile high and steps down a tile every six, so that the stream falls a
-  // little at each step and keeps running all the way, as it would not along one flat floor, and
-  // holds little of the water while it does; it comes out through the hall's ceiling over the tipper.
   const tp = a.tipper;
-  carve(h2.x + 1, h2.y - 1, h2.x + 3, h2.y - 1);
-  for (let i = 0; i < 6; i++) carve(h2.x + 1 + 6 * i, h2.y + i, i < 5 ? h2.x + 7 + 6 * i : tp.x + 3, h2.y + i);
-  carve(tp.x + 2, h2.y + 6, tp.x + 3, a.roof);
+  for (let i = 0; i < 5; i++) carve(56 + 12 * i, a.hinge.y + 1 + i, i < 4 ? 68 + 12 * i : h2.x, a.hinge.y + 1 + i);
+  carve(h2.x - 1, h2.y - 2, h2.x, h2.y - 1);
+  carve(h2.x - 3, h2.y, h2.x - 1, h2.y + 1);
+  drain(h2.x - 3, h2.x - 1, h2.y + 2);
+  fill(h2.x, h2.y, h2.x, h2.y + 1, METAL);
+  carve(h2.x + 1, h2.y - 1, h2.x + 3, h2.y + 1);
+  carve(tp.x + 2, h2.y + 2, tp.x + 3, a.roof);
 
   // The drop from the corridor's end to the low floor, and the fountain's shaft.
   carve(56, a.ledge, 59, a.low - 1);
@@ -231,7 +241,7 @@ function build() {
     { kind: 'fountain', id: 'fountain', from: 'lever1', x: a.nozzle.x, y: a.nozzle.y, rise: a.nozzle.y - a.head + 1 },
     { kind: 'crate', id: 'crate', x: (s.x0 + 2) * TILE, y: s.y * TILE - 4 },
     { kind: 'tipper', id: 'tipper', ...a.tipper, side: 1 },
-    { kind: 'wheel', id: 'wheel', cx: (a.wheel.x + 3) * TILE, cy: (a.wheel.y + 3) * TILE, r: 22, zone: a.wheel },
+    { kind: 'wheel', id: 'wheel', cx: (a.wheel.x + 3) * TILE, cy: (a.wheel.y + 3) * TILE, r: 22, zone: a.wheel, need: NEED },
     { kind: 'bars', id: 'door', flavour: 'door', from: 'wheel', ...a.door },
     ...GEMS.map(([x, y, stage, gold], i) => ({ kind: 'gem', id: `gem${i + 1}`, x, y, ...(gold ? { gold } : {}) })),
     ...SPROUTS.map(([x, ground], i) => ({ kind: 'sprout', id: `sprout${i + 1}`, x, y: ground - T.sproutH / 2 })),
@@ -249,6 +259,11 @@ function build() {
     splits: SPLITS,
   };
 }
+
+// What the wheel needs to wind the last door: particles through its zone. A throw puts about
+// three hundred through it, so this is about five throws, and the door opens soon after the
+// player arrives on the far side rather than long after.
+const NEED = 1500;
 
 // Where a run is split, in the order the level meets them.
 const SPLITS = [
@@ -345,7 +360,7 @@ export function proof() {
   return [
     // Beat one's pillar and beat two's frozen tub, as one block: the tub full of frost, which holds
     // the gate open, and frost over it up to the height of the pillar's top under the upper tank.
-    { x: a.tub.x * TILE, y: (a.upper.y1 + 1) * TILE + 24, w: a.tub.w * TILE, h: (a.tub.y + a.tub.h - a.upper.y1 - 1) * TILE - 24 },
+    { x: a.tub.x * TILE, y: a.cup.y * TILE, w: a.tub.w * TILE, h: (a.tub.y + a.tub.h - a.cup.y) * TILE },
     // The gold stair's second and third steps, the middle trough's water frozen and the high one's.
     ...[a.mid, a.high].map((tr) => ({ x: (tr.x0 + 1) * TILE, y: tr.y * TILE, w: (tr.x1 - tr.x0 - 1) * TILE, h: TILE })),
     // A walkway of frost out in the middle of the shallows, as long as three pulses thrown from a

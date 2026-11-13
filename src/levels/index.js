@@ -26,8 +26,7 @@
 import one from './one.js';
 import three from './three.js';
 
-export const LEVELS = [one];
-LEVELS.push(three);
+export const LEVELS = [one, three];
 
 // What every level's `build()` must give back.
 export const LEVEL_HAS = ['tiles', 'base', 'start', 'parts', 'stages', 'medals', 'splits'];
