@@ -5,6 +5,7 @@
 // `src/main.js` does what it says. The medals are the level's, and what a part's event buzzes
 // for is said by its kind's effect, in `src/effects/`.
 import { EFFECTS } from './effects/index.js';
+import { openScreen, screenKey, screenTouch } from './settings-screen.js';
 
 export const SHELL = {
   // How long the cleared screen stands before a key or a touch is taken as "again", in
@@ -134,6 +135,7 @@ export function createShell(state = 'title', levels = 1, chosen = 0, open = null
   const to = (next) => {
     s.state = next;
     s.since = 0;
+    s.settings = null;
     return true;
   };
   const most = () => Math.max(0, s.levels - SHELL.rows);
@@ -187,6 +189,12 @@ export function createShell(state = 'title', levels = 1, chosen = 0, open = null
     clear: () => s.state === 'playing' && to('cleared'),
     // A new run from anywhere but the title, which only `start` leaves.
     again: () => s.state !== 'title' && to('playing'),
+    // The settings screen, open over the title or the pause, or null. While it is open the state
+    // stays what it was, so the game stays paused behind it and the title stays alive, and leaving
+    // it is going back to that. `screen` opens it and `unscreen` leaves it.
+    settings: null,
+    screen: () => (s.state === 'title' || s.state === 'paused') && !s.settings && !!(s.settings = openScreen(s.state)),
+    unscreen: () => !!s.settings && !(s.settings = null),
     // Whether the cleared screen has stood long enough to be dismissed.
     get ready() {
       return s.state !== 'cleared' || s.since >= SHELL.clearedHold;
@@ -194,9 +202,13 @@ export function createShell(state = 'title', levels = 1, chosen = 0, open = null
     // What a freshly pressed key asks for: 'start', 'shut' (a start asked of a level that is
     // shut, which the title answers by saying what opens it), 'pause', 'resume', 'restart',
     // 'again', 'onward', 'earlier' or 'later' (the level before or after the chosen one),
-    // 'mute', 'fullscreen' or null. It changes nothing: the caller does what is asked.
+    // 'settings' (the settings screen opened, by O on the title or the pause), 'mute',
+    // 'fullscreen' or null; and while the settings screen is open, what it says a key means
+    // (`screenKey` in src/settings-screen.js). It changes nothing: the caller does what is asked.
     key(code) {
       if (typeof code !== 'string' || QUIET.test(code)) return null;
+      if (s.settings) return screenKey(s.settings, code);
+      if (code === 'KeyO' && (s.state === 'title' || s.state === 'paused')) return 'settings';
       if (code === 'KeyM') return 'mute';
       if (code === 'KeyF') return 'fullscreen';
       if (s.state === 'title' && s.levels > 1 && EARLIER.has(code)) return 'earlier';
@@ -214,8 +226,12 @@ export function createShell(state = 'title', levels = 1, chosen = 0, open = null
     // 'pageOn' and 'pageBack'; or 'onward', the next level on the cleared screen), or anywhere
     // else ('screen'). A level touched on the title is chosen and started, or, if it is shut,
     // chosen and answered with 'shut'; the caller chooses it first, with `choose`, so the answer
-    // is for the level touched.
+    // is for the level touched. The entry the title and the pause draw for the settings screen,
+    // `{ settings: 'open' }`, asks for 'settings'; while the screen is open, a touch means what it
+    // says (`screenTouch`).
     touch(on) {
+      if (s.settings) return screenTouch(s.settings, on);
+      if (on && typeof on === 'object' && on.settings === 'open') return s.state === 'title' || s.state === 'paused' ? 'settings' : s.touch('screen');
       if (on && typeof on === 'object' && Number.isInteger(on.level)) return s.state === 'title' ? (s.isOpen(on.level) ? 'start' : 'shut') : s.touch('screen');
       if (on && typeof on === 'object' && (on.page === 1 || on.page === -1)) return s.state === 'title' ? (on.page > 0 ? 'pageOn' : 'pageBack') : s.touch('screen');
       if (on === 'onward') return s.state === 'cleared' && s.ready && s.onward ? 'onward' : s.touch('screen');

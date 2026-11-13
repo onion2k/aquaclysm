@@ -22,6 +22,7 @@ import { collectLights, MAX_LIGHTS, LIGHT_FLOATS, LIGHTS } from './lights.js';
 import { loadSave, saveRun, loadFound, noteFound } from './save.js';
 import { createShell, createGovernor, createSplits, splitDelta, medalFor, nextMedal, buzzFor, progress, marksOf, marksAdded } from './shell.js';
 import { createRecorder, createGhost, drawGhost } from './ghost.js';
+import { loadSettings, saveSettings, putBack, nextChoice, withChoice, motionOf, pictureOf, asksReducedMotion } from './settings.js';
 import { T } from './tuning.js';
 
 const SEED = 1;
@@ -84,6 +85,8 @@ if (!dry && !query.has('flat')) {
 
 const camera = createCamera(layers.front.width, layers.front.height);
 const fx = createFx();
+// The effects as the lights are gathered from them: their flashes as strong as motion allows.
+const litFx = { view: fx.view, lights: (put) => fx.lights(put, motion) };
 const sound = createSound();
 const lights = new Float32Array(MAX_LIGHTS * LIGHT_FLOATS);
 // The last few hundred events, kept for a test to read.
@@ -95,8 +98,25 @@ const log = [];
 const pinnedAt = Number(query.get('quality'));
 const pinned = query.has('quality') && [0, 1, 2].includes(pinnedAt) ? pinnedAt : null;
 const governor = createGovernor();
-governor.pinned = pinned !== null;
-let quality = pinned ?? 2;
+
+// What the player chose of how the game is shown and heard (`src/settings.js`): how much the
+// screen moves, the post pass held at a tier or left to the governor, and the sound. The game
+// never reads them. A tier the address pins comes before the player's, for the tools.
+let settings = loadSettings(globalThis.localStorage, { reducedMotion: asksReducedMotion() });
+// How much of the screen's motion is shown, from 0 to 1: handed to the camera, and multiplied
+// into the shake and the flashes the post pass is passed.
+let motion = 1;
+const held = () => pinned ?? pictureOf(settings);
+let quality = held() ?? 2;
+function useSettings(next, keep = true) {
+  settings = keep ? saveSettings(next) : next;
+  motion = motionOf(settings);
+  camera.motion = motion;
+  muted = settings.sound === 'off';
+  governor.pinned = held() !== null;
+  // A tier held is held at once; the governor given back starts from where it had got to.
+  quality = held() ?? governor.quality;
+}
 
 // What the title shows of every level, worked out once: how many gems and blooms it has, which
 // is counted as the game counts them (each kind's `tally`), its medals, and whether it has a
@@ -135,7 +155,8 @@ let lastSplit = null;
 // The run as it stood at the exit, for the cleared screen: the game goes on stepping behind
 // it, and what is found after the exit is not the run's.
 let run = null;
-// Whether the player turned the sound off; a pause quietens it too without forgetting that.
+// Whether the player turned the sound off (the settings' sound, which M works too); a pause
+// quietens it too without forgetting that.
 let muted = false;
 // A picture clock: the game's own while playing, and the title's and the cleared screen's
 // steps too, so what shimmers in the picture never stops but on the pause.
@@ -148,6 +169,9 @@ const BLEND = 1.1;
 const LET_GO = Object.fromEntries(CONTROLS.map((k) => [k, false]));
 
 const quieten = () => sound.setMuted(muted || shell.state === 'paused');
+// The settings as they were left, put to use: the camera's motion, the tier, the sound.
+useSettings(settings, false);
+quieten();
 
 // What the readouts last drew to be touched, and the one a touch landed on, which the touch is
 // then said to be on: a level's line on the title, or the next level on the cleared screen.
@@ -226,10 +250,20 @@ function act(what) {
     restart();
     if (shell.state === 'title') shell.start();
     else shell.again();
-  } else if (what === 'mute') muted = !muted;
+  } else if (what === 'mute') useSettings(withChoice(settings, 'sound', muted ? 'on' : 'off'));
   else if (what === 'fullscreen') toggleFullscreen();
+  else if (what === 'settings') shell.screen();
+  else if (what === 'back') shell.unscreen();
+  else if (what === 'putBack') useSettings(putBack(globalThis.localStorage, { reducedMotion: asksReducedMotion() }), false);
+  else if (what && typeof what === 'object' && shell.settings) {
+    // What the settings screen asked for: a line chosen, a setting moved on or set.
+    if (Number.isInteger(what.line)) shell.settings.line = what.line;
+    else if (what.change) useSettings(withChoice(settings, what.change, nextChoice(settings, what.change, what.by)));
+    else if (what.set) useSettings(withChoice(settings, what.set, what.to));
+  }
   quieten();
   document.body.dataset.shell = shell.state;
+  document.body.dataset.settings = shell.settings ? 'open' : '';
 }
 
 // The tuning panel, another part's, mounted on `?panel` or the backtick and taken down by the
@@ -376,11 +410,12 @@ function tick() {
 // and back, read from the shell's clock, in whole pixels like every other view.
 const VIEW_W = layers.front.width;
 const VIEW_H = layers.front.height;
+// With motion still, the drift stands and the view stays where the player stands.
 function titleView() {
   const home = camera.view();
   const maxX = Math.max(0, PX_W - VIEW_W);
   const maxY = Math.max(0, PX_H - VIEW_H);
-  const k = 0.5 - 0.5 * Math.cos((shell.clock * Math.PI * 2) / 90);
+  const k = motion > 0 ? 0.5 - 0.5 * Math.cos((shell.clock * Math.PI * 2) / 90) : 0;
   return { x: Math.round(home.x + (maxX * 0.62 - home.x) * k), y: Math.round(home.y + (maxY * 0.35 - home.y) * k) };
 }
 function view() {
@@ -426,8 +461,15 @@ function ui() {
     against,
     run,
     found,
+    // How much of the screen's motion is shown: with none, the readouts blink nothing.
+    motion,
+    // The settings screen, when it is open: the line chosen, the settings, the tier the post pass is at.
+    settings: shell.settings && { line: shell.settings.line, from: shell.settings.from, values: settings, quality },
   };
 }
+
+// What the post pass was last passed of the shake and the flashes (see `frame`).
+const passed = { shake: 0, flash: 1, wet: 0 };
 
 let last = performance.now();
 let owed = 0;
@@ -435,7 +477,7 @@ function frame(now) {
   const ms = now - last;
   last = now;
   // The governor is the one thing that reads the wall clock, and it only ever sets the quality.
-  if (pinned === null && !document.hidden) quality = governor.feed(ms);
+  if (held() === null && !document.hidden) quality = governor.feed(ms);
   owed += Math.min(0.1, ms / 1000);
   // A slow frame is caught up three steps at most; beyond that the game slows rather than spirals.
   const stepping = performance.now();
@@ -463,12 +505,17 @@ function frame(now) {
   ghostDrawn = (shell.state === 'playing' || shell.state === 'paused') && drawGhost(frontCtx, ghost, game.time, cam, game.player);
   fx.drawFront(frontCtx, cam);
   targets = drawHud(hudCtx, game, ui()) ?? [];
+  // What the post pass is passed of the shake and the flashes is as much as motion allows; it is
+  // worked out with no post pass too, for a tool to read (`sluice.passed`).
+  passed.shake = camera.shake * motion;
+  passed.flash = motion;
   if (post) {
-    const lightCount = collectLights(game, fx, lights);
+    const lightCount = collectLights(game, litFx, lights);
     // A player floating with their head out is mostly wet, and the lens should not be: it goes
     // under only over the last quarter, as the head does.
     const under = Math.max(0, (game.player.wet - 0.75) * 4);
-    post.draw({ cam, time: shown, lights, lightCount, shake: camera.shake, wet: under, quality });
+    passed.wet = under;
+    post.draw({ cam, time: shown, lights, lightCount, shake: passed.shake, wet: under, quality });
   } else {
     liquid.draw(cam.x, cam.y, shown);
   }
@@ -567,6 +614,15 @@ window.sluice = {
     return quality;
   },
   governor,
+  // The player's settings as they stand, and the settings screen, if it is open: `{ motion, picture,
+  // sound, open, line, from, motionShown }`. And what the post pass was last passed of the shake and
+  // the flashes (`{ shake, flash, wet }`, worked out with no post pass too).
+  get settings() {
+    return { ...settings, open: !!shell.settings, line: shell.settings?.line ?? null, from: shell.settings?.from ?? null, motionShown: camera.motion };
+  },
+  get passed() {
+    return { ...passed };
+  },
   // The title's list as it stands: the chosen level's place, the first listed, which levels are
   // open and which cleared, and what the readouts last drew to be touched, each `{ on, x, y, w,
   // h }` in the readouts' pixels.
