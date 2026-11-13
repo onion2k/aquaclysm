@@ -50,15 +50,17 @@ Off the main line: a golden gem under a lid of ice in a basin of water, which mu
 melted without flooding the way out; three sprouts, one watered only by meltwater sent
 the long way round.
 
-Landed 2026-11-13 (merged; its play passes on the GPU, 30 of 30, in 128 to 208 seconds).
-Still to tune, once the wheel takes a need of its own (it does on level three's branch):
+Landed 2026-11-13, and tuned the same day: its play passes on the GPU, 34 of 34, in 73 to
+82 seconds.
 
-- [ ] The last door rises in 40 to 90 seconds of burning the fall. The bar is level
-  three's: open within 30 seconds of the first water on the wheel.
-- [ ] The store's bucket fills only after two to four holes are burnt, and a player may
-  take the first hole for the wrong one. The bucket takes a need of its own, set so one
-  good hole over the far grate fills it, or the tank over it is made deeper where the
-  ice is.
+- [x] The last door: the wheel's own need (2000) opens it 15 to 23 seconds after the first
+  water reaches the wheel, against a bar of 30.
+- [x] The bucket: its own need (600), so one hole burnt over the far grate fills it and the
+  gate opens about 7 seconds on. A hole over the near grate still sends it nothing.
+- [x] The chimney: 16 tiles. The plain pack held stops 43 pixels short; the twin burner
+  held straight up clears the hall floor by 30.
+
+Medals 70, 110 and 145 seconds, from a scripted run of 73: no person has played to them.
 
 ## Level three: Floodgate
 
@@ -176,10 +178,17 @@ go mid-climb) and is recorded again; level one's proof loses one thing, a place 
 stuck beside the raft in the dry shaft, which had been got out of by a tapped flight
 higher than the pack's held reach; level two's proof is unchanged.
 
-- [ ] The rule, its number in the tuning, and a check that no way of tapping beats holding,
-  for every pack a gift can make.
-- [ ] Level one's dry shaft given a way out that a held burn makes.
-- [ ] Levels one and two proved and played again; level three takes the rule when it lands.
+- [x] The rule, its number in the tuning, and a check that no way of tapping beats holding,
+  for every pack a gift can make (`tools/jet.mjs`; a stronger search than the trial's, which
+  found 0.5 too much for the plain pack as well). Landed 2026-11-13.
+- [x] Level one's stuck place given a way out. It was not height: the cut let a player drop
+  off the rising lift back under it, and the lift came down and pinned them in its seat.
+  The seat now runs on under the wall as a drain.
+- [x] Levels one and two proved and played again.
+- [ ] Level three takes the rule (its builder has it).
+- [x] Level two's chimney was 152 pixels against the twin burner's held 158: shortened to
+  128, so the twin clears it by 30 and the plain pack falls 43 short.
+- [x] The lift waits a tile over the head of a player under it, so no level's lift pins one.
 
 ## What the kit can and cannot do, as the levels' builders found it
 

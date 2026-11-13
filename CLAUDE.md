@@ -14,13 +14,16 @@ is being grown; _What is not held_ is long.
 ## Commands
 
     node serve.mjs            the game at http://localhost:5190 (or $PORT)
-    npm run check             the quick check: every module parses, then rules, golden, sparks, drawn, reach (its
+    npm run check             the quick check: every module parses, then rules, golden, jet, slots, sparks, drawn, reach of every level (its
                               stages on worker threads), the wander's Node check, and every kind's Node check, tools/kinds/<k>.mjs (~75 s)
     npm run full              the full check: the quick check, then house, panel, hear, liquid, lens, every kind's
                               check on the real liquid (tools/kinds/<k>/liquid.mjs) and play (~16 min on the CPU adapter)
     node tools/play.mjs --gpu the same play on the machine's GPU, in real time (~45 s)
     node tools/rules.mjs      gems and sprouts, in Node, with made-up sensor readings
     node tools/golden.mjs     a recorded trace of level one, in Node; --check fails at the first step that differs
+    node tools/jet.mjs        the jetpack, in Node: for every pack a gift can make, no way of tapping climbs higher
+                              than holding, and a caught fall and a hover are what they were
+    node tools/slots.mjs      the queue for CPU-adapter browsers: never more than three across the machine
     node tools/sparks.mjs     effects, camera and lights, in Node: bounded, repeatable, never writing the game
     node tools/drawn.mjs      the drawing, in Node: whole pixels, the palette, a ceiling of rectangles, never writing the game
     node tools/reach.mjs      the level against the jetpack, in Node: finishable, not skippable, every gem at its stage, nowhere to be stuck
@@ -52,7 +55,9 @@ is the slow machine that shows up what a quick one hides (its readings come 12 s
 A change is played on both before it lands. **The CPU adapter is run one tool at a time.**
 Each of its browsers takes two cores to simulate the liquid; nine at once on this machine's
 twelve (four builders, 2026-11-13) put the load at 95, turned a three-minute play into an
-hour and failed timing checks that were right. So a part's builder works and verifies on
+hour and failed timing checks that were right. The tools now queue for it: `open()` in
+`tools/browser.mjs` waits for one of three slots across the machine before it starts a
+CPU-adapter browser. And a part's builder works and verifies on
 the GPU, and the CPU adapter's run of the full check is made once, after the merge, with
 nothing else running.
 
@@ -151,6 +156,18 @@ clock to pass.
 
 Every path a new thing can reach:
 
+- **Holding the jet is the best way up.** Letting go of the jet mid-climb brings the rise
+  down to `T.letGo` (0.4) of the pack's full climbing speed; a burn held until the tank is
+  dry coasts on. So the height of a held burn (85.1 pixels, 158.4 with the twin burner) is
+  the most a player can climb, and it is what `tools/reach.mjs` and a level's walls are
+  built on. A new pack, or a change to thrust, climbing speed or the tank, is put through
+  `tools/jet.mjs`: `letGo` must stay under the share a held climb is of the best tapped one.
+- **A lift waits for a player under it.** Coming down, it stops a tile over the player's
+  head, so they can walk or jet out of its seat, and goes on down when the way is clear
+  (`tools/kinds/lift.mjs`).
+- **A bucket and a wheel may each say their own `need`** on the level's entry, in place of
+  `T.bucketNeed` and `T.wheelNeed`: a hole's worth of meltwater or a tipper's throws are
+  far less than a tank's whole stream.
 - **Three ways to run:** `?dry` (sensors all zero), `?soft`, and the GPU. And `?flat`.
 - **Two clocks.** `game.time` stands still on the title and while paused; the picture's
   clock (`view.clock` in a picture) runs whenever the picture is alive. What should move on
