@@ -8,6 +8,29 @@
 // why it is not an .mjs.
 import { SQUARE, squareOf } from './carry.js';
 
+// How much of the water moved between two maps of it (particles in each 2px cell, row by row, `gw`
+// cells across): the share of the particles that changed square of 32 pixels, half the sum of the
+// squares' differences over all the particles. Counted by squares and not cells, so that particles
+// jittering between the cells of a pool at rest do not count as moving. Water is taken as still
+// below 2 in a hundred.
+export const STILL = 0.02;
+export function moving(before, now, gw, cell = 2) {
+  const per = SQUARE / cell;
+  const gh = now.length / gw;
+  const sw = Math.ceil(gw / per);
+  const a = new Float64Array(sw * Math.ceil(gh / per));
+  let total = 0;
+  for (let y = 0; y < gh; y++)
+    for (let x = 0; x < gw; x++) {
+      const k = Math.floor(y / per) * sw + Math.floor(x / per);
+      a[k] += now[y * gw + x] - before[y * gw + x];
+      total += now[y * gw + x];
+    }
+  let diff = 0;
+  for (const d of a) diff += Math.abs(d);
+  return total ? diff / 2 / total : 0;
+}
+
 // One resting place for each square: the one whose middle is nearest the square's own. A place is
 // the top-left of the player's box, as the proof keeps it.
 export function sweepPlaces(rests, w = 10, h = 14) {
@@ -22,7 +45,8 @@ export function sweepPlaces(rests, w = 10, h = 14) {
     const had = best.get(k);
     if (!had || d < had.d) best.set(k, { x: p.x, y: p.y, square: k, d });
   }
-  return [...best.values()].map(({ d, ...p }) => p);
+  // Set down on a whole pixel, and the higher one, so that a place is never inside the floor.
+  return [...best.values()].map(({ d, ...p }) => ({ ...p, x: Math.round(p.x), y: Math.floor(p.y) }));
 }
 
 // The places in an order that keeps each move short: from where the player is, always the nearest

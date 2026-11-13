@@ -13,7 +13,7 @@ import { toPlain, parsePlain, relink } from './plain.js';
 import { dueGoals } from './ask.js';
 import { leak, sound, nograte } from './levels.mjs';
 import { carryPlan, coverage, squareOf } from './carry.js';
-import { sweepPlaces, sweepOrder, sweepStage } from './sweep.js';
+import { sweepPlaces, sweepOrder, sweepStage, moving, STILL } from './sweep.js';
 
 let failed = 0;
 const check = (name, ok, detail = '') => {
@@ -193,6 +193,22 @@ const at = (level, x, y) => {
     `findings ${r.findings.map((f) => f.place.name).join(', ')}; visits ${JSON.stringify(visits)}`,
   );
   check('a place where nothing could be asked is visited and not asked', r.visited.find((v) => v.place.name === 'won').cap === null);
+}
+
+{
+  // Stillness is counted by squares of 32 pixels: water jittering between the cells of one square is
+  // still, and water gone from one square to another is moving, as a share of all of it.
+  const gw = 64;
+  const a = new Uint8Array(gw * 32);
+  for (let y = 0; y < 8; y++) for (let x = 0; x < 16; x++) a[y * gw + x] = 2; // 256 particles in the first square
+  const jitter = a.slice();
+  jitter[0] = 0;
+  jitter[1] = 4; // two particles to the next cell, inside the same square
+  const flowed = a.slice();
+  for (let x = 0; x < 16; x++) (flowed[x] = 0), (flowed[x + 16] = 2); // 32 of them into the next square
+  check('water jittering between cells inside a square is still', moving(a, jitter, gw) === 0, String(moving(a, jitter, gw)));
+  const m = moving(a, flowed, gw);
+  check('and water that has gone to another square moves, as its share of all the water', Math.abs(m - 32 / 256) < 1e-9 && m > STILL, m.toFixed(3));
 }
 
 process.exit(failed ? 1 : 0);

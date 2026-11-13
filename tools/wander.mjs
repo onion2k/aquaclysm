@@ -19,8 +19,8 @@
 //   node tools/wander.mjs --load <folder>         a finding asked again in Node from its saved files alone
 //
 // and --every <s> (seconds of the game between askings, 5), --hold <s> (how long a goal must stay
-// lost before it is a finding, 45), --settle <s> (the longest the water is waited for to lie still
-// before a stage is swept, 30), --trials <n> (flights from each resting place in an asking, 20),
+// lost before it is a finding, and the longest the water is waited for to lie still before a stage
+// is swept, 45), --trials <n> (flights from each resting place in an asking, 20),
 // --workers <n> (threads the askings run on, 4), --out <folder> (tmp/wander/<level>-s<seed>-<time>).
 //
 // The wanderer (tools/wander/player.js) plays in the page through the real controls and nothing
@@ -49,7 +49,22 @@
 // proof says can be flown to at that stage, so a finding there is a real place to be stuck with the
 // water as it really lay, on one assumption: that the player could have arrived there at that
 // moment, with the water as it was then. `--minutes` is the wandering after each stage's sweep, and
-// the tool says at the start how long the sweep is expected to take.
+// the tool says at the start how long the sweep is expected to take. Before a stage is swept, the
+// water is waited for until it lies still (`moving` in tools/wander/sweep.js) or `hold` seconds go.
+//
+// What it still cannot see, with every place asked from:
+//   - water that moves: an asking takes the water as still, so a current that would carry the
+//     player off, or a stream that pins them, is not in it (see `exploreFrom` in tools/reach.mjs);
+//   - water at any moment but the ones it looked: each place is asked when the sweep comes to it
+//     and once more if lost, and a stage is swept once, after its water lies still or the hold has
+//     gone. A trap that opens and shuts while the water runs (a vessel full for ten seconds of
+//     every minute) is seen only by chance, and a trap of a stage's water still on its way only if
+//     it is there when the place is asked;
+//   - places the proof does not find: off the proof's stages (the water sent the wrong way, a
+//     lever thrown back, a stage the level does not list) there is no place to set the player down,
+//     and only the wanderer goes there;
+//   - how the player got there: a place is set down at, not flown to, so a trap on the way to it
+//     (flying over a mouth that swallows them) is asked only from the places either side.
 //
 // The game is begun again only when the player has been found stuck or has reached the way out,
 // which ends a run; the wanderer is then reseeded with the next seed, and the carry begins again from
@@ -86,7 +101,7 @@ import { createGame } from '../src/game.js';
 import { createPool, dueGoals, askOnce, readFinding } from './wander/ask.js';
 import { parsePlain, relink, toPlain, waterOf, waterText } from './wander/plain.js';
 import { carryPlan, coverage, squareOf } from './wander/carry.js';
-import { sweepPlaces, sweepOrder, sweepStage } from './wander/sweep.js';
+import { sweepPlaces, sweepOrder, sweepStage, moving, STILL } from './wander/sweep.js';
 import { wanderer } from './wander/player.js';
 
 const arg = (name, fallback = null) => {
@@ -127,7 +142,7 @@ async function wander() {
   const seed = num('--seed', 1);
   const every = num('--every', 5);
   const hold = num('--hold', 45);
-  const settleFor = num('--settle', 30);
+
   const trials = num('--trials', 20);
   const workers = num('--workers', 4);
   const mode = process.argv.includes('--cpu') ? 'soft' : 'gpu';
@@ -161,9 +176,14 @@ async function wander() {
   console.log(
     `wandering ${id} on the ${mode === 'gpu' ? 'GPU' : 'CPU adapter'} for ${minutes} minutes, seed ${seed}${carrying ? `, carried along ${plan.length} stages, ${(share / 1000).toFixed(0)}s of wandering each` : ', not carried'}: an asking every ${every}s of the game on ${workers} threads, a goal lost for ${hold}s is a finding; into ${out}`,
   );
-  // A place takes about half a second of the game to come to rest at and a tenth to read, and its
-  // asking a second or two on a thread; whichever is slower sets the pace.
-  if (sweeping) console.log(`sweeping ${placesInAll} places (${toSweep.map((l) => l.length).join(', ')} by stage; the proof's places searched in ${((performance.now() - searched) / 1000).toFixed(0)}s): expected to take about ${Math.ceil((placesInAll * Math.max(0.7, 1.5 / workers)) / 60)} minutes besides the wandering`);
+  // A place was seen to take about 0.9 seconds of the wall's clock on level one on the GPU, setting
+  // down, coming to rest, reading and handing over its asking; and each stage's water may be waited
+  // for up to the hold before its sweep. So that is the guess, and the most it would be.
+  if (sweeping) {
+    const low = (placesInAll * 0.9) / 60;
+    const high = low + (plan.length * hold) / 60;
+    console.log(`sweeping ${placesInAll} places (${toSweep.map((l) => l.length).join(', ')} by stage; the proof's places searched in ${((performance.now() - searched) / 1000).toFixed(0)}s): expected to take ${Math.round(low)} to ${Math.round(high)} minutes besides the wandering, the more the less the water lies still`);
+  }
 
   // Everything the wanderer did and saw, by the run it was in (a run ends at a restart) and the stage.
   const journal = { level: id, mode, seed, every, hold, trials, workers, minutes, carrying, sweeping, plan, did: [], where: [], asks: [], findings: [], restarts: [], carries: [], sweeps: [] };
@@ -175,6 +195,7 @@ async function wander() {
   const captures = new Map();
   const results = new Map();
   let processed = 0;
+  let wanderAsked = 0;
   let asked = 0;
   let busy = 0;
   let skipped = 0;
@@ -236,11 +257,12 @@ async function wander() {
       if (Object.values(outs).every((o) => o >= 0.98) || now - begun >= hold) break;
       await tool.waitGame(0.5);
     }
-    // Before a sweep, the water is waited for until it lies still as well: until a second of the
-    // game moves fewer than one particle in thirty-three from the cell it was in (counted as the
-    // cells' differences, halved), or `settle` seconds have gone. A leak, a vessel draining, a flood
+    // Before a sweep, the water is waited for until it lies still as well: until fewer than 2 in a
+    // hundred of its particles change square of 32 pixels in a second of the game (`moving` in
+    // tools/wander/sweep.js), or `hold` seconds have gone. A leak, a vessel draining, a flood
     // spreading, all go on after the parts the stage names have done their work, and the sweep asks
-    // about the water as it comes to lie; a flow that never stops waits the whole `settle`.
+    // about the water as it comes to lie. A level with a tank that never empties or a fountain
+    // running is never still, and then the limit is the rule.
     let stilled = null;
     if (sweeping && !swept[i]) {
       const t0 = await read(() => sluice.game.time);
@@ -248,13 +270,11 @@ async function wander() {
       for (;;) {
         await tool.waitGame(1);
         const now = waterOf(await read(() => sluice.water()));
-        let moved = 0;
-        for (let k = 0; k < now.cells.length; k++) moved += Math.abs(now.cells[k] - prev.cells[k]);
-        const share = moved / 2 / Math.max(1, now.particles);
+        const share = moving(prev.cells, now.cells, now.w);
         const t1 = await read(() => sluice.game.time);
         prev = now;
-        if (share < 0.03 || t1 - t0 >= settleFor) {
-          stilled = { seconds: +(t1 - t0).toFixed(1), moving: +share.toFixed(3) };
+        if (share < STILL || t1 - t0 >= hold) {
+          stilled = { seconds: +(t1 - t0).toFixed(1), still: share < STILL, moving: +share.toFixed(3) };
           break;
         }
       }
@@ -271,15 +291,16 @@ async function wander() {
     const entry = { run, stage: s.name, at, setDown, waited: +(t - begun).toFixed(1), water: outs, stilled, from: where };
     journal.carries.push(entry);
     console.log(
-      `  carried to "${s.name}" at ${at.toFixed(1)}s: set down on ${setDown.map((d) => `${d.id}${d.met ? '' : ' (not met)'}`).join(', ') || 'nothing'}, then ${(stilled ? entry.waited - stilled.seconds : entry.waited).toFixed(1)}s for ${s.water.join(', ') || 'nothing'}${stilled ? `, and ${stilled.seconds}s for the water to lie still (${(stilled.moving * 100).toFixed(1)}% of it moving a second when the wait ended)` : ''}; on from ${where.x},${where.y}`,
+      `  carried to "${s.name}" at ${at.toFixed(1)}s: set down on ${setDown.map((d) => `${d.id}${d.met ? '' : ' (not met)'}`).join(', ') || 'nothing'}, then ${(stilled ? entry.waited - stilled.seconds : entry.waited).toFixed(1)}s for ${s.water.join(', ') || 'nothing'}${stilled ? `, and ${stilled.seconds}s for the water to lie still: ${stilled.still ? 'it did' : 'it never did, and the limit was the rule'} (${(stilled.moving * 100).toFixed(1)}% of it moving a second when the sweep began)` : ''}; on from ${where.x},${where.y}`,
     );
     leg++;
     streaks = new Map();
     nextAsk = t + every;
   };
-  // The first stage with any of its share left, from `i` on, or the number of stages if none has.
+  // The first stage from `i` on with any of its share of wandering left, or still to be swept; the
+  // number of stages if none is.
   const nextWith = (i) => {
-    while (i < plan.length && spent[i] >= share) i++;
+    while (i < plan.length && spent[i] >= share && (!sweeping || swept[i])) i++;
     return i;
   };
 
@@ -497,7 +518,8 @@ async function wander() {
         console.log(`FINDING ${n}: ${goal} cannot be got to from x ${f.second.cap.x}, y ${f.second.cap.y}, set down at ${f.place.x},${f.place.y} in the sweep of "${s.name}" (lost at ${f.first.cap.t.toFixed(1)}s and again at ${f.second.cap.t.toFixed(1)}s, and by 3 of 3 stronger searches both times)\n  ${finding.command}`);
       }
     }
-    const entry = { run, stage: s.name, seconds, places: places.length, inSquare, elsewhere: elsewhere.length, unasked: unasked.length, keptOnce: r.kept.length, findings: r.findings.length, record };
+    const wait = journal.carries.filter((c) => c.stage === s.name).at(-1)?.stilled ?? null;
+    const entry = { run, stage: s.name, seconds, wait, places: places.length, inSquare, elsewhere: elsewhere.length, unasked: unasked.length, keptOnce: r.kept.length, findings: r.findings.length, record };
     journal.sweeps.push(entry);
     swept[i] = entry;
     console.log(
@@ -577,7 +599,9 @@ async function wander() {
       if (k >= 0) entry.stage = stage = k;
     }
     for (const g of entry.met) metIn[stage]?.add(g);
-    const i = entry.i;
+    // The wander's askings are taken in their own order, counted apart from the sweep's: they are
+    // judged one after another from the first, and a sweep's asking is never one of them.
+    const i = (entry.i = wanderAsked++);
     captures.set(i, entry);
     if (!entry.due.length) {
       skipped++;
@@ -606,7 +630,7 @@ async function wander() {
     const ys = rows.map((r) => r[2]);
     const c = coverage(proofs[i]?.rested ?? [], seen[i]);
     const sw = swept[i];
-    const sweep = sw ? { seconds: sw.seconds, squares: sw.places, inSquare: sw.inSquare, elsewhere: sw.elsewhere, unasked: sw.unasked, keptOnce: sw.keptOnce, findings: sw.findings } : null;
+    const sweep = sw ? { seconds: sw.seconds, wait: sw.wait, squares: sw.places, inSquare: sw.inSquare, elsewhere: sw.elsewhere, unasked: sw.unasked, keptOnce: sw.keptOnce, findings: sw.findings } : null;
     return { stage: s.name, sweep, seconds: Math.round(spent[i] / 1000), ...c, x: xs.length ? [Math.min(...xs), Math.max(...xs)] : null, y: ys.length ? [Math.min(...ys), Math.max(...ys)] : null, met: [...metIn[i]] };
   });
 
@@ -639,13 +663,22 @@ async function wander() {
   writeFileSync(join(out, 'run.json'), JSON.stringify(journal));
   const s = journal.summary;
   console.log(`\nplayed ${(wall / 60).toFixed(1)} minutes by the wall and ${(played / 60).toFixed(1)} of the game's, in ${journal.restarts.length + 1} runs, ${journal.carries.length} carries`);
-  console.log(`asked ${s.asked} times (${s.answered - s.unsettled} answered, ${s.unsettled} where the player never came to rest, ${s.nothingDue} with nothing due, and ${s.busy} times every thread was still busy)`);
+  if (sweeping) {
+    const rows = journal.sweeps.flatMap((w) => w.record).filter((r) => r.asked && r.ms !== undefined);
+    const sms = rows.map((r) => r.ms).sort((a, b) => a - b);
+    const took = journal.sweeps.reduce((n, w) => n + w.seconds, 0);
+    const waited = journal.carries.reduce((n, c) => n + (c.stilled?.seconds ?? 0), 0);
+    s.sweep = { asked: rows.length, lost: rows.filter((r) => r.lost?.length).length, seconds: took, waited: Math.round(waited), askMs: { median: pct(sms, 0.5), p90: pct(sms, 0.9), max: sms.at(-1) ?? 0 } };
+    writeFileSync(join(out, 'run.json'), JSON.stringify(journal));
+    console.log(`the sweep asked from ${rows.length} places (${s.sweep.lost} lost at the first asking) in ${(took / 60).toFixed(1)} minutes, besides ${(waited / 60).toFixed(1)} waiting for the water; an asking took ${s.sweep.askMs.median} ms (median), ${s.sweep.askMs.p90} ms (one in ten longer), ${s.sweep.askMs.max} ms at most`);
+  }
+  console.log(`the wander asked ${journal.asks.length} times (${s.answered - s.unsettled} answered, ${s.unsettled} where the player never came to rest, ${s.nothingDue} with nothing due, and ${s.busy} times every thread was still busy)`);
   console.log(`an asking took ${s.askMs.median} ms (median), ${s.askMs.p90} ms (one in ten longer), ${s.askMs.max} ms at most; reading the water back ${s.readMs.median} ms, and the whole capture with the picture ${s.captureMs.median} ms; the water and the game were taken ${s.stepsApart.median} steps apart (${s.stepsApart.max} at most)`);
   console.log(`a goal was lost at ${s.lostAtAnAsking} askings; ${doubted.length} long losses were found by a stronger search; the way out was reached ${s.wins} times`);
   const range = (r) => (r ? `${r[0]}..${r[1]}` : '-');
   if (sweeping) {
     console.log(`\nwhat was swept, stage by stage: the proof's resting places, one a square of 32 pixels, set down at and asked from`);
-    console.log(`  ${'stage'.padEnd(26)} ${'time'.padStart(6)} ${'squares'.padStart(7)} ${'asked'.padStart(5)} ${'share'.padStart(5)} ${'elsewhere'.padStart(9)} ${'unasked'.padStart(7)} ${'lost once'.padStart(9)} findings`);
+    console.log(`  ${'stage'.padEnd(26)} ${'wait'.padStart(5)} ${'water'.padStart(6)} ${'moving'.padStart(6)} ${'time'.padStart(6)} ${'squares'.padStart(7)} ${'asked'.padStart(5)} ${'share'.padStart(5)} ${'elsewhere'.padStart(9)} ${'unasked'.padStart(7)} ${'kept'.padStart(9)} findings`);
     for (const l of looked) {
       const w = l.sweep;
       if (!w) {
@@ -653,7 +686,7 @@ async function wander() {
         continue;
       }
       const askedFrom = w.inSquare + w.elsewhere;
-      console.log(`  ${l.stage.padEnd(26)} ${`${w.seconds}s`.padStart(6)} ${String(w.squares).padStart(7)} ${String(w.inSquare).padStart(5)} ${`${Math.round((w.squares ? w.inSquare / w.squares : 0) * 100)}%`.padStart(5)} ${String(w.elsewhere).padStart(9)} ${String(w.squares - askedFrom).padStart(7)} ${String(w.keptOnce).padStart(9)} ${w.findings}`);
+      console.log(`  ${l.stage.padEnd(26)} ${`${Math.round(w.wait?.seconds ?? 0)}s`.padStart(5)} ${(w.wait ? (w.wait.still ? 'still' : 'limit') : '-').padStart(6)} ${`${((w.wait?.moving ?? 0) * 100).toFixed(1)}%`.padStart(6)} ${`${w.seconds}s`.padStart(6)} ${String(w.squares).padStart(7)} ${String(w.inSquare).padStart(5)} ${`${Math.round((w.squares ? w.inSquare / w.squares : 0) * 100)}%`.padStart(5)} ${String(w.elsewhere).padStart(9)} ${String(w.squares - askedFrom).padStart(7)} ${String(w.keptOnce).padStart(9)} ${w.findings}`);
     }
   }
   console.log(`\nwhat was looked at, stage by stage: the resting places the proof finds there, by squares of 32 pixels, that the wanderer was in`);
