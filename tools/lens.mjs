@@ -25,12 +25,20 @@ const tool = await openLab({ levels: [{ from: 'tools/kinds/glass.js' }], level: 
 const seeing = async () => Array.from(await tool.read(async () => Array.from(await sluicePost.seeing())));
 const first = await seeing();
 check('started on the made-up level, the post pass lets light through where its tiles say', differ(first, want.glass) === 0, `${differ(first, want.glass)} cells unlike its tiles, ${differ(first, want.one)} unlike level one's`);
-// On the title, the level before it is chosen as a player chooses one.
-await tool.page.keyboard.press('ArrowLeft');
-await tool.page.waitForFunction(() => sluice.level.id === 'one', null, { timeout: 20000 }).catch(() => {});
+// On the title, the first level is chosen as a player chooses one: a press back for every level
+// the registry has before the made-up one, however many those are.
+for (let i = await tool.read(() => sluice.levels.length); i > 0 && (await tool.read(() => sluice.level.id)) !== 'one'; i--) {
+  const was = await tool.read(() => sluice.level.id);
+  await tool.page.keyboard.press('ArrowLeft');
+  await tool.page.waitForFunction((was) => sluice.level.id !== was, was, { timeout: 20000 }).catch(() => {});
+}
 const after = await seeing();
 check('another level chosen, the map is made again from that one', (await tool.read(() => sluice.level.id)) === 'one' && differ(after, want.one) === 0, `on ${await tool.read(() => sluice.level.id)}: ${differ(after, want.one)} cells unlike level one's tiles`);
-await tool.page.keyboard.press('ArrowRight');
+for (let i = await tool.read(() => sluice.levels.length); i > 0 && (await tool.read(() => sluice.level.id)) !== 'glass'; i--) {
+  const was = await tool.read(() => sluice.level.id);
+  await tool.page.keyboard.press('ArrowRight');
+  await tool.page.waitForFunction((was) => sluice.level.id !== was, was, { timeout: 20000 }).catch(() => {});
+}
 await tool.page.waitForFunction(() => sluice.level.id === 'glass', null, { timeout: 20000 }).catch(() => {});
 const back = await seeing();
 check('and chosen back, from the made-up one again', (await tool.read(() => sluice.level.id)) === 'glass' && differ(back, want.glass) === 0, `${differ(back, want.glass)} cells unlike its tiles`);
