@@ -64,6 +64,8 @@ export const EFFECTS = {
   flap: (await import('./flap.js')).default,
   tipper: (await import('./tipper.js')).default,
   ice: (await import('./ice.js')).default,
+  fountain: (await import('./fountain.js')).default,
+  crate: (await import('./crate.js')).default,
 };
 
 // Every kind's numbers for one module and one place in it, gathered into one object: the very
