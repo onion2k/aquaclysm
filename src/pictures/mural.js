@@ -1,0 +1,392 @@
+// What is seen of a mural: a riveted plaque on the wall behind the water, with a picture on it
+// that shows the player what to do, and no word in it. What never moves in it is painted once
+// with the wall; what moves (a figure rising on its flame, a key pressed, a gauge filling) is
+// drawn each frame over it, and plays through its moves only while the lesson still matters:
+// until the part named in its `until` has worked, or always if it names none. While it matters
+// its rim is brighter. It gives no light of its own: the lamps on the walls show it well enough,
+// and the post pass has only so many lights, which three murals on the first screen would take
+// from the bursts that answer what the player does.
+//
+// The pictures are drawn for anyone who has never seen the game and cannot read English: a
+// small figure in the player's suit, the flame of the jetpack, the red valve, water, ice, the
+// fuel gauge as the readouts draw it, and arrows. Keys carry their arrows as key caps do. They
+// are kept to whole pixels in the palette, as everything in the level is.
+import { C } from '../palette.js';
+import { sprite, seen, around } from './common.js';
+
+// The picture's own numbers, lent to `DRAW` in src/draw.js. `muralRate` is how many moves of a
+// picture are played a second while it matters.
+const PICTURE = { muralRate: 1.6 };
+
+// The letters the pictures are drawn in, each a colour of the palette.
+const KEY = { W: C.white, S: C.silver, T: C.steel, L: C.slate, D: C.deep, N: C.night, Y: C.yellow, O: C.orange, R: C.red, P: C.plum, G: C.green, M: C.lime, B: C.blue, K: C.sky, C: C.cyan, A: C.teal };
+
+// The figure, in the player's suit and facing right: standing, flying (legs together) and
+// falling (limbs out). Its pack, in red, is on its back, and the flame comes from under it.
+const STAND = ['..WWW..', '.WWWYY.', '.WWWWW.', 'RRWWWW.', 'RRWWWWW', 'RRWWW..', '..W.W..', '..L.L..'];
+const FLY = ['..WWW..', '.WWWYY.', '.WWWWW.', 'RRWWWW.', 'RRWWWW.', 'RRWWW..', '..WW...', '..LL...'];
+const FALL = ['..WWW.W', '.WWWYYW', '.WWWWW.', 'RRWWWW.', 'RRWWWW.', 'RRWWW..', '.W...W.', '.L...L.'];
+const FLAME = ['YW', 'OY', 'OY', '.O', '.R'];
+const UP = ['..Y..', '.YYY.', 'YYYYY', '..Y..', '..Y..', '..Y..'];
+const RIGHT = ['...Y..', '...YY.', 'YYYYYY', '...YY.', '...Y..'];
+const VALVE = ['..XXX..', '.X.X.X.', 'X..X..X', 'XXXWXXX', 'X..X..X', '.X.X.X.', '..XXX..'];
+const BURST = ['Y...Y', '.Y.Y.', '..W..', '.Y.Y.', 'Y...Y'];
+const FLAKE = ['C.W.C', '.CWC.', 'WWWWW', '.CWC.', 'C.W.C'];
+const SPROUT = ['M...M', '.M.M.', '..G..', '..G..', '..G..'];
+const FLOWER = ['..RRR..', '.RYYYR.', '.RYWYR.', '.RYYYR.', '..RRR..', '...G...', '.MMG...', '...GMM.', '...G...'];
+// A key cap's arrow, five by five, pointing up; the others are it turned.
+const ARROW_UP = ['..X..', '.XXX.', 'XXXXX', '..X..', '..X..'];
+const ARROW_LEFT = ['..X..', '.XX..', 'XXXXX', '.XX..', '..X..'];
+const ARROW_RIGHT = ARROW_LEFT.map((r) => [...r].reverse().join(''));
+// A fingertip pressing from above, and a thumb pressing from below.
+const FINGER = ['SWS', 'SWS', 'SWS', '.S.'];
+const THUMB = ['..SS..', '.SWWS.', 'SWWWWS', 'SWWWWS', 'SWWWWS'];
+// Round touch buttons, as the screen's are: small and large.
+const ROUND9 = ['..XXXXX..', '.X.....X.', 'X.......X', 'X.......X', 'X.......X', 'X.......X', 'X.......X', '.X.....X.', '..XXXXX..'];
+const ROUND11 = ['...XXXXX...', '.XX.....XX.', '.X.......X.', 'X.........X', 'X.........X', 'X.........X', 'X.........X', 'X.........X', '.X.......X.', '.XX.....XX.', '...XXXXX...'];
+const TRI_UP = ['..X..', '.XXX.', 'XXXXX'];
+const TRI_LEFT = ['..X', '.XX', 'XXX', '.XX', '..X'];
+const TRI_RIGHT = TRI_LEFT.map((r) => [...r].reverse().join(''));
+
+// A pen for one picture: everything it draws is at whole pixels from the plaque's corner.
+function pen(ctx, ox, oy) {
+  return {
+    rect(x, y, w, h, colour) {
+      ctx.fillStyle = colour;
+      ctx.fillRect(ox + x, oy + y, w, h);
+    },
+    spr(rows, x, y, key = KEY, flip = false) {
+      sprite(ctx, rows, ox + x, oy + y, flip, key);
+    },
+  };
+}
+
+// A strip of ground as the level's ledges are: moss along the top of the stone.
+function ground(p, x, y, w) {
+  p.rect(x, y, w, 1, C.green);
+  p.rect(x, y + 1, w, 2, C.steel);
+  p.rect(x, y + 2, w, 1, C.slate);
+}
+
+// A key cap, nine by eight: lit along its top and left, in shadow along its bottom and right.
+function cap(p, x, y, arrow, down = false) {
+  p.rect(x, y, 9, 1, C.silver);
+  p.rect(x, y, 1, 8, C.silver);
+  p.rect(x + 8, y, 1, 8, C.steel);
+  p.rect(x, y + 7, 9, 1, C.steel);
+  p.rect(x + 1, y + 1, 7, 6, down ? C.yellow : C.slate);
+  p.spr(arrow, x + 2, y + 1, down ? C.night : C.white);
+}
+
+// A round touch button with its arrow, lit yellow while pressed.
+function round(p, shape, x, y, tri, down = false) {
+  const n = shape.length;
+  const t = tri[0].length;
+  if (down) {
+    p.rect(x + 2, y + 1, n - 4, n - 2, C.yellow);
+    p.rect(x + 1, y + 2, n - 2, n - 4, C.yellow);
+  }
+  p.spr(shape, x, y, down ? C.yellow : C.silver);
+  p.spr(tri, x + Math.floor((n - t) / 2), y + Math.floor((n - tri.length) / 2), down ? C.night : C.white);
+}
+
+// The figure, with its flame under it while it flies.
+function figure(p, pose, x, y, flip = false) {
+  p.spr(pose === 'stand' ? STAND : pose === 'fall' ? FALL : FLY, x, y, KEY, flip);
+  if (pose === 'fly') p.spr(FLAME, flip ? x + 5 : x, y + 6, KEY, flip);
+}
+
+// A run of dots, the way a thing went.
+const trail = (p, points, colour = C.steel) => points.forEach(([x, y]) => p.rect(x, y, 1, 1, colour));
+
+// The pictures, each { w, h, moves, still, base(p), move(p, m) }: its size in pixels, how many
+// moves it plays while it matters, the move it rests on otherwise, what of it is painted once,
+// and what is drawn each frame for move `m`.
+export const PICTURES = {
+  // The controls on a keyboard: the arrow keys, and the figure doing what each does. Up flies.
+  keys: {
+    w: 46,
+    h: 30,
+    moves: 4,
+    still: 2,
+    base(p) {
+      ground(p, 27, 25, 17);
+    },
+    move(p, m) {
+      cap(p, 10, 4, ARROW_UP, m === 2);
+      cap(p, 5, 14, ARROW_LEFT, m === 3);
+      cap(p, 15, 14, ARROW_RIGHT, m === 1);
+      const finger = [null, [18, 10], [13, 0], [8, 10]][m];
+      if (finger) p.spr(FINGER, finger[0], finger[1]);
+      if (m === 2) {
+        figure(p, 'fly', 32, 7);
+        trail(p, [[34, 18], [34, 20], [34, 22]]);
+      } else if (m === 1) {
+        figure(p, 'stand', 36, 17);
+        trail(p, [[31, 19], [29, 19], [32, 21], [30, 21]]);
+      } else if (m === 3) {
+        figure(p, 'stand', 28, 17, true);
+        trail(p, [[37, 19], [39, 19], [36, 21], [38, 21]]);
+      } else figure(p, 'stand', 32, 17);
+    },
+  },
+  // The controls on a phone: the round buttons where the screen has them, a thumb on the one in
+  // use, and the figure doing what it does. The big one, bottom right, flies.
+  thumbs: {
+    w: 46,
+    h: 34,
+    moves: 4,
+    still: 2,
+    base(p) {
+      ground(p, 14, 19, 18);
+    },
+    move(p, m) {
+      round(p, ROUND9, 2, 23, TRI_LEFT, m === 3);
+      round(p, ROUND9, 12, 23, TRI_RIGHT, m === 1);
+      round(p, ROUND11, 33, 21, TRI_UP, m === 2);
+      const thumb = [null, [14, 28], [36, 27], [4, 28]][m];
+      if (thumb) p.spr(THUMB, thumb[0], thumb[1]);
+      if (m === 2) figure(p, 'fly', 20, 2);
+      else if (m === 1) figure(p, 'stand', 24, 11);
+      else if (m === 3) figure(p, 'stand', 16, 11, true);
+      else figure(p, 'stand', 20, 11);
+    },
+  },
+  // The jetpack lifts: the figure on the ground, then high over it on its flame.
+  fly: {
+    w: 30,
+    h: 30,
+    moves: 4,
+    still: 3,
+    base(p) {
+      ground(p, 3, 25, 24);
+      p.spr(FLY, 7, 17, C.slate);
+      p.spr(UP, 21, 4);
+    },
+    move(p, m) {
+      const y = [17, 13, 9, 4][m];
+      if (m === 0) return figure(p, 'stand', 7, y);
+      figure(p, 'fly', 7, y);
+      trail(p, [[9, 24], [9, 22], [9, 20], [9, 18]].filter(([, ty]) => ty > y + 11));
+    },
+  },
+  // A valve is flown into: up from a ledge on the flame, into the red wheel, which turns green
+  // and lets the water go.
+  valve: {
+    w: 40,
+    h: 30,
+    moves: 5,
+    still: 4,
+    base(p) {
+      ground(p, 2, 25, 13);
+      p.rect(25, 1, 13, 2, C.steel);
+      p.rect(32, 3, 1, 3, C.steel);
+      trail(p, [[9, 21], [11, 17], [14, 13], [18, 10]], C.silver);
+    },
+    move(p, m) {
+      const at = [
+        [5, 17],
+        [8, 12],
+        [13, 8],
+        [20, 6],
+        [22, 6],
+      ][m];
+      figure(p, m === 0 ? 'stand' : 'fly', at[0], at[1]);
+      p.spr(VALVE, 29, 6, { X: m >= 4 ? C.lime : C.red, W: C.white });
+      if (m === 3) p.spr(BURST, 26, 4);
+      if (m === 4)
+        [
+          [31, 15],
+          [33, 18],
+          [30, 21],
+          [32, 24],
+          [34, 22],
+        ].forEach(([x, y]) => {
+          p.rect(x, y, 1, 2, C.sky);
+          p.rect(x, y, 1, 1, C.cyan);
+        });
+    },
+  },
+  // Fuel comes back on the ground: in the air the gauge runs dry and red; standing on a ledge
+  // it fills again, yellow, as the readouts' gauge does.
+  refuel: {
+    w: 48,
+    h: 30,
+    moves: 5,
+    still: 3,
+    base(p) {
+      p.rect(3, 3, 16, 5, C.slate);
+      p.rect(4, 4, 1, 3, C.red);
+      p.spr(FALL, 7, 12);
+      trail(p, [[8, 9], [12, 8], [10, 10]], C.steel);
+      p.rect(8, 21, 1, 1, C.orange);
+      p.spr(RIGHT, 21, 13);
+      ground(p, 29, 25, 16);
+      p.rect(29, 3, 16, 5, C.slate);
+      p.spr(STAND, 33, 17);
+    },
+    move(p, m) {
+      p.rect(30, 4, [2, 5, 8, 11, 14][m], 3, C.yellow);
+    },
+  },
+  // Ice melts under the flame: the figure hovers over a block of ice, and the flame opens a hole
+  // in it that drips.
+  melt: {
+    w: 36,
+    h: 30,
+    moves: 4,
+    still: 3,
+    base(p) {
+      p.rect(9, 15, 18, 9, C.blue);
+      p.rect(10, 16, 16, 7, C.cyan);
+      p.rect(10, 16, 16, 1, C.white);
+      p.rect(24, 17, 2, 6, C.sky);
+    },
+    move(p, m) {
+      figure(p, 'fly', 13, 1);
+      p.rect(14, 11, 1, 2 + m, C.orange);
+      if (m >= 1) p.rect(13, 16, 4, 2 * m, C.night);
+      if (m >= 2) p.rect(14, 16 + 2 * m, 2, 1, C.sky);
+      if (m === 3)
+        [
+          [14, 25],
+          [16, 27],
+          [13, 28],
+        ].forEach(([x, y]) => p.rect(x, y, 1, 1, C.sky));
+    },
+  },
+  // Falling water frozen where it falls is somewhere to stand: a stream and the frost's flake,
+  // then a pillar of ice with the figure on top of it.
+  freeze: {
+    w: 44,
+    h: 30,
+    moves: 2,
+    still: 0,
+    base(p) {
+      p.rect(4, 1, 8, 3, C.steel);
+      p.spr(RIGHT, 18, 13);
+      p.rect(30, 12, 6, 16, C.blue);
+      p.rect(31, 12, 4, 16, C.cyan);
+      p.rect(31, 12, 4, 1, C.white);
+      p.spr(STAND, 29, 4);
+    },
+    move(p, m) {
+      for (let y = 4; y < 28; y++) p.rect(7 + ((y + m) % 3 === 0 ? 1 : 0), y, 2, 1, (y + m) % 2 ? C.sky : C.blue);
+      p.spr(FLAKE, 12, 9, m ? { C: C.white, W: C.cyan } : KEY);
+    },
+  },
+  // A lever is walked into, and swings over.
+  lever: {
+    w: 36,
+    h: 30,
+    moves: 4,
+    still: 3,
+    base(p) {
+      ground(p, 2, 25, 32);
+      p.rect(22, 22, 6, 3, C.slate);
+    },
+    move(p, m) {
+      figure(p, 'stand', [4, 9, 13, 14][m], 17);
+      const over = m === 3;
+      for (let i = 0; i < 6; i++) p.rect(over ? 25 + Math.floor(i / 2) : 24 - Math.floor(i / 2), 21 - i, 1, 1, C.steel);
+      p.rect(over ? 27 : 21, 14, 2, 2, C.red);
+      if (over) trail(p, [[20, 11], [22, 9], [25, 8], [28, 9], [30, 11]], C.yellow);
+    },
+  },
+  // A fountain is ridden: standing on its column of water, the figure is carried up.
+  fountain: {
+    w: 30,
+    h: 30,
+    moves: 4,
+    still: 3,
+    base(p) {
+      ground(p, 2, 25, 26);
+      p.rect(11, 23, 8, 2, C.steel);
+      p.spr(UP, 23, 4);
+    },
+    move(p, m) {
+      const h = [3, 7, 10, 13][m];
+      p.rect(12, 23 - h, 6, h, C.blue);
+      p.rect(13, 23 - h, 4, h, C.sky);
+      p.rect(12, 22 - h, 6, 1, C.cyan);
+      figure(p, 'stand', 12, 14 - h);
+    },
+  },
+  // Water makes a sprout flower: a drop on a sprout, then the flower.
+  bloom: {
+    w: 36,
+    h: 30,
+    moves: 3,
+    still: 1,
+    base(p) {
+      p.rect(2, 25, 32, 1, C.plum);
+      p.rect(2, 26, 32, 2, C.slate);
+      p.spr(SPROUT, 5, 20);
+      p.spr(RIGHT, 14, 15);
+      p.spr(FLOWER, 24, 16);
+    },
+    move(p, m) {
+      const y = [6, 11, 16][m];
+      p.rect(7, y, 1, 3, C.sky);
+      p.rect(7, y, 1, 1, C.white);
+    },
+  },
+};
+
+// Which picture a mural shows. The controls are shown as the player will work them: the round
+// buttons on a screen that is touched, and the keys otherwise. Whether the screen is touched is
+// asked as `src/input.js` asks it, of the pointer, so that the picture and the buttons agree.
+const touched = () => globalThis.matchMedia?.('(pointer: coarse)')?.matches === true;
+const pictureOf = (m, touch) => PICTURES[m.show === 'controls' ? (touch ? 'thumbs' : 'keys') : m.show] ?? null;
+
+// Whether a mural's lesson still matters: until the part it names has worked, or always.
+const matters = (m, game) => !m.until || !(game.byId?.[m.until]?.out > 0);
+
+// The plaque: a dark plate with a rim and a rivet at each corner, and a shadow under it.
+function plaque(p, w, h) {
+  p.rect(1, 1, w, h, C.pitch);
+  p.rect(0, 0, w, h, C.night);
+  p.rect(0, 0, w, 1, C.slate);
+  p.rect(0, h - 1, w, 1, C.slate);
+  p.rect(0, 0, 1, h, C.slate);
+  p.rect(w - 1, 0, 1, h, C.slate);
+  for (const [x, y] of [[1, 1], [w - 2, 1], [1, h - 2], [w - 2, h - 2]]) p.rect(x, y, 1, 1, C.steel);
+}
+
+export default {
+  knobs: { picture: PICTURE },
+  // Behind everything else on the wall: it is painted on it.
+  depth: -10,
+  // The plaque and what of its picture never moves, painted onto the wall once. What it gives
+  // back is kept for it, and says which way the controls are shown.
+  paint(art, m) {
+    const touch = touched();
+    const pic = pictureOf(m, touch);
+    if (!pic) return { touch };
+    const p = pen(art.back, Math.round(m.x), Math.round(m.y));
+    plaque(p, pic.w, pic.h);
+    pic.base(p);
+    return { touch };
+  },
+  // What moves in it, each frame: its moves played by the picture's clock while it matters, so
+  // that it plays on the title too, and its resting move otherwise.
+  back(ctx, m, game, view) {
+    const pic = pictureOf(m, view.own?.touch === true);
+    if (!pic || !seen(view, m.x, m.y, pic.w, pic.h)) return;
+    const p = pen(ctx, Math.round(m.x), Math.round(m.y));
+    const lit = matters(m, game);
+    pic.move(p, lit ? Math.floor((view.clock ?? 0) * PICTURE.muralRate) % pic.moves : pic.still);
+    if (lit) {
+      p.rect(0, 0, pic.w, 1, C.steel);
+      p.rect(0, pic.h - 1, pic.w, 1, C.steel);
+      p.rect(0, 1, 1, pic.h - 2, C.steel);
+      p.rect(pic.w - 1, 1, 1, pic.h - 2, C.steel);
+    }
+  },
+  // No chain hangs over it and no mushroom grows in front of it.
+  keep(m) {
+    const pic = pictureOf(m, false) ?? { w: 0, h: 0 };
+    const box = { x: m.x - 4, y: m.y - 4, w: pic.w + 8, h: pic.h + 8 };
+    return { chains: [box], mushrooms: [box, around(m.x + pic.w / 2, m.y + pic.h + 8, pic.w / 2 + 8)] };
+  },
+};
