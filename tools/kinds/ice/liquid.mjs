@@ -1,7 +1,8 @@
 // The ice's water on the real liquid, in its made-up level (./scenes.mjs) served to the page for
 // the length of the check, with its made-up gauges among the kinds: no water is let go before the
 // flame is on the ice, the water frozen in each scene comes out where it was melted and nowhere
-// else, the melting is heard, and a restart freezes it all again.
+// else, the melting is heard, a restart freezes it all again, and no particle held in ice is
+// drawn as a drop of water.
 //
 //   node tools/kinds/ice/liquid.mjs           on Chromium's CPU adapter
 //   node tools/kinds/ice/liquid.mjs --gpu     on the machine's GPU
@@ -10,6 +11,7 @@
 import { CPT, TILE } from '../../../src/level.js';
 import { T } from '../../../src/tuning.js';
 import { openLab } from '../lab.js';
+import { readPng } from '../png.js';
 import scenes, { SPOTS } from './scenes.mjs';
 
 let failed = 0;
@@ -135,6 +137,41 @@ check('the melting is heard: a hiss over the bed of the cave', heard.db > -45, `
 check('no errors on the console', tool.errors.length === 0, [...new Set(tool.errors)].slice(0, 4).join(' | '));
 await tool.close();
 
+
+// Held water is not drawn as water. The liquid alone (`?flat`, every other layer hidden): over the
+// frozen store, where every particle is held in ice, no pixel of it is drawn at all; and once the
+// floor is burnt open, its water is, so it is not that nothing is drawn anywhere.
+{
+  const flat = await lab('flat');
+  await flat.read(() => ['back', 'front', 'hud'].forEach((id) => (document.getElementById(id).style.visibility = 'hidden')));
+  await flat.teleport(SPOTS.store.x, SPOTS.store.y);
+  await flat.waitGame(2);
+  const drawn = async (box) => {
+    const cam = await flat.read(() => sluice.camera.view());
+    const shot = readPng(await flat.page.locator('#water').screenshot({ omitBackground: true }));
+    const k = shot.width / 480;
+    // Where there is no liquid is whatever is behind the layer, which is the commonest pixel.
+    const at = (o) => ((shot.rgba[o] << 24) | (shot.rgba[o + 1] << 16) | (shot.rgba[o + 2] << 8) | shot.rgba[o + 3]);
+    const seen = new Map();
+    for (let i = 0; i < shot.rgba.length; i += 4 * 97) {
+      const c = at(i);
+      seen.set(c, (seen.get(c) ?? 0) + 1);
+    }
+    const empty = [...seen].sort((a, b) => b[1] - a[1])[0][0];
+    let n = 0;
+    const [x0, y0, x1, y1] = box ? box.map((v, i) => Math.round((v - (i % 2 ? cam.y : cam.x)) * k)) : [0, 0, shot.width, shot.height];
+    for (let y = Math.max(0, y0); y < Math.min(shot.height, y1); y++) for (let x = Math.max(0, x0); x < Math.min(shot.width, x1); x++) if (at((y * shot.width + x) * 4) !== empty) n++;
+    return n;
+  };
+  const store = level.parts.find((p) => p.id === 'store');
+  const held = await drawn([store.x * TILE, store.y * TILE, (store.x + store.w) * TILE, (store.y + store.h) * TILE]);
+  await burner(flat)(SPOTS.floor, 'g.player.y > 47 * 8', 20);
+  await flat.waitGame(1);
+  const free = await drawn(null);
+  check('no particle held in ice is drawn as a drop of water; water let go is', held === 0 && free > 100, `${held} pixels of liquid over the frozen store, ${free} on the screen once the floor is melted`);
+  check('no errors on the console, with the liquid alone', flat.errors.length === 0, [...new Set(flat.errors)].slice(0, 4).join(' | '));
+  await flat.close();
+}
 
 console.log(failed ? `\n${failed} failed` : '\nthe ice holds, on the real liquid');
 process.exit(failed ? 1 : 0);

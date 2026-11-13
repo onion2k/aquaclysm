@@ -28,8 +28,10 @@ const see = (hex, a) => `rgba(${parseInt(hex.slice(1, 3), 16)},${parseInt(hex.sl
 //   11     the fractures that split it into blocks
 // It is rimmed in the dark all round but for its lit top, which water never is, so that it reads
 // as a solid thing and not as a pool. Dry ice is seen through, to the wall behind it. Wet ice is
-// not: it is full of water, and the liquid draws each particle as a point, the frozen ones too,
-// which would show through it as noise.
+// not, though it could be now: the liquid draws no particle held in ice (`POINTS` in
+// src/liquid.js), so nothing of the water would show through it as noise. It is kept a deep, full
+// blue because that is how a player tells ice with water in it, which runs when it is melted, from
+// ice with none, which does not: seen through, the two would look alike.
 const DRY = [null, see(C.white, 0.9), see(C.cyan, 0.7), see(C.cyan, 0.45), see(C.silver, 0.3), see(C.sky, 0.3), see(C.navy, 0.8), see(C.cyan, 0.55), see(C.navy, 0.8), see(C.navy, 0.35), see(C.navy, 0.8), see(C.white, 0.45)];
 const WET = [null, C.white, C.cyan, C.cyan, C.sky, C.blue, C.navy, C.cyan, C.navy, C.blue, C.navy, C.cyan];
 // What is laid over the body: a glint, a bubble, and, where the flame is on it, a sheen of water

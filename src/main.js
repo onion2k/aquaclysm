@@ -74,7 +74,7 @@ try {
 let post = null;
 if (!dry && !query.has('flat')) {
   try {
-    post = await createPost(liquid, layers);
+    post = await createPost(liquid, layers, level.tiles);
   } catch (err) {
     // The game is whole without the post pass, so a failure here costs the look and nothing else.
     console.warn('post pass unavailable:', err.message);
@@ -138,6 +138,8 @@ let touched = null;
 function switchLevel(id) {
   if (id === level.id) return;
   useLevel(id);
+  // The post pass's map of what lets light through is the level's own, made again for this one.
+  post?.useLevel(level.tiles);
   save = loadSave(level.id);
   restart();
 }

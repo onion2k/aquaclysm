@@ -451,9 +451,13 @@ fn fsLens(@builtin(position) fc: vec4f) -> Lens {
 
 // Every particle as a single pixel, drawn under the body. Where the liquid is too thin to
 // make a body, these are what is seen: spray, drips and the ragged edge of a falling stream.
+// A particle held in a cell of ice is not drawn: it is frozen, and the ice is what is seen of it,
+// drawn by its own picture. One read of the mask a particle, in the vertex shader.
 const POINTS = /* wgsl */ `${VIEW}
+const ICE: u32 = ${ICE}u;
 @group(0) @binding(0) var<uniform> view: View;
 @group(0) @binding(1) var<storage, read> parts: array<Particle>;
+@group(0) @binding(2) var mask: texture_2d<u32>;
 
 @vertex
 fn vs(@builtin(vertex_index) vi: u32, @builtin(instance_index) ii: u32) -> @builtin(position) vec4f {
@@ -461,7 +465,8 @@ fn vs(@builtin(vertex_index) vi: u32, @builtin(instance_index) ii: u32) -> @buil
   let corner = vec2f(f32(vi & 1u), f32((vi >> 1u) & 1u));
   let px = floor(p.pos - view.cam) + corner;
   var clip = vec2f(px.x / view.res.x * 2.0 - 1.0, 1.0 - px.y / view.res.y * 2.0);
-  if (p.alive < 0.5) { clip = vec2f(-4.0); }
+  let cell = clamp(vec2i(floor(p.pos / CELL)), vec2i(0), vec2i(textureDimensions(mask)) - vec2i(1));
+  if (p.alive < 0.5 || (textureLoad(mask, cell, 0).r & ICE) != 0u) { clip = vec2f(-4.0); }
   return vec4f(clip, 0.0, 1.0);
 }
 @fragment
@@ -608,7 +613,7 @@ export async function createLiquid(canvas, { software = false } = {}) {
       update: bind(update, [simBuf, partBuf, gridBuf, maskView, sourceBuf]),
       probe: bind(probe, [simBuf, accBuf, rectBuf, sumBuf]),
       body: bind(body, [viewBuf, gridBuf]),
-      points: bind(points, [viewBuf, partBuf]),
+      points: bind(points, [viewBuf, partBuf, maskView]),
     };
     sensors.fill(0);
     // A window asked for and not yet sent, or in flight, is of the old liquid: neither lands.
@@ -793,7 +798,7 @@ export async function createLiquid(canvas, { software = false } = {}) {
       lens,
       draw(camX, camY, time) {
         if (boundAt !== epoch) {
-          bound = { body: bind(lensBody, [viewBuf, gridBuf]), points: bind(lensPoints, [viewBuf, partBuf]) };
+          bound = { body: bind(lensBody, [viewBuf, gridBuf]), points: bind(lensPoints, [viewBuf, partBuf, maskView]) };
           boundAt = epoch;
         }
         writeView(camX, camY, time);
