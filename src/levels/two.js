@@ -9,7 +9,7 @@
 //   1. thin ice     the start room's floor is ice over a drop, with a gem under it in plain sight
 //   2. the store    a tank frozen solid over two grates: one into a bucket on the gate, one the
 //                   long way round to a drain
-//   3. twin burner  behind that gate, at the foot of a chimney a tile too tall for the plain pack
+//   3. twin burner  behind that gate, at the foot of a chimney too tall for the plain pack
 //   4. the magnet   at the top of the chimney, at the mouth of a hall hung with gems
 //   5. the fall     a waterfall frozen where it stands, the dam of a reservoir; melted from the
 //                   top, it lets the water down through a wheel, and the wheel opens the door
@@ -57,8 +57,8 @@ function build() {
 
   // Room B, under it. The player lands on a stretch of floor between a step on the left and a dip
   // on the right, so the meltwater that falls with them (the ice is wet) runs right, into the dip
-  // where the first sprout stands. The drop is fourteen tiles: a player who feathers the jet well
-  // can climb back into the start room, which holds nothing more, and drop again.
+  // where the first sprout stands. The drop is fourteen tiles, more than a tank lifts the plain
+  // pack, so the start room is left for good; it holds nothing more.
   cut(3, 24, 39, AT.under - 1);
   fill(3, 33, 13, AT.under - 1, ROCK);
   cut(26, AT.under, 30, AT.under);
@@ -128,12 +128,11 @@ function build() {
   // foot of the chimney, which is reached under the niche's floor while the gate is still shut: so
   // the player can stand at the foot, try the chimney with the plain pack, and fail, with the twin
   // burner in sight through the bars. The chimney is nineteen tiles from its foot to the hall floor.
-  // A tank of the plain pack burnt with the jet held lifts the player ten and a half tiles, but
-  // feathered as well as it can be (the jet let go whenever the climb is at full speed, which
-  // wastes none of it) about eighteen: 145 pixels, and a ledge of two cells is walked up, so 149.
-  // Nineteen tiles, 152 pixels, is out of the plain pack's reach however it is flown, and eighteen
-  // would not be. The twin burner lifts 158 with the jet held and over 300 feathered. Nothing the
-  // plain pack can stand on is near the chimney: that is what the proof holds.
+  // A tank of the plain pack burnt with the jet held lifts the player ten and a half tiles, 85
+  // pixels, and holding is the best way up there is: letting go mid-climb cuts the climb, so no
+  // tapping rises higher (tools/jet.mjs). Nineteen tiles, 152 pixels, is far out of the plain
+  // pack's reach. The twin burner held lifts 158, which comes a few pixels over the hall floor.
+  // Nothing the plain pack can stand on is near the chimney: that is what the proof holds.
   const n = AT.niche;
   cut(n.x - 2, n.y, n.x + n.w - 1, n.y + n.h - 1);
   cut(80, 52, 87, AT.low - 1);
@@ -162,7 +161,7 @@ function build() {
   // does not stand in the hole. A wall stands a tile from its face from the reservoir's surface
   // down, so that what spills over is led down onto the wheel and not thrown across the chamber.
   // Three ledges climb the chamber towards it, where to land and refuel on the way up, clear of
-  // the water's fall. A player who feathers the jet needs none of them. The reservoir is laid three tiles under the top of the ice, so that it
+  // the water's fall. The reservoir is laid three tiles under the top of the ice, so that it
   // stays where it is laid until the ice is melted down to it.
   cut(132, 4, 147, AT.foot - 1);
   const f = AT.fall;
