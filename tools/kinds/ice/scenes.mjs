@@ -1,0 +1,59 @@
+// The made-up level the ice is proved in, in Node and on the page: three small scenes after level
+// two's beats in plans/levels.md, side by side, each with gauges (a made-up kind, ./gauge.mjs)
+// counting the liquid where its water should and should not go.
+//
+//   floor   a floor of wet ice over a drop, a gem under it in plain sight and a way out below
+//   store   a frozen store of water in a vessel over two chutes, each to a basin of its own
+//   fall    a frozen fall, a column of wet ice standing on the floor, to be melted from the top
+//
+// Imported by tools/kinds/ice.mjs in Node, and served to the page in the registry for the length
+// of the check, so the two are the same level. Its imports are relative, which both resolve.
+import { sheet, maskOf, TILE, CPT, W, H, ROCK, EMPTY } from '../../../src/level.js';
+import { T } from '../../../src/tuning.js';
+
+// Where the player is put to burn each scene: standing on the middle of the ice to be melted.
+export const SPOTS = {
+  floor: { x: 23 * TILE - T.playerW / 2, y: 44 * TILE - T.playerH },
+  store: { x: 65.5 * TILE - T.playerW / 2, y: 33 * TILE - T.playerH },
+  fall: { x: 138 * TILE - T.playerW / 2, y: 30 * TILE - T.playerH },
+};
+
+const box = (x0, y0, x1, y1) => [x0 * CPT, y0 * CPT, x1 * CPT, y1 * CPT];
+
+export function build() {
+  const { tiles, fill } = sheet();
+  fill(0, 0, W - 1, H - 1, ROCK);
+
+  // The floor: a ledge from wall to wall but for a gap of ice, and the drop under it.
+  fill(3, 24, 43, 57, EMPTY);
+  fill(3, 44, 17, 45, ROCK);
+  fill(28, 44, 43, 45, ROCK);
+
+  // The store: a room, a vessel sunk in its floor and filled with ice, two chutes out of the
+  // vessel's floor, and a basin under each with rock between them.
+  fill(50, 10, 99, 32, EMPTY);
+  fill(61, 33, 78, 36, EMPTY);
+  fill(64, 37, 66, 43, EMPTY);
+  fill(73, 37, 75, 43, EMPTY);
+  fill(56, 44, 68, 54, EMPTY);
+  fill(71, 44, 83, 54, EMPTY);
+
+  // The fall: a tall chamber and a column of ice standing on its floor.
+  fill(108, 8, 170, 50, EMPTY);
+
+  const parts = [
+    { kind: 'ice', id: 'floor', x: 18, y: 44, w: 10, h: 2, wet: true },
+    { kind: 'ice', id: 'store', x: 61, y: 33, w: 18, h: 4, wet: true },
+    { kind: 'ice', id: 'fall', x: 136, y: 30, w: 4, h: 21, wet: true },
+    { kind: 'gauge', id: 'under', box: box(3, 46, 44, 58) },
+    { kind: 'gauge', id: 'vessel', box: box(61, 33, 79, 37) },
+    { kind: 'gauge', id: 'basinA', box: box(56, 44, 69, 55) },
+    { kind: 'gauge', id: 'basinB', box: box(71, 44, 84, 55) },
+    { kind: 'gauge', id: 'column', box: box(134, 20, 142, 51) },
+    { kind: 'gem', id: 'gem', x: 23 * TILE, y: 58 * TILE - 6 },
+    { kind: 'exit', id: 'exit', x: 38 * TILE, y: 52 * TILE, w: 16, h: 6 * TILE },
+  ];
+  return { tiles, base: maskOf(tiles), start: { x: 6 * TILE, y: 44 * TILE - T.playerH }, parts, stages: [], medals: [], splits: [] };
+}
+
+export default { id: 'icecheck', name: 'Ice, made up', build };

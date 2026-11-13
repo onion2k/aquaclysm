@@ -63,6 +63,7 @@ export const EFFECTS = {
   lever: (await import('./lever.js')).default,
   flap: (await import('./flap.js')).default,
   tipper: (await import('./tipper.js')).default,
+  ice: (await import('./ice.js')).default,
 };
 
 // Every kind's numbers for one module and one place in it, gathered into one object: the very
