@@ -18,8 +18,8 @@ renderer's own noise, the panel's knobs at the same paths and values).
 
 - [x] **S. Sockets**, alone, first (landed 2026-11-13): the few things the kit lacks that more than one of
   the parts below would otherwise each have to cut into shared files for.
-- [ ] Then side by side: **I** (ice, landed 2026-11-13), **U** (improvements, landed 2026-11-13), **R** (routing, landed 2026-11-13), **T** (toys, landed 2026-11-13).
-- [ ] Then **Z** (the freeze tool), which makes ice and so needs I.
+- [x] Then side by side: **I** (ice, landed 2026-11-13), **U** (improvements, landed 2026-11-13), **R** (routing, landed 2026-11-13), **T** (toys, landed 2026-11-13).
+- [x] Then **Z** (the freeze tool, landed 2026-11-13), which makes ice and so needs I.
 - [ ] Then **Y** (the tidy before levels): what the builders above found wanting in the kit.
 
 ## Adding a kind
@@ -253,3 +253,20 @@ renderer's noise, its knobs), and every kind's own check stays green.
     being told.
 11. **The headers say what there is.** Every member a kind may have, in the three index
     files; `CLAUDE.md` is brought up to date by whoever holds it.
+12. **Counting ice is cheap.** `ctx.ice(box)` reads a box of the mask cell by cell, for
+    every part that weighs, every step. With no ice in the level it now answers at once;
+    with ice it does not, and `tools/reach.mjs` on such a level would take many minutes.
+    The count is kept as the fields are stamped (a running sum over the grid, made again
+    only when a field changes), so a box is four reads.
+13. **A part can ask whether a cell is solid now** (`ctx.solid(cx, cy)`), so frost need
+    not keep the game's mask for itself from `begin`.
+14. **Frost and ice are seen over bright water.** The lens's glow on water and its gloss
+    on wet solids wash frost out to a faint slab; it reads clearly with the lens off. Ice
+    in the mask is drawn through the lens as ice.
+15. **The freeze tool's refusal is the plan's.** A level that offers or assumes the frost
+    coil and lists no frost part is refused, whether or not it has `stages`: the made-up
+    rooms in `tools/kinds/upgrade.mjs` that offer the coil get a frost part.
+16. **A check does not fail on chance.** The tipper's throw landed 36% in its span once
+    in a dozen runs, against the half it is asked for: the check takes the median of its
+    throws, or more of them. Any other check that failed once and passed on a second run
+    is found and treated the same way.

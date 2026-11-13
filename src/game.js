@@ -515,6 +515,9 @@ function context(g, wired) {
     },
     // How many cells of ice there are in a box of cells [x0, y0, x1, y1], the far edges not in it.
     ice([x0, y0, x1, y1]) {
+      // Ice only ever comes from a part's field, so a level with none has none, and the many
+      // parts that weigh ice with their water are not made to count a box of cells every step.
+      if (!wired.fields.length) return 0;
       let n = 0;
       for (let y = Math.max(0, y0); y < Math.min(GH, y1); y++) for (let x = Math.max(0, x0); x < Math.min(GW, x1); x++) if (g.mask[y * GW + x] & ICE) n++;
       return n;
