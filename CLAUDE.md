@@ -14,9 +14,9 @@ is being grown; _What is not held_ is long.
 ## Commands
 
     node serve.mjs            the game at http://localhost:5190 (or $PORT)
-    npm run check             the quick check: every module parses, then rules, golden, jet, slots, sparks, drawn, reach of every level (its
+    npm run check             the quick check: every module parses, then steady, rules, golden, jet, slots, sparks, drawn, shapes, reach of every level (its
                               stages on worker threads), the wander's Node check, and every kind's Node check, tools/kinds/<k>.mjs (~75 s)
-    npm run full              the full check: the quick check, then house, panel, hear, liquid, lens, every kind's
+    npm run full              the full check: the quick check, then house, settings, phone, panel, hear, liquid, lens, every kind's
                               check on the real liquid (tools/kinds/<k>/liquid.mjs) and play (~16 min on the CPU adapter)
     node tools/play.mjs --gpu the same play on the machine's GPU, in real time (~45 s)
     node tools/rules.mjs      gems and sprouts, in Node, with made-up sensor readings
@@ -28,6 +28,13 @@ is being grown; _What is not held_ is long.
     node tools/drawn.mjs      the drawing, in Node: whole pixels, the palette, a ceiling of rectangles, never writing the game
     node tools/reach.mjs      the level against the jetpack, in Node: finishable, not skippable, every gem at its stage, nowhere to be stuck
     node tools/house.mjs      the front of house, in dry mode: title, pause, ghost, save, medals, the governor (~1 min)
+    node tools/settings.mjs   the settings screen and the still screen, in Node and dry mode: every choice kept, read
+                              back as if anyone wrote it, and no shake, flash or blink with motion still
+    node tools/phone.mjs      an emulated phone with touch, in dry mode: every button's size and place at two sizes and
+                              both notch sides, four touches at once, every screen by thumb, upright and back
+    node tools/shapes.mjs     every pair of states a picture says must be told apart, drawn in Node: they differ in
+                              lightness, plainly and through three kinds of colour-blindness
+    node tools/steady.mjs     every tool turns Node's background compiler off first (a tool could hang in exit otherwise)
     node tools/panel.mjs      the tuning panel, in dry mode: every knob listed, changed, kept, reset, refused when rubbish
     node tools/perf.mjs       a fixed minute on the GPU against the budget in tools/perf.json; --update records a baseline
     node tools/liquid.mjs     the liquid alone, on a page of its own: water returns, ice holds, the window agrees (~1 min)
@@ -170,6 +177,17 @@ Every path a new thing can reach:
 - **A bucket and a wheel may each say their own `need`** on the level's entry, in place of
   `T.bucketNeed` and `T.wheelNeed`: a hole's worth of meltwater or a tipper's throws are
   far less than a tank's whole stream.
+- **A state is told by shape as well as colour.** A picture that draws a state a player must
+  read says the pair in its `pairs` (the readouts in `PAIRS` in `src/hud.js`), and
+  `tools/shapes.mjs` holds that the two differ in lightness alone. A new state wants a pair.
+- **Motion is the picture's, and may be still.** `src/settings.js` keeps motion, picture and
+  sound under `sluice.settings.v1`. A new shake, flash or blink is multiplied by the motion
+  number where `src/main.js` hands it on, and is checked still in `tools/settings.mjs`. The
+  game's rules, the ghost and the proof never read a setting.
+- **A phone:** every on-screen button is 48 CSS pixels or more and inside the safe area; a
+  new button or readout is put through `tools/phone.mjs`. Upright, the game is paused under a card.
+- **A tool begins with `import './steady.mjs'`** (by its own path): Node 23.4 can hang for
+  ever in `process.exit()` while its background compiler is busy, and that import turns it off.
 - **Three ways to run:** `?dry` (sensors all zero), `?soft`, and the GPU. And `?flat`.
 - **Two clocks.** `game.time` stands still on the title and while paused; the picture's
   clock (`view.clock` in a picture) runs whenever the picture is alive. What should move on

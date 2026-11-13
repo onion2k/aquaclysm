@@ -140,6 +140,10 @@ their functions are seen not to meet.
 - The title's level lines are about 23 CSS pixels tall on a phone, under the 48 the buttons
   keep: with ten levels the list wants taller lines on a coarse pointer and a list that
   scrolls. For whoever is next in `src/hud.js` and `src/shell.js` after part A (part C).
+- On a phone the settings screen's choices are about 18 CSS pixels tall and its entry on
+  the title is as small: the same fault as the title's lines, for the same part.
+- The title's line of words under the name runs across the first room's wall picture
+  behind it and the two are hard to read together.
 - The frost-plug lesson, for every level with a leaking vessel: the frost cannot freeze a
   grate, only the three rows of cells over it, so the water must stand over the leak.
 
@@ -148,10 +152,10 @@ their functions are seen not to meet.
 A first, then C on top of it. B and D beside A (their files do not meet A's but for a line
 in `src/hud.js` and `src/main.js`). E last, or beside C.
 
-- [ ] A. Settings, and a still screen
-- [ ] B. Told by shape as well as colour
+- [x] A. Settings, and a still screen (landed 2026-11-13)
+- [x] B. Told by shape as well as colour (landed 2026-11-13)
 - [ ] C. A gamepad, and keys that can be changed
-- [ ] D. A phone, as far as one can be built for without one
+- [x] D. A phone, as far as one can be built for without one (landed 2026-11-13)
 - [ ] E. Loose ends
 
 ## For the user, with a phone in hand
