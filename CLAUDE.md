@@ -44,14 +44,21 @@ A change is played on both before it lands.
 
 ## Layout
 
-- **The thing itself:** `src/game.js`. The player, valves and mechanisms, stepped by a fixed
-  `T.step`. No page, no GPU: it runs in Node. It sees the liquid only as sensors (particles
-  counted in boxes, `PROBE`), which arrive a few steps late with the boxes they were read
-  in (`seen`). What happened in a step is in `game.events`, listed in the file's header.
-- **Content:** `src/level.js` (tiles, things, gems, sprouts, where the liquid starts: tanks
-  behind plugs, and `pools` that stand open) and `src/tuning.js` (every game and liquid
-  number). Light, lens, sound, effects and camera each keep their knobs in one object at the
-  top of their own file (`P`, `S`, `FX`, `CAM`, `LIGHTS`).
+- **The thing itself:** `src/game.js` and `src/parts/`. The game keeps what is nobody's
+  part (the player, the mask, the sensor slots, events, the clock) and steps every part
+  of the level in the level's order. A kind of part is one module in `src/parts/`, its
+  interface documented at the top of `src/parts/index.js`; parts speak to each other only
+  through one number, `out`, read with `ctx.signal(id)`. No page, no GPU: it runs in Node.
+  It sees the liquid only as sensors (particles counted in boxes), which arrive a few
+  steps late with the boxes they were read in. What happened in a step is in `game.events`.
+- **Content:** `src/levels/` (a registry; `one.js` is the level: its tiles, its parts in
+  order, and the `stages` that `tools/reach.mjs` proves), `src/level.js` (what a level is
+  built with), and `src/tuning.js` (every game and liquid number). Light, lens, sound,
+  effects, camera and the picture each keep their knobs in one object at the top of their
+  own file (`LIGHTS`, `P`, `S`, `FX`, `CAM`, `DRAW`).
+- **Old names, going:** `game.gate`, `level.bucket`, `PROBE.WELL` and their like are views
+  onto the first part of each kind, kept until the picture and the sound are moved onto
+  parts (`plans/kit.md`, K2 and K3). Nothing new should read them.
 - **The liquid:** `src/liquid.js`. WGSL compute shaders: count particles into 2px cells,
   blur to a density, push particles off high density, collide with the mask. Water that
   leaves the level is laid back in its source (`src/returns.js` is the table of inlets); a
@@ -80,13 +87,14 @@ A change is played on both before it lands.
 
 ## Model features
 
-- **A thing the player sees and uses:** the bucket and gate. Its place in `level.js`
-  (`bucket`, `gate`), its rule in `stepMechanisms` in `game.js` (a sensor read, a state,
-  an event, a moving solid placed by `placeSolids`), its drawing in `drawFront` in
-  `draw.js`, its stage in `tools/reach.mjs` and its check in `tools/play.mjs`.
-- **A tool that measures:** `tools/reach.mjs`. It imports the game, makes up the sensor
-  readings, explores by playing, and exits non-zero when a stage fails. It was seen to
-  fail with the fuel doubled.
+- **A thing the player sees and uses:** the bucket and gate. Its entry in the level's list
+  (`src/levels/one.js`), its rule in `src/parts/bucket.js` and `src/parts/bars.js` (a sensor
+  read, a state, an event, a moving solid, and `work` for the proof), its drawing in
+  `drawBucket` and `drawRig` in `src/draw.js`, its stage in the level's `stages` and its
+  check in `tools/play.mjs`.
+- **A tool that measures:** `tools/reach.mjs`. It imports the game, works the parts a stage
+  names without any liquid, explores by playing, and exits non-zero when a stage fails.
+  It was seen to fail with the fuel doubled.
 
 ## The test API
 
