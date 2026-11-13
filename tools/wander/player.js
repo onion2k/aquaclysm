@@ -37,7 +37,16 @@ export async function wanderer({ seed, reach = 200, lift = 80, steer = 0.4, jump
     t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
-  const W = (window.__wander = { did: [], where: [], decisions: 0, running: true });
+  // `paused` lets go of every control and decides nothing, while the tool carries the player to a
+  // stage; `reseed(n)` begins its generator again, for a run begun again; `squares` is every square
+  // of 32 pixels the middle of the player's box has been in since the tool last emptied it, looked
+  // at every frame so that a fast flight through a square is not missed between samples.
+  const W = (window.__wander = { did: [], where: [], squares: new Set(), decisions: 0, running: true, paused: false });
+  W.reseed = (n) => {
+    a = n >>> 0;
+    plan = [];
+    until = -1;
+  };
   const pw = sluice.tuning.playerW;
   const ph = sluice.tuning.playerH;
   const NONE = { left: false, right: false, jet: false, freeze: false };
@@ -167,11 +176,19 @@ export async function wanderer({ seed, reach = 200, lift = 80, steer = 0.4, jump
     }
     if (sluice.shell.state !== 'playing') return;
     const t = g.time;
+    if (W.paused) {
+      press(NONE);
+      plan = [];
+      until = -1;
+      release = -1;
+      return;
+    }
     if (release >= 0 && t >= release) {
       release = -1;
       press({ ...held, freeze: false });
     }
     if (t >= until) next(g, t);
+    W.squares.add(`${Math.floor((g.player.x + pw / 2) / 32)},${Math.floor((g.player.y + ph / 2) / 32)}`);
     if (t - lastWhere >= 0.5) {
       lastWhere = t;
       const p = g.player;
