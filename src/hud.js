@@ -49,7 +49,7 @@ export const HUD = {
 
 const MEDAL = {
   gold: { face: C.yellow, rim: C.orange, ribbon: C.red },
-  silver: { face: C.white, rim: C.silver, ribbon: C.blue },
+  silver: { face: C.white, rim: C.silver, ribbon: C.blue, straps: 1 },
   bronze: { face: C.orange, rim: C.plum, ribbon: C.teal },
 };
 
@@ -100,9 +100,16 @@ export function drawMedal(ctx, name, x, y, s = 1, rim = C.slate) {
     r(1, 9, 5, 1, rim);
     return;
   }
-  r(1, 0, 2, 3, m.ribbon);
-  r(4, 0, 2, 3, m.ribbon);
-  r(2, 0, 1, 3, C.white);
+  // A gold and a bronze hang from two ribbons, a silver from one broad one down its middle, so the
+  // two brightest are told apart by more than their colour.
+  if (m.straps === 1) {
+    r(2, 0, 3, 3, m.ribbon);
+    r(3, 0, 1, 3, C.white);
+  } else {
+    r(1, 0, 2, 3, m.ribbon);
+    r(4, 0, 2, 3, m.ribbon);
+    r(2, 0, 1, 3, C.white);
+  }
   r(1, 3, 5, 1, m.rim);
   r(0, 4, 7, 5, m.rim);
   r(1, 9, 5, 1, m.rim);
@@ -365,6 +372,21 @@ function mark(ctx, which, state, x, y) {
   const [rows, key] = MARK_SHAPE[which];
   sprite(ctx, rows, x + Math.floor((11 - rows[0].length) / 2), y + Math.floor((8 - rows.length) / 2), false, state ? key : C.steel);
 }
+
+// The states on the readouts and the screens that a player must tell apart, for tools/shapes.mjs,
+// as a picture's `pairs` are (src/pictures/index.js): each { name, a(game), b(game) }, `a` and `b`
+// each putting a fresh game in one state if it needs to and giving back the `ui` to draw it with.
+// The medals and the marks are drawn where they are smallest, on a line of the title's list.
+const titled = (line) => ({ state: 'title', clock: 0, since: 0, touch: false, best: { time: null }, totals: { gems: 0, blooms: 0 }, medals: [], chosen: -1, list: [{ name: 'one', time: 61.2, medal: null, marks: {}, open: true, ...line }] });
+const playing = (g, fuel) => ((g.player.fuel = fuel), { state: 'playing' });
+const MEDALS = ['gold', 'silver', 'bronze'];
+export const PAIRS = [
+  { name: 'fuel empty and full', a: (g) => playing(g, 0), b: (g) => playing(g, 1) },
+  ...MEDALS.flatMap((m, i) => MEDALS.slice(i + 1).map((n) => ({ name: `a ${m} medal and a ${n}`, a: () => titled({ medal: m }), b: () => titled({ medal: n }) }))),
+  { name: 'no medal and a bronze', a: () => titled({ medal: null }), b: () => titled({ medal: 'bronze' }) },
+  ...MARKS.map((k) => ({ name: `the ${k} mark earned and not`, a: () => titled({ marks: { [k]: false } }), b: () => titled({ marks: { [k]: true } }) })),
+  { name: 'a level shut and open', a: () => titled({ open: false }), b: () => titled({ open: true }) },
+];
 
 // A riveted plate, as the name hangs on, for the list of levels to sit on.
 function riveted(ctx, x, y, w, h) {

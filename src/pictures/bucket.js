@@ -32,6 +32,12 @@ const hauls = (b, byId, place) => byId[place.driven(b.id)[0]];
 export default {
   knobs: { lights: LIGHTS },
   depth: 50,
+  // The states a player must tell apart, for tools/shapes.mjs: how full it is, and once full, sunk.
+  pairs: [
+    { name: 'empty and half full', a: (b) => Object.assign(b, { fill: 0, full: false, dy: 0, out: 0 }), b: (b) => Object.assign(b, { fill: 0.5, full: false, dy: 0, out: 0 }) },
+    { name: 'half full and full', a: (b) => Object.assign(b, { fill: 0.5, full: false, dy: 0, out: 0 }), b: (b) => Object.assign(b, { fill: 1, full: true, dy: 0, out: 0 }) },
+    { name: 'full and sunk', a: (b) => Object.assign(b, { fill: 1, full: true, dy: 0, out: 0 }), b: (b) => Object.assign(b, { fill: 1, full: true, dy: b.drop, out: 1 }) },
+  ],
   // The beam, under what is above the bucket, out to what it hauls, and the bracket its lamp hangs from.
   paint({ back: x }, b, level, place) {
     const { beam: y, lamp: l } = rig(b, place);

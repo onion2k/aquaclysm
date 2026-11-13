@@ -31,6 +31,12 @@ function lampOf(wl, place) {
 export default {
   knobs: { lights: LIGHTS, picture: DRAW },
   depth: 72,
+  // The states a player must tell apart, for tools/shapes.mjs: how far it has wound what it winds,
+  // at the same turn of the wheel.
+  pairs: [
+    { name: 'unwound and half wound', a: (w) => Object.assign(w, { angle: 1, omega: 4, progress: 0, out: 0 }), b: (w) => Object.assign(w, { angle: 1, omega: 4, progress: 0.5, out: 0.5 }) },
+    { name: 'half wound and wound', a: (w) => Object.assign(w, { angle: 1, omega: 4, progress: 0.5, out: 0.5 }), b: (w) => Object.assign(w, { angle: 1, omega: 4, progress: 1, out: 1 }) },
+  ],
   paint({ back, front }, wl, level, place) {
     // The stand: two legs from its axle down to whatever is under it.
     let ty = Math.floor(wl.cy / TILE) + 1;
@@ -77,6 +83,17 @@ export default {
     // drawn turning that way: the game's angle, read backwards.
     const f = Math.floor(fract(-wl.angle / (Math.PI / 4)) * n) % n;
     ctx.drawImage(atlas, f * S, 0, S, S, wl.cx - R, wl.cy - R, S, S);
+  },
+  // The cap on its axle fills from its foot as the wheel winds what it winds, a row at a time, as a
+  // sight glass does: how far it has wound is read on the wheel itself, and not only far off at
+  // the door it hauls.
+  front(ctx, wl, game, view) {
+    const rows = Math.round(Math.max(0, Math.min(1, wl.progress ?? 0)) * 5);
+    if (!rows || !seen(view, wl.cx - 2, wl.cy - 2, 5, 5)) return;
+    ctx.fillStyle = C.yellow;
+    ctx.fillRect(wl.cx - 2, wl.cy + 3 - rows, 5, rows);
+    ctx.fillStyle = C.orange;
+    ctx.fillRect(wl.cx - 2, wl.cy + 2, 5, 1);
   },
   // The shaft from the axle to each thing it winds, turning as the wheel does.
   back(ctx, wl, game, view) {

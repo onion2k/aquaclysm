@@ -19,6 +19,8 @@ const VALVE = [
 export default {
   knobs: { lights: LIGHTS },
   depth: 80,
+  // The states a player must tell apart, for tools/shapes.mjs: shut, and opened.
+  pairs: [{ name: 'shut and open', a: (v) => Object.assign(v, { open: false, spin: 0, out: 0 }), b: (v) => Object.assign(v, { open: true, spin: 1, out: 1 }) }],
   front(ctx, v, game, view) {
     if (!seen(view, v.x, v.y - TILE, v.w, v.h + TILE)) return;
     // Each valve blinks out of step with the one before it.
