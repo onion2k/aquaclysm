@@ -13,7 +13,7 @@
 //             or a list of them; `args`, if given, are handed to its `build`, as a JSON value
 //   kinds     { name: module } for the rule; `pictures` and `effects` the same for the others
 //   level     the id of the level to open
-//   mode, query, viewport, context    as tools/browser.mjs takes them, and `play` (true unless
+//   mode, query, viewport, context, speed    as tools/browser.mjs takes them, and `play` (true unless
 //             said) puts it straight into play, past the title
 //
 // Beside what tools/browser.mjs gives (read, waitGame, waitFor, teleport, hold, shot, close and
@@ -53,8 +53,8 @@ function servedKinds(file, more) {
   return `${list}\n${Object.entries(more).map(([k, from]) => `export { default as ${k} } from '${url(from)}';`).join('\n')}\n`;
 }
 
-export async function openLab({ levels = [], kinds = {}, pictures = {}, effects = {}, level, mode = 'soft', query = '', viewport, context, play = true } = {}) {
-  const tool = await open({ mode, title: true, viewport, context });
+export async function openLab({ levels = [], kinds = {}, pictures = {}, effects = {}, level, mode = 'soft', query = '', viewport, context, play = true, speed = 1 } = {}) {
+  const tool = await open({ mode, title: true, viewport, context, speed });
   const { page } = tool;
   const serve = (pattern, body) => body !== null && page.route(pattern, (route) => route.fulfill({ contentType: 'text/javascript', body }));
   if (levels.length) await serve('**/src/levels/index.js', servedRegistry(levels));
@@ -65,7 +65,7 @@ export async function openLab({ levels = [], kinds = {}, pictures = {}, effects 
   const lent = liquid.replace('export async function createLiquid(', 'async function createLiquid0(') + '\nexport async function createLiquid(...a) { const l = await createLiquid0(...a); window.__liquid = l; return l; }\n';
   if (lent === liquid) throw new Error('the liquid could not be lent to the check: src/liquid.js has no `export async function createLiquid(`');
   await serve('**/src/liquid.js', lent);
-  const flags = [mode === 'gpu' ? '' : mode, play ? 'play' : '', /(^|&)quality=/.test(query) ? '' : 'quality=2', level ? `level=${encodeURIComponent(level)}` : '', query].filter(Boolean).join('&');
+  const flags = [mode === 'gpu' ? '' : mode, play ? 'play' : '', /(^|&)quality=/.test(query) ? '' : 'quality=2', level ? `level=${encodeURIComponent(level)}` : '', speed > 1 ? `speed=${speed}` : '', query].filter(Boolean).join('&');
   const at = new URL(page.url());
   at.search = `?${flags}`;
   tool.errors.length = 0;

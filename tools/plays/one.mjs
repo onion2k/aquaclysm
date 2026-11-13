@@ -9,7 +9,7 @@
 import { TILE } from '../../src/level.js';
 import { T } from '../../src/tuning.js';
 
-export default async function play({ read, teleport, hold, waitGame, waitFor, gameTime, page, check, shot, parts, byId, stage }) {
+export default async function play({ read, teleport, hold, waitGame, waitFor, gameTime, page, speed, check, shot, parts, byId, stage }) {
   const kind = (k) => parts.filter((p) => p.kind === k);
   const valves = kind('valve');
   const gems = kind('gem');
@@ -131,7 +131,7 @@ export default async function play({ read, teleport, hold, waitGame, waitFor, ga
       await shot('5-shaft-filling');
     }
     if (s.rise >= raft.travel) break;
-    await page.waitForTimeout(150);
+    await page.waitForTimeout(150 / speed);
   }
   // Each part's sensors are where the game handed them out, from its `slot`: the raft's is all of its shaft.
   const atTop = await read(() => {
@@ -150,7 +150,7 @@ export default async function play({ read, teleport, hold, waitGame, waitFor, ga
   const cacheTaken = (list) => read((list) => list.every((id) => sluice.game.byId[id].taken), list);
   await hold({ left: true });
   const walkEnd = (await gameTime()) + 4;
-  while (!(await cacheTaken(cache)) && (await gameTime()) < walkEnd) await page.waitForTimeout(150);
+  while (!(await cacheTaken(cache)) && (await gameTime()) < walkEnd) await page.waitForTimeout(150 / speed);
   await hold({ left: false });
   const took2 = await read(([list, before]) => ({ taken: list.map((id) => sluice.game.byId[id].taken), said: sluice.log.filter((e) => e.type === 'gem').slice(before) }), [cache, before]);
   check(

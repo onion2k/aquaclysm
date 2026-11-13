@@ -95,7 +95,17 @@ export async function softSlot({ dir = SLOT_DIR, slots = SOFT_SLOTS, say = (m) =
 // would give each run of a tool a different picture.
 //
 // On the CPU adapter it first waits for one of the machine's `SOFT_SLOTS`, and frees it on close.
-export async function open({ mode = 'soft', level = null, query = '', viewport = { width: 960, height: 540 }, context = {}, title = false, governor = false } = {}) {
+//
+// The speed the tools play at on the GPU when they are not told (`--speed`): levels one and two
+// play through at it exactly as at 1. The CPU adapter plays at 1, and the play of record is at 1.
+export const SPEED = 4;
+
+// `speed` runs the game that many times faster than real time (`?speed=N`: N steps owed for each
+// one, up to 3N in a frame), for a tool that only wants it played. Every step still steps the
+// liquid, and its readings come back later counted in steps, as on the CPU adapter. `waitGame` and
+// `waitFor` look at the game's clock N times as often, so they wait as finely in the game's time as
+// at 1; and the tool it gives back says the speed it asked for. 1 is the page as it is.
+export async function open({ mode = 'soft', level = null, query = '', viewport = { width: 960, height: 540 }, context = {}, title = false, governor = false, speed = 1 } = {}) {
   const slot = mode === 'soft' ? await softSlot() : () => {};
   const server = await serve(0);
   const args = ['--autoplay-policy=no-user-gesture-required'];
@@ -108,28 +118,30 @@ export async function open({ mode = 'soft', level = null, query = '', viewport =
   page.on('console', (m) => m.type() === 'error' && !m.text().includes('404') && errors.push(m.text()));
   page.on('pageerror', (e) => errors.push(e.message));
   const pin = governor || /(^|&)quality=/.test(query) ? '' : 'quality=2';
-  const flags = [mode === 'gpu' ? '' : mode, title ? '' : 'play', pin, level === null ? '' : `level=${encodeURIComponent(level)}`, query].filter(Boolean).join('&');
+  const flags = [mode === 'gpu' ? '' : mode, title ? '' : 'play', pin, level === null ? '' : `level=${encodeURIComponent(level)}`, speed > 1 ? `speed=${speed}` : '', query].filter(Boolean).join('&');
   await page.goto(`http://localhost:${server.address().port}/?${flags}`);
   await page.waitForFunction(() => window.sluice, null, { timeout: 60000 });
 
   const read = (fn, arg) => page.evaluate(fn, arg);
   const gameTime = () => read(() => sluice.game.time);
+  const poll = 250 / speed;
   return {
     page,
     errors,
+    speed,
     read,
     gameTime,
     // Waits for this many seconds of the game's own clock to pass.
     async waitGame(seconds) {
       const until = (await gameTime()) + seconds;
-      while ((await gameTime()) < until) await page.waitForTimeout(250);
+      while ((await gameTime()) < until) await page.waitForTimeout(poll);
     },
     // Waits until `fn`, run in the page, is true, or the game's clock has gone `seconds` on. Says which.
     async waitFor(fn, seconds) {
       const until = (await gameTime()) + seconds;
       while ((await gameTime()) < until) {
         if (await read(fn)) return true;
-        await page.waitForTimeout(250);
+        await page.waitForTimeout(poll);
       }
       return read(fn);
     },

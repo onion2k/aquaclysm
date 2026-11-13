@@ -494,21 +494,23 @@ const passed = { shake: 0, flash: 1, wet: 0 };
 
 let last = performance.now();
 let owed = 0;
+// `?speed=N`, for the tools: N steps are owed for each one, and as many as 3N run in a frame.
+const speed = Math.max(1, Math.floor(Number(query.get('speed'))) || 1);
 function frame(now) {
   const ms = now - last;
   last = now;
   // The governor is the one thing that reads the wall clock, and it only ever sets the quality.
   if (held() === null && !document.hidden) quality = governor.feed(ms);
-  owed += Math.min(0.1, ms / 1000);
+  owed += speed * Math.min(0.1, ms / 1000);
   // A slow frame is caught up three steps at most; beyond that the game slows rather than spirals.
   const stepping = performance.now();
   let n = 0;
-  while (owed >= T.step && n < 3) {
+  while (owed >= T.step && n < 3 * speed) {
     tick();
     owed -= T.step;
     n++;
   }
-  if (n === 3) owed = 0;
+  if (n === 3 * speed) owed = 0;
   // Counted, so that whoever reads the stats can tell a new frame from a quiet one whose times happen to match.
   stats.frames++;
   stats.frameMs = ms;

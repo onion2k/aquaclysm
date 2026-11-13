@@ -18,6 +18,9 @@
 //   node tools/wander.mjs --minutes 0             the sweep alone, with no wandering after it
 //   node tools/wander.mjs --cpu                   on the browser's CPU adapter, which plays about a
 //                                                 fifth as fast and so covers a fifth of the ground
+//   node tools/wander.mjs --speed N               the game N times as fast as real time (`?speed=N`): on
+//                                                 the GPU it is SPEED in tools/browser.mjs unless told, on
+//                                                 the CPU adapter 1; it says at the start what it runs at
 //   node tools/wander.mjs --load <folder>         a finding asked again in Node from its saved files alone
 //
 // and --every <s> (seconds of the game between askings, 5), --hold <s> (how long a goal must stay
@@ -117,7 +120,7 @@
 import './steady.mjs';
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { open } from './browser.mjs';
+import { open, SPEED } from './browser.mjs';
 import { openLab } from './kinds/lab.js';
 import { exploreEach } from './reach.mjs';
 import { createGame } from '../src/game.js';
@@ -173,11 +176,17 @@ async function wander() {
   const trials = num('--trials', 20);
   const workers = num('--workers', 4);
   const mode = process.argv.includes('--cpu') ? 'soft' : 'gpu';
+  const speed = num('--speed', mode === 'gpu' ? SPEED : 1);
+  if (!Number.isInteger(speed) || speed < 1) {
+    console.log(`FAIL --speed is a whole number of 1 or more, not "${arg('--speed')}"`);
+    process.exit(1);
+  }
+  const onWhat = `on the ${mode === 'gpu' ? 'GPU' : 'CPU adapter'} at speed ${speed}`;
   const stamp = new Date().toISOString().replace(/[-:]/g, '').replace('T', '-').slice(0, 15);
   const out = arg('--out', join('tmp', 'wander', `${id}-s${seed}-${stamp}`));
   mkdirSync(out, { recursive: true });
 
-  const tool = lab ? await openLab({ levels: [{ from: 'tools/wander/levels.mjs', name: lab }], level: lab, mode }) : await open({ mode, level: id });
+  const tool = lab ? await openLab({ levels: [{ from: 'tools/wander/levels.mjs', name: lab }], level: lab, mode, speed }) : await open({ mode, level: id, speed });
   const { page, read } = tool;
   // The level as the page built it, carried across once: the workers and every finding hold it.
   const first = parsePlain(await read(() => sluice.snapshot(true)));
@@ -224,11 +233,11 @@ async function wander() {
   if (!along) await read(wanderer, { seed });
   if (along)
     console.log(
-      `sweeping ${id} on the ${mode === 'gpu' ? 'GPU' : 'CPU adapter'} along its play, at each stage the play says it has come to (the level lists ${(level.stages ?? []).length}), on ${workers} threads${minutes > 0 ? `, then wandering ${minutes} minutes from the start, seed ${seed}` : ', and no wandering'}; into ${out}`,
+      `sweeping ${id} ${onWhat} along its play, at each stage the play says it has come to (the level lists ${(level.stages ?? []).length}), on ${workers} threads${minutes > 0 ? `, then wandering ${minutes} minutes from the start, seed ${seed}` : ', and no wandering'}; into ${out}`,
     );
   else
     console.log(
-      `wandering ${id} on the ${mode === 'gpu' ? 'GPU' : 'CPU adapter'} for ${minutes} minutes, seed ${seed}${carrying ? `, carried along ${plan.length} stages, ${(share / 1000).toFixed(0)}s of wandering each` : ', not carried'}: an asking every ${every}s of the game on ${workers} threads, a goal lost for ${hold}s is a finding; into ${out}`,
+      `wandering ${id} ${onWhat} for ${minutes} minutes, seed ${seed}${carrying ? `, carried along ${plan.length} stages, ${(share / 1000).toFixed(0)}s of wandering each` : ', not carried'}: an asking every ${every}s of the game on ${workers} threads, a goal lost for ${hold}s is a finding; into ${out}`,
     );
   // A place was seen to take about 0.9 seconds of the wall's clock on level one on the GPU, setting
   // down, coming to rest, reading and handing over its asking; and each stage's water may be waited
@@ -240,7 +249,7 @@ async function wander() {
   }
 
   // Everything the wanderer did and saw, by the run it was in (a run ends at a restart) and the stage.
-  const journal = { level: id, mode, seed, every, hold, trials, workers, minutes, carrying, come: along ? 'along the play' : carrying ? 'carried' : 'not carried', play: along ? `tools/plays/${playId}.mjs` : null, uncarried: cannot, sweeping, plan, did: [], where: [], asks: [], findings: [], restarts: [], carries: [], sweeps: [], along: [] };
+  const journal = { level: id, mode, speed, seed, every, hold, trials, workers, minutes, carrying, come: along ? 'along the play' : carrying ? 'carried' : 'not carried', play: along ? `tools/plays/${playId}.mjs` : null, uncarried: cannot, sweeping, plan, did: [], where: [], asks: [], findings: [], restarts: [], carries: [], sweeps: [], along: [] };
   let run = 0;
   // A leg is a stretch of wandering from one carry or restart to the next: an asking taken in one
   // leg is not counted towards a goal's loss in the next, since the player was moved in between.
@@ -513,15 +522,17 @@ async function wander() {
 
   // The sweep of a stage: the player set down at each of the proof's resting places there in turn,
   // asked from where they come to rest, and every place lost gone back to once all have been asked.
-  const settleThere = () =>
+  // Come to rest is still for ten frames at speed 1: as many of the game's steps at any speed.
+  const settleThere = (speed) =>
     new Promise((done) => {
       const t0 = sluice.game.time;
+      const enough = Math.ceil(10 / speed);
       let calm = 0;
       const look = () => {
         const p = sluice.game.player;
         const still = (p.onGround && Math.abs(p.vx) < 1 && Math.abs(p.vy) < 1) || (p.wet > 0.4 && Math.abs(p.vy) < 15);
         calm = still ? calm + 1 : 0;
-        if (calm >= 10 || sluice.game.time - t0 >= 2 || sluice.shell.state !== 'playing') done({ x: p.x, y: p.y, rested: calm >= 10, state: sluice.shell.state });
+        if (calm >= enough || sluice.game.time - t0 >= 2 || sluice.shell.state !== 'playing') done({ x: p.x, y: p.y, rested: calm >= enough, state: sluice.shell.state });
         else requestAnimationFrame(look);
       };
       requestAnimationFrame(look);
@@ -552,7 +563,7 @@ async function wander() {
         return null;
       }
       await read(([x, y]) => sluice.teleport(x, y), [place.x, place.y]);
-      const at = await read(settleThere);
+      const at = await read(settleThere, speed);
       const came = { x: Math.round(at.x), y: Math.round(at.y), square: squareOf(at.x + 5, at.y + 7), rested: at.rested };
       if (at.state !== 'playing') {
         record.push({ ...here, came, asked: false, again: again > 1, why: 'the way out was reached there' });
