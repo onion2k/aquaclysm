@@ -427,13 +427,13 @@ const desk = await open({ mode: 'dry', title: true, governor: true });
   check('and coming back leaves it paused for the player to go on', (await shell()) === 'paused');
   await page.keyboard.press('Space');
 
-  // A run: walk right for a while, then step into the exit. The path is read as it goes, each
+  // A run: walk right along the ledge the start is on, then step into the exit. The path is read as it goes, each
   // reading the game's clock and the player's place from the same step.
   const level = await read(() => ({ exit: sluice.game.parts.find((p) => p.kind === 'exit') }));
   await page.keyboard.press('KeyR');
   await page.keyboard.down('ArrowRight');
   const path = [];
-  while ((await time()) < 2) {
+  while ((await time()) < 0.6) {
     path.push(await read(() => ({ t: sluice.game.time, x: sluice.game.player.x, y: sluice.game.player.y })));
     await page.waitForTimeout(60);
   }
@@ -457,7 +457,8 @@ const desk = await open({ mode: 'dry', title: true, governor: true });
   const replay = await read((path) => path.map((p) => ({ ...p, ghost: sluice.ghost?.at(p.t) && { ...sluice.ghost.at(p.t) } })), path);
   const off = replay.map((p) => (p.ghost ? Math.hypot(p.ghost.x - p.x, p.ghost.y - p.y) : Infinity));
   check("the next run has a ghost, and it replays the same path", Math.max(...off) <= 2, `${replay.length} places, ${Math.max(...off).toFixed(2)} px apart at worst; ${JSON.stringify(replay.filter((p, i) => off[i] > 2).slice(0, 3))}`);
-  await desk.waitGame(1.4);
+  // It is looked at before the moment its run was put into the exit.
+  await desk.waitGame(0.9);
   const race = await read(() => ({ ghost: sluice.ghost.at(sluice.game.time).x, player: sluice.game.player.x, drawn: sluice.ghostDrawn }));
   check('standing still, the ghost walks on ahead and is drawn', race.ghost > race.player + 40 && race.drawn, `ghost at ${race.ghost.toFixed(0)}, player at ${race.player.toFixed(0)}`);
   if (shots) await desk.shot(`${shots}/ghost-960.png`);

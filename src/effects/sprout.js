@@ -1,7 +1,6 @@
 // What answers a sprout: four soft notes and a shimmer as it flowers, petals and pollen thrown
-// up, pollen off it for as long as it is in flower, and the hint that it is thirsty. Its rule is
-// in `src/parts/sprout.js`.
-import { T } from '../tuning.js';
+// up, and pollen off it for as long as it is in flower. That water makes it flower is shown on
+// the wall by a mural, not said. Its rule is in `src/parts/sprout.js`.
 
 export default {
   knobs: {
@@ -35,11 +34,5 @@ export default {
   // Pollen off each flower, while it is on the screen.
   ambient(s, game, fx) {
     if (s.open && fx.near(s.x, s.y, 0) && fx.chance() < fx.FX.pollenChance) fx.emit(fx.K.pollen, s.x + fx.range(-6, 6), s.y + fx.range(-8, 2), fx.range(-6, 6), -fx.range(4, 14), fx.range(0.8, 1.6));
-  },
-  // A sprout near the player, before any has flowered, is the lesson: water makes things grow.
-  hint(s, game) {
-    const p = game.player;
-    const cx = p.x + T.playerW / 2;
-    return game.tally.blooms.got === 0 && !s.open && Math.abs(s.x - cx) < 40 && Math.abs(s.y - p.y) < 40 ? 'A THIRSTY SPROUT - IT WANTS WATER' : null;
   },
 };

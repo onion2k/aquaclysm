@@ -226,10 +226,11 @@ function partHint(g) {
   return null;
 }
 
-function hints(ctx, g, ui) {
+// How to move, fly and work a valve is shown by the pictures on the first level's walls, and is
+// not said here; a part's effect may still give a line, and none does today.
+function hints(ctx, g) {
   const y = ctx.canvas.height - 14;
   if (g.won) return;
-  if (!g.moved) return void centred(ctx, ui.touch ? 'ARROWS TO MOVE - HOLD JET TO FLY' : 'ARROWS TO MOVE - UP OR SPACE TO FLY', y, C.white);
   const said = partHint(g);
   if (said) centred(ctx, said, y, C.white);
 }
@@ -666,7 +667,7 @@ export function drawHud(ctx, g, ui, pictures = PICTURES) {
     return targets;
   }
   readouts(ctx, g, ui, pictures);
-  if (state === 'playing') hints(ctx, g, ui);
+  if (state === 'playing') hints(ctx, g);
   else if (state === 'paused') drawPause(ctx, g, ui);
   else if (state === 'cleared') drawCleared(ctx, g, ui, targets);
   return targets;

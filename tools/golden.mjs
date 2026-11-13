@@ -33,13 +33,14 @@ const body = (x0, y0, x1, y1, n = 2, vx = 0, vy = 0, rise = 0) => ({ x0, y0, x1,
 // The script: each part a few steps long, with the controls held, the water lying, and where the
 // player is put at its start, if anywhere. Numbers are in level pixels, read off level one.
 const SCRIPT = [
-  // At the start: stand, walk both ways, fly, burn the tank dry and land.
+  // At the start: stand, walk both ways, fly, burn the tank dry and land. The burn goes straight
+  // up: up and to the right from the start is the first valve, which the script opens later.
   { name: 'stand at the start', steps: 40 },
   { name: 'walk right', steps: 50, input: { right: true } },
   { name: 'walk left', steps: 40, input: { left: true } },
   { name: 'hop', steps: 20, input: { jet: true } },
   { name: 'fall and land', steps: 50 },
-  { name: 'burn the tank dry', steps: 90, input: { jet: true, right: true } },
+  { name: 'burn the tank dry', steps: 90, input: { jet: true } },
   { name: 'land after it', steps: 70 },
   // Into the wall on the left, and up under the first ledge, head first.
   { name: 'walk into the left wall', steps: 60, at: [40, 434], input: { left: true } },
