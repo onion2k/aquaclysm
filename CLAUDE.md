@@ -15,7 +15,7 @@ is being grown; _What is not held_ is long.
 
     node serve.mjs            the game at http://localhost:5190 (or $PORT)
     npm run check             the quick check: every module parses, then rules, golden, sparks, drawn and reach (~75 s)
-    npm run full              the full check: the quick check, then house, hear, liquid and play (~11 min on the CPU adapter)
+    npm run full              the full check: the quick check, then house, panel, hear, liquid and play (~12 min on the CPU adapter)
     node tools/play.mjs --gpu the same play on the machine's GPU, in real time (~45 s)
     node tools/rules.mjs      gems and sprouts, in Node, with made-up sensor readings
     node tools/golden.mjs     a recorded trace of level one, in Node; --check fails at the first step that differs
@@ -23,6 +23,8 @@ is being grown; _What is not held_ is long.
     node tools/drawn.mjs      the drawing, in Node: whole pixels, the palette, a ceiling of rectangles, never writing the game
     node tools/reach.mjs      the level against the jetpack, in Node: finishable, not skippable, every gem at its stage, nowhere to be stuck
     node tools/house.mjs      the front of house, in dry mode: title, pause, ghost, save, medals, the governor (~1 min)
+    node tools/panel.mjs      the tuning panel, in dry mode: every knob listed, changed, kept, reset, refused when rubbish
+    node tools/perf.mjs       a fixed minute on the GPU against the budget in tools/perf.json; --update records a baseline
     node tools/liquid.mjs     the liquid alone, on a page of its own: water returns, ice holds, the window agrees (~1 min)
     node tools/hear.mjs       the sound rendered offline: every event heard, nothing clipping (--wav writes it out)
     node tools/play.mjs       the level played in a real browser with the real liquid (~7 min on the CPU adapter)
@@ -69,6 +71,11 @@ A change is played on both before it lands.
 - **The front of house:** `src/shell.js` (title, playing, paused, cleared; medals, splits,
   the governor that sets the post pass's quality) and `src/ghost.js` (the best run's path,
   recorded and replayed). `src/main.js` steps the game only while playing.
+- **The tuning panel:** `src/panel.js`, fetched only when asked for (the backtick, or
+  `?panel`). It lists every number in each module's knobs, changes them live, and keeps
+  what was changed under `sluice.panel.v1`, applied only when the panel is opened. A knob
+  that is read once at load or written into a shader is shown read-only: `HINTS` there
+  says which, and a new knob wants an entry if it is one of those.
 - **Plans:** `plans/`.
 
 ## Model features
@@ -147,10 +154,12 @@ baseline or a tolerance. Each was seen to fail with a bug put back.
 
 ## What is not held
 
-- **No frame, load or size budget.** On 2026-11-12, at `368a023`, the play-through passed
-  on this machine's GPU (an M4 Pro) and every frame in five scenes came 16.7 ms after the
-  last, with the post pass and without. That says a frame fits, not how much room is left:
-  headless Chromium is held to the screen's pace. Nothing is known of any phone.
+- **A frame budget with no baseline.** `tools/perf.json` holds the budget `tools/perf.mjs`
+  checks a played minute against, and no baseline: one is to be recorded by the user on a
+  quiet machine (`--update`). Headless Chromium is held to the screen's pace, so every
+  scene at every tier reads 16.7 ms on this machine (an M4 Pro): a frame fits, and how
+  much room is left is not known until the GPU's own time is read (`timestamp-query`, not
+  yet asked for). Nothing is known of any phone. No load or size budget.
 - **The same seed does not give the same run.** The game reads the liquid back when the
   GPU delivers it. Nothing is hashed, nothing can be replayed.
 - **No fuzzer, no invariants, no mutation check, no picture tests, no leak check.**

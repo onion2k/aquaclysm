@@ -51,7 +51,7 @@ rule lives in one file. This pass makes room.
 - [x] L. The liquid learns three things: water that returns to its tank, cells of ice
   (liquid in an ice cell is held still until the cell thaws), and a window of the density
   read back so the game can know where water is to freeze it. (ground for 7, ice, freeze)
-- [ ] P. A live tuning panel and a frame-time readout with a budget, for the user to find
+- [x] P. A live tuning panel and a frame-time readout with a budget, for the user to find
   the feel and the frame rate on a real GPU and a real phone. (1, 2)
 - [ ] W. Wetter water, in the post pass: lights reflected in the surface, mist where
   streams land, surfaces that darken where water has been. (12)
