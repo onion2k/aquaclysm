@@ -6,6 +6,12 @@ import { seen, snap, inTiles } from './common.js';
 
 export default {
   depth: 40,
+  // The states a player must tell apart, for tools/shapes.mjs: shut, on its way, and open.
+  pairs: [
+    { name: 'shut and moving', a: (r) => Object.assign(r, { open: 0, out: 0 }), b: (r) => Object.assign(r, { open: 0.5, out: 0.5 }) },
+    { name: 'moving and open', a: (r) => Object.assign(r, { open: 0.5, out: 0.5 }), b: (r) => Object.assign(r, { open: 1, out: 1 }) },
+    { name: 'shut and open', a: (r) => Object.assign(r, { open: 0, out: 0 }), b: (r) => Object.assign(r, { open: 1, out: 1 }) },
+  ],
   // Posts either side it runs in, and a lintel it rises into.
   paint({ front: x }, r) {
     const x0 = r.x * TILE;

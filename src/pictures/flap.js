@@ -66,6 +66,8 @@ function drawn(f, at) {
 
 export default {
   depth: 45,
+  // The states a player must tell apart, for tools/shapes.mjs: swung one way, and the other.
+  pairs: [{ name: 'one way and the other', a: (f) => Object.assign(f, { at: 0, out: 0 }), b: (f) => Object.assign(f, { at: f.angles.length - 1, out: 1 }) }],
   // A bracket on the wall behind the hinge, riveted at its corners.
   paint({ back: x }, f) {
     const hx = f.x * TILE;

@@ -59,6 +59,8 @@ const waiting = (u, game) => !u.taken && !game.kit?.has(u.gift);
 export default {
   knobs: { lights: LIGHTS, picture: DRAW },
   depth: 30,
+  // The states a player must tell apart, for tools/shapes.mjs: its gift waiting on it, and gone.
+  pairs: [{ name: 'with its gift and without', a: (u) => Object.assign(u, { taken: false, out: 0 }), b: (u) => Object.assign(u, { taken: true, out: 1 }) }],
   paint(art, u) {
     const x = Math.round(u.x) - 5;
     sprite(art.back, PLINTH, x, Math.round(u.y) + PLINTH_TOP, false, KEY);

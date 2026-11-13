@@ -25,6 +25,8 @@ function tip(swing) {
 export default {
   knobs: { lights: LIGHTS, picture: PICTURE },
   depth: 80,
+  // The states a player must tell apart, for tools/shapes.mjs: thrown one way, and the other.
+  pairs: [{ name: 'off and on', a: (l) => Object.assign(l, { on: false, swing: 0, out: 0 }), b: (l) => Object.assign(l, { on: true, swing: 1, out: 1 }) }],
   front(ctx, l, game, view) {
     const { x, y, w, h } = l.box;
     if (!seen(view, x - 2, y - 4, w + 4, h + 4)) return;

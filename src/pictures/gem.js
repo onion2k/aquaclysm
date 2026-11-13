@@ -34,6 +34,8 @@ export const GOLD_SMALL = ['.WYO.', 'WYYOO', 'YYOOR', '.OOR.', '..R..'];
 export default {
   knobs: { lights: LIGHTS, picture: DRAW },
   depth: 30,
+  // The states a player must tell apart, for tools/shapes.mjs: a gem, and the golden gem.
+  pairs: [{ name: 'a gem and the golden gem', a: (m) => void (m.gold = false), b: (m) => void (m.gold = true) }],
   front(ctx, gem, game, view) {
     if (gem.taken) return;
     if (gem.drifting) drawTrail(ctx, gem, game.player, view);
