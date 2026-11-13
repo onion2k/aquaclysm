@@ -20,7 +20,8 @@ export default {
     const target = riding ? lift.charge * lift.travel : 0;
     if (lift.rise < target) {
       lift.rise = Math.min(target, lift.rise + T.liftUp * ctx.dt);
-      if (lift.rise >= lift.travel) ctx.emit({ type: 'liftTop' });
+      // Said from the middle of the platform's top, in level pixels, so it is answered where it happened.
+      if (lift.rise >= lift.travel) ctx.emit({ type: 'liftTop', x: (lift.x + lift.w / 2) * TILE, y: lift.y * TILE - lift.rise, id: lift.id });
     } else if (lift.rise > target) {
       const next = Math.max(target, lift.rise - T.liftDown * ctx.dt);
       // It does not come down onto a player standing under it.

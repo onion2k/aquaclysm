@@ -28,6 +28,6 @@ export default {
     s.open = true;
     s.out = 1;
     ctx.score();
-    ctx.emit({ type: 'bloom', x: s.x, y: s.y, index: s.index });
+    ctx.emit({ type: 'bloom', x: s.x, y: s.y, index: s.index, id: s.id });
   },
 };

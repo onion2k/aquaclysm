@@ -1,33 +1,23 @@
 // The session around the game: whether it is on its title, being played, paused or cleared,
-// what a key or a touch means in each, the medals and splits a run is judged by, what
-// deserves a buzz on a phone, and the governor that picks how much the post pass is asked
-// to do. No page and no game rule lives here: it runs in Node, and `src/main.js` does what
-// it says.
+// which level is chosen, what a key or a touch means in each, the medals and splits a run is
+// judged by, what deserves a buzz on a phone, and the governor that picks how much the post
+// pass is asked to do. No page and no game rule lives here: it runs in Node, and
+// `src/main.js` does what it says. The medals are the level's, and what a part's event buzzes
+// for is said by its kind's effect, in `src/effects/`.
+import { EFFECTS } from './effects/index.js';
 
 export const SHELL = {
   // How long the cleared screen stands before a key or a touch is taken as "again", in
   // seconds of the shell's own clock: a player still holding the jet as they reach the exit
   // must not throw the screen away before they have seen it.
   clearedHold: 1.4,
-  // The clock a run has to beat for each medal, in seconds, best first. They are a guess
-  // made from the level's length and its mechanisms' waits: no person has played against them.
-  medals: [
-    { name: 'gold', time: 90 },
-    { name: 'silver', time: 130 },
-    { name: 'bronze', time: 180 },
-  ],
   // How long a split stays on the readouts after it is made, in seconds of the game's clock.
   splitShown: 3.5,
   // What a phone is asked to buzz for, in milliseconds on, off, on. Short, and only for what
-  // the player did: a buzz for everything is a buzz for nothing.
+  // the player did: a buzz for everything is a buzz for nothing. These are the player's and the
+  // run's; a part's are said in its effect.
   buzz: {
-    valve: [18],
-    gem: [8],
-    bloom: [10, 30, 10],
     fuelOut: [30],
-    gateOpen: [25],
-    liftTop: [25],
-    doorOpen: [25],
     win: [30, 50, 30, 50, 90],
   },
   // A landing buzzes only when it was hard, by the speed the game gives with it.
@@ -41,18 +31,22 @@ export const SPLIT_NAMES = ['VALVE', 'GATE', 'LIFT', 'DOOR', 'EXIT'];
 
 const isTime = (t) => typeof t === 'number' && Number.isFinite(t) && t > 0;
 
-// The medal a clock earns, or null: 'gold', 'silver' or 'bronze'.
-export function medalFor(time) {
+// A level's medals, as its `build()` gives them: `[{ name, time }, ...]`, best first, each the
+// clock a run has to beat for it. A level without them has none to win.
+const ladder = (medals) => (Array.isArray(medals) ? medals.filter((m) => m && typeof m.name === 'string' && isTime(m.time)) : []);
+
+// The medal a clock earns against a level's medals, or null: 'gold', 'silver' or 'bronze'.
+export function medalFor(time, medals) {
   if (!isTime(time)) return null;
-  for (const m of SHELL.medals) if (time <= m.time) return m.name;
+  for (const m of ladder(medals)) if (time <= m.time) return m.name;
   return null;
 }
 
 // The next medal up from this clock and how far off it is, or null when there is none better.
-export function nextMedal(time) {
+export function nextMedal(time, medals) {
   if (!isTime(time)) return null;
   // The list is best first, so the nearest better medal is the last one the clock missed.
-  const missed = SHELL.medals.filter((m) => time > m.time);
+  const missed = ladder(medals).filter((m) => time > m.time);
   const next = missed.length ? missed[missed.length - 1] : null;
   return next ? { name: next.name, time: next.time, off: time - next.time } : null;
 }
@@ -79,20 +73,30 @@ export function splitDelta(times, best, i) {
   return times[i] - best[i];
 }
 
+// What every event buzzes for: each kind's, said in its effect, and the player's and the run's.
+const BUZZ = { ...Object.assign({}, ...Object.values(EFFECTS).map((e) => e.buzz ?? {})), ...SHELL.buzz };
+
 // What a phone buzzes for an event, as a pattern for `navigator.vibrate`, or null.
 export function buzzFor(e) {
   if (!e) return null;
   if (e.type === 'land') return e.speed > SHELL.hardLanding ? [12] : null;
-  return Object.hasOwn(SHELL.buzz, e.type) ? SHELL.buzz[e.type] : null;
+  return Object.hasOwn(BUZZ, e.type) ? BUZZ[e.type] : null;
 }
 
 // Keys that are held with others or belong to the browser, and so never mean "any key".
 const QUIET = /^(Shift|Control|Alt|Meta|OS|Tab|CapsLock|F\d+|Audio|Media|Launch|Browser|PrintScreen|ContextMenu)/;
 
+// Keys that choose a level on the title when there is more than one, and the keys that go on
+// to the next level from the cleared screen. On the title an arrow is otherwise any key.
+const EARLIER = new Set(['ArrowUp', 'ArrowLeft', 'KeyW', 'KeyA']);
+const LATER = new Set(['ArrowDown', 'ArrowRight', 'KeyS', 'KeyD']);
+const ONWARD = new Set(['KeyN', 'Enter', 'NumpadEnter']);
+
 // The state of the session. `clock` counts the fixed steps the shell has been told of, in
 // seconds, whatever the state, and `since` the same since the state last changed: the
-// screens are animated from them, never from the wall clock.
-export function createShell(state = 'title') {
+// screens are animated from them, never from the wall clock. `levels` is how many levels
+// there are, and `chosen` the place of the one being played, or to be, in their order.
+export function createShell(state = 'title', levels = 1, chosen = 0) {
   const to = (next) => {
     s.state = next;
     s.since = 0;
@@ -102,6 +106,20 @@ export function createShell(state = 'title') {
     state,
     clock: 0,
     since: 0,
+    levels: Math.max(1, levels),
+    chosen,
+    // Whether there is a level after the one chosen, for the cleared screen to offer.
+    get onward() {
+      return s.chosen < s.levels - 1;
+    },
+    // Chooses the level at this place, or the one this many on from the chosen one, wrapping
+    // round. Says whether it changed anything.
+    choose(at, by = false) {
+      const next = by ? (((s.chosen + at) % s.levels) + s.levels) % s.levels : Math.max(0, Math.min(s.levels - 1, at));
+      if (next === s.chosen) return false;
+      s.chosen = next;
+      return true;
+    },
     tick(dt) {
       s.clock += dt;
       s.since += dt;
@@ -118,20 +136,28 @@ export function createShell(state = 'title') {
       return s.state !== 'cleared' || s.since >= SHELL.clearedHold;
     },
     // What a freshly pressed key asks for: 'start', 'pause', 'resume', 'restart', 'again',
-    // 'mute', 'fullscreen' or null. It changes nothing: the caller does what is asked.
+    // 'onward', 'earlier' or 'later' (the level before or after the chosen one), 'mute',
+    // 'fullscreen' or null. It changes nothing: the caller does what is asked.
     key(code) {
       if (typeof code !== 'string' || QUIET.test(code)) return null;
       if (code === 'KeyM') return 'mute';
       if (code === 'KeyF') return 'fullscreen';
+      if (s.state === 'title' && s.levels > 1 && EARLIER.has(code)) return 'earlier';
+      if (s.state === 'title' && s.levels > 1 && LATER.has(code)) return 'later';
       if (s.state === 'title') return 'start';
       if (s.state === 'paused') return code === 'KeyR' ? 'restart' : 'resume';
+      if (s.state === 'cleared' && s.ready && s.onward && ONWARD.has(code)) return 'onward';
       if (s.state === 'cleared') return s.ready ? 'again' : null;
       if (code === 'Escape' || code === 'KeyP') return 'pause';
       return code === 'KeyR' ? 'restart' : null;
     },
-    // The same for a touch or a click: on a button ('pause', 'restart', 'mute', 'full'), or
-    // anywhere else ('screen').
+    // The same for a touch or a click: on a button ('pause', 'restart', 'mute', 'full'), on
+    // something the readouts drew to be touched (`{ level: i }`, a level on the title, or
+    // 'onward', the next level on the cleared screen), or anywhere else ('screen'). A level
+    // touched on the title is chosen and started; the caller chooses it, with `choose`.
     touch(on) {
+      if (on && typeof on === 'object' && Number.isInteger(on.level)) return s.state === 'title' ? 'start' : s.touch('screen');
+      if (on === 'onward') return s.state === 'cleared' && s.ready && s.onward ? 'onward' : s.touch('screen');
       if (on === 'mute') return 'mute';
       if (on === 'full') return 'fullscreen';
       if (on === 'pause') return s.state === 'playing' ? 'pause' : s.state === 'paused' ? 'resume' : null;

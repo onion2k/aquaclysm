@@ -7,11 +7,18 @@
 // handed, so tools/hear.mjs can render it offline and measure it; `createSound` is the live
 // wrapper the game holds, which makes a real context on the first key or touch and not before.
 //
+// It knows no kind of part. What a part's events sound like, the water it is heard as and the
+// grind it makes are said by its kind's effect, in `src/effects/`; this file is the machinery
+// they are played on: the graph, its limiter and echo, the voices it makes for the parts of a
+// level, and what is nobody's part: the jetpack, the player's own water and landings, the bed,
+// the tune and the fanfare at the end.
+//
 // It only ever reads the game. What it keeps between steps (the last position of each
-// mechanism, where the tune has got to) is its own.
-import { TILE, mulberry32 } from './level.js';
+// mechanism, which parts have said what, where the tune has got to) is its own.
+import { mulberry32 } from './level.js';
 import { PROBE } from './game.js';
 import { T } from './tuning.js';
+import { gather, effectOf, effectsOf, answer, partOf } from './effects/index.js';
 
 // Every number worth tinkering with. Levels are gains (1 is full scale before the limiter),
 // pitches are in hertz, times in seconds, and distances in level pixels.
@@ -56,29 +63,18 @@ export const S = {
     speedFull: 30000,
     fillFull: 500,
     wobble: 0.9,
-    // Each place has a voice of its own, so the bucket does not sound like the pit.
+    // Each place has a voice of its own, so one does not sound like another. Every kind's is said
+    // in its effect, in `src/effects/`, and gathered here for the panel.
     sites: {
-      bucket: { f: 1500, q: 0.8, level: 0.2, wobble: 300 },
-      well: { f: 850, q: 1.6, level: 0.2, wobble: 150 },
-      wheel: { f: 2100, q: 0.5, level: 0.24, wobble: 500 },
-      pit: { f: 520, q: 0.5, level: 0.26, wobble: 120 },
+      ...gather('sound', 'sites'),
       // The water the player is standing in or under.
       player: { f: 1100, q: 0.6, level: 0.16, wobble: 250 },
     },
   },
 
-  // Machinery: a low buzz, a band of noise, and a beat that chops them into a grind.
-  grind: {
-    gate: { hum: 92, tone: 0.1, f: 1700, q: 3, noise: 0.6, beat: 12, chop: 'square', depth: 0.8, level: 0.4 },
-    lift: { hum: 58, tone: 0.3, f: 700, q: 2, noise: 0.25, beat: 6, chop: 'triangle', depth: 0.3, level: 0.2 },
-    door: { hum: 41, tone: 0.3, f: 260, q: 0.8, noise: 1.2, beat: 7, chop: 'triangle', depth: 0.6, level: 0.24 },
-    wheel: { hum: 68, tone: 0.12, f: 600, q: 4, noise: 0.8, beat: 4, chop: 'sine', depth: 0.9, level: 0.45 },
-    // The wheel creaks once for each paddle that comes round, and is at full voice at this speed.
-    paddles: 8,
-    wheelFull: 4,
-    // The lift's motor drops this much in pitch on the way down.
-    liftDown: 0.8,
-  },
+  // Machinery: a low buzz, a band of noise, and a beat that chops them into a grind, for each
+  // kind that moves, said in its effect: { hum, tone, f, q, noise, beat, chop, depth, level }.
+  grind: gather('sound', 'grind'),
 
   bed: {
     air: 0.045,
@@ -117,8 +113,9 @@ export const S = {
     chord: [12, 16, 19, 24],
   },
 
-  // The loudness of each event's sound as a whole.
-  shots: { valve: 1, land: 1, splash: 1, surface: 1.7, fuelOut: 1.6, jetOn: 1, jetOff: 1, bucketFull: 1, gateOpen: 1, doorOpen: 1, liftTop: 1.5, gem: 1, bloom: 1, win: 1 },
+  // The loudness of each event's sound as a whole: the player's and the run's here, every
+  // part's in its effect.
+  shots: { ...gather('sound', 'shots'), land: 1, splash: 1, surface: 1.7, fuelOut: 1.6, jetOn: 1, jetOff: 1, win: 1 },
 };
 
 const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v);
@@ -242,32 +239,64 @@ export function buildSound(ctx) {
   jet.chop.connect(jet.depth).connect(jet.out.gain);
   jet.out.connect(steady);
 
-  // --- Water: one filtered rush for each place it can be, each panned to where that place is. ---
+  // --- Water: one filtered rush for each part heard as water, and the player's own, each panned
+  // to where it is. The voices of a level's parts are made the first time a game of that level
+  // is heard, and kept for as long as the game is of that level: a restart keeps them. ---
   const wobble = osc('sine', S.water.wobble);
-  const sites = Object.entries(S.water.sites).map(([name, k], i) => {
+  // The two streams of noise are dealt out to the voices in turn, so that two side by side are
+  // not one voice twice. `at` is the part's place in the level's list, or -1 for the player.
+  const makeSite = (k, i, at) => {
     const band = filter('bandpass', k.f, k.q);
     const out = gain(0);
     const pan = panner();
     const sway = gain(k.wobble);
+    const noise = i % 2 ? noiseA : noiseB;
     wobble.connect(sway).connect(band.frequency);
-    (i % 2 ? noiseA : noiseB).connect(band).connect(out).connect(pan).connect(steady);
-    return { name, k, out, pan, probe: PROBE[name.toUpperCase()], count: 0, rate: 0, skip: 0 };
-  });
+    noise.connect(band).connect(out).connect(pan).connect(steady);
+    return { at, k, out, pan, gone: () => (noise.disconnect(band), sway.disconnect(), pan.disconnect()), count: 0, rate: 0, skip: 0 };
+  };
 
-  // --- Machinery: each mechanism has a voice that is silent until it moves. ---
-  const mechs = ['gate', 'lift', 'door', 'wheel'].map((name, i) => {
-    const k = S.grind[name];
+  // --- Machinery: each part that grinds has a voice that is silent until it moves. ---
+  const makeMech = (k, i, at) => {
     const out = gain(0);
     const pan = panner();
     const hum = osc('sawtooth', k.hum);
     const chop = osc(k.chop, k.beat);
     const depth = gain(0);
+    const band = filter('bandpass', k.f, k.q);
+    const noise = i % 2 ? noiseB : noiseA;
     hum.connect(filter('lowpass', k.hum * 6)).connect(gain(k.tone)).connect(out);
-    (i % 2 ? noiseB : noiseA).connect(filter('bandpass', k.f, k.q)).connect(gain(k.noise)).connect(out);
+    noise.connect(band).connect(gain(k.noise)).connect(out);
     chop.connect(depth).connect(out.gain);
     out.connect(pan).connect(steady);
-    return { name, k, out, pan, hum, chop, depth, was: null, moving: 0 };
-  });
+    return { at, k, out, pan, hum, chop, depth, gone: () => (noise.disconnect(band), hum.stop(), chop.stop(), pan.disconnect()), was: null, moving: 0 };
+  };
+
+  let sites = [];
+  let mechs = [];
+  let heardFor = null;
+  // Makes the voices for the level a game is of, unless they are made already, and lets go of
+  // any made for another. The water is made in the level's order and the player's last; the
+  // machinery that slides before the machinery that turns, each in the level's order. That is the order the voices were made in when each knew its one mechanism by
+  // name, so each is dealt the same stream of noise it always was and level one sounds as it did.
+  const voicesFor = (game) => {
+    if (heardFor === game.level) return;
+    for (const v of [...sites, ...mechs]) v.gone();
+    heardFor = game.level;
+    const water = [];
+    const slides = [];
+    const turns = [];
+    game.parts.forEach((p, at) => {
+      const effect = effectOf(p);
+      const v = effect?.voice?.(p, game, S);
+      if (v) water.push({ at, k: v.timbre });
+      const g = effect?.grind?.(p, game, S);
+      if (g) ('at' in g ? slides : turns).push({ at, k: g.timbre });
+    });
+    water.push({ at: -1, k: S.water.sites.player });
+    sites = water.map(({ at, k }, i) => makeSite(k, i, at));
+    mechs = [...slides, ...turns].map(({ at, k }, i) => makeMech(k, i, at));
+  };
 
   // --- The bed: cave air that breathes, a thin wind that wanders, and the pad under the tune. ---
   const B = S.bed;
@@ -349,32 +378,31 @@ export function buildSound(ctx) {
     const dy = clamp(py, y, y + h) - py;
     return { near: 1 / (1 + (dx * dx + dy * dy) / (S.hearing * S.hearing)), pan: clamp(dx / S.panWidth, -1, 1) * S.panMost };
   };
-  const tiles = (game, r) => place(game, r.x * TILE, r.y * TILE, r.w * TILE, (r.h ?? 1) * TILE);
-  const where = {
-    bucket: (g) => tiles(g, g.level.bucket),
-    well: (g) => tiles(g, g.level.well),
-    pit: (g) => tiles(g, g.level.pit),
-    wheel: (g) => place(g, g.level.wheel.cx - g.level.wheel.r, g.level.wheel.cy - g.level.wheel.r, g.level.wheel.r * 2, g.level.wheel.r * 2),
-    gate: (g) => tiles(g, g.level.gate),
-    door: (g) => tiles(g, g.level.door),
-    lift: (g) => place(g, g.level.lift.x * TILE, g.level.lift.y * TILE - g.lift.rise, g.level.lift.w * TILE, TILE),
-    player: () => ({ near: 1, pan: 0 }),
-  };
+  // The player's own water is where the player is.
+  const HERE = { near: 1, pan: 0 };
   // A one-shot at a place: its loudness for being there, and the side it is on.
   const from = (spot, level) => ({ v: level * (S.carries + (1 - S.carries) * spot.near), pan: spot.pan });
 
-  // --- What each event sounds like. ---
+  // What a part's effect is handed to make the sound of one of its events: the makers above, where
+  // things are against the player, when, and the knobs. One object, told the time and the game
+  // before each event, since events come many to a step.
+  const say = {
+    t: 0,
+    game: null,
+    tone,
+    hiss,
+    bell,
+    note,
+    from,
+    place: (x, y, w, h) => place(say.game, x, y, w, h),
+    at: (box) => place(say.game, box.x, box.y, box.w, box.h),
+    chance: rndShot,
+    far,
+    S,
+  };
+
+  // --- What each event that is nobody's part sounds like: the player's, and the run's. ---
   const on = {
-    // A dry squeal as the wheel is turned, a clunk as the plug drops, and the first rush of what was behind it.
-    valve(e, g, t) {
-      const { v, pan } = from(place(g, e.x, e.y), S.shots.valve);
-      const k = 1 + 0.12 * (e.index ?? 0);
-      tone(t, { type: 'sawtooth', f: 640 * k, to: 1450 * k, glide: 0.3, lp: 3200, dur: 0.36, gain: 0.07 * v, attack: 0.03, pan });
-      tone(t, { f: 1290 * k, to: 2050 * k, glide: 0.3, dur: 0.34, gain: 0.04 * v, attack: 0.03, pan });
-      tone(t + 0.34, { f: 125, to: 50, glide: 0.1, dur: 0.24, gain: 0.4 * v, pan });
-      hiss(t + 0.34, { filter: 'lowpass', f: 1000, to: 220, glide: 0.08, dur: 0.14, gain: 0.3 * v, pan });
-      hiss(t + 0.4, { f: 380, to: 1500, glide: 0.7, q: 0.8, dur: 1, gain: 0.14 * v, attack: 0.25, pan });
-    },
     // Boots on rock: a thud that is deeper and longer the harder the fall, with grit in a hard one.
     land(e, g, t) {
       const v = clamp(((e.speed ?? 120) - 40) / (T.maxFall - 40), 0.15, 1) * S.shots.land;
@@ -414,52 +442,6 @@ export function buildSound(ctx) {
       hiss(t, { filter: 'highpass', f: 1900, to: 600, glide: 0.12, dur: 0.18, gain: 0.09 * v });
       tone(t, { f: 150, to: 58, glide: 0.12, dur: 0.15, gain: 0.14 * v });
     },
-    // The bucket taking the weight: a low bell, the rope creaking, the water settling.
-    bucketFull(e, g, t) {
-      const { v, pan } = from(where.bucket(g), S.shots.bucketFull);
-      bell(t, 174.6, [1, 2.76, 5.4], { dur: 1.7, gain: 0.24 * v, pan });
-      tone(t + 0.05, { type: 'sawtooth', f: 84, to: 57, glide: 0.7, lp: 600, dur: 0.85, gain: 0.12 * v, attack: 0.12, pan });
-      hiss(t, { f: 950, to: 380, glide: 0.4, dur: 0.5, gain: 0.1 * v, attack: 0.04, pan });
-    },
-    // The gate home in its slot: iron on stone, ringing, and the chain falling slack.
-    gateOpen(e, g, t) {
-      const { v, pan } = from(where.gate(g), S.shots.gateOpen);
-      tone(t, { f: 78, to: 37, glide: 0.2, dur: 0.36, gain: 0.5 * v, pan });
-      hiss(t, { filter: 'lowpass', f: 1300, to: 200, glide: 0.12, dur: 0.2, gain: 0.32 * v, pan });
-      bell(t, 392, [1, 2.41, 3.93], { dur: 0.75, gain: 0.1 * v, pan });
-      [0.06, 0.13, 0.22].forEach((at) => hiss(t + at, { f: 3000 + 900 * rndShot(), q: 5, dur: 0.05, gain: 0.09 * v, pan }));
-    },
-    // The door home: a longer, deeper boom of stone, and two rising notes to say the way is open.
-    doorOpen(e, g, t) {
-      const { v, pan } = from(where.door(g), S.shots.doorOpen);
-      tone(t, { f: 56, to: 30, glide: 0.5, dur: 0.95, gain: 0.55 * v, pan });
-      hiss(t, { filter: 'lowpass', f: 320, to: 80, glide: 0.8, dur: 1.1, gain: 0.45 * v, pan });
-      tone(t + 0.35, { type: 'triangle', f: note(0, 1), dur: 0.8, gain: 0.1 * v, attack: 0.02, pan });
-      tone(t + 0.56, { type: 'triangle', f: note(3, 1), dur: 1.1, gain: 0.1 * v, attack: 0.02, pan });
-    },
-    // The lift arriving: it settles with a clunk and a bell is struck.
-    liftTop(e, g, t) {
-      const { v, pan } = from(where.lift(g), S.shots.liftTop);
-      tone(t, { f: 105, to: 60, glide: 0.08, dur: 0.12, gain: 0.26 * v, pan });
-      hiss(t, { filter: 'lowpass', f: 700, dur: 0.07, gain: 0.16 * v, pan });
-      bell(t + 0.05, 1318.5, [1, 2], { dur: 1.3, gain: 0.15 * v, pan, bus: far });
-    },
-    // A gem: a small bell with a grace note over it, one step up the scale for each gem held.
-    gem(e, g, t) {
-      const { v, pan } = from(place(g, e.x, e.y), S.shots.gem);
-      const step = clamp((e.got ?? 1) - 1, 0, 16);
-      bell(t, note(step, 2), [1, 2.01], { dur: 0.9, gain: 0.16 * v, pan });
-      tone(t + 0.07, { type: 'triangle', f: note(step + 2, 2), dur: 0.7, gain: 0.1 * v, pan });
-      hiss(t, { filter: 'highpass', f: 7000, dur: 0.03, gain: 0.03 * v, pan });
-    },
-    // A sprout flowering: four soft notes opening upwards over a swell, and a shimmer like petals.
-    bloom(e, g, t) {
-      const { v, pan } = from(place(g, e.x, e.y), S.shots.bloom);
-      const base = e.index ?? 0;
-      [0, 2, 4, 5].forEach((d, i) => tone(t + i * 0.11, { type: 'triangle', f: note(base + d, 1), dur: 1.3, gain: 0.09 * v, attack: 0.05, pan: pan + (i - 1.5) * 0.2, bus: far }));
-      tone(t, { f: note(base, 0), dur: 1.6, gain: 0.12 * v, attack: 0.5, pan });
-      hiss(t, { f: 3000, to: 7000, glide: 0.8, q: 2, dur: 1, gain: 0.035 * v, attack: 0.4, pan, bus: far });
-    },
     // The exit: a run up a major chord, then the chord held, with a drum under it and a shimmer over.
     win(e, g, t) {
       const v = S.shots.win;
@@ -487,6 +469,7 @@ export function buildSound(ctx) {
       for (const m of mechs) m.was = null;
       // The liquid is emptied on a restart, which a sensor reads as a great change: it is not a flow.
       for (const s of sites) s.skip = 40;
+      heard.clear();
       // The pad swells and fades slowly by design, and a new game should not begin under the last one's chord.
       aimed.set(pad.gain, U.pad[0]);
       pad.gain.setTargetAtTime(U.pad[0], t, S.ease.slow);
@@ -497,10 +480,21 @@ export function buildSound(ctx) {
   };
 
   // --- The tune and the drips, both on the context's clock so they keep time when the game runs slow. ---
-  const newTune = (t) => ({ next: t + 1.2, beat: 0, walk: 4, last: null, lifted: false, drip: t + 0.8 });
+  const newTune = (t) => ({ next: t + 1.2, beat: 0, walk: 4, last: null, drip: t + 0.8 });
   let tune = newTune(0);
-  // How much of the level has been worked, from 0 to 7: three valves, the gate, the lift, the door, the exit.
-  const worked = (g) => g.valves.reduce((n, v) => n + (v.open ? 1 : 0), 0) + (g.gate.open >= 1 ? 1 : 0) + (tune.lifted ? 1 : 0) + (g.door.open >= 1 ? 1 : 0) + (g.won ? 1 : 0);
+  // What each part has said since the level began, by its id: a part that has once arrived where
+  // it was going has been worked, though it may go back again.
+  const heard = new Map();
+  const NOTHING = new Set();
+  // How much of the level has been worked: each part whose effect says it is.
+  const worked = (g) => {
+    let n = 0;
+    for (const { effect, parts } of effectsOf(g)) {
+      if (!effect.worked) continue;
+      for (const p of parts) if (effect.worked(p, g, heard.get(p.id) ?? NOTHING)) n++;
+    }
+    return n;
+  };
 
   function playBeat(t, level) {
     // The same number of draws every beat, so the tune is the same tune whatever is playing over it.
@@ -538,8 +532,18 @@ export function buildSound(ctx) {
       mute.gain.setTargetAtTime(muted ? 0 : 1, ctx.currentTime, S.ease.mute);
     },
     event(e, game) {
-      if (e.type === 'liftTop') tune.lifted = true;
-      on[e.type]?.(e, game, ctx.currentTime);
+      const t = ctx.currentTime;
+      if (e.type === 'restart') return on.restart(e, game, t);
+      const named = partOf(e, game);
+      if (named) {
+        if (!heard.has(named.id)) heard.set(named.id, new Set());
+        heard.get(named.id).add(e.type);
+      } else if (e.id === undefined || e.id === null) {
+        on[e.type]?.(e, game, t);
+      }
+      say.t = t;
+      say.game = game;
+      answer(e, game, 'sounds', (sound, part) => sound(say, e, part));
     },
     update(game, sensors, dt) {
       const t = ctx.currentTime;
@@ -556,39 +560,45 @@ export function buildSound(ctx) {
       aim(jet.drone.frequency, J.drone[0] + J.drone[1] * fuel);
 
       // Water, by how much is moving in each box and how near the box is.
+      voicesFor(game);
       for (const site of sites) {
-        const i = site.probe * 4;
+        const part = site.at < 0 ? null : game.parts[site.at];
+        const v = part ? effectOf(part)?.voice?.(part, game, S) : null;
+        if (part && !v) continue;
+        const i = (part ? v.slot : PROBE.PLAYER) * 4;
         const count = sensors[i];
         const speed = (Math.abs(sensors[i + 1]) + Math.abs(sensors[i + 2])) / S.water.speedFull;
         // A reading arrives every few steps, so the change in the count is evened out over several.
         // The player's own box moves with them, so its count changing says nothing about a flow.
-        const change = site.skip > 0 || site.name === 'player' ? 0 : Math.abs(count - site.count) / dt;
+        const change = site.skip > 0 || !part ? 0 : Math.abs(count - site.count) / dt;
         site.skip = Math.max(0, site.skip - 1);
         site.rate += (change - site.rate) * 0.08;
         site.count = count;
-        const spot = where[site.name](game);
+        const spot = part ? place(game, v.x, v.y, v.w, v.h) : HERE;
         aim(site.out.gain, site.k.level * Math.sqrt(clamp(Math.max(speed, site.rate / S.water.fillFull), 0, 1)) * spot.near, S.ease.slow);
         aim(site.pan.pan, spot.pan, S.ease.slow);
       }
 
-      // Machinery, by whether each thing is somewhere other than where it was a step ago.
+      // Machinery: a part that slides grinds while it is somewhere other than where it was a step
+      // ago, and one that turns grinds as hard as its effect says.
       for (const m of mechs) {
+        const part = game.parts[m.at];
+        const r = effectOf(part)?.grind?.(part, game, S);
+        if (!r) continue;
         const k = m.k;
         let go = 0;
-        if (m.name === 'wheel') {
-          const omega = Math.abs(game.wheel.omega);
-          go = clamp(omega / S.grind.wheelFull, 0, 1);
-          aim(m.chop.frequency, Math.max(0.5, (omega * S.grind.paddles) / (Math.PI * 2)));
-        } else {
-          const now = m.name === 'lift' ? game.lift.rise : game[m.name].open;
-          const moved = m.was === null ? 0 : now - m.was;
-          m.was = now;
+        if ('at' in r) {
+          const moved = m.was === null ? 0 : r.at - m.was;
+          m.was = r.at;
           // A mechanism can pause for a step between readings, so its grind is held over a few steps.
           m.moving += ((Math.abs(moved) > 1e-6 ? 1 : 0) - m.moving) * 0.3;
           go = m.moving < 0.02 ? 0 : m.moving;
-          if (m.name === 'lift' && moved) aim(m.hum.frequency, k.hum * (moved < 0 ? S.grind.liftDown : 1));
+          if (moved && r.fall) aim(m.hum.frequency, k.hum * (moved < 0 ? r.fall : 1));
+        } else {
+          go = r.go;
+          aim(m.chop.frequency, r.beat);
         }
-        const spot = where[m.name](game);
+        const spot = place(game, r.x, r.y, r.w, r.h);
         const level = k.level * go * spot.near;
         aim(m.out.gain, level * (1 - k.depth * 0.5), 0.05);
         aim(m.depth.gain, level * k.depth * 0.5, 0.05);

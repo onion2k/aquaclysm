@@ -58,6 +58,7 @@ function install() {
       sound: await import('/src/sound.js'),
       game: await import('/src/game.js'),
       level: await import('/src/level.js'),
+      effects: await import('/src/effects/index.js'),
     };
     return mods;
   }
@@ -66,12 +67,25 @@ function install() {
   // sound changes any of this, the sound has written to the game.
   const picture = (g) => JSON.stringify({ ...g, level: 0, mask: 0, solids: 0 });
 
+  // Level one, or with `twin` a made-up level that is level one with a second waterwheel in it,
+  // far to the left of the first, with a zone of its own for water to fall through.
+  async function levelFor(twin) {
+    const { level } = await modules();
+    const L = level.buildLevel();
+    if (!twin) return L;
+    const at = L.parts.findIndex((p) => p.kind === 'wheel');
+    const first = L.parts[at];
+    const second = { ...first, id: 'wheel2', cx: 40 * level.TILE, cy: first.cy, zone: { ...first.zone, x: 38 } };
+    L.parts.splice(at + 1, 0, second);
+    return L;
+  }
+
   // Renders `seconds` of sound. `make` is given the stage (the game, the sensors, the sound)
   // and returns what to do at each step: change the state, and hand back the step's events.
-  async function render(seconds, make) {
-    const { sound, game, level } = await modules();
+  async function render(seconds, make, twin = false) {
+    const { sound, game, level, effects } = await modules();
     const ctx = new OfflineAudioContext(2, Math.ceil(seconds * RATE), RATE);
-    const L = level.buildLevel();
+    const L = await levelFor(twin);
     const stage = {
       level: L,
       game: game.createGame(L),
@@ -79,6 +93,16 @@ function install() {
       sound: sound.buildSound(ctx),
       PROBE: game.PROBE,
       TILE: level.TILE,
+      // The parts of the made-up game, found by kind as a tool may: every one of a kind, the first
+      // (of a flavour, for bars), and the id of a part that could have said an event, which is the
+      // first whose effect gives that event a sound and, where the part has a flavour, whose
+      // flavour the event is named for.
+      all: (kind) => stage.game.parts.filter((p) => p.kind === kind),
+      one: (kind, flavour) => stage.game.parts.find((p) => p.kind === kind && (!flavour || p.flavour === flavour)),
+      says(type) {
+        const p = stage.game.parts.find((p) => effects.EFFECTS[p.kind]?.sounds?.[type] && (!p.flavour || type.startsWith(p.flavour)));
+        return p ? { id: p.id } : {};
+      },
       // The same thing main.js does on R: a new game, and the sound told.
       restart() {
         stage.game = game.createGame(L);
@@ -173,7 +197,7 @@ function install() {
     event: (event) => (s) => (t, i) => {
       if (i !== 30) return;
       const p = s.game.player;
-      const made = { type: event.name };
+      const made = { type: event.name, ...s.says(event.name) };
       for (const f of event.fields) made[f] = { x: p.x + 5, y: p.y + 7, speed: 200, got: event.got ?? 1, index: 0 }[f] ?? 1;
       return [made];
     },
@@ -185,26 +209,41 @@ function install() {
     // Water going through the wheel's box, heard from a place.
     water: (x, y) => (s) => (t) => {
       s.at(x, y);
-      if (t >= 0.5) s.flow(s.PROBE.WHEEL, 900, 0, 30000);
+      if (t >= 0.5) s.flow(s.one('wheel').slot, 900, 0, 30000);
+    },
+
+    // The made-up level with two wheels: water going through one of them, heard from a place.
+    twinWater: (which, x, y) => (s) => (t) => {
+      s.at(x, y);
+      if (t >= 0.5) s.flow(s.all('wheel')[which].slot, 900, 0, 30000);
+    },
+
+    // The same, with one of the two wheels turning, from half a second to two seconds.
+    twinGrind: (which, x, y) => (s) => (t) => {
+      s.at(x, y);
+      s.all('wheel')[which].omega = t >= 0.5 && t < 2 ? 5 : 0;
     },
 
     // A mechanism moving from half a second to two seconds, heard from beside it. It stops short
     // of home, because a mechanism home is progress, and progress is heard in the tune.
     grind: (which) => (s) => (t) => {
-      const L = s.level;
       const k = 0.9 * Math.min(1, Math.max(0, (t - 0.5) / 1.5));
-      if (which === 'gate') s.at(L.gate.x * s.TILE, L.gate.y * s.TILE), (s.game.gate.open = k);
-      if (which === 'door') s.at(L.door.x * s.TILE, L.door.y * s.TILE), (s.game.door.open = k);
-      if (which === 'lift') s.at(L.lift.x * s.TILE, L.lift.y * s.TILE), (s.game.lift.rise = k * 60);
-      if (which === 'wheel') s.at(L.wheel.cx, L.wheel.cy), (s.game.wheel.omega = t >= 0.5 && t < 2 ? 5 : 0);
+      const gate = s.one('bars', 'gate');
+      const door = s.one('bars', 'door');
+      const lift = s.one('lift');
+      const wheel = s.one('wheel');
+      if (which === 'gate') s.at(gate.x * s.TILE, gate.y * s.TILE), (gate.open = k);
+      if (which === 'door') s.at(door.x * s.TILE, door.y * s.TILE), (door.open = k);
+      if (which === 'lift') s.at(lift.x * s.TILE, lift.y * s.TILE), (lift.rise = k * 60);
+      if (which === 'wheel') s.at(wheel.cx, wheel.cy), (wheel.omega = t >= 0.5 && t < 2 ? 5 : 0);
     },
 
     // The state of a level with everything worked, and nothing else going on.
     worked: () => (s) => () => {
-      for (const v of s.game.valves) v.open = true;
-      s.game.bucket.full = true;
-      s.game.gate.open = 1;
-      s.game.door.open = 1;
+      for (const v of s.all('valve')) v.open = true;
+      s.one('bucket').full = true;
+      s.one('bars', 'gate').open = 1;
+      s.one('bars', 'door').open = 1;
     },
 
     mute: () => (s) => (t, i) => {
@@ -217,10 +256,10 @@ function install() {
     restart: (loud) => (s) => (t, i) => {
       if (loud && i < 36) {
         Object.assign(s.game.player, { thrusting: true, fuel: 1 });
-        for (const v of s.game.valves) v.open = true;
-        s.flow(s.PROBE.WHEEL, 900, 0, 30000);
+        for (const v of s.all('valve')) v.open = true;
+        s.flow(s.one('wheel').slot, 900, 0, 30000);
       }
-      if (loud && i === 18) return [{ type: 'win' }, { type: 'liftTop' }];
+      if (loud && i === 18) return [{ type: 'win' }, { type: 'liftTop', ...s.says('liftTop') }];
       if (i === 36) {
         s.sensors.fill(0);
         s.restart();
@@ -231,24 +270,41 @@ function install() {
     storm: (events) => (s) => (t, i) => {
       const p = s.game.player;
       Object.assign(p, { thrusting: true, fuel: 0.2 });
-      for (const probe of [s.PROBE.BUCKET, s.PROBE.WELL, s.PROBE.WHEEL, s.PROBE.PIT, s.PROBE.PLAYER]) s.flow(probe, 2000, 40000, 40000);
-      s.game.gate.open = s.game.door.open = (i % 60) / 60;
-      s.game.lift.rise = i;
-      s.game.wheel.omega = 9;
-      return events.map((e) => ({ type: e.name, x: p.x, y: p.y, speed: 280, got: i % 12, index: i % 3 }));
+      for (const probe of [s.one('bucket').slot, s.one('well').slot, s.one('wheel').slot, s.one('pit').slot, s.PROBE.PLAYER]) s.flow(probe, 2000, 40000, 40000);
+      s.one('bars', 'gate').open = s.one('bars', 'door').open = (i % 60) / 60;
+      s.one('lift').rise = i;
+      s.one('wheel').omega = 9;
+      return events.map((e) => ({ type: e.name, ...s.says(e.name), x: p.x, y: p.y, speed: 280, got: i % 12, index: i % 3 }));
     },
 
     // A minute of the level played in outline: every valve, mechanism and event, in order.
     minute: (events) => (s) => {
-      const L = s.level;
       const g = s.game;
       const p = g.player;
+      // The parts the minute works, each found once. Each event of a part names it by its id, as
+      // the game's own events do; the minute's events are where the player is, as they always were.
+      const valves = s.all('valve');
+      const bucket = s.one('bucket');
+      const gate = s.one('bars', 'gate');
+      const well = s.one('well');
+      const lift = s.one('lift');
+      const wheel = s.one('wheel');
+      const door = s.one('bars', 'door');
+      const pit = s.one('pit');
+      const exit = s.one('exit');
+      const gems = s.all('gem');
+      const sprouts = s.all('sprout');
+      const whose = { bucketFull: bucket, gateOpen: gate, liftTop: lift, doorOpen: door };
       const ramp = (t, a, b) => Math.min(1, Math.max(0, (t - a) / (b - a)));
       const here = () => ({ x: p.x + 5, y: p.y + 7 });
       const told = new Set();
+      const named = (type, more) => {
+        const part = type === 'valve' ? valves[more.index] : type === 'gem' ? gems[more.got - 1] : type === 'bloom' ? sprouts[more.index] : whose[type];
+        return part ? { id: part.id } : {};
+      };
       return (t, i) => {
         const out = [];
-        const say = (at, type, more = {}) => i === Math.round(at * 60) && (told.add(type), out.push({ type, ...here(), ...more }));
+        const say = (at, type, more = {}) => i === Math.round(at * 60) && (told.add(type), out.push({ type, ...named(type, more), ...here(), ...more }));
         // Two burns: one to the last of the fuel, one short.
         const burn = (t >= 2 && t < 2.8) || (t >= 50 && t < 50.6);
         p.thrusting = burn;
@@ -257,47 +313,49 @@ function install() {
         say(50, 'jetOn'), say(50.6, 'jetOff'), say(51, 'land', { speed: 90 });
 
         // The first valve, the bucket filling, the gate hauled open.
-        if (t >= 4 && t < 14) s.at(L.valves[0].x + 8, L.valves[0].y + 8);
-        if (t >= 4) g.valves[0].open = true;
+        if (t >= 4 && t < 14) s.at(valves[0].x + 8, valves[0].y + 8);
+        if (t >= 4) valves[0].open = true;
         say(4, 'valve', { index: 0 });
-        s.flow(s.PROBE.BUCKET, 1300 * ramp(t, 4.5, 8), 0, t >= 4.5 && t < 9 ? 25000 : 500);
-        g.bucket.full = t >= 8;
+        s.flow(bucket.slot, 1300 * ramp(t, 4.5, 8), 0, t >= 4.5 && t < 9 ? 25000 : 500);
+        bucket.full = t >= 8;
         say(8, 'bucketFull');
-        g.gate.open = ramp(t, 8, 10);
+        gate.open = ramp(t, 8, 10);
         say(10, 'gateOpen');
-        [12, 12.5, 13].forEach((at, n) => say(at, 'gem', { got: n + 1 }) && (g.gems.got = n + 1));
+        [12, 12.5, 13].forEach((at, n) => say(at, 'gem', { got: n + 1 }) && (g.tally.gems.got = n + 1));
 
         // The second valve, the well, the lift.
-        if (t >= 14 && t < 20) s.at(L.valves[1].x + 8, L.valves[1].y + 8);
-        if (t >= 14) g.valves[1].open = true;
+        if (t >= 14 && t < 20) s.at(valves[1].x + 8, valves[1].y + 8);
+        if (t >= 14) valves[1].open = true;
         say(14, 'valve', { index: 1 });
-        s.flow(s.PROBE.WELL, 2600 * ramp(t, 14.5, 20), 0, t >= 14.5 && t < 20 ? 20000 : 300);
-        g.lift.charge = ramp(t, 14.5, 20);
-        g.lift.rise = L.lift.travel * ramp(t, 20, 24);
-        if (t >= 20 && t < 26) s.at((L.lift.x + 3) * s.TILE, L.lift.y * s.TILE - g.lift.rise - 7);
+        s.flow(well.slot, 2600 * ramp(t, 14.5, 20), 0, t >= 14.5 && t < 20 ? 20000 : 300);
+        lift.charge = ramp(t, 14.5, 20);
+        lift.rise = lift.travel * ramp(t, 20, 24);
+        if (t >= 20 && t < 26) s.at((lift.x + 3) * s.TILE, lift.y * s.TILE - lift.rise - 7);
         say(24, 'liftTop');
         say(25, 'bloom', { index: 0 });
 
         // The third valve, the wheel, the door, and the pit flooding beyond it.
-        if (t >= 26 && t < 44) s.at(L.valves[2].x + 8 + 60 * ramp(t, 30, 38), L.valves[2].y + 8);
-        if (t >= 26) g.valves[2].open = true;
+        if (t >= 26 && t < 44) s.at(valves[2].x + 8 + 60 * ramp(t, 30, 38), valves[2].y + 8);
+        if (t >= 26) valves[2].open = true;
         say(26, 'valve', { index: 2 });
         const pour = ramp(t, 26.5, 28) * (1 - ramp(t, 40, 43));
-        s.flow(s.PROBE.WHEEL, 700 * pour, 0, 36000 * pour);
-        g.wheel.omega = 7 * pour;
-        g.door.open = ramp(t, 27, 38);
+        s.flow(wheel.slot, 700 * pour, 0, 36000 * pour);
+        wheel.omega = 7 * pour;
+        door.open = ramp(t, 27, 38);
         say(38, 'doorOpen');
-        s.flow(s.PROBE.PIT, 4500 * ramp(t, 38, 46), 20000 * (ramp(t, 38, 40) - ramp(t, 45, 48)), 15000 * (ramp(t, 38, 40) - ramp(t, 45, 48)));
+        s.flow(pit.slot, 4500 * ramp(t, 38, 46), 20000 * (ramp(t, 38, 40) - ramp(t, 45, 48)), 15000 * (ramp(t, 38, 40) - ramp(t, 45, 48)));
 
         // Into the pit, under, and out the far side to the exit.
-        if (t >= 44) s.at((L.pit.x + 4) * s.TILE + 300 * ramp(t, 44, 55), L.pit.y * s.TILE);
+        if (t >= 44) s.at((pit.x + 4) * s.TILE + 300 * ramp(t, 44, 55), pit.y * s.TILE);
         say(44, 'splash', { speed: 240 });
         p.wet = ramp(t, 44, 44.3) - ramp(t, 48.5, 49);
         s.flow(s.PROBE.PLAYER, 60 * p.wet, 300 * p.wet, 200 * p.wet);
         say(49, 'surface');
-        [52, 52.4].forEach((at, n) => say(at, 'gem', { got: n + 4 }) && (g.gems.got = n + 4));
+        [52, 52.4].forEach((at, n) => say(at, 'gem', { got: n + 4 }) && (g.tally.gems.got = n + 4));
         say(53, 'bloom', { index: 1 });
+        // The run is over at the exit, which the game says by the exit's `out` as well.
         g.won = t >= 55;
+        exit.out = g.won ? 1 : 0;
         say(55, 'win');
         if (i === 3599) s.missed = events.map((e) => e.name).filter((n) => !told.has(n));
         return out;
@@ -308,7 +366,7 @@ function install() {
   window.hear = {
     async take(name, seconds, scene, ...args) {
       let stage = null;
-      const take = await render(seconds, (s) => ((stage = s), scenes[scene](...args)(s)));
+      const take = await render(seconds, (s) => ((stage = s), scenes[scene](...args)(s)), scene.startsWith('twin'));
       takes[name] = take;
       return { voices: take.voices, wrote: take.wrote, missed: stage.missed ?? [], limit: stage.sound.limit };
     },
@@ -443,7 +501,7 @@ try {
   const under = await measure('under', null, 0.7, 3);
   check('everything is muffled under water', under.bright < open_.bright - 12, `brightness ${f(open_.bright)} dB in air, ${f(under.bright)} dB under`);
 
-  const wheel = await read(() => sluice.game.level.wheel);
+  const wheel = await read(() => sluice.game.parts.find((p) => p.kind === 'wheel'));
   const start = await read(() => sluice.game.level.start);
   await take('near', 3, 'water', wheel.cx, wheel.cy);
   await take('far', 3, 'water', start.x, start.y);
@@ -457,6 +515,28 @@ try {
   check('and is quieter from far off', far.rms < near.rms - 12, `${f(far.rms)} dB from the start`);
   check('and comes from its side', leftOf.right > leftOf.left + 3 && rightOf.left > rightOf.right + 3, `left of it: L ${f(leftOf.left)} R ${f(leftOf.right)}; right of it: L ${f(rightOf.left)} R ${f(rightOf.right)}`);
   for (const n of ['low', 'under', 'far', 'leftOf', 'rightOf', 'near', 'jet']) await read((n) => hear.drop(n), n);
+
+  // Two wheels, in a made-up level that is level one with a second wheel far to the left of the
+  // first: water through either one is heard where that one is, louder beside it than beside the
+  // other and from its own side, and either one turning grinds where it is.
+  const wheels = [wheel, { cx: 40 * 8, cy: wheel.cy }];
+  for (const which of [0, 1]) {
+    const w = wheels[which];
+    const other = wheels[1 - which];
+    const name = `wheel ${which + 1} of 2`;
+    await take('near', 3, 'twinWater', which, w.cx, w.cy);
+    await take('far', 3, 'twinWater', which, other.cx, other.cy);
+    await take('leftOf', 3, 'twinWater', which, w.cx - 120, w.cy);
+    await take('rightOf', 3, 'twinWater', which, w.cx + 120, w.cy);
+    const [near2, far2, left2, right2] = await Promise.all(['near', 'far', 'leftOf', 'rightOf'].map((n) => measure(n, 'idle', 1, 3)));
+    check(`${name}: its water is heard beside it, and is quieter beside the other`, near2.rms > HEARD + 6 && far2.rms < near2.rms - 12, `${f(near2.rms)} dB beside it, ${f(far2.rms)} dB beside the other`);
+    check(`${name}: and comes from its own side`, left2.right > left2.left + 3 && right2.left > right2.right + 3, `left of it: L ${f(left2.left)} R ${f(left2.right)}; right of it: L ${f(right2.left)} R ${f(right2.right)}`);
+    await take('near', 4, 'twinGrind', which, w.cx, w.cy);
+    await take('far', 4, 'twinGrind', which, other.cx, other.cy);
+    const [grindNear, grindFar] = await Promise.all(['near', 'far'].map((n) => measure(n, 'idle', 0.7, 2)));
+    check(`${name}: it grinds where it is`, grindNear.rms > HEARD && grindFar.rms < grindNear.rms - 12, `${f(grindNear.rms)} dB beside it, ${f(grindFar.rms)} dB beside the other`);
+  }
+  for (const n of ['far', 'leftOf', 'rightOf', 'near']) await read((n) => hear.drop(n), n);
 
   for (const which of ['gate', 'lift', 'door', 'wheel']) {
     await take('one', 4, 'grind', which);

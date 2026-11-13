@@ -4,7 +4,7 @@
 // counted, and it sinks `drop` pixels.
 //
 //   { kind: 'bucket', id, x, y, w, h, drop }
-import { CELL, CPT, SOLID_WATER, SOLID_PLAYER } from '../levels/grid.js';
+import { TILE, CELL, CPT, SOLID_WATER, SOLID_PLAYER } from '../levels/grid.js';
 import { T } from '../tuning.js';
 
 const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v);
@@ -22,7 +22,8 @@ export default {
       b.held = b.fill >= 1 ? b.held + ctx.dt : 0;
       if (b.held > 0.4) {
         b.full = true;
-        ctx.emit({ type: 'bucketFull' });
+        // Said from the middle of the bucket, in level pixels, so it is answered where it happened.
+        ctx.emit({ type: 'bucketFull', x: (b.x + b.w / 2) * TILE, y: b.y * TILE + b.dy + (b.h * TILE) / 2, id: b.id });
       }
     } else {
       b.dy = Math.min(b.drop, b.dy + T.bucketSpeed * ctx.dt);

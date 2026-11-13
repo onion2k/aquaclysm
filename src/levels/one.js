@@ -148,8 +148,16 @@ function build() {
   ].map(([x, ground], i) => ({ kind: 'sprout', id: `sprout${i + 1}`, x, y: ground - T.sproutH / 2 }));
 
   const parts = [...valves, ...tanks, pool, bucket, gate, well, lift, wheel, door, pit, ...gems.map(({ stage, ...m }) => m), ...sprouts, raft, exit, ...lamps()];
-  return { tiles, base: maskOf(tiles), start: { x: 6 * TILE, y: 56 * TILE - T.playerH }, parts, stages: stages({ gems, well, gate, door, raft }) };
+  return { tiles, base: maskOf(tiles), start: { x: 6 * TILE, y: 56 * TILE - T.playerH }, parts, stages: stages({ gems, well, gate, door, raft }), medals: MEDALS };
 }
+
+// The clock a run has to beat for each medal, in seconds, best first. They are a guess made
+// from the level's length and its mechanisms' waits: no person has played against them.
+const MEDALS = [
+  { name: 'gold', time: 90 },
+  { name: 'silver', time: 130 },
+  { name: 'bronze', time: 180 },
+];
 
 // What tools/reach.mjs proves, stage by stage: with the parts in `worked` already worked (as
 // each kind says, without the liquid), what must be reachable and what must not. A target is a

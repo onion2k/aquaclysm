@@ -5,13 +5,21 @@
 //   node tools/house.mjs                  the checks, about a minute
 //   node tools/house.mjs --shots tmp/house and pictures of each screen at both sizes
 //
+// The levels are checked with a made-up second level put in the registry for the length of the
+// check, by serving the page another `src/levels/index.js`: nothing of it is kept.
+//
 // It exits non-zero when anything fails.
-import { mkdirSync } from 'node:fs';
+import { mkdirSync, readFileSync } from 'node:fs';
 import { open } from './browser.mjs';
 import { T } from '../src/tuning.js';
 import { SHELL, SPLITS, medalFor, nextMedal, createSplits, splitDelta, buzzFor, createShell, createGovernor, GOVERNOR } from '../src/shell.js';
 import { loadSave, saveRun, readRecord, SAVE } from '../src/save.js';
 import { createRecorder, createGhost, cleanGhost, GHOST } from '../src/ghost.js';
+import { levelById } from '../src/levels/index.js';
+import { EFFECTS } from '../src/effects/index.js';
+
+// Level one's medals, which are the level's own.
+const MEDALS = levelById('one').build().medals;
 
 const arg = (name) => {
   const i = process.argv.indexOf(name);
@@ -44,14 +52,17 @@ const fakeStore = (entries = {}) => {
 
 console.log('-- medals and splits, from made-up times');
 {
-  const [gold, silver, bronze] = SHELL.medals;
-  check('a clock on the gold line is gold, a hair over is silver', medalFor(gold.time) === 'gold' && medalFor(gold.time + 0.01) === 'silver');
-  check('the silver and bronze lines are where they say', medalFor(silver.time) === 'silver' && medalFor(bronze.time) === 'bronze' && medalFor(bronze.time + 0.01) === null);
-  check('no clock, a negative one or not a number earns nothing', [null, undefined, 0, -3, NaN, Infinity, '50'].every((t) => medalFor(t) === null));
-  const next = nextMedal(silver.time - 5);
+  check('the medals are the level\'s, and are no longer the shell\'s', !('medals' in SHELL) && MEDALS.map((m) => `${m.name} ${m.time}`).join() === 'gold 90,silver 130,bronze 180', MEDALS.map((m) => `${m.name} ${m.time}`).join());
+  const [gold, silver, bronze] = MEDALS;
+  const medal = (t) => medalFor(t, MEDALS);
+  check('a clock on the gold line is gold, a hair over is silver', medal(gold.time) === 'gold' && medal(gold.time + 0.01) === 'silver');
+  check('the silver and bronze lines are where they say', medal(silver.time) === 'silver' && medal(bronze.time) === 'bronze' && medal(bronze.time + 0.01) === null);
+  check('no clock, a negative one or not a number earns nothing', [null, undefined, 0, -3, NaN, Infinity, '50'].every((t) => medal(t) === null));
+  check('a level without medals has none to win, and rubbish for medals is none', medalFor(10, undefined) === null && medalFor(10, 'gold') === null && nextMedal(10, [{ name: 'gold', time: -1 }]) === null);
+  const next = nextMedal(silver.time - 5, MEDALS);
   check('the next medal up from a slow silver is gold, the gap off', next?.name === 'gold' && near(next.off, silver.time - 5 - gold.time));
-  check('the next medal up from a slow bronze is silver', nextMedal(silver.time + 5)?.name === 'silver');
-  check('there is nothing up from gold', nextMedal(gold.time - 1) === null);
+  check('the next medal up from a slow bronze is silver', nextMedal(silver.time + 5, MEDALS)?.name === 'silver');
+  check('there is nothing up from gold', nextMedal(gold.time - 1, MEDALS) === null);
 
   const s = createSplits();
   const made = [s.note({ type: 'jetOn' }, 1), s.note({ type: 'valve' }, 4.5), s.note({ type: 'valve' }, 9), s.note({ type: 'gateOpen' }, 20.25), s.note({ type: 'win' }, 99)];
@@ -61,6 +72,7 @@ console.log('-- medals and splits, from made-up times');
   check('a split that is missing on either side has no delta', splitDelta(s.times, best, 2) === null && splitDelta(s.times, [null, 1, 1, 1, 1], 0) === null && splitDelta(s.times, 'rubbish', 0) === null);
   check('the splits are the five mechanisms in order', SPLITS.join() === 'valve,gateOpen,liftTop,doorOpen,win');
   check('a buzz for a valve and a win, a hard landing, and none for a soft one or a jet', buzzFor({ type: 'valve' }) && buzzFor({ type: 'win' }) && buzzFor({ type: 'land', speed: 400 }) && !buzzFor({ type: 'land', speed: 50 }) && !buzzFor({ type: 'jetOn' }));
+  check("a part's buzz is its effect's", JSON.stringify(buzzFor({ type: 'gem' })) === JSON.stringify(EFFECTS.gem.buzz.gem) && JSON.stringify(buzzFor({ type: 'gateOpen' })) === JSON.stringify(EFFECTS.bars.buzz.gateOpen));
 }
 
 console.log('-- the shell, stepped by hand');
@@ -82,6 +94,20 @@ console.log('-- the shell, stepped by hand');
   check('cleared: then any key or touch goes again', s.key('Space') === 'again' && s.touch('screen') === 'again');
   check('a change is said once: pausing twice changes nothing the second time', s.again() && s.pause() && !s.pause() && s.state === 'paused');
   check('the title is left only by start', !createShell().again() && !createShell().pause());
+
+  const one = createShell('title', 1);
+  check('with one level, an arrow on the title starts it, as any key does', one.key('ArrowDown') === 'start' && one.key('ArrowUp') === 'start' && !one.onward);
+  const two = createShell('title', 2);
+  check('with two levels, up and down on the title choose, and any other key starts', two.key('ArrowDown') === 'later' && two.key('ArrowUp') === 'earlier' && two.key('Space') === 'start' && two.chosen === 0);
+  check('choosing goes round, and says when it changed anything', two.choose(1, true) && two.chosen === 1 && two.choose(1, true) && two.chosen === 0 && !two.choose(0) && two.choose(1) && two.chosen === 1);
+  check('a level touched on the title starts it', two.touch({ level: 0 }) === 'start');
+  two.choose(0);
+  two.start();
+  two.clear();
+  for (let i = 0; i < Math.ceil(SHELL.clearedHold / T.step) + 1; i++) two.tick(T.step);
+  check('cleared with a level after it: N goes on to it, a touch on it does, and any other key goes again', two.onward && two.key('KeyN') === 'onward' && two.key('Enter') === 'onward' && two.touch('onward') === 'onward' && two.key('Space') === 'again');
+  two.choose(1);
+  check('cleared on the last level: there is none to go on to, and N goes again', !two.onward && two.key('KeyN') === 'again' && two.touch('onward') === 'again');
 }
 
 console.log('-- the saved record, read as if anyone had written it');
@@ -303,7 +329,7 @@ const desk = await open({ mode: 'dry', title: true, governor: true });
 
   // A run: walk right for a while, then step into the exit. The path is read as it goes, each
   // reading the game's clock and the player's place from the same step.
-  const level = await read(() => ({ exit: sluice.game.level.exit, gems: sluice.game.level.gems }));
+  const level = await read(() => ({ exit: sluice.game.parts.find((p) => p.kind === 'exit') }));
   await page.keyboard.press('KeyR');
   await page.keyboard.down('ArrowRight');
   const path = [];
@@ -339,12 +365,12 @@ const desk = await open({ mode: 'dry', title: true, governor: true });
   const calls = await read(async () => {
     const calls = [];
     navigator.vibrate = (p) => calls.push(p) || true;
-    const gem = sluice.game.gems.list.find((s) => !s.taken);
+    const gem = sluice.game.parts.find((s) => s.kind === 'gem' && !s.taken);
     sluice.teleport(gem.x - 5, gem.y - 7);
     await new Promise((r) => setTimeout(r, 400));
     return calls;
   });
-  check('a gem gives a short buzz where a phone can', calls.some((p) => JSON.stringify(p) === JSON.stringify(SHELL.buzz.gem)), JSON.stringify(calls));
+  check('a gem gives a short buzz where a phone can', calls.some((p) => JSON.stringify(p) === JSON.stringify(EFFECTS.gem.buzz.gem)), JSON.stringify(calls));
 
   const before = await read(() => ({ time: sluice.save.best.time, data: sluice.save.ghost?.data }));
   await page.reload();
@@ -444,6 +470,116 @@ console.log('-- the panel hook');
   await tool.close();
 }
 
+console.log('-- two levels, with a made-up second one in the registry');
+{
+  // Level two is level one begun further along, with medals of its own that no run of a few
+  // seconds can miss telling apart from level one's: a bronze here is a gold there.
+  const real = readFileSync(new URL('../src/levels/index.js', import.meta.url), 'utf8');
+  const TWO = `const two = { id: 'two', name: 'Level two', build() { const b = one.build(); return { ...b, start: { x: b.start.x + 40, y: b.start.y }, medals: [{ name: 'gold', time: 0.1 }, { name: 'silver', time: 0.2 }, { name: 'bronze', time: 600 }] }; } };`;
+  const served = real.replace('export const LEVELS = [one];', `${TWO}\nexport const LEVELS = [one, two];`);
+  check('the registry can be given a second level for the check', served !== real);
+  const tool = await open({ mode: 'dry', title: true });
+  const { page, read } = tool;
+  await page.route('**/src/levels/index.js', (route) => route.fulfill({ contentType: 'text/javascript', body: served }));
+  const fresh = async (search) => {
+    const url = new URL(page.url());
+    url.search = search;
+    await page.goto(url.href);
+    await page.waitForFunction(() => window.sluice, null, { timeout: 20000 });
+  };
+  await fresh('?dry&quality=2');
+  await read(() => localStorage.clear());
+  await fresh('?dry&quality=2');
+  const state = () => read(() => ({ shell: sluice.shell.state, level: sluice.level.id, time: sluice.game.time, start: sluice.game.player.x }));
+  const lit = (y0, y1) =>
+    read(
+      ([y0, y1]) => {
+        const d = document.getElementById('hud').getContext('2d').getImageData(150, y0, 180, y1 - y0).data;
+        let n = 0;
+        for (let i = 3; i < d.length; i += 4) n += d[i] > 0 ? 1 : 0;
+        return n;
+      },
+      [y0, y1],
+    );
+  await page.waitForTimeout(400);
+  const levels = await read(() => sluice.levels);
+  const rows = [await lit(113, 124), await lit(124, 135)];
+  check('the title lists both levels, one to a line, the first chosen', levels.join() === 'one,two' && (await state()).level === 'one' && rows.every((n) => n > 40), `${levels.join()}; ${rows.join(' and ')} lit pixels on the two lines`);
+  if (shots) await tool.shot(`${shots}/title-levels-960.png`);
+
+  await page.keyboard.press('ArrowDown');
+  const down = await state();
+  await page.keyboard.press('ArrowUp');
+  const up = await state();
+  check('down chooses the second and up the first, and the title stays', down.level === 'two' && down.shell === 'title' && up.level === 'one' && up.shell === 'title', `${down.level} then ${up.level}`);
+
+  // A touch on the second level's line chooses it and starts it.
+  const at = await read(() => {
+    const box = document.getElementById('hud').getBoundingClientRect();
+    return { x: box.left + (240 / 480) * box.width, y: box.top + (128 / 270) * box.height };
+  });
+  await page.mouse.click(at.x, at.y);
+  const tapped = await state();
+  check('a touch on a level on the title chooses it and starts it', tapped.level === 'two' && tapped.shell === 'playing', JSON.stringify(tapped));
+  check('and it is that level that is played: it begins where it begins', tapped.start === (await read(async () => (await import('/src/levels/index.js')).LEVELS[1].build().start.x)));
+
+  // Cleared, the last level offers no other: N goes again on the same level.
+  // Each level's run is kept a different length, so that whose record is whose can be told.
+  const clear = async (wait) => {
+    await tool.waitGame(wait);
+    const exit = await read(() => sluice.game.parts.find((p) => p.kind === 'exit'));
+    await tool.teleport(exit.x + 4, exit.y + 10);
+    await tool.waitFor(() => sluice.shell.state === 'cleared', 2);
+    const won = await read(() => ({ run: sluice.run, save: sluice.save, level: sluice.level.id }));
+    const until = (await read(() => sluice.shell.clock)) + SHELL.clearedHold + 0.3;
+    while ((await read(() => sluice.shell.clock)) < until) await page.waitForTimeout(100);
+    return won;
+  };
+  const twoWon = await clear(1.2);
+  await page.keyboard.press('KeyN');
+  const stayed = await state();
+  check('clearing the last level offers no other: N goes again on it', stayed.level === 'two' && stayed.shell === 'playing' && stayed.time < 0.3, JSON.stringify(stayed));
+  check("a level's medals are its own: a run of seconds is bronze on level two", twoWon.run.medal === 'bronze' && twoWon.level === 'two', `${twoWon.run.medal} in ${twoWon.run.time.toFixed(2)}s`);
+
+  // Level one, chosen from the title after a reload, cleared, offers level two.
+  await fresh('?dry&quality=2');
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('ArrowUp');
+  const fromTitle = await read(() => ({ level: sluice.level.id, best: sluice.save.best.time }));
+  await page.keyboard.press('Space');
+  const oneWon = await clear(0.3);
+  check('a run of seconds on level one is gold, by its own medals', oneWon.run.medal === 'gold' && oneWon.level === 'one', `${oneWon.run.medal} in ${oneWon.run.time.toFixed(2)}s`);
+  check('level one has no record of its own until it is cleared', fromTitle.level === 'one' && fromTitle.best === null);
+  if (shots) await tool.shot(`${shots}/cleared-onward-960.png`);
+  await page.keyboard.press('KeyN');
+  const onward = await state();
+  const ghostTwo = await read(() => ({ length: sluice.ghost?.length ?? null, best: sluice.save.best.time }));
+  check('clearing level one offers level two, and N goes on to it', onward.level === 'two' && onward.shell === 'playing' && onward.time < 0.3, JSON.stringify(onward));
+  const record = await read(() => JSON.parse(localStorage.getItem('sluice.save.v2')));
+  check(
+    'each level has its own record, side by side',
+    Object.keys(record.levels).sort().join() === 'one,two' && near(record.levels.one.time, oneWon.run.time) && near(record.levels.two.time, twoWon.run.time) && record.levels.one.time !== record.levels.two.time,
+    `one ${record.levels.one?.time}, two ${record.levels.two?.time}`,
+  );
+  check("and its own ghost: the one raced on level two is level two's run", ghostTwo.best === record.levels.two.time && ghostTwo.length !== null && Math.abs(ghostTwo.length - twoWon.run.time) < 0.2, `ghost ${ghostTwo.length?.toFixed(2)}s, run ${twoWon.run.time.toFixed(2)}s`);
+
+  // The address names a level, and one that is not there is refused by name.
+  await fresh('?dry&quality=2&play&level=two');
+  const addressed = await state();
+  const ghostOne = await read(() => sluice.ghost?.length ?? null);
+  check('?level=two opens straight into level two, with its record', addressed.level === 'two' && addressed.shell === 'playing' && Math.abs(ghostOne - twoWon.run.time) < 0.2);
+  const errorsBefore = tool.errors.length;
+  const url = new URL(page.url());
+  url.search = '?dry&level=nowhere';
+  await page.goto(url.href);
+  await page.waitForTimeout(800);
+  const refused = await read(() => ({ msg: document.getElementById('msg')?.textContent ?? '', shown: !document.getElementById('msg')?.hidden, api: !!window.sluice }));
+  check('a level that is not in the registry is refused by name, on the page', refused.shown && refused.msg.includes('"nowhere"') && !refused.api, refused.msg);
+  const unexpected = tool.errors.slice(errorsBefore).filter((e) => !e.includes('no level "nowhere"'));
+  check('no errors with two levels but the one refused', tool.errors.slice(0, errorsBefore).length === 0 && unexpected.length === 0, [...tool.errors].join(' | '));
+  await tool.close();
+}
+
 console.log('-- on a phone');
 {
   const phone = await open({ mode: 'dry', title: true, viewport: { width: 844, height: 390 }, context: { hasTouch: true, isMobile: true, deviceScaleFactor: 2 } });
@@ -472,7 +608,7 @@ console.log('-- on a phone');
 
   if (shots) {
     // A best run to race, made by walking and stepping into the exit, then a picture of each screen.
-    const exit = await read(() => sluice.game.level.exit);
+    const exit = await read(() => sluice.game.parts.find((p) => p.kind === 'exit'));
     await phone.hold({ right: true });
     await phone.waitGame(2);
     await phone.hold({ right: false });

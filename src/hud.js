@@ -2,8 +2,10 @@
 // the game (the title, the pause and the cleared screen). They are fixed to the screen and
 // drawn on a layer of their own, so whatever is done to the picture of the world (light,
 // glow, shake) is not done to them. Nothing here decides anything: what a medal is, which
-// split was made and how far ahead it is all arrive worked out, and are only shown.
-import { T } from './tuning.js';
+// split was made and how far ahead it is all arrive worked out, and are only shown. It knows no
+// kind of part: it counts the game's tallies, and a hint is whatever a part's effect says is the
+// thing to do.
+import { effectsOf } from './effects/index.js';
 import { C } from './palette.js';
 import { drawText, textWidth, centred, eachCell } from './font.js';
 import { sprite, GEM, GEM_KEY, GOLD, GOLD_SMALL, GOLD_KEY, FLOWER, PLANT_KEY } from './draw.js';
@@ -25,6 +27,11 @@ export const HUD = {
   // A prompt is lit for this share of each blink of this length.
   blink: 1.1,
   blinkOn: 0.7,
+  // The list of levels on the title: where its first line is, how far apart the lines are, and
+  // how many are shown at once, the chosen one among them.
+  levelsY: 116,
+  levelsGap: 11,
+  levelsMost: 5,
 };
 
 const MEDAL = {
@@ -119,9 +126,10 @@ function readouts(ctx, g, ui) {
   // Gems, blooms and the clock sit beside the fuel, clear of the corner a phone's buttons take.
   const lit = (at) => at !== null && g.time - at < 0.7;
   // The golden gem, once held, rides on the gems' plate for the rest of the run.
-  const gold = g.gems.list.some((m) => m.gold && m.taken);
-  let x = readout(ctx, 73, GEM, GEM_KEY, `${g.gems.got}/${g.gems.total}`, lit(g.gems.at), gold ? GOLD_SMALL : null);
-  x = readout(ctx, x, FLOWER, PLANT_KEY, `${g.blooms.got}/${g.blooms.total}`, lit(g.blooms.at));
+  const gold = g.parts.some((m) => m.gold && m.taken);
+  const { gems, blooms } = tallies(g);
+  let x = readout(ctx, 73, GEM, GEM_KEY, `${gems.got}/${gems.total}`, lit(gems.at), gold ? GOLD_SMALL : null);
+  x = readout(ctx, x, FLOWER, PLANT_KEY, `${blooms.got}/${blooms.total}`, lit(blooms.at));
   const time = clock(g.won ? g.wonAt : g.time, false);
   ctx.fillStyle = C.night;
   ctx.fillRect(x, 5, textWidth(time) + 4, 9);
@@ -148,15 +156,29 @@ function readouts(ctx, g, ui) {
   }
 }
 
+// The two counts the readouts show, as so many of so many: none of none for a level without them.
+const NONE = { got: 0, total: 0, at: null };
+const tallies = (g) => ({ gems: g.tally?.gems ?? NONE, blooms: g.tally?.blooms ?? NONE });
+
+// The first hint any part's effect gives, kind by kind in the effects' order and the parts of
+// a kind in the level's, or null.
+function partHint(g) {
+  for (const { effect, parts } of effectsOf(g)) {
+    if (!effect.hint) continue;
+    for (const part of parts) {
+      const said = effect.hint(part, g);
+      if (said) return said;
+    }
+  }
+  return null;
+}
+
 function hints(ctx, g, ui) {
-  const p = g.player;
   const y = ctx.canvas.height - 14;
-  const cx = p.x + T.playerW / 2;
-  const thirsty = g.blooms.got === 0 && g.blooms.list.some((s) => !s.open && Math.abs(s.x - cx) < 40 && Math.abs(s.y - p.y) < 40);
   if (g.won) return;
-  if (!g.moved) centred(ctx, ui.touch ? 'ARROWS TO MOVE - HOLD JET TO FLY' : 'ARROWS TO MOVE - UP OR SPACE TO FLY', y, C.white);
-  else if (thirsty) centred(ctx, 'A THIRSTY SPROUT - IT WANTS WATER', y, C.white);
-  else if (!g.valves[0].open) centred(ctx, 'FLY INTO THE RED VALVE', y, C.white);
+  if (!g.moved) return void centred(ctx, ui.touch ? 'ARROWS TO MOVE - HOLD JET TO FLY' : 'ARROWS TO MOVE - UP OR SPACE TO FLY', y, C.white);
+  const said = partHint(g);
+  if (said) centred(ctx, said, y, C.white);
 }
 
 // The name, in the font's cells drawn as riveted metal, with water rising inside the letters
@@ -266,7 +288,28 @@ function blinkOn(ui) {
   return ui.clock % HUD.blink < HUD.blink * HUD.blinkOn;
 }
 
-function drawTitle(ctx, ui) {
+// The levels there are, one to a line under the name, the chosen one lit. Gives back
+// where each line was drawn, for a touch to choose it by.
+function drawLevels(ctx, ui, targets) {
+  const levels = ui.levels ?? [];
+  const top = HUD.levelsY;
+  const rows = Math.min(levels.length, HUD.levelsMost);
+  const first = Math.max(0, Math.min(levels.length - rows, (ui.chosen ?? 0) - Math.floor(rows / 2)));
+  for (let r = 0; r < rows; r++) {
+    const i = first + r;
+    const chosen = i === ui.chosen;
+    const label = levels[i].toUpperCase();
+    const y = top + r * HUD.levelsGap;
+    const w = textWidth(label) + 8;
+    const x = Math.round((ctx.canvas.width - w) / 2);
+    plate(ctx, x, y - 2, w, 9, chosen ? 0.8 : 0.5);
+    drawText(ctx, label, x + 4, y, chosen ? C.yellow : C.steel);
+    targets.push({ on: { level: i }, x, y: y - 2, w, h: 9 });
+  }
+  if (levels.length > 1) centred(ctx, ui.touch ? 'TAP ONE TO PLAY IT' : 'UP OR DOWN TO CHOOSE', top + rows * HUD.levelsGap + 1, C.steel);
+}
+
+function drawTitle(ctx, ui, targets) {
   const W = ctx.canvas.width;
   const H = ctx.canvas.height;
   shade(ctx, 0, 118, 0.7, 0);
@@ -274,6 +317,7 @@ function drawTitle(ctx, ui) {
   shade(ctx, 180, H, 0.55, 0.92);
   drawName(ctx, ui);
   centred(ctx, 'OPEN THE VALVES - LET THE WATER WORK', 96, C.sky);
+  drawLevels(ctx, ui, targets);
 
   // The best run, and the three medals, the ones won lit.
   const best = ui.best;
@@ -296,7 +340,7 @@ function drawTitle(ctx, ui) {
     centred(ctx, 'NO BEST RUN YET - SET ONE', y + 4, C.silver);
   }
   // The ladder: each medal with the clock it asks for.
-  const rungs = SHELL.medals.map((m) => ({ ...m, label: `${m.name.toUpperCase()} ${clock(m.time, false)}` }));
+  const rungs = (ui.medals ?? []).map((m) => ({ ...m, label: `${m.name.toUpperCase()} ${clock(m.time, false)}` }));
   const widths = rungs.map((r) => 12 + textWidth(r.label));
   const total = widths.reduce((a, b) => a + b, 0) + 14 * (rungs.length - 1);
   let x = Math.round((W - total) / 2);
@@ -347,7 +391,7 @@ function drawPause(ctx, g, ui) {
 
 // The cleared screen: the medal, the clock against the best, the splits, what was found, and
 // the next thing to beat. It comes in over the live level and stays until a key or a tap.
-function drawCleared(ctx, g, ui) {
+function drawCleared(ctx, g, ui, targets) {
   const run = ui.run;
   if (!run) return;
   const W = ctx.canvas.width;
@@ -409,17 +453,36 @@ function drawCleared(ctx, g, ui) {
 
   if (ui.ready) centred(ctx, ui.touch ? 'TAP TO GO AGAIN' : 'PRESS ANY KEY TO GO AGAIN', py + ph - 22, blinkOn(ui) ? C.yellow : C.orange, 2);
   else if (!ui.ready) centred(ctx, run.ghost ? 'YOUR GHOST WILL RACE YOU' : '', py + ph - 18, C.steel);
+
+  // The next level, where there is one: a line of its own at the foot of the panel, to be touched.
+  if (ui.ready && ui.onward) {
+    const line = `${ui.touch ? 'TAP HERE' : 'N'} - ON TO ${ui.onward.toUpperCase()}`;
+    const w = textWidth(line) + 8;
+    const x = Math.round((W - w) / 2);
+    const y = py + ph - 9;
+    plate(ctx, x, y - 2, w, 9, 0.9);
+    drawText(ctx, line, x + 4, y, C.lime);
+    targets.push({ on: 'onward', x: x - 4, y: y - 6, w: w + 8, h: 17 });
+  }
 }
 
 // Everything on the readouts' layer for one frame. `ui` is what the shell knows: { state,
-// clock, since, ready, touch, muted, full, best, medal, totals, reach, split, splits, against, run },
-// where `best.gold` and `run.gold` say whether the golden gem was ever found and found in this run.
+// clock, since, ready, touch, muted, full, best, medal, medals, totals, reach, split, splits,
+// against, run, levels, chosen, onward }, where `best.gold` and `run.gold` say whether the golden
+// gem was ever found and found in this run, `medals` are the level's, `levels` the names of the
+// levels there are, `chosen` the place of the one chosen, and `onward` the next one's name or null.
+// Gives back what was drawn to be touched, each `{ on, x, y, w, h }` in the layer's pixels.
 export function drawHud(ctx, g, ui) {
   ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height);
+  const targets = [];
   const state = ui.state ?? 'playing';
-  if (state === 'title') return drawTitle(ctx, ui);
+  if (state === 'title') {
+    drawTitle(ctx, ui, targets);
+    return targets;
+  }
   readouts(ctx, g, ui);
   if (state === 'playing') hints(ctx, g, ui);
   else if (state === 'paused') drawPause(ctx, g, ui);
-  else if (state === 'cleared') drawCleared(ctx, g, ui);
+  else if (state === 'cleared') drawCleared(ctx, g, ui, targets);
+  return targets;
 }

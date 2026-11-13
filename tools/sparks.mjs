@@ -5,11 +5,14 @@
 // the only proof would be a picture, and a picture cannot show a pool that grows for an hour.
 //
 // It plays a made-up game: the real rules stepped with invented sensor readings and inputs,
-// invented gems and sprouts, and a storm of invented events on top of the real ones.
+// invented gems and sprouts, and a storm of invented events on top of the real ones. And a
+// made-up level with two of every kind that sprays or sparks, each far from its twin, to see
+// that each part is answered where it is and not where the first of its kind is.
 //
 //   node tools/sparks.mjs            every check, pass or fail
 //   node tools/sparks.mjs --steps N  a longer or shorter storm (the default is two minutes of game)
 import { buildLevel, mulberry32, PX_W, PX_H, TILE, W, H, EMPTY } from '../src/level.js';
+import { EFFECTS } from '../src/effects/index.js';
 import { createGame, step, PROBE, PROBES } from '../src/game.js';
 import { T } from '../src/tuning.js';
 import { createFx } from '../src/fx.js';
@@ -56,13 +59,36 @@ function fakeContext() {
   return ctx;
 }
 
-// A level with things in it that part C has not yet put there, in the shapes the plan names.
+// The parts of a game or a level of one kind.
+const all = (where, kind) => where.parts.filter((p) => p.kind === kind);
+const one = (where, kind, flavour) => where.parts.find((p) => p.kind === kind && (!flavour || p.flavour === flavour));
+
+// Puts parts of a kind into a level's list after the last of that kind, each with the next id,
+// which is where and what the game would make of them. The level's old list of that kind (a view
+// `src/lights.js` still reads, until K3 takes it away) is made again from the parts, so that it
+// and the parts agree and the game takes the parts as they are.
+const VIEWS = { gem: 'gems', sprout: 'sprouts' };
+function addParts(level, kind, defs) {
+  const mine = all(level, kind);
+  const at = level.parts.indexOf(mine[mine.length - 1]) + 1;
+  level.parts.splice(at, 0, ...defs.map((d, i) => ({ kind, id: `${kind}${mine.length + i + 1}`, ...d })));
+  if (VIEWS[kind] in level) level[VIEWS[kind]] = all(level, kind);
+}
+
+// A level with more in it than level one, for the effects to be crowded: gems all over, a crowd
+// of them about the start if asked for, and more sprouts.
 function madeUpLevel(crowd = 0) {
   const level = buildLevel();
   const rnd = mulberry32(99);
-  for (let i = 0; i < 14; i++) level.gems.push({ x: 40 + rnd() * (PX_W - 80), y: 60 + rnd() * 380 });
-  for (let i = 0; i < crowd; i++) level.gems.push({ x: level.start.x - 30 + rnd() * 200, y: level.start.y - 90 + rnd() * 90 });
-  for (let i = 0; i < 4; i++) level.sprouts.push({ x: 100 + i * 330, y: 440 });
+  const gems = [];
+  for (let i = 0; i < 14; i++) gems.push({ x: 40 + rnd() * (PX_W - 80), y: 60 + rnd() * 380 });
+  for (let i = 0; i < crowd; i++) gems.push({ x: level.start.x - 30 + rnd() * 200, y: level.start.y - 90 + rnd() * 90 });
+  addParts(level, 'gem', gems);
+  addParts(
+    level,
+    'sprout',
+    Array.from({ length: 4 }, (_, i) => ({ x: 100 + i * 330, y: 440 })),
+  );
   return level;
 }
 
@@ -76,13 +102,18 @@ function madeUpEvent(i, game, rnd) {
   const p = game.player;
   const x = p.x + T.playerW / 2;
   const y = p.y + T.playerH;
-  const v = game.valves[i % game.valves.length];
-  const all = [
-    { type: 'valve', index: i % game.valves.length, x: v.x + v.w / 2, y: v.y + v.h / 2 },
-    { type: 'bucketFull' },
-    { type: 'gateOpen' },
-    { type: 'doorOpen' },
-    { type: 'liftTop' },
+  const valves = all(game, 'valve');
+  const v = valves[i % valves.length];
+  const gems = all(game, 'gem');
+  const sprouts = all(game, 'sprout');
+  // A part's event names its part, as the game's own do.
+  const id = (p) => ({ id: p.id });
+  const every = [
+    { type: 'valve', ...id(v), index: i % valves.length, x: v.x + v.w / 2, y: v.y + v.h / 2 },
+    { type: 'bucketFull', ...id(one(game, 'bucket')) },
+    { type: 'gateOpen', ...id(one(game, 'bars', 'gate')) },
+    { type: 'doorOpen', ...id(one(game, 'bars', 'door')) },
+    { type: 'liftTop', ...id(one(game, 'lift')) },
     { type: 'jetOn' },
     { type: 'jetOff' },
     { type: 'fuelOut' },
@@ -90,11 +121,11 @@ function madeUpEvent(i, game, rnd) {
     { type: 'splash', speed: rnd() * 280, x, y },
     { type: 'surface', x, y },
     { type: 'win' },
-    { type: 'gem', x: x + 20, y: y - 20, got: 1 + (i % 12) },
-    { type: 'bloom', x: x - 20, y, index: i % 4 },
+    { type: 'gem', ...id(gems[i % gems.length]), x: x + 20, y: y - 20, got: 1 + (i % 12) },
+    { type: 'bloom', ...id(sprouts[i % 4]), x: x - 20, y, index: i % 4 },
     { type: 'neverHeardOfIt' },
   ];
-  return all[i % all.length];
+  return every[i % every.length];
 }
 const EVENT_KINDS = 15;
 
@@ -167,9 +198,11 @@ function storm(seed, attach, again = false) {
       if (camera && cut) camera.reset();
     }
     if (n % 500 === 250) {
-      const gem = game.gems.list[Math.floor(rnd() * game.gems.list.length)];
+      const gems = all(game, 'gem');
+      const gem = gems[Math.floor(rnd() * gems.length)];
       gem.taken = true;
-      const sprout = game.blooms.list[Math.floor(rnd() * game.blooms.list.length)];
+      const sprouts = all(game, 'sprout');
+      const sprout = sprouts[Math.floor(rnd() * sprouts.length)];
       sprout.water = rnd();
       sprout.open = rnd() < 0.5;
     }
@@ -413,15 +446,16 @@ check('the game runs the same with none of it there', first.state === bare.state
 
   // With one gem left there is room for it, and it is lit until it is taken.
   const far = createGame(madeUpLevel(80));
-  const one = far.gems.list[far.gems.list.length - 1];
-  for (const gem of far.gems.list) gem.taken = gem !== one;
+  const farGems = all(far, 'gem');
+  const last = farGems[farGems.length - 1];
+  for (const gem of farGems) gem.taken = gem !== last;
   const m1 = collectLights(far, fx, out);
-  const lit = lightAt(out, m1, one.x, one.y) >= 0;
-  one.taken = true;
+  const lit = lightAt(out, m1, last.x, last.y) >= 0;
+  last.taken = true;
   const m2 = collectLights(far, fx, out);
-  check('taking a gem puts its light out', lit && m2 === m1 - 1 && lightAt(out, m2, one.x, one.y) < 0, `${m1} lights, then ${m2}`);
+  check('taking a gem puts its light out', lit && m2 === m1 - 1 && lightAt(out, m2, last.x, last.y) < 0, `${m1} lights, then ${m2}`);
 
-  const sprout = far.blooms.list[0];
+  const sprout = all(far, 'sprout')[0];
   Object.assign(far.player, { x: sprout.x, y: sprout.y - 40 });
   const dark = collectLights(far, {}, out);
   sprout.open = true;
@@ -437,7 +471,7 @@ check('the game runs the same with none of it there', first.state === bare.state
   const fx2 = createFx();
   const g2 = createGame(madeUpLevel());
   const base = collectLights(g2, fx2, out);
-  fx2.event({ type: 'gem', x: g2.player.x + 30, y: g2.player.y - 30, got: 1 }, g2);
+  fx2.event({ type: 'gem', id: one(g2, 'gem').id, x: g2.player.x + 30, y: g2.player.y - 30, got: 1 }, g2);
   const flash = collectLights(g2, fx2, out);
   for (let i = 0; i < 600; i++) fx2.update(still(g2), sensors, dt);
   const after = collectLights(g2, fx2, out);
@@ -451,6 +485,145 @@ check('the game runs the same with none of it there', first.state === bare.state
     lamps.length >= 3 && buried.length === 0 && H > 0,
     `${lamps.length} lamps, ${buried.length} in rock`,
   );
+}
+
+// Two of everything: a made-up level that is level one with a twin of each part that sprays or
+// sparks, far from the first, so that an effect that answered every part where the first of its
+// kind is would be seen to. The buckets and the well are each given a tank over them, as level
+// one's are, since where their stream lands is under the mouth of what pours into them.
+function twinLevel() {
+  const level = buildLevel();
+  const twin = (def, move) => {
+    const copy = structuredClone(def);
+    copy.id = `${def.id}Twin`;
+    move(copy);
+    level.parts.splice(level.parts.indexOf(def) + 1, 0, copy);
+    return copy;
+  };
+  // Each twin is moved so that it stands in open air, as its first does, far from the first.
+  const tiles = (dx, dy = 0) => (p) => {
+    p.x += dx;
+    p.y += dy;
+    if (p.plug) Object.assign(p.plug, { x: p.plug.x + dx, y: p.plug.y + dy });
+  };
+  twin(one(level, 'tank'), tiles(117, -30));
+  twin(one(level, 'bucket'), tiles(117, -30));
+  twin(all(level, 'tank')[2], tiles(-50, -30));
+  twin(one(level, 'well'), tiles(-50, -30));
+  twin(one(level, 'bars', 'gate'), tiles(-30, -20));
+  twin(one(level, 'lift'), tiles(-60));
+  twin(one(level, 'pit'), tiles(-60));
+  twin(one(level, 'wheel'), (w) => ((w.cx -= 60 * TILE), (w.zone.x -= 60)));
+  twin(one(level, 'exit'), (e) => (e.x -= 60 * TILE));
+  return level;
+}
+
+// Where a part is, in level pixels, to look for what was thrown up about it.
+function middle(p) {
+  if (p.cx !== undefined) return [p.cx, p.cy];
+  if (p.kind === 'gem' || p.kind === 'sprout') return [p.x, p.y];
+  if (p.kind === 'exit' || p.kind === 'valve') return [p.x + p.w / 2, p.y + p.h / 2];
+  // A lift is all of its shaft, from its floor to the top of its travel.
+  if (p.kind === 'lift') return [(p.x + p.w / 2) * TILE, p.y * TILE - p.travel / 2];
+  return [(p.x + p.w / 2) * TILE, (p.y + (p.h ?? 1) / 2) * TILE];
+}
+
+{
+  const level = twinLevel();
+  const reach = 110;
+  // A canvas the size of the level, seen from its corner, so each rectangle drawn is at the level
+  // pixel its particle is at; drawn once first, so the effects take the whole level to be on screen.
+  const look = (fx) => {
+    const ctx = { canvas: { width: PX_W, height: PX_H }, fillStyle: '', at: [], fillRect: (x, y) => ctx.at.push([x, y]) };
+    fx.drawFront(ctx, { x: 0, y: 0 });
+    return ctx.at;
+  };
+  const around = (dots, p) => {
+    const [x, y] = middle(p);
+    return dots.filter(([dx, dy]) => Math.abs(dx - x) < reach && Math.abs(dy - y) < reach).length;
+  };
+  const sensors = new Float32Array(PROBES * 4);
+  // Each pair is the first of a kind and another far from it.
+  const pairs = (game) =>
+    ['bucket', 'well', 'pit', 'wheel', 'lift', 'exit'].map((k) => all(game, k)).concat([
+      all(game, 'bars').filter((b) => b.flavour === 'gate'),
+      [all(game, 'valve')[0], all(game, 'valve')[1]],
+      [all(game, 'gem')[0], all(game, 'gem')[6]],
+      [all(game, 'sprout')[0], all(game, 'sprout')[1]],
+    ]);
+  // Every gem taken and every exit put out of sight, unless asked for, so that their glints and
+  // their light, which are there all the time, are not counted for anything else.
+  const fresh = (exits = false) => {
+    const game = createGame(level);
+    for (const gem of all(game, 'gem')) gem.taken = true;
+    if (!exits) for (const e of all(game, 'exit')) e.x = -10000;
+    const fx = createFx();
+    fx.drawBack({ canvas: { width: PX_W, height: PX_H }, fillStyle: '', fillRect() {} }, { x: 0, y: 0 });
+    return { game, fx };
+  };
+  const wrong = [];
+  const tried = [];
+  // Each is tried both ways round, so the twin is answered where it is too, and not where the first is.
+  for (const [a, b] of pairs(createGame(level)).flatMap(([x, y]) => [[x, y], [y, x]])) {
+    const effect = EFFECTS[a.kind];
+    const say = (what, game, fx, seen = []) => {
+      const dots = [...seen, ...look(fx)];
+      const [here, there] = [around(dots, game.byId[a.id]), around(dots, game.byId[b.id])];
+      tried.push(`${a.kind} ${what}`);
+      if (!(here > 0 && there === 0)) wrong.push(`${a.kind} ${what}: ${here} by ${a.id}, ${there} by ${b.id}`);
+    };
+    // Each event its effect throws something up for, said by the first of the pair.
+    for (const type of Object.keys(effect.sparks ?? {})) {
+      if (effect.nameless?.includes(type)) continue;
+      const { game, fx } = fresh();
+      const [x, y] = middle(game.byId[a.id]);
+      fx.event({ type, id: a.id, x, y, index: 0, got: 1 }, game);
+      fx.update(still(game), sensors, dt);
+      say(type, game, fx);
+    }
+    // Water running through the first of the pair alone, and the first alone moving.
+    if (effect.spray) {
+      const { game, fx } = fresh();
+      const s = new Float32Array(PROBES * 4);
+      s.set([3000, 0, 60000], a.slot * 4);
+      if (a.kind === 'wheel') game.byId[a.id].omega = 6;
+      for (let i = 0; i < 20; i++) fx.update(still(game), s, dt);
+      say('spray', game, fx);
+    }
+    if (effect.moving) {
+      const { game, fx } = fresh();
+      const p = game.byId[a.id];
+      for (let i = 1; i <= 40; i++) {
+        if (p.kind === 'bars') p.open = i / 80;
+        if (p.kind === 'lift') p.rise = i;
+        if (p.kind === 'bucket') p.dy = i / 4;
+        if (p.kind === 'valve') Object.assign(p, { open: true, spin: 0 });
+        fx.update(still(game), sensors, dt);
+      }
+      say('moving', game, fx);
+    }
+    // What stands there, with its twin not there to give any: a gem taken, a sprout not in flower.
+    if (effect.ambient && a.kind !== 'exit') {
+      const { game, fx } = fresh();
+      Object.assign(game.byId[b.id], { taken: true, open: false });
+      Object.assign(game.byId[a.id], { taken: false, open: true });
+      // What stands there comes now and then and goes, so it is looked for all along.
+      const seen = [];
+      for (let i = 0; i < 400; i++) {
+        fx.update(still(game), sensors, dt);
+        if (i % 10 === 0) seen.push(...look(fx));
+      }
+      say('ambient', game, fx, seen);
+    }
+  }
+  check('with two of everything, each part sparks and sprays at its own place and not at its twin', wrong.length === 0 && tried.length >= 34, wrong.join('; ') || `${tried.length} tried: ${tried.join(', ')}`);
+
+  // The win names no exit, so every exit answers it, each where it is.
+  const { game, fx } = fresh(true);
+  fx.event({ type: 'win' }, game);
+  const dots = look(fx);
+  const exits = all(game, 'exit').map((e) => around(dots, e));
+  check('a win, which names no exit, bursts at every exit, each at its own place', exits.length === 2 && exits.every((n) => n > 0), exits.join(' and '));
 }
 
 console.log(failed ? `${failed} failed` : 'sparks, camera and lights hold');

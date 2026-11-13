@@ -98,9 +98,11 @@ async function playAt(tier) {
     const a = await navigator.gpu?.requestAdapter();
     return { timestamps: !!a?.features.has('timestamp-query'), posted: sluice.posted, particles: sluice.particles };
   });
+  // The parts the minute is played through, found by kind in the game being played.
   const L = await read(() => {
-    const l = sluice.game.level;
-    return { valves: l.valves, bucket: l.bucket, pit: l.pit, start: l.start };
+    const parts = sluice.game.parts;
+    const one = (kind) => parts.find((p) => p.kind === kind);
+    return { valves: parts.filter((p) => p.kind === 'valve'), bucket: one('bucket'), pit: one('pit'), start: sluice.game.level.start };
   });
   const scene = async (name, seconds, play) => {
     await read((n) => (window.__perf.scene = n), name);

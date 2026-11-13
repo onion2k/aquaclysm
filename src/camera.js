@@ -1,8 +1,11 @@
 // Where the screen looks. It follows the player, a little ahead of where they are going, and
 // is the one place a shake or a lurch is added, so the picture and anything fixed to it never
 // disagree about where the level is. It only reads the game: nothing the game does depends on it.
+// It knows no kind of part: how hard each part's events shake it, and which parts tremble it
+// while they move, are said by the kind's effect, in `src/effects/`.
 import { PX_W, PX_H } from './level.js';
 import { T } from './tuning.js';
+import { gather, effectsOf } from './effects/index.js';
 
 // Every number of the camera's feel. Rates are per second, lengths are level pixels.
 export const CAM = {
@@ -26,8 +29,9 @@ export const CAM = {
   // `shakeCurve`, so a small one is smaller than its share and a tremble is barely a pixel.
   shakePixels: 4,
   shakeCurve: 1.5,
-  // What each event is worth, from 0 to 1. The largest wins: they do not add up.
-  shakes: { valve: 0.45, bucketFull: 0.35, gateOpen: 0.7, doorOpen: 0.7, liftTop: 0.4, fuelOut: 0.12, bloom: 0.1, win: 0.55 },
+  // What each event is worth, from 0 to 1. The largest wins: they do not add up. A part's are
+  // said in its effect; the run's are here.
+  shakes: { ...gather('camera', 'shakes'), fuelOut: 0.12, win: 0.55 },
   // A landing shakes from this speed up, fully at the fastest fall, and lurches the view down.
   landFrom: 150,
   landShake: 0.4,
@@ -35,7 +39,7 @@ export const CAM = {
   // Going under shakes by speed too, less, and the lurch springs back at this rate.
   splashShake: 0.3,
   lurchEase: 9,
-  // While the gate grinds open the screen trembles this much.
+  // While a part that trembles the screen moves (as it is hauled open) it trembles this much.
   rumble: 0.3,
 };
 
@@ -51,7 +55,8 @@ export function createCamera(viewW, viewH) {
   let offY = 0;
   // The camera's own clock, counted in steps, which the shake's wobble is read from.
   let clock = 0;
-  let gateWas = 0;
+  // How far along each part that trembles the screen was a step ago, by its id.
+  const was = new Map();
 
   const knock = (amount) => {
     if (amount > c.shake) c.shake = Math.min(1, amount);
@@ -101,10 +106,16 @@ export function createCamera(viewW, viewH) {
       c.y += (ty - c.y) * follow;
       c.placed = true;
 
-      // The gate is hauled open by the bucket over a second or two, and is felt for as long.
-      const gate = game.gate ? game.gate.open : 0;
-      if (gate > gateWas && gate < 1) knock(CAM.rumble);
-      gateWas = gate;
+      // A part that is hauled open over a second or two is felt for as long as it moves.
+      for (const { effect, parts } of game.parts ? effectsOf(game) : []) {
+        if (!effect.rumble) continue;
+        for (const part of parts) {
+          const now = effect.rumble(part);
+          if (now === null || now === undefined) continue;
+          if (now > (was.get(part.id) ?? 0) && now < 1) knock(CAM.rumble);
+          was.set(part.id, now);
+        }
+      }
 
       // The wobble is a few sines that never line up, read from the camera's own clock, so
       // the same steps shake the same way and no chance is drawn for it.
