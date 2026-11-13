@@ -1,0 +1,48 @@
+// What is seen of every kind of part, one line each. A new kind's picture is a new file in this
+// folder and one line here; `src/draw.js` and `src/lights.js` know no kind, and ask this list.
+// A kind with no line here is not seen, and is no trouble. `common.js` and `place.js` in this
+// folder are what the pictures share, and are not kinds.
+//
+// A picture is an object, the default export of its file, and every member is optional. It is
+// handed its part and reaches for no other kind: where its drawing needs another part's place
+// (a rope runs to the gate it hauls, a pipe from the well that drives the lift), it finds the
+// part it drives or is driven by through `from` and `game.byId`, or `place.driven` and
+// `place.byId` before there is a game, and never by kind.
+//
+//   depth                where it is drawn among the parts, lowest first: parts of the same depth
+//                        are drawn in the level's order. 0 if not said.
+//   paint(art, part, level, place)   once, onto the level's static art: `art.back` is the wall
+//                        behind the liquid and `art.front` the tiles in front of it, each a 2D
+//                        context the size of the level. `part` is the level's entry. What it gives
+//                        back is kept for the part in that art, and handed back as `view.own`.
+//   under(ctx, part, game, view)     each frame, in front of the liquid and behind the tiles.
+//   back(ctx, part, game, view)      each frame, behind the liquid.
+//   front(ctx, part, game, view)     each frame, in front of the liquid and the tiles.
+//   lights(part, game, put, place)   the light it gives this frame, each put(x, y, light, scale,
+//                        rgb): `light` is an entry of `LIGHTS` in src/lights.js, its strength
+//                        times `scale` (1 if not said), in its own colour unless `rgb` is given.
+//   pours(part)          where liquid falls from it, as [{ x, y }] in level pixels, for whatever
+//                        hangs a lamp or a housing clear of a stream.
+//   keep(part)           the room it keeps clear of the stage's own things, each a list of boxes
+//                        { x, y, w, h } in level pixels: `wall`, where no masonry is painted
+//                        behind it; `chains`, where none hangs from the roof; `mushrooms`, where
+//                        none grows.
+//
+// A part is the game's (`game.parts`, the same object every frame) in every member but `paint`,
+// `pours` and `keep`, which are asked of the level's entry before there is a game. Drawing only
+// reads the game. `view` is the screen this frame, { x, y, w, h } in level pixels, with `place`
+// and `own`. `place` is where the level's fixtures are, from `src/pictures/place.js`.
+export { default as tank } from './tank.js';
+export { default as pool } from './pool.js';
+export { default as valve } from './valve.js';
+export { default as bucket } from './bucket.js';
+export { default as bars } from './bars.js';
+export { default as well } from './well.js';
+export { default as lift } from './lift.js';
+export { default as wheel } from './wheel.js';
+export { default as pit } from './pit.js';
+export { default as raft } from './raft.js';
+export { default as gem } from './gem.js';
+export { default as sprout } from './sprout.js';
+export { default as exit } from './exit.js';
+export { default as lamp } from './lamp.js';

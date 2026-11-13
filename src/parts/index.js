@@ -59,3 +59,4 @@ export { default as raft } from './raft.js';
 export { default as gem } from './gem.js';
 export { default as sprout } from './sprout.js';
 export { default as exit } from './exit.js';
+export { default as lamp } from './lamp.js';

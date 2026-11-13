@@ -1,0 +1,152 @@
+// What is seen of a waterwheel: its stand, a housing over the side the water does not fall on
+// with a work lamp on it, the wheel itself turning, and a shaft from its axle to what it winds,
+// turning as it does. The wheel is painted once in every way it can look, and drawn each frame
+// from that, under the tiles so that its lower edge tucks into the grate.
+import { TILE, H, EMPTY } from '../level.js';
+import { C } from '../palette.js';
+import { DRAW } from '../draw.js';
+import { LIGHTS } from '../lights.js';
+import { sprite, seen, fract, line, canvasOf, inTiles, LANTERN, LANTERN_KEY } from './common.js';
+
+// Where the lamp on the housing is, on the side the water is not, once a level.
+function lampOf(wl, place) {
+  return place.once(`lamp ${wl.id}`, () => {
+    const into = place.streams.find((s) => Math.abs(s.x - wl.cx) < wl.r * 2 && s.y < wl.cy);
+    const side = into && into.x > wl.cx ? -1 : 1;
+    const x = wl.cx + side * (wl.r + 7);
+    const y = wl.cy - wl.r + 2;
+    return place.at(Math.floor(x / TILE), Math.floor(y / TILE)) === EMPTY ? { x, y } : { x: wl.cx, y: wl.cy - wl.r - 6 };
+  });
+}
+
+export default {
+  depth: 72,
+  paint({ back, front }, wl, level, place) {
+    // The stand: two legs from its axle down to whatever is under it.
+    let ty = Math.floor(wl.cy / TILE) + 1;
+    while (ty < H && place.at(Math.floor(wl.cx / TILE), ty) === EMPTY) ty++;
+    const floor = ty * TILE;
+    for (const side of [-1, 1]) {
+      const fx = wl.cx + side * (wl.r - 6);
+      line(back, wl.cx, wl.cy, fx, floor, C.slate, 2);
+      line(back, wl.cx + side, wl.cy, fx + side, floor, C.steel, 1);
+      back.fillStyle = C.slate;
+      back.fillRect(fx - 3, floor - 2, 8, 2);
+    }
+    back.fillStyle = C.slate;
+    back.fillRect(wl.cx - (wl.r - 9), Math.round((wl.cy + floor) / 2), (wl.r - 9) * 2, 2);
+
+    // The housing over the side the water does not fall on, and the cap on its axle.
+    const x = front;
+    const into = place.streams.find((s) => Math.abs(s.x - wl.cx) < wl.r * 2);
+    const side = into && into.x > wl.cx ? -1 : 1;
+    const r = wl.r + 6;
+    for (let i = 0; i <= 40; i++) {
+      const a = -Math.PI / 2 + (i / 40) * (Math.PI * 0.42);
+      const px = Math.round(wl.cx + side * Math.cos(a) * r);
+      const py = Math.round(wl.cy + Math.sin(a) * r);
+      x.fillStyle = C.slate;
+      x.fillRect(px - (side < 0 ? 1 : 0), py, 2, 3);
+      x.fillStyle = C.silver;
+      x.fillRect(px, py, 1, 1);
+    }
+    x.fillStyle = C.slate;
+    x.fillRect(wl.cx - 3, wl.cy - 3, 7, 7);
+    x.fillStyle = C.steel;
+    x.fillRect(wl.cx - 2, wl.cy - 2, 5, 5);
+    x.fillStyle = C.silver;
+    x.fillRect(wl.cx - 1, wl.cy - 1, 2, 2);
+    const l = lampOf(wl, place);
+    sprite(x, LANTERN, l.x - 2, l.y - 2, false, LANTERN_KEY);
+    return { frames: paintFrames(wl) };
+  },
+  under(ctx, wl, game, view) {
+    const { atlas, R, S, n } = view.own.frames;
+    if (!seen(view, wl.cx - R, wl.cy - R, S, S)) return;
+    // The water falls on the side away from the housing and carries it down, so the wheel is
+    // drawn turning that way: the game's angle, read backwards.
+    const f = Math.floor(fract(-wl.angle / (Math.PI / 4)) * n) % n;
+    ctx.drawImage(atlas, f * S, 0, S, S, wl.cx - R, wl.cy - R, S, S);
+  },
+  // The shaft from the axle to each thing it winds, turning as the wheel does.
+  back(ctx, wl, game, view) {
+    for (const id of view.place.driven(wl.id)) shaft(ctx, wl, game.byId[id], view);
+  },
+  // The lamp on its housing, brightening as the wheel gets going.
+  lights(wl, game, put, place) {
+    const l = lampOf(wl, place);
+    const turning = Math.min(1, Math.abs(wl.omega) / 4);
+    put(l.x, l.y, LIGHTS.wheel, 1 + LIGHTS.wheel.turning * turning);
+  },
+  keep: (wl) => ({ chains: [inTiles(Math.floor(wl.cx / TILE) - 6, Math.floor(wl.cy / TILE) - 8, 12, 16)] }),
+};
+
+// What it winds is a box in tiles; the shaft meets its near side.
+function shaft(ctx, wl, door, view) {
+  const x0 = wl.cx + 5;
+  const x1 = door.x * TILE - 4;
+  const y = wl.cy - 1;
+  if (x1 <= x0 || !seen(view, x0, y - 4, x1 - x0 + 8, 8)) return;
+  ctx.fillStyle = C.slate;
+  ctx.fillRect(x0, y, x1 - x0, 3);
+  ctx.fillStyle = C.steel;
+  ctx.fillRect(x0, y, x1 - x0, 1);
+  const off = Math.floor(fract(-wl.angle / (Math.PI / 2)) * 6);
+  ctx.fillStyle = C.silver;
+  for (let x = x0 + off; x < x1; x += 6) if (x + 2 > view.x && x < view.x + view.w) ctx.fillRect(x, y + 1, 2, 1);
+  // The gearbox where it meets what it winds.
+  if (!seen(view, x1 - 1, y - 4, 5, 11)) return;
+  ctx.fillStyle = C.slate;
+  ctx.fillRect(x1 - 1, y - 4, 5, 11);
+  ctx.fillStyle = C.steel;
+  ctx.fillRect(x1, y - 3, 3, 9);
+  ctx.fillStyle = C.yellow;
+  ctx.fillRect(x1 + 1, y + 1 + (Math.floor(fract(wl.angle / Math.PI) * 4) % 3) - 1, 1, 1);
+}
+
+// The waterwheel turned through an eighth of a turn, a frame at a time: its eight spokes and
+// paddles look the same every eighth, so this is every way it can look.
+function paintFrames(wl) {
+  const R = wl.r + 4;
+  const S = R * 2 + 1;
+  const n = DRAW.wheelFrames;
+  const atlas = canvasOf(S * n, S);
+  const x = atlas.getContext('2d');
+  for (let f = 0; f < n; f++) {
+    const ox = f * S + R;
+    const oy = R;
+    const dot = (px, py, c) => {
+      x.fillStyle = c;
+      x.fillRect(Math.round(ox + px), Math.round(oy + py), 1, 1);
+    };
+    const turn = (f / n) * (Math.PI / 4);
+    for (let i = 0; i < 220; i++) {
+      const a = (i / 220) * Math.PI * 2;
+      const c = Math.cos(a);
+      const s = Math.sin(a);
+      dot(c * wl.r, s * wl.r, C.steel);
+      dot(c * (wl.r - 1), s * (wl.r - 1), s < -0.3 ? C.silver : C.steel);
+      dot(c * (wl.r - 5), s * (wl.r - 5), C.red);
+      dot(c * 6, s * 6, C.red);
+    }
+    for (let k = 0; k < 8; k++) {
+      const a = turn + (k * Math.PI) / 4;
+      const ca = Math.cos(a);
+      const sa = Math.sin(a);
+      for (let d = 4; d < wl.r - 1; d++) {
+        dot(ca * d, sa * d, C.orange);
+        dot(ca * d - sa, sa * d + ca, C.red);
+      }
+      // A paddle at the spoke's end, standing proud of the rim.
+      for (let d = wl.r - 5; d <= wl.r + 3; d++) {
+        for (let w = -1; w <= 1; w++) dot(ca * d - sa * w, sa * d + ca * w, w === 1 ? C.red : d > wl.r ? C.yellow : C.orange);
+      }
+    }
+    x.fillStyle = C.steel;
+    x.fillRect(ox - 4, oy - 4, 9, 9);
+    x.fillStyle = C.slate;
+    x.fillRect(ox - 4, oy + 4, 9, 1);
+    x.fillRect(ox + 4, oy - 4, 1, 9);
+  }
+  return { atlas, R, S, n };
+}
