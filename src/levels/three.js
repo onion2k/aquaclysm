@@ -58,7 +58,7 @@ export const AT = {
   // The cascade, top to bottom: the gold tank under the roof, two troughs (hatch, so that only
   // frozen water in them can be stood on), each spilling over its left lip into the one below, and
   // the beat-one tank over the tub. Each trough is its row of water and the tiles it spans.
-  gold: { x0: 3, y0: 4, x1: 25, y1: 10, mouth: 23 },
+  gold: { x0: 3, y0: 6, x1: 25, y1: 10, mouth: 23 },
   high: { x0: 21, x1: 25, y: 14 },
   mid: { x0: 13, x1: 23, y: 26 },
   upper: { x0: 5, y0: 35, x1: 21, y1: 41, mouth: 20 },
@@ -118,8 +118,10 @@ function build() {
   // pool, frozen where it lies, which a pulse always makes something to stand on of.
   const g = a.gold;
   const gold = { kind: 'tank', id: 'goldtank', from: 'mains', ...tank(g.x0, g.y0, g.x1, g.y1, g.mouth, g.mouth) };
-  // The gold tank hangs two tiles under the roof, so that the way into it is over its rim, which
-  // is a squeeze for the player and too high for its water ever to get out.
+  // The gold tank hangs four tiles under the roof, so that the way into it is over its rim, too high
+  // for its water ever to get out, and its rim is no higher than a held burn from the high trough
+  // takes the player with enough left to go over it: it was two tiles under the roof, which only a
+  // burn tapped up the gap beside it could get over, and the jet no longer climbs by tapping.
   for (const tr of [a.high, a.mid]) {
     fill(tr.x0, tr.y + 1, tr.x1, tr.y + 1, HATCH);
     fill(tr.x0, tr.y, tr.x0, tr.y, HATCH);
@@ -234,11 +236,12 @@ function build() {
   carve(tp.x - 4, tp.y, tp.x + tp.w - 1, tp.y + tp.h - 1);
   carve(tp.x + tp.w, tp.y, 146, a.low - 1);
   // Every floor the stream's water can reach on this side is a drain, so that all of it goes back
-  // to the fork's tank: the ledge, behind and under the tipper, which would otherwise hold a pool
-  // of what the stream pours while the tipper is over; and the hall's floor and the room beyond the
+  // to the fork's tank: the far end of the ledge behind the tipper, which would otherwise hold a pool
+  // of what the stream pours while the tipper is over (it runs there over the rock the third sprout
+  // stands on); and the hall's floor and the room beyond the
   // door, which a throw's spray reaches. Water left lying there is out of the stream for good, and
   // the stream thins, throw by throw, until the wheel is a minute or more from winding.
-  drain(tp.x - 4, tp.x + tp.w - 1, tp.y + tp.h);
+  drain(tp.x - 4, tp.x - 3, tp.y + tp.h);
   // Save a few tiles of rock beyond the wheel, where the furthest of a throw lands and lies a moment
   // before it runs off to the drains either side: the fourth sprout grows there.
   drain(a.wheel.x - 4, a.wheel.x + a.wheel.w, a.low);
@@ -269,7 +272,7 @@ function build() {
     { kind: 'lift', id: 'lift', from: 'well', x: a.lift.x, y: a.ledge, w: a.lift.w, travel: a.lift.travel * TILE },
     { kind: 'fountain', id: 'fountain', from: 'lever1', x: a.nozzle.x, y: a.nozzle.y, rise: a.nozzle.y - a.head + 1 },
     { kind: 'crate', id: 'crate', x: (s.x0 + 5) * TILE, y: s.y * TILE - 4 },
-    { kind: 'tipper', id: 'tipper', ...a.tipper, side: 1 },
+    { kind: 'tipper', id: 'tipper', ...a.tipper, side: 1, need: TIP },
     { kind: 'wheel', id: 'wheel', cx: (a.wheel.x + 3) * TILE, cy: (a.wheel.y + 3) * TILE, r: 22, zone: a.wheel, need: NEED },
     { kind: 'bars', id: 'door', flavour: 'door', from: 'wheel', ...a.door },
     ...GEMS.map(([x, y, stage, gold], i) => ({ kind: 'gem', id: `gem${i + 1}`, x, y, ...(gold ? { gold } : {}) })),
@@ -294,7 +297,8 @@ function build() {
 // every seven and a half seconds, so this is three throws, the last of them about twenty-four
 // seconds after the second lever is thrown: the door opens as the player, having crossed the
 // shallows and watched a throw or two land, comes down into the hall.
-const NEED = 500;
+const NEED = 250;
+const TIP = 350;
 
 // Where a run is split, in the order the level meets them.
 const SPLITS = [
@@ -351,7 +355,7 @@ const GEMS = [
   // golden one in the gold tank itself, by the way in.
   [120, 236, 2],
   [150, 130, 2],
-  [150, 44, 2, true],
+  [150, 60, 2, true],
   // Behind the gate, to be seen through its bars.
   [300, 272, 2],
   // In the alcove at the top of the lift's shaft, whose floor is out of the twin burner's reach
@@ -378,7 +382,7 @@ const SPROUTS = [
   // On the low floor beside the fountain's shaft, where what the fountain spills runs while it runs.
   [612, 400],
   // On the tipper's ledge behind it, where what it spills while it is over runs to the drain.
-  [924, 328],
+  [940, 328],
   // In the hall beyond the wheel, where only the furthest of a throw lands.
   [1136, 400],
 ];
