@@ -19,7 +19,8 @@
 //   back(ctx, part, game, view)      each frame, behind the liquid.
 //   front(ctx, part, game, view)     each frame, in front of the liquid and the tiles.
 //   lights(part, game, put, place)   the light it gives this frame, each put(x, y, light, scale,
-//                        rgb): `light` is an entry of `LIGHTS` in src/lights.js, its strength
+//                        rgb): `light` is one of its own `knobs.lights`, as `LIGHTS` in
+//                        src/lights.js has them, { radius, strength, rgb, shadow }, its strength
 //                        times `scale` (1 if not said), in its own colour unless `rgb` is given.
 //   pours(part)          where liquid falls from it, as [{ x, y }] in level pixels, for whatever
 //                        hangs a lamp or a housing clear of a stream.
@@ -27,11 +28,19 @@
 //                        { x, y, w, h } in level pixels: `wall`, where no masonry is painted
 //                        behind it; `chains`, where none hangs from the roof; `mushrooms`, where
 //                        none grows.
+//   knobs: { lights, picture }       its numbers, said once in its own file and read there: each
+//                        member of `lights` is lent to `LIGHTS` in src/lights.js and each of
+//                        `picture` to `DRAW` in src/draw.js, under the same name, so the tuning
+//                        panel finds them at `lights.<name>` and `picture.<name>` and a change made
+//                        there is the picture's own. A name already taken there is refused.
 //
 // A part is the game's (`game.parts`, the same object every frame) in every member but `paint`,
 // `pours` and `keep`, which are asked of the level's entry before there is a game. Drawing only
-// reads the game. `view` is the screen this frame, { x, y, w, h } in level pixels, with `place`
-// and `own`. `place` is where the level's fixtures are, from `src/pictures/place.js`.
+// reads the game. `view` is the screen this frame, { x, y, w, h } in level pixels, with `place`,
+// `own` and `clock`. `place` is where the level's fixtures are, from `src/pictures/place.js`.
+// `clock` is the picture's, which runs whenever the picture is alive, on the title too, where the
+// game's (`game.time`) stands still: what should move there moves by it, and what follows the
+// game, as everything that the lights also follow does, keeps the game's.
 export { default as tank } from './tank.js';
 export { default as pool } from './pool.js';
 export { default as valve } from './valve.js';

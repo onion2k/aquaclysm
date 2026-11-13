@@ -9,46 +9,23 @@
 import { T } from './tuning.js';
 import * as PICTURES from './pictures/index.js';
 import { placeOf } from './pictures/place.js';
-
-// Kept for src/fx.js and tools/sparks.mjs, which read the wall lamps from here until they read
-// the level's parts; it goes with the game's other old names.
-export { LAMPS } from './pictures/lamp.js';
+import { lend } from './pictures/common.js';
 
 export const MAX_LIGHTS = 24;
 export const LIGHT_FLOATS = 8;
 
 // Every light's size, strength and colour. A radius is level pixels, a strength is about 1
-// for something bright, and a colour is red, green and blue from 0 to 1.
+// for something bright, and a colour is red, green and blue from 0 to 1. What is here is the
+// stage's and the player's; a part's light is its picture's, said there and lent to this object
+// below, so the tuning panel finds it here as it always did and a change made there is the
+// picture's own.
 export const LIGHTS = {
   // The player carries a soft light of their own, so they are never lost in the dark.
   player: { radius: 40, strength: 0.3, rgb: [1, 0.95, 0.85] },
   // The jetpack's flame, which flutters by `flicker` either way, many times a second.
   flame: { radius: 60, strength: 1.2, flicker: 0.2, shadow: 1, rgb: [1, 0.6, 0.25] },
-  // A shut valve beats with its blinking handle; an open one is steady.
-  valveShut: { radius: 34, strength: 0.9, beat: 0.25, rgb: [1, 0.25, 0.3] },
-  valveOpen: { radius: 34, strength: 0.8, rgb: [0.5, 1, 0.3] },
-  // A gem twinkles, each to its own time, until it is taken.
-  gem: { radius: 22, strength: 0.7, twinkle: 0.3, rgb: [0.45, 0.95, 1] },
-  // The golden gem glows warm, wider and steadier than a gem, so its light is seen before it is.
-  gold: { radius: 30, strength: 0.95, twinkle: 0.15, rgb: [1, 0.78, 0.32] },
-  // A sprout glows faintly as it drinks, and fully in flower.
-  sprout: { radius: 16, strength: 0.35, rgb: [0.4, 1, 0.5] },
-  bloom: { radius: 34, strength: 0.85, rgb: [1, 0.8, 0.45] },
-  // The exit breathes, and blazes once it is reached.
-  exit: { radius: 70, strength: 1, breath: 0.15, won: 1.5, rgb: [0.5, 1, 0.5] },
-  // The lamp on the lift, in the colour the drawing gives it: red, then yellow, then green.
-  lift: { radius: 30, strength: 0.75, empty: [1, 0.3, 0.3], some: [1, 0.8, 0.45], full: [0.6, 1, 0.4] },
-  // The work lamps on the machines, so each reads in the dark: one hung over the bucket from
-  // its beam, one on the waterwheel's housing that brightens as the wheel gets going.
-  bucket: { radius: 56, strength: 1, waver: 0.06, shadow: 0.6, rgb: [1, 0.75, 0.45] },
-  wheel: { radius: 56, strength: 0.85, turning: 0.35, shadow: 0.6, rgb: [1, 0.8, 0.5] },
   // Glowing mushrooms on the cave floor, each breathing slowly to its own time.
   mushroom: { radius: 20, strength: 0.8, pulse: 0.3, rgb: [0.35, 1, 0.9] },
-  // The wall lamps, which waver a little, each to its own time.
-  // The lamps cast shadows: they are what gives the cave its shape. The wall behind them is kept
-  // a step darker than the rock, so that the rock reads as what can be stood on, and the lamps
-  // are bright enough to show that wall's masonry around them anyway.
-  lamp: { radius: 70, strength: 1.3, waver: 0.08, shadow: 1, rgb: [1, 0.78, 0.45] },
   // How many times its radius a light really reaches: the post pass fades each light to nothing
   // there. It must equal `P.reach` in src/post.js, which is not imported here so that this file
   // stays whole in Node; tools/drawn.mjs holds the two equal.
@@ -59,6 +36,7 @@ export const LIGHTS = {
   // The most lights gathered before the best are chosen. Beyond it the rest are not considered.
   gathered: 160,
 };
+lend(LIGHTS, PICTURES, 'lights');
 
 // The screen the game is drawn at, used to guess the view where the effects cannot say what it is.
 const VIEW_W = 480;

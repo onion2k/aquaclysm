@@ -16,13 +16,14 @@ const from = process.env.PLAYWRIGHT_FROM ?? join(homedir(), 'projects/artshape-g
 const { chromium } = createRequire(from.endsWith('/') ? from : from + '/')('playwright');
 
 // mode: 'soft' (liquid on the CPU), 'dry' (no liquid, no GPU at all) or 'gpu' (the real one).
-// `query` is anything more for the address, such as 'flat'.
+// `level` is the id of the level to open, from src/levels/index.js, or the first if none is
+// named. `query` is anything more for the address, such as 'flat'.
 //
 // A tool is put straight into play (`?play`), past the title, unless it asks for `title`. And
 // the post pass's quality is pinned at 2 (`?quality=2`) unless the tool asks for the
 // `governor` or names a quality in `query`: a governor that read this machine's frame times
 // would give each run of a tool a different picture.
-export async function open({ mode = 'soft', query = '', viewport = { width: 960, height: 540 }, context = {}, title = false, governor = false } = {}) {
+export async function open({ mode = 'soft', level = null, query = '', viewport = { width: 960, height: 540 }, context = {}, title = false, governor = false } = {}) {
   const server = await serve(0);
   const args = ['--autoplay-policy=no-user-gesture-required'];
   if (mode === 'dry') args.push('--disable-gpu');
@@ -34,7 +35,7 @@ export async function open({ mode = 'soft', query = '', viewport = { width: 960,
   page.on('console', (m) => m.type() === 'error' && !m.text().includes('404') && errors.push(m.text()));
   page.on('pageerror', (e) => errors.push(e.message));
   const pin = governor || /(^|&)quality=/.test(query) ? '' : 'quality=2';
-  const flags = [mode === 'gpu' ? '' : mode, title ? '' : 'play', pin, query].filter(Boolean).join('&');
+  const flags = [mode === 'gpu' ? '' : mode, title ? '' : 'play', pin, level === null ? '' : `level=${encodeURIComponent(level)}`, query].filter(Boolean).join('&');
   await page.goto(`http://localhost:${server.address().port}/?${flags}`);
   await page.waitForFunction(() => window.sluice, null, { timeout: 60000 });
 

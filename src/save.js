@@ -1,12 +1,13 @@
 // What is kept in the browser between visits: for each level, the best there has been and the
 // ghost of its quickest run. One record in `localStorage` under `sluice.save.v2`:
 //
-//   { v: 2, levels: { [level]: { time, gems, blooms, gold, splits: [valve, gateOpen, liftTop, doorOpen, win], ghost: { every, data } } } }
+//   { v: 2, levels: { [level]: { time, gems, blooms, gold, splits: [clock or null, ...], ghost: { every, data } } } }
 //
 // `time` is the quickest clock in seconds or null, `gems` and `blooms` the most ever taken in
-// a run (each kept on its own), `splits` the quickest run's clock at each event of SPLITS
-// (null where it never happened) and `ghost` that run's path as `src/ghost.js` records it, or
-// null. `gold` is true once a run has found the level's golden gem, and stays true, as the most
+// a run (each kept on its own), `splits` the quickest run's clock at each of the level's splits,
+// in the level's order (null where it never happened; `splits` in what a level's `build()` gives
+// back says which they are, and level one's five are the five it always had), and `ghost` that
+// run's path as `src/ghost.js` records it, or null. `gold` is true once a run has found the level's golden gem, and stays true, as the most
 // gems do; it came after the record did, so a level without it has not found it, and it needs
 // no new version. Levels sit side by side under their names, so a second level needs no third version.
 // The record before this one, `{ time, gems, blooms }` under `sluice.best.v1`, was the first
@@ -14,7 +15,6 @@
 //
 // What is read back is treated as if anyone had written it: whatever is not the shape above
 // is refused field by field, never trusted.
-import { SPLITS } from './shell.js';
 import { cleanGhost, ghostLength } from './ghost.js';
 
 export const SAVE = {
@@ -29,14 +29,17 @@ export const SAVE = {
   most: 400000,
   // At most this many levels are read back, each under a short plain name.
   levels: 32,
+  // At most this many splits are kept for a level: a list longer than this was not written by this game.
+  splits: 16,
   name: /^[a-z0-9-]{1,24}$/,
 };
 
 const count = (v) => (Number.isInteger(v) && v >= 0 && v < 1000 ? v : 0);
 const clock = (v) => (typeof v === 'number' && Number.isFinite(v) && v > 0 && v < SAVE.longest ? v : null);
-const noSplits = () => SPLITS.map(() => null);
-// Splits are exactly one for each event, each a clock or null: anything else is none at all.
-const splits = (v) => (Array.isArray(v) && v.length === SPLITS.length ? v.map(clock) : noSplits());
+// No splits is an empty list: the record knows nothing of a level's splits but how many it kept.
+const noSplits = () => [];
+// Splits are a list of no more than SAVE.splits, each a clock or null: anything else is none at all.
+const splits = (v) => (Array.isArray(v) && v.length <= SAVE.splits ? Array.from(v, clock) : noSplits());
 const isRecord = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
 // Only a plain true is found: the field is a later addition, and anything else in it was not written by this game.
 const found = (v) => v === true;

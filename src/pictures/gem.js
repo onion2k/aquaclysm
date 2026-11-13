@@ -2,9 +2,22 @@
 // or, for the one marked `gold`, a bigger one in the warm colours with sparks going round it;
 // and the light each gives. The sprites are kept here for the readouts to show them too.
 import { C } from '../palette.js';
-import { DRAW } from '../draw.js';
-import { LIGHTS } from '../lights.js';
 import { sprite, seen, around } from './common.js';
+
+// Its lights, kept here and lent to `LIGHTS` in src/lights.js, where the tuning panel finds them.
+const LIGHTS = {
+  // A gem twinkles, each to its own time, until it is taken.
+  gem: { radius: 22, strength: 0.7, twinkle: 0.3, rgb: [0.45, 0.95, 1] },
+  // The golden gem glows warm, wider and steadier than a gem, so its light is seen before it is.
+  gold: { radius: 30, strength: 0.95, twinkle: 0.15, rgb: [1, 0.78, 0.32] },
+};
+// Its numbers of the drawing, lent to `DRAW` in src/draw.js likewise.
+const DRAW = {
+  // The golden gem's sparkles: how many go round it, how far out, and how many turns a second.
+  goldSparks: 3,
+  goldOrbit: 8,
+  goldTurn: 0.35,
+};
 
 export const GEM_KEY = { W: C.white, C: C.cyan, S: C.sky, B: C.blue };
 export const GEM = ['..WCC..', '.WCCCS.', 'WCCCSSB', 'CCCSSSB', '.CSSSB.', '..SSB..', '...B...'];
@@ -15,6 +28,7 @@ export const GOLD = ['...WWY...', '..WYYYO..', '.WYWYYYO.', 'WYYYYYOOO', 'YYYYYO
 export const GOLD_SMALL = ['.WYO.', 'WYYOO', 'YYOOR', '.OOR.', '..R..'];
 
 export default {
+  knobs: { lights: LIGHTS, picture: DRAW },
   depth: 30,
   front(ctx, gem, game, view) {
     if (gem.taken) return;

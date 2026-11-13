@@ -4,8 +4,13 @@
 // game's clock is, and wiped when the clock goes back, as it does on a restart.
 import { TILE } from '../level.js';
 import { C } from '../palette.js';
-import { DRAW } from '../draw.js';
 import { seen, snap, inTiles } from './common.js';
+
+// Its number of the drawing, kept here and lent to `DRAW` in src/draw.js, where the tuning panel
+// finds it: how quickly the well's float is eased to its level.
+const DRAW = {
+  floatEase: 4,
+};
 
 function ease(own, level, time) {
   if (time === own.time) return;
@@ -17,6 +22,7 @@ function ease(own, level, time) {
 }
 
 export default {
+  knobs: { picture: DRAW },
   depth: 60,
   front(ctx, wl, game, view) {
     const full = wl.out;

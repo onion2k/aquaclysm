@@ -4,8 +4,14 @@
 // readouts to show it too.
 import { T } from '../tuning.js';
 import { C } from '../palette.js';
-import { LIGHTS } from '../lights.js';
 import { sprite, seen, around } from './common.js';
+
+// Its lights, kept here and lent to `LIGHTS` in src/lights.js, where the tuning panel finds them.
+// A sprout glows faintly as it drinks, and fully in flower.
+const LIGHTS = {
+  sprout: { radius: 16, strength: 0.35, rgb: [0.4, 1, 0.5] },
+  bloom: { radius: 34, strength: 0.85, rgb: [1, 0.8, 0.45] },
+};
 
 // A sprout at each stage of its drink: wilted, standing, in bud; and in flower, on its stalk.
 // Each is drawn from its foot up, so the stages can be different heights.
@@ -21,6 +27,7 @@ const DROP = ['.S.', '.S.', 'SSS', 'SWS', '.S.'];
 const DROP_KEY = { S: C.sky, W: C.white };
 
 export default {
+  knobs: { lights: LIGHTS },
   depth: 20,
   front(ctx, s, game, view) {
     const time = game.time;

@@ -4,13 +4,19 @@
 // its charge and a piston under it that telescopes out as it rises.
 import { TILE, H } from '../level.js';
 import { C } from '../palette.js';
-import { LIGHTS } from '../lights.js';
 import { seen, snap, fract, inTiles } from './common.js';
+
+// Its light, kept here and lent to `LIGHTS` in src/lights.js, where the tuning panel finds it.
+// The lamp on the lift, in the colour the drawing gives it: red, then yellow, then green.
+const LIGHTS = {
+  lift: { radius: 30, strength: 0.75, empty: [1, 0.3, 0.3], some: [1, 0.8, 0.45], full: [0.6, 1, 0.4] },
+};
 
 // The pipe runs from the far side of what drives the lift, a box in tiles, to the foot of the lift.
 const pipe = (lf, wl) => ({ x0: (wl.x + wl.w + 1) * TILE, x1: lf.x * TILE + 4 });
 
 export default {
+  knobs: { lights: LIGHTS },
   depth: 70,
   paint({ back: x }, lf, level, place) {
     // The rails, braced to nothing but themselves.

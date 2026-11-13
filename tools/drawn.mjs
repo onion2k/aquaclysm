@@ -21,7 +21,6 @@ import * as drawModule from '../src/draw.js';
 import { drawHud } from '../src/hud.js';
 import { collectLights, LIGHTS, MAX_LIGHTS, LIGHT_FLOATS } from '../src/lights.js';
 import * as PICTURES from '../src/pictures/index.js';
-import { SPLITS } from '../src/shell.js';
 
 const { createArt, drawBack, drawFront } = drawModule;
 const DRAW = drawModule.DRAW ?? {};
@@ -315,9 +314,9 @@ for (const [dx, vx] of [[-30, 0], [-4, -60], [0, 60], [4, 0], [30, 0]]) {
 }
 
 // Rafts: level one's, and made-up ones, wide and narrow, at off-pixel heights, each a part of a
-// level made for them (without the old list of rafts, which would be taken for its rafts).
+// level made for them.
 const vessel = { x: 120, y: 30, w: 8, h: 10 };
-const rafty = { ...level, rafts: undefined, parts: [...level.parts, ...[[950, 40, 8], [1010.5, 12, 6], [260, 64, 10]].map(([x, w, h], i) => ({ kind: 'raft', id: `made-up raft ${i}`, x, y: 400, w, h, travel: 40, vessel }))] };
+const rafty = { ...level, parts: [...level.parts, ...[[950, 40, 8], [1010.5, 12, 6], [260, 64, 10]].map(([x, w, h], i) => ({ kind: 'raft', id: `made-up raft ${i}`, x, y: 400, w, h, travel: 40, vessel }))] };
 for (const y of [300, 301.3, 333.75]) {
   states.push([`rafts at ${y}`, (g) => {
     const [a, b, c] = byKind(g, 'raft').slice(1);
@@ -602,8 +601,32 @@ function frontLog(art, g, cam) {
   check('a flap swings aside for the player going through it', key(shut) !== key(pushed));
 }
 
+// The wall lanterns flicker by the picture's clock, which runs on the title where the game's
+// stands still; and a drawing handed no clock takes the game's, as the tools' drawings are.
+{
+  const lamp = level.parts.find((p) => p.kind === 'lamp');
+  const cam = camOn(lamp.x, lamp.y);
+  const art = createArt(level);
+  const flame = (time, clock) => {
+    const g = fresh();
+    g.time = time;
+    back.state.log = [];
+    drawBack(back.ctx, art, g, clock === undefined ? cam : { ...cam, clock });
+    const at = back.state.log.filter((q) => q[4] === C.white && q[0] === Math.round(lamp.x) - cam.x && q[2] === 1 && q[3] === 2).map((q) => q[1]);
+    back.state.log = null;
+    return at.join();
+  };
+  const moments = Array.from({ length: 15 }, (_, i) => i / 14);
+  const byClock = new Set(moments.map((t) => flame(0, t)));
+  const byGame = new Set(moments.map((t) => flame(t, 0)));
+  check("a lantern flickers by the picture's clock with the game's standing still", byClock.size >= 2 && !byClock.has(''), [...byClock].join(' and '));
+  check("and not by the game's with the picture's standing still", byGame.size === 1, [...byGame].join(' and '));
+  check("handed no clock, the drawing takes the game's", moments.every((t) => flame(t) === flame(t, t)));
+}
+
 // The readouts, the cleared screen and the title say when the golden gem is held and found.
 {
+  const SPLITS = level.splits;
   const hud = recordingCanvas(VIEW_W, VIEW_H);
   const best = (gold) => ({ time: 140.2, gems: 9, blooms: 3, splits: SPLITS.map(() => null), gold });
   const run = (gold) => ({ time: 140.2, gems: 9, blooms: 3, totals: { gems: 16, blooms: 4 }, splits: SPLITS.map(() => null), prev: best(false), quicker: true, medal: 'silver', next: null, ghost: false, gold });

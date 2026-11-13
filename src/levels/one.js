@@ -148,8 +148,19 @@ function build() {
   ].map(([x, ground], i) => ({ kind: 'sprout', id: `sprout${i + 1}`, x, y: ground - T.sproutH / 2 }));
 
   const parts = [...valves, ...tanks, pool, bucket, gate, well, lift, wheel, door, pit, ...gems.map(({ stage, ...m }) => m), ...sprouts, raft, exit, ...lamps()];
-  return { tiles, base: maskOf(tiles), start: { x: 6 * TILE, y: 56 * TILE - T.playerH }, parts, stages: stages({ gems, well, gate, door, raft }), medals: MEDALS };
+  return { tiles, base: maskOf(tiles), start: { x: 6 * TILE, y: 56 * TILE - T.playerH }, parts, stages: stages({ gems, well, gate, door, raft }), medals: MEDALS, splits: SPLITS };
 }
+
+// Where a run is split, in the order the level meets them: each an event, the part it must come
+// from, and what the readouts call it. The first valve is the only one that can be reached before
+// the gate opens (tools/reach.mjs proves it), so its valve is the run's first valve opened.
+const SPLITS = [
+  { event: 'valve', id: 'valve1', say: 'VALVE' },
+  { event: 'gateOpen', id: 'gate', say: 'GATE' },
+  { event: 'liftTop', id: 'lift', say: 'LIFT' },
+  { event: 'doorOpen', id: 'door', say: 'DOOR' },
+  { event: 'win', id: 'exit', say: 'EXIT' },
+];
 
 // The clock a run has to beat for each medal, in seconds, best first. They are a guess made
 // from the level's length and its mechanisms' waits: no person has played against them.

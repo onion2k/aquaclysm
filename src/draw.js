@@ -23,22 +23,19 @@ import { T } from './tuning.js';
 import { C } from './palette.js';
 import * as PICTURES from './pictures/index.js';
 import { placeOf } from './pictures/place.js';
-import { sprite, hash, fract, canvasOf, seen as onScreen } from './pictures/common.js';
+import { sprite, hash, fract, canvasOf, seen as onScreen, lend } from './pictures/common.js';
 
 // Kept here for whatever drew with them from here: the readouts draw the gems and the flower.
 export { sprite } from './pictures/common.js';
 export { GEM, GEM_KEY, GOLD, GOLD_KEY, GOLD_SMALL } from './pictures/gem.js';
 export { FLOWER, PLANT_KEY } from './pictures/sprout.js';
 
-// The drawing's knobs.
+// The drawing's knobs: the stage's here, and each picture's own, said in its file and lent to
+// this object below, so the tuning panel finds them here as it always did.
 export const DRAW = {
   // The dark rim cast on the wall round the rock: how deep under a ledge, and how wide beside it.
   rimUnder: 3,
   rimSide: 2,
-  // The golden gem's sparkles: how many go round it, how far out, and how many turns a second.
-  goldSparks: 3,
-  goldOrbit: 8,
-  goldTurn: 0.35,
   // The view the parallax layers are painted to cover, in game pixels.
   view: [480, 270],
   // How far each backdrop layer moves for a pixel of the camera: the far hall, then the pipes.
@@ -56,10 +53,8 @@ export const DRAW = {
   blinkEvery: 3.3,
   blinkFor: 0.12,
   breath: 1.4,
-  // How many turns of the waterwheel are painted for an eighth of a turn, and the well's float's ease.
-  wheelFrames: 12,
-  floatEase: 4,
 };
+lend(DRAW, PICTURES, 'picture');
 
 // The player, facing right, with the jetpack on their back, in three parts drawn one over the
 // other so the poses can be put together: a head, a body with its arms, and legs. W is the suit,
@@ -484,8 +479,9 @@ function findChains(at, keep) {
 }
 
 // What is on screen this frame, in level pixels, for anything to ask before it draws, and what
-// each picture is handed as `view`: with the level's `place`, and the part's `own`, set for each.
-const view = { x: 0, y: 0, w: 0, h: 0, place: null, own: null };
+// each picture is handed as `view`: with the level's `place`, the part's `own`, set for each, and
+// the picture's clock.
+const view = { x: 0, y: 0, w: 0, h: 0, place: null, own: null, clock: 0 };
 const seen = (x, y, w, h) => onScreen(view, x, y, w, h);
 const ownOf = (art, part) => (art.own[part.id] ??= {});
 
@@ -508,13 +504,15 @@ function remember(mem, g) {
 }
 
 // Behind the liquid: the depths, the wall, the stage's own small things, and what of each part
-// sits behind the water.
+// sits behind the water. `cam` is the view's corner in level pixels and `clock`, the picture's
+// clock: it runs whenever the picture is alive, on the title as well as in play, where the game's
+// stands still but for play. Without one the game's clock is the picture's.
 export function drawBack(ctx, art, g, cam) {
   const cx = Math.round(cam.x);
   const cy = Math.round(cam.y);
   const vw = ctx.canvas.width;
   const vh = ctx.canvas.height;
-  Object.assign(view, { x: cx, y: cy, w: vw, h: vh, place: art.place });
+  Object.assign(view, { x: cx, y: cy, w: vw, h: vh, place: art.place, clock: cam.clock ?? g.time });
   remember(art.memory, g);
 
   if (vw > art.far.width || vh > art.far.height) {
@@ -527,6 +525,8 @@ export function drawBack(ctx, art, g, cam) {
   ctx.save();
   ctx.translate(-cx, -cy);
 
+  // The chains and the mushrooms keep the game's clock, and stand still on the title as they
+  // always have: the lights pulse the mushrooms' glow by the game's clock too, and the two must agree.
   for (const c of art.chains) drawChain(ctx, c, g.time);
   for (const m of art.place.mushrooms) drawMushrooms(ctx, m, g.time);
   for (const part of order(g.parts)) {
@@ -584,13 +584,13 @@ function drawMushrooms(ctx, m, time) {
 }
 
 // In front of the liquid: what of each part sits under the tiles, the tiles, the flaps, every
-// part, and the player.
+// part, and the player. `cam` is as `drawBack` takes it.
 export function drawFront(ctx, art, g, cam) {
   const cx = Math.round(cam.x);
   const cy = Math.round(cam.y);
   const vw = ctx.canvas.width;
   const vh = ctx.canvas.height;
-  Object.assign(view, { x: cx, y: cy, w: vw, h: vh, place: art.place });
+  Object.assign(view, { x: cx, y: cy, w: vw, h: vh, place: art.place, clock: cam.clock ?? g.time });
   remember(art.memory, g);
   ctx.clearRect(0, 0, vw, vh);
   ctx.save();

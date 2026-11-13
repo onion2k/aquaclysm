@@ -76,3 +76,26 @@ export function plate(x, t) {
 export const inTiles = (x, y, w, h) => ({ x: x * TILE, y: y * TILE, w: w * TILE, h: h * TILE });
 // A square in level pixels about a point.
 export const around = (x, y, r) => ({ x: x - r, y: y - r, w: r * 2, h: r * 2 });
+
+// Lends every picture's own numbers for one module (`knobs[module]` in each) to that module's
+// knob object, under the names the pictures give them, so the tuning panel finds each where it
+// always was. Each is lent as a property that reads and writes the picture's own: a number
+// changed through the panel is changed where the picture reads it, and an object is the very
+// object the picture holds. Two knobs of one name would be one shadowing the other, so they are
+// refused by name. The pictures are handed in, not imported, so that this file stays one the
+// pictures themselves can import.
+export function lend(target, pictures, module) {
+  for (const [kind, picture] of Object.entries(pictures)) {
+    const own = picture?.knobs?.[module];
+    if (!own) continue;
+    for (const key of Object.keys(own)) {
+      if (Object.hasOwn(target, key)) throw new Error(`the ${kind} picture's knob ${module}.${key} is already there`);
+      Object.defineProperty(target, key, {
+        enumerable: true,
+        get: () => own[key],
+        set: (v) => void (own[key] = v),
+      });
+    }
+  }
+  return target;
+}

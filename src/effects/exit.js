@@ -3,8 +3,6 @@
 // exit's, and are in `src/sound.js` and `src/fx.js`. Its rule is in `src/parts/exit.js`.
 export default {
   knobs: { sparks: { portalChance: 0.3 } },
-  // The game says the win without saying which way out was reached, so every exit answers it.
-  nameless: ['win'],
   worked: (e) => e.out >= 1,
   sparks: {
     win(fx, e, ex) {
