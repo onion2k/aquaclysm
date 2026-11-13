@@ -10,15 +10,19 @@ import { T } from '../tuning.js';
 const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v);
 // Where its walls are, in cells, as far as it has sunk: it is solid on a cell.
 const top = (b) => b.y * CPT + Math.round(b.dy / CELL);
+// Its inside, one tile in on three sides, in cells, as far as it has sunk.
+const inside = (b) => [(b.x + 1) * CPT, top(b) + CPT, (b.x + b.w - 1) * CPT, top(b) + (b.h - 1) * CPT];
 
 export default {
   events: { bucketFull: 'the bucket began to sink' },
   create: (def) => ({ ...def, dy: 0, held: 0, full: false, fill: 0 }),
   // The box moves down with the bucket, so it is always its inside that is counted.
-  probes: (b) => [[(b.x + 1) * CPT, top(b) + CPT, (b.x + b.w - 1) * CPT, top(b) + (b.h - 1) * CPT]],
+  probes: (b) => [inside(b)],
   // It has to hold its fill for a moment, so a splash passing through does not count as full.
+  // Water frozen in it weighs what it did, though no sensor counts a frozen particle: each cell of
+  // ice in its inside is a resting cell of water.
   step(b, ctx) {
-    b.fill = clamp(ctx.readings[0][0] / T.bucketNeed, 0, 1);
+    b.fill = clamp((ctx.readings[0][0] + ctx.ice(inside(b)) * T.rest) / T.bucketNeed, 0, 1);
     if (!b.full) {
       b.held = b.fill >= 1 ? b.held + ctx.dt : 0;
       if (b.held > 0.4) {

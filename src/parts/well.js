@@ -7,11 +7,15 @@ import { T } from '../tuning.js';
 
 const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v);
 
+const boxOf = (w) => [w.x * CPT, w.y * CPT, (w.x + w.w) * CPT, (w.y + w.h) * CPT];
+
 export default {
-  probes: (w) => [[w.x * CPT, w.y * CPT, (w.x + w.w) * CPT, (w.y + w.h) * CPT]],
-  // The well does not move, so a late reading is still a reading of the right box.
+  probes: (w) => [boxOf(w)],
+  // The well does not move, so a late reading is still a reading of the right box. Water frozen
+  // in it is as full as it was, though no sensor counts a frozen particle: each cell of ice in the
+  // box is a resting cell of water.
   step(w, ctx) {
-    w.out = clamp((ctx.readings[0][0] - T.wellEmpty) / (T.wellFull - T.wellEmpty), 0, 1);
+    w.out = clamp((ctx.readings[0][0] + ctx.ice(boxOf(w)) * T.rest - T.wellEmpty) / (T.wellFull - T.wellEmpty), 0, 1);
   },
   // Worked without the liquid, as tools/reach.mjs needs: its box reads full, step after step.
   work: () => ({ readings: [[T.wellFull, 0, 0]] }),

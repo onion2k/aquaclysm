@@ -32,6 +32,9 @@ const FLAGS = SOLID_WATER | SOLID_PLAYER;
 const RAD = Math.PI / 180;
 const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v);
 
+// Its inside as it stands upright, in cells, where its water is counted.
+const insideOf = (t) => [t.x * CPT + TIP.wall / CELL, t.y * CPT, (t.x + t.w) * CPT - TIP.wall / CELL, (t.y + t.h) * CPT - TIP.wall / CELL];
+
 // Where it turns, in level pixels: the foot of the side it tips to.
 const pivotOf = (t) => ({ x: (t.side > 0 ? t.x + t.w : t.x) * TILE, y: (t.y + t.h) * TILE });
 
@@ -136,14 +139,16 @@ export default {
     return { ...t, shapes: shapes(t), angles: ANGLES, pivot: pivotOf(t), state: 'fill', at: 0, wait: 0, lean: 0, time: 0, fill: 0, full: 0, held: false, stays: false };
   },
   // Its inside as it stands upright: it is only believed while it is upright and settled.
-  probes: (t) => [[t.x * CPT + TIP.wall / CELL, t.y * CPT, (t.x + t.w) * CPT - TIP.wall / CELL, (t.y + t.h) * CPT - TIP.wall / CELL]],
+  probes: (t) => [insideOf(t)],
   field: (t) => t.shapes[t.at],
   step(t, ctx) {
     t.held = false;
     if (t.wait > 0) t.wait -= ctx.dt;
     const ready = t.wait <= 0;
     if (t.state === 'fill') {
-      t.fill = clamp(ctx.readings[0][0] / t.need, 0, 1);
+      // Water frozen in it weighs what it did, though no sensor counts a frozen particle: each cell
+      // of ice in its inside is a resting cell of water. Its own walls are not ice, and not counted.
+      t.fill = clamp((ctx.readings[0][0] + ctx.ice(insideOf(t)) * T.rest) / t.need, 0, 1);
       // It leans as it fills, and never back until it is emptied, so a reading that dips does not rock it.
       t.lean = Math.max(t.lean, t.fill >= 2 / 3 ? 2 : t.fill >= 1 / 3 ? 1 : 0);
       if (ready && t.at < t.lean && move(t, t.lean, ctx)) t.wait += TIP.tip / TIP.over.length;

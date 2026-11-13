@@ -114,3 +114,4 @@ export { default as tipper } from './tipper.js';
 export { default as ice } from './ice.js';
 export { default as fountain } from './fountain.js';
 export { default as crate } from './crate.js';
+export { default as frost } from './frost.js';
