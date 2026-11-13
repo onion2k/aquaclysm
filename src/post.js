@@ -84,6 +84,7 @@
 import { MAX_LIGHTS, LIGHT_FLOATS } from './lights.js';
 import { GLASS, GRATE, ICE, CELL, CPT, GW, GH, W as TILES_W, H as TILES_H } from './level.js';
 import { T } from './tuning.js';
+import { createGpuTime } from './gputime.js';
 
 // What each kind of tile does to light, where it would otherwise stop it: glass lets it all by
 // (1) and a grate some of it (2). Every other solid tile stops it.
@@ -1217,6 +1218,10 @@ export async function createPost(liquid, layers, tiles) {
       return resetLiquid.apply(this, args);
     };
   }
+  // The GPU's own time for this pass and for the liquid's steps, where the device can time itself:
+  // the liquid's compute passes are timed by wrapping its own call to step, as its reset is above.
+  const gpuTime = createGpuTime(device);
+  if (gpuTime && typeof liquid.step === 'function') liquid.step = gpuTime.around(liquid.step);
   // The lights that have a row of the shadow texture, in row order: where each was last frame,
   // how much of its shadow it casts now (eased, so that it never pops), and its place in this
   // frame's list. And where every casting light was last frame, to tell one that has just
@@ -1352,7 +1357,7 @@ export async function createPost(liquid, layers, tiles) {
   };
   globalThis.sluicePost = hook;
 
-  const fill = (enc, { pipe, to, group, keep, done }) => {
+  const fill = (enc, { pipe, to, group, keep, done }, timestampWrites = null) => {
     const pass = enc.beginRenderPass({
       colorAttachments: (typeof to === 'function' ? to() : to).map((view) => ({
         view,
@@ -1360,6 +1365,7 @@ export async function createPost(liquid, layers, tiles) {
         loadOp: keep ? 'load' : 'clear',
         storeOp: 'store',
       })),
+      ...(timestampWrites ? { timestampWrites } : {}),
     });
     pass.setPipeline(pipe);
     pass.setBindGroup(0, typeof group === 'function' ? group() : group);
@@ -1517,9 +1523,12 @@ export async function createPost(liquid, layers, tiles) {
     water.draw(cam.x, cam.y, time);
 
     const enc = device.createCommandEncoder();
-    for (const stage of stages) if (!stage.when || stage.when()) fill(enc, stage);
-    fill(enc, { pipe: final, to: [ctx.getCurrentTexture().createView()], group: finalGroup });
+    // Each stage timed, where it can be.
+    for (const stage of stages) if (!stage.when || stage.when()) fill(enc, stage, gpuTime?.pass());
+    fill(enc, { pipe: final, to: [ctx.getCurrentTexture().createView()], group: finalGroup }, gpuTime?.pass());
+    const timed = gpuTime?.finish(enc);
     device.queue.submit([enc.finish()]);
+    timed?.();
     // After a restart the grid still holds the old water until the liquid has stepped, so both
     // keep starting from nothing until the picture's clock has moved.
     if (settling && dt > 0) settling = false;
@@ -1533,7 +1542,10 @@ export async function createPost(liquid, layers, tiles) {
 
   // `reset` starts the mist and the memory of wetness again, for a caller that knows the level
   // has restarted; wrapping the liquid's reset above does the same for today's caller.
-  return { draw, reset: forget, useLevel };
+  // `gpu()` is the GPU's time, `{ post, liquid, now }` in milliseconds as src/gputime.js reads it,
+  // or `{ none }` saying why there is none.
+  const gpu = () => (gpuTime ? (gpuTime.read() ?? { none: 'waiting for the first reading' }) : { none: 'not offered by this adapter' });
+  return { draw, reset: forget, useLevel, gpu };
 }
 
 // Which cells of a level's tiles let light through, a byte a cell of the liquid's grid: 1 for

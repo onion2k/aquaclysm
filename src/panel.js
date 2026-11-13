@@ -5,7 +5,7 @@
 // `mountPanel({ knobs, stats })` is handed `knobs`, `{ game, sparks, camera, lights, lens,
 // sound, picture, rules }`, each the one object of numbers at the top of its module, live, so a change
 // made to one is felt on the next step or frame; and `stats`, `{ frames, frameMs, stepMs, steps,
-// quality }`, which main updates every frame. It gives back `{ unmount() }`, which takes the
+// quality, gpu }`, which main updates every frame (`gpu` the GPU's own time, where it can be read). It gives back `{ unmount() }`, which takes the
 // panel down again and leaves whatever was changed in force for the rest of the visit.
 //
 // Every number in the knobs, however deep, is a control, named by its path. What is changed is
@@ -171,6 +171,13 @@ export const HINTS = {
   'rules.heat.cool': { lo: 0.01 },
   'rules.heat.below': { lo: 0.01 },
 };
+
+// The readout's line for the GPU's own time, from `stats.gpu`: `{ post, liquid }` in milliseconds
+// where the GPU timed itself, or `{ none }` saying why it did not. Anything else says so.
+export function gpuLine(gpu) {
+  if (gpu && Number.isFinite(gpu.post) && Number.isFinite(gpu.liquid)) return `gpu ${(gpu.post + gpu.liquid).toFixed(2)} ms (post ${gpu.post.toFixed(2)}, liquid ${gpu.liquid.toFixed(2)})`;
+  return `gpu: ${typeof gpu?.none === 'string' ? gpu.none : 'not timed'}`;
+}
 
 // The hint for an id, the pattern with the most named segments winning, and then the one
 // without `**`; an id nothing names gets an empty hint.
@@ -703,10 +710,11 @@ export function mountPanel({ knobs, stats } = {}) {
     const fm = mean(frames);
     figs.replaceChildren(
       make('span', { class: fm > BUDGET_MS + 1 ? 'over' : '', text: `frame ${fm.toFixed(1)} ms` }),
-      document.createTextNode(`\nsteps ${mean(steps).toFixed(2)} ms\n${stats.steps ?? 0} a frame, tier ${stats.quality ?? '-'}`),
+      document.createTextNode(`\nsteps ${mean(steps).toFixed(2)} ms\n${stats.steps ?? 0} a frame, tier ${stats.quality ?? '-'}\n${gpuLine(stats.gpu)}`),
     );
   }
-  figs.title = 'The mean of the last 30 frames. The graph: the gap between frames in blue (orange when over a frame at 60 a second), the time the steps took in yellow, and the white line at 16.7 ms.';
+  figs.title =
+    'The mean of the last 30 frames. frame and steps are the CPU’s: the gap between frames and the time the steps took; gpu is the GPU’s own time for the post pass and the liquid, where the adapter can time itself. The graph: the gap between frames in blue (orange when over a frame at 60 a second), the time the steps took in yellow, and the white line at 16.7 ms.';
   raf = requestAnimationFrame(tick);
 
   return {

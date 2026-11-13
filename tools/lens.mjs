@@ -10,6 +10,9 @@
 //   - going under with motion still keeps the tint and has no wobble or colour split: held deep in
 //     a full tank, at two moments a second apart, the picture is the one a game at full motion
 //     gives with the lens's wobble and colour split made nought, to the pixel.
+//   - the frame's GPU time: where the adapter can time itself the device asks it to and the tuning
+//     panel's readout says the post pass's and the liquid's milliseconds; an adapter made to say it
+//     cannot gets a readout that says so, and the same picture.
 //   - every number of the lens is live: changed in the tuning panel it changes the picture at the
 //     next frame, and put back the picture is what it was. The game is paused for it, so nothing
 //     else moves; each number is halved (a nought made a half) and reset with the panel's button.
@@ -123,8 +126,9 @@ const real = (path) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf
 const lend = (source) => source.replace('export async function createLiquid(', 'async function createLiquid0(') + '\nexport async function createLiquid(...a) { const l = await createLiquid0(...a); window.__liquid = l; return l; }\n';
 
 // A page whose clock is held, on level one at a tier, with `files` (paths under the project to
-// their text) served in place of the files on disk. `go()` starts a fresh game.
-async function held({ tier = 2, files = {}, query = '' } = {}) {
+// their text) served in place of the files on disk, and `init`, if given, run in the page before
+// anything of it. `go()` starts a fresh game.
+async function held({ tier = 2, files = {}, query = '', init = null } = {}) {
   const tool = await open({ mode, title: true });
   const { page } = tool;
   for (const [path, body] of Object.entries(files)) {
@@ -133,6 +137,7 @@ async function held({ tier = 2, files = {}, query = '' } = {}) {
   }
   await page.route('**/src/liquid.js', (route) => route.fulfill({ contentType: 'text/javascript', body: lend(files['src/liquid.js'] ?? real('src/liquid.js')) }));
   await page.addInitScript(HOLD);
+  if (init) await page.addInitScript(init);
   const base = new URL(page.url());
   tool.go = async () => {
     const at = new URL(base.href);
@@ -281,10 +286,42 @@ if (!narrow) {
 }
 
 if (!narrow) {
+  console.log('\n-- an adapter that cannot time itself');
+  // The adapter is made to say it has no timestamps, as the CPU adapter may: the device does not ask
+  // for them, the readout says so, and the picture is what it is where the GPU times itself.
+  const hide = () => {
+    const has = GPUSupportedFeatures.prototype.has;
+    GPUSupportedFeatures.prototype.has = function (name) {
+      return name === 'timestamp-query' ? false : has.call(this, name);
+    };
+  };
+  const [plain, blind] = await Promise.all([held({ tier: 2, query: 'panel' }), held({ tier: 2, query: 'panel', init: hide })]);
+  await SCENES.pour(plain);
+  await SCENES.pour(blind);
+  const figs = await blind.read(() => document.querySelector('#sluice-panel .sp-figs')?.textContent ?? '');
+  const asked = await blind.read(() => [...window.__liquid.device.features].includes('timestamp-query'));
+  check('the device does not ask for what is not offered, and the readout says it is not', !asked && figs.includes('gpu: not offered by this adapter'), figs.replace(/\n/g, ' | '));
+  const d = compare(await plain.picture('timed'), await blind.picture('untimed'));
+  check('timed or not, the picture is the same', d.pixels === 0, `${d.pixels} pixels differ`);
+  check('no errors, timed or not', plain.errors.length === 0 && blind.errors.length === 0, [...new Set([...plain.errors, ...blind.errors])].slice(0, 3).join(' | '));
+  await plain.close();
+  await blind.close();
+}
+
+if (!narrow) {
   console.log('\n-- every number of the lens is live');
   const t = await held({ tier: 2, query: 'panel' });
   await t.page.waitForSelector('#sluice-panel', { timeout: 10000 });
   await SCENES.pour(t);
+  // The readout says the GPU's own time where the adapter can time itself, and says it cannot where not.
+  const timing = await t.read(async () => ({
+    offered: !!(await navigator.gpu.requestAdapter(location.search.includes('soft') ? { forceFallbackAdapter: true } : {}))?.features.has('timestamp-query'),
+    asked: !!window.__liquid.device.features.has('timestamp-query'),
+    figs: document.querySelector('#sluice-panel .sp-figs')?.textContent ?? '',
+  }));
+  const said = /gpu ([\d.]+) ms \(post ([\d.]+), liquid ([\d.]+)\)/.exec(timing.figs);
+  if (timing.offered) check("the adapter can time itself: the device asks it to, and the readout says the GPU's milliseconds for the post pass and the liquid", timing.asked && !!said && Number(said[2]) > 0 && Number(said[3]) > 0, timing.figs.replace(/\n/g, ' | '));
+  else check('the adapter cannot time itself, and the readout says so', !timing.asked && timing.figs.includes('gpu: not offered by this adapter'), timing.figs.replace(/\n/g, ' | '));
   await t.read(() => sluice.pause());
   await t.frames(2);
   const base = await t.picture('live-base');

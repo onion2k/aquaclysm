@@ -270,8 +270,9 @@ function act(what) {
 // backtick again. It is fetched only when asked for, so a game that never asks runs as it did.
 // It is handed each module's knobs, the one object of numbers at the top of each, and `stats`,
 // which the frame keeps up to date: the wall time since the last frame, the wall time this one
-// spent stepping the game and the liquid, how many steps that was, and the post pass's quality.
-const stats = { frames: 0, frameMs: 0, stepMs: 0, steps: 0, quality };
+// spent stepping the game and the liquid, how many steps that was, the post pass's quality, and the
+// GPU's own time for the post pass and the liquid (`{ post, liquid, now }` in ms, or `{ none }` saying why not).
+const stats = { frames: 0, frameMs: 0, stepMs: 0, steps: 0, quality, gpu: null };
 const knobs = { game: T, sparks: FX, camera: CAM, lights: LIGHTS, lens: P, sound: S, picture: DRAW, rules: ruleKnobs() };
 let panel = null;
 let panelAsked = false;
@@ -515,6 +516,7 @@ function frame(now) {
   stats.stepMs = performance.now() - stepping;
   stats.steps = n;
   stats.quality = quality;
+  stats.gpu = post ? post.gpu() : { none: dry ? 'no GPU in dry mode' : 'no post pass' };
 
   // A control beyond the three has its button only while the game wants it.
   input.show('freeze', game.wants.freeze);
