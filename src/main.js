@@ -324,6 +324,27 @@ addEventListener(
 document.addEventListener('visibilitychange', () => document.hidden && act('pause'));
 document.body.dataset.shell = shell.state;
 
+// A phone. Its picture starts a tier lower than a desk's, and the governor raises it if the
+// frames let it; `?quality=N` still holds. Held upright, the card in index.html asks for it to
+// be turned, and a game being played is paused behind it, then goes on when it is turned back,
+// as it was: only a pause the turn made is undone by turning back, and a touch on the card is
+// not a touch on the game.
+if (matchMedia('(pointer: coarse)').matches && pinned === null) quality = governor.quality = 1;
+const upright = matchMedia('(pointer: coarse) and (orientation: portrait)');
+let turnedAway = false;
+const turned = () => {
+  if (upright.matches && shell.state === 'playing') {
+    act('pause');
+    turnedAway = true;
+  } else if (!upright.matches && turnedAway) {
+    turnedAway = false;
+    if (shell.state === 'paused') act('resume');
+  }
+};
+upright.addEventListener('change', turned);
+turned();
+for (const type of ['pointerdown', 'pointerup']) document.getElementById('rotate').addEventListener(type, (e) => e.stopPropagation());
+
 // The two counts a run is saved with, as so many of so many: none of none for a level without them.
 const NONE = { got: 0, total: 0, at: null };
 const tallies = () => ({ gems: game.tally.gems ?? NONE, blooms: game.tally.blooms ?? NONE });

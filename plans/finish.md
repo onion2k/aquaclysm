@@ -164,8 +164,49 @@ Written here so it is not lost; none of it can be checked without them.
   `https` address (Tailscale's `serve`, or Cloudflare's tunnel); or the repository's pages
   on GitHub, which for a private repository needs a paid plan or the repository made
   public.
-- **What to try:** does it start (WebGPU on iOS wants a recent Safari); do the thumbs find
-  the buttons without looking; can the jet and the freeze be worked together; does the
-  buzz feel right or is it too much; does it hold its frames in level one's wettest room,
-  and what tier does the governor settle on; does the phone get hot in ten minutes; does
-  the sound start on the first touch.
+- **What part D could not say.** `tools/phone.mjs` holds the boxes, the touches, the screens,
+  the turn, the governor's start and the sub-path on an emulated phone (667 by 375 and 844 by
+  390, the notch on either side). It cannot say how any of it feels, whether a real notch
+  reports the insets it emulates, or how fast the liquid runs on a phone's GPU: it runs dry.
+- **A known small target.** The title's level lines are about 22 to 23 CSS pixels high on a
+  phone, and the cleared screen's line to the next level about 24: under the 48 every button
+  is held to. They are drawn by the readouts (`src/hud.js`), and a later part puts them
+  right; `tools/phone.mjs` prints their heights and does not fail on them.
+- **What to try, in order, and what each is looking for:**
+  1. **It starts.** Open the address in Safari (iOS 26 or later has WebGPU) or Chrome on
+     Android. Looking for: the title with the water rising in the name, not the message
+     that WebGPU is missing. If it is missing, say which phone and browser.
+  2. **Upright first.** Hold the phone upright as it loads. Looking for: the card that says
+     to turn it, in the game's lettering, and nothing of the game showing round it.
+  3. **On its side.** Looking for: the picture clear of the notch on both sides (turn it
+     both ways round), the readouts along the top left all readable and not under the notch
+     or a rounded corner, and the four round buttons top right clear of the corner.
+  4. **The title by thumb.** Tap level one's line. Looking for: whether the line is easy to
+     hit at its 23 pixels, or whether a tap lands on the wrong line.
+  5. **The thumbs on the buttons.** Walk with the left thumb, jet with the right, without
+     looking down. Looking for: whether either thumb drifts off its button, and whether a
+     thumb resting at the bottom corner presses anything by accident (the home bar on an
+     iPhone sits under the bottom edge).
+  6. **Jet and freeze together.** In the room with the ice (the freeze button shows when the
+     game wants it), hold the jet and roll the right thumb left onto the freeze, about 80
+     pixels from the jet's middle, a little lower than it was. Looking for: reaching it
+     without lifting off the jet, and the jet not let go when the freeze is pressed. Then
+     all four at once: left or right, jet and freeze.
+  7. **Turn it mid-run.** While playing, turn the phone upright, wait, turn it back. Looking
+     for: the card, then the run going on from exactly where it was, the clock not having
+     run on. Then pause by hand, turn it and back: it should still be paused.
+  8. **Pause and restart by thumb.** The pause button top right, a tap to go on; pause again
+     and the restart arrow. Looking for: no tap that lands on the wrong button.
+  9. **Sound.** Looking for: no sound until the first touch, then sound at once; the sound
+     button turns it off and on.
+  10. **The buzz.** A hard landing, the fuel running out, the exit. Looking for: whether it
+      is felt, and whether it is too much.
+  11. **The frames.** Play level one into its wettest room, where the tank empties. Looking
+      for: whether it stays smooth, and what tier the governor settles on (the backtick
+      panel is not to hand on a phone: `?panel` on the address shows it). The governor
+      starts a phone at tier 1 and raises it after twenty quick seconds.
+  12. **Ten minutes.** Looking for: whether the phone gets hot, and whether the frames fall
+      as it does.
+  13. **From the home screen.** Add it to the home screen. Looking for: the pixel icon,
+      sharp, named Sluice; started from there, it fills the screen with no browser bar and
+      stands on its side.
