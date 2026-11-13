@@ -5,7 +5,7 @@
 // sensor readings (how many particles are in a box, and how fast they move), so it can be
 // stepped in Node with made-up readings, and the liquid can lag a frame or two behind without
 // the rules noticing.
-import { CELL, GW, GH, SOLID_PLAYER, ICE } from './level.js';
+import { CELL, GW, GH, SOLID_WATER, SOLID_PLAYER, ICE, isSource } from './level.js';
 import * as KINDS from './parts/index.js';
 import { T } from './tuning.js';
 
@@ -46,6 +46,24 @@ export function listEvents(kinds = KINDS) {
   for (const [name, kind] of Object.entries(kinds)) add(name, kind.events);
   add('game', EVENTS);
   return [...out.values()];
+}
+
+// Every kind's rule numbers, gathered into one object for the tuning panel, under the names each
+// kind lends them by (`knobs` on a kind, { name: object }): the very objects the rules read, so a
+// change made through the panel is the rule's own. Two kinds may lend one object under one name,
+// as the ice and the frost share the melting; a name lent for two different objects is refused,
+// naming both kinds. `main.js` hands it to the panel as `rules`.
+export function ruleKnobs(kinds = KINDS) {
+  const out = {};
+  const by = {};
+  for (const [kind, k] of Object.entries(kinds)) {
+    for (const [name, obj] of Object.entries(k.knobs ?? {})) {
+      if (Object.hasOwn(out, name) && out[name] !== obj) throw new Error(`the rule numbers "${name}" are lent by ${by[name]} and by ${kind}, and are not the same numbers`);
+      out[name] = obj;
+      by[name] ??= kind;
+    }
+  }
+  return out;
 }
 
 // The jetpack's numbers that a run can change, each as a multiple of its number in `T`: the
@@ -103,7 +121,7 @@ export function createGame(level, kinds = KINDS) {
     return part;
   });
   for (const p of parts) if (p.from !== null && !byId[p.from]) throw new Error(`${name}: part "${p.id}" is wired from "${p.from}", which is not in the level`);
-  const wired = { kinds: parts.map((p) => kinds[p.kind]), sensors: parts.map(() => 0), boxes: [], ctx: null };
+  const wired = { kinds: parts.map((p) => kinds[p.kind]), sensors: parts.map(() => 0), boxes: [], ctx: null, carry: 0 };
   // Which parts take part in each phase of a step, and the members they are called through,
   // worked out once: a step is taken often, and looking each up afresh costs more than the rules.
   const nil = () => {};
@@ -123,10 +141,18 @@ export function createGame(level, kinds = KINDS) {
   // away puts its cells back to this and not to the bare level, so it never takes a field's cells
   // with it. A level with no fields is the bare level, and costs nothing more than it did.
   wired.under = wired.fields.length ? new Uint8Array(level.base) : level.base;
+  // The count of ice, kept as a running sum over the box that holds every field (ice comes from a
+  // field and nowhere else), so that `ctx.ice` is four reads however big the box asked about. It
+  // is made again only after a field has been stamped, and only when it is next asked for.
+  wired.frozen = { stale: true, x: 0, y: 0, w: 0, h: 0, sum: new Int32Array(0) };
+  // Everything that is the level's and not the game's: every object reachable from the level, which
+  // a part may share with its entry (a raft's `rest`, a crate's `base`) and never writes. A copy of
+  // the game (`snapshot`) keeps these as they are rather than copying them.
+  wired.shared = reachable(level);
   // Each source's place in the table of inlets, which is the order the particles were told their
   // source in: every part that is a source, in the level's order, as `sources(level)` counts them.
   let sourceAt = 0;
-  wired.source = parts.map((p, i) => (wired.kinds[i].source ? sourceAt++ : -1));
+  wired.source = parts.map((p, i) => (isSource(wired.kinds[i], defs[i]) ? sourceAt++ : -1));
   let slot = PLAYER_PROBES;
   parts.forEach((p, i) => {
     const boxes = wired.kinds[i].probes?.(p) ?? NONE;
@@ -228,7 +254,10 @@ function placeSolids(g) {
     f.h = now.h;
     f.stamp = now.stamp;
   }
-  if (redo) for (const box of redo) refield(g, wired, ...box);
+  if (redo) {
+    for (const box of redo) refield(g, wired, ...box);
+    wired.frozen.stale = true;
+  }
 
   // Old boxes are put back to what is under them first, then every solid is stamped again, so two that touch cannot erase each other.
   const under = wired.under;
@@ -274,6 +303,174 @@ function refield(g, wired, x0, y0, w, h) {
     for (let y = fy0; y < fy1; y++) for (let x = fx0; x < fx1; x++) under[y * GW + x] |= cells[(y - f.y) * f.w + (x - f.x)];
   }
   for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) g.mask[y * GW + x] = under[y * GW + x];
+}
+
+// The running sum of the ice, made again: over the box that holds every field as it was last
+// stamped, each entry the cells of ice above and to the left of it, so that a box's count is
+// four reads. A field's cells are all the ice there is, and the mask says where two overlap.
+function sumIce(g, wired) {
+  const s = wired.frozen;
+  s.stale = false;
+  let x0 = GW;
+  let y0 = GH;
+  let x1 = 0;
+  let y1 = 0;
+  for (const f of wired.fields) {
+    if (!(f.w > 0 && f.h > 0)) continue;
+    x0 = Math.min(x0, Math.max(0, f.x));
+    y0 = Math.min(y0, Math.max(0, f.y));
+    x1 = Math.max(x1, Math.min(GW, f.x + f.w));
+    y1 = Math.max(y1, Math.min(GH, f.y + f.h));
+  }
+  s.x = x0;
+  s.y = y0;
+  s.w = Math.max(0, x1 - x0);
+  s.h = Math.max(0, y1 - y0);
+  const row = s.w + 1;
+  if (s.sum.length < row * (s.h + 1)) s.sum = new Int32Array(row * (s.h + 1));
+  const sum = s.sum;
+  sum.fill(0, 0, row);
+  for (let y = 0; y < s.h; y++) {
+    let run = 0;
+    const m = (s.y + y) * GW + s.x;
+    const at = (y + 1) * row;
+    sum[at] = 0;
+    for (let x = 0; x < s.w; x++) {
+      if (g.mask[m + x] & ICE) run++;
+      sum[at + x + 1] = sum[at - row + x + 1] + run;
+    }
+  }
+}
+
+// Every object reachable from a level, which is the level's and is shared, never copied.
+function reachable(level) {
+  const out = new WeakSet();
+  const walk = (v) => {
+    if (v === null || typeof v !== 'object' || out.has(v)) return;
+    out.add(v);
+    if (ArrayBuffer.isView(v)) return;
+    for (const k of Object.keys(v)) walk(v[k]);
+  };
+  walk(level);
+  return out;
+}
+
+// A copy of a part's state, as deep as it goes, but for what the level shares with it and what
+// it has frozen, which are kept as they are: both are never written, so a copy may share them.
+function copyOf(v, shared) {
+  if (v === null || typeof v !== 'object' || shared.has(v) || Object.isFrozen(v)) return v;
+  if (ArrayBuffer.isView(v)) return v.slice();
+  if (Array.isArray(v)) {
+    const out = new Array(v.length);
+    for (let i = 0; i < v.length; i++) out[i] = copyOf(v[i], shared);
+    return out;
+  }
+  if (v instanceof Set) return new Set([...v].map((x) => copyOf(x, shared)));
+  if (v instanceof Map) return new Map([...v].map(([k, x]) => [k, copyOf(x, shared)]));
+  const out = {};
+  for (const k of Object.keys(v)) out[k] = copyOf(v[k], shared);
+  return out;
+}
+
+// Whether two typed arrays of one kind and length hold the same bytes, compared four at a time
+// where they line up for it, since a field of ice is tens of thousands of them.
+function same(a, b) {
+  const n = a.byteLength;
+  let i = 0;
+  if (a.byteOffset % 4 === 0 && b.byteOffset % 4 === 0) {
+    const a4 = new Int32Array(a.buffer, a.byteOffset, n >> 2);
+    const b4 = new Int32Array(b.buffer, b.byteOffset, n >> 2);
+    for (let k = 0; k < a4.length; k++) if (a4[k] !== b4[k]) return false;
+    i = a4.length * 4;
+  }
+  const a1 = new Uint8Array(a.buffer, a.byteOffset, n);
+  const b1 = new Uint8Array(b.buffer, b.byteOffset, n);
+  for (; i < n; i++) if (a1[i] !== b1[i]) return false;
+  return true;
+}
+
+// Puts a snapshot's value into what holds it now, keeping what it can of what is there: an object
+// or a list is filled in where it stands, so whatever holds it still does, and a typed array whose
+// numbers are the same is kept as it is, so that a field come back unchanged is the same cells.
+// Anything else is a fresh copy, so nothing of the snapshot is ever the game's.
+function refill(old, v, shared) {
+  if (v === null || typeof v !== 'object' || shared.has(v) || Object.isFrozen(v)) return v;
+  if (ArrayBuffer.isView(v)) {
+    if (old && old.constructor === v.constructor && old.length === v.length && !shared.has(old) && same(old, v)) return old;
+    return v.slice();
+  }
+  if (v instanceof Set || v instanceof Map) return copyOf(v, shared);
+  const keep = old !== null && typeof old === 'object' && !shared.has(old) && !Object.isFrozen(old) && !ArrayBuffer.isView(old) && !(old instanceof Set) && !(old instanceof Map) && Array.isArray(old) === Array.isArray(v);
+  if (!keep) return copyOf(v, shared);
+  if (Array.isArray(v)) {
+    old.length = v.length;
+    for (let i = 0; i < v.length; i++) old[i] = refill(old[i], v[i], shared);
+    return old;
+  }
+  for (const k of Object.keys(old)) if (!Object.hasOwn(v, k)) delete old[k];
+  for (const k of Object.keys(v)) old[k] = refill(old[k], v[k], shared);
+  return old;
+}
+
+// The whole of a game's state as it stands, to be put back by `restore`: the clock and the run,
+// the player, what they hold and the pack, what is wanted, the counts, and every part's own state,
+// fields and all. The mask is not copied: it is what the parts say, and `restore` stamps it again
+// from them. Nothing of the snapshot is the game's, so playing on cannot change it, and it can
+// be put back any number of times. tools/reach.mjs keeps one with each resting place.
+//
+// Everything a part is must be on the part, as plain data, to be copied here: state a kind kept
+// elsewhere (in a WeakMap, or in its module) would not be put back.
+export function snapshot(g) {
+  const { shared } = WIRED.get(g);
+  return {
+    time: g.time,
+    won: g.won,
+    wonAt: g.wonAt,
+    moved: g.moved,
+    player: { ...g.player },
+    kit: [...g.kit],
+    pack: { ...g.pack },
+    wants: { ...g.wants },
+    tally: copyOf(g.tally, shared),
+    parts: g.parts.map((p) => copyOf(p, shared)),
+  };
+}
+
+// Puts a game back as a snapshot of it had it, and stamps the mask again to match. Each part is
+// the same object it was, with its state replaced, so whatever holds a part still holds it.
+export function restore(g, s) {
+  const wired = WIRED.get(g);
+  const { shared } = wired;
+  g.time = s.time;
+  g.won = s.won;
+  g.wonAt = s.wonAt;
+  g.moved = s.moved;
+  Object.assign(g.player, s.player);
+  g.kit.clear();
+  for (const gift of s.kit) g.kit.add(gift);
+  Object.assign(g.pack, s.pack);
+  Object.assign(g.wants, s.wants);
+  for (const [name, t] of Object.entries(s.tally)) Object.assign(g.tally[name], t);
+  // What each field was before, and whether the mask then held it as it was: a field that comes
+  // back as the very same cells in the same box needs no stamping, which is most of them, most
+  // times, and a large field of ice is dear to stamp again.
+  const before = wired.fields.map((f) => {
+    const now = f.field(g.parts[f.i]);
+    return { now, cells: now.cells, held: now.stamp === f.stamp };
+  });
+  g.parts.forEach((p, i) => refill(p, s.parts[i], shared));
+  g.events.length = 0;
+  g.looking = null;
+  g.inlets.length = 0;
+  // Any other field is stamped again, since a field put back may have the stamp of another that
+  // was stamped since; the solids follow from the parts as they always do.
+  wired.fields.forEach((f, i) => {
+    const now = f.field(g.parts[f.i]);
+    const was = before[i];
+    const same = was.held && now === was.now && now.cells === was.cells && now.x === f.x && now.y === f.y && now.w === f.w && now.h === f.h;
+    f.stamp = same ? now.stamp : NaN;
+  });
+  placeSolids(g);
 }
 
 export function hits(g, x, y) {
@@ -350,6 +547,15 @@ function stepPlayer(g, input, sensors, seen, dt) {
   const p = g.player;
   const pack = g.pack;
   unstick(g);
+  // Carried across by what they stand on, before they move by themselves: as far as it went, a
+  // cell at a time, stopped by what stops them, and their own speed is theirs still.
+  const wired = WIRED.get(g);
+  if (wired.carry) {
+    const vx = p.vx;
+    moveX(g, wired.carry);
+    p.vx = vx;
+    wired.carry = 0;
+  }
 
   // How far under the player is, and which way that water is going. A reading is a few steps
   // old by the time it arrives, and the player has moved since, so three boxes are read, one
@@ -518,9 +724,23 @@ function context(g, wired) {
       // Ice only ever comes from a part's field, so a level with none has none, and the many
       // parts that weigh ice with their water are not made to count a box of cells every step.
       if (!wired.fields.length) return 0;
-      let n = 0;
-      for (let y = Math.max(0, y0); y < Math.min(GH, y1); y++) for (let x = Math.max(0, x0); x < Math.min(GW, x1); x++) if (g.mask[y * GW + x] & ICE) n++;
-      return n;
+      const s = wired.frozen;
+      if (s.stale) sumIce(g, wired);
+      // The box asked about, cut to the box the sum is over, in the sum's own corners.
+      const ax = Math.max(x0, s.x) - s.x;
+      const ay = Math.max(y0, s.y) - s.y;
+      const bx = Math.min(x1, s.x + s.w) - s.x;
+      const by = Math.min(y1, s.y + s.h) - s.y;
+      if (ax >= bx || ay >= by) return 0;
+      const row = s.w + 1;
+      return s.sum[by * row + bx] - s.sum[ay * row + bx] - s.sum[by * row + ax] + s.sum[ay * row + ax];
+    },
+    // Whether a cell, in cells, stops the player or the water now: the level, every field and
+    // every solid as they were last stamped, which is after the last step's machines. A cell off
+    // the grid is solid. It is what a part asks that must not go where something else now is.
+    solid(cx, cy) {
+      if (cx < 0 || cy < 0 || cx >= GW || cy >= GH) return true;
+      return (g.mask[cy * GW + cx] & (SOLID_WATER | SOLID_PLAYER)) !== 0;
     },
     // What the player holds, for a part that gives or reads it: the gifts, a Set of names, and the
     // jetpack's numbers as multiples of T's. Both are the game's own, and a part may change them.
@@ -529,6 +749,12 @@ function context(g, wired) {
     },
     get pack() {
       return g.pack;
+    },
+    // Carries the player across by this many level pixels this step, as a part they ride does:
+    // the game moves them so, before they move themselves, stopped by whatever stops them. Two
+    // parts that carry them in one step carry them by the sum.
+    carry(dx) {
+      wired.carry += dx;
     },
     // Says whether a control beyond the three is wanted, so the page shows its button.
     want(control, on = true) {

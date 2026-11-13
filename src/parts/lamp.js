@@ -3,4 +3,10 @@
 // reason, and `src/pictures/lamp.js` is all there is of it.
 //
 //   { kind: 'lamp', id, x, y }
-export default {};
+export default {
+  // A made-up one, for the tools that build a level of every kind: on the wall.
+  sample: {
+    size: [3, 3],
+    make: (r) => [{ kind: 'lamp', id: r.id('lamp'), x: r.X + 12, y: r.Y + 12 }],
+  },
+};

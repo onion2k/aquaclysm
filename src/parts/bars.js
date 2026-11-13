@@ -9,6 +9,16 @@ import { TILE, CPT, SOLID_WATER, SOLID_PLAYER } from '../levels/grid.js';
 const SAID = { gate: 'gateOpen', door: 'doorOpen' };
 
 export default {
+  // A made-up one, for the tools that build a level of every kind: a door, wired from a lamp that
+  // a tool sets. Moved, it is going up.
+  sample: {
+    size: [5, 9],
+    make: (r) => [
+      { kind: 'lamp', id: r.id('key'), x: r.X + 4, y: r.Y + 4 },
+      { kind: 'bars', id: r.id('door'), flavour: 'door', from: r.id('key'), x: r.x + 2, y: r.y + 1, w: 2, h: 8 },
+    ],
+    move: (b, k) => Object.assign(b, { open: k / 2, out: k / 2 }),
+  },
   // One event for each flavour, said as it finishes opening.
   events: { gateOpen: 'a gate finished opening', doorOpen: 'a door finished opening' },
   create: (def) => ({ ...def, open: 0 }),

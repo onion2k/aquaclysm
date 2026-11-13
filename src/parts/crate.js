@@ -39,11 +39,17 @@ export const CRATE = {
   // How much of the water's speed it takes, and how fast it takes it on; how fast it stops when
   // aground; how fast a shove moves it.
   drift: 0.5,
+  // Water moving slower than this, in pixels a second, is still water to it: what is left sloshing
+  // in a basin after a flood does not walk it, and its rider, about.
+  calm: 20,
   grip: 2,
   aground: 300,
   shove: 40,
   // A drifting crate stops this far short of the player.
   gap: CELL,
+  // A rider is carried while their feet are on its lid or no more than this over it: a splash
+  // lifts a rider off the lid for a moment, and they land back on it, not where it was.
+  ride: 8,
   // A knock is said when it is stopped at more than this, and no more often than every `quiet`.
   knock: 30,
   quiet: 0.25,
@@ -54,29 +60,35 @@ const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v);
 const cellOf = (v) => Math.round(v / CELL) * CELL;
 const overlaps = (p, x, y, w, h) => p.x < x + w && p.x + T.playerW > x && p.y < y + h && p.y + T.playerH > y;
 
-// Whether the crate's box at (x, y) in level pixels, on its cells, meets the level's own walls:
-// anything that stops the water or the player. It is the level's mask, not the game's, so it does
-// not meet itself; other moving solids are not in it.
-function walled(base, x, y) {
+// Whether the crate's box at (x, y) in level pixels, on its cells, meets anything that stops the
+// water or the player as the game's mask has it now: the level's walls, and every solid that moves
+// (a gate, a lift, another crate) where it was last stamped. The crate's own cells, `own`, a box
+// of cells where it was stamped, are not asked about but for the level's own rock in them, so that
+// it does not meet itself.
+function walled(c, ctx, own, x, y) {
   const x0 = Math.round(x / CELL);
   const y0 = Math.round(y / CELL);
   const x1 = x0 + CRATE.w / CELL;
   const y1 = y0 + CRATE.h / CELL;
   if (x0 < 0 || y0 < 0 || x1 > GW || y1 > GH) return true;
-  for (let cy = y0; cy < y1; cy++) for (let cx = x0; cx < x1; cx++) if (base[cy * GW + cx] & (SOLID_WATER | SOLID_PLAYER)) return true;
+  for (let cy = y0; cy < y1; cy++)
+    for (let cx = x0; cx < x1; cx++) {
+      if (cx >= own.x && cx < own.x + own.w && cy >= own.y && cy < own.y + own.h && !(c.base[cy * GW + cx] & (SOLID_WATER | SOLID_PLAYER))) continue;
+      if (ctx.solid(cx, cy)) return true;
+    }
   return false;
 }
 
 // Moves the crate by (dx, dy), no more than a cell at a time, until a wall or `kept(x, y)` (a box
 // on its cells it must not go to, the player's) stops it, and says whether it went all the way.
 // Stopped, it is left where it last was clear, which is on the cells next to what stopped it.
-function slide(c, dx, dy, kept) {
+function slide(c, ctx, own, dx, dy, kept) {
   const n = Math.ceil(Math.max(Math.abs(dx), Math.abs(dy)) / CELL);
   for (let i = 0; i < n; i++) {
     const nx = c.x + dx / n;
     const ny = c.y + dy / n;
     const moved = cellOf(nx) !== cellOf(c.x) || cellOf(ny) !== cellOf(c.y);
-    if (moved && (walled(c.base, nx, ny) || kept(cellOf(nx), cellOf(ny)))) return false;
+    if (moved && (walled(c, ctx, own, nx, ny) || kept(cellOf(nx), cellOf(ny)))) return false;
     c.x = nx;
     c.y = ny;
   }
@@ -103,6 +115,11 @@ export function surfaceOf(base, count, [x0, y0, x1, y1]) {
 }
 
 export default {
+  // A made-up one, for the tools that build a level of every kind: on the floor.
+  sample: {
+    size: [4, 3],
+    make: (r) => [{ kind: 'crate', id: r.id('crate'), x: r.X + 8, y: r.floor - 8 }],
+  },
   events: { knock: '{x, y, speed, wet} the crate was stopped hard: by a wall or the floor (wet 0), or by the water it fell into (wet 1)' },
   create: (def, level) => ({ x: def.x, y: def.y, w: CRATE.w, h: CRATE.h, vx: 0, vy: 0, surface: null, afloat: false, ridden: false, quiet: 0, base: level.base }),
   probes(c) {
@@ -124,7 +141,8 @@ export default {
     const cx = cellOf(c.x);
     const cy = cellOf(c.y);
     // On it, and in it, are both by its cells, where it is solid and where the player meets it.
-    c.ridden = p.x < cx + CRATE.w && p.x + T.playerW > cx && Math.abs(p.y + T.playerH - cy) <= 1;
+    const feet = p.y + T.playerH;
+    c.ridden = p.x < cx + CRATE.w && p.x + T.playerW > cx && feet <= cy + 1 && feet >= cy - CRATE.ride;
 
     // Up and down. Afloat, it goes after the surface it reads at its own pace; with no water
     // under it, it falls, and lands on the level's floor.
@@ -151,16 +169,18 @@ export default {
     let held = false;
     const keep = (hit) => (hit && (held = true), hit);
     const fall = c.vy;
-    if (!slide(c, 0, ny - c.y, (x, y) => keep(!(y < cellOf(c.y) && ctx.fits(p.x, y - T.playerH)) && overlaps(p, x, y, CRATE.w, CRATE.h)))) {
+    // Where it was stamped, which is where it is at the start of its step: its own cells in the mask.
+    const own = { x: cx / CELL, y: cy / CELL, w: CRATE.w / CELL, h: CRATE.h / CELL };
+    if (!slide(c, ctx, own, 0, ny - c.y, (x, y) => keep(!(y < cellOf(c.y) && ctx.fits(p.x, y - T.playerH)) && overlaps(p, x, y, CRATE.w, CRATE.h)))) {
       if (!c.afloat && !held) knock(fall, false);
       c.vy = 0;
     }
 
-    // Across. Afloat and not ridden, it takes on the current's speed; aground it stops. The weight
-    // of a rider holds it still, since nothing carries the player across with it.
-    const wvx = count >= CRATE.dry ? sx / count : 0;
-    if (c.afloat && !c.ridden) c.vx += (wvx * CRATE.drift - c.vx) * Math.min(1, CRATE.grip * dt);
-    else if (c.afloat) c.vx = 0;
+    // Across. Afloat, it takes on the current's speed, ridden or not, and carries its rider with it;
+    // aground it stops.
+    const flow = count >= CRATE.dry ? sx / count : 0;
+    const wvx = Math.abs(flow) < CRATE.calm ? 0 : flow;
+    if (c.afloat) c.vx += (wvx * CRATE.drift - c.vx) * Math.min(1, CRATE.grip * dt);
     else {
       const f = CRATE.aground * dt;
       c.vx = Math.abs(c.vx) <= f ? 0 : c.vx - Math.sign(c.vx) * f;
@@ -174,10 +194,13 @@ export default {
     const towards = level && (c.vx > 0 ? p.x >= cx + CRATE.w - 1 : p.x + T.playerW <= cx + 1);
     held = false;
     const gap = towards ? CRATE.gap : 0;
-    if (!slide(c, c.vx * dt, 0, (x, y) => keep(overlaps(p, x - gap, y, CRATE.w + 2 * gap, CRATE.h)))) {
+    const from = cellOf(c.x);
+    if (!slide(c, ctx, own, c.vx * dt, 0, (x, y) => keep(overlaps(p, x - gap, y, CRATE.w + 2 * gap, CRATE.h)))) {
       if (!held) knock(Math.abs(c.vx), false);
       c.vx = 0;
     }
+    // A rider goes where its lid goes, cell for cell, as the game moves them (`ctx.carry`).
+    if (c.ridden && cellOf(c.x) !== from) ctx.carry(cellOf(c.x) - from);
     c.out = c.afloat ? 1 : 0;
   },
   solids: (c, put) => put(Math.round(c.x / CELL), Math.round(c.y / CELL), CRATE.w / CELL, CRATE.h / CELL, SOLID_PLAYER),

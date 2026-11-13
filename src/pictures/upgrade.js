@@ -83,14 +83,15 @@ export default {
     put(u.x, u.y, light, 1 + light.breath * Math.sin(game.time * 2.5 + u.index));
   },
   keep: (u) => ({ mushrooms: [around(u.x, u.y + PLINTH_TOP, 14)] }),
-  // Everything held, once on the readouts, by the first plinth in the level: a gift held is the
-  // player's, not its plinth's. The name of the gift found last is lit for a moment after it is.
-  readout(u, game) {
-    if (u.index !== 0 || !game.kit) return null;
+  // Everything held, once on the readouts, for the kind and not for a plinth: a gift held is the
+  // player's, not its plinth's, and a level that assumes a gift and has no plinth shows it too. The
+  // name of the gift found last is lit for a moment after it is.
+  kindReadout(game) {
+    if (!game.kit) return null;
     const gifts = known(game.kit);
     if (!gifts.length) return null;
     let last = null;
-    for (const p of game.parts) if (p.kind === u.kind && p.at !== null && p.at !== undefined && (!last || p.at > last.at)) last = p;
+    for (const p of game.parts ?? []) if (p.kind === 'upgrade' && p.at !== null && p.at !== undefined && (!last || p.at > last.at)) last = p;
     const named = last && game.time - last.at < DRAW.giftNamed;
     return { icon: together(gifts), key: KEY, text: named ? GIFT[last.gift].name : '', lit: !!named };
   },

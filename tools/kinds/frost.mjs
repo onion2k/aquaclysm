@@ -473,7 +473,7 @@ console.log('-- the level');
   check('a level with the coil assumed and no frost part is refused by name', assumes.includes('"bare"') && assumes.includes('frost'), assumes);
   check('and one with the coil on a plinth and none, and one with two', offers.includes('"offers"') && two.includes('"two"') && two.includes('"a"') && two.includes('"b"'), `${offers} / ${two}`);
   check('one with the coil and a frost part, or with neither, is made', fine === '' && other === '', fine || other);
-  check('a room a check makes up, with no stages, is not held to it', loose === '', loose);
+  check('and a room a check makes up, with no stages, is held to it as a level of the game is', loose.includes('"loose"') && loose.includes('frost'), loose);
   const list = listEvents(kinds);
   const has = (name, fields) => list.some((e) => e.name === name && e.fields.join() === fields && e.from.includes('frost'));
   check('its events are in the list the sound is held to', has('freeze', 'x,y,cells') && has('thaw', 'x,y') && has('noCharge', 'x,y') && has('melt', 'x,y'));

@@ -51,6 +51,13 @@ export function floatRaft(r, rest, count, player, fits, dt) {
 }
 
 export default {
+  // A made-up one, for the tools that build a level of every kind: a raft on the floor of its
+  // shaft. Moved, it is at the top of its travel.
+  sample: {
+    size: [7, 19],
+    make: (r) => [{ kind: 'raft', id: r.id('raft'), x: (r.x + 1) * r.tile, y: r.floor - 4, w: 24, h: 4, travel: 10 * r.tile, vessel: { x: r.x + 1, y: r.y + 2, w: 5, h: 17 } }],
+    move: (raft, k) => Object.assign(raft, { rise: raft.rest.travel * k, y: raftTop(raft.rest, raft.rest.travel * k), out: k }),
+  },
   create: (def) => ({ x: def.x, y: raftTop(def, 0), w: def.w, h: def.h, rise: 0, fill: 0, moving: false, rest: def }),
   // All of the shaft, so that water still falling counts as risen.
   probes: (r) => [vesselOf(r)],

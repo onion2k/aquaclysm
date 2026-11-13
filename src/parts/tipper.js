@@ -30,6 +30,9 @@ const TOP = ANGLES.length - 1;
 
 const FLAGS = SOLID_WATER | SOLID_PLAYER;
 const RAD = Math.PI / 180;
+// A list of shapes, and each shape in it, frozen. The cells are not, as a typed array cannot be,
+// and are never written.
+const frozen = (list) => Object.freeze(list.map((s) => Object.freeze(s)));
 const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v);
 
 // Its inside as it stands upright, in cells, where its water is counted.
@@ -124,6 +127,15 @@ function move(t, to, ctx) {
 }
 
 export default {
+  // A made-up one, for the tools that build a level of every kind: upright over the floor. Moved,
+  // it is over, as `work` puts it.
+  sample: {
+    size: [8, 10],
+    make: (r) => [{ kind: 'tipper', id: r.id('tipper'), x: r.x + 1, y: r.y + 3, w: 4, h: 5, side: 1 }],
+    move: 'work',
+  },
+  // How it leans, tips and rights itself, lent to the tuning panel at `rules.tip`.
+  knobs: { tip: TIP },
   events: {
     tip: '{x, y} a tipper went over to throw what it held',
     tipBack: '{x, y} a tipper came upright again, empty',
@@ -136,7 +148,9 @@ export default {
     t.side = t.side < 0 ? -1 : 1;
     const inside = (t.w * TILE - TIP.wall * 2) * (t.h * TILE - TIP.wall);
     t.need ??= Math.round((TIP.full * inside * T.rest) / (CELL * CELL));
-    return { ...t, shapes: shapes(t), angles: ANGLES, pivot: pivotOf(t), state: 'fill', at: 0, wait: 0, lean: 0, time: 0, fill: 0, full: 0, held: false, stays: false };
+    // Its shapes, angles and pivot are worked out once and never change, so they are frozen: a copy
+    // of the game (`snapshot` in src/game.js) shares them rather than copying every shape.
+    return { ...t, shapes: frozen(shapes(t)), angles: Object.freeze([...ANGLES]), pivot: Object.freeze(pivotOf(t)), state: 'fill', at: 0, wait: 0, lean: 0, time: 0, fill: 0, full: 0, held: false, stays: false };
   },
   // Its inside as it stands upright: it is only believed while it is upright and settled.
   probes: (t) => [insideOf(t)],

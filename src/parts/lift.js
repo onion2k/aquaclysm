@@ -10,6 +10,16 @@ import { TILE, CELL, CPT, SOLID_PLAYER } from '../levels/grid.js';
 import { T } from '../tuning.js';
 
 export default {
+  // A made-up one, for the tools that build a level of every kind: a lift on the floor, wired from
+  // a well beside it, as its picture's pipe expects. Moved, it is half way up.
+  sample: {
+    size: [12, 12],
+    make: (r) => [
+      { kind: 'well', id: r.id('well'), x: r.x + 1, y: r.y + 2, w: 3, h: 10 },
+      { kind: 'lift', id: r.id('lift'), from: r.id('well'), x: r.x + 5, y: r.y + r.h, w: 6, travel: 8 * r.tile },
+    ],
+    move: (l, k) => Object.assign(l, { rise: (l.travel * k) / 2, charge: 1, out: k / 2 }),
+  },
   events: { liftTop: 'the lift arrived at the top' },
   create: (def) => ({ ...def, rise: 0, charge: 0 }),
   step(lift, ctx) {

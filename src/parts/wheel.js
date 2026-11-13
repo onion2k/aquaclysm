@@ -9,6 +9,14 @@ import { T } from '../tuning.js';
 const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v);
 
 export default {
+  // A made-up one, for the tools that build a level of every kind: a wheel with water to fall
+  // through it. Moved, it is turning and half wound; lively, it turns.
+  sample: {
+    size: [8, 10],
+    make: (r) => [{ kind: 'wheel', id: r.id('wheel'), cx: (r.x + 4) * r.tile, cy: (r.y + 4) * r.tile, r: 22, zone: { x: r.x + 2, y: r.y + 1, w: 4, h: 7 } }],
+    move: (w, k) => Object.assign(w, { angle: 1.1 * k, omega: 4 * k, progress: k / 2, out: k / 2 }),
+    lively: (w) => (w.omega = 6),
+  },
   create: (def) => ({ ...def, angle: 0, omega: 0, progress: 0 }),
   probes: (w) => [[w.zone.x * CPT, w.zone.y * CPT, (w.zone.x + w.zone.w) * CPT, (w.zone.y + w.zone.h) * CPT]],
   // Each particle that falls the height of the zone adds that height to the sum of speed over

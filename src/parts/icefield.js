@@ -6,12 +6,14 @@
 // A field is a box in cells and a byte of mask bits for each cell in it, as a kind's `field`
 // gives it to the game (see `field` in src/parts/index.js), with a heat beside each cell:
 //
-//   { x, y, w, h, cells, stamp, heat, total, left, hot, hx, hy }
+//   { x, y, w, h, cells, stamp, heat, total, left, hot, hx, hy, base, clock, stamped, due, warm, sayIn }
 //
 // `cells` is FROZEN where there is ice and 0 where there is none; `heat` is from 0 to 1 for each
 // cell; `total` is how many cells were ice at the start and `left` how many still are; `hot` is
 // how many the flame heated in the last step and `hx`, `hy` the middle of them in level pixels,
-// for the picture and the effects. Everything else on it is the helper's own.
+// for the picture and the effects. `base` is the level's mask (`level.base`), shared and never
+// written, and what comes after it is the helper's f. All of it is on the field, as plain data,
+// so that a copy of the game (`snapshot` in src/game.js) is a copy of the ice and how it melts.
 //
 // A kind that holds ice makes its field with `iceField`, hands it to the game from `field`, and
 // calls `thaw` once a step; `thaw` says where it is melting a few times a second, which the kind
@@ -50,12 +52,6 @@ export const HEAT = {
 };
 
 const SOLID = SOLID_WATER | SOLID_PLAYER;
-// What is under each field: the level's own mask (`level.base`), which holds no ice, so that the
-// flame is stopped by rock between it and the ice and does not melt through a floor. Kept off the
-// field so that a field is plain data to print.
-const UNDER = new WeakMap();
-// What each field keeps between steps that is the helper's own, off the field for the same reason.
-const OWN = new WeakMap();
 
 // A field of ice over a box of cells, { x, y, w, h }. `keep(cx, cy)` says whether a cell of the
 // level is ice, all of the box if it is not given; `base` is the level's mask (`level.base`), so
@@ -74,10 +70,9 @@ export function iceField(box, keep = null, base = null) {
       total++;
     }
   }
-  const f = { x, y, w, h, cells, stamp: 0, heat: new Float32Array(w * h), total, left: total, hot: 0, hx: 0, hy: 0 };
-  if (base) UNDER.set(f, base);
-  OWN.set(f, { clock: 0, stamped: -Infinity, due: 0, warm: 0, sayIn: 0 });
-  return f;
+  // `base` is what is under the field, the level's own mask, which holds no ice: the flame is
+  // stopped by rock between it and the ice, and does not melt through a floor.
+  return { x, y, w, h, cells, stamp: 0, heat: new Float32Array(w * h), total, left: total, hot: 0, hx: 0, hy: 0, base, clock: 0, stamped: -Infinity, due: 0, warm: 0, sayIn: 0 };
 }
 
 // A cell of the field, by its place in `cells`, stops being ice now. It is stamped with the next
@@ -103,8 +98,7 @@ export const iceAt = (f, cx, cy) => cx >= f.x && cy >= f.y && cx < f.x + f.w && 
 // a cell at full heat stops being ice, at the next stamp. Gives back where it is melting,
 // { x, y } in level pixels, when that is to be said, and null otherwise.
 export function thaw(f, player, dt) {
-  const own = OWN.get(f);
-  own.clock += dt;
+  f.clock += dt;
   f.hot = 0;
   let sx = 0;
   let sy = 0;
@@ -112,7 +106,7 @@ export function thaw(f, player, dt) {
   if (player.thrusting && f.left) {
     const mid = player.x + T.playerW / 2;
     const feet = player.y + T.playerH;
-    const base = UNDER.get(f);
+    const base = f.base;
     const i0 = Math.max(f.x, Math.ceil((mid - HEAT.side) / CELL - 0.5));
     const i1 = Math.min(f.x + f.w - 1, Math.floor((mid + HEAT.side) / CELL - 0.5));
     const j0 = Math.ceil((feet - HEAT.above) / CELL - 0.5);
@@ -133,7 +127,7 @@ export function thaw(f, player, dt) {
         const takes = HEAT.near + ((HEAT.far - HEAT.near) * Math.max(dy, 0)) / HEAT.below;
         // A cell heated this step is marked past 1 for the moment, so the cooling below passes it.
         f.heat[k] = Math.min(1, was + dt / takes) + 2;
-        if (was === 0) own.warm++;
+        if (was === 0) f.warm++;
         f.hot++;
         sx += cx;
         sy += cy;
@@ -141,7 +135,7 @@ export function thaw(f, player, dt) {
     }
   }
   // What the flame did not touch cools; what it did is put back, and counted if it is at full heat.
-  if (own.warm) {
+  if (f.warm) {
     const fall = dt / HEAT.cool;
     let warm = 0;
     let due = 0;
@@ -154,24 +148,24 @@ export function thaw(f, player, dt) {
       if (h > 0) warm++;
       if (h >= 1) due++;
     }
-    own.warm = warm;
-    own.due = due;
+    f.warm = warm;
+    f.due = due;
   }
   // Cells at full heat go together, no more often than a stamp is let be made.
-  if (own.due && own.clock - own.stamped >= HEAT.every - 1e-9) {
+  if (f.due && f.clock - f.stamped >= HEAT.every - 1e-9) {
     for (let k = 0; k < f.heat.length; k++) if (f.heat[k] >= 1 && f.cells[k]) melt(f, k);
-    own.due = 0;
-    own.stamped = own.clock;
+    f.due = 0;
+    f.stamped = f.clock;
   }
   if (!f.hot) {
-    own.sayIn = 0;
+    f.sayIn = 0;
     return null;
   }
   f.hx = (sx / f.hot + 0.5) * CELL;
   f.hy = (sy / f.hot + 0.5) * CELL;
-  own.sayIn -= dt;
-  if (own.sayIn > 0) return null;
-  own.sayIn += HEAT.said;
-  if (own.sayIn <= 0) own.sayIn = HEAT.said;
+  f.sayIn -= dt;
+  if (f.sayIn > 0) return null;
+  f.sayIn += HEAT.said;
+  if (f.sayIn <= 0) f.sayIn = HEAT.said;
   return { x: f.hx, y: f.hy };
 }

@@ -10,6 +10,16 @@ const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v);
 const boxOf = (w) => [w.x * CPT, w.y * CPT, (w.x + w.w) * CPT, (w.y + w.h) * CPT];
 
 export default {
+  // A made-up one, for the tools that build a level of every kind: a well driving a lift beside
+  // it. Moved, it is full.
+  sample: {
+    size: [14, 18],
+    make: (r) => [
+      { kind: 'well', id: r.id('well'), x: r.x + 1, y: r.y + 2, w: 5, h: 16 },
+      { kind: 'lift', id: r.id('lift'), from: r.id('well'), x: r.x + 7, y: r.y + r.h, w: 6, travel: 10 * r.tile },
+    ],
+    move: (w, k) => (w.out = k),
+  },
   probes: (w) => [boxOf(w)],
   // The well does not move, so a late reading is still a reading of the right box. Water frozen
   // in it is as full as it was, though no sensor counts a frozen particle: each cell of ice in the

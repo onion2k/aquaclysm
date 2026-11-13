@@ -42,27 +42,32 @@
 // anything else that moves and carries the player cast a full shadow; a grate, being bars,
 // lets `P.grate` of the light through; and glass lets it all through, so the well is lit
 // from outside. Glass and grates never move, so which cells they are is written once, from
-// the tiles; everything that moves is in the mask the liquid keeps up to date, and takes its
-// shadow with it.
+// the tiles of the level being played, and again when another level is chosen (`useLevel`);
+// everything that moves is in the mask the liquid keeps up to date, and takes its shadow with
+// it. Ice, which melts, is read from the mask too: it lets `P.iceLight` through, and is drawn
+// lit as ice (`P.iceLit`), not as wet rock, with less of the glow over it (`P.iceGlow`).
 //
 // The ceiling on a frame, in texture reads, is worked out by `ceiling` below from the numbers
 // in `P`, counting every light in reach of every pixel, liquid everywhere, the screen shaking
 // and both reads of the level at every step of every ray. At the screen's 960 by 540:
 //
 //   tier 2   shadow and edge 6 x 256 x (72 x 2 + 13), light 161 x 91 x (2 + 6 x 4),
-//            scene 480 x 270 x 7, glow 342,840, final 960 x 540 x 5, and the water's own:
-//            wet 720 x 256 x 5 + 480 x 270 x 3, mist 161 x 91 x 5 + 480 x 270: 5,977,373.
-//   tier 1   shadow as tier 2, light 161 x 91 x (2 + 6 x 2), scene x 6, glow, final x 3,
+//            scene 480 x 270 x 8, glow 342,840, final 960 x 540 x 5, and the water's own:
+//            wet 720 x 256 x 5 + 480 x 270 x 2, mist 161 x 91 x 5 + 480 x 270: 5,977,373.
+//   tier 1   shadow as tier 2, light 161 x 91 x (2 + 6 x 2), scene x 7, glow, final x 3,
 //            wet and mist as tier 2: 4,635,161. No wide shadow edge, no splitting of colour,
 //            no fringes.
-//   tier 0   shadow 3 x 256 x (72 x 2 + 13), light 161 x 91 x (2 + 3 x 2), scene x 5,
-//            final x 2: 1,922,584. Three lights cast, hard-edged; no shafts, no glow, a flat
+//   tier 0   shadow 3 x 256 x (72 x 2 + 13), light 161 x 91 x (2 + 3 x 2), scene x 6,
+//            final x 2: 2,052,184. Three lights cast, hard-edged; no shafts, no glow, a flat
 //            lens; glints on the surface line, but no reflection under it, no mist, no memory.
 //
-// The water's own parts add 1,310,400 for the memory (921,600 of it the update over every
+// The water's own parts add 1,180,800 for the memory (921,600 of it the update over every
 // cell of the level, the dearest single thing added) and 202,855 for the mist, at tiers 1 and 2;
 // the glints add no read at any tier, being a loop over the lights for the pixels at the
-// water's surface. Before there were shadows the pass read at most 3,712,440, and before the
+// water's surface. Ice is drawn as ice at every tier (`P.iceLit`), which is one read of the mask
+// a pixel where something is drawn in front, 129,600 at most; the memory, which read the mask
+// there too, shares it, so tiers 1 and 2 cost what they did before ice was drawn so, and tier 0
+// that much more (it was 1,922,584). Before there were shadows the pass read at most 3,712,440, and before the
 // water's parts 4,464,118. None of this has been measured on a real GPU or a phone: the
 // figures are arithmetic, not timings, and they leave out the arithmetic itself (the light
 // pass's loop over 24 lights is the largest of it, and the glints' the same loop again for
@@ -75,7 +80,7 @@
 // The mist and the memory of wetness, which carry over from frame to frame, start again from
 // nothing once they have faded out, so a return to a tier that has them brings nothing stale.
 import { MAX_LIGHTS, LIGHT_FLOATS } from './lights.js';
-import { buildLevel, GLASS, GRATE, ICE, CELL, CPT, GW, GH, W as TILES_W, H as TILES_H } from './level.js';
+import { GLASS, GRATE, ICE, CELL, CPT, GW, GH, W as TILES_W, H as TILES_H } from './level.js';
 import { T } from './tuning.js';
 
 // What each kind of tile does to light, where it would otherwise stop it: glass lets it all by
@@ -133,6 +138,18 @@ export const P = {
   // does, so a block of ice is not as dark as the rock. It moves, being melted, so it is read
   // from the mask and not from the tiles.
   iceLight: 0.8,
+  // How ice is lit where it is drawn (a cell with the mask's ice bit): never darker than this, as
+  // if it held a little light of its own, so that it reads as ice in the dark of the cave and is
+  // not taken for wet rock; and it is not darkened and glossed as a wet solid is, though water has
+  // been there. Under this it would be lit as a wall is, a lavender slab over bright water.
+  iceLit: [0.72, 0.84, 0.96],
+  // And never lit past this, so that a lamp, the flame or its own glow on it does not bleach it
+  // into the glow: it keeps its edges and its rim against bright water beside it.
+  iceMost: [0.95, 1.0, 1.05],
+  // How much of the glow lands on ice: the bright water beside frost bleeds over it otherwise, and
+  // washes a slab of it out to a faint sheen. Carried from the scene to the last pass in the
+  // scene's alpha, which nothing else reads, so it costs no read.
+  iceGlow: 0.3,
   // How far a casting light may move between two frames and still be taken for the same
   // light, so that it keeps its row: the jet's flame jumps eight pixels when the player turns.
   follow: 16,
@@ -746,13 +763,21 @@ fn fs(in: V) -> @location(0) vec4f {
   }
   let front = textureLoad(frontTex, p, 0);
   var litFront = front.rgb * light;
+  // What the level is under what is drawn in front: one read, and only where something is.
+  let cell = vec2i(floor(wp / ${f(CELL)}));
+  var m = 0u;
+  if (front.a > 0.0) { m = textureLoad(mask, clamp(cell, vec2i(0), vec2i(${GW - 1}, ${GH - 1})), 0).r; }
+  // Ice is lit as ice, at every tier: never darker than its own light, and never wet rock.
+  var glowOn = 1.0;
+  if ((m & ${ICE}u) != 0u) {
+    litFront = front.rgb * clamp(light, ${v3(P.iceLit)}, ${v3(P.iceMost)});
+    glowOn = mix(1.0, ${f(P.iceGlow)}, front.a);
+  }
   // Wet solids: darker, and glossy where the light is on them. A floor's face, a solid cell with
   // open air over it, takes the lights' glints as still water would; the solid under the face
   // takes less of the gloss. Only what is drawn in front and is solid in the mask is touched, so
   // the player and the things in front of the level stay as they are.
-  if (damp > 0.01 && front.a > 0.0) {
-    let cell = vec2i(floor(wp / ${f(CELL)}));
-    let m = textureLoad(mask, clamp(cell, vec2i(0), vec2i(${GW - 1}, ${GH - 1})), 0).r;
+  else if (damp > 0.01 && front.a > 0.0) {
     if ((m & 3u) != 0u) {
       let face = (textureLoad(mask, clamp(cell - vec2i(0, 1), vec2i(0), vec2i(${GW - 1}, ${GH - 1})), 0).r & 3u) == 0u;
       var gloss = over * ${f(P.sheen)};
@@ -771,7 +796,8 @@ fn fs(in: V) -> @location(0) vec4f {
     let veil = m * ${f(P.mist)} * frame.mist * (1.0 - ${f(P.mistBehind)} * front.a) * select(1.0, ${f(P.mistOnWater)}, lens.a >= 0.1);
     col = col * (1.0 - 0.5 * veil) + ${v3(P.mistTint)} * (light + ${f(P.mistGlow)}) * veil;
   }
-  return vec4f(col, 1.0);
+  // The alpha says how much of the glow the last pass lays here: all of it but on ice.
+  return vec4f(col, glowOn);
 }
 `;
 
@@ -834,7 +860,8 @@ fn fs(in: V) -> @location(0) vec4f {
   px += frame.shake * ${f(P.jolt)} * vec2f(sin(frame.time * 113.0), cos(frame.time * 157.0));
   let uv = px / frame.res;
 
-  var col = textureSampleLevel(sceneTex, hard, uv, 0.0).rgb;
+  let scene = textureSampleLevel(sceneTex, hard, uv, 0.0);
+  var col = scene.rgb;
   let part = (frame.shake * ${f(P.fringe)} + frame.wet * ${f(P.fringeWet)}) * frame.fringe;
   if (part > 0.01) {
     // Red and blue part ways from the middle outwards, as they do at the edge of a cheap lens.
@@ -845,7 +872,7 @@ fn fs(in: V) -> @location(0) vec4f {
   col /= mix(1.0, max(1.0, max(col.r, max(col.g, col.b))), ${f(P.hold)});
   if (frame.bloom > 0.0) {
     let glow = textureSampleLevel(glowTex, soft, uv, 0.0).rgb;
-    col = col * (1.0 - ${f(P.soften)} * frame.wet * frame.bloom) + glow * ${f(P.bloom)} * frame.bloom;
+    col = col * (1.0 - ${f(P.soften)} * frame.wet * frame.bloom) + glow * ${f(P.bloom)} * frame.bloom * scene.a;
   }
   col *= mix(vec3f(1.0), ${v3(P.cool)}, frame.wet);
 
@@ -862,7 +889,9 @@ fn fs(in: V) -> @location(0) vec4f {
 }
 `;
 
-export async function createPost(liquid, layers) {
+// `tiles` are the tiles of the level being played; `useLevel(tiles)` on what this gives back is
+// handed another level's when one is chosen.
+export async function createPost(liquid, layers, tiles) {
   const device = liquid.device;
   if (!device || !liquid.offscreen || !liquid.mask) return null;
   const ctx = layers.screen.getContext('webgpu');
@@ -939,19 +968,14 @@ export async function createPost(liquid, layers) {
   const mistViews = [0, 1].map(() => texture(LW, LH, ONE).createView());
 
   // Which cells light passes, a byte a cell like the mask: 1 for glass, 2 for a grate, and
-  // nothing for everything else. Neither ever moves, so this is written once; everything that
-  // moves is in the mask, which the liquid keeps up to date.
-  const seeTex = texture(GW, GH, 'r8uint', GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST);
-  const tiles = buildLevel().tiles;
-  const seeCells = new Uint8Array(GW * GH);
-  for (let ty = 0; ty < TILES_H; ty++) {
-    for (let tx = 0; tx < TILES_W; tx++) {
-      const see = SEE_THROUGH[tiles[ty * TILES_W + tx]];
-      if (!see) continue;
-      for (let cy = 0; cy < CPT; cy++) seeCells.fill(see, (ty * CPT + cy) * GW + tx * CPT, (ty * CPT + cy) * GW + (tx + 1) * CPT);
-    }
+  // nothing for everything else. Neither ever moves, so this is written once for each level, from
+  // the tiles of the level being played (`useLevel`), and again whenever another is chosen;
+  // everything that moves is in the mask, which the liquid keeps up to date.
+  const seeTex = texture(GW, GH, 'r8uint', GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST | GPUTextureUsage.COPY_SRC);
+  function useLevel(tiles) {
+    device.queue.writeTexture({ texture: seeTex }, seeThrough(tiles), { bytesPerRow: GW }, { width: GW, height: GH });
   }
-  device.queue.writeTexture({ texture: seeTex }, seeCells, { bytesPerRow: GW }, { width: GW, height: GH });
+  useLevel(tiles);
   const seeView = seeTex.createView();
 
   const soft = device.createSampler({ magFilter: 'linear', minFilter: 'linear', addressModeU: 'clamp-to-edge', addressModeV: 'clamp-to-edge' });
@@ -1059,7 +1083,8 @@ export async function createPost(liquid, layers) {
     const cost = {
       shadow: t.casters * P.shadowAngles * (steps * 2 + 1 + 2 * P.shaftWidth),
       light: LW * LH * (2 + t.casters * (t.soft ? 4 : 2)),
-      scene: W * H * (5 + (t.disperse ? 1 : 0) + (t.shaft ? 1 : 0)),
+      // The fifth of the scene's own is the mask under what is drawn in front, for the ice.
+      scene: W * H * (6 + (t.disperse ? 1 : 0) + (t.shaft ? 1 : 0)),
       glow: t.bloom ? 4 * (2 * glowPixels[0] + 2 * glowPixels[1] + 2 * glowPixels[2] + glowPixels[3]) : 0,
       final: layers.screen.width * layers.screen.height * (2 + (t.bloom ? 1 : 0) + (t.fringe ? 2 : 0)),
       // The glints read no texture: the lights are a uniform. They cost arithmetic, a loop over
@@ -1070,8 +1095,9 @@ export async function createPost(liquid, layers) {
       mist: t.mist ? LW * LH * 5 + W * H : 0,
       // The memory: a cell's grid, the grid in the two cells over a solid one, last frame's and
       // a smooth read beside it, every cell of the level a frame (buffer reads counted as
-      // texture reads); then a pixel reads it and the mask twice.
-      damp: t.damp && memory ? GW * GH * 5 + W * H * 3 : 0,
+      // texture reads); then a pixel reads it, and the mask a cell up, for a floor's face (the
+      // mask under it is the scene's own read, which the ice wants at every tier).
+      damp: t.damp && memory ? GW * GH * 5 + W * H * 2 : 0,
     };
     cost.total = cost.shadow + cost.light + cost.scene + cost.glow + cost.final + cost.mist + cost.damp;
     return cost;
@@ -1120,6 +1146,21 @@ export async function createPost(liquid, layers) {
     ceiling,
     rows: () => rows.map((r) => ({ x: r.x, y: r.y, w: r.w })),
     wetness,
+    // The map of what lets light through as the GPU holds it, copied back: a byte a cell.
+    async seeing() {
+      const row = Math.ceil(GW / 256) * 256;
+      const out = device.createBuffer({ size: row * GH, usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.MAP_READ });
+      const enc = device.createCommandEncoder();
+      enc.copyTextureToBuffer({ texture: seeTex }, { buffer: out, bytesPerRow: row }, [GW, GH]);
+      device.queue.submit([enc.finish()]);
+      await out.mapAsync(GPUMapMode.READ);
+      const raw = new Uint8Array(out.getMappedRange());
+      const cells = new Uint8Array(GW * GH);
+      for (let y = 0; y < GH; y++) cells.set(raw.subarray(y * row, y * row + GW), y * GW);
+      out.unmap();
+      out.destroy();
+      return cells;
+    },
     get forgot() {
       return forgotten;
     },
@@ -1298,5 +1339,19 @@ export async function createPost(liquid, layers) {
 
   // `reset` starts the mist and the memory of wetness again, for a caller that knows the level
   // has restarted; wrapping the liquid's reset above does the same for today's caller.
-  return { draw, reset: forget };
+  return { draw, reset: forget, useLevel };
+}
+
+// Which cells of a level's tiles let light through, a byte a cell of the liquid's grid: 1 for
+// glass, 2 for a grate, 0 for everything else.
+export function seeThrough(tiles) {
+  const cells = new Uint8Array(GW * GH);
+  for (let ty = 0; ty < TILES_H; ty++) {
+    for (let tx = 0; tx < TILES_W; tx++) {
+      const see = SEE_THROUGH[tiles[ty * TILES_W + tx]];
+      if (!see) continue;
+      for (let cy = 0; cy < CPT; cy++) cells.fill(see, (ty * CPT + cy) * GW + tx * CPT, (ty * CPT + cy) * GW + (tx + 1) * CPT);
+    }
+  }
+  return cells;
 }

@@ -21,8 +21,10 @@
 // A check of a kind of its own (tools/kinds/) imports `explore` and `met` to search a made-up
 // level with made-up kinds; run as a command, this file proves a level of the registry.
 import { pathToFileURL } from 'node:url';
+import { availableParallelism } from 'node:os';
+import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
 import { buildLevel, mulberry32, TILE, CELL, W, H, ROCK, METAL, GLASS, GRATE, DRAINPIT, LIP } from '../src/level.js';
-import { createGame, step, PROBE, PROBES } from '../src/game.js';
+import { createGame, step, snapshot, restore, PROBE, PROBES } from '../src/game.js';
 import * as KINDS from '../src/parts/index.js';
 import { T } from '../src/tuning.js';
 
@@ -63,14 +65,26 @@ function stage(level, kinds, worked, holds) {
   }
   // Still water stood in for by its surface: the player's three sensors read as if each box were
   // that far under, with no delay. Where one body hangs over another (a shaft over a pit), the
-  // player is in the one with the higher bed, so that is asked about first.
-  waters.sort((a, b) => a.bed - b.bed);
+  // player is in the one with the higher bed, so that is asked about first. Beside what the
+  // worked parts leave standing is what a part holds as it is now (`water`, asked every step): a
+  // tank holds its water until its plug is opened, and a player dropped into it floats.
+  const holding = g.parts.filter((p) => kindOf(p).water).map((p) => [kindOf(p).water, p]);
   const full = (T.playerW / CELL) * (T.playerH / CELL) * T.rest;
+  waters.sort((a, b) => a.bed - b.bed);
+  let now = waters;
   const feel = () => {
     const p = g.player;
     const cx = p.x + T.playerW / 2;
     const top = Math.floor(p.y / CELL) * CELL;
-    const water = waters.find((w) => cx > w.x0 && cx < w.x1 && top < w.bed);
+    if (holding.length) {
+      now = waters.slice();
+      for (const [water, part] of holding) {
+        const w = water(part);
+        if (w) now.push(w);
+      }
+      now.sort((a, b) => a.bed - b.bed);
+    }
+    const water = now.find((w) => cx > w.x0 && cx < w.x1 && top < w.bed);
     const under = (y) => (water ? Math.max(0, Math.min(1, (y + T.playerH - water.surface) / T.playerH)) * full : 0);
     seen[PROBE.PLAYER * 4 + 1] = top / CELL;
     sensors[PROBE.ABOVE * 4] = under(top - T.playerH);
@@ -97,22 +111,28 @@ export function explore(level, { worked, reach, not, from = null, holds = [] }, 
 
   // What the player must never lose the way to: every part whose kind says so.
   const goals = g.parts.filter((p) => kindOf(p).goal);
+  const boxes = goals.map((goal) => [kindOf(goal).box, goal]);
   // What is watched for being reached: the parts the stage names, and the goals, which are said.
   const asked = new Set([...reach, ...not].filter((t) => typeof t === 'string'));
   const watched = g.parts.filter((p) => asked.has(p.id) || kindOf(p).goal);
-  // Where everything that moves is, so a resting place on a lift or a raft is that place again.
-  const moving = g.parts.filter((p) => kindOf(p).solids);
   const found = { reached: new Set(), maxX: 0, rests: 0 };
-  // A resting place is kept with a full tank: standing or floating there a moment longer would fill it.
-  const save = () => ({ p: { ...g.player, fuel: 1, vx: 0 }, parts: moving.map((m) => ({ ...m })) });
+  // A resting place is kept with the whole of the game as it was there (`snapshot`): every part,
+  // every field, what is held and the pack, so that what one trial flight did (a gift taken, a
+  // lever thrown, ice melted, a crate shoved) is not still so in the next, which sets off from the
+  // same place. It is kept with a full tank: standing or floating there a moment longer would fill it.
+  const save = () => {
+    const s = snapshot(g);
+    Object.assign(s.player, { fuel: 1, vx: 0 });
+    return { p: s.player, s };
+  };
   const load = (s) => {
-    Object.assign(g.player, s.p);
-    moving.forEach((m, i) => Object.assign(m, s.parts[i]));
+    restore(g, s.s);
     // The game stops counting at the exit, and the search goes on past it.
     g.won = false;
   };
   // Places closer together than this are counted as one, or the search never ends.
-  const key = (s) => `${Math.round(s.p.x / 12)},${Math.round(s.p.y / 8)}`;
+  const key = (s) => keyAt(s.p);
+  const keyAt = (p) => `${Math.round(p.x / 12)},${Math.round(p.y / 8)}`;
   const visited = new Map();
   const queue = [];
   // Every way found from one resting place to another, by key, so that it can be asked afterwards
@@ -124,10 +144,11 @@ export function explore(level, { worked, reach, not, from = null, holds = [] }, 
   const rest = () => {
     const p = g.player;
     if (!(p.onGround || p.wet > 0.4)) return;
-    const s = save();
-    const k = key(s);
+    const k = keyAt(p);
     if (leaving !== null) ways.get(leaving).add(k);
     if (visited.has(k)) return;
+    // The game is copied only for a place not seen before, which is the one time it is kept.
+    const s = save();
     visited.set(k, s);
     ways.set(k, new Set());
     does.set(k, new Set());
@@ -137,7 +158,7 @@ export function explore(level, { worked, reach, not, from = null, holds = [] }, 
     const p = g.player;
     // A part is reached once its `out` has risen: a valve opened, a gem taken, the exit come to.
     for (const part of watched) if (part.out > 0) found.reached.add(part.id);
-    if (leaving !== null) for (const goal of goals) if (overlaps(p, kindOf(goal).box(goal))) does.get(leaving).add(goal.id);
+    if (leaving !== null) for (const [box, goal] of boxes) if (overlaps(p, box(goal))) does.get(leaving).add(goal.id);
     found.maxX = Math.max(found.maxX, p.x);
   };
   rest();
@@ -194,7 +215,11 @@ export function explore(level, { worked, reach, not, from = null, holds = [] }, 
   // are given to settle) has nothing to measure the rest against, and that is said as stuck.
   found.unsettled = !does.has(began);
   const all = [...(does.get(began) ?? [])].filter((w) => !worked.includes(w));
-  found.stuck = [...visited.keys()].filter((k) => all.some((w) => !does.get(k).has(w))).map((k) => visited.get(k).p);
+  const lost = [...visited.keys()].filter((k) => all.some((w) => !does.get(k).has(w)));
+  found.stuck = lost.map((k) => visited.get(k).p);
+  // What each place it is stuck at can no longer do, for whoever has to find out why.
+  found.places = visited;
+  found.lost = lost.map((k) => ({ x: Math.round(visited.get(k).p.x), y: Math.round(visited.get(k).p.y), lost: all.filter((w) => !does.get(k).has(w)) }));
   return found;
 }
 
@@ -214,10 +239,35 @@ export const met = (target, f) => {
 const say = (target) => (typeof target === 'string' ? target : (target.say ?? JSON.stringify(target)));
 const list = (targets) => targets.map(say).join(', ');
 
-// Run as a command: the level named, or level one, stage by stage.
-if (import.meta.url === pathToFileURL(process.argv[1]).href) main();
+// Every stage of a level of the registry's kinds searched at once, each on a thread of its own, as
+// many at a time as the machine has cores: each search is what `explore` finds, the same however
+// many run beside it, and a level's stages take the time of the longest instead of all of them.
+// Gives back each stage's findings in the stages' order, as `explore` does but for `places`.
+export async function exploreEach(level, stages) {
+  const out = new Array(stages.length);
+  let next = 0;
+  const run = async () => {
+    while (next < stages.length) {
+      const i = next++;
+      out[i] = await new Promise((done, fail) => {
+        const w = new Worker(new URL(import.meta.url), { workerData: { level, stage: stages[i] } });
+        w.once('message', done);
+        w.once('error', fail);
+      });
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(stages.length, Math.max(1, availableParallelism() - 1)) }, run));
+  return out;
+}
+if (!isMainThread && workerData?.stage) {
+  const { places, ...found } = explore(workerData.level, workerData.stage);
+  parentPort.postMessage(found);
+}
 
-function main() {
+// Run as a command: the level named, or level one, stage by stage.
+if (isMainThread && import.meta.url === pathToFileURL(process.argv[1]).href) await main();
+
+async function main() {
   const arg = (name) => {
     const i = process.argv.indexOf(name);
     return i < 0 ? null : process.argv[i + 1];
@@ -254,8 +304,9 @@ function main() {
   console.log(`one tank of fuel lifts the player ${rise.toFixed(1)}px (${(rise / TILE).toFixed(1)} tiles)\n`);
 
   const where = (list) => list.slice(0, 6).map((s) => `${Math.round(s.x)},${Math.round(s.y)}`).join(' ') || 'none';
-  for (const s of stages) {
-    const f = explore(level, s);
+  const all = await exploreEach(level, stages);
+  for (const [i, s] of stages.entries()) {
+    const f = all[i];
     const tail = `reached ${[...f.reached].filter((id) => ids.has(id)).join(',') || 'nothing'}, furthest x ${Math.round(f.maxX)}px, ${f.rests} resting places`;
     const short = s.reach.filter((t) => !met(t, f));
     if (s.reach.length) report(`${s.name}: ${list(s.reach)} reachable`, !short.length, short.length ? `not reached: ${list(short)}` : '');

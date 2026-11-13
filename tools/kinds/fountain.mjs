@@ -4,11 +4,10 @@
 // inlets; its water is laid where the drain swallows it; a fountain the liquid cannot throw, or
 // with no drain under it, is refused; tools/reach.mjs, given it worked, rides it to a ledge the
 // jetpack cannot reach, and without it does not; its picture is held to whole pixels and the
-// palette, and its spray to its head while it runs. With `--liquid` the same room is played on
-// the page with the real liquid, on Chromium's CPU adapter, or on the GPU with `--gpu`.
+// palette, and its spray to its head while it runs. The same room played on the page with the
+// real liquid is tools/kinds/fountain/liquid.mjs.
 //
 //   node tools/kinds/fountain.mjs
-//   node tools/kinds/fountain.mjs --liquid [--gpu] [--shots dir] [--phone]
 import { createGame, step, relay, PROBES } from '../../src/game.js';
 import { seedParticles, TILE, CELL, GW, DRAIN } from '../../src/level.js';
 import { returnTable } from '../../src/returns.js';
@@ -122,7 +121,6 @@ const same = (a, b) => a && b && Object.keys(b).every((k) => Math.abs(a[k] - b[k
 }
 drawnRight(check, 'fountain', PICTURE, (g) => g.byId.fountain, built(), [(f) => f, (f) => Object.assign(f, { on: true, out: 1 })]);
 
-if (process.argv.includes('--liquid')) await (await import('./onpage.js')).fountain(check);
 
 console.log(failed ? `\n${failed} failed` : '\nthe fountain holds');
 process.exit(failed ? 1 : 0);

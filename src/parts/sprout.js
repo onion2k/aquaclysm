@@ -7,6 +7,15 @@ import { CELL } from '../levels/grid.js';
 import { T } from '../tuning.js';
 
 export default {
+  // A made-up one, for the tools that build a level of every kind: on the floor. Moved, it drinks
+  // and flowers; lively, it is in flower, and quiet, shut.
+  sample: {
+    size: [3, 3],
+    make: (r) => [{ kind: 'sprout', id: r.id('sprout'), x: r.X + 12, y: r.floor - T.sproutH / 2 }],
+    move: (s, k) => Object.assign(s, { water: k, open: k >= 1, out: k >= 1 ? 1 : 0 }),
+    lively: (s) => (s.open = true),
+    quiet: (s) => (s.open = false),
+  },
   // Its count is kept by the game as `game.tally.blooms`.
   tally: 'blooms',
   events: { bloom: '{x, y, index} a sprout was watered into flower' },

@@ -1,10 +1,8 @@
-// The ice's own check: its rule in Node, with made-up readings, and its water on the real liquid
-// in a made-up level served to the page for the length of the check (tools/kinds/ice/scenes.mjs,
-// three small scenes after level two's beats, with made-up gauges counting the liquid).
+// The ice's own check, in Node: its rule with made-up readings, in a made-up level
+// (tools/kinds/ice/scenes.mjs, three small scenes after level two's beats, with made-up gauges
+// counting the liquid). Its water on the real liquid is tools/kinds/ice/liquid.mjs.
 //
-//   node tools/kinds/ice.mjs           the rule in Node, then the page on the CPU adapter
-//   node tools/kinds/ice.mjs --gpu     the page on the machine's GPU instead
-//   node tools/kinds/ice.mjs --node    the rule in Node and nothing else
+//   node tools/kinds/ice.mjs
 //
 // In Node: the ice is in the mask from the start; a cell in the flame's cone melts in the time
 // HEAT says, one outside it never does, and rock keeps the flame off; heat drains; the player is
@@ -12,10 +10,9 @@
 // second kind made up here that holds a field by the helper alone melts the same, step for step;
 // ice laid over the start or in the rock is refused; the search of tools/reach.mjs finds its way
 // through an ice floor, by melting it as it flies, and not without the flame; and the picture is
-// drawn in whole pixels and the palette's colours, in rectangles. On the page: no water is let go
-// before the flame is on the ice, the water frozen in each scene comes out where it was melted and
-// nowhere else, the melting is heard, and a restart freezes it all again.
-import { TILE, CELL, CPT, GW, ICE, seedParticles, sheet, maskOf, ROCK, EMPTY, W, H } from '../../src/level.js';
+// drawn in whole pixels and the palette's colours, in rectangles; and the ice is counted in four
+// reads, so that the search over a level with a large field of it is as quick as over one without.
+import { TILE, CELL, CPT, GW, GH, ICE, seedParticles, sheet, maskOf, mulberry32, ROCK, EMPTY, W, H } from '../../src/level.js';
 import { createGame, step, listEvents, PROBES } from '../../src/game.js';
 import * as KINDS from '../../src/parts/index.js';
 import { iceField, thaw, HEAT, FROZEN } from '../../src/parts/icefield.js';
@@ -318,103 +315,58 @@ const takes = (dy) => HEAT.near + ((HEAT.far - HEAT.near) * Math.max(0, dy)) / H
   check('melting shows as it goes, and its glow is lit there; cooled, only the hole is left', melting.log.length > whole.log.length && melting.lights.length === 4 && cooled.lights.length === 3 && cooled.log.length !== whole.log.length, `${whole.lights.length}, ${melting.lights.length} and ${cooled.lights.length} lights`);
 }
 
-if (process.argv.includes('--node')) finish();
-await page();
-finish();
-
-function finish() {
-  console.log(failed ? `\n${failed} failed` : '\nthe ice holds');
-  process.exit(failed ? 1 : 0);
-}
-
-// The same level on the page, with the real liquid: served into the registry, and the made-up
-// gauges into the kinds, for as long as the check runs and no longer (./ice/serve.mjs).
-async function page() {
-  const gpu = process.argv.includes('--gpu');
-  console.log(`\n-- on the page, with the real liquid on ${gpu ? 'the GPU' : 'the CPU adapter'}`);
-  const { openIce } = await import('./ice/serve.mjs');
-  const tool = await openIce({ mode: gpu ? 'gpu' : 'soft' });
-  const { read, burn } = tool;
-  check('the registry and the kinds can be served the made-up level and gauges', tool.served && (await read(() => sluice.level.id)) === 'icecheck');
-
-  const gauges = () => read(() => Object.fromEntries(['under', 'vessel', 'basinA', 'basinB', 'column'].map((id) => [id, { count: Math.round(sluice.game.byId[id].count), ice: sluice.game.byId[id].ice }])));
-  const left = () => read(() => Object.fromEntries(['floor', 'store', 'fall'].map((id) => [id, sluice.game.byId[id].f.left])));
-  const say = (o) => Object.entries(o).map(([k, v]) => `${k} ${typeof v === 'object' ? `${v.count}/${v.ice}` : v}`).join(', ');
-
-  await tool.waitGame(3);
-  const still = await gauges();
-  const total = await read(() => sluice.particles);
-  const want = level.parts.filter((p) => p.kind === 'ice').reduce((n, p) => n + p.w * p.h * CPT * CPT * T.rest, 0);
-  check('before any flame, every particle is there and none is let go: no gauge counts any', total === want && Object.values(still).every((g) => g.count === 0), `${total} particles of ${want}; ${say(still)}`);
-  check('and the gauges count the ice in their boxes, as a bucket would weigh it', still.vessel.ice === 18 * 4 * 16 && still.column.ice === 4 * 21 * 16, say(still));
-
-  // The floor: burnt through from where the player stands on it, they fall and take the gem, and the meltwater follows them down.
-  const fell = await burn(SPOTS.floor, 'g.player.y > 47 * 8', 20);
-  await tool.waitGame(2);
-  const floor = await gauges();
-  const gem = await read(() => sluice.game.byId.gem.taken);
-  check('the ice floor is burnt through, the player falls, and takes the gem under it', fell.y > 47 * TILE && gem, `through in ${f2(fell.t)}s`);
-  check('and its water is let go under it, where it was melted', floor.under.count > 30 && floor.vessel.count === 0 && floor.basinA.count === 0 && floor.basinB.count === 0 && floor.column.count === 0, say(floor));
-
-  // The store: burnt down over the first chute, its water goes down that chute and none down the other.
-  const store = await burn(SPOTS.store, 'g.player.y > 38 * 8', 30);
-  await tool.waitGame(3);
-  const after = await gauges();
-  const kept = await left();
-  check('the frozen store is burnt down over one chute, and the player goes down it', store.y > 38 * TILE, `through in ${f2(store.t)}s, ${18 * 4 * 16 - kept.store} cells melted`);
-  check('its water goes down that chute, and none down the other', after.basinA.count > 100 && after.basinB.count === 0 && after.column.count === 0, say(after));
-
-  // The fall: its top melted for a few seconds, the water there runs and the rest is held.
-  const before = (await left()).fall;
-  await burn(SPOTS.fall, 'false', 4);
-  await tool.waitGame(1);
-  const top = await gauges();
-  const melted = before - (await left()).fall;
-  check('the frozen fall melted from the top lets go of what was melted, and holds the rest', melted > 30 && top.column.count > melted * T.rest * 0.4 && top.column.count < melted * T.rest * 1.2 + 20 && top.column.ice === 4 * 21 * 16 - melted, `${melted} cells melted, ${top.column.count} particles free, ${top.column.ice} cells of ice left`);
-
-  // A restart lays the water again, frozen, and makes the ice whole.
-  await read(() => sluice.restart());
-  await tool.waitGame(2);
-  const again = await gauges();
-  const whole = await left();
-  const cells = (id) => {
-    const p = level.parts.find((q) => q.id === id);
-    return p.w * p.h * CPT * CPT;
-  };
-  check('a restart freezes it all again: whole ice, nothing let go', Object.values(again).every((g) => g.count === 0) && ['floor', 'store', 'fall'].every((id) => whole[id] === cells(id)), `${say(again)}; ${say(whole)}`);
-
-  // The melting is heard: the sound of the game, rendered offline, with and without the event.
-  const heard = await read(async () => {
-    const { buildSound } = await import('/src/sound.js');
-    const { createGame, PROBES } = await import('/src/game.js');
-    const L = (await import('/src/level.js')).buildLevel('icecheck');
-    // Stepped as tools/hear.mjs steps it: the context stopped at every step of the game, so each
-    // event is said at its own time.
-    const render = async (melt) => {
-      const ctx = new OfflineAudioContext(2, 48000 * 2, 48000);
-      const g = createGame(L);
-      const sound = buildSound(ctx);
-      const sensors = new Float32Array(PROBES * 4);
-      const f = g.byId.floor;
-      Object.assign(g.player, { x: f.x * 8 + 30, y: f.y * 8 - 14 });
-      const tick = (i) => {
-        g.time = i / 60;
-        if (melt && i % 15 === 0 && i >= 30) sound.event({ type: 'melt', x: f.x * 8 + 35, y: f.y * 8, id: 'floor' }, g);
-        sound.update(g, sensors, 1 / 60);
-        if (i + 1 < 120) ctx.suspend((i + 1) / 60).then(() => tick(i + 1));
-        if (i > 0) ctx.resume();
-      };
-      tick(0);
-      const buf = await ctx.startRendering();
-      let sum = 0;
-      for (let c = 0; c < 2; c++) for (const v of buf.getChannelData(c).subarray(48000 * 0.5)) sum += v * v;
-      return Math.sqrt(sum / (2 * 48000 * 1.5));
-    };
-    const quiet = await render(false);
-    const loud = await render(true);
-    return { db: 20 * Math.log10(Math.sqrt(Math.max(0, loud * loud - quiet * quiet))) };
+console.log('-- counting it costs four reads');
+{
+  // `ctx.ice` against a count of the mask cell by cell, over boxes of every size, as the ice melts.
+  const { g, tick } = fresh();
+  let wrong = 0;
+  let asked = 0;
+  const probe = { step: (p, ctx) => (p.got = p.boxes.map((b) => ctx.ice(b))) };
+  const rnd = mulberry32(4);
+  const boxes = Array.from({ length: 60 }, () => {
+    const x0 = Math.floor(rnd() * GW) - 20;
+    const y0 = Math.floor(rnd() * GH) - 20;
+    return [x0, y0, x0 + Math.floor(rnd() * 300), y0 + Math.floor(rnd() * 120)];
   });
-  check('the melting is heard: a hiss over the bed of the cave', heard.db > -45, `${f2(heard.db)} dB`);
-  check('no errors on the console', tool.errors.length === 0, [...new Set(tool.errors)].slice(0, 4).join(' | '));
-  await tool.close();
+  const h = createGame({ ...level, parts: [...level.parts, { kind: 'probe', id: 'probe', boxes }] }, { ...kinds, probe });
+  const [sensors, seen] = blank();
+  for (let i = 0; i < 240; i++) {
+    Object.assign(h.player, i < 120 ? SPOTS.store : SPOTS.fall, { vx: 0, vy: 0, fuel: 1 });
+    step(h, { jet: true }, sensors, seen, dt);
+    if (i % 20) continue;
+    for (const [j, [x0, y0, x1, y1]] of boxes.entries()) {
+      let n = 0;
+      for (let y = Math.max(0, y0); y < Math.min(GH, y1); y++) for (let x = Math.max(0, x0); x < Math.min(GW, x1); x++) if (h.mask[y * GW + x] & ICE) n++;
+      asked++;
+      if (h.byId.probe.got[j] !== n) wrong++;
+    }
+  }
+  check('ctx.ice gives what a count of the mask gives, for boxes of every size and on and off the level, as the ice melts', wrong === 0 && iceCells(h) < iceCells(g), `${wrong} wrong of ${asked}`);
+  void tick;
+
+  // tools/reach.mjs over a room with three wide pits that weigh their water and a large field of
+  // ice, against the same room without the ice: it takes about as long, where counting each pit's
+  // box cell by cell every step made it many times as long.
+  const room = (withIce) => {
+    const { tiles, fill } = sheet();
+    fill(0, 0, W - 1, H - 1, ROCK);
+    fill(2, 20, 100, 47, EMPTY);
+    for (const x of [20, 46, 72]) fill(x, 48, x + 19, 59, EMPTY);
+    const parts = [20, 46, 72].map((x, i) => ({ kind: 'pit', id: `pit${i}`, x, y: 48, w: 20, h: 12 }));
+    if (withIce) parts.push({ kind: 'ice', id: 'slab', x: 104, y: 4, w: 70, h: 50 });
+    if (withIce) fill(104, 4, 173, 53, EMPTY);
+    return { id: withIce ? 'pits and ice' : 'pits', tiles, base: maskOf(tiles), start: { x: 6 * TILE, y: 48 * TILE - T.playerH }, parts };
+  };
+  const timed = (lv) => {
+    const t0 = performance.now();
+    const f = explore(lv, { worked: [], reach: [], not: [] });
+    return { ms: performance.now() - t0, rests: f.rests };
+  };
+  timed(room(false));
+  const plain = timed(room(false));
+  const icy = timed(room(true));
+  check('reach over a level with a large field of ice takes about what it takes without one', icy.ms < plain.ms * 1.5 + 200 && icy.rests === plain.rests, `${(icy.ms / 1000).toFixed(2)}s with ${70 * 50 * CPT * CPT} cells of ice, ${(plain.ms / 1000).toFixed(2)}s without; ${icy.rests} and ${plain.rests} resting places`);
 }
+
+console.log(failed ? `\n${failed} failed` : '\nthe ice holds');
+process.exit(failed ? 1 : 0);

@@ -3,7 +3,7 @@
 // order the game steps them, stamps them and hands them their sensors, so the list's order is
 // part of the level: a valve before the tank it opens, a driver before what it drives, gems
 // before sprouts, and the exit last.
-import { sheet, maskOf, TILE, CELL, W, H, ROCK, METAL, GLASS, GRATE, FLAP, EMPTY } from './grid.js';
+import { sheet, maskOf, TILE, CELL, W, H, ROCK, METAL, GLASS, GRATE, HATCH, EMPTY } from './grid.js';
 import { T } from '../tuning.js';
 
 function build() {
@@ -72,7 +72,7 @@ function build() {
   held(4, tank(160, 6, 165, 11, 162, 163));
 
   // The secret: a glass shaft hung over the pit, off the far bank's first ledge and away from
-  // the way out. A slab to land on, a flap to walk in by, a raft on the shaft's floor and a
+  // the way out. A slab to land on, a hatch to walk in by, a raft on the shaft's floor and a
   // valve over it. The long tank under the roof empties into the shaft, and the raft rides the
   // water up to a shelf whose only other edge is a drop into the pit. The shelf is thirteen
   // tiles over the shaft's floor, which is more than a tank of fuel lifts, and the shaft is
@@ -83,7 +83,7 @@ function build() {
   held(5, tank(119, 1, 140, 6, 134, 134));
   fill(131, 23, 141, 23, METAL);
   fill(137, 7, 137, 19, GLASS);
-  fill(137, 20, 137, 22, FLAP);
+  fill(137, 20, 137, 22, HATCH);
   fill(131, 11, 131, 22, GLASS);
   fill(125, 10, 131, 10, METAL);
 
@@ -105,7 +105,7 @@ function build() {
   const door = { kind: 'bars', id: 'door', flavour: 'door', from: 'wheel', x: 112, y: 24, w: 2, h: 8 };
   const pit = { kind: 'pit', id: 'pit', x: 118, y: 36, w: 24, h: 6 };
   const exit = { kind: 'exit', id: 'exit', x: 166 * TILE, y: 24 * TILE, w: 24, h: 40 };
-  // The raft lies against the wall the shelf is on and leaves two tiles clear on the flap's side,
+  // The raft lies against the wall the shelf is on and leaves two tiles clear on the hatch's side,
   // which is room for the player to come up past it from underneath. Its vessel is all of the
   // shaft. Full, its deck is a step above the shelf.
   const raft = { kind: 'raft', id: 'raft', x: 132 * TILE, y: 23 * TILE - 4, w: 24, h: 4, travel: 13 * TILE - 2, vessel: { x: 132, y: 7, w: 5, h: 16 } };

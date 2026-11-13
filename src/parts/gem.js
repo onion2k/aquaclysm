@@ -87,6 +87,17 @@ function inFlight(m, p, ctx) {
 }
 
 export default {
+  // A made-up one, for the tools that build a level of every kind: in the air. Moved, it is taken,
+  // which is quiet; it glints as it is.
+  sample: {
+    size: [3, 3],
+    make: (r) => [{ kind: 'gem', id: r.id('gem'), x: r.X + 12, y: r.Y + 12 }],
+    move: (m, k) => Object.assign(m, { taken: k > 0, out: k > 0 ? 1 : 0 }),
+    quiet: (m) => (m.taken = true),
+    lively: (m) => (m.taken = false),
+  },
+  // The magnet's pull, lent to the tuning panel at `rules.magnet`.
+  knobs: { magnet: MAGNET },
   // Its count is kept by the game as `game.tally.gems`, so the readouts can say so many of so many.
   tally: 'gems',
   events: {

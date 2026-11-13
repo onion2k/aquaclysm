@@ -10,6 +10,13 @@ import { TILE } from '../levels/grid.js';
 const REST = 0.5;
 
 export default {
+  // A made-up one, for the tools that build a level of every kind: on the floor. Moved, it is
+  // thrown, as `work` throws it.
+  sample: {
+    size: [4, 4],
+    make: (r) => [{ kind: 'lever', id: r.id('lever'), x: r.x + 1, y: r.y + 2 }],
+    move: 'work',
+  },
   events: { lever: '{x, y, on} a lever was thrown, and is now on (1) or off (0)' },
   // The player must always be able to get back to it, so that water sent one way can always be
   // sent the other.
@@ -42,9 +49,6 @@ export default {
     l.rest = Math.max(0, l.rest - ctx.dt);
     l.swing = l.on ? Math.min(1, l.swing + ctx.dt * 8) : Math.max(0, l.swing - ctx.dt * 8);
   },
-  // It is solid nowhere. Saying it has solids is what tells tools/reach.mjs that it changes, so
-  // that a resting place the search keeps keeps which way the lever was thrown with it.
-  solids() {},
   // Worked without the liquid, as tools/reach.mjs needs: thrown once from where it starts.
   work(l) {
     l.on = !l.on;

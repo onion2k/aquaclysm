@@ -7,7 +7,7 @@
 // the address asks for another by its id (`?level=one`), and the title chooses among them.
 import { buildLevel, seedParticles, PX_W, PX_H } from './level.js';
 import { LEVELS } from './levels/index.js';
-import { createGame, step, relay, probeRects, PROBES } from './game.js';
+import { createGame, step, relay, probeRects, ruleKnobs, PROBES } from './game.js';
 import { createLiquid } from './liquid.js';
 import { returnTable } from './returns.js';
 import { createPost, P } from './post.js';
@@ -74,7 +74,7 @@ try {
 let post = null;
 if (!dry && !query.has('flat')) {
   try {
-    post = await createPost(liquid, layers);
+    post = await createPost(liquid, layers, level.tiles);
   } catch (err) {
     // The game is whole without the post pass, so a failure here costs the look and nothing else.
     console.warn('post pass unavailable:', err.message);
@@ -138,6 +138,8 @@ let touched = null;
 function switchLevel(id) {
   if (id === level.id) return;
   useLevel(id);
+  // The post pass's map of what lets light through is the level's own, made again for this one.
+  post?.useLevel(level.tiles);
   save = loadSave(level.id);
   restart();
 }
@@ -213,7 +215,7 @@ function act(what) {
 // which the frame keeps up to date: the wall time since the last frame, the wall time this one
 // spent stepping the game and the liquid, how many steps that was, and the post pass's quality.
 const stats = { frames: 0, frameMs: 0, stepMs: 0, steps: 0, quality };
-const knobs = { game: T, sparks: FX, camera: CAM, lights: LIGHTS, lens: P, sound: S, picture: DRAW };
+const knobs = { game: T, sparks: FX, camera: CAM, lights: LIGHTS, lens: P, sound: S, picture: DRAW, rules: ruleKnobs() };
 let panel = null;
 let panelAsked = false;
 async function togglePanel() {

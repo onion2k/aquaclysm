@@ -23,7 +23,8 @@
 //
 // It is not in `npm run check`, which is Node only; `npm run full` runs it.
 import { mkdirSync } from 'node:fs';
-import { openFrost } from './serve.mjs';
+import { openLab } from '../lab.js';
+import { readPng } from '../png.js';
 import { AT } from './scenes.mjs';
 
 const arg = (name, fallback = null) => {
@@ -44,7 +45,41 @@ const check = (name, ok, detail = '') => {
 };
 const f2 = (v) => (typeof v === 'number' ? v.toFixed(2) : String(v));
 
-const tool = await openFrost({ mode: gpu ? 'gpu' : 'soft', viewport: { width, height }, context: phone ? { hasTouch: true, isMobile: true, deviceScaleFactor: 2 } : {} });
+// The made-up level, and the ice check's made-up gauges among the kinds. In the page, `__frost`
+// holds the player still where it is told to (`pin`), every frame, and keeps what the scenes read
+// every step of the game.
+const tool = await openLab({
+  levels: [{ from: 'tools/kinds/frost/scenes.mjs' }],
+  kinds: { gauge: 'tools/kinds/ice/gauge.mjs' },
+  level: 'frostcheck',
+  mode: gpu ? 'gpu' : 'soft',
+  viewport: { width, height },
+  context: phone ? { hasTouch: true, isMobile: true, deviceScaleFactor: 2 } : {},
+});
+tool.served = true;
+await tool.read(() => {
+  const f = (window.__frost = { pin: null, rec: [], last: -1 });
+  const keep = () => {
+    const g = sluice.game;
+    if (f.pin) Object.assign(g.player, f.pin, { vx: 0, vy: 0 });
+    if (g.time !== f.last) {
+      f.last = g.time;
+      const p = g.player;
+      f.rec.push({ t: g.time, gate: g.byId.gate.open, leak: g.byId.leak.out, x: p.x, y: p.y, ground: p.onGround, fuel: p.fuel, spent: g.byId.coil.spent.length });
+      if (f.rec.length > 6000) f.rec.splice(0, 1000);
+    }
+    requestAnimationFrame(keep);
+  };
+  keep();
+});
+// Holds the player still at a place, or lets them go (null).
+tool.pin = (at) => tool.read((at) => (window.__frost.pin = at), at);
+// Presses the freeze as a player does: down for a tenth of a second of the game, and let go.
+tool.press = async () => {
+  await tool.hold({ freeze: true });
+  await tool.waitGame(0.1);
+  await tool.hold({ freeze: false });
+};
 const { read, teleport, waitGame, waitFor, pin, press } = tool;
 const shot = async (name) => shots && tool.shot(`${shots}/${name}-${tag}.png`);
 console.log(`-- on the ${gpu ? 'GPU' : 'CPU adapter'}, ${await read(() => sluice.particles)} particles`);
@@ -362,5 +397,58 @@ if (phone) {
 }
 check('no errors on the console', tool.errors.length === 0, [...new Set(tool.errors)].slice(0, 4).join(' | '));
 await tool.close();
+
+// Frost reads as frost with the lens on, over the dark wall and over bright water alike: two
+// slabs of it are stood for good (the frost part's `proof`, as tools/reach.mjs stands it), one in
+// the air before the wall and one on the pool's surface beside the player, and every pixel of each
+// is drawn within a little of what it is with the lens off (`?flat`), channel by channel: not lit
+// as a wall is, lavender in the dark, nor washed out by the glow of the water beside it.
+{
+  console.log('-- seen through the lens');
+  const x0 = AT.basin.x * TILE;
+  const slabs = { air: { x: x0 + 40, y: SURFACE - 90, w: 60, h: 24 }, pool: { x: x0 + 16, y: SURFACE - 6, w: 120, h: 10 } };
+  const looks = {};
+  for (const flat of [false, true]) {
+    const t = await openLab({ levels: [{ from: 'tools/kinds/frost/scenes.mjs' }], kinds: { gauge: 'tools/kinds/ice/gauge.mjs' }, level: 'frostcheck', mode: gpu ? 'gpu' : 'soft', query: flat ? 'flat' : '' });
+    await t.waitGame(4);
+    await t.read(async (slabs) => {
+      const coil = sluice.game.byId.coil;
+      coil.proof = Object.values(slabs);
+      (await import('/src/parts/index.js')).frost.work(coil);
+    }, slabs);
+    await t.teleport(x0 + 4, SURFACE - 40);
+    await t.waitGame(1.5);
+    looks[flat ? 'off' : 'on'] = { cam: await t.read(() => sluice.camera.view()), png: readPng(await t.page.screenshot()) };
+    if (shots) await t.shot(`${shots}/lens-${flat ? 'off' : 'on'}-${tag}.png`);
+    check(`no errors on the console, the lens ${flat ? 'off' : 'on'}`, t.errors.length === 0, [...new Set(t.errors)].slice(0, 4).join(' | '));
+    await t.close();
+  }
+  const pixel = ({ cam, png }, x, y) => {
+    const k = png.width / 480;
+    const o = (Math.floor((y - cam.y) * k + k / 2) * png.width + Math.floor((x - cam.x) * k + k / 2)) * 4;
+    return [png.rgba[o], png.rgba[o + 1], png.rgba[o + 2]];
+  };
+  const kept = (b) => {
+    let n = 0;
+    let near = 0;
+    for (let y = b.y + 1; y < b.y + b.h - 1; y++)
+      for (let x = b.x + 1; x < b.x + b.w - 1; x++) {
+        const on = pixel(looks.on, x, y);
+        const off = pixel(looks.off, x, y);
+        const ratios = [0, 1, 2].filter((c) => off[c] > 40).map((c) => on[c] / off[c]);
+        if (!ratios.length) continue;
+        n++;
+        if (ratios.every((r) => r >= 0.6 && r <= 1.2)) near++;
+      }
+    return near / n;
+  };
+  // Not every pixel: the lamps' shafts and the mist drift over the frost at their own pace, lit
+  // air in front of whatever is behind, and a frame catches more or fewer of them. Before ice was
+  // drawn as ice the lens kept 66% of the slab in the dark and 26% of the one on the water.
+  const air = kept(slabs.air);
+  const pool = kept(slabs.pool);
+  check('with the lens on, frost in the dark is drawn as it is with the lens off, pixel by pixel', air >= 0.85, `${Math.round(air * 100)}% of its pixels within a little of the lens off`);
+  check('and frost on bright water is not washed out by its glow', pool >= 0.65, `${Math.round(pool * 100)}% of its pixels within a little of the lens off`);
+}
 console.log(failed ? `\n${failed} failed` : '\nthe freeze tool holds with the real liquid');
 process.exit(failed ? 1 : 0);

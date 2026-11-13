@@ -3,7 +3,7 @@
 // a visit that never asks for it runs the game exactly as the files say.
 //
 // `mountPanel({ knobs, stats })` is handed `knobs`, `{ game, sparks, camera, lights, lens,
-// sound, picture }`, each the one object of numbers at the top of its module, live, so a change
+// sound, picture, rules }`, each the one object of numbers at the top of its module, live, so a change
 // made to one is felt on the next step or frame; and `stats`, `{ frames, frameMs, stepMs, steps,
 // quality }`, which main updates every frame. It gives back `{ unmount() }`, which takes the
 // panel down again and leaves whatever was changed in force for the rest of the visit.
@@ -37,6 +37,11 @@ export const FILES = {
   lens: { file: 'src/post.js', name: 'P' },
   sound: { file: 'src/sound.js', name: 'S' },
   picture: { file: 'src/draw.js', name: 'DRAW' },
+  // Each kind's rule lends its own, by name (`knobs` on a kind in src/parts/, gathered by
+  // `ruleKnobs` in src/game.js): `heat` is HEAT in src/parts/icefield.js, `freeze` FROST in
+  // src/parts/frost.js, `tip` TIP in src/parts/tipper.js, `swing` SWING in src/parts/flap.js,
+  // `gifts` GIFTS and `pickup` UPGRADE in src/parts/upgrade.js, `magnet` MAGNET in src/parts/gem.js.
+  rules: { file: 'src/parts/', name: 'the knobs its kind lends' },
 };
 
 // What the panel cannot work out from a number alone, by path. `*` is any one name and `**`
@@ -136,6 +141,23 @@ export const HINTS = {
   'picture.wheelFrames': { fixed: 'The wheel’s turns are painted once, when the page loads.' },
   'picture.rectsAFrame': { fixed: 'A ceiling tools/drawn.mjs holds the drawing to; the game never reads it.' },
   'picture.goldSparks': { int: true, lo: 0, min: 0, max: 12 },
+
+  // The rules' own numbers. Most are read every step; these few are not.
+  'rules.tip.lean.*': { fixed: 'The tipper’s shapes are made from its angles when the page loads.' },
+  'rules.tip.over.*': { fixed: 'The tipper’s shapes are made from its angles when the page loads.' },
+  'rules.tip.wall': { fixed: 'The tipper’s shapes are made with its walls this thick as each game is made, and its inside is counted by them every step: change it in the file.' },
+  'rules.tip.full': { lo: 0.05, note: 'Read as each game is made: a restart takes it up.' },
+  'rules.swing.steps': { fixed: 'The flap’s shapes and its places are made from it as each game is made, and read every step: change it in the file.' },
+  'rules.swing.thick': { lo: 1, note: 'The flap’s shapes are made with it as each game is made: a restart takes it up.' },
+  'rules.swing.swing': { lo: 0.01 },
+  'rules.gifts.**': { lo: 0.1, note: 'Given to the pack when a gift is taken, and as a level that assumes it is begun: the next gift or restart takes it up.' },
+  'rules.freeze.charges': { int: true, lo: 0, min: 0, max: 9 },
+  'rules.freeze.most': { int: true, lo: 1, min: 1, max: 8 },
+  'rules.freeze.margin': { int: true, lo: 0, min: 0, max: 8 },
+  'rules.heat.near': { lo: 0.01 },
+  'rules.heat.far': { lo: 0.01 },
+  'rules.heat.cool': { lo: 0.01 },
+  'rules.heat.below': { lo: 0.01 },
 };
 
 // The hint for an id, the pattern with the most named segments winning, and then the one

@@ -122,19 +122,26 @@ function readout(ctx, x, rows, key, text, lit, badge = null, y = 5) {
   return x + w + 4;
 }
 
-// What every part's picture gives for the readouts this frame, in the level's order: each
+// What the pictures give for the readouts this frame: first what each kind's picture gives for
+// its kind as a whole (`kindReadout`), in the order of the pictures, whether the level has a part
+// of it or not; then what every part's picture gives (`readout`), in the level's order. Each is
 // { icon, key, text, lit }, `icon` rows of letters and `key` their colours as `sprite` takes
 // them, `text` a few characters, and `lit` whether to light it as a count is lit when it rises.
-// The parts that have a picture with a readout are found once for each game.
+// Which pictures and parts give one is found once for each game.
 const READS = new WeakMap();
 function partReadouts(g, pictures) {
   let list = READS.get(g);
   if (!list || list.pictures !== pictures) {
     list = (g.parts ?? []).filter((p) => Object.hasOwn(pictures, p.kind) && pictures[p.kind].readout);
     list.pictures = pictures;
+    list.kinds = Object.values(pictures).filter((pic) => pic.kindReadout);
     READS.set(g, list);
   }
   const out = [];
+  for (const pic of list.kinds) {
+    const said = pic.kindReadout(g);
+    if (said && said.icon?.length && typeof said.text === 'string') out.push(said);
+  }
   for (const part of list) {
     const said = pictures[part.kind].readout(part, g);
     if (said && said.icon?.length && typeof said.text === 'string') out.push(said);

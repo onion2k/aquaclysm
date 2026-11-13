@@ -2,8 +2,16 @@
 // folder and one line here; nothing else names it. `src/game.js` is the one place that wires
 // parts together, and no part imports another.
 //
-// A part is plain data with a `kind` and an `id`, given in a level's list. A kind is an object,
-// the default export of its file, and every member is optional:
+// A part is plain data with a `kind` and an `id`, given in a level's list. Everything a part is,
+// it holds on itself, as plain data (numbers, strings, lists, objects, typed arrays, Sets): the
+// game is copied whole and put back (`snapshot` and `restore` in src/game.js), which is how
+// tools/reach.mjs keeps the game as it was with each place it rests, and state a kind kept
+// anywhere else (a WeakMap, its module) would not be put back. What a part shares with its
+// level's entry (a raft's `rest`, a crate's `base`) is the level's, read and never written, and is
+// shared by every copy; so is whatever a part freezes (`Object.freeze`), which is how a kind says
+// that something it worked out once (a tipper's shapes) never changes and need not be copied.
+//
+// A kind is an object, the default export of its file, and every member is optional:
 //
 //   create(def, level)   the part's live state, from its entry in the level; the entry itself,
 //                        copied, if there is no `create`. The game adds `kind`, `id`, `from`,
@@ -33,9 +41,16 @@
 //                        it may change the part, and may give back `readings`, which its boxes
 //                        are then to read every step, and `water`, still water standing in level
 //                        pixels { x0, x1, surface, bed } that the player is to float in.
+//   water(part)          still water it holds as it is now, for tools/reach.mjs, as `work`'s
+//                        `water` is, or null for none: asked every step of the search, so a tank
+//                        is felt full until its plug is opened and a player dropped in floats.
 //   lay(part, rnd, put)  for a source of liquid: lays its particles at the start, put(x, y)
 //                        for each, with `rnd` the seeded generator.
-//   source: true         it is a source of liquid, in `sources(level)`, in the level's order.
+//   source: true         it is a source of liquid, in `sources(level)`, in the level's order: a
+//                        part that lays water (`lay`) or takes it back (`inlet`). Or a function,
+//   source(def)          of the part's entry in the level, for a kind only some of whose parts are
+//                        (`isSource` in src/level.js): wet ice is a source and dry ice is not. A
+//                        level has sixteen at most, and a part that is none takes none of them.
 //   inlet(part)          for a source: where its water comes back to, asked of the level's entry
 //                        when the liquid is made: { x, y, w, h, vx, vy, back, hold } in level
 //                        pixels and pixels a second (`reset` in src/liquid.js says the rest), or
@@ -50,6 +65,26 @@
 //                        A kind that gives gifts does here what holding the ones the level
 //                        assumes does: `game.kit` already holds `level.assumes`, and `game.pack`
 //                        is the jetpack's numbers as multiples of T's (PACK in src/game.js).
+//   knobs: { name: object }  the rule's numbers that decide the feel, each object lent to the
+//                        tuning panel under its name, at `rules.<name>.<number>` (`ruleKnobs` in
+//                        src/game.js gathers them; the panel lists, changes and keeps them as it
+//                        does every module's). The rule reads the object itself, so a change made
+//                        there is the rule's own. A number read only when the page loads or a game
+//                        is made wants a line in `HINTS` in src/panel.js. Two kinds may lend one
+//                        object under one name; one name for two objects is refused.
+//   sample: { size, make(room), move?, quiet?, lively?, one? }  what a made-up one of it looks
+//                        like, for the tools that build a level of every kind (tools/kinds/samples.js,
+//                        which tools/drawn.mjs and tools/sparks.mjs draw and storm), so that a new
+//                        kind is drawn and stormed there without either tool being told of it.
+//                        `size` is [w, h], the room it wants in tiles; `make(room)` gives back its
+//                        entries, its own first of its kind, with whatever drives it, laid in the
+//                        room: { x, y, w, h } in tiles, the floor under it at row y + h; X, Y and
+//                        `floor` the same in level pixels; `tile`; `id(name)`, an id of its own in
+//                        the level; and the brushes `fill`, `tank`, `trough` and `drain` of
+//                        src/levels/grid.js's sheet. `move(part, k)` puts the part k of the way
+//                        (0 to 1) through what it does, as the game would ('work' for as `work`
+//                        puts it); `quiet(part)` stops what it gives off all the time, and
+//                        `lively(part)` starts it. `one: true` for a kind a level has one of.
 //   events: { name: 'shape' }  every event it emits, each with a line saying its shape: its
 //                        fields in braces, then what it means, as '{x, y, got} a gem was picked
 //                        up'. Every event of a part carries `id: part.id` and, said or not, an
@@ -77,7 +112,13 @@
 //   input           the controls held this step, { left, right, jet, freeze }, each true or
 //                   missing: to be read and not written
 //   ice(box)        how many cells of ice the mask has in a box of cells [x0, y0, x1, y1], the
-//                   far edges not in it, whichever part's ice it is
+//                   far edges not in it, whichever part's ice it is. It is four reads of a running
+//                   sum made again only after a field is stamped, so any part may ask it of any
+//                   box every step. Ice is counted only where it comes from a field: a solid that
+//                   carried ICE in its flags would not be
+//   solid(cx, cy)   whether a cell, in cells, stops the player or the water now: the level, every
+//                   field and every solid as last stamped (after the last step's machines, so a
+//                   part's own solids are in it where they were). Off the grid is solid
 //   look(x, y)      asks to be shown the liquid about a point in level pixels. One window is
 //                   asked for a step, the last part's to ask, and it lands a few steps later
 //   window          the last window of the liquid to land, or null: { x0, y0, w, h, cells,
@@ -88,6 +129,12 @@
 //   kit             the gifts the player holds, a Set of names; a part that gives one adds it
 //   pack            the jetpack's numbers for this run, each a multiple of T's: { thrust,
 //                   maxRise, fuelSeconds, refillGround, refillWater }; a part may change them
+//   carry(dx)       carries the player across by dx level pixels this step, as a thing they
+//                   stand on that moves does: the game moves them so before they move themselves,
+//                   stopped by what stops them, their own speed left as it was. A part says it
+//                   only when the player rides it (a crate's lid moving under them), and by how
+//                   far its solid moved, on its cells. Up and down needs no saying: a solid that
+//                   rises into the player lifts them (`unstick`), and one that sinks lets them fall
 //   want(control, on)  says whether a control beyond the three is wanted ('freeze'), so its
 //                   button is shown (game.wants)
 //   inlet(entry)    for a source: changes where its water comes back to while the game runs, an
