@@ -51,7 +51,7 @@ export const FILES = {
 //   int    whole numbers only;  step  the slider's step
 //   min, max  the slider's range;  lo, hi  the bounds no value may pass, typed or stored
 const LOADED = 'Read once when the page loads: change it in the file and reload.';
-const SHADER = 'Written into the post pass’s shaders when the page loads: change it in src/post.js and reload.';
+const SIZED = 'The post pass’s textures are made this size when the page loads: change it in src/post.js and reload.';
 const BUILT = 'Built into the sound when it starts, on the first key or touch: change it in src/sound.js and reload.';
 export const HINTS = {
   'game.step': { fixed: 'Everything advances by it, and the clock, the ghost and the golden trace are counted in it: change it in the file.' },
@@ -84,12 +84,24 @@ export const HINTS = {
   'camera.anchorY': { min: 0, max: 1 },
 
   'lights.gathered': { fixed: 'The pool of lights is made this size when the page loads.' },
-  'lights.reach': { fixed: 'It must equal lens.reach, which is written into the post pass’s shaders at load; tools/drawn.mjs holds the two equal.' },
+  'lights.reach': { lo: 0.1, note: 'The lights are gathered as far off the screen as this; lens.reach is how far they light. Change the two together: tools/drawn.mjs holds them equal in the files.' },
   'lights.*.shadow': { min: 0, max: 1, lo: 0 },
 
-  // Nearly all of the lens is written into the shaders as they are made, so it is read-only
-  // unless it is one of the few the post pass reads each frame.
-  'lens.**': { fixed: SHADER },
+  // The lens is handed to its shaders every frame, all but the three numbers its textures are
+  // made the size of. A number the shaders divide by, or count a loop by, is kept from nought and
+  // from the size that would hang the GPU.
+  'lens.lightScale': { fixed: SIZED },
+  'lens.shadowAngles': { fixed: SIZED },
+  'lens.casters': { fixed: SIZED },
+  'lens.reach': { lo: 0.1, note: 'How far the lights light; lights.reach is how far off the screen they are gathered. Change the two together.' },
+  'lens.coreSize': { lo: 0.01 },
+  'lens.headroom': { lo: 0.01 },
+  'lens.shadowReach': { lo: 0, hi: 512, note: 'Each casting light is looked along this far, march by march: further costs the GPU more.' },
+  'lens.march': { lo: 0.5, note: 'Each casting light is looked along in steps this long: shorter costs the GPU more.' },
+  'lens.shaftWidth': { int: true, lo: 0, hi: 32, min: 0, max: 16 },
+  'lens.mistLife': { lo: 0.01 },
+  'lens.dryTime': { lo: 0.01 },
+  'lens.dryBlotchSize': { lo: 0.1 },
   'lens.follow': {},
   'lens.casterHold': {},
   'lens.fade': { lo: 0.01 },
