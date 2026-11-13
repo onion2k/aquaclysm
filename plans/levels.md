@@ -50,6 +50,16 @@ Off the main line: a golden gem under a lid of ice in a basin of water, which mu
 melted without flooding the way out; three sprouts, one watered only by meltwater sent
 the long way round.
 
+Landed 2026-11-13 (merged; its play passes on the GPU, 30 of 30, in 128 to 208 seconds).
+Still to tune, once the wheel takes a need of its own (it does on level three's branch):
+
+- [ ] The last door rises in 40 to 90 seconds of burning the fall. The bar is level
+  three's: open within 30 seconds of the first water on the wheel.
+- [ ] The store's bucket fills only after two to four holes are burnt, and a player may
+  take the first hole for the wrong one. The bucket takes a need of its own, set so one
+  good hole over the far grate fills it, or the tank over it is made deeper where the
+  ice is.
+
 ## Level three: Floodgate
 
 What it is for: the freeze tool, routing and the water toys. It assumes the twin burner
@@ -123,6 +133,35 @@ beside that.
 What it cannot see: a trap made by moving water (it asks with the water standing still),
 or one shorter than the 45 seconds a goal must stay lost before it counts.
 
+## The proof flies as well as a player can
+
+Found 2026-11-13 by level two's builder and measured again: the jetpack lifts further
+tapped than held. Held from standing, the plain pack rises 85 pixels. Tapped five to seven
+times a second, as a hand can, it rises 115 to 128; tapped to the frame, 145 (the twin
+burner, 310). The reason is the rule's: a held burn at full climbing speed still burns at
+the full rate, though less than half of it is holding the player up, and a tap wastes none.
+
+The proof took 85 for the pack's reach. So a wall it calls too tall may not be, and a place
+it never searched may be somewhere to be stuck.
+
+Decided, pending the user's word (it is the feel of their jetpack): tapping stays, as the
+game's skill. Holding the jet must be enough for everything a level asks; tapping is how
+the quick go further. What follows from that:
+
+- [ ] `tools/reach.mjs` knows both flights. What a stage must reach is reached with held
+  burns alone. What a stage says is not yet reachable is not reached by the best a
+  player can do, tapped to the frame. Nowhere to be stuck is searched with the best too.
+  A stage may name places only the best reaches: those are its routes for the quick.
+- [ ] Levels one, two and three are put through it, and where a wall falls to tapping it
+  is raised, or the way over it is made a route for the quick that skips nothing the
+  proof needs.
+- [ ] The medals' gold is set from a run that taps.
+
+The other way, not taken: change the rule so a burn that is not pushing is not burning.
+Holding would then be the best there is, but the tank would be nearly halved for
+everything that is not a held climb (hovering, catching a fall, crossing a gap), and all
+three levels would be proved and tuned again.
+
 ## What the kit can and cannot do, as the levels' builders found it
 
 Learned while the kinds were built, and binding on a level's design:
@@ -148,3 +187,12 @@ Learned while the kinds were built, and binding on a level's design:
   frost part: every beat must be provable by flying, standing, floating in still water, a
   fountain worked, or frost stood where the level says.
 - **A tank that runs from the start** is wired to a lever or valve that starts on.
+- **Water lying still never comes back.** Only water that reaches a drain returns to its
+  source: a film on ice, a flat gutter or a flat step keeps it for good. Floors under
+  melting ice are grate, or steps two tiles deep.
+- **A pond deep enough to fill a bucket floats the player** off their own flame. A shallow
+  tank on a wide store, or a bucket with a smaller need.
+- **The bucket's beam runs level** to its gate at the first solid row above the bucket: the
+  gate is to the bucket's right, with open air between.
+- **A stage's search keys a resting place by where it is,** not by what the player holds
+  there: prove what comes after a gift with `holds`, not by taking the gift mid-stage.
