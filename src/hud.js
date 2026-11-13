@@ -11,6 +11,7 @@ import { C } from './palette.js';
 import { drawText, textWidth, centred, eachCell } from './font.js';
 import { sprite, GEM, GEM_KEY, GOLD, GOLD_SMALL, GOLD_KEY, FLOWER, PLANT_KEY } from './draw.js';
 import { SHELL } from './shell.js';
+import { drawScreen, drawEntry } from './settings-screen.js';
 
 // Every number of the screens' look, in canvas pixels and seconds of the shell's clock.
 export const HUD = {
@@ -244,7 +245,8 @@ function drawName(ctx, ui) {
   const x0 = Math.round((ctx.canvas.width - w) / 2);
   const y0 = HUD.nameY;
   const h = 5 * s;
-  const t = ui.clock;
+  // With motion still (`ui.motion` 0) the water stands full in the letters and nothing drips.
+  const t = ui.motion === 0 ? HUD.fillTime : ui.clock;
   const fill = HUD.fillTo * ease(t / HUD.fillTime) + 0.03 * Math.sin(t * 1.7) * ease(t / HUD.fillTime);
   const cells = [];
   eachCell(word, (c, r) => cells.push([x0 + c * s, y0 + r * s]));
@@ -338,8 +340,9 @@ function drawName(ctx, ui) {
   }
 }
 
+// A prompt blinks, but is lit steadily with motion still.
 function blinkOn(ui) {
-  return ui.clock % HUD.blink < HUD.blink * HUD.blinkOn;
+  return ui.motion === 0 || ui.clock % HUD.blink < HUD.blink * HUD.blinkOn;
 }
 
 // A padlock, for a level that is shut, and the arrows that turn the title's list. K is the
@@ -481,7 +484,7 @@ function drawTitle(ctx, ui, targets, pictures) {
   if (chosen && !chosen.open) {
     const before = ui.list[ui.chosen - 1]?.name.toUpperCase() ?? '';
     const asked = ui.shutAt !== null && ui.shutAt !== undefined && ui.clock - ui.shutAt < HUD.shutShown;
-    const shake = asked && ui.clock - ui.shutAt < 0.3 ? (Math.floor((ui.clock - ui.shutAt) * 30) % 2 ? 2 : -2) : 0;
+    const shake = asked && ui.motion !== 0 && ui.clock - ui.shutAt < 0.3 ? (Math.floor((ui.clock - ui.shutAt) * 30) % 2 ? 2 : -2) : 0;
     const line = `CLEAR ${before} TO OPEN IT`;
     const lw = 16 + textWidth(line);
     const lx = Math.round((W - lw) / 2) + shake;
@@ -528,6 +531,7 @@ function drawTitle(ctx, ui, targets, pictures) {
     say(ctx, keys, W - textWidth(keys) - 6, H - 9, ui.muted ? C.steel : C.slate);
   }
   drawFound(ctx, ui, pictures);
+  drawEntry(ctx, 6, 6, ui.touch, targets);
 }
 
 // What the readouts call a split: the level's name for it, as its `splits` give it.
@@ -545,7 +549,7 @@ function splitTable(ctx, g, x, y, times, against, upTo = times.length) {
   }
 }
 
-function drawPause(ctx, g, ui) {
+function drawPause(ctx, g, ui, targets) {
   const W = ctx.canvas.width;
   const H = ctx.canvas.height;
   ctx.fillStyle = 'rgba(11,12,20,0.62)';
@@ -562,6 +566,7 @@ function drawPause(ctx, g, ui) {
   }
   centred(ctx, ui.touch ? 'TAP TO GO ON' : 'ANY KEY TO GO ON', 196, C.yellow, 2);
   centred(ctx, ui.touch ? 'OR THE ARROW TOP RIGHT TO START AGAIN' : 'R TO START AGAIN - M SOUND', 216, C.silver);
+  drawEntry(ctx, 0, 232, ui.touch, targets, true);
 }
 
 // The cleared screen: the medal, the clock against the best, the splits, what was found, and
@@ -601,7 +606,7 @@ function drawCleared(ctx, g, ui, targets) {
   if (run.quicker && run.prev.time !== null) [line, color] = [`NEW BEST - ${delta(run.time - run.prev.time)}`, C.yellow];
   else if (run.quicker) [line, color] = ['FIRST CLEAR - YOUR TIME TO BEAT', C.yellow];
   else [line, color] = [`${delta(run.time - run.prev.time)} ON YOUR BEST ${clock(run.prev.time, true)}`, C.sky];
-  drawText(ctx, line, px + 62, my + 26, run.quicker && ui.since % 0.5 < 0.25 && ui.since < 3 ? C.white : color);
+  drawText(ctx, line, px + 62, my + 26, run.quicker && (ui.motion === 0 || (ui.since % 0.5 < 0.25 && ui.since < 3)) ? C.white : color);
   if (run.next) drawText(ctx, `${run.next.name.toUpperCase()} AT ${clock(run.next.time, false)} - ${run.next.off.toFixed(1)}S OFF`, px + 62, my + 36, C.silver);
   else drawText(ctx, 'THE BEST MEDAL THERE IS', px + 62, my + 36, C.silver);
 
@@ -662,13 +667,14 @@ export function drawHud(ctx, g, ui, pictures = PICTURES) {
   ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height);
   const targets = [];
   const state = ui.state ?? 'playing';
+  if (ui.settings) return (drawScreen(ctx, ui, targets), targets);
   if (state === 'title') {
     drawTitle(ctx, ui, targets, pictures);
     return targets;
   }
   readouts(ctx, g, ui, pictures);
   if (state === 'playing') hints(ctx, g);
-  else if (state === 'paused') drawPause(ctx, g, ui);
+  else if (state === 'paused') drawPause(ctx, g, ui, targets);
   else if (state === 'cleared') drawCleared(ctx, g, ui, targets);
   return targets;
 }

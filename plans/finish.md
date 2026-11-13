@@ -129,6 +129,7 @@ Files: `index.html`, `manifest.json`, icon files, `tools/phone.mjs` (new), `src/
   written by hand.
 - The unused `hint` machinery in `src/hud.js` goes.
 - The speed baseline (`tools/perf.json`) recorded again with the machine quiet.
+- With motion still, going under still wobbles and fringes the picture: the post pass's `wet` carries the wobble, the fringe and the tint together, so part A passes it whole. Split them in the shader, so still has no wobble or fringe and keeps the tint.
 
 Files: `src/post.js`, `src/panel.js` (`HINTS`), `tools/sparks.mjs`, `tools/perf.mjs`,
 `src/hud.js` (the hint only). Not built beside B, which draws in `src/hud.js` too, unless

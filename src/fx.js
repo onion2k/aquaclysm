@@ -560,12 +560,13 @@ export function createFx() {
     },
 
     // Hands each light the effects give to `put(x, y, radius, strength, red, green, blue)`:
-    // the flash of each burst while it fades, and a few of the sparks that glow.
-    lights(put) {
+    // the flash of each burst while it fades, and a few of the sparks that glow. The flashes are
+    // `flash` as strong (the player's motion setting, from src/main.js): none at 0.
+    lights(put, flash = 1) {
       for (const f of flashes) {
         if (f.ttl <= 0) continue;
         const left = 1 - f.age / f.ttl;
-        put(f.x, f.y, f.radius * (0.6 + 0.4 * left), f.strength * left * left, f.rgb[0], f.rgb[1], f.rgb[2]);
+        put(f.x, f.y, f.radius * (0.6 + 0.4 * left), f.strength * left * left * flash, f.rgb[0], f.rgb[1], f.rgb[2]);
       }
       let lit = 0;
       for (let i = 0; i < n && lit < FX.sparkLights; i++) {
