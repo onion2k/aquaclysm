@@ -74,7 +74,7 @@ rule lives in one file. This pass makes room.
 - [ ] Reasons to master it: medals for each level, routes for the quick, challenges. (10)
 - [ ] A random-play check that hunts for places the player can be stuck, on every level. (16)
 
-### Pass 5: finish (`plans/finish.md`, to be written)
+### Pass 5: finish (`plans/finish.md`, planned)
 
 - [ ] Comfort and access: reduced motion, states told by shape as well as colour, a
   gamepad, keys that can be changed. (14)
