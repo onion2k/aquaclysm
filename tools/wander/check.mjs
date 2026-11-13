@@ -13,6 +13,7 @@ import { toPlain, parsePlain, relink } from './plain.js';
 import { dueGoals } from './ask.js';
 import { leak, sound, nograte } from './levels.mjs';
 import { carryPlan, coverage, squareOf } from './carry.js';
+import { sweepPlaces, sweepOrder, sweepStage, moving, STILL } from './sweep.js';
 
 let failed = 0;
 const check = (name, ok, detail = '') => {
@@ -149,6 +150,65 @@ const at = (level, x, y) => {
   const c = coverage(rests, new Set([squareOf(5, 7), squareOf(110, 110), squareOf(400, 400)]));
   check('coverage counts a stage\'s resting places by square and the share of them the wanderer was in', c.places === 3 && c.looked === 2 && Math.abs(c.share - 2 / 3) < 1e-9, JSON.stringify(c));
   check('and a stage with no resting places is none looked at, not a division by nought', coverage([], new Set()).share === 0);
+}
+
+{
+  // The sweep's places: one in each square of 32 pixels, the one nearest its middle, and an order
+  // that takes the nearest next.
+  const rests = [
+    { x: 0, y: 0 }, // middle 5,7 in square 0,0: far from its middle (16,16)
+    { x: 10, y: 8 }, // middle 15,15: nearest square 0,0's middle
+    { x: 100, y: 2 }, // square 3,0
+    { x: 40, y: 2 }, // square 1,0
+    { x: 70, y: 2 }, // square 2,0
+  ];
+  const places = sweepPlaces(rests);
+  const zero = places.find((p) => p.square === '0,0');
+  check('the sweep takes one place in each square, the one nearest its middle', places.length === 4 && zero.x === 10 && zero.y === 8, JSON.stringify(places));
+  const order = sweepOrder(places, { x: 120, y: 0 }).map((p) => p.square);
+  check('and visits them nearest first from where the player is', order.join(' ') === '3,0 2,0 1,0 0,0', order.join(' '));
+}
+
+{
+  // The sweep's judgement, with a stand-in for the page and the workers: a place lost once and not
+  // when gone back to is no finding; one lost both times is; one lost but found by the stronger
+  // searches is not even gone back to; and the way out reached at a place leaves it unasked.
+  const places = ['fine', 'once', 'twice', 'doubted', 'won'].map((name, i) => ({ name, x: i * 40, y: 0 }));
+  const visits = {};
+  const page = {
+    visit: async (p) => {
+      visits[p.name] = (visits[p.name] ?? 0) + 1;
+      return p.name === 'won' ? null : { name: p.name, time: visits[p.name] };
+    },
+    ask: async (cap) => {
+      const lost = { once: cap.time === 1, twice: true, doubted: true }[cap.name];
+      return { lost: lost ? ['exit'] : [] };
+    },
+    strong: async (cap, goals) => (cap.name === 'doubted' ? [] : goals),
+  };
+  const r = await sweepStage(places, page);
+  check(
+    'a place lost is gone back to, and only a second loss, by the stronger searches too, is a finding',
+    r.findings.length === 1 && r.findings[0].place.name === 'twice' && visits.once === 2 && visits.twice === 2 && visits.doubted === 1 && visits.fine === 1 && r.kept.length === 2,
+    `findings ${r.findings.map((f) => f.place.name).join(', ')}; visits ${JSON.stringify(visits)}`,
+  );
+  check('a place where nothing could be asked is visited and not asked', r.visited.find((v) => v.place.name === 'won').cap === null);
+}
+
+{
+  // Stillness is counted by squares of 32 pixels: water jittering between the cells of one square is
+  // still, and water gone from one square to another is moving, as a share of all of it.
+  const gw = 64;
+  const a = new Uint8Array(gw * 32);
+  for (let y = 0; y < 8; y++) for (let x = 0; x < 16; x++) a[y * gw + x] = 2; // 256 particles in the first square
+  const jitter = a.slice();
+  jitter[0] = 0;
+  jitter[1] = 4; // two particles to the next cell, inside the same square
+  const flowed = a.slice();
+  for (let x = 0; x < 16; x++) (flowed[x] = 0), (flowed[x + 16] = 2); // 32 of them into the next square
+  check('water jittering between cells inside a square is still', moving(a, jitter, gw) === 0, String(moving(a, jitter, gw)));
+  const m = moving(a, flowed, gw);
+  check('and water that has gone to another square moves, as its share of all the water', Math.abs(m - 32 / 256) < 1e-9 && m > STILL, m.toFixed(3));
 }
 
 process.exit(failed ? 1 : 0);
