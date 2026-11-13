@@ -146,9 +146,13 @@ Level two is swept only at its start: its later stages are come to by melting ic
 is no goal to be set down on, or set the player down somewhere of their own, and the carry
 can come to neither.
 
-- [ ] The carry follows the level's play where the stages cannot be come to by goals: the
-  play says when each stage has been reached, and the sweep is made there, with the game
-  as the play left it. Levels two and three are swept whole that way.
+- [x] The carry follows the level's play where the stages cannot be come to by goals: the
+  play says when each stage has been reached (`await stage(name)`), and the sweep is made
+  there, with the game as the play left it. Landed 2026-11-13. Level two, swept along its
+  play in seven minutes, all six stages: nothing. Level one along its play, 684 places:
+  nothing. A dry well planted in level two's second half is found at every stage after
+  the twin burner. A place behind ice not yet melted is left for the stage that melts it.
+- [ ] Level three's play says its stages, and the level is swept along it.
 
 What it cannot see: a trap made by moving water (it asks with the water standing still),
 or one shorter than the 45 seconds a goal must stay lost before it counts.
