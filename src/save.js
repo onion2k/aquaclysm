@@ -1,7 +1,7 @@
 // What is kept in the browser between visits: for each level, the best there has been and the
 // ghost of its quickest run. One record in `localStorage` under `sluice.save.v2`:
 //
-//   { v: 2, levels: { [level]: { time, gems, blooms, gold, splits: [clock or null, ...], ghost: { every, data } } } }
+//   { v: 2, levels: { [level]: { time, gems, blooms, gold, splits: [clock or null, ...], ghost: { every, data } } }, found: [name, ...] }
 //
 // `time` is the quickest clock in seconds or null, `gems` and `blooms` the most ever taken in
 // a run (each kept on its own), `splits` the quickest run's clock at each of the level's splits,
@@ -10,6 +10,9 @@
 // run's path as `src/ghost.js` records it, or null. `gold` is true once a run has found the level's golden gem, and stays true, as the most
 // gems do; it came after the record did, so a level without it has not found it, and it needs
 // no new version. Levels sit side by side under their names, so a second level needs no third version.
+// `found` is every gift the player has ever picked up, in any level and any run, finished or not,
+// by its name, for the title to show: it came later still, so a record without it has found none.
+// It is only ever shown: a level starts with what it assumes, whatever the record says.
 // The record before this one, `{ time, gems, blooms }` under `sluice.best.v1`, was the first
 // level's: it still loads for that level, with no splits and no ghost, and is left where it is.
 //
@@ -32,6 +35,8 @@ export const SAVE = {
   // At most this many splits are kept for a level: a list longer than this was not written by this game.
   splits: 16,
   name: /^[a-z0-9-]{1,24}$/,
+  // At most this many gifts are kept as found, each under a plain name as a level is.
+  found: 16,
 };
 
 const count = (v) => (Number.isInteger(v) && v >= 0 && v < 1000 ? v : 0);
@@ -43,6 +48,9 @@ const splits = (v) => (Array.isArray(v) && v.length <= SAVE.splits ? Array.from(
 const isRecord = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
 // Only a plain true is found: the field is a later addition, and anything else in it was not written by this game.
 const found = (v) => v === true;
+// What has been found is a list of no more than SAVE.found plain names, each once: anything else in
+// the list is left out, and anything but a list is none found.
+const foundList = (v) => (Array.isArray(v) && v.length <= SAVE.found ? [...new Set(v.filter((n) => typeof n === 'string' && SAVE.name.test(n)))] : []);
 const empty = () => ({ best: { time: null, gems: 0, blooms: 0, splits: noSplits(), gold: false }, ghost: null });
 
 // One level's entry, cleaned. Splits and a ghost belong to the quickest run, so without its
@@ -65,13 +73,14 @@ const parse = (store, key) => {
   return isRecord(raw) ? raw : null;
 };
 
-// The whole record, cleaned: `{ v: 2, levels: { [level]: { best, ghost } } }`, with every
-// level that was sound in it and none that was not.
+// The whole record, cleaned: `{ v: 2, levels: { [level]: { best, ghost } }, found }`, with every
+// level that was sound in it and none that was not, and the gifts found that are plain names.
 export function readRecord(store = globalThis.localStorage) {
-  const out = { v: 2, levels: {} };
+  const out = { v: 2, levels: {}, found: [] };
   try {
     const raw = parse(store, SAVE.key);
     if (raw?.v !== 2 || !isRecord(raw.levels)) return out;
+    out.found = foundList(raw.found);
     for (const name of Object.keys(raw.levels).slice(0, SAVE.levels)) {
       if (!SAVE.name.test(name)) continue;
       const level = cleanLevel(raw.levels[name]);
@@ -118,12 +127,10 @@ export function saveRun(level, save, run, store = globalThis.localStorage) {
     },
     ghost: quicker ? cleanGhost(run.ghost) : save.ghost,
   };
-  const others = readRecord(store).levels;
+  const record = readRecord(store);
   const write = (ghost) => {
-    const levels = {};
-    for (const [name, l] of Object.entries(others)) levels[name] = { ...l.best, ghost: l.ghost };
-    levels[level] = { ...next.best, ghost };
-    store?.setItem(SAVE.key, JSON.stringify({ v: 2, levels }));
+    record.levels[level] = { best: next.best, ghost };
+    writeRecord(record, store);
   };
   try {
     write(next.ghost);
@@ -137,4 +144,34 @@ export function saveRun(level, save, run, store = globalThis.localStorage) {
     }
   }
   return next;
+}
+
+// Writes a cleaned record back whole, every level beside the gifts found.
+function writeRecord(record, store) {
+  const levels = {};
+  for (const [name, l] of Object.entries(record.levels)) levels[name] = { ...l.best, ghost: l.ghost };
+  store?.setItem(SAVE.key, JSON.stringify({ v: 2, levels, found: record.found }));
+}
+
+// The gifts ever found, by name: none from an empty store, an old record or one written before
+// the field was. It never throws.
+export const loadFound = (store = globalThis.localStorage) => readRecord(store).found;
+
+// Takes note of what the player holds in a run: every gift in `kit` that the level did not hand
+// them (`assumes`) and that is not already in `found` has just been found, and is added to the
+// record and kept there. Gives back the gifts found, the same list if there was nothing new.
+export function noteFound(found, kit, assumes = [], store = globalThis.localStorage) {
+  let fresh = null;
+  for (const name of kit) if (!found.includes(name) && !assumes?.includes(name) && SAVE.name.test(name)) (fresh ??= []).push(name);
+  if (!fresh) return found;
+  const record = readRecord(store);
+  const all = [...new Set([...record.found, ...found, ...fresh])];
+  record.found = foundList(all.slice(0, SAVE.found));
+  try {
+    writeRecord(record, store);
+  } catch {
+    // A full or forbidden store forgets what was found, and the title shows it for this visit only.
+  }
+  // What could not be kept is still known for this visit, so it is not written again every step.
+  return all;
 }

@@ -18,7 +18,7 @@ import { createCamera, CAM } from './camera.js';
 import { createFx, FX } from './fx.js';
 import { createSound, S } from './sound.js';
 import { collectLights, MAX_LIGHTS, LIGHT_FLOATS, LIGHTS } from './lights.js';
-import { loadSave, saveRun } from './save.js';
+import { loadSave, saveRun, loadFound, noteFound } from './save.js';
 import { createShell, createGovernor, createSplits, splitDelta, medalFor, nextMedal, buzzFor } from './shell.js';
 import { createRecorder, createGhost, drawGhost } from './ghost.js';
 import { T } from './tuning.js';
@@ -100,6 +100,8 @@ let quality = pinned ?? 2;
 // The session around the game, and what the run being played is judged against.
 const shell = createShell(query.has('play') ? 'playing' : 'title', LEVELS.length, LEVELS.findIndex((l) => l.id === askedFor));
 let save = loadSave(level.id);
+// Every gift ever found, in any level, for the title to show.
+let found = loadFound();
 let ghost = createGhost(save.ghost);
 let ghostDrawn = false;
 let recorder = createRecorder();
@@ -322,6 +324,7 @@ function advance(controls, live) {
   }
   if (log.length > 400) log.splice(0, log.length - 400);
   if (live) recorder.sample(game);
+  if (live) found = noteFound(found, game.kit, level.assumes);
   world();
   if (won) clearRun();
 }
@@ -383,6 +386,7 @@ function ui() {
     splits: splits.times,
     against,
     run,
+    found,
   };
 }
 
@@ -507,6 +511,10 @@ window.sluice = {
   },
   get save() {
     return save;
+  },
+  // Every gift ever found, by name, as the record keeps it.
+  get found() {
+    return found;
   },
   get run() {
     return run;

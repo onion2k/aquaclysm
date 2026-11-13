@@ -350,7 +350,31 @@ function drawLevels(ctx, ui, targets) {
   if (levels.length > 1) centred(ctx, ui.touch ? 'TAP ONE TO PLAY IT' : 'UP OR DOWN TO CHOOSE', top + rows * HUD.levelsGap + 1, C.steel);
 }
 
-function drawTitle(ctx, ui, targets) {
+// What has ever been found, in the bottom left corner of the title: whatever each kind's picture
+// makes of the names the record keeps (`found(names)`, giving { icon, key, text } or null), on a
+// plate of its own. Nothing is drawn when nothing has been found.
+function drawFound(ctx, ui, pictures) {
+  if (!ui.found?.length) return;
+  const shown = Object.values(pictures)
+    .map((p) => p.found?.(ui.found))
+    .filter((f) => f && f.icon?.length && typeof f.text === 'string');
+  if (!shown.length) return;
+  const y = ctx.canvas.height - 14;
+  let x = 6;
+  const label = 'FOUND';
+  const w = textWidth(label) + 6 + shown.reduce((n, f) => n + f.icon[0].length + 6 + textWidth(f.text) + 4, 0);
+  plate(ctx, x - 2, y - 2, w, 12, 0.7);
+  drawText(ctx, label, x, y + 1, C.steel);
+  x += textWidth(label) + 6;
+  for (const f of shown) {
+    sprite(ctx, f.icon, x, y - 1, false, f.key);
+    x += f.icon[0].length + 3;
+    drawText(ctx, f.text, x, y + 1, C.silver);
+    x += textWidth(f.text) + 7;
+  }
+}
+
+function drawTitle(ctx, ui, targets, pictures) {
   const W = ctx.canvas.width;
   const H = ctx.canvas.height;
   shade(ctx, 0, 118, 0.7, 0);
@@ -398,6 +422,7 @@ function drawTitle(ctx, ui, targets) {
     const keys = ui.full ? 'M SOUND  F FULLSCREEN' : 'M SOUND';
     say(ctx, keys, W - textWidth(keys) - 6, H - 9, ui.muted ? C.steel : C.slate);
   }
+  drawFound(ctx, ui, pictures);
 }
 
 // What the readouts call a split: the level's name for it, as its `splits` give it.
@@ -513,8 +538,9 @@ function drawCleared(ctx, g, ui, targets) {
 
 // Everything on the readouts' layer for one frame. `ui` is what the shell knows: { state,
 // clock, since, ready, touch, muted, full, best, medal, medals, totals, reach, split, splits,
-// against, run, levels, chosen, onward }, where `best.gold` and `run.gold` say whether the golden
-// gem was ever found and found in this run, `medals` are the level's, `levels` the names of the
+// against, run, levels, chosen, onward, found }, where `found` is the names of the gifts ever
+// found, and `best.gold` and `run.gold` say whether the golden gem was ever found and found in
+// this run, `medals` are the level's, `levels` the names of the
 // levels there are, `chosen` the place of the one chosen, and `onward` the next one's name or null.
 // Gives back what was drawn to be touched, each `{ on, x, y, w, h }` in the layer's pixels.
 // `pictures` is every kind's picture, unless a tool hands it others besides.
@@ -523,7 +549,7 @@ export function drawHud(ctx, g, ui, pictures = PICTURES) {
   const targets = [];
   const state = ui.state ?? 'playing';
   if (state === 'title') {
-    drawTitle(ctx, ui, targets);
+    drawTitle(ctx, ui, targets, pictures);
     return targets;
   }
   readouts(ctx, g, ui, pictures);
