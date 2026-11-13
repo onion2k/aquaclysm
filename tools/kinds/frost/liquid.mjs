@@ -1,0 +1,366 @@
+// The freeze tool with the real liquid, on its made-up level (scenes.mjs beside this) served to the
+// page for the length of the check, each scene after one of level three's beats. The whole path
+// is the real one: the control held through `sluice.hold`, the tool asking the liquid where its
+// water is (`ctx.look`, handed on by `relay` to `liquid.look`), the window landing a few steps
+// later off the GPU's readback, frost stamped into the mask and the liquid holding what is in it.
+//
+//   the fall    a stream falling across a gap from a tank whose water drains and comes back, frozen
+//               from beside it: it stands as a pillar, and the player lands and refuels on it
+//   the bucket  a leaking vessel on a gate, frozen while water is in it: it holds its weight and the
+//               gate stays open until the frost thaws, and then shuts
+//   the pool    a shallow pool's surface, frozen: it bears the player's walk, and when it thaws
+//               every particle frozen in it is water again
+//
+// and the charges, three, then none, then one back, on the readouts; how late each window was;
+// and on a phone, the freeze button shown and clear of the jet.
+//
+//   node tools/kinds/frost/liquid.mjs                on Chromium's CPU adapter (some ten minutes)
+//   node tools/kinds/frost/liquid.mjs --gpu          on the machine's GPU (a minute and a half)
+//   node tools/kinds/frost/liquid.mjs --shots dir    and pictures of each scene before, at the
+//                                                    pulse, frozen, near its thaw and after, and of
+//                                                    the readouts with three, one and no charges
+//   --size 844x390 --phone                           the window, and a touch device
+//
+// It is not in `npm run check`, which is Node only; `npm run full` runs it.
+import { mkdirSync } from 'node:fs';
+import { openFrost } from './serve.mjs';
+import { AT } from './scenes.mjs';
+
+const arg = (name, fallback = null) => {
+  const i = process.argv.indexOf(name);
+  return i < 0 ? fallback : (process.argv[i + 1] ?? '');
+};
+const gpu = process.argv.includes('--gpu');
+const shots = arg('--shots');
+const [width, height] = arg('--size', '960x540').split('x').map(Number);
+const phone = process.argv.includes('--phone');
+if (shots) mkdirSync(shots, { recursive: true });
+const tag = phone ? `phone-${width}` : `${width}`;
+
+let failed = 0;
+const check = (name, ok, detail = '') => {
+  if (!ok) failed++;
+  console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}${detail ? '   (' + detail + ')' : ''}`);
+};
+const f2 = (v) => (typeof v === 'number' ? v.toFixed(2) : String(v));
+
+const tool = await openFrost({ mode: gpu ? 'gpu' : 'soft', viewport: { width, height }, context: phone ? { hasTouch: true, isMobile: true, deviceScaleFactor: 2 } : {} });
+const { read, teleport, waitGame, waitFor, pin, press } = tool;
+const shot = async (name) => shots && tool.shot(`${shots}/${name}-${tag}.png`);
+console.log(`-- on the ${gpu ? 'GPU' : 'CPU adapter'}, ${await read(() => sluice.particles)} particles`);
+check('the registry can be served the made-up level, the coil held and its part in it', tool.served && (await read(() => sluice.level.id === 'frostcheck' && sluice.game.kit.has('frost') && !!sluice.game.byId.coil)));
+
+const TILE = 8;
+const H = 14;
+const W = 10;
+// How long frost stands whole, in seconds: FROST.lasts in src/parts/frost.js, which this file does
+// not import, so that it reads the page as a player would.
+const LASTS = 25;
+// The surface of the pool and the floor of the vessel, in level pixels.
+const SURFACE = AT.basin.y * TILE;
+const VESSEL_FLOOR = (AT.vessel.y + AT.vessel.h) * TILE;
+// Where the player waits out of the way in each room, on its floor.
+const ASIDE = { fall: { x: 34 * TILE, y: AT.floorA * TILE - H }, bucket: { x: 80 * TILE, y: AT.floorB * TILE - H }, pool: { x: 112 * TILE, y: AT.floorC * TILE - H } };
+
+// The events the tool has said so far, and the charges it has.
+const said = (type) => read((type) => sluice.log.filter((e) => e.type === type && e.id === 'coil').map((e) => ({ ...e })), type);
+const charges = () => read(() => 3 - sluice.game.byId.coil.spent.length);
+const now = () => read(() => sluice.game.time);
+// Presses the freeze with the player held at a place, and waits for the pulse to be said. Gives
+// back the event, and how many steps of the game after the press it was said, which is how late
+// its window was: the tool keeps when its press was beside the ring it draws.
+async function freezeAt(at) {
+  await teleport(at.x, at.y);
+  await pin(at);
+  await waitGame(0.3);
+  const before = (await said('freeze')).length;
+  await read((n) => (window.__frost.before = n), before);
+  await press();
+  await waitFor(() => sluice.log.filter((e) => e.type === 'freeze' && e.id === 'coil').length > window.__frost.before, 2);
+  const e = (await said('freeze'))[before] ?? null;
+  const steps = await read(() => {
+    const r = sluice.game.byId.coil.ring;
+    return r ? Math.round((r.at - r.asked) / sluice.tuning.step) : null;
+  });
+  // The ice within two cells of the player's box, where they are held: there must be none.
+  const close = await read(() => {
+    const p = sluice.game.player;
+    let n = 0;
+    for (let cy = Math.floor(p.y / 2) - 2; cy <= Math.floor((p.y + 13.999) / 2) + 2; cy++) for (let cx = Math.floor(p.x / 2) - 2; cx <= Math.floor((p.x + 9.999) / 2) + 2; cx++) if (sluice.game.mask[cy * 720 + cx] & 8) n++;
+    return n;
+  });
+  // What the vessel's sensor weighs now beside what is in it, water and ice, from the gauge over
+  // the same box, read in the same step.
+  const weighed = await read(() => {
+    const g = sluice.game;
+    const v = g.byId.vessel;
+    return { out: g.byId.leak.out, count: v.count, ice: v.ice, full: 32 * 16 * sluice.tuning.rest };
+  });
+  return { e, steps, close, weighed };
+}
+// The frost's cells in a box of level pixels, from the game's mask, and the topmost of them.
+const frostIn = (x0, y0, x1, y1) =>
+  read(
+    ([x0, y0, x1, y1]) => {
+      const g = sluice.game;
+      let n = 0;
+      let top = Infinity;
+      let left = Infinity;
+      let right = -Infinity;
+      for (let cy = Math.floor(y0 / 2); cy < Math.ceil(y1 / 2); cy++)
+        for (let cx = Math.floor(x0 / 2); cx < Math.ceil(x1 / 2); cx++)
+          if (g.mask[cy * 720 + cx] & 8) {
+            n++;
+            if (cy * 2 < top) top = cy * 2;
+            left = Math.min(left, cx * 2);
+            right = Math.max(right, cx * 2 + 2);
+          }
+      return { n, top, left, right };
+    },
+    [x0, y0, x1, y1],
+  );
+// The water in the basin, and the ice, over a second.
+const basin = () =>
+  read(async () => {
+    const out = [];
+    const t0 = sluice.game.time;
+    let last = -1;
+    await new Promise((done) => {
+      const tick = () => {
+        const g = sluice.game.byId.basin;
+        if (sluice.game.time !== last) {
+          last = sluice.game.time;
+          out.push({ count: g.count, ice: g.ice });
+        }
+        if (sluice.game.time - t0 >= 1) return done();
+        requestAnimationFrame(tick);
+      };
+      tick();
+    });
+    const mean = (k) => out.reduce((a, o) => a + o[k], 0) / out.length;
+    return { count: mean('count'), ice: mean('ice'), water: mean('count') + mean('ice') * sluice.tuning.rest };
+  });
+// The gate, from the record the page keeps every frame, between two times of the game's clock.
+const gate = (from, to) =>
+  read(
+    ([from, to]) => {
+      const r = window.__frost.rec.filter((s) => s.t >= from && s.t < to);
+      return { n: r.length, max: Math.max(...r.map((s) => s.gate)), min: Math.min(...r.map((s) => s.gate)) };
+    },
+    [from, to],
+  );
+
+// Where each scene's pulse is pressed: over the pool, a little above its surface, where the pulse
+// takes its top and the margin under the feet takes none of it; over the vessel's grate, where its
+// water runs out; and beside the stream, its near edge just past the player's margin, a little way
+// under the tank, where the stream is still dense.
+const hover = { x: (AT.basin.x + 8) * TILE, y: SURFACE - 6 - H };
+const over = { x: (AT.grate.x + AT.grate.w / 2) * TILE - W / 2, y: VESSEL_FLOOR - 10 - H };
+const stream = { x0: AT.mouth * TILE, x1: (AT.mouth + AT.mouthW) * TILE };
+const beside = { x: stream.x1 + 2, y: (AT.tankA.y1 + 1) * TILE + 24 - H };
+
+// The liquid settles, the taps run, and the vessel leaks: its gate twitches and never opens.
+await teleport(ASIDE.pool.x, ASIDE.pool.y);
+await waitGame(4);
+const t0 = await now();
+await waitGame(5);
+const twitch = await gate(t0, t0 + 5);
+console.log('-- before');
+check('the coil starts with three charges', (await charges()) === 3);
+await shot('readout-3');
+check('leaking, the vessel never holds enough to open its gate: it twitches', twitch.max < 0.5, `open ${f2(twitch.min)} to ${f2(twitch.max)} over five seconds`);
+const poolBefore = await basin();
+for (const [name, at] of [['pool', hover], ['bucket', over], ['fall', beside]]) {
+  await teleport(at.x + 24, at.y);
+  await pin({ x: at.x + 24, y: at.y });
+  await waitGame(0.4);
+  await shot(`${name}-before`);
+}
+
+// The three pulses, one after the other, inside eight seconds, so that all three charges are spent.
+console.log('-- the pulses');
+const pool = await freezeAt(hover);
+await shot('pool-pulse');
+const bucket = await freezeAt(over);
+await shot('bucket-pulse');
+const flowing = await read(() => sluice.game.byId.fall.count);
+const fall = await freezeAt(beside);
+await shot('fall-pulse');
+await pin(null);
+const firstAt = await read(() => sluice.game.byId.coil.pulses[0]?.born ?? null);
+const left = await charges();
+check('three pulses spend the three charges', left === 0, `${left} left, ${f2((await now()) - firstAt)}s after the first`);
+await teleport(ASIDE.fall.x, ASIDE.fall.y);
+await waitGame(0.5);
+await shot('readout-0');
+await press();
+await waitGame(0.6);
+const none = await said('noCharge');
+check('and a press with none left says so, and freezes nothing', none.length === 1 && (await read(() => sluice.game.byId.coil.pulses.length)) === 3, `${none.length} said`);
+check("no ice formed within two cells of the player's box, where they were when it formed", [pool, bucket, fall].every((p) => p.close === 0), [pool, bucket, fall].map((p) => p.close).join(', '));
+const steps = [pool, bucket, fall].map((p) => p.steps);
+check('each window landed a few steps after its press, and the tool took it', steps.every((n) => n >= 1 && n <= 30), `${steps.join(', ')} steps`);
+
+console.log('-- the pool');
+const poolFrost = await frostIn(hover.x - 14, SURFACE - 4, hover.x + W + 14, SURFACE + 8);
+check('a pulse over the pool freezes its surface', pool.e && pool.e.cells >= 15 && poolFrost.n >= 15 && poolFrost.top <= SURFACE + 2, `${pool.e?.cells} cells said, ${poolFrost.n} in the surface, its top ${poolFrost.top - SURFACE}px from the surface`);
+// Put on the frost's left end and walked to its right end: the feet are kept on the frost, over
+// the water, and never go down to the basin's bed.
+await teleport(poolFrost.left - 2, poolFrost.top - H - 6);
+await waitGame(0.6);
+const walk = await read(async (to) => {
+  const g = sluice.game;
+  const t0 = g.time;
+  const x0 = g.player.x;
+  let deepest = -Infinity;
+  let ground = 0;
+  let steps = 0;
+  let last = -1;
+  sluice.hold({ right: true });
+  await new Promise((done) => {
+    const tick = () => {
+      if (g.time !== last) {
+        last = g.time;
+        steps++;
+        deepest = Math.max(deepest, g.player.y + 14);
+        if (g.player.onGround) ground++;
+      }
+      if (g.player.x + 10 >= to || g.time - t0 > 2) return done();
+      requestAnimationFrame(tick);
+    };
+    tick();
+  });
+  sluice.hold({ right: false });
+  return { moved: g.player.x - x0, deepest, ground, steps };
+}, poolFrost.right);
+check(
+  "it bears the player's walk across it, their feet over the water and never down at the bed",
+  walk.moved >= 10 && walk.deepest <= SURFACE + 4 && walk.ground >= walk.steps * 0.8,
+  `walked ${f2(walk.moved)}px, the feet at most ${f2(walk.deepest - SURFACE)}px under the surface (the bed is ${TILE}), on the ground ${walk.ground} of ${walk.steps} steps`,
+);
+await shot('pool-frozen');
+const poolDuring = await basin();
+check('the pool frozen weighs what it did: water and ice together', Math.abs(poolDuring.water - poolBefore.water) < poolBefore.water * 0.04 && poolDuring.ice > 10, `${Math.round(poolBefore.water)} before; ${Math.round(poolDuring.count)} free and ${Math.round(poolDuring.ice)} cells of ice during`);
+
+console.log('-- the bucket');
+check('a pulse over the vessel freezes the water standing in it', bucket.e && bucket.e.cells >= 10, `${bucket.e?.cells} cells`);
+const w = bucket.weighed;
+const weighs = Math.min(1, (w.count + w.ice * 2) / w.full);
+check('and its sensor weighs the ice in it as water, which no sensor counts', w.ice >= 10 && Math.abs(w.out - weighs) < 0.01, `it reads ${f2(w.out)} for ${Math.round(w.count)} particles and ${w.ice} cells of ice, which is ${f2(weighs)}; the particles alone are ${f2(w.count / w.full)}`);
+await teleport(over.x - 30, over.y - 20);
+await waitGame(0.5);
+await shot('bucket-frozen');
+
+console.log('-- the fall');
+const pillar = await frostIn(stream.x0 - 8, beside.y - 10, stream.x1 + 4, beside.y + H + 16);
+check('a pulse beside the falling stream freezes it where it falls', flowing > 100 && fall.e && pillar.n >= 3, `${Math.round(flowing)} particles in the fall; ${fall.e?.cells} cells frozen, ${pillar.n} of them in the stream`);
+// Put over the frost with an empty tank and let go: they land on it, it bears them under the water
+// still pouring onto it, and their tank fills.
+await teleport((pillar.left + pillar.right) / 2 - W / 2, pillar.top - H - 4);
+await read(() => (sluice.game.player.fuel = 0));
+await waitGame(1.2);
+const landed = await read(() => ({ feet: sluice.game.player.y + 14, ground: sluice.game.player.onGround, fuel: sluice.game.player.fuel }));
+await waitGame(2);
+const stood = await read(() => ({ feet: sluice.game.player.y + 14, ground: sluice.game.player.onGround }));
+check('it stands as a pillar: the player lands on it, and their tank fills there', landed.ground && landed.feet === pillar.top && landed.fuel === 1, `feet at ${f2(landed.feet)}, the frost's top at ${pillar.top}; fuel ${f2(landed.fuel)}`);
+check('and it bears them under the stream pouring onto it', stood.ground && stood.feet === pillar.top, `feet at ${f2(stood.feet)} two seconds on`);
+await shot('fall-frozen');
+await teleport(ASIDE.fall.x, ASIDE.fall.y);
+
+// Now everything thaws, each at its time: the pool first, then the vessel, then the pillar. A
+// charge is back eight seconds after the first was spent, which the readouts show.
+console.log('-- the thaw');
+const pulses = await read(() => sluice.game.byId.coil.pulses.map((u) => ({ born: u.born, cells: u.f.total })));
+check('three pulses of frost stand at once', pulses.length === 3, pulses.map((u) => u.cells).join(', '));
+// When the first charge came back, from the record the page keeps every frame: the first frame
+// after the three were spent that had fewer spent.
+const backAt = await read((t) => {
+  const r = window.__frost.rec;
+  const out = r.findIndex((s) => s.t > t && s.spent === 3);
+  const back = r.findIndex((s, i) => i > out && s.spent < 3);
+  return out < 0 || back < 0 ? null : { at: r[back].t - t, before: r[back - 1].t - t };
+}, firstAt);
+check('a charge is back eight seconds after it was spent', backAt && backAt.before < 8 && backAt.at >= 8 - 1e-6 && backAt.at < 8.1, backAt ? `back between ${f2(backAt.before)}s and ${f2(backAt.at)}s` : 'never');
+if (shots) {
+  // The readouts with one charge: the three spent again, and the first of them come back.
+  await read(() => {
+    const c = sluice.game.byId.coil;
+    c.spent = [sluice.game.time - 8.5, sluice.game.time - 1, sluice.game.time - 0.5];
+  });
+  await waitGame(0.2);
+  await shot('readout-1');
+}
+await read((b) => (window.__frost.borns = b), pulses.map((u) => u.born));
+// A picture of a scene a second before its frost begins to thaw.
+const nearThaw = async (i, at, name) => {
+  await teleport(at.x, at.y);
+  await pin(at);
+  await read((i) => (window.__frost.i = i), i);
+  await waitFor(() => sluice.game.time - window.__frost.borns[window.__frost.i] >= 24, 30);
+  await shot(`${name}-near-thaw`);
+  await pin(null);
+};
+// Each a second before its thaw, in the order they formed, which is the order they go.
+await nearThaw(0, { x: hover.x - 20, y: SURFACE - H - 10 }, 'pool');
+await nearThaw(1, { x: over.x - 30, y: over.y - 20 }, 'bucket');
+await nearThaw(2, { x: beside.x + 20, y: beside.y }, 'fall');
+await teleport(ASIDE.pool.x, ASIDE.pool.y);
+await waitFor(() => sluice.game.byId.coil.pulses.length < 3, 6);
+await teleport(ASIDE.pool.x, ASIDE.pool.y);
+await waitGame(3);
+await shot('pool-after');
+const poolAfter = await basin();
+const poolIce = await frostIn(AT.basin.x * TILE, SURFACE - 8, (AT.basin.x + AT.basin.w) * TILE, SURFACE + 8);
+check('thawed, the pool is all water again: nothing frozen in it is lost', poolIce.n === 0 && poolAfter.ice === 0 && Math.abs(poolAfter.count - poolBefore.count) < poolBefore.count * 0.04, `${Math.round(poolBefore.count)} particles before, ${Math.round(poolAfter.count)} after, ${poolIce.n} cells of ice left`);
+
+await teleport(ASIDE.bucket.x, ASIDE.bucket.y);
+await waitFor(() => sluice.game.byId.coil.pulses.length < 2, 6);
+const thawAt = await now();
+const born = pulses[1].born;
+const held = await gate(born + 6, born + LASTS);
+// Open is three fifths open or more, a gap of over three and a half tiles under six, twice the
+// player's height, and a quarter wider than it ever twitched while it leaked. How well a pulse
+// plugs the grate depends on how much water is over it at that moment, so the gate is open from
+// 0.7 to 1 from one run to the next.
+check(
+  'frozen, the vessel holds its weight and the gate stays open until the frost thaws',
+  held.n > 300 && held.min >= 0.6 && held.min > twitch.max + 0.25,
+  `open ${f2(held.min)} to ${f2(held.max)} from 6s to ${LASTS}s after it froze, against ${f2(twitch.max)} at most while it leaked`,
+);
+await waitGame(8);
+const shut = await gate(thawAt + 4, thawAt + 8);
+check('and once it has thawed the vessel leaks again, and the gate shuts', shut.max < 0.5, `open ${f2(shut.min)} to ${f2(shut.max)} four to eight seconds after the thaw`);
+await teleport(over.x - 30, over.y - 20);
+await waitGame(0.3);
+await shot('bucket-after');
+
+await teleport(beside.x + 20, beside.y);
+await pin({ x: beside.x + 20, y: beside.y });
+await waitFor(() => !sluice.game.byId.coil.pulses.length, 6);
+await waitGame(0.5);
+await shot('fall-after');
+await pin(null);
+const gone = await frostIn(0, 0, 1440, 512);
+const thaws = await said('thaw');
+check('every pulse thaws on its time and is said gone, and no frost is left anywhere', gone.n === 0 && thaws.length === 3 && (await read(() => sluice.game.byId.coil.pulses.length)) === 0, `${thaws.length} said`);
+
+if (phone) {
+  const pads = await read(() => {
+    const box = (id) => {
+      const el = document.getElementById(id);
+      const r = el.getBoundingClientRect();
+      return { shown: !el.hidden && r.width > 0, x0: Math.round(r.left), y0: Math.round(r.top), x1: Math.round(r.right), y1: Math.round(r.bottom) };
+    };
+    return { freeze: box('freeze'), jet: box('jet') };
+  });
+  // The buttons are round, so they are clear of each other when their circles are: the distance
+  // between their middles more than the two radii.
+  const mid = (b) => ({ x: (b.x0 + b.x1) / 2, y: (b.y0 + b.y1) / 2, r: (b.x1 - b.x0) / 2 });
+  const [a, b] = [mid(pads.freeze), mid(pads.jet)];
+  const gap = Math.hypot(a.x - b.x, a.y - b.y) - a.r - b.r;
+  check('on a phone the freeze button is shown while the coil is held, and is clear of the jet', pads.freeze.shown && pads.jet.shown && gap > 4, `${Math.round(gap)}px between their rims; ${JSON.stringify(pads)}`);
+}
+check('no errors on the console', tool.errors.length === 0, [...new Set(tool.errors)].slice(0, 4).join(' | '));
+await tool.close();
+console.log(failed ? `\n${failed} failed` : '\nthe freeze tool holds with the real liquid');
+process.exit(failed ? 1 : 0);

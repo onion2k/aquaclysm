@@ -112,3 +112,4 @@ export { default as lever } from './lever.js';
 export { default as flap } from './flap.js';
 export { default as tipper } from './tipper.js';
 export { default as ice } from './ice.js';
+export { default as frost } from './frost.js';

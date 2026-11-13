@@ -9,6 +9,7 @@ import { TILE, CELL, CPT, SOLID_PLAYER } from '../levels/grid.js';
 import { T } from '../tuning.js';
 
 const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v);
+const vesselOf = (r) => [r.rest.vessel.x * CPT, r.rest.vessel.y * CPT, (r.rest.vessel.x + r.rest.vessel.w) * CPT, (r.rest.vessel.y + r.rest.vessel.h) * CPT];
 const overlaps = (p, r) => p.x < r.x + r.w && p.x + T.playerW > r.x && p.y < r.y + r.h && p.y + T.playerH > r.y;
 
 // Where a raft's deck is when it has risen this far: on a cell, because that is where it is solid.
@@ -52,9 +53,11 @@ export function floatRaft(r, rest, count, player, fits, dt) {
 export default {
   create: (def) => ({ x: def.x, y: raftTop(def, 0), w: def.w, h: def.h, rise: 0, fill: 0, moving: false, rest: def }),
   // All of the shaft, so that water still falling counts as risen.
-  probes: (r) => [[r.rest.vessel.x * CPT, r.rest.vessel.y * CPT, (r.rest.vessel.x + r.rest.vessel.w) * CPT, (r.rest.vessel.y + r.rest.vessel.h) * CPT]],
+  probes: (r) => [vesselOf(r)],
+  // Water frozen in the shaft holds the raft where it floated, though no sensor counts a frozen
+  // particle: each cell of ice in the shaft is a resting cell of water.
   step(r, ctx) {
-    floatRaft(r, r.rest, ctx.readings[0][0], ctx.player, ctx.fits, ctx.dt);
+    floatRaft(r, r.rest, ctx.readings[0][0] + ctx.ice(vesselOf(r)) * T.rest, ctx.player, ctx.fits, ctx.dt);
     r.out = r.rise / r.rest.travel;
   },
   solids: (r, put) => put(Math.round(r.x / CELL), Math.round(r.y / CELL), Math.round(r.w / CELL), Math.round(r.h / CELL), SOLID_PLAYER),
