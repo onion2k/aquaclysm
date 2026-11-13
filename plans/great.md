@@ -44,7 +44,7 @@ A later pass is designed while the one before it is built.
 Nothing below can be built side by side while every mechanism is one of a kind and every
 rule lives in one file. This pass makes room.
 
-- [ ] K. (K1, the rules, landed 2026-11-13; K2 and K3 to come.) The kit of parts: each kind of mechanism a module of its own (its rule, its
+- [ ] K. (K1, K2a and K2b landed 2026-11-13; K3, taking the old names out, to come.) The kit of parts: each kind of mechanism a module of its own (its rule, its
   picture, its light, its sound and spray), a level a list of parts, any number of each;
   levels in a registry, a way to move between them, a record for each. Level one rebuilt
   from the kit and proved the same as before. (ground for 7, 8, 9 and the user's three)

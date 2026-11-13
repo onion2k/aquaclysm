@@ -34,7 +34,7 @@ There is no pre-commit hook, no formatter and no linter installed. The tools dri
 headless Chromium through Playwright borrowed from `~/projects/artshape-game-template`
 (`PLAYWRIGHT_FROM` points elsewhere).
 
-The address takes `?noreturn` (spilled water is lost, as it was before it came back), `?panel` (the tuning panel, which the backtick key also opens), `?play` (straight into play, past the title), `?quality=N` (the post
+The address takes `?level=id` (a level from the registry; the first if none is named), `?noreturn` (spilled water is lost, as it was before it came back), `?panel` (the tuning panel, which the backtick key also opens), `?play` (straight into play, past the title), `?quality=N` (the post
 pass held at tier 0, 1 or 2, the governor left out), `?dry` (no liquid, no GPU), `?soft` (liquid on the browser's CPU
 adapter, about a fifth of real speed) and `?flat` (liquid, no post pass). The tools use
 `soft` unless told `--gpu`, so a check never lands on the GPU by accident. Since 2026-11-12
@@ -65,10 +65,18 @@ A change is played on both before it lands.
   cell with mask bit 8 is ice, and holds the liquid in it still; `liquid.look` asks for a
   window of the density, which is how the game can know where water is. The player
   and the liquid collide against the same mask (`game.mask`).
-- **The picture:** `src/draw.js` (pixel art on the back and front canvases), `src/hud.js`
-  (the readouts, on their own canvas), `src/palette.js`, `src/font.js`, `src/fx.js`
-  (particles), `src/lights.js` (what gives light), `src/camera.js`, `src/post.js` (the last
-  pass on WebGPU). **The sound:** `src/sound.js`.
+- **Three files a kind.** Its rule is `src/parts/<kind>.js`, what is seen of it is
+  `src/pictures/<kind>.js` (painted once, drawn each frame behind and in front of the
+  liquid, and what light it gives), and what answers it is `src/effects/<kind>.js` (the
+  sound and sparks of its events, the running water it is heard as, what it sprays).
+  Each folder's `index.js` lists the kinds and documents the interface at its top. A new
+  kind is those three files and three lines.
+- **The picture:** `src/draw.js` is the stage (the backdrop and its depth, the tiles, the
+  player, then every part's picture), `src/lights.js` gathers what gives light and chooses,
+  `src/hud.js` the readouts on their own canvas, `src/palette.js`, `src/font.js`,
+  `src/fx.js` (the pool of particles and the seeded chance), `src/camera.js`, `src/post.js`
+  (the last pass on WebGPU). **The sound:** `src/sound.js`, the graph and what is nobody's
+  part (the jetpack, the bed, the tune). None of these names a kind of part.
 - **The shell:** `index.html`, `src/input.js`, and `src/main.js`, the one place that wires
   everything and owns the clock. It decides nothing about the game.
 - **The persisted shape:** `src/save.js`, one record in `localStorage` under
@@ -173,6 +181,10 @@ baseline or a tolerance. Each was seen to fail with a bug put back.
 - **No fuzzer, no invariants, no mutation check, no picture tests, no leak check.**
 - **No formatter, linter, type check or pre-commit hook.** The code is formatted by hand
   to Prettier's look at 160 columns.
+- **A render of the sound is not the same twice.** Chromium sums a node's inputs in an
+  order of its own, so two renders of `tools/hear.mjs --wav` differ in a few hundred of
+  5.76 million samples by a step or two (about 107 dB down). "The sound did not change"
+  is proved by a difference no larger than that.
 - **Sound is held only by ear.** The user heard it on 2026-11-12 and said it is good as it
   is, so a change to how it sounds is a change they have not heard. `tools/hear.mjs` holds
   that every event makes a sound and nothing clips; `--wav tmp/hear.wav` writes a scripted
