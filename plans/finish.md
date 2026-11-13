@@ -134,6 +134,14 @@ Files: `src/post.js`, `src/panel.js` (`HINTS`), `tools/sparks.mjs`, `tools/perf.
 `src/hud.js` (the hint only). Not built beside B, which draws in `src/hud.js` too, unless
 their functions are seen not to meet.
 
+## Found while building, to be put right in a later part
+
+- The title's level lines are about 23 CSS pixels tall on a phone, under the 48 the buttons
+  keep: with ten levels the list wants taller lines on a coarse pointer and a list that
+  scrolls. For whoever is next in `src/hud.js` and `src/shell.js` after part A (part C).
+- The frost-plug lesson, for every level with a leaking vessel: the frost cannot freeze a
+  grate, only the three rows of cells over it, so the water must stand over the leak.
+
 ## Order
 
 A first, then C on top of it. B and D beside A (their files do not meet A's but for a line
