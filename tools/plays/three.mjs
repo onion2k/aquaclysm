@@ -16,7 +16,7 @@ import { AT } from '../../src/levels/three.js';
 const H = 14;
 const W = 10;
 
-export default async function play({ read, hold, waitGame, waitFor, gameTime, check, shot, byId }) {
+export default async function play({ read, hold, waitGame, waitFor, gameTime, check, shot, byId, stage }) {
   const f2 = (v) => (typeof v === 'number' ? v.toFixed(2) : String(v));
   console.log(`particles: ${await read(() => sluice.particles)}, post pass: ${await read(() => sluice.posted)}`);
 
@@ -157,6 +157,7 @@ export default async function play({ read, hold, waitGame, waitFor, gameTime, ch
 
   await waitGame(1);
   await shot('0-start');
+  await stage('start');
   check('the coil is on its plinth and the freeze is not wanted yet', !(await read(() => sluice.game.kit.has('frost'))) && !(await read(() => sluice.game.wants.freeze)));
 
   // ---- Beat one: the coil, and the cup under the stream frozen into a block.
@@ -166,6 +167,7 @@ export default async function play({ read, hold, waitGame, waitFor, gameTime, ch
   check('walked to the plinth, the coil is taken and the freeze is wanted', took && (await read(() => sluice.game.wants.freeze)), JSON.stringify(await said('upgrade')));
   const before = await player();
   await shot('1-coil');
+  await stage('the coil held, no frost');
   // The frost in a box of level pixels, from the game's mask: how many cells, and their extent.
   const frostIn = (box) =>
     read(([x0, y0, x1, y1]) => {
@@ -326,6 +328,11 @@ export default async function play({ read, hold, waitGame, waitFor, gameTime, ch
   check('and the gate shuts behind the player', shutBehind && (await player()).x > gateX, `the player at ${f2((await player()).x)}`);
   console.log(`     TIMED: freeze to through ${f2(dashTook)}s; passable ${f2(win.open)}s to ${f2(win.shut)}s after the freeze (the slow try: ${f2(slow.open)}s to ${f2(slow.shut)}s)`);
   await shot('3-shut-behind');
+  // The play stands frost as stage 2 does only in passing: the tub and the cup are frozen together
+  // in the dash, but the gold stair's troughs have thawed by then, and the shut gate is behind the
+  // player. Past the gate with the gate shut is stage 7's place, nearly: the cup's block may still
+  // stand for a second or two.
+  await stage('past the gate, the gate shut, no frost');
 
   // ---- Beat three: the fork. The stream fills the well while the first lever is off.
   console.log('-- beat three: the fork, the lift and the fountain');
@@ -337,6 +344,9 @@ export default async function play({ read, hold, waitGame, waitFor, gameTime, ch
   const top = await read(() => sluice.game.byId.lift.rise);
   check('and the lift rises with the player on it', rose, `risen ${f2(top)}px`);
   await shot('4-lift');
+  // The well is as full as the stream fills it in the play (four tenths), not full as stage 5 has it,
+  // and the frost of stage 5 has thawed: the lift's gems are the stage's goal, and they are got here.
+  await stage('the well full');
   // A held burn up the shaft's side and in over the alcove's floor as soon as the feet clear it.
   const alcove = await fly('into the gems\' alcove', [{ x: 296, feet: 96, tol: 8 }, { x: 260, land: true, tol: 8 }], 8);
   const lifted = await waitFor(() => ['gem8', 'gem9', 'gem10'].every((id) => sluice.game.byId[id].taken), 3);
@@ -383,6 +393,9 @@ export default async function play({ read, hold, waitGame, waitFor, gameTime, ch
   check('walked into the wall beside the nozzle, the fountain carries the player up to its head, and they step off onto the ledge', carried && stepped, `carried from x ${f2(rode.x)} up to feet ${f2(rode.top)}; now feet at ${f2((await player()).feet)}, the ledge at ${head}`);
   const sprays = await waitFor(() => sluice.game.byId.sprout1.open && sluice.game.byId.sprout2.open, 15);
   check("the fountain's spray waters the sprout at its head, and its spill the one on the low floor", sprays);
+  // Stage 3 has frost stood as well: the play's has thawed long since. The fountain runs, and the
+  // player is at its head.
+  await stage('the fountain running');
 
   // ---- Beat four: the shallows. Walked into, they are too shallow to float in and the player
   // sinks through the hatches to the low floor, no nearer the far bank.
@@ -498,6 +511,12 @@ export default async function play({ read, hold, waitGame, waitFor, gameTime, ch
   const bloomed = await waitFor(() => sluice.game.byId.sprout3.open && sluice.game.byId.sprout4.open, 30);
   check('what the tipper spills waters the sprout behind it, and only a throw reaches the one beyond the wheel', bloomed, await read(() => ['sprout3', 'sprout4'].map((id) => `${id} ${sluice.game.byId[id].water.toFixed(2)}`).join(', ')));
   await shot('9-door');
+  await stage('the door wound');
+  // Not reached by the play, and so not said: 'frost stood' (see the dash), 'on the ledge, the gate shut, no frost' (the slow try
+  // waits on the coil room's floor, not the ledge), 'fallen through the shallows, the fountain off'
+  // (the play falls through with the fountain running), 'the quick: the tub and the cup in one trip'
+  // (the play takes the long way, the ledge first), and 'the far bank, the door wound' (the player is
+  // on the far bank before the door is wound, and at the door after).
   const won = await walk({ right: true }, () => sluice.game.won, 6);
   // Throws seen from the far side: each time the tipper went over between the player's reaching the
   // far bank and the moment they could go through the last door (there, and it open), and how hard
