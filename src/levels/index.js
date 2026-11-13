@@ -24,8 +24,9 @@
 //
 // `checkLevel` says what is wrong with one, and tools/rules.mjs runs it over the registry.
 import one from './one.js';
+import two from './two.js';
 
-export const LEVELS = [one];
+export const LEVELS = [one, two];
 
 // What every level's `build()` must give back.
 export const LEVEL_HAS = ['tiles', 'base', 'start', 'parts', 'stages', 'medals', 'splits'];
