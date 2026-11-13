@@ -176,10 +176,18 @@ go mid-climb) and is recorded again; level one's proof loses one thing, a place 
 stuck beside the raft in the dry shaft, which had been got out of by a tapped flight
 higher than the pack's held reach; level two's proof is unchanged.
 
-- [ ] The rule, its number in the tuning, and a check that no way of tapping beats holding,
-  for every pack a gift can make.
-- [ ] Level one's dry shaft given a way out that a held burn makes.
-- [ ] Levels one and two proved and played again; level three takes the rule when it lands.
+- [x] The rule, its number in the tuning, and a check that no way of tapping beats holding,
+  for every pack a gift can make (`tools/jet.mjs`; a stronger search than the trial's, which
+  found 0.5 too much for the plain pack as well). Landed 2026-11-13.
+- [x] Level one's stuck place given a way out. It was not height: the cut let a player drop
+  off the rising lift back under it, and the lift came down and pinned them in its seat.
+  The seat now runs on under the wall as a drain.
+- [x] Levels one and two proved and played again.
+- [ ] Level three takes the rule (its builder has it).
+- [ ] Level two's chimney is 152 pixels and the twin burner's held climb 158: six pixels to
+  spare is too few for the main line. Shortened so the twin clears it by three tiles or
+  so and the plain pack still falls well short.
+- [ ] The lift is taught to wait for a player under it, so no level's lift can pin one.
 
 ## What the kit can and cannot do, as the levels' builders found it
 
