@@ -91,6 +91,12 @@ rule lives in one file. This pass makes room.
   and a hold; what it does under water; what it costs in fuel; and that since holding
   became the best way up (the same day) a tapped hover sits lower and melts slower (level
   two's ice went from about 2 seconds to about 3), which made this worse.
+- **The burn should be wider than the player, or slivers should go** (the same day): at
+  the frozen fall at the end of level two, a burn that is not dead centre leaves a column
+  of ice a pixel wide standing. Their two ideas: the burn in place melts wider than the
+  player; or a very thin column of ice melts away quickly. Both are worth having: the
+  second is a rule of the ice itself (ice too thin to stand, a cell or two wide with
+  nothing beside it, goes in a moment), and would tidy every melt, flown or standing.
 
 ## What only the user can do
 
