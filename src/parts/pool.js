@@ -6,6 +6,11 @@ import { TILE, CELL } from '../levels/grid.js';
 import { T } from '../tuning.js';
 
 export default {
+  // A made-up one, for the tools that build a level of every kind: a trough, brim-full.
+  sample: {
+    size: [6, 4],
+    make: (r) => [{ kind: 'pool', id: r.id('pool'), ...r.trough(r.x + 1, r.y + 1, r.x + 4, r.y + 2) }],
+  },
   source: true,
   // It is laid to its brim at resting density, so it stands as still as it starts.
   lay(t, rnd, put) {

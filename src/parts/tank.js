@@ -7,6 +7,16 @@ import { TILE, CELL, CPT, SOLID_WATER, SOLID_PLAYER } from '../levels/grid.js';
 import { T } from '../tuning.js';
 
 export default {
+  // A made-up one, for the tools that build a level of every kind: a tank over open air, opened by
+  // a valve beside it. Moved, it is open.
+  sample: {
+    size: [14, 12],
+    make: (r) => [
+      { kind: 'valve', id: r.id('valve'), x: r.X, y: r.floor - 16, w: 16, h: 16 },
+      { kind: 'tank', id: r.id('tank'), from: r.id('valve'), ...r.tank(r.x + 3, r.y, r.x + 13, r.y + 8, r.x + 7, r.x + 8) },
+    ],
+    move: (t, k) => Object.assign(t, { open: k > 0, out: k > 0 ? 1 : 0 }),
+  },
   source: true,
   create: (def) => ({ ...def, open: false }),
   // It follows its `from` in the same step, after it in the level's list, so a valve flown into

@@ -11,6 +11,12 @@ const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v);
 const boxOf = (pit) => [pit.x * CPT, pit.y * CPT, (pit.x + pit.w) * CPT, (pit.y + pit.h) * CPT];
 
 export default {
+  // A made-up one, for the tools that build a level of every kind: a box of floor to be flooded,
+  // with air over it for what a flood throws up.
+  sample: {
+    size: [8, 10],
+    make: (r) => [{ kind: 'pit', id: r.id('pit'), x: r.x, y: r.y + 4, w: 8, h: 6 }],
+  },
   probes: (pit) => [boxOf(pit)],
   // Water frozen in it is as full as it was, though no sensor counts a frozen particle: each cell
   // of ice in the box is a resting cell of water.

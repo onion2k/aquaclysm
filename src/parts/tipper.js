@@ -127,6 +127,13 @@ function move(t, to, ctx) {
 }
 
 export default {
+  // A made-up one, for the tools that build a level of every kind: upright over the floor. Moved,
+  // it is over, as `work` puts it.
+  sample: {
+    size: [8, 10],
+    make: (r) => [{ kind: 'tipper', id: r.id('tipper'), x: r.x + 1, y: r.y + 3, w: 4, h: 5, side: 1 }],
+    move: 'work',
+  },
   // How it leans, tips and rights itself, lent to the tuning panel at `rules.tip`.
   knobs: { tip: TIP },
   events: {

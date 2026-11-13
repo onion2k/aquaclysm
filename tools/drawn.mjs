@@ -15,6 +15,8 @@
 import { readFileSync } from 'node:fs';
 import { buildLevel, TILE, W, H, PX_W, PX_H, HATCH, EMPTY, ROCK, sheet, maskOf } from '../src/level.js';
 import { createGame, step, raftTop, PROBES } from '../src/game.js';
+import { twoOfEverything, move } from './kinds/samples.js';
+import { placeOf } from '../src/pictures/place.js';
 import { T } from '../src/tuning.js';
 import { C } from '../src/palette.js';
 import * as drawModule from '../src/draw.js';
@@ -54,6 +56,9 @@ const problem = (kind, what) => problems.has(kind) || problems.set(kind, what);
 // whole-pixel translation, and nothing else: asking it for anything dearer is an error, so a
 // drawing that reaches for an arc or a transparency fails here rather than on a phone.
 const MARGIN = 32;
+// Whether copies are logged beside the rectangles: only where a part's whole picture is compared,
+// since a part drawn from sprites changes only in which sprite is copied.
+let logImages = false;
 const ALLOWED = new Set(['canvas', 'fillStyle', 'fillRect', 'clearRect', 'drawImage', 'save', 'restore', 'translate']);
 function recordingCanvas(width = 300, height = 150) {
   const canvas = { width, height, recording: true };
@@ -94,6 +99,12 @@ function recordingCanvas(width = 300, height = 150) {
         if (sx < 0 || sy < 0 || sx + sw > src.width || sy + sh > src.height) problem('image', `drawImage reads outside its source: ${a.join(', ')} of ${src.width}x${src.height}`);
       }
       mix(3, src ? src.width : 0, ...a.map((n) => n | 0), state.tx, state.ty);
+      // A copy is logged as the box it lands in and which part of which canvas it was, so that a
+      // part drawn from sprites is seen to change when it does.
+      if (state.log && logImages) {
+        const [w, h] = a.length === 8 ? [a[6], a[7]] : a.length === 4 ? [a[2], a[3]] : [src?.width, src?.height];
+        state.log.push([dx + state.tx, dy + state.ty, w, h, `image ${src?.width}x${src?.height}#${stateOf.get(src)?.sum}:${a.length === 8 ? `${a[0]},${a[1]}` : 'all'}`]);
+      }
     },
     save() {
       state.stack.push([state.tx, state.ty, state.fillStyle]);
@@ -380,79 +391,28 @@ check('createArt paints the level without throwing', !artThrew, artThrew);
 const first = run(states, 'first');
 const second = run(states, 'second');
 
-// A made-up level with two of every kind of part, one set in each half, the second the first
-// moved 90 tiles right: two tanks each with its valve, two pools, two buckets each hauling its
-// gate, two wells each driving its lift, two wheels each winding its door, two pits, two rafts,
-// two gems, two sprouts, two exits and two lamps. Each half is spaced so that nothing of one
-// part is drawn over another's place.
-const HALF = 90;
-function twoOfEverything() {
-  const { tiles, fill, tank, trough } = sheet();
-  fill(0, 0, W - 1, 1, ROCK);
-  fill(0, 56, W - 1, H - 1, ROCK);
-  fill(0, 0, 1, H - 1, ROCK);
-  fill(W - 2, 0, W - 1, H - 1, ROCK);
-  const parts = [];
-  for (const n of [1, 2]) {
-    const dx = (n - 1) * HALF;
-    const px = dx * TILE;
-    parts.push(
-      { kind: 'valve', id: `valve${n}`, x: px + 4 * TILE, y: 20 * TILE, w: 16, h: 16 },
-      { kind: 'tank', id: `tank${n}`, from: `valve${n}`, ...tank(dx + 8, 4, dx + 18, 12, dx + 12, dx + 13) },
-      { kind: 'pool', id: `pool${n}`, ...trough(dx + 20, 10, dx + 23, 11) },
-      { kind: 'bucket', id: `bucket${n}`, x: dx + 26, y: 40, w: 10, h: 8, drop: 3 * TILE },
-      { kind: 'bars', id: `gate${n}`, flavour: 'gate', from: `bucket${n}`, x: dx + 40, y: 48, w: 2, h: 8 },
-      { kind: 'well', id: `well${n}`, x: dx + 46, y: 40, w: 5, h: 16 },
-      { kind: 'lift', id: `lift${n}`, from: `well${n}`, x: dx + 54, y: 56, w: 6, travel: 20 * TILE },
-      { kind: 'wheel', id: `wheel${n}`, cx: (dx + 70) * TILE, cy: 25 * TILE, r: 22, zone: { x: dx + 66, y: 21, w: 5, h: 9 } },
-      { kind: 'bars', id: `door${n}`, flavour: 'door', from: `wheel${n}`, x: dx + 82, y: 24, w: 2, h: 8 },
-      { kind: 'pit', id: `pit${n}`, x: dx + 4, y: 50, w: 8, h: 6 },
-      { kind: 'raft', id: `raft${n}`, x: px + 14 * TILE, y: 46 * TILE - 4, w: 24, h: 4, travel: 10 * TILE, vessel: { x: dx + 14, y: 30, w: 5, h: 16 } },
-      { kind: 'gem', id: `gem${n}`, x: px + 24 * TILE, y: 20 * TILE },
-      { kind: 'sprout', id: `sprout${n}`, x: px + 44 * TILE, y: 56 * TILE - T.sproutH / 2 },
-      { kind: 'exit', id: `exit${n}`, x: px + 84 * TILE, y: 50 * TILE, w: 24, h: 40 },
-      { kind: 'lamp', id: `lamp${n}`, x: px + 22 * TILE + 4, y: 30 * TILE + 4 },
-    );
-  }
-  return { id: 'two of everything', tiles, base: maskOf(tiles), start: { x: 6 * TILE, y: 56 * TILE - T.playerH }, parts };
-}
-const twos = twoOfEverything();
-
-// Each part's state moved from how it starts to another, as the game would move it, for the
-// check that changing one part changes the drawing at its own place and nowhere else.
-const MOVES = {
-  valve: (v) => Object.assign(v, { open: true, spin: 1, out: 1 }),
-  tank: (t) => Object.assign(t, { open: true, out: 1 }),
-  bucket: (b) => Object.assign(b, { dy: b.drop, fill: 1, full: true, out: 1 }),
-  bars: (b) => Object.assign(b, { open: 0.5, out: 0.5 }),
-  well: (w) => (w.out = 1),
-  lift: (l) => Object.assign(l, { rise: l.travel / 2, charge: 1, out: 0.5 }),
-  wheel: (w) => Object.assign(w, { angle: 1.1, omega: 4, progress: 0.5, out: 0.5 }),
-  raft: (r) => Object.assign(r, { rise: r.rest.travel, y: raftTop(r.rest, r.rest.travel), out: 1 }),
-  gem: (m) => Object.assign(m, { taken: true, out: 1 }),
-  sprout: (s) => Object.assign(s, { water: 1, open: true, out: 1 }),
+// Made-up levels with two of every kind there is, one in each half, each in a room of its own,
+// built from what each kind says a made-up one of it looks like (tools/kinds/samples.js): a new
+// kind is drawn here as soon as it says, and this file is not told of it. A part's place is its
+// room, which holds what it is wired to as well.
+const levels = twoOfEverything();
+const allKinds = Object.keys(KINDS);
+const span = (p, lv) => {
+  const r = lv.roomOf[p.id];
+  return [r.x0 - TILE, r.x1 + TILE];
 };
-
-// Where a part is, as a span of level pixels across the level: its own, and that of what it is
-// wired to either way, a tile wider each side. The two halves are 720 pixels apart, so a part
-// drawn at the other one's place is far outside its own span.
-function ownSpan(q) {
-  if (q.cx !== undefined) return [q.cx - q.r - 8, q.cx + q.r + 8];
-  if (q.vessel) return [q.vessel.x * TILE, (q.vessel.x + q.vessel.w) * TILE];
-  if (q.kind === 'gem' || q.kind === 'sprout' || q.kind === 'lamp') return [q.x - 8, q.x + 8];
-  if (['valve', 'exit'].includes(q.kind)) return [q.x, q.x + q.w];
-  return [q.x * TILE, (q.x + q.w) * TILE];
-}
-function span(p, lv) {
-  const all = lv.parts.filter((q) => q === p || q.id === p.from || q.from === p.id).map(ownSpan);
-  return [Math.min(...all.map((s) => s[0])) - TILE, Math.max(...all.map((s) => s[1])) + TILE];
-}
+const middle = (p, lv) => {
+  const r = lv.roomOf[p.id];
+  return [(r.x0 + r.x1) / 2, (r.y0 + r.y1) / 2];
+};
 
 // Everything drawn of a frame, back and front, in level pixels, as [x, y, w, h, colour].
 function drawnOf(art, g, cam) {
   back.state.log = [];
   front.state.log = [];
+  logImages = true;
   frame(art, g, cam, 'two of everything');
+  logImages = false;
   const log = [...back.state.log, ...front.state.log].map(([x, y, w, h, c]) => [x + cam.x, y + cam.y, w, h, c]);
   back.state.log = front.state.log = null;
   return log;
@@ -471,21 +431,23 @@ function unlike(a, b) {
   return out;
 }
 
-// The camera on a part: on its middle, or on its well and lift together, or its wheel.
-const middle = (p) => (p.cx !== undefined ? [p.cx, p.cy] : p.vessel ? [(p.vessel.x + 2) * TILE, (p.vessel.y + 8) * TILE] : ['gem', 'sprout', 'lamp', 'valve', 'exit'].includes(p.kind) ? [p.x, p.y] : [(p.x + p.w / 2) * TILE, (p.y + (p.h ?? 0) / 2) * TILE]);
-
 // The made-up level, as it starts and with every part moved, with the camera swept over it,
 // held to all the same as level one is.
-{
+for (const twos of levels) {
   const art = createArt(twos);
   for (const moved of [false, true])
     for (let y = 0; y <= PX_H - VIEW_H; y += 121)
       for (let x = 0; x <= PX_W - VIEW_W; x += 160) {
         const g = createGame(twos);
-        if (moved) for (const q of g.parts) MOVES[q.kind]?.(q);
+        if (moved) for (const q of g.parts) move(twos, q);
         g.time = 90 + x / 100 + y / 1000;
-        frame(art, g, { x, y }, `two of everything${moved ? ', moved' : ''}: camera at ${x},${y}`);
+        frame(art, g, { x, y }, `${twos.id}${moved ? ', moved' : ''}: camera at ${x},${y}`);
       }
+}
+{
+  const sampled = new Set(levels.flatMap((lv) => lv.rooms.map((r) => r.kind)));
+  const missing = allKinds.filter((k) => !sampled.has(k));
+  check('every kind there is says what a made-up one looks like, and is in the levels of every kind', !missing.length, missing.length ? `no sample: ${missing.join(', ')}` : `${sampled.size} kinds in ${levels.length} level${levels.length > 1 ? 's' : ''}`);
 }
 check('nothing throws while drawing', !problems.has('throw'), problems.get('throw'));
 check('every rectangle and copy is at whole pixels', !problems.has('fraction'), problems.get('fraction'));
@@ -731,93 +693,100 @@ function frontLog(art, g, cam) {
   check('a light whose reach touches the screen is gathered', found, `a gem ${off}px off the screen`);
 }
 
-// The made-up level with two of everything: each part is drawn at its own place and lit by its
-// own light. A part moved from how it starts changes the drawing, and changes it only across
-// its own span and that of what it is wired to; what a part paints once is painted there; and
-// with the camera on a part, its light is gathered, at its own place.
+// The made-up levels with two of everything: each part is drawn at its own place and lit by its
+// own light. A part moved from how it starts changes the drawing, and changes it only across its
+// own room, which holds what it is wired to; what a part paints once is painted there; each is
+// drawn in its room; and with the camera on a part, its light is gathered, at its own place.
 {
-  const camAt = (p) => camOn(...middle(p));
   const outside = (log, [x0, x1]) => log.filter(([x, , w]) => x + w <= x0 || x >= x1);
   const moved = [];
   const stray = [];
   const still = [];
-  for (const def of twos.parts) {
-    if (!MOVES[def.kind]) continue;
-    const before = createGame(twos);
-    const after = createGame(twos);
-    MOVES[def.kind](after.byId[def.id]);
-    before.time = after.time = 7.3;
-    for (const g of [before, after]) Object.assign(g.player, { x: 6 * TILE, y: 2 * TILE });
-    const cam = camAt(def);
-    const changed = unlike(drawnOf(createArt(twos), before, cam), drawnOf(createArt(twos), after, cam));
-    if (!changed.length) still.push(def.id);
-    const away = outside(changed, span(def, twos));
-    if (away.length) stray.push(`${def.id} at ${away[0].slice(0, 4).join(',')}`);
-    moved.push(def.id);
-  }
-  check('two of everything: moving each part changes the picture', still.length === 0 && moved.length >= 20, still.length ? `nothing changed for ${still.join(', ')}` : `${moved.length} parts moved`);
-  check('and only at its own place and what it is wired to', stray.length === 0, stray.length ? stray.slice(0, 4).join('; ') : `${moved.length} parts`);
-
-  // What each part paints once: the level's art with the part, against the art without it.
-  const painted = (lv) => {
-    logAll = true;
-    try {
-      const art = createArt(lv);
-      return [...stateOf.get(art.backdrop).log, ...stateOf.get(art.tiles).log];
-    } finally {
-      logAll = false;
-    }
-  };
-  const whole = painted(twos);
   const unpainted = [];
   const astray = [];
   let looked = 0;
-  for (const def of twos.parts) {
-    if (!PICTURES[def.kind]?.paint) continue;
-    looked++;
-    const changed = unlike(whole, painted({ ...twos, parts: twos.parts.filter((q) => q !== def) }));
-    if (!changed.length) unpainted.push(def.id);
-    const away = outside(changed, span(def, twos));
-    if (away.length) astray.push(`${def.id} at ${away[0].slice(0, 4).join(',')}`);
-  }
-  check('two of everything: what each part paints once is painted at its own place', looked >= 14 && unpainted.length === 0 && astray.length === 0, unpainted.length ? `nothing painted for ${unpainted.join(', ')}` : astray.length ? astray.slice(0, 4).join('; ') : `${looked} parts painted`);
-
-  // Each lamp's lantern and each exit, which do not move, are drawn where they are.
   const there = [];
-  for (const def of twos.parts.filter((q) => q.kind === 'lamp' || q.kind === 'exit')) {
-    const g = createGame(twos);
-    g.time = 7.3;
-    const cam = camAt(def);
-    const log = drawnOf(createArt(twos), g, cam);
-    const box = def.kind === 'lamp' ? [def.x - 2, def.y - 6, def.x + 3, def.y + 2] : [def.x, def.y, def.x + def.w, def.y + def.h];
-    const n = log.filter(([x, y, w, h]) => x < box[2] && x + w > box[0] && y < box[3] && y + h > box[1]).length;
-    if (n < 4) there.push(`${def.id} has ${n}`);
-  }
-  check('two of everything: each lamp and each exit is drawn at its own place', there.length === 0, there.join('; ') || 'two lamps, two exits');
-
-  // Lit by its own light: with a view the height of the level over a part, a light of its kind
-  // within its own span. A work lamp hangs well above its machine, so the view is all of the column.
-  const LIT = { valve: LIGHTS.valveShut, bucket: LIGHTS.bucket, lift: LIGHTS.lift, wheel: LIGHTS.wheel, gem: LIGHTS.gem, sprout: LIGHTS.sprout, exit: LIGHTS.exit, lamp: LIGHTS.lamp };
   const unlit = [];
   let lit = 0;
-  for (const def of twos.parts) {
-    const light = LIT[def.kind];
-    if (!light) continue;
-    const g = createGame(twos);
-    g.time = 7.3;
-    if (def.kind === 'sprout') g.byId[def.id].water = 0.5;
-    const cam = camAt(def);
-    const out = new Float32Array(MAX_LIGHTS * LIGHT_FLOATS);
-    const n = collectLights(g, { view: { x: cam.x, y: 0, w: VIEW_W, h: PX_H } }, out);
-    const [x0, x1] = ownSpan(def).map((v, i) => v + (i ? TILE : -TILE));
-    let found = false;
-    for (let i = 0; i < n; i++) {
-      const [x, , radius] = out.subarray(i * LIGHT_FLOATS, i * LIGHT_FLOATS + 3);
-      found ||= radius === light.radius && x >= x0 && x < x1;
+  for (const twos of levels) {
+    const camAt = (p) => camOn(...middle(p, twos));
+    const own = twos.parts.filter((def) => twos.roomOf[def.id].id === def.id);
+    for (const def of own) {
+      const before = createGame(twos);
+      const after = createGame(twos);
+      if (!move(twos, after.byId[def.id])) continue;
+      before.time = after.time = 7.3;
+      for (const g of [before, after]) Object.assign(g.player, { ...twos.start });
+      const cam = camAt(def);
+      const changed = unlike(drawnOf(createArt(twos), before, cam), drawnOf(createArt(twos), after, cam));
+      if (!changed.length) still.push(def.id);
+      const away = outside(changed, span(def, twos));
+      if (away.length) stray.push(`${def.id} at ${away[0].slice(0, 4).join(',')}`);
+      moved.push(def.id);
     }
-    if (found) lit++;
-    else unlit.push(def.id);
+
+    // What each part paints once: the level's art with the part, against the art without it.
+    const painted = (lv) => {
+      logAll = true;
+      try {
+        const art = createArt(lv);
+        return [...stateOf.get(art.backdrop).log, ...stateOf.get(art.tiles).log];
+      } finally {
+        logAll = false;
+      }
+    };
+    const whole = painted(twos);
+    for (const def of twos.parts) {
+      if (!PICTURES[def.kind]?.paint) continue;
+      looked++;
+      const changed = unlike(whole, painted({ ...twos, parts: twos.parts.filter((q) => q !== def) }));
+      if (!changed.length) unpainted.push(def.id);
+      const away = outside(changed, span(def, twos));
+      if (away.length) astray.push(`${def.id} at ${away[0].slice(0, 4).join(',')}`);
+    }
+
+    // Each part with a picture that draws every frame is drawn in its own room, moved as its
+    // sample says if it draws nothing as it starts (frost is nothing until it is made).
+    for (const def of own) {
+      const pic = PICTURES[def.kind];
+      if (!pic || !(pic.back || pic.under || pic.front)) continue;
+      const g = createGame(twos);
+      g.time = 7.3;
+      const r = twos.roomOf[def.id];
+      const inRoom = (log) => log.filter(([x, y, w, h]) => x < r.x1 && x + w > r.x0 && y < r.y1 && y + h > r.y0).length;
+      let n = inRoom(drawnOf(createArt(twos), g, camAt(def)));
+      if (n < 4 && move(twos, g.byId[def.id])) n = inRoom(drawnOf(createArt(twos), g, camAt(def)));
+      if (n < 4) there.push(`${def.id} has ${n}`);
+    }
+
+    // Lit by its own light: what its picture says it gives, gathered with a view the height of the
+    // level over it, at its own place. A work lamp hangs well above its machine.
+    for (const def of own) {
+      const pic = PICTURES[def.kind];
+      if (!pic?.lights) continue;
+      const g = createGame(twos);
+      g.time = 7.3;
+      twos.roomOf[def.id].sample.lively?.(g.byId[def.id]);
+      const gives = [];
+      pic.lights(g.byId[def.id], g, (x, y, light) => gives.push(light.radius), placeOf(twos));
+      if (!gives.length) continue;
+      const cam = camAt(def);
+      const out = new Float32Array(MAX_LIGHTS * LIGHT_FLOATS);
+      const n = collectLights(g, { view: { x: cam.x, y: 0, w: VIEW_W, h: PX_H } }, out);
+      const [x0, x1] = span(def, twos);
+      let found = false;
+      for (let i = 0; i < n; i++) {
+        const [x, , radius] = out.subarray(i * LIGHT_FLOATS, i * LIGHT_FLOATS + 3);
+        found ||= gives.includes(radius) && x >= x0 && x < x1;
+      }
+      if (found) lit++;
+      else unlit.push(def.id);
+    }
   }
+  check('two of everything: moving each part changes the picture', still.length === 0 && moved.length >= 30, still.length ? `nothing changed for ${still.join(', ')}` : `${moved.length} parts moved`);
+  check('and only at its own place and what it is wired to', stray.length === 0, stray.length ? stray.slice(0, 4).join('; ') : `${moved.length} parts`);
+  check('two of everything: what each part paints once is painted at its own place', looked >= 14 && unpainted.length === 0 && astray.length === 0, unpainted.length ? `nothing painted for ${unpainted.join(', ')}` : astray.length ? astray.slice(0, 4).join('; ') : `${looked} parts painted`);
+  check('two of everything: each part is drawn in its own room', there.length === 0, there.join('; ') || 'every one');
   check('two of everything: each part that gives light is lit by its own, at its own place', unlit.length === 0 && lit >= 16, unlit.length ? `no light of its own for ${unlit.join(', ')}` : `${lit} parts lit`);
 }
 

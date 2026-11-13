@@ -185,6 +185,14 @@ function gone(p, ctx, u, all) {
 }
 
 export default {
+  // A made-up one, for the tools that build a level of every kind: the tool, with a slab of frost
+  // to stand when moved, as `work` stands it. There is one in a level, so there is one sample.
+  sample: {
+    one: true,
+    size: [8, 5],
+    make: (r) => [{ kind: 'frost', id: r.id('frost'), proof: [{ x: r.X + 8, y: r.Y + 8, w: 40, h: 16 }] }],
+    move: 'work',
+  },
   // The tool's numbers and the melting it shares with the ice, lent to the tuning panel at
   // `rules.freeze` and `rules.heat`.
   knobs: { freeze: FROST, heat: HEAT },

@@ -21,6 +21,13 @@ const tileIn = (def, tx, ty) => {
 const cellIn = (def, cx, cy) => tileIn(def, Math.floor(cx / CPT), Math.floor(cy / CPT));
 
 export default {
+  // A made-up one, for the tools that build a level of every kind: a slab of dry ice in the air.
+  // Moved, it is melted, as `work` melts it.
+  sample: {
+    size: [8, 4],
+    make: (r) => [{ kind: 'ice', id: r.id('ice'), x: r.x + 1, y: r.y + 1, w: 6, h: 2 }],
+    move: 'work',
+  },
   // How fast the flame melts it, lent to the tuning panel at `rules.heat`; the frost lends the same.
   knobs: { heat: HEAT },
   // Only wet ice lays water, and so only wet ice is a source: dry ice takes none of the liquid's

@@ -115,6 +115,11 @@ export function surfaceOf(base, count, [x0, y0, x1, y1]) {
 }
 
 export default {
+  // A made-up one, for the tools that build a level of every kind: on the floor.
+  sample: {
+    size: [4, 3],
+    make: (r) => [{ kind: 'crate', id: r.id('crate'), x: r.X + 8, y: r.floor - 8 }],
+  },
   events: { knock: '{x, y, speed, wet} the crate was stopped hard: by a wall or the floor (wet 0), or by the water it fell into (wet 1)' },
   create: (def, level) => ({ x: def.x, y: def.y, w: CRATE.w, h: CRATE.h, vx: 0, vy: 0, surface: null, afloat: false, ridden: false, quiet: 0, base: level.base }),
   probes(c) {

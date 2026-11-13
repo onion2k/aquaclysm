@@ -72,6 +72,19 @@
 //                        there is the rule's own. A number read only when the page loads or a game
 //                        is made wants a line in `HINTS` in src/panel.js. Two kinds may lend one
 //                        object under one name; one name for two objects is refused.
+//   sample: { size, make(room), move?, quiet?, lively?, one? }  what a made-up one of it looks
+//                        like, for the tools that build a level of every kind (tools/kinds/samples.js,
+//                        which tools/drawn.mjs and tools/sparks.mjs draw and storm), so that a new
+//                        kind is drawn and stormed there without either tool being told of it.
+//                        `size` is [w, h], the room it wants in tiles; `make(room)` gives back its
+//                        entries, its own first of its kind, with whatever drives it, laid in the
+//                        room: { x, y, w, h } in tiles, the floor under it at row y + h; X, Y and
+//                        `floor` the same in level pixels; `tile`; `id(name)`, an id of its own in
+//                        the level; and the brushes `fill`, `tank`, `trough` and `drain` of
+//                        src/levels/grid.js's sheet. `move(part, k)` puts the part k of the way
+//                        (0 to 1) through what it does, as the game would ('work' for as `work`
+//                        puts it); `quiet(part)` stops what it gives off all the time, and
+//                        `lively(part)` starts it. `one: true` for a kind a level has one of.
 //   events: { name: 'shape' }  every event it emits, each with a line saying its shape: its
 //                        fields in braces, then what it means, as '{x, y, got} a gem was picked
 //                        up'. Every event of a part carries `id: part.id` and, said or not, an

@@ -101,6 +101,16 @@ const middle = (f, at) => {
 };
 
 export default {
+  // A made-up one, for the tools that build a level of every kind: hung on a hinge in the air,
+  // wired from a lamp that a tool sets. Moved, it is over, as `work` puts it.
+  sample: {
+    size: [8, 8],
+    make: (r) => [
+      { kind: 'lamp', id: r.id('key'), x: r.X + 4, y: r.Y + 4 },
+      { kind: 'flap', id: r.id('flap'), from: r.id('key'), x: r.x + 4, y: r.y + 2, len: 3, a: 90, b: 0 },
+    ],
+    move: 'work',
+  },
   // How it swings, lent to the tuning panel at `rules.swing`.
   knobs: { swing: SWING },
   events: {

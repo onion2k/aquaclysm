@@ -52,6 +52,15 @@ export function nozzleInlet(f, on) {
 const always = (def) => def.from === undefined || def.from === null;
 
 export default {
+  // A made-up one, for the tools that build a level of every kind: its nozzle on a drain in the
+  // floor. On or off, it is drawn the same: its column is the liquid's.
+  sample: {
+    size: [12, 12],
+    make: (r) => {
+      r.drain(r.x + 4, r.x + 7, r.y + r.h - 1);
+      return [{ kind: 'fountain', id: r.id('fountain'), x: r.x + 5, y: r.y + r.h - 1, rise: 5 }];
+    },
+  },
   source: true,
   // A fountain the liquid cannot throw, or one with no drain under it to keep its water in, is
   // refused here, by name, and not left to misbehave on the page.

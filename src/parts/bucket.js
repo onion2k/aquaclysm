@@ -14,6 +14,16 @@ const top = (b) => b.y * CPT + Math.round(b.dy / CELL);
 const inside = (b) => [(b.x + 1) * CPT, top(b) + CPT, (b.x + b.w - 1) * CPT, top(b) + (b.h - 1) * CPT];
 
 export default {
+  // A made-up one, for the tools that build a level of every kind: hung over the floor, hauling a
+  // gate beside it. Moved, it is filled and sinking.
+  sample: {
+    size: [16, 14],
+    make: (r) => [
+      { kind: 'bucket', id: r.id('bucket'), x: r.x + 1, y: r.y + 2, w: 10, h: 8, drop: 3 * r.tile },
+      { kind: 'bars', id: r.id('gate'), flavour: 'gate', from: r.id('bucket'), x: r.x + 13, y: r.y + 6, w: 2, h: 8 },
+    ],
+    move: (b, k) => Object.assign(b, { dy: b.drop * k, fill: k, full: k > 0, out: k }),
+  },
   events: { bucketFull: 'the bucket began to sink' },
   create: (def) => ({ ...def, dy: 0, held: 0, full: false, fill: 0 }),
   // The box moves down with the bucket, so it is always its inside that is counted.

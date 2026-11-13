@@ -10,6 +10,13 @@ import { TILE } from '../levels/grid.js';
 const REST = 0.5;
 
 export default {
+  // A made-up one, for the tools that build a level of every kind: on the floor. Moved, it is
+  // thrown, as `work` throws it.
+  sample: {
+    size: [4, 4],
+    make: (r) => [{ kind: 'lever', id: r.id('lever'), x: r.x + 1, y: r.y + 2 }],
+    move: 'work',
+  },
   events: { lever: '{x, y, on} a lever was thrown, and is now on (1) or off (0)' },
   // The player must always be able to get back to it, so that water sent one way can always be
   // sent the other.

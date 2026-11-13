@@ -42,6 +42,15 @@ function strengthen(pack, gift) {
 const near = { x: 0, y: 0, w: 0, h: 0 };
 
 export default {
+  // A made-up one, for the tools that build a level of every kind: the twin burner on its plinth.
+  // Moved, it is taken, which is quiet.
+  sample: {
+    size: [4, 5],
+    make: (r) => [{ kind: 'upgrade', id: r.id('upgrade'), x: r.X + 16, y: r.floor - 14, gift: 'twin' }],
+    move: (u, k) => Object.assign(u, { taken: k > 0, out: k > 0 ? 1 : 0 }),
+    quiet: (u) => (u.taken = true),
+    lively: (u) => (u.taken = false),
+  },
   // What each gift multiplies, and how near the player must come to take one, lent to the tuning
   // panel at `rules.gifts` and `rules.pickup`.
   knobs: { gifts: GIFTS, pickup: UPGRADE },
