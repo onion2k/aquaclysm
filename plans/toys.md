@@ -18,7 +18,7 @@ renderer's own noise, the panel's knobs at the same paths and values).
 
 - [x] **S. Sockets**, alone, first (landed 2026-11-13): the few things the kit lacks that more than one of
   the parts below would otherwise each have to cut into shared files for.
-- [ ] Then side by side: **I** (ice), **U** (improvements, landed 2026-11-13), **R** (routing, landed 2026-11-13), **T** (toys).
+- [ ] Then side by side: **I** (ice, landed 2026-11-13), **U** (improvements, landed 2026-11-13), **R** (routing, landed 2026-11-13), **T** (toys).
 - [ ] Then **Z** (the freeze tool), which makes ice and so needs I.
 
 ## Adding a kind
