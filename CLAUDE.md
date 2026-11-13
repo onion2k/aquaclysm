@@ -15,7 +15,7 @@ is being grown; _What is not held_ is long.
 
     node serve.mjs            the game at http://localhost:5190 (or $PORT)
     npm run check             the quick check: every module parses, then rules, golden, sparks, drawn, reach (its
-                              stages on worker threads), and every kind's Node check, tools/kinds/<k>.mjs (~75 s)
+                              stages on worker threads), the wander's Node check, and every kind's Node check, tools/kinds/<k>.mjs (~75 s)
     npm run full              the full check: the quick check, then house, panel, hear, liquid, lens, every kind's
                               check on the real liquid (tools/kinds/<k>/liquid.mjs) and play (~16 min on the CPU adapter)
     node tools/play.mjs --gpu the same play on the machine's GPU, in real time (~45 s)
@@ -32,6 +32,11 @@ is being grown; _What is not held_ is long.
     node tools/play.mjs       a level played in a real browser with the real liquid (~7 min on the CPU adapter);
                               --level <id> plays that level's script, tools/plays/<id>.mjs
     node tools/look.mjs       a picture of the game at a place: see its header for the flags; --lab <file> shows a made-up level
+    node tools/wander.mjs     the stuck hunt, by hand and outside the checks: a player that knows nothing wanders a
+                              level on the GPU (ten minutes), and every five seconds of the game asks whether every
+                              goal due can still be got to with the water as it lies; --level, --lab leak|sound|nograte,
+                              --seed, --minutes; --load <folder> asks a finding again in Node. Read what it covered
+                              before trusting that it found nothing
     node tools/lens.mjs       the post pass's map of what lets light through is the level's being played
 
 There is no pre-commit hook, no formatter and no linter installed. The tools drive a
@@ -44,7 +49,12 @@ adapter, about a fifth of real speed) and `?flat` (liquid, no post pass). The to
 `soft` unless told `--gpu`, so a check never lands on the GPU by accident. Since 2026-11-12
 the GPU is free to use: `--gpu` is the quick way to play and to look, and the CPU adapter
 is the slow machine that shows up what a quick one hides (its readings come 12 steps late).
-A change is played on both before it lands.
+A change is played on both before it lands. **The CPU adapter is run one tool at a time.**
+Each of its browsers takes two cores to simulate the liquid; nine at once on this machine's
+twelve (four builders, 2026-11-13) put the load at 95, turned a three-minute play into an
+hour and failed timing checks that were right. So a part's builder works and verifies on
+the GPU, and the CPU adapter's run of the full check is made once, after the merge, with
+nothing else running.
 
 ## Layout
 
@@ -97,7 +107,13 @@ A change is played on both before it lands.
   and is never written. Everything read back is treated as if anyone had written it.
 - **The front of house:** `src/shell.js` (title, playing, paused, cleared; medals, splits,
   the governor that sets the post pass's quality) and `src/ghost.js` (the best run's path,
-  recorded and replayed). `src/main.js` steps the game only while playing.
+  recorded and replayed). `src/main.js` steps the game only while playing. The title lists
+  every level in the registry with its best clock, its medal and four marks (every gem,
+  every bloom, the golden gem, a gold medal); a level is shut until the one before it has
+  been cleared once, and `?level=id` opens any of them for the tools.
+- **Lessons are pictures on the wall:** the `mural` kind (`src/pictures/mural.js`), which
+  has no rule to speak of and no effect. Level one says nothing in words but how to
+  restart; a new level teaches the same way.
 - **The tuning panel:** `src/panel.js`, fetched only when asked for (the backtick, or
   `?panel`). It lists every number in each module's knobs, changes them live, and keeps
   what was changed under `sluice.panel.v1`, applied only when the panel is opened. A knob
@@ -123,7 +139,7 @@ A change is played on both before it lands.
 `game.byId[id]`, the counts are `game.tally.gems` and `game.tally.blooms`), `level` and
 `levels`, `sensors`,
 `particles`, `best`, `posted`, `log` (the last 400 events), `tuning`, `camera`, `fx`,
-`sound`, `restart()`, `teleport(x, y)`, `hold({ left, right, jet, freeze })`, `held`, `window`; and for the front of
+`sound`, `restart()`, `teleport(x, y)`, `hold({ left, right, jet, freeze })`, `held`, `window`, `snapshot(withLevel)` and `water()` (the whole game and where its water lies, as text, for `tools/wander.mjs` alone); and for the front of
 house `shell`, `start()`, `pause()`, `resume()`, `again()`, `ghost`, `ghostDrawn`, `save`,
 `run`, `splits`, `quality`, `governor`. `tools/browser.mjs` opens the game for a tool,
 straight into play with the quality held at 2 unless asked for `title` or `governor`, and

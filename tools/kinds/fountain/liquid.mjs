@@ -95,12 +95,34 @@ async function fountain(check) {
   await t.throw(true);
   const again = await t.waitFor(() => Math.abs(sluice.game.player.y + 14 - (sluice.game.byId.fountain.y - sluice.game.byId.fountain.rise) * 8) < 8, 16);
   await t.waitGame(1);
+  // They step off as a player does, as the column bears them up clear of the ledge's edge, and the
+  // walk begins in the frame that sees it. The column's head bobs them by a few pixels about a tile
+  // over the ledge's top: in three traces on the CPU adapter the walk began with the feet from 1.5
+  // pixels over the top to 6 under it, rising each time; once in two runs there, under load, they
+  // ended on the floor, as they would walked into the ledge's side at the bottom of a bob.
+  const clear = await t.read(
+    ([top, most]) =>
+      new Promise((done) => {
+        const t0 = sluice.game.time;
+        const look = () => {
+          const p = sluice.game.player;
+          if (p.y + 14 <= top - 2 && p.vy <= 0) {
+            sluice.hold({ right: true });
+            return done(true);
+          }
+          if (sluice.game.time - t0 > most) return done(false);
+          requestAnimationFrame(look);
+        };
+        look();
+      }),
+    [LEDGE.y * TILE, 6],
+  );
   await t.hold({ right: true });
   const ledge = await t.waitFor(() => sluice.game.tally.gems.got === 1, 4);
   await t.hold({ right: false });
   await t.waitGame(0.5);
   const top = await t.player();
-  check('on again it lifts them again, and they step off its head onto the ledge at its height', again && ledge && top.onGround && Math.abs(top.y + PLAYER_H - LEDGE.y * TILE) < 1, `feet at ${(top.y + PLAYER_H).toFixed(1)}, the ledge at ${LEDGE.y * TILE}`);
+  check('on again it lifts them again, and they step off its head onto the ledge at its height', again && clear && ledge && top.onGround && Math.abs(top.y + PLAYER_H - LEDGE.y * TILE) < 1, `feet at ${(top.y + PLAYER_H).toFixed(1)}, the ledge at ${LEDGE.y * TILE}`);
   check('no errors on the console', t.errors.length === 0, [...new Set(t.errors)].slice(0, 3).join(' | '));
   await t.close();
 
@@ -118,8 +140,19 @@ async function fountain(check) {
     await w.waitGame(0.25);
     walked.push((await w.player()).y + PLAYER_H);
   }
-  // Against a wall the head of the column is lopsided, and the player bobs by twice as much there.
-  check(`walked into the wall beside it, the player is taken up and held ${RISE} tiles up, to 16 pixels`, walked.every((y) => Math.abs(y - held) <= 16), `feet at ${walked.map((y) => Math.round(floor - y)).join(' ')} pixels up`);
+  // Against a wall the head of the column is lopsided, and the player rides it up and down in a
+  // slow swell of four seconds or so: in twelve runs, ten on the GPU and two on the CPU adapter,
+  // the middle of the sixteen looks was 0.5 to 3.5 pixels under the height stated, and the lowest
+  // look 6 to 18 under it, the highest 2 to 5 over. So the middle of them is held to the height,
+  // to 6 pixels, which a column a tile short (8 pixels) is not; and every look to three tiles, which
+  // a column that drops them or never takes them up is not.
+  const sorted = [...walked].sort((a, b) => a - b);
+  const middle = (sorted[7] + sorted[8]) / 2;
+  check(
+    `walked into the wall beside it, the player is taken up and held ${RISE} tiles up, to 6 pixels in the middle of the swell and 24 at its ends`,
+    Math.abs(middle - held) <= 6 && walked.every((y) => Math.abs(y - held) <= 24),
+    `feet at ${walked.map((y) => Math.round(floor - y)).join(' ')} pixels up, the middle of them ${Math.round(floor - middle)}`,
+  );
   check('no errors on the console', w.errors.length === 0, [...new Set(w.errors)].slice(0, 3).join(' | '));
   await w.close();
 }

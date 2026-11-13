@@ -50,6 +50,16 @@ Off the main line: a golden gem under a lid of ice in a basin of water, which mu
 melted without flooding the way out; three sprouts, one watered only by meltwater sent
 the long way round.
 
+Landed 2026-11-13 (merged; its play passes on the GPU, 30 of 30, in 128 to 208 seconds).
+Still to tune, once the wheel takes a need of its own (it does on level three's branch):
+
+- [ ] The last door rises in 40 to 90 seconds of burning the fall. The bar is level
+  three's: open within 30 seconds of the first water on the wheel.
+- [ ] The store's bucket fills only after two to four holes are burnt, and a player may
+  take the first hole for the wrong one. The bucket takes a need of its own, set so one
+  good hole over the far grate fills it, or the tank over it is made deeper where the
+  ice is.
+
 ## Level three: Floodgate
 
 What it is for: the freeze tool, routing and the water toys. It assumes the twin burner
@@ -83,6 +93,8 @@ watered only by a thrown bucketful.
 
 ## Level one, taught without words
 
+Landed 2026-11-13: four murals in the first room, and no hint in words but how to restart.
+
 The first thirty seconds of level one, redrawn: the player starts facing a wall painting
 of a figure, a flame under it, rising to a valve; the first valve is where the first
 burn carries them; the first tank pours before they have had to find anything. Every hint
@@ -91,7 +103,7 @@ restart.
 
 ## Reasons to play again
 
-- **A title that lists the levels,** each with its best clock, its medal, and four marks:
+- **A title that lists the levels (landed 2026-11-13),** each with its best clock, its medal, and four marks:
   every gem, every bloom, the golden gem, and a gold medal. A level is open when the one
   before it has been cleared once.
 - **Medals** for each level, set from its builder's own clean run: gold a little under
@@ -108,6 +120,66 @@ tool at random. Every few seconds it stops and asks the proof's own question fro
 it stands, with the water as it now lies: can every goal still be reached? It keeps what
 it did, so a place it finds can be walked to again. It runs outside the full check, and a
 level is not finished until an hour of it finds nothing.
+
+Landed 2026-11-13, and found wanting in one thing: it finds a planted trap (a tank that
+leaks dry under the player, the well without its grate) in under a minute of the game, but
+a player that knows nothing does not climb, and in ten minutes never left level one's
+first room. So the wander is carried along the proof (landed the same day): its minutes
+are shared among the level's stages, the player is set down on each stage's worked goals
+in turn, the real water does what it does, and the wanderer plays from there. It says,
+stage by stage, what share of the proof's resting places it stood in. On level one that
+was 11 to 50 in a hundred after twenty minutes, and it did not find the well without its
+grate from the level's real start: a wanderer that knows nothing does not cover a stage.
+
+So the tool stops relying on one (being built): at each stage it sweeps, setting the
+player down at every resting place the proof knows, one a square, letting the real game
+bring them to rest, and asking from there with the water as it lies. A place lost twice is
+a finding. That asks from every place by construction; the wanderer is kept for what lies
+between. A level is finished when its sweep finds nothing and an hour's wander finds
+nothing.
+
+What it cannot see: a trap made by moving water (it asks with the water standing still),
+or one shorter than the 45 seconds a goal must stay lost before it counts.
+
+## Holding the jet is the best way up
+
+Found 2026-11-13 by level two's builder and measured again: the jetpack lifted further
+tapped than held. Held from standing, the plain pack rises 85 pixels. Tapped five to seven
+times a second, as a hand can, it rose 115 to 128; tapped to the frame, 145 (the twin
+burner: 158 held, 308 tapped). The reason was the rule's: a held burn at full climbing
+speed burns at the full rate though less than half of it is holding the player up, and a
+tap coasts upward for nothing. The proof took the held figure for the pack's reach, so a
+wall it called too tall might not have been.
+
+The user decided it the same day: holding is to be best.
+
+**The rule.** Letting go of the jet while climbing cuts the climb: on the step the jet is
+let go with fuel still in the tank, the player's rise is brought down to `T.letGo` (0.4) of
+the pack's full climbing speed, if it was faster. Nothing else changes. A burn held until
+the tank is dry coasts on as it did, so the held climb is the same to the pixel (85.1, and
+158.4 with the twin). Falling, hovering about a height, and catching a fall never meet the
+cut. Tried in a scratch copy before it was built:
+
+| let go at | plain: held, best tapped | twin: held, best tapped |
+|---|---|---|
+| no cut | 85.1, 144.5 | 158.4, 307.8 |
+| 0.6 | 85.1, 99.7 | 158.4, 204.1 |
+| 0.5 | 85.1, 84.1 | 158.4, 171.8 |
+| 0.4 | 85.1, 68.0 | 158.4, 139.1 |
+
+The best tapping under a cut is to feather just under the cut's speed, which is the old
+trick with a lower ceiling: so the cut must sit under the share that held is of tapped
+(0.59 plain, 0.51 twin), with room. 0.4 leaves a seventh.
+
+What it cost, in the same scratch copy: the recorded trace of level one differs (it lets
+go mid-climb) and is recorded again; level one's proof loses one thing, a place to be
+stuck beside the raft in the dry shaft, which had been got out of by a tapped flight
+higher than the pack's held reach; level two's proof is unchanged.
+
+- [ ] The rule, its number in the tuning, and a check that no way of tapping beats holding,
+  for every pack a gift can make.
+- [ ] Level one's dry shaft given a way out that a held burn makes.
+- [ ] Levels one and two proved and played again; level three takes the rule when it lands.
 
 ## What the kit can and cannot do, as the levels' builders found it
 
@@ -134,3 +206,12 @@ Learned while the kinds were built, and binding on a level's design:
   frost part: every beat must be provable by flying, standing, floating in still water, a
   fountain worked, or frost stood where the level says.
 - **A tank that runs from the start** is wired to a lever or valve that starts on.
+- **Water lying still never comes back.** Only water that reaches a drain returns to its
+  source: a film on ice, a flat gutter or a flat step keeps it for good. Floors under
+  melting ice are grate, or steps two tiles deep.
+- **A pond deep enough to fill a bucket floats the player** off their own flame. A shallow
+  tank on a wide store, or a bucket with a smaller need.
+- **The bucket's beam runs level** to its gate at the first solid row above the bucket: the
+  gate is to the bucket's right, with open air between.
+- **A stage's search keys a resting place by where it is,** not by what the player holds
+  there: prove what comes after a gift with `holds`, not by taking the gift mid-stage.

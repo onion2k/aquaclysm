@@ -65,7 +65,7 @@ await tool.read(() => {
     if (g.time !== f.last) {
       f.last = g.time;
       const p = g.player;
-      f.rec.push({ t: g.time, gate: g.byId.gate.open, leak: g.byId.leak.out, x: p.x, y: p.y, ground: p.onGround, fuel: p.fuel, spent: g.byId.coil.spent.length });
+      f.rec.push({ t: g.time, gate: g.byId.gate.open, leak: g.byId.leak.out, x: p.x, y: p.y, ground: p.onGround, fuel: p.fuel, spent: g.byId.coil.spent.length, first: g.byId.coil.spent[0] ?? null });
       if (f.rec.length > 6000) f.rec.splice(0, 1000);
     }
     requestAnimationFrame(keep);
@@ -180,7 +180,8 @@ const gate = (from, to) =>
   read(
     ([from, to]) => {
       const r = window.__frost.rec.filter((s) => s.t >= from && s.t < to);
-      return { n: r.length, max: Math.max(...r.map((s) => s.gate)), min: Math.min(...r.map((s) => s.gate)) };
+      // How much of the window the frames recorded reach over, by the game's clock, not how many there were.
+      return { n: r.length, covers: r.length ? r.at(-1).t - r[0].t : 0, max: Math.max(...r.map((s) => s.gate)), min: Math.min(...r.map((s) => s.gate)) };
     },
     [from, to],
   );
@@ -307,15 +308,28 @@ await teleport(ASIDE.fall.x, ASIDE.fall.y);
 console.log('-- the thaw');
 const pulses = await read(() => sluice.game.byId.coil.pulses.map((u) => ({ born: u.born, cells: u.f.total })));
 check('three pulses of frost stand at once', pulses.length === 3, pulses.map((u) => u.cells).join(', '));
-// When the first charge came back, from the record the page keeps every frame: the first frame
-// after the three were spent that had fewer spent.
+// When the first charge came back. When it was spent is the game's own record of it, the time it
+// put in the coil's list of charges spent; and it is back when the game takes that time off the
+// list. It is waited for by the game's clock: on the CPU adapter the check came here 7.98 seconds of
+// the game after the first press (9.3 on the GPU), before it was due, and a record that looked for
+// it then found it never came. The page's record, kept every frame, then says between which two
+// frames it went, which by the game's rule of three steps a frame at most are no more than three
+// steps apart.
+const spentAt = await read(() => sluice.game.byId.coil.spent[0] ?? null);
+const looked = (await now()) - spentAt;
+await read((t) => (window.__frost.spentAt = t), spentAt);
+await waitFor(() => sluice.game.byId.coil.spent[0] !== window.__frost.spentAt, 10);
 const backAt = await read((t) => {
   const r = window.__frost.rec;
-  const out = r.findIndex((s) => s.t > t && s.spent === 3);
-  const back = r.findIndex((s, i) => i > out && s.spent < 3);
-  return out < 0 || back < 0 ? null : { at: r[back].t - t, before: r[back - 1].t - t };
-}, firstAt);
-check('a charge is back eight seconds after it was spent', backAt && backAt.before < 8 && backAt.at >= 8 - 1e-6 && backAt.at < 8.1, backAt ? `back between ${f2(backAt.before)}s and ${f2(backAt.at)}s` : 'never');
+  const back = r.findIndex((s, i) => i > 0 && r[i - 1].first === t && s.first !== t);
+  return back < 0 ? null : { at: r[back].t - t, before: r[back - 1].t - t };
+}, spentAt);
+const step = await read(() => sluice.tuning.step);
+check(
+  'a charge is back eight seconds after it was spent',
+  spentAt !== null && backAt && backAt.before < 8 && backAt.at >= 8 - 1e-6 && backAt.at <= 8 + 3 * step + 1e-6,
+  `${backAt ? `back between ${f2(backAt.before)}s and ${f2(backAt.at)}s` : 'never'} of the game's clock after it was spent; looked for from ${f2(looked)}s`,
+);
 if (shots) {
   // The readouts with one charge: the three spent again, and the first of them come back.
   await read(() => {
@@ -355,11 +369,15 @@ const born = pulses[1].born;
 const held = await gate(born + 6, born + LASTS);
 // Open is three fifths open or more, a gap of over three and a half tiles under six, twice the
 // player's height, and a quarter wider than it ever twitched while it leaked. How well a pulse
-// plugs the grate depends on how much water is over it at that moment, so the gate is open from
-// 0.7 to 1 from one run to the next.
+// plugs the grate depends on where the water is over it at that moment, so the gate is open from
+// 0.84 to 1 from one run to the next, frozen in 18 to 25 cells. Not always: once in five runs on the
+// CPU adapter, 13 cells were frozen and the gate stood 0.46 to 0.55 open, and pressed as the
+// vessel's reading was at its fullest, four runs in five on the GPU froze 9 or 10 cells and stood
+// 0.50 to 0.60. When in the vessel's fill and leak a press plugs its grate is not yet known, and
+// this check fails when the press lands at the wrong moment.
 check(
   'frozen, the vessel holds its weight and the gate stays open until the frost thaws',
-  held.n > 300 && held.min >= 0.6 && held.min > twitch.max + 0.25,
+  held.covers >= LASTS - 6 - 0.2 && held.min >= 0.6 && held.min > twitch.max + 0.25,
   `open ${f2(held.min)} to ${f2(held.max)} from 6s to ${LASTS}s after it froze, against ${f2(twitch.max)} at most while it leaked`,
 );
 await waitGame(8);
@@ -407,10 +425,23 @@ await tool.close();
   console.log('-- seen through the lens');
   const x0 = AT.basin.x * TILE;
   const slabs = { air: { x: x0 + 40, y: SURFACE - 90, w: 60, h: 24 }, pool: { x: x0 + 16, y: SURFACE - 6, w: 120, h: 10 } };
+  // One picture of each, taken at two different moments, kept 64 to 100% of the slab in the dark
+  // and 39 to 91% of the one on the water from run to run, on either adapter. Most of that was the
+  // camera, below; the rest is the water behind the frost and the lamps' shafts, which move from
+  // frame to frame. So there are several pictures of each, a third of a second of the game's clock
+  // apart, and each pixel is taken as the middle of what it was across them.
+  const FRAMES = 5;
   const looks = {};
   for (const flat of [false, true]) {
     const t = await openLab({ levels: [{ from: 'tools/kinds/frost/scenes.mjs' }], kinds: { gauge: 'tools/kinds/ice/gauge.mjs' }, level: 'frostcheck', mode: gpu ? 'gpu' : 'soft', query: flat ? 'flat' : '' });
     await t.waitGame(4);
+    // The gate in the vessel's room twitches as the vessel leaks, and a gate being hauled open
+    // trembles the screen, by a pixel this way or that from one frame to the next. The camera is
+    // read beside each picture and not in it, so a picture a pixel off the camera read with it
+    // compares each pixel of the frost with its neighbour's (89% of one slab and 64% of it, in two
+    // pictures of the same moment a frame apart, on the GPU). The tremble is the camera's knob, as
+    // the tuning panel has it, and is held at nothing here, which nothing in the frost depends on.
+    await t.read(async () => ((await import('/src/camera.js')).CAM.shakePixels = 0));
     await t.read(async (slabs) => {
       const coil = sluice.game.byId.coil;
       coil.proof = Object.values(slabs);
@@ -418,15 +449,38 @@ await tool.close();
     }, slabs);
     await t.teleport(x0 + 4, SURFACE - 40);
     await t.waitGame(1.5);
-    looks[flat ? 'off' : 'on'] = { cam: await t.read(() => sluice.camera.view()), png: readPng(await t.page.screenshot()) };
+    // The camera still easing onto the player moves the picture too: it is waited for to stand
+    // still for half a second of the game, and a picture is kept only if the camera is where it
+    // was read on both sides of it.
+    await t.read(() => (window.__view = { at: JSON.stringify(sluice.camera.view()), since: sluice.game.time }));
+    const still = await t.waitFor(() => {
+      const v = JSON.stringify(sluice.camera.view());
+      if (v !== window.__view.at) window.__view = { at: v, since: sluice.game.time };
+      return sluice.game.time - window.__view.since >= 0.5;
+    }, 6);
+    const frames = [];
+    for (let i = 0; frames.length < FRAMES && i < FRAMES * 3; i++) {
+      const cam = await t.read(() => sluice.camera.view());
+      const png = readPng(await t.page.screenshot());
+      const after = await t.read(() => sluice.camera.view());
+      if (cam.x === after.x && cam.y === after.y) frames.push({ cam, png });
+      await t.waitGame(0.33);
+    }
+    looks[flat ? 'off' : 'on'] = frames;
     if (shots) await t.shot(`${shots}/lens-${flat ? 'off' : 'on'}-${tag}.png`);
+    check(`the lens ${flat ? 'off' : 'on'}, the camera stood still for ${FRAMES} pictures of the frost`, still && frames.length === FRAMES, `${frames.length} pictures with the camera still`);
     check(`no errors on the console, the lens ${flat ? 'off' : 'on'}`, t.errors.length === 0, [...new Set(t.errors)].slice(0, 4).join(' | '));
     await t.close();
   }
-  const pixel = ({ cam, png }, x, y) => {
+  const one = ({ cam, png }, x, y) => {
     const k = png.width / 480;
     const o = (Math.floor((y - cam.y) * k + k / 2) * png.width + Math.floor((x - cam.x) * k + k / 2)) * 4;
     return [png.rgba[o], png.rgba[o + 1], png.rgba[o + 2]];
+  };
+  // A pixel of the level as the middle of what it was in each picture, channel by channel.
+  const pixel = (frames, x, y) => {
+    const seen = frames.map((f) => one(f, x, y));
+    return [0, 1, 2].map((c) => seen.map((p) => p[c]).sort((a, b) => a - b)[Math.floor(seen.length / 2)]);
   };
   const kept = (b) => {
     let n = 0;
@@ -442,12 +496,16 @@ await tool.close();
       }
     return near / n;
   };
-  // Not every pixel: the lamps' shafts and the mist drift over the frost at their own pace, lit
-  // air in front of whatever is behind, and a frame catches more or fewer of them. Before ice was
-  // drawn as ice the lens kept 66% of the slab in the dark and 26% of the one on the water.
+  // Not every pixel: a lamp's shaft is lit air in front of the frost, and its dust makes a scatter
+  // of pixels brighter than the frost is drawn, which stays from frame to frame; and the water
+  // behind the slab on the pool shows through it. Measured so, the five pictures each and the
+  // tremble held still, the slab in the dark kept 89 to 100% in 12 runs on the GPU and 100% in 3 on
+  // the CPU adapter, and the slab on the water 77 to 84% and 79 to 80%. The old lens, which lit ice
+  // as a wall and let the water's glow over it, kept 67% and 27 to 28%, on both. The bars sit
+  // between: 80% (it was 85%, four points from the lowest good run) and 65%.
   const air = kept(slabs.air);
   const pool = kept(slabs.pool);
-  check('with the lens on, frost in the dark is drawn as it is with the lens off, pixel by pixel', air >= 0.85, `${Math.round(air * 100)}% of its pixels within a little of the lens off`);
+  check('with the lens on, frost in the dark is drawn as it is with the lens off, pixel by pixel', air >= 0.8, `${Math.round(air * 100)}% of its pixels within a little of the lens off`);
   check('and frost on bright water is not washed out by its glow', pool >= 0.65, `${Math.round(pool * 100)}% of its pixels within a little of the lens off`);
 }
 console.log(failed ? `\n${failed} failed` : '\nthe freeze tool holds with the real liquid');
