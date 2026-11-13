@@ -1,0 +1,332 @@
+// Holds the gamepad: a stand-in for `navigator.getGamepads` in a real page in mode `dry`, since
+// Playwright has no pad. The stand-in is a pad in the standard mapping whose buttons and sticks the
+// check sets, and whose rumble writes down what it was asked for.
+//
+//   node tools/pad.mjs        the checks, about half a minute
+//
+// What it checks:
+//   - each button and the stick give their control: the left stick and the d-pad walk, A and the
+//     right trigger are the jet, X and the left trigger the freeze tool
+//   - the stick's dead middle (0.3) holds, and past it the walk is whole, not half
+//   - a pad and a key held together, and either let go, leave the control held
+//   - a pad taken away lets go of everything it held, and of nothing a key holds
+//   - Start pauses and goes on; the title, the settings screen and the cleared screen are worked by
+//     the d-pad, A and B, and Select opens the settings
+//   - the first press on a pad is the first touch, which may start the sound
+//   - the pad rumbles for what a phone buzzes for, by the motion setting, and not at all with still
+//
+// THIS IS A STAND-IN PAD. It says nothing of how a real pad feels or of a browser's own mapping.
+//
+// It exits non-zero when anything fails.
+import './steady.mjs';
+import { open } from './browser.mjs';
+import { buzzFor } from '../src/shell.js';
+
+let failed = 0;
+const check = (name, ok, detail = '') => {
+  if (!ok) failed++;
+  console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}${detail ? '   (' + detail + ')' : ''}`);
+};
+
+// The stand-in, put in the page before its own code runs. `__pad(i)` plugs a pad in at place i,
+// `__unplug(i)` takes it away, `__press(i, b, on)` presses or lets go of button b, `__stick(i, x, y)`
+// moves the left stick; each pad's rumble keeps every effect it was asked for in `effects`.
+const STAND_IN = () => {
+  const pads = [null, null, null, null];
+  window.__pads = pads;
+  window.__pad = (i = 0, rumble = true) => {
+    const p = {
+      index: i,
+      id: 'stand-in (STANDARD GAMEPAD)',
+      connected: true,
+      mapping: 'standard',
+      timestamp: 0,
+      axes: [0, 0, 0, 0],
+      buttons: Array.from({ length: 17 }, () => ({ pressed: false, touched: false, value: 0 })),
+      vibrationActuator: rumble
+        ? {
+            type: 'dual-rumble',
+            effects: [],
+            playEffect(type, params) {
+              this.effects.push({ type, ...params });
+              return Promise.resolve('complete');
+            },
+          }
+        : null,
+    };
+    pads[i] = p;
+    return true;
+  };
+  window.__unplug = (i = 0) => (pads[i] = null);
+  window.__press = (i, b, on, value = on ? 1 : 0) => Object.assign(pads[i].buttons[b], { pressed: on, touched: on, value });
+  window.__stick = (i, x, y = 0) => (pads[i].axes = [x, y, 0, 0]);
+  window.__effects = () => pads.flatMap((p) => p?.vibrationActuator?.effects ?? []);
+  Object.defineProperty(Navigator.prototype, 'getGamepads', { value: () => [...pads], configurable: true });
+};
+
+// The standard mapping's buttons, by place.
+const A = 0;
+const B = 1;
+const X = 2;
+const LT = 6;
+const RT = 7;
+const SELECT = 8;
+const START = 9;
+const UP = 12;
+const DOWN = 13;
+const LEFT = 14;
+const RIGHT = 15;
+
+async function opened(more = {}) {
+  const tool = await open({ mode: 'dry', ...more });
+  await tool.page.addInitScript(STAND_IN);
+  await tool.read(() => localStorage.clear());
+  await tool.page.reload();
+  await tool.page.waitForFunction(() => window.sluice, null, { timeout: 60000 });
+  await tool.page.waitForTimeout(300);
+  return tool;
+}
+// Waits a few of the page's frames, so that the pad has been read.
+const frames = (read, n = 3) => read((n) => new Promise((done) => {
+  const next = () => (n-- <= 0 ? done() : requestAnimationFrame(next));
+  next();
+}), n);
+const heldNames = (h) => ['left', 'right', 'jet', 'freeze'].filter((k) => h[k]).join('+') || 'nothing';
+
+console.log('-- each button and the stick, in play');
+{
+  const tool = await opened();
+  const { read, page } = tool;
+  const held = async () => (await frames(read), heldNames(await read(() => sluice.held)));
+  await read(() => {
+    window.__unlocked = 0;
+    const was = sluice.sound.unlock;
+    sluice.sound.unlock = () => (window.__unlocked++, was());
+    __pad(0);
+  });
+  check('a pad plugged in holds nothing', (await held()) === 'nothing');
+  const press = (b, on, value) => read(([b, on, value]) => __press(0, b, on, value), [b, on, value]);
+  const said = [];
+  let unlockedAt = null;
+  for (const [name, b, want] of [['A', A, 'jet'], ['the right trigger', RT, 'jet'], ['X', X, 'freeze'], ['the left trigger', LT, 'freeze'], ['the d-pad left', LEFT, 'left'], ['the d-pad right', RIGHT, 'right']]) {
+    await press(b, true);
+    const down = await held();
+    if (unlockedAt === null) unlockedAt = await read(() => window.__unlocked);
+    await press(b, false);
+    const up = await held();
+    said.push({ name, ok: down === want && up === 'nothing', text: `${name} ${down} then ${up}` });
+  }
+  for (const s of said) check(`${s.name} holds its control while pressed and lets it go`, s.ok, s.text);
+  check('the first press on the pad is the first touch, which may start the sound', unlockedAt === 1, `unlocked ${unlockedAt} times at the first press`);
+  // A trigger read by its value alone, as some browsers give it, past half way.
+  await press(RT, false, 0.8);
+  const byValue = await held();
+  await press(RT, false, 0.2);
+  check('a trigger pressed past half way is the jet, by its value alone', byValue === 'jet' && (await held()) === 'nothing', `${byValue}`);
+
+  const stick = (x, y = 0) => read(([x, y]) => __stick(0, x, y), [x, y]);
+  const middle = [];
+  for (const x of [0.29, -0.29, 0.2, 0, -0.1]) {
+    await stick(x, 0.29);
+    middle.push(`${x}: ${await held()}`);
+  }
+  check('the stick in its dead middle, up to 0.3 either way, holds nothing', middle.every((m) => m.endsWith('nothing')), middle.join('; '));
+  await stick(0.31);
+  const right = await held();
+  const v1 = await read(async () => (await new Promise((r) => setTimeout(r, 400)), sluice.game.player.vx));
+  await stick(1);
+  await frames(read, 10);
+  const v2 = await read(() => sluice.game.player.vx);
+  check('just past the dead middle the stick walks, and at the full the walk is no faster', right === 'right' && v1 > 0 && v1 === v2, `${right}, ${v1} then ${v2}`);
+  await stick(-0.6);
+  const left = await held();
+  await stick(0);
+  check('the stick to the left walks left, and back in the middle lets go', left === 'left' && (await held()) === 'nothing', left);
+
+  // A pad and a key together, each let go in turn, the pad read between each step.
+  await press(A, true);
+  const padAlone = await held();
+  await page.keyboard.down('ArrowUp');
+  await press(A, false);
+  const keyStill = await held();
+  await page.keyboard.up('ArrowUp');
+  const none1 = await held();
+  await page.keyboard.down('ArrowUp');
+  await press(A, true);
+  await frames(read);
+  await page.keyboard.up('ArrowUp');
+  const padStill = await held();
+  await press(A, false);
+  const none2 = await held();
+  check('the pad let go while a key holds the jet leaves it held, and the key let go while the pad holds it too', padAlone === 'jet' && keyStill === 'jet' && none1 === 'nothing' && padStill === 'jet' && none2 === 'nothing', `${keyStill}, ${none1}, ${padStill}, ${none2}`);
+
+  // Two pads: one let go leaves the other's.
+  await read(() => __pad(1));
+  await press(LEFT, true);
+  await read((b) => __press(1, b, true), LEFT);
+  await press(LEFT, false);
+  const second = await held();
+  await read((b) => __press(1, b, false), LEFT);
+  check('two pads holding the walk, one let go leaves it held', second === 'left' && (await held()) === 'nothing', second);
+  await read(() => __unplug(1));
+
+  // Taken away holding things: everything it held is let go, and what a key holds is not.
+  await press(LEFT, true);
+  await press(A, true);
+  await press(X, true);
+  await page.keyboard.down('KeyD');
+  const before = await held();
+  await read(() => __unplug(0));
+  const after = await held();
+  await page.keyboard.up('KeyD');
+  check('a pad taken away lets go of all it held, and of nothing a key holds', before === 'left+right+jet+freeze' && after === 'right' && (await held()) === 'nothing', `${before}, then ${after}`);
+  await read(() => __pad(0));
+  check('plugged in again it holds nothing until pressed', (await held()) === 'nothing');
+
+  // Start pauses and goes on.
+  const state = () => read(() => sluice.shell.state);
+  await press(START, true);
+  await frames(read);
+  const paused = await state();
+  await press(START, false);
+  await frames(read);
+  const still = await state();
+  await press(START, true);
+  await frames(read);
+  const going = await state();
+  await press(START, false);
+  check('Start pauses, and pressed again goes on; held, it does it once', paused === 'paused' && still === 'paused' && going === 'playing', `${paused}, ${still}, ${going}`);
+  await press(A, true);
+  await frames(read);
+  check('in play, A is the jet and nothing to the shell', (await state()) === 'playing' && (await held()) === 'jet');
+  await press(A, false);
+  check('no errors in play', tool.errors.length === 0, tool.errors.join(' | '));
+  await tool.close();
+}
+
+console.log('-- the screens, by pad');
+{
+  const tool = await opened({ title: true });
+  const { read } = tool;
+  await read(() => __pad(0));
+  const tap = async (b) => {
+    await read((b) => __press(0, b, true), b);
+    await frames(read);
+    await read((b) => __press(0, b, false), b);
+    await frames(read);
+  };
+  const at = () => read(() => ({ state: sluice.shell.state, chosen: sluice.title.chosen, level: sluice.level.id, settings: sluice.settings }));
+  await tap(DOWN);
+  let s = await at();
+  check('on the title, the d-pad down chooses the next level', s.chosen === 1 && s.state === 'title', JSON.stringify({ chosen: s.chosen }));
+  await tap(A);
+  s = await at();
+  check('A on a level that is shut does not start it', s.state === 'title', s.state);
+  await tap(UP);
+  await read(() => __stick(0, 0, 0.9));
+  await frames(read);
+  await read(() => __stick(0, 0, 0));
+  await frames(read);
+  s = await at();
+  check('the d-pad up chooses the one before, and the stick down the next, once for each push', s.chosen === 1, `chosen ${s.chosen}`);
+  await read(() => __stick(0, 0, -0.9));
+  await frames(read);
+  await read(() => __stick(0, 0, 0));
+  await frames(read);
+  await tap(B);
+  s = await at();
+  check('B on the title does nothing', s.state === 'title' && s.chosen === 0 && !s.settings.open, JSON.stringify({ state: s.state, chosen: s.chosen }));
+  await tap(SELECT);
+  s = await at();
+  check('Select on the title opens the settings', s.settings.open && s.settings.from === 'title');
+  await tap(DOWN);
+  await tap(RIGHT);
+  s = await at();
+  check('on the settings, the d-pad chooses a line and moves its choice on', s.settings.line === 1 && s.settings.picture === 'low', JSON.stringify(s.settings));
+  await tap(LEFT);
+  await tap(DOWN);
+  await tap(A);
+  s = await at();
+  check('A moves a choice on as Enter does', s.settings.picture === 'auto' && s.settings.sound === 'off', JSON.stringify(s.settings));
+  await tap(A);
+  await tap(B);
+  s = await at();
+  check('B goes back to the title, which is not started', !s.settings.open && s.state === 'title' && s.settings.sound === 'on');
+  await tap(A);
+  s = await at();
+  check('A on an open level starts it', s.state === 'playing' && s.level === 'one', JSON.stringify({ state: s.state, level: s.level }));
+  await tap(START);
+  await tap(SELECT);
+  s = await at();
+  check('Select on the pause opens the settings over it', s.settings.open && s.settings.from === 'paused' && s.state === 'paused');
+  await tap(START);
+  s = await at();
+  check('Start on the settings goes back to the pause', !s.settings.open && s.state === 'paused');
+  await tap(B);
+  s = await at();
+  check('B on the pause goes on', s.state === 'playing');
+
+  // The cleared screen: A goes on to the next level; cleared again, B goes back to its start.
+  const clear = async () => {
+    const exit = await read(() => sluice.game.parts.find((p) => p.kind === 'exit'));
+    await tool.teleport(exit.x + 4, exit.y + 10);
+    await tool.waitFor(() => sluice.shell.state === 'cleared', 3);
+  };
+  await clear();
+  await tap(A);
+  s = await at();
+  check('A on the cleared screen does nothing until it has stood', s.state === 'cleared', s.state);
+  await read(async () => {
+    while (sluice.shell.since < 1.6) await new Promise((r) => setTimeout(r, 50));
+  });
+  await tap(A);
+  s = await at();
+  check('then A goes on to the next level', s.state === 'playing' && s.level === 'two', JSON.stringify({ state: s.state, level: s.level }));
+  await clear();
+  await read(async () => {
+    while (sluice.shell.since < 1.6) await new Promise((r) => setTimeout(r, 50));
+  });
+  await tap(B);
+  s = await at();
+  check('B on the cleared screen goes back to the start of the level', s.state === 'playing' && s.level === 'two' && (await read(() => sluice.game.time)) < 0.5, JSON.stringify({ state: s.state, level: s.level }));
+  check('no errors on the screens', tool.errors.length === 0, tool.errors.join(' | '));
+  await tool.close();
+}
+
+console.log('-- the rumble');
+{
+  const win = buzzFor({ type: 'win' });
+  const runWin = async (motion, rumble = true) => {
+    const tool = await opened();
+    const { read } = tool;
+    if (motion) {
+      await read((m) => localStorage.setItem('sluice.settings.v1', JSON.stringify({ v: 1, motion: m, picture: 'auto', sound: 'on' })), motion);
+      await tool.page.reload();
+      await tool.page.waitForFunction(() => window.sluice);
+    }
+    await read((r) => __pad(0, r), rumble);
+    await frames(read);
+    const exit = await read(() => sluice.game.parts.find((p) => p.kind === 'exit'));
+    await tool.teleport(exit.x + 4, exit.y + 10);
+    await tool.waitFor(() => sluice.shell.state === 'cleared', 3);
+    await tool.page.waitForTimeout(Math.max(...win) * 3 + 300);
+    const effects = await read(() => __effects());
+    const errors = tool.errors.join(' | ');
+    await tool.close();
+    return { effects, errors };
+  };
+  const full = await runWin(null);
+  const ons = win.filter((_, i) => i % 2 === 0);
+  check('the win rumbles as a phone buzzes for it: one effect for each buzz, as long', full.effects.length === ons.length && full.effects.every((e, i) => e.type === 'dual-rumble' && e.duration === ons[i] && e.strongMagnitude > 0 && e.weakMagnitude > 0), JSON.stringify(full.effects));
+  const less = await runWin('less');
+  check('with less motion it rumbles at half the strength', less.effects.length === ons.length && less.effects.every((e, i) => e.strongMagnitude === full.effects[i].strongMagnitude / 2 && e.weakMagnitude === full.effects[i].weakMagnitude / 2), JSON.stringify(less.effects[0]));
+  const still = await runWin('still');
+  check('with motion still it does not rumble at all', still.effects.length === 0, JSON.stringify(still.effects));
+  const none = await runWin(null, false);
+  check('a pad that cannot rumble is not asked to, and nothing breaks', none.errors === '' && full.errors === '' && less.errors === '' && still.errors === '', [none.errors, full.errors].join(' | '));
+  // A walk buzzes for nothing, so nothing rumbles for it.
+  check('what does not buzz does not rumble', buzzFor({ type: 'jetOn' }) === null);
+}
+
+console.log(failed ? `\n${failed} FAILED` : '\nall held');
+process.exit(failed ? 1 : 0);

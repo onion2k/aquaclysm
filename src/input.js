@@ -1,7 +1,8 @@
-// The browser's keys and touches turned into the things the game asks about: left, right, jet
-// and freeze. Keyboard and on-screen buttons are kept apart and merged, so letting go of one never
-// cancels the other. Every fresh key press and every tap is also passed on as it is, for the
-// shell to say what it means on the screen it is showing: nothing here knows about screens.
+// The browser's keys, touches and gamepads turned into the things the game asks about: left,
+// right, jet and freeze. Keyboard, on-screen buttons and pads are kept apart and merged, so letting
+// go of one never cancels another. Every fresh key press, tap and press of a pad's button is also
+// passed on as it is, for the shell to say what it means on the screen it is showing: nothing here
+// knows about screens.
 
 // The controls held in play, and the keys for each. Each has a `data-hold` button in index.html
 // too. The fourth, `freeze`, is a tool's: its button is shown only while the game wants it
@@ -22,6 +23,14 @@ const KEYS = {
 // Keys the page would otherwise act on: scrolling, and Escape leaving fullscreen is the browser's own.
 const QUIET_PAGE = new Set(['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight']);
 
+// A gamepad, read once a frame (`poll`) in the standard mapping: the left stick or the d-pad walks,
+// A or the right trigger is the jet, X or the left trigger the freeze tool. The stick has a dead
+// middle and no half speed, since the game's walk is on or off; a trigger is pressed past half way.
+export const PAD = { dead: 0.3, trigger: 0.5 };
+const PAD_HOLDS = { left: [14], right: [15], jet: [0, 7], freeze: [2, 6] };
+// The buttons the shell is told of when they are freshly pressed, by place, as `onPad(name)`.
+const PAD_NAMES = { 0: 'a', 1: 'b', 2: 'x', 3: 'y', 8: 'select', 9: 'start', 12: 'up', 13: 'down', 14: 'left', 15: 'right' };
+
 // How far a touch on the screen may move, in CSS pixels, and still be a tap: further, and it is a
 // thumb drawn across the screen.
 export const SLOP = 10;
@@ -32,14 +41,20 @@ export const SLOP = 10;
 // goes down; one on the screen itself says 'screen' as it is lifted, unless it was drawn further
 // than `SLOP` first, in which case `onDrag(dy, fresh)` is told how far down it has gone since it
 // went down, in CSS pixels, as it moves (`fresh` the first time for each stroke), and it is no tap.
-export function createInput({ onKey, onTap, onFirstTouch, onDrag = () => {} }) {
+// `onPad(name)` is told of every fresh press of a pad's button or push of its stick (see `PAD_NAMES`).
+export function createInput({ onKey, onTap, onFirstTouch, onDrag = () => {}, onPad = () => {} }) {
   const none = () => Object.fromEntries(CONTROLS.map((k) => [k, false]));
   const keys = none();
   const touch = none();
+  const pad = none();
   const state = none();
   const merge = () => {
-    for (const k of CONTROLS) state[k] = keys[k] || touch[k];
+    for (const k of CONTROLS) state[k] = keys[k] || touch[k] || pad[k];
   };
+  // What was last used to play: 'keys', 'pad' or 'touch' (a coarse pointer starts as touch).
+  let last = matchMedia('(pointer: coarse)').matches ? 'touch' : 'keys';
+  // The pads' buttons held at the last poll, by name, for a press to be told once.
+  let padDown = new Set();
 
   let touched = false;
   const first = () => {
@@ -50,6 +65,7 @@ export function createInput({ onKey, onTap, onFirstTouch, onDrag = () => {} }) {
 
   addEventListener('keydown', (e) => {
     first();
+    last = 'keys';
     const k = KEYS[e.code];
     // A held key repeats: the page is still kept from scrolling, and nothing else is done twice.
     if (k || QUIET_PAGE.has(e.code)) e.preventDefault();
@@ -79,6 +95,7 @@ export function createInput({ onKey, onTap, onFirstTouch, onDrag = () => {} }) {
   let press = null;
   addEventListener('pointerdown', (e) => {
     first();
+    if (e.pointerType === 'touch') last = 'touch';
     const on = e.target instanceof Element ? e.target : null;
     const button = on?.closest('[data-tap]');
     if (button || on?.closest('[data-hold]')) return onTap(button ? button.dataset.tap : 'screen');
@@ -133,5 +150,80 @@ export function createInput({ onKey, onTap, onFirstTouch, onDrag = () => {} }) {
     }
   };
 
-  return { state, show, touch: matchMedia('(pointer: coarse)').matches };
+  // Reads every pad there is, once a frame. Each control is held while any pad holds it, and a pad
+  // that has gone holds nothing, so what it held is let go. A fresh press is the first touch too.
+  const poll = () => {
+    let pads = [];
+    try {
+      pads = [...(navigator.getGamepads?.() ?? [])];
+    } catch {
+      // A page that may not read pads has none.
+    }
+    const now = none();
+    const down = new Set();
+    for (const p of pads) {
+      if (!p || p.connected === false) continue;
+      const on = (i) => !!p.buttons?.[i] && (p.buttons[i].pressed === true || p.buttons[i].value > PAD.trigger);
+      const x = Number(p.axes?.[0]) || 0;
+      const y = Number(p.axes?.[1]) || 0;
+      for (const k of CONTROLS) now[k] ||= PAD_HOLDS[k].some(on);
+      now.left ||= x < -PAD.dead;
+      now.right ||= x > PAD.dead;
+      for (const [i, name] of Object.entries(PAD_NAMES)) if (on(Number(i))) down.add(name);
+      if (x < -PAD.dead) down.add('left');
+      if (x > PAD.dead) down.add('right');
+      if (y < -PAD.dead) down.add('up');
+      if (y > PAD.dead) down.add('down');
+    }
+    if (CONTROLS.some((k) => pad[k] !== now[k])) {
+      Object.assign(pad, now);
+      merge();
+    }
+    const fresh = [...down].filter((name) => !padDown.has(name));
+    padDown = down;
+    if (!fresh.length) return;
+    first();
+    last = 'pad';
+    for (const name of fresh) onPad(name);
+  };
+
+  // Rumbles every pad that can, for a buzz's pattern (milliseconds on, off, on, as a phone's), at
+  // this strength from 0 to 1; at none, not at all.
+  const rumble = (pattern, strength) => {
+    if (!(strength > 0) || !Array.isArray(pattern)) return;
+    let pads = [];
+    try {
+      pads = [...(navigator.getGamepads?.() ?? [])];
+    } catch {}
+    for (const p of pads) {
+      const v = p?.vibrationActuator;
+      if (!p || p.connected === false || typeof v?.playEffect !== 'function') continue;
+      let at = 0;
+      pattern.forEach((ms, i) => {
+        if (i % 2 === 0) {
+          const go = () => {
+            try {
+              v.playEffect('dual-rumble', { startDelay: 0, duration: ms, strongMagnitude: 0.5 * strength, weakMagnitude: strength })?.catch?.(() => {});
+            } catch {
+              // A pad that will not rumble loses the rumble and nothing else.
+            }
+          };
+          if (at === 0) go();
+          else setTimeout(go, at);
+        }
+        at += ms;
+      });
+    }
+  };
+
+  return {
+    state,
+    show,
+    poll,
+    rumble,
+    touch: matchMedia('(pointer: coarse)').matches,
+    get last() {
+      return last;
+    },
+  };
 }

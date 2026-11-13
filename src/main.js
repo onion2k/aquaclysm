@@ -216,6 +216,8 @@ const buzz = (e) => {
       // A browser that refuses a buzz loses the buzz and nothing else.
     }
   }
+  // A pad rumbles for the same, as strongly as motion allows: not at all with motion still.
+  if (pattern) input.rumble(pattern, motion);
 };
 
 const canFull = !!(document.fullscreenEnabled || document.webkitFullscreenEnabled);
@@ -310,6 +312,8 @@ const input = createInput({
     act(shell.touch(target ?? on));
   },
   onFirstTouch: () => sound.unlock(),
+  // A pad's button freshly pressed, as the shell says it means.
+  onPad: (button) => act(shell.pad(button)),
   // A thumb drawn along the title's list turns it, a line for each line's height it goes.
   onDrag: (dy, fresh) => shell.drag(dy / (layers.hud.getBoundingClientRect().height / layers.hud.height) / HUD.levelsGapTouch, fresh),
 });
@@ -501,6 +505,7 @@ const passed = { shake: 0, flash: 1, wet: 0 };
 let last = performance.now();
 let owed = 0;
 function frame(now) {
+  input.poll();
   const ms = now - last;
   last = now;
   // The governor is the one thing that reads the wall clock, and it only ever sets the quality.

@@ -125,6 +125,9 @@ const QUIET = /^(Shift|Control|Alt|Meta|OS|Tab|CapsLock|F\d+|Audio|Media|Launch|
 const EARLIER = new Set(['ArrowUp', 'ArrowLeft', 'KeyW', 'KeyA']);
 const LATER = new Set(['ArrowDown', 'ArrowRight', 'KeyS', 'KeyD']);
 const ONWARD = new Set(['KeyN', 'Enter', 'NumpadEnter']);
+// A pad's d-pad as the arrow keys, and A as Enter, where a screen is worked as keys work it.
+const PAD_MOVES = { up: 'ArrowUp', down: 'ArrowDown', left: 'ArrowLeft', right: 'ArrowRight' };
+const PAD_KEYS = { ...PAD_MOVES, a: 'Enter' };
 
 // The state of the session. `clock` counts the fixed steps the shell has been told of, in
 // seconds, whatever the state, and `since` the same since the state last changed: the
@@ -247,6 +250,24 @@ export function createShell(state = 'title', levels = 1, chosen = 0, open = null
     // (`screenKey` in src/settings-screen.js). It changes nothing: the caller does what is asked.
     key(code) {
       return typeof code === 'string' ? answer(code) : null;
+    },
+    // The same for a fresh press of a gamepad's button, by its name as src/input.js gives it: 'up',
+    // 'down', 'left' and 'right' (the d-pad, or the left stick pushed past its dead middle), 'a',
+    // 'b', 'x', 'y', 'start' and 'select'. Start pauses and goes on. On the title, the settings
+    // screen and the cleared screen the d-pad chooses, A chooses or goes on, and B goes back: off
+    // the settings, on from the pause, and on the cleared screen to the start of the level again.
+    // Select opens the settings where O would. In play the other buttons are controls, not the shell's.
+    pad(button) {
+      if (s.settings) {
+        const code = PAD_KEYS[button] ?? (button === 'b' || button === 'start' || button === 'select' ? 'Escape' : null);
+        return code ? answer(code) : null;
+      }
+      if (button === 'select') return s.state === 'title' || s.state === 'paused' ? 'settings' : null;
+      if (s.state === 'playing') return button === 'start' ? 'pause' : null;
+      if (s.state === 'paused') return button === 'a' || button === 'b' || button === 'start' ? 'resume' : null;
+      if (s.state === 'title') return button === 'a' || button === 'start' || Object.hasOwn(PAD_MOVES, button) ? answer(PAD_KEYS[button] ?? 'Enter') : null;
+      if (s.state === 'cleared') return button === 'a' || button === 'start' ? answer('Enter') : button === 'b' ? answer('Space') : null;
+      return null;
     },
     // The same for a touch or a click: on a button ('pause', 'restart', 'mute', 'full'), on
     // something the readouts drew to be touched (`{ level: i }`, a level on the title;
