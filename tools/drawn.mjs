@@ -13,7 +13,7 @@
 //   node tools/drawn.mjs --verbose  the busiest frames, by what was on the screen
 import { readFileSync } from 'node:fs';
 import { buildLevel, TILE, W, PX_W, PX_H, FLAP, EMPTY } from '../src/level.js';
-import { createGame, step, PROBES } from '../src/game.js';
+import { createGame, step, PROBES, PROBE } from '../src/game.js';
 import { T } from '../src/tuning.js';
 import { C } from '../src/palette.js';
 import * as drawModule from '../src/draw.js';
@@ -543,9 +543,9 @@ if (verbose) {
     const seen = new Float32Array(PROBES * 4);
     for (let i = 0; i < 3600; i++) {
       const input = { left: i % 400 > 300, right: i % 400 < 200, jet: i % 150 < 40 };
-      sensors[1 * 4] = i > 1200 ? 1200 : 0;
-      sensors[2 * 4] = i > 1800 ? 2600 : 0;
-      sensors[3 * 4 + 2] = i > 2400 ? 20000 : 0;
+      sensors[PROBE.BUCKET * 4] = i > 1200 ? 1200 : 0;
+      sensors[PROBE.WELL * 4] = i > 1800 ? 2600 : 0;
+      sensors[PROBE.WHEEL * 4 + 2] = i > 2400 ? 20000 : 0;
       step(g, input, sensors, seen, T.step);
       if (draw) frame(art, g, camOn(g.player.x, g.player.y), `play step ${i}`, true);
     }

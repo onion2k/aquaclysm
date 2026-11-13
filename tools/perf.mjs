@@ -131,7 +131,8 @@ async function playAt(tier) {
   await intoValve(2);
   await scene('wheel', 8);
   // The pit is measured once it has flooded, with the player floating in it.
-  await waitFor(() => sluice.sensors[16] > 4200, 20);
+  // The pit's sensor is wherever the game handed it a slot, not at a number written here.
+  await waitFor(() => sluice.sensors[sluice.game.parts.find((p) => p.kind === 'pit').slot * 4] > 4200, 20);
   await teleport((L.pit.x + 10) * TILE, L.pit.y * TILE - 24);
   await scene('pit', 8);
   for (let i = 3; i < L.valves.length; i++) {
