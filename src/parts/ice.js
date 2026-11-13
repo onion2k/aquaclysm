@@ -34,6 +34,64 @@ export default {
   // sixteen sources, and gives nothing back.
   source: (def) => !!def.wet,
   events: { melt: '{x, y} ice is melting under the flame here, said a few times a second while it goes' },
+  // What its builders learnt, of ice that water is sent through: ice some other source's water comes
+  // to, let go where it is laid, with the ice standing (a store a tank pours onto, a fall that holds
+  // a reservoir back). Ice that only drops its own meltwater, once, is a door, and what of that lies
+  // still is lost once and is missed by nothing. Of the rest: melted, every column of it lets its
+  // water go onto a floor that leads to a drain, or the water lies still and never comes back to be
+  // sent again; and the water that stands on it is not so deep that a player standing there to burn
+  // is floated (`look.floats()`, the game's own float).
+  lint(def, level, look) {
+    const ice = (cx, cy) => cellIn(def, cx, cy);
+    const sent = look.sources().filter((s) => s.id !== def.id);
+    const x0 = def.x * CPT;
+    const x1 = (def.x + def.w) * CPT;
+    const y0 = def.y * CPT;
+    const y1 = (def.y + def.h) * CPT;
+    // Whether a flood comes to a cell on top of the ice or beside it (water laid under it, as a basin
+    // under a lid, is not sent through it), and whether to one on top of it.
+    const meets = (f, top) => {
+      for (let cy = y0 - 1; cy <= y1; cy++)
+        for (let cx = x0 - 1; cx <= x1; cx++) {
+          if (ice(cx, cy) || !f.seen(cx, cy)) continue;
+          if (ice(cx, cy + 1) || (!top && (ice(cx - 1, cy) || ice(cx + 1, cy)))) return true;
+        }
+      return false;
+    };
+    const floods = sent.map((s) => ({ s, f: look.flood(s.from, ice) }));
+    if (!floods.some(({ f }) => meets(f, false))) return [];
+    const said = [];
+    // Each tile's column of it, let go from its lowest cell of ice.
+    const dry = [];
+    let lies = null;
+    for (let tx = def.x; tx < def.x + def.w; tx++) {
+      const cx = tx * CPT + CPT / 2;
+      let cy = y1 - 1;
+      while (cy >= y0 && !ice(cx, cy)) cy--;
+      if (cy < y0) continue;
+      const f = look.flood([[cx, cy]]);
+      if (!f.drain) {
+        dry.push(tx);
+        lies ??= f.rest;
+      }
+    }
+    if (dry.length)
+      said.push(`the floor under the ice "${def.id}" leads its water to no drain from tile ${dry[0]} to ${dry.at(-1)}, ${def.y + def.h}: melted there, its water comes to lie still${lies ? ` at tile ${lies.x}, ${lies.y}` : ''} and never comes back to be sent again; lay grate over a drain under it, or steps of two tiles that fall to one`);
+    // The water that comes to stand on it, all of it at once, filled up over it.
+    const on = floods.filter(({ f }) => meets(f, true)).map(({ s }) => s);
+    if (on.length) {
+      const stood = look.stands(on.flatMap((s) => s.from), on.reduce((n, s) => n + s.holds, 0), ice);
+      const floats = look.floats();
+      let deep = { d: 0, tx: 0 };
+      for (let tx = def.x; tx < def.x + def.w; tx++) {
+        const d = stood.depth(tx * CPT + CPT / 2);
+        if (d > deep.d) deep = { d, tx };
+      }
+      if (deep.d > floats)
+        said.push(`the water of ${on.map((s) => `"${s.id}"`).join(' and ')} stands ${deep.d.toFixed(1)} pixels deep on the ice "${def.id}" at tile ${deep.tx}, ${def.y}, and a player standing in ${floats.toFixed(1)} is floated off the ice they are to burn: spread it wider, or pour less onto it`);
+    }
+    return said;
+  },
   // Ice laid over the player's start, or in the rock, is refused by name: one would hold the
   // player inside it, and the other would freeze water inside a wall.
   create(def, level) {

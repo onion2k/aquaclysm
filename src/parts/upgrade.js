@@ -16,6 +16,8 @@
 // when `ctx.kit.has('frost')`). A gift only ever adds, so holding one can never leave the
 // player stuck where they would not have been without it.
 
+import { TILE } from '../levels/grid.js';
+
 // Each gift, by its name: what it multiplies the pack's numbers by. A gift with none is held and
 // read by another kind.
 export const GIFTS = {
@@ -39,6 +41,10 @@ function strengthen(pack, gift) {
   for (const [key, by] of Object.entries(GIFTS[gift] ?? {})) pack[key] *= by;
 }
 
+// What a climb a gift carries the player up is held to, in pixels: held with the gift it is made
+// with this much to spare, and without it the pack stops this far short of it.
+const CLIMB = { clears: 24, short: 40 };
+
 const near = { x: 0, y: 0, w: 0, h: 0 };
 
 export default {
@@ -55,6 +61,30 @@ export default {
   // panel at `rules.gifts` and `rules.pickup`.
   knobs: { gifts: GIFTS, pickup: UPGRADE },
   events: { upgrade: '{x, y, gift} a gift was picked up, and is held from now on' },
+  // What its builders learnt, of a climb a gift is meant to carry the player up: a level says each
+  // on the gift's entry, as `carries: { from, to }` (or a list of them), the rows of the floor the
+  // climb starts on and the floor it reaches, in tiles. Held, the gift's pack (with what the level
+  // assumes) must climb it by `clears` pixels to spare, room to drift onto the floor; without the
+  // gift the pack must stop `short` pixels under it or more, so that no feathered or lucky burn
+  // makes it. The climb is a held burn, measured in the game (`look.climb`), which is the best way
+  // up there is (tools/jet.mjs).
+  lint(u, level, look) {
+    if (u.carries === undefined) return [];
+    const said = [];
+    const assumed = (level.assumes ?? []).filter((g) => g !== u.gift);
+    for (const c of [u.carries].flat()) {
+      if (!Number.isInteger(c?.from) || !Number.isInteger(c?.to) || !(c.from > c.to)) {
+        said.push(`the upgrade "${u.id}" carries ${JSON.stringify(c)}, and a climb it carries is { from, to }: the rows of the floor it starts on and the higher floor it reaches, in tiles`);
+        continue;
+      }
+      const tall = (c.from - c.to) * TILE;
+      const held = look.climb([...assumed, u.gift]);
+      const plain = look.climb(assumed);
+      if (held - tall < CLIMB.clears) said.push(`the upgrade "${u.id}" is to carry the player from row ${c.from} to row ${c.to}, ${tall} pixels, and held its pack climbs ${held.toFixed(1)}, ${(held - tall).toFixed(1)} over it where it wants ${CLIMB.clears} to spare: make the climb ${Math.ceil((CLIMB.clears - held + tall) / TILE)} tiles shorter`);
+      if (tall - plain < CLIMB.short) said.push(`the upgrade "${u.id}" is to carry the player from row ${c.from} to row ${c.to}, ${tall} pixels, and without it the pack climbs ${plain.toFixed(1)}, ${(tall - plain).toFixed(1)} under it where it must stop ${CLIMB.short} short: make the climb ${Math.ceil((CLIMB.short - tall + plain) / TILE)} tiles taller`);
+    }
+    return said;
+  },
   create(def, level) {
     if (!Object.hasOwn(GIFTS, def.gift)) throw new Error(`level "${level?.id ?? 'unnamed'}": the upgrade "${def.id}" gives "${def.gift}", and the gifts are ${Object.keys(GIFTS).join(', ')}`);
     // `at` is the game's clock when it was taken, for the readouts to name the gift for a moment.

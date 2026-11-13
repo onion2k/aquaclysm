@@ -206,35 +206,75 @@ higher than the pack's held reach; level two's proof is unchanged.
 
 ## What the kit can and cannot do, as the levels' builders found it
 
-Learned while the kinds were built, and binding on a level's design:
+Learned while the kinds were built, and binding on a level's design. Since 2026-11-13 most of it
+is a rule, answered in Node in well under a second a level by `checkLevel` in
+`src/levels/index.js` (a kind's rule is its `lint`; `tools/lint.mjs`, in the quick check, breaks
+each on a made-up level). Each lesson is given with the rule that holds it, in brackets, as
+`kind: what it names`; what is left as prose is what could not be made a rule, and says why.
 
-- **The bucket does not come back up.** It latches when full. The leaking vessel on a gate
-  is a pit or a well over the vessel's inside, driving the bars, as the frost's own check
-  builds it. Frozen over its leak, the frost plugs it and it fills.
-- **A frozen stream is thin.** Falling water breaks into drops within five tiles of the
-  mouth. Freeze within three tiles under a deep tank's mouth, from beside the stream; a
-  pulse gives a pillar about two cells wide, which is enough to land and refuel on.
+- **The leaking vessel on a gate** is a pit or a well over the vessel's inside, driving the bars,
+  as the frost's own check builds it; frozen over its leak, the frost plugs it and it fills. The
+  frost cannot freeze a grate, only the three rows of cells over it, so the water must stand over
+  the leak (`frost: a leak under a vessel on a gate more than a tile wide`). **The bucket does not
+  come back up:** it latches when full. Prose, since nothing in a level says that a bucket was
+  meant to rise again.
+- **A frozen stream is thin.** Falling water breaks into drops within five tiles of the mouth.
+  Freeze within three tiles under a deep tank's mouth, from beside the stream; a pulse gives a
+  pillar about two cells wide, which is enough to land and refuel on. Prose: where a player
+  freezes is in the play, not in the level; the frost's `proof` boxes say where the proof stands
+  frost, not where a hand makes it.
 - **A pool's surface:** hover with the feet about 6 pixels over it; each pulse makes about
-  22 pixels of walkway, so three charges cross about 60.
-- **The fountain** takes up only a player standing on its nozzle: put a wall against one
-  side to walk into. Its shaft is nine tiles wide or more, with a drain under the nozzle,
-  floor that leads the fallen water to a drain, ledges in the spray made of grate, and a
-  ledge to step off a tile below where it holds the feet. It has water of its own.
-- **The tipper** throws most of its water six to twelve tiles out and five down, with
-  spray beyond; it wants clear air to swing into and a drain under where it stands.
-- **Wet ice floods its own hole,** and the player floats away from the flame: keep a wet
-  store about four tiles deep, or give its water somewhere to run.
+  22 pixels of walkway, so three charges cross about 60. Prose, for the same reason: how far a
+  crossing is, is a play's.
+- **The fountain** takes up only a player standing on its nozzle: put a wall against one side to
+  walk into (`fountain: no wall against a side of its nozzle`, within 4 pixels). Its shaft is nine
+  tiles wide or more (`fountain: a shaft under nine tiles where it holds the player`), with a drain
+  under the nozzle (`fountain: stands on no drain`), floor that leads the fallen water to a drain
+  (`fountain: water that falls about its head and lies still`), and a ledge to step off a tile
+  below where it holds the feet (`fountain: no ledge`). It has water of its own. Ledges in the
+  spray made of grate is prose: a rock ledge whose water runs off it to a drain is no fault the
+  rule above can see, and one that holds it is named by it.
+- **The tipper** throws most of its water six to twelve tiles out and five down, with spray
+  beyond; it wants clear air to swing into (`tipper: no clear air to swing into`, every shape it
+  passes against the rock) and a floor that leads to a drain under where it stands and where it
+  throws (`tipper: lets water go onto a floor that leads to no drain`).
+- **Wet ice floods its own hole,** and the player floats away from the flame: keep a wet store
+  about four tiles deep, or give its water somewhere to run (`ice: the floor under it leads to no
+  drain`, for ice water is sent through). How deep the hole floods as it is burnt is prose: it is
+  the liquid's while the flame works, and no still water stands for it.
 - **The proof is made on foot.** `tools/reach.mjs` cannot ride a crate or a thrown arc of
   water, takes a part-drained tank as dry, and stages frost with `proof` boxes on the
   frost part: every beat must be provable by flying, standing, floating in still water, a
-  fountain worked, or frost stood where the level says.
-- **A tank that runs from the start** is wired to a lever or valve that starts on.
+  fountain worked, or frost stood where the level says. Prose: it is what the proof can do, and
+  the proof says so itself when a beat is not provable.
+- **A tank that runs from the start** is wired to a lever or valve that starts on (`tank: wired to
+  nothing, so it never opens`). **A tank is carved for** (`tank: laid in rock`): its water is
+  squeezed out into the nearest open space.
 - **Water lying still never comes back.** Only water that reaches a drain returns to its
   source: a film on ice, a flat gutter or a flat step keeps it for good. Floors under
-  melting ice are grate, or steps two tiles deep.
+  melting ice are grate, or steps two tiles deep (`ice`, `tipper` and `fountain`, as above: water
+  let go there falls, runs at most twenty tiles along a floor, never climbs, and must find a
+  drain). Ice that only drops its own meltwater once (level two's thin ice, over the sprout's dip)
+  is a door, and is not asked.
 - **A pond deep enough to fill a bucket floats the player** off their own flame. A shallow
-  tank on a wide store, or a bucket with a smaller need.
+  tank on a wide store, or a bucket with a smaller need (`ice: water standing on it deeper than
+  floats a player`: all that comes to stand on it, filled to its line, against the depth the game
+  lifts a standing player at, 10.5 pixels; level two's store stands 9.6).
+- **A wheel or a bucket is fed** by more than it needs, and in thirty seconds (`wheel` and
+  `bucket: fed by nothing`, `needs more than what feeds it holds`, `more than it gives in thirty
+  seconds`): what feeds it is every source whose water, let go, comes into it; a tank's mouth of
+  one to four tiles pours as `POUR` in `src/levels/index.js` says, measured on the GPU by
+  `tools/pour.mjs`, which empties a ten-tile tank but for a film within ten seconds.
 - **The bucket's beam runs level** to its gate at the first solid row above the bucket: the
-  gate is to the bucket's right, with open air between.
+  gate is to the bucket's right, with open air between (`bucket: its beam's run is shut by rock`,
+  `what it hauls is not to its right`).
+- **A lift's seat** is one a player can leave with the lift waiting a tile over their head: it
+  runs on two tiles past one side (`lift: a seat a player cannot get out of`).
+- **A climb a gift is for** clears by 24 pixels held with it, and stops 40 short without it,
+  said on the gift's entry as `carries: { from, to }`, rows in tiles (`upgrade`); level two's
+  chimney says so on the twin burner (30.4 over, 42.9 short), and level one has no gift to say it.
+- **What the liquid holds:** sixteen sources, thirty-two sensors, and 20,000 particles, a little
+  over level one's 18,890, the most seen to hold a frame (`the level`'s own, in `checkLevel`).
 - **A stage's search keys a resting place by where it is,** not by what the player holds
-  there: prove what comes after a gift with `holds`, not by taking the gift mid-stage.
+  there: prove what comes after a gift with `holds`, not by taking the gift mid-stage. Prose: it
+  is the proof's, as above.

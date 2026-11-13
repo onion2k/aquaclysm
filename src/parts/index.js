@@ -85,6 +85,19 @@
 //                        (0 to 1) through what it does, as the game would ('work' for as `work`
 //                        puts it); `quiet(part)` stops what it gives off all the time, and
 //                        `lively(part)` starts it. `one: true` for a kind a level has one of.
+//   lint(def, level, look)  what its builders learnt by experiment on the real liquid, as a rule:
+//                        asked of each of its parts' entries in a level, built, by `checkLevel` in
+//                        src/levels/index.js, and gives back a list of sentences, none for a part
+//                        that keeps the lesson. Each names the part by its id and the place in tiles,
+//                        says what is wrong and what to do about it, and leaves out the level's name,
+//                        which checkLevel puts first. `level` is the level as built, with its `id`;
+//                        `look` is what to ask it with (`makeLook` there says it all): the tile and
+//                        the mask at a place, where water let go there runs and whether it finds a
+//                        drain, how deep water stands when it is filled to its line, the level's
+//                        sources and what each holds and gives, the height a held burn climbs for a
+//                        set of gifts and the depth that floats a player. It only reads: nothing of
+//                        the level, the entry or the look is written. tools/lint.mjs breaks each
+//                        kind's rules on a made-up level and puts them right again.
 //   events: { name: 'shape' }  every event it emits, each with a line saying its shape: its
 //                        fields in braces, then what it means, as '{x, y, got} a gem was picked
 //                        up'. Every event of a part carries `id: part.id` and, said or not, an
