@@ -26,6 +26,11 @@ export function buildLevel(id = 'one') {
   return { id: entry.id, name: entry.name, ...entry.build() };
 }
 
+// Whether a part is a source of liquid: its kind says so of every part (`source: true`), or of
+// each part from its entry in the level (`source(def)`), since a kind may have parts that lay or
+// take back water and parts that do neither (ice frozen dry is not a source, and wet ice is).
+export const isSource = (kind, def) => (typeof kind?.source === 'function' ? !!kind.source(def) : !!kind?.source);
+
 // Where the liquid starts, in the order the particles are laid: every part that is a source, in
 // the level's order (in level one, every tank and then the pool). Each is { kind, index, id,
 // source, x, y, w, h }: `index` is its place among its own kind, `source` its place in this
@@ -35,7 +40,7 @@ export function buildLevel(id = 'one') {
 export function sources(level, kinds = KINDS) {
   const seen = {};
   return level.parts
-    .filter((p) => kinds[p.kind]?.source)
+    .filter((p) => isSource(kinds[p.kind], p))
     .map((p, source) => ({ kind: p.kind, index: (seen[p.kind] = (seen[p.kind] ?? -1) + 1), id: p.id, x: p.x, y: p.y, w: p.w, h: p.h, source }));
 }
 
@@ -49,7 +54,7 @@ export function seedParticles(level, seed, kinds = KINDS) {
   let source = 0;
   for (const p of level.parts) {
     const kind = kinds[p.kind];
-    if (!kind?.source) continue;
+    if (!isSource(kind, p)) continue;
     const tag = ++source;
     kind.lay?.(p, rnd, (x, y) => out.push(x, y, 0, 0, 0, tag));
   }

@@ -6,14 +6,14 @@
 // never written to, the same states draw the same rectangles, no chance and no wall clock is
 // read, and no frame draws more rectangles than the ceiling `DRAW.rectsAFrame` names. And that
 // the golden gem is drawn and lit as more than a gem and shown on the readouts and screens once
-// found, that a flap is drawn wherever the tiles have one, and that the lights are gathered as
+// found, that a hatch is drawn wherever the tiles have one, and that the lights are gathered as
 // far as the post pass lets them reach. And all of that again on a made-up level with two of
 // every kind of part, where each is drawn at its own place and lit by its own light.
 //
 //   node tools/drawn.mjs            every check, pass or fail
 //   node tools/drawn.mjs --verbose  the busiest frames, by what was on the screen
 import { readFileSync } from 'node:fs';
-import { buildLevel, TILE, W, H, PX_W, PX_H, FLAP, EMPTY, ROCK, sheet, maskOf } from '../src/level.js';
+import { buildLevel, TILE, W, H, PX_W, PX_H, HATCH, EMPTY, ROCK, sheet, maskOf } from '../src/level.js';
 import { createGame, step, raftTop, PROBES } from '../src/game.js';
 import { T } from '../src/tuning.js';
 import { C } from '../src/palette.js';
@@ -300,15 +300,15 @@ for (const n of [0, 0.3, 0.7, 1]) {
     g.time = 60 + n;
   }]);
 }
-// The golden gem close up, and the player passing through the flap both ways, and beside it.
+// The golden gem close up, and the player passing through the hatch both ways, and beside it.
 states.push(['the golden gem', (g) => {
   const gold = byKind(g, 'gem').find((m) => m.gold);
   g.time = 65.3;
   at(gold.x + 30, gold.y - 4)(g);
 }]);
 for (const [dx, vx] of [[-30, 0], [-4, -60], [0, 60], [4, 0], [30, 0]]) {
-  states.push([`the flap with the player at ${dx}`, (g) => {
-    const i = level.tiles.indexOf(FLAP);
+  states.push([`the hatch with the player at ${dx}`, (g) => {
+    const i = level.tiles.indexOf(HATCH);
     Object.assign(g.player, { x: (i % W) * TILE + dx, y: (Math.floor(i / W) + 3) * TILE - T.playerH, vx, onGround: true });
     g.time = 66 + dx / 100;
   }]);
@@ -520,7 +520,7 @@ check('the same states draw the same rectangles', differ < 0 && first.length ===
   check('the states draw many different pictures', distinct > states.length * 0.8, `${distinct} pictures of ${states.length} states`);
 }
 
-// The golden gem and the flap, each drawn as what it is, each looked at on the front canvas with
+// The golden gem and the hatch, each drawn as what it is, each looked at on the front canvas with
 // the camera on it: what lands inside a box of the level is what is drawn of the thing there.
 const inBox = (log, cam, x0, y0, x1, y1) => log.filter(([x, y, w, h]) => x + cam.x < x1 && x + w + cam.x > x0 && y + cam.y < y1 && y + h + cam.y > y0);
 function frontLog(art, g, cam) {
@@ -565,11 +565,11 @@ function frontLog(art, g, cam) {
   check('and it goes out when the gem is taken', lightOf(true, true) === null);
 }
 {
-  // Each run of flap tiles, from the level's own tiles.
+  // Each run of hatch tiles, from the level's own tiles.
   const runs = (lv) => {
     const out = [];
-    lv.tiles.forEach((t, i) => t === FLAP && lv.tiles[i - W] !== FLAP && out.push({ x: (i % W) * TILE, y: Math.floor(i / W) * TILE }));
-    for (const r of out) for (r.h = 0; lv.tiles[(r.y / TILE + r.h / TILE) * W + r.x / TILE] === FLAP; r.h += TILE);
+    lv.tiles.forEach((t, i) => t === HATCH && lv.tiles[i - W] !== HATCH && out.push({ x: (i % W) * TILE, y: Math.floor(i / W) * TILE }));
+    for (const r of out) for (r.h = 0; lv.tiles[(r.y / TILE + r.h / TILE) * W + r.x / TILE] === HATCH; r.h += TILE);
     return out;
   };
   const drawnAt = (lv, r, player, top = r.h) => {
@@ -587,19 +587,19 @@ function frontLog(art, g, cam) {
     for (let y = r.y; y < r.y + r.h; y += TILE) if (!inBox(log, { x: 0, y: 0 }, r.x, y, r.x + TILE, y + TILE).length) return false;
     return log.length > 0;
   });
-  check('a flap is drawn on every flap tile', here.length > 0 && everyTile, `${here.length} flap${here.length === 1 ? '' : 's'}, ${here.map((r) => r.h / TILE).join(',')} tiles tall`);
-  // The same flap moved to an open place in the first chamber: it is drawn where its tiles are.
-  const moved = { ...level, tiles: Uint8Array.from(level.tiles, (t) => (t === FLAP ? EMPTY : t)) };
-  for (let ty = 44; ty < 47; ty++) moved.tiles[ty * W + 24] = FLAP;
+  check('a hatch is drawn on every hatch tile', here.length > 0 && everyTile, `${here.length} hatch${here.length === 1 ? '' : 's'}, ${here.map((r) => r.h / TILE).join(',')} tiles tall`);
+  // The same hatch moved to an open place in the first chamber: it is drawn where its tiles are.
+  const moved = { ...level, tiles: Uint8Array.from(level.tiles, (t) => (t === HATCH ? EMPTY : t)) };
+  for (let ty = 44; ty < 47; ty++) moved.tiles[ty * W + 24] = HATCH;
   const [there] = runs(moved);
   check('it is drawn from the tiles, wherever they are', there && drawnAt(moved, there).length > 0 && drawnAt(moved, here[0]).length === 0);
   const r = here[0];
-  // Only the flap's top is compared, over the player's head, so the player is not what differs.
+  // Only the hatch's top is compared, over the player's head, so the player is not what differs.
   const over = r.h - T.playerH;
   const shut = drawnAt(level, r, { x: r.x + 60, y: r.y + r.h - T.playerH, vx: 0 }, over);
   const pushed = drawnAt(level, r, { x: r.x - 3, y: r.y + r.h - T.playerH, vx: -60, facing: -1 }, over);
   const key = (log) => log.map((q) => q.join()).join('|');
-  check('a flap swings aside for the player going through it', key(shut) !== key(pushed));
+  check('a hatch swings aside for the player going through it', key(shut) !== key(pushed));
 }
 
 // The wall lanterns flicker by the picture's clock, which runs on the title where the game's
@@ -685,6 +685,19 @@ function frontLog(art, g, cam) {
     now.length === was.length + 1 && now[3][0] === was[3][0] && now[4][0] > was[3][0] && badged.length > 0 && badged.every(([x, y]) => x > now[3][0] && x < now[4][0] && y >= 5 && y < 14) && !problems.has('colour'),
     `plates at ${was.map(([x]) => x).join(',')} then ${now.map(([x]) => x).join(',')}`,
   );
+  // A picture may give a readout for its kind as a whole, with no part of it in the level: a
+  // made-up kind's, which the readouts lay out before the parts' as they would any.
+  const banner = { kindReadout: (g) => (g.kit.has('banner') ? { icon: ICON, key: { r: C.navy }, text: 'K', lit: false } : null) };
+  const kindsDrawn = (g) => {
+    hud.state.log = [];
+    drawHud(hud.ctx, g, ui(false), { ...PICTURES, banner });
+    const log = hud.state.log;
+    hud.state.log = null;
+    return log;
+  };
+  const without = kindsDrawn(createGame({ ...level, assumes: [] }));
+  const withKind = kindsDrawn(createGame({ ...level, assumes: ['banner'] }));
+  check('a kind may give a readout for itself with no part of it in the level', plates(without).length === plates(plain).length && plates(withKind).length === plates(plain).length + 1 && withKind.some(([, , , , c]) => c === C.navy), `plates ${plates(without).length} without, ${plates(withKind).length} with`);
   const lit = drawn(withBadges([{ shown: true, lit: true }]));
   check('a lit readout lights its text', lit.filter(([, , , , c]) => c === C.yellow).length > one.filter(([, , , , c]) => c === C.yellow).length);
   const many = Array.from({ length: 12 }, () => ({ shown: true, text: 'ABC' }));

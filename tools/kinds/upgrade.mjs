@@ -18,7 +18,8 @@ import { PLINTH_FOOT } from '../../src/pictures/upgrade.js';
 import { MAGNET } from '../../src/parts/gem.js';
 import { T } from '../../src/tuning.js';
 import { C } from '../../src/palette.js';
-import { explore, met } from '../reach.mjs';
+import { drawHud } from '../../src/hud.js';
+import { explore, exploreEach, met } from '../reach.mjs';
 import { readRecord, loadSave, saveRun, loadFound, noteFound, SAVE } from '../../src/save.js';
 
 let failed = 0;
@@ -40,9 +41,12 @@ const run = (g, n, input = {}, each = null) => {
 };
 
 // A room: a floor at row 56, the shell round it, and whatever `more` paints. The player starts
-// standing on the floor at tile `at`.
+// standing on the floor at tile `at`. A room that offers the frost coil or assumes it has the freeze
+// tool's own part as well, as every level with the coil must (src/parts/frost.js refuses one without).
 const FLOOR = 56 * TILE;
-function room(parts = [], more = () => {}, at = 4, extra = {}) {
+function room(given = [], more = () => {}, at = 4, extra = {}) {
+  const coil = given.some((p) => p.gift === 'frost') || (extra.assumes ?? []).includes('frost');
+  const parts = coil && !given.some((p) => p.kind === 'frost') ? [...given, { kind: 'frost', id: 'tool' }] : given;
   const { tiles, fill } = sheet();
   fill(0, 0, W - 1, 1, ROCK);
   fill(0, 56, W - 1, H - 1, ROCK);
@@ -259,8 +263,9 @@ console.log('-- the magnet');
   // magnet held too: no gem it says is not yet reachable is drawn out early, and nowhere is a
   // place to be stuck. The magnet changes no proof.
   const one = buildLevel('one');
-  const same = one.stages.map((s) => {
-    const f = explore(one, { ...s, holds: ['magnet'] });
+  const found = await exploreEach(one, one.stages.map((s) => ({ ...s, holds: ['magnet'] })));
+  const same = one.stages.map((s, i) => {
+    const f = found[i];
     const leaks = s.not.filter((t) => met(t, f));
     const ok = s.reach.every((t) => met(t, f)) && !leaks.length && !f.stuck.length && !f.unsettled;
     return `${s.name}: ${ok ? 'ok' : 'FAIL' + (leaks.length ? ' (' + leaks.map((t) => t.say ?? t).join(',') + ' drawn out)' : '')}`;
@@ -395,15 +400,16 @@ console.log('-- the pictures, whole pixels in the palette');
   // The bottom of the level, where the plinths stand.
   const view = { x: 0, y: H * TILE - 270, w: 480, h: 270, clock: 0 };
   const level = room([plinth('a', 'twin', 101.5), plinth('b', 'magnet', 140), plinth('c', 'frost', 180)]);
-  for (const def of level.parts) picture.paint(art, def, level, {});
+  const plinths = (list) => list.filter((p) => p.kind === 'upgrade');
+  for (const def of plinths(level.parts)) picture.paint(art, def, level, {});
   const g = createGame(level);
   const lit = [];
   const put = (x, y, light, scale) => lit.push(light.radius > 0 && scale > 0);
   const painted = rects;
   for (let i = 0; i < 90; i++) {
     g.time = i * 0.037;
-    for (const p of g.parts) picture.front(canvas(), p, g, view);
-    for (const p of g.parts) picture.lights(p, g, put);
+    for (const p of plinths(g.parts)) picture.front(canvas(), p, g, view);
+    for (const p of plinths(g.parts)) picture.lights(p, g, put);
   }
   check(
     'a gift on its plinth is drawn and lit in whole pixels and the palette, wherever it bobs',
@@ -415,11 +421,22 @@ console.log('-- the pictures, whole pixels in the palette');
     g.time += 0.1;
     g.kit.add(gift);
     g.byId[{ twin: 'a', magnet: 'b', frost: 'c' }[gift]].at = g.time;
-    shows.push(picture.readout(g.byId.a, g));
+    shows.push(picture.kindReadout(g));
   }
-  check('the readouts show every gift held, side by side, by the first plinth alone', shows.every((r, i) => r.icon[0].length === 7 * (i + 1) + 2 * i && r.lit && r.text === ['TWIN', 'MAGNET', 'FROST'][i]) && picture.readout(g.byId.b, g) === null, shows.map((r) => `${r.icon[0].length}px ${r.text}`).join(', '));
+  check('the readouts show every gift held, side by side, once for the kind and not for any plinth', shows.every((r, i) => r.icon[0].length === 7 * (i + 1) + 2 * i && r.lit && r.text === ['TWIN', 'MAGNET', 'FROST'][i]) && !picture.readout, shows.map((r) => `${r.icon[0].length}px ${r.text}`).join(', '));
   g.time += 10;
-  check('and the name of the one just found goes after a moment', picture.readout(g.byId.a, g).text === '' && !picture.readout(g.byId.a, g).lit);
+  check('and the name of the one just found goes after a moment', picture.kindReadout(g).text === '' && !picture.kindReadout(g).lit);
+  // A level that assumes gifts and has no plinth shows them on the readouts all the same.
+  const bare = createGame(room([], () => {}, 4, { assumes: ['twin', 'magnet'] }));
+  const hud = { canvas: { width: 480, height: 270 }, fillStyle: '', rects: [], clearRect() {}, fillRect(x, y, w, h) { this.rects.push([x, y, w, h, this.fillStyle]); } };
+  const ui = { state: 'playing', clock: 3, since: 3, ready: true, touch: false, muted: false, full: false, best: { time: null, gems: 0, blooms: 0, splits: [], gold: false }, medal: null, totals: { gems: 0, blooms: 0 }, reach: null, split: null, splits: [], against: [], run: null };
+  const plates = (g) => {
+    hud.rects = [];
+    drawHud(hud, g, ui);
+    return hud.rects.filter(([, y, , h, c]) => y === 5 && h === 9 && c === C.night).length;
+  };
+  const shown = picture.kindReadout(bare);
+  check('a level that assumes gifts and has no plinth shows them held', shown?.text === '' && shown.icon[0].length === 7 * 2 + 2 && plates(bare) === plates(createGame(room())) + 1, `${plates(bare)} plates with the gifts, ${plates(createGame(room()))} without`);
   const before = rects;
   for (const p of g.parts) picture.front(canvas(), p, g, view);
   check('a gift held is no longer on its plinth', rects === before);

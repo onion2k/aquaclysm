@@ -3,13 +3,12 @@
 // a flooding basin with the player aboard; it drifts with the current and stops at a wall; it is
 // shoved by walking into it; it never overlaps the player, never comes down on them, never lifts
 // them into a roof, never drifts into them; and it stays in the level. Its picture is held to
-// whole pixels and the palette. With `--liquid` it does the same on the page with the real
-// liquid, on Chromium's CPU adapter, or on the GPU with `--gpu`; with `--shots dir`, pictures.
+// whole pixels and the palette. It carries its rider as it drifts, and meets a gate, a lift and
+// another crate as they stand. On the real liquid it is tools/kinds/crate/liquid.mjs.
 //
 //   node tools/kinds/crate.mjs
-//   node tools/kinds/crate.mjs --liquid [--gpu] [--shots dir]
 import { hits, listEvents } from '../../src/game.js';
-import { TILE, CELL, GW, SOLID_PLAYER } from '../../src/level.js';
+import { TILE, CELL, GW, W, H, ROCK, SOLID_PLAYER, sheet, maskOf } from '../../src/level.js';
 import { T } from '../../src/tuning.js';
 import { CRATE, surfaceOf } from '../../src/parts/crate.js';
 import PICTURE from '../../src/pictures/crate.js';
@@ -91,7 +90,55 @@ console.log('-- in Node, with a made-up liquid read 2 to 12 steps late');
   check('with the player aboard the whole way, standing on its lid', aboard >= secs(7) - 2, `aboard ${aboard} of ${secs(7)} steps`);
   check('never inside the player, nor the player inside anything', s.inside === 0, `${s.inside} steps inside`);
   check('rising, it never turns back, never jumps', s.turns === 0 && s.jumps === 0, `${s.turns} turns, ${s.jumps} jumps`);
-  check('ridden, it is not carried off by the current: the rider stays aboard', Math.abs(c.x - 25 * TILE) < 0.01);
+  check('ridden, it drifts with the current and carries its rider with it, cell for cell', c.x > 25 * TILE + 20 && Math.abs(p.x - cellLeft(c) - 1) <= CELL && aboard >= secs(7) - 2, `crate from ${25 * TILE} to ${c.x.toFixed(1)}, the rider ${(p.x - cellLeft(c)).toFixed(1)}px in from its left, 1 at the start`);
+}
+{
+  // A channel with a current to the right, a gate across it, and two crates: each meets the game's
+  // solids as they are now. The nearer stops flush at the shut gate, the other flush against it;
+  // the gate opened, they drift on, and a lift's slab in the water stops the first again.
+  const { tiles, fill } = sheet();
+  fill(0, 0, W - 1, 1, ROCK);
+  fill(0, 56, W - 1, H - 1, ROCK);
+  fill(0, 0, 1, H - 1, ROCK);
+  fill(50, 0, W - 1, H - 1, ROCK);
+  const level = {
+    id: 'crates',
+    tiles,
+    base: maskOf(tiles),
+    start: { x: 4 * TILE, y: 56 * TILE - T.playerH },
+    parts: [
+      { kind: 'lamp', id: 'key', x: 3 * TILE, y: 40 * TILE },
+      { kind: 'bars', id: 'gate', flavour: 'gate', from: 'key', x: 30, y: 44, w: 1, h: 12 },
+      { kind: 'lift', id: 'lift', x: 40, y: 51, w: 3, travel: 8 },
+      { kind: 'crate', id: 'crate', x: 22 * TILE, y: 50 * TILE },
+      { kind: 'crate', id: 'other', x: 12 * TILE, y: 50 * TILE },
+    ],
+  };
+  const r = rig(level);
+  r.water.surface = 56 * TILE - 40;
+  r.water.vx = 120;
+  const [a, b] = [r.g.byId.crate, r.g.byId.other];
+  const inside = { solid: 0, each: 0 };
+  const watchAll = (n) => {
+    for (let i = 0; i < n; i++) {
+      r.tick({});
+      const box = (c) => [Math.round(c.x / CELL), Math.round(c.y / CELL)];
+      const [ax, ay] = box(a);
+      const [bx] = box(b);
+      if (Math.abs(ax - bx) < CRATE.w / CELL && Math.abs(a.y - b.y) < CRATE.h) inside.each++;
+      const gate = r.g.byId.gate;
+      const shut = Math.round(gate.h * 4 * (1 - gate.open));
+      if (shut && ax + CRATE.w / CELL > 30 * 4 && ax < 31 * 4 && ay + CRATE.h / CELL > 44 * 4 + (12 * 4 - shut)) inside.solid++;
+    }
+  };
+  watchAll(secs(8));
+  const flushGate = 30 * TILE - (cellLeft(a) + CRATE.w);
+  const flushEach = cellLeft(a) - (cellLeft(b) + CRATE.w);
+  check('drifting, it stops flush at a shut gate, and the crate behind it flush against it', flushGate === 0 && flushEach === 0 && inside.solid + inside.each === 0, `${flushGate}px short of the gate, ${flushEach}px between them; inside the gate ${inside.solid} steps, inside each other ${inside.each}`);
+  r.g.byId.key.out = 1;
+  watchAll(secs(8));
+  const flushLift = 40 * TILE - (cellLeft(a) + CRATE.w);
+  check('the gate opened, they drift on, and the slab of a lift stops the first, the other behind it', flushLift === 0 && cellLeft(a) - (cellLeft(b) + CRATE.w) === 0 && inside.each === 0, `${flushLift}px short of the lift, ${cellLeft(a) - (cellLeft(b) + CRATE.w)}px between them`);
 }
 {
   // A current to the right, then to the left: it drifts with it and stops flush at each wall.
@@ -212,7 +259,6 @@ drawnRight(check, 'crate', PICTURE, (g) => g.byId.crate, built(basin), [
   (c) => Object.assign(c, { y: 401.3, x: 211.7, afloat: true }),
 ]);
 
-if (process.argv.includes('--liquid')) await (await import('./onpage.js')).crate(check);
 
 console.log(failed ? `\n${failed} failed` : '\nthe crate holds');
 process.exit(failed ? 1 : 0);

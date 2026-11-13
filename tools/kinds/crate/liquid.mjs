@@ -1,13 +1,17 @@
-// The water toys played on the page with the real liquid, in the made-up levels of
-// tools/kinds/water.js served for the length of the check (tools/kinds/stage.js): on Chromium's
-// CPU adapter, or on the GPU with `--gpu`; with `--shots dir`, a picture at each moment worth
-// seeing, at 960x540, or with `--phone` at 844x390 on a touch screen. The game is driven through
-// the test API, and the lamp each toy is wired from is thrown by setting its `out`, which nothing
-// else sets. It is not a check by itself, which is why it is not an .mjs: tools/kinds/fountain.mjs
-// and tools/kinds/crate.mjs call it with `--liquid`.
+// The crate's own check on the real liquid, in the made-up levels of tools/kinds/water.js served
+// to the page for the length of the check (tools/kinds/lab.js): it rides a flooding basin up with the player aboard, sits half under once the water is still, and drifts down a channel. The game is driven
+// through the test API, and the lamp the crate is wired from is thrown by setting its `out`, which
+// nothing else sets.
+//
+//   node tools/kinds/crate/liquid.mjs              on Chromium's CPU adapter
+//   node tools/kinds/crate/liquid.mjs --gpu        on the machine's GPU
+//   --shots dir                                   a picture at each moment worth seeing, at 960x540,
+//   --phone                                       or at 844x390 on a touch screen
+//
+// It is not in `npm run check`, which is Node only; `npm run full` runs it.
 import { mkdirSync } from 'node:fs';
-import { openStage } from './stage.js';
-import { NOZZLE, RISE, LEDGE, BASIN } from './water.js';
+import { openLab } from '../lab.js';
+import { BASIN } from '../water.js';
 
 const arg = (name) => {
   const i = process.argv.indexOf(name);
@@ -22,8 +26,14 @@ const suffix = `${mode}${phone ? '-phone' : ''}`;
 const TILE = 8;
 const PLAYER_H = 14;
 
+let failed = 0;
+const check = (name, ok, detail = '') => {
+  if (!ok) failed++;
+  console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}${detail ? '   (' + detail + ')' : ''}`);
+};
+
 async function stage(id, query = '') {
-  const t = await openStage({ mode, id, query, shots, ...sized });
+  const t = await openLab({ levels: [{ from: 'tools/kinds/water.js', name: 'LABS' }], level: id, mode, query, ...sized });
   t.shoot = async (name) => shots && (await t.shot(`${shots}/${name}-${suffix}.png`));
   t.player = () => t.read(() => ({ ...sluice.game.player }));
   t.inside = () => t.read(async () => (await import('/src/game.js')).hits(sluice.game, sluice.game.player.x, sluice.game.player.y));
@@ -37,84 +47,7 @@ async function stage(id, query = '') {
   return t;
 }
 
-export async function fountain(check) {
-  console.log(`-- on the page, with the real liquid (${mode}${phone ? ', on a phone' : ''})`);
-  const t = await stage('fountain-room');
-  const floor = NOZZLE.y * TILE;
-  const held = floor - RISE * TILE;
-  const f = await t.read(() => sluice.game.byId.fountain);
-  await t.waitGame(3);
-  const off = await t.water(0);
-  check('off, every drop of the fountain is held waiting, and none is lost', off.waiting === f.water && off.alive === 0 && off.gone === 0, `${off.waiting} waiting of ${f.water}, ${off.alive} out, ${off.gone} gone`);
-  const x = NOZZLE.x * TILE + TILE / 2 - 5;
-  await t.teleport(x - 16, floor - PLAYER_H);
-  await t.waitGame(0.5);
-  await t.shoot('fountain-off');
-  await t.teleport(x, floor - PLAYER_H);
-  await t.throw(true);
-  // Turned on, the held water comes back up the nozzle over a few seconds and lifts the player.
-  const rising = await t.waitFor(() => sluice.game.player.y + 14 < sluice.game.byId.fountain.y * 8 - 40, 12);
-  await t.shoot('fountain-rising');
-  const feet = [];
-  let inside = 0;
-  await t.waitGame(5);
-  for (let i = 0; i < 16; i++) {
-    await t.waitGame(0.25);
-    const p = await t.player();
-    feet.push(p.y + PLAYER_H);
-    if (await t.inside()) inside++;
-  }
-  await t.shoot('fountain-carrying');
-  const near = feet.filter((y) => Math.abs(y - held) <= 8).length;
-  check(`turned on, it lifts the player and holds them with their feet ${RISE} tiles up, to 8 pixels`, rising && near >= 14, `feet at ${feet.map((y) => Math.round(floor - y)).join(' ')} pixels up; ${RISE * TILE} stated`);
-  const on = await t.water(0);
-  check('running, its water goes round: out of the nozzle, down the drain and back, none lost', on.gone === 0 && on.alive + on.waiting === f.water && on.alive > f.water * 0.2, `${on.alive} out, ${on.waiting} waiting, ${on.gone} gone`);
-  // Turned off under them, it lets them down to the floor, through nothing.
-  await t.throw(false);
-  let downInside = 0;
-  for (let i = 0; i < 16; i++) {
-    await t.waitGame(0.25);
-    if (await t.inside()) downInside++;
-  }
-  const down = await t.player();
-  check('turned off, it lets the player down to the floor, through nothing', down.onGround && Math.abs(down.y + PLAYER_H - floor) < 1 && inside + downInside === 0, `feet at ${(down.y + PLAYER_H).toFixed(1)}, the floor at ${floor}; inside anything ${inside + downInside} times`);
-  await t.waitFor(() => false, 3);
-  const after = await t.water(0);
-  check('and its water is held again, none lost', after.gone === 0 && after.waiting === f.water, `${after.waiting} waiting of ${f.water}, ${after.alive} out, ${after.gone} gone`);
-  // On again, it lifts them again, and they step off its head onto the ledge at that height.
-  await t.throw(true);
-  const again = await t.waitFor(() => Math.abs(sluice.game.player.y + 14 - (sluice.game.byId.fountain.y - sluice.game.byId.fountain.rise) * 8) < 8, 16);
-  await t.waitGame(1);
-  await t.hold({ right: true });
-  const ledge = await t.waitFor(() => sluice.game.tally.gems.got === 1, 4);
-  await t.hold({ right: false });
-  await t.waitGame(0.5);
-  const top = await t.player();
-  check('on again it lifts them again, and they step off its head onto the ledge at its height', again && ledge && top.onGround && Math.abs(top.y + PLAYER_H - LEDGE.y * TILE) < 1, `feet at ${(top.y + PLAYER_H).toFixed(1)}, the ledge at ${LEDGE.y * TILE}`);
-  check('no errors on the console', t.errors.length === 0, [...new Set(t.errors)].slice(0, 3).join(' | '));
-  await t.close();
-
-  // Walked into the wall beside its nozzle, the player is stopped over it and taken up, by the
-  // controls alone: that is how a level puts a player where the thin foot of the column holds.
-  const w = await stage('fountain-room', 'from=0&wall=45');
-  await w.waitGame(5);
-  await w.teleport(NOZZLE.x * TILE + 60, floor - PLAYER_H);
-  await w.hold({ left: true });
-  await w.waitGame(1.2);
-  await w.hold({ left: false });
-  await w.waitGame(4);
-  const walked = [];
-  for (let i = 0; i < 16; i++) {
-    await w.waitGame(0.25);
-    walked.push((await w.player()).y + PLAYER_H);
-  }
-  // Against a wall the head of the column is lopsided, and the player bobs by twice as much there.
-  check(`walked into the wall beside it, the player is taken up and held ${RISE} tiles up, to 16 pixels`, walked.every((y) => Math.abs(y - held) <= 16), `feet at ${walked.map((y) => Math.round(floor - y)).join(' ')} pixels up`);
-  check('no errors on the console', w.errors.length === 0, [...new Set(w.errors)].slice(0, 3).join(' | '));
-  await w.close();
-}
-
-export async function crate(check) {
+async function crate(check) {
   console.log(`-- on the page, with the real liquid (${mode}${phone ? ', on a phone' : ''})`);
   const floor = BASIN.floor * TILE;
   {
@@ -145,14 +78,27 @@ export async function crate(check) {
     const aboard = rows.filter(([, r]) => r[2]).length;
     const inside = rows.filter(([, r]) => r[3]).length;
     check('it rides the flooding basin up', rose > 40 && afloat, `risen ${rose.toFixed(1)}px in 16 seconds`);
-    check('with the player aboard all the way, never off it and never inside anything', aboard === rows.length && inside === 0, `aboard ${aboard} of ${rows.length} frames, inside anything in ${inside}`);
+    // It drifts with the flood's current, and carries its rider as it goes. Where the flood rises
+    // faster than the crate does, it floats the rider off the lid for a moment, and they come back
+    // down onto it, carried along with it, not left where it was.
+    const back = rows.findLastIndex(([, r]) => !r[2]);
+    check('with the player aboard nearly all the way and back on it after any splash, never inside anything', aboard >= rows.length * 0.9 && back < rows.length - 60 && inside === 0, `aboard ${aboard} of ${rows.length} frames, the last frame off it ${back}, inside anything in ${inside}`);
+    // Each frame it moved across with the rider aboard before and after: where they stand on its lid.
+    const steps = rows.slice(1).map(([, r], i) => [rows[i][1], r]).filter(([a, b]) => a[2] && b[2] && a[7] !== b[7]);
+    const moved = steps.length;
+    const kept = steps.filter(([a, b]) => Math.abs(b[5] - b[7] - (a[5] - a[7])) <= 2.5).length;
+    check('as it drifts with the current, its rider goes with it', moved > 0 && kept === moved, `${kept} of ${moved} frames it moved across with the rider aboard kept them where they stood on it`);
     // Once the flood has settled, it sits still: every frame for three seconds, after four more.
     await t.waitGame(4);
     await t.record((g) => Math.round(g.byId.crate.y / 2) * 2);
     await t.waitGame(3);
     const late = (await t.stop()).map(([, y]) => y);
     const turns = late.slice(1).filter((y, i) => y !== late[i]).length;
-    check('never jumping, and still once the water is', jumps === 0 && turns === 0, `${jumps} jumps in ${rows.length} frames; it moved ${turns} times in ${late.length} settled frames, at ${[...new Set(late)].join(', ')}`);
+    // The flood's current carries it, rider and all, to the basin's far wall, where the water laps
+    // a pixel or two against the stone after it has settled: it stays within a cell of where it
+    // sits there, and does not walk about.
+    const spread = Math.max(...late) - Math.min(...late);
+    check('never jumping, and settled once the water is: within a cell of where it sits', jumps === 0 && spread <= 2 && turns <= 6, `${jumps} jumps in ${rows.length} frames; it moved ${turns} times in ${late.length} settled frames, at ${[...new Set(late)].join(', ')}`);
     const c = await t.read(() => ({ x: sluice.game.byId.crate.x }));
     // It sits in the water, half under: its waterline, half way down it, at the surface the
     // particles themselves stand at, counted across the middle of the basin, clear of its walls
@@ -166,12 +112,15 @@ export async function crate(check) {
     const now = await t.read(() => Math.round(sluice.game.byId.crate.y / 2) * 2);
     check('it sits in the water, its waterline half way down it at the surface', Math.abs(now + 4 - surface) <= 3, `its top at ${now}, the surface at ${surface?.toFixed(1)}`);
     check('none of the water is lost', w.gone === 0, `${w.gone} gone`);
-    // The rider walks off the crate into the water: it is free of them, and floats on, unridden.
-    await t.hold({ left: true });
+    // The rider walks off the crate into the water, on the side with room, away from the wall it
+    // has drifted to: it is free of them, and floats on, unridden.
+    const left = c.x - BASIN.x0 * TILE > (BASIN.x1 + 1) * TILE - (c.x + 12);
+    await t.hold(left ? { left: true } : { right: true });
     await t.waitGame(1.5);
-    await t.hold({ left: false });
+    await t.hold({ left: false, right: false });
     const p = await t.player();
-    check('the rider walks off into the water, free', p.x + 10 < c.x && !(await t.inside()), `at ${p.x.toFixed(0)}, the crate at ${c.x.toFixed(0)}`);
+    const off = left ? p.x + 10 < c.x : p.x > c.x + 12;
+    check('the rider walks off into the water, free', off && !(await t.inside()), `at ${p.x.toFixed(0)}, the crate at ${c.x.toFixed(0)}, walked ${left ? 'left' : 'right'}`);
     check('no errors on the console', t.errors.length === 0, [...new Set(t.errors)].slice(0, 3).join(' | '));
     await t.close();
   }
@@ -202,3 +151,7 @@ export async function crate(check) {
     await t.close();
   }
 }
+
+await crate(check);
+console.log(failed ? `\n${failed} failed` : '\nthe crate holds, on the real liquid');
+process.exit(failed ? 1 : 0);

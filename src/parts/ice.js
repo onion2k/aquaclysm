@@ -11,7 +11,7 @@
 //   { kind: 'ice', id, x, y, w, h, wet?, rows?, back? }
 import { TILE, CELL, CPT, GW, SOLID_WATER, SOLID_PLAYER } from '../levels/grid.js';
 import { T } from '../tuning.js';
-import { iceField, thaw, meltAll } from './icefield.js';
+import { iceField, thaw, meltAll, HEAT } from './icefield.js';
 
 // Whether a tile of the level, in tiles, is ice in this entry.
 const tileIn = (def, tx, ty) => {
@@ -21,7 +21,11 @@ const tileIn = (def, tx, ty) => {
 const cellIn = (def, cx, cy) => tileIn(def, Math.floor(cx / CPT), Math.floor(cy / CPT));
 
 export default {
-  source: true,
+  // How fast the flame melts it, lent to the tuning panel at `rules.heat`; the frost lends the same.
+  knobs: { heat: HEAT },
+  // Only wet ice lays water, and so only wet ice is a source: dry ice takes none of the liquid's
+  // sixteen sources, and gives nothing back.
+  source: (def) => !!def.wet,
   events: { melt: '{x, y} ice is melting under the flame here, said a few times a second while it goes' },
   // Ice laid over the player's start, or in the rock, is refused by name: one would hold the
   // player inside it, and the other would freeze water inside a wall.
@@ -36,7 +40,7 @@ export default {
     for (let ty = def.y; ty < def.y + def.h; ty++)
       for (let tx = def.x; tx < def.x + def.w; tx++)
         if (tileIn(def, tx, ty) && level.base[ty * CPT * GW + tx * CPT] & (SOLID_WATER | SOLID_PLAYER)) throw new Error(`level "${level.id}": the ice "${def.id}" is laid in the rock at tile ${tx},${ty}`);
-    p.f =iceField({ x: def.x * CPT, y: def.y * CPT, w: def.w * CPT, h: def.h * CPT }, (cx, cy) => cellIn(def, cx, cy), level.base);
+    p.f = iceField({ x: def.x * CPT, y: def.y * CPT, w: def.w * CPT, h: def.h * CPT }, (cx, cy) => cellIn(def, cx, cy), level.base);
     return p;
   },
   field: (p) => p.f,
@@ -62,9 +66,9 @@ export default {
         for (let n = 0; n < each; n++) put((cx + 0.15 + 0.7 * rnd()) * CELL, (cy + 0.15 + 0.7 * rnd()) * CELL);
       }
   },
-  // Dry ice gives nothing back; wet ice's water comes back as rain over its top.
+  // Its water comes back as rain over its top, unless it is let go (`back: null`).
   inlet(def) {
-    if (!def.wet || def.back === null) return null;
+    if (def.back === null) return null;
     const above = (def.back ?? 2) * TILE;
     return { x: def.x * TILE + 2, y: def.y * TILE - above, w: def.w * TILE - 4, h: Math.min(12, above - 2), vx: 0, vy: 0 };
   },

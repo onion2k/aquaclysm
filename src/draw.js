@@ -4,7 +4,7 @@
 // This file is the stage. It knows no kind of part: what is seen of each part is its picture,
 // in `src/pictures/`, and the stage draws every part's picture in the level's order (by each
 // picture's `depth` first). What the stage draws itself is what belongs to no part: the
-// backdrop and its depth, the wall, the tiles, the chains, mushrooms and flaps that the tiles
+// backdrop and its depth, the wall, the tiles, the chains, mushrooms and hatches that the tiles
 // give it, and the player.
 //
 // What never moves is painted once by `createArt`, onto canvases the size of the level: the
@@ -18,7 +18,7 @@
 // keeps of its own is in the art (a landing, to squash the player, and whatever a picture keeps
 // of its own, such as the well's float, eased), and it moves only when the game's clock does,
 // so the same states draw the same picture.
-import { TILE, CELL, W, H, PX_W, PX_H, ROCK, METAL, GLASS, GRATE, DRAINPIT, LIP, FLAP, EMPTY } from './level.js';
+import { TILE, CELL, W, H, PX_W, PX_H, ROCK, METAL, GLASS, GRATE, DRAINPIT, LIP, HATCH, EMPTY } from './level.js';
 import { T } from './tuning.js';
 import { C } from './palette.js';
 import * as PICTURES from './pictures/index.js';
@@ -452,7 +452,7 @@ export function createArt(level) {
     place,
     own,
     chains: findChains(at, place.clear.chains),
-    flaps: findFlaps(at),
+    hatches: findHatches(at),
     // What the drawing remembers of the player, moved on only when the game's clock is.
     memory: { time: -1, ground: true, fall: 0, landAt: -9, land: 0 },
   };
@@ -583,7 +583,7 @@ function drawMushrooms(ctx, m, time) {
   }
 }
 
-// In front of the liquid: what of each part sits under the tiles, the tiles, the flaps, every
+// In front of the liquid: what of each part sits under the tiles, the tiles, the hatches, every
 // part, and the player. `cam` is as `drawBack` takes it.
 export function drawFront(ctx, art, g, cam) {
   const cx = Math.round(cam.x);
@@ -604,7 +604,7 @@ export function drawFront(ctx, art, g, cam) {
     pic.under(ctx, part, g, view);
   }
   ctx.drawImage(art.tiles, 0, 0);
-  for (const f of art.flaps) drawFlap(ctx, f, g.player);
+  for (const f of art.hatches) drawHatch(ctx, f, g.player);
   for (const part of parts) {
     const pic = PICTURES[part.kind];
     if (!pic?.front) continue;
@@ -617,24 +617,24 @@ export function drawFront(ctx, art, g, cam) {
 }
 
 
-// Each run of flap tiles, from the level's tiles: its top-left corner and its height, in pixels.
-function findFlaps(at) {
+// Each run of hatch tiles, from the level's tiles: its top-left corner and its height, in pixels.
+function findHatches(at) {
   const out = [];
   for (let tx = 0; tx < W; tx++)
     for (let ty = 0; ty < H; ty++) {
-      if (at(tx, ty) !== FLAP || at(tx, ty - 1) === FLAP) continue;
+      if (at(tx, ty) !== HATCH || at(tx, ty - 1) === HATCH) continue;
       let h = 0;
-      while (at(tx, ty + h) === FLAP) h++;
+      while (at(tx, ty + h) === HATCH) h++;
       out.push({ x: tx * TILE, y: ty * TILE, h: h * TILE });
     }
   return out;
 }
 
-// A flap: a plate hung from a hinge at the top of its run, with a kick plate at its foot and an
+// A hatch: a plate hung from a hinge at the top of its run, with a kick plate at its foot and an
 // arrow on its face, so it reads as a door and not as a wall. While the player is going through
 // it, it is drawn swung aside the way they are going: the game knows nothing of that, it is
-// worked out from where the player is, so the flap is drawn from the tiles and the player alone.
-function drawFlap(ctx, f, p) {
+// worked out from where the player is, so the hatch is drawn from the tiles and the player alone.
+function drawHatch(ctx, f, p) {
   const { x, y, h } = f;
   if (!seen(x - h, y, TILE + h * 2, h)) return;
   ctx.fillStyle = C.slate;

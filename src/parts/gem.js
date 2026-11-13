@@ -87,6 +87,8 @@ function inFlight(m, p, ctx) {
 }
 
 export default {
+  // The magnet's pull, lent to the tuning panel at `rules.magnet`.
+  knobs: { magnet: MAGNET },
   // Its count is kept by the game as `game.tally.gems`, so the readouts can say so many of so many.
   tally: 'gems',
   events: {

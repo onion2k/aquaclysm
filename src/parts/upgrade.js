@@ -42,6 +42,9 @@ function strengthen(pack, gift) {
 const near = { x: 0, y: 0, w: 0, h: 0 };
 
 export default {
+  // What each gift multiplies, and how near the player must come to take one, lent to the tuning
+  // panel at `rules.gifts` and `rules.pickup`.
+  knobs: { gifts: GIFTS, pickup: UPGRADE },
   events: { upgrade: '{x, y, gift} a gift was picked up, and is held from now on' },
   create(def, level) {
     if (!Object.hasOwn(GIFTS, def.gift)) throw new Error(`level "${level?.id ?? 'unnamed'}": the upgrade "${def.id}" gives "${def.gift}", and the gifts are ${Object.keys(GIFTS).join(', ')}`);

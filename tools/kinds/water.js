@@ -1,6 +1,6 @@
 // The made-up levels the water toys are proved in, each a registry entry `{ id, name, build() }`
 // as src/levels/index.js has them: imported in Node by the checks, and served to the page for
-// the length of a check by tools/kinds/stage.js. None is a real level, and none is kept. A level
+// the length of a check by tools/kinds/lab.js. None is a real level, and none is kept. A level
 // may be changed by the page's address, which Node has none of: `rise`, `water`, `shaft`, `top`,
 // `pocket`, `wall` and `from` for the fountain's room.
 import { sheet, maskOf, TILE, W, H, ROCK, GRATE } from '../../src/levels/grid.js';

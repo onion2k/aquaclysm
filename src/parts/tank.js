@@ -15,6 +15,10 @@ export default {
     t.open = ctx.signal(t.from) >= 1;
     t.out = t.open ? 1 : 0;
   },
+  // The still water it holds while it is shut, for tools/reach.mjs to float a player in who drops
+  // into it from above: laid as `lay` lays it, its surface where that much water stands at rest.
+  // Opened, it is taken as empty, since it soon is.
+  water: (t) => (t.open ? null : { x0: t.x * TILE, x1: (t.x + t.w) * TILE, surface: Math.max(t.y * TILE, (t.y + t.h) * TILE - t.h * TILE * T.tankFill * T.tankDensity), bed: (t.y + t.h) * TILE }),
   solids: (t, put) => put(t.plug.x * CPT, t.plug.y * CPT, t.open ? 0 : t.plug.w * CPT, CPT, SOLID_WATER | SOLID_PLAYER),
   // Laid as `src/tuning.js` says a tank starts, so that the particles are the same in number and
   // place as they were before tanks were parts, and a seed lays the same liquid it always did.

@@ -515,13 +515,16 @@ console.log('-- the panel hook');
   check('the backtick mounts it, and leaves the title standing', asked.length === 1 && (await read(() => window.__panel?.mounts)) === 1 && (await read(() => sluice.shell.state)) === 'title');
   const knobs = await read(async () => {
     const k = window.__panel?.arg?.knobs ?? {};
-    const [t, fx, cam, lights, sound, draw, post] = await Promise.all(['tuning', 'fx', 'camera', 'lights', 'sound', 'draw', 'post'].map((m) => import(`/src/${m}.js`)));
+    const [t, fx, cam, lights, sound, draw, post, game, gem] = await Promise.all(['tuning', 'fx', 'camera', 'lights', 'sound', 'draw', 'post', 'game', 'parts/gem'].map((m) => import(`/src/${m}.js`)));
+    // The rules' numbers are each kind's own objects, gathered: the magnet's is the gem rule's.
+    const rules = game.ruleKnobs();
     return {
       keys: Object.keys(k).sort().join(),
       same: k.game === t.T && k.sparks === fx.FX && k.camera === cam.CAM && k.lights === lights.LIGHTS && k.sound === sound.S && k.picture === draw.DRAW && k.lens === post.P && k.game === sluice.tuning,
+      rules: Object.keys(k.rules ?? {}).join() === Object.keys(rules).join() && Object.keys(rules).every((n) => k.rules[n] === rules[n]) && k.rules.magnet === gem.MAGNET,
     };
   });
-  check('it is handed the knobs, each the one object at the top of its module', knobs.same && knobs.keys === 'camera,game,lens,lights,picture,sound,sparks', knobs.keys);
+  check('it is handed the knobs, each the one object at the top of its module, and the rules\' own', knobs.same && knobs.rules && knobs.keys === 'camera,game,lens,lights,picture,rules,sound,sparks', knobs.keys);
   await page.keyboard.press('Space');
   await tool.waitGame(0.5);
   const a = await read(() => ({ ...window.__panel?.arg?.stats }));

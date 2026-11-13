@@ -23,6 +23,9 @@ const SWING = { steps: 6, swing: 0.4, thick: 5 };
 
 const FLAGS = SOLID_WATER | SOLID_PLAYER;
 const RAD = Math.PI / 180;
+// A list of shapes, and each shape in it, frozen. The cells are not, as a typed array cannot be,
+// and are never written.
+const frozen = (list) => Object.freeze(list.map((s) => Object.freeze(s)));
 
 // The angle of the plate at each of its places, from `a` to `b`.
 const angles = (f) => Array.from({ length: SWING.steps + 1 }, (_, i) => f.a + ((f.b - f.a) * i) / SWING.steps);
@@ -98,6 +101,8 @@ const middle = (f, at) => {
 };
 
 export default {
+  // How it swings, lent to the tuning panel at `rules.swing`.
+  knobs: { swing: SWING },
   events: {
     flapSwing: '{x, y, to} a flap began to swing, to its first place (0) or its second (1)',
     flapShut: '{x, y, to} a flap came to rest at its first place (0) or its second (1)',
@@ -105,7 +110,9 @@ export default {
   // `at` is which of its shapes is in the mask, from 0 (at `a`) to SWING.steps (at `b`), and `wait`
   // the seconds until it may take the next. `out` is how far over it is, so it can drive a part too.
   // `going` is the place it last set off for, so that a swing is said once.
-  create: (def) => ({ ...def, shapes: shapes(def), at: 0, wait: 0, going: 0, angles: angles(def), held: false }),
+  // Its shapes and angles are worked out once and never change, so they are frozen: a copy of the
+  // game (`snapshot` in src/game.js) shares them rather than copying every shape.
+  create: (def) => ({ ...def, shapes: frozen(shapes(def)), at: 0, wait: 0, going: 0, angles: Object.freeze(angles(def)), held: false }),
   // It starts where its driver says, without a swing, so a level that begins with its lever on
   // begins with its flap over and says nothing about it.
   begin(game) {
@@ -116,9 +123,7 @@ export default {
     }
   },
   field: (f) => f.shapes[f.at],
-  // The hinge pin, a cell either side of the hinge, which the plate turns on. It is a box that
-  // does not move, and that it is a solid is also what tells tools/reach.mjs that the flap is a
-  // thing that moves, so a resting place the search keeps keeps where the plate was with it.
+  // The hinge pin, a cell either side of the hinge, which the plate turns on: a box that does not move.
   solids: (f, put) => put(f.x * (TILE / CELL) - 1, f.y * (TILE / CELL) - 1, 2, 2, FLAGS),
   step(f, ctx) {
     const to = ctx.signal(f.from) >= 0.5 ? SWING.steps : 0;

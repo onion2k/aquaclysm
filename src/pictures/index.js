@@ -35,6 +35,13 @@
 //                        to light the text as a count is lit when it rises. The readouts lay out
 //                        whatever the level's parts give, in the level's order, after the gems and
 //                        the blooms, and know nothing of what any of it is.
+//   kindReadout(game)    what it shows on the readouts for its kind as a whole this frame, or
+//                        null: the same shape as `readout`, asked once a frame of the kind's
+//                        picture whether the level has a part of it or not, and laid out before
+//                        the parts' readouts, in the order of this list. What the player holds is
+//                        shown so: a level that assumes a gift and has no plinth still shows it.
+//   found(names)         what the title shows of the kind for the gifts ever found, given their
+//                        names: { icon, key, text }, as `readout` gives, or null for none it knows.
 //   knobs: { lights, picture }       its numbers, said once in its own file and read there: each
 //                        member of `lights` is lent to `LIGHTS` in src/lights.js and each of
 //                        `picture` to `DRAW` in src/draw.js, under the same name, so the tuning

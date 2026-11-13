@@ -29,9 +29,9 @@ export const GRATE = 4;
 export const DRAINPIT = 5;
 // A lip is a wall one cell thick, on the left edge of its tile: thin enough for a splash to clear.
 export const LIP = 6;
-// A flap is a door hung from a hinge: the player pushes through it and it falls shut behind
+// A hatch is a door hung from a hinge: the player pushes through it and it falls shut behind
 // them, so it holds water and does not hold the player. It is a grate turned inside out.
-export const FLAP = 7;
+export const HATCH = 7;
 
 const MASK_OF = [0, SOLID_WATER | SOLID_PLAYER, SOLID_WATER | SOLID_PLAYER, SOLID_WATER | SOLID_PLAYER, SOLID_PLAYER, DRAIN, SOLID_WATER | SOLID_PLAYER, SOLID_WATER];
 

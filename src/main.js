@@ -7,7 +7,7 @@
 // the address asks for another by its id (`?level=one`), and the title chooses among them.
 import { buildLevel, seedParticles, PX_W, PX_H } from './level.js';
 import { LEVELS } from './levels/index.js';
-import { createGame, step, relay, probeRects, PROBES } from './game.js';
+import { createGame, step, relay, probeRects, ruleKnobs, PROBES } from './game.js';
 import { createLiquid } from './liquid.js';
 import { returnTable } from './returns.js';
 import { createPost, P } from './post.js';
@@ -213,7 +213,7 @@ function act(what) {
 // which the frame keeps up to date: the wall time since the last frame, the wall time this one
 // spent stepping the game and the liquid, how many steps that was, and the post pass's quality.
 const stats = { frames: 0, frameMs: 0, stepMs: 0, steps: 0, quality };
-const knobs = { game: T, sparks: FX, camera: CAM, lights: LIGHTS, lens: P, sound: S, picture: DRAW };
+const knobs = { game: T, sparks: FX, camera: CAM, lights: LIGHTS, lens: P, sound: S, picture: DRAW, rules: ruleKnobs() };
 let panel = null;
 let panelAsked = false;
 async function togglePanel() {

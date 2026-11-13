@@ -15,10 +15,11 @@
 //
 // A level that has the coil (assumes it, or has a part that gives it) and lists no part of this
 // kind would show the button and do nothing, since a kind is stepped only through its parts: such
-// a level is refused by name as the game is made, as is one that lists two.
-import { CELL, GW, GH, ICE, SOLID_WATER, SOLID_PLAYER } from '../levels/grid.js';
+// a level is refused by name as the game is made, as is one that lists two, whether it is one of
+// the game's levels or one a check makes up.
+import { CELL, GW, GH, SOLID_WATER, SOLID_PLAYER } from '../levels/grid.js';
 import { T } from '../tuning.js';
-import { iceField, thaw, melt, meltAll } from './icefield.js';
+import { iceField, thaw, melt, meltAll, HEAT } from './icefield.js';
 
 // The gift that is the tool, as src/parts/upgrade.js names it.
 const GIFT = 'frost';
@@ -49,11 +50,8 @@ export const FROST = {
   wait: 0.5,
 };
 
-const SOLID = SOLID_WATER | SOLID_PLAYER | ICE;
-const NONE = new Uint8Array(0);
-// What each part keeps that is not plain data: the level's mask under it, for the flame, and the
-// game's mask, for what is solid now. Kept off the part so that the part is plain data to print.
-const OWN = new WeakMap();
+// No cells, frozen so that every copy of the game shares it.
+const NONE = Object.freeze(new Uint8Array(0));
 
 // The cells of the pulse about a point in level pixels, as a box of cells kept inside the level.
 function pulseBox(x, y) {
@@ -151,8 +149,6 @@ function form(p, ctx, w) {
   const { x, y, at } = p.pending;
   p.pending = null;
   p.spent.push(ctx.time);
-  const own = OWN.get(p);
-  const mask = own.mask ?? own.base;
   const pl = ctx.player;
   const m = FROST.margin;
   const px0 = Math.floor(pl.x / CELL) - m;
@@ -166,10 +162,11 @@ function form(p, ctx, w) {
     const dy = (cy + 0.5) * CELL - y;
     if (dx * dx + dy * dy >= r2) return false;
     if (cx >= px0 && cx <= px1 && cy >= py0 && cy <= py1) return false;
-    if (mask && mask[cy * GW + cx] & SOLID) return false;
+    // What is solid now, by the game's own say: the level, every field and every solid.
+    if (ctx.solid(cx, cy)) return false;
     return w.cells[(cy - w.y0) * w.w + (cx - w.x0)] >= wet;
   };
-  const f = iceField(pulseBox(x, y), keep, own.base);
+  const f = iceField(pulseBox(x, y), keep, p.base);
   if (f.total) {
     // At the bound, the oldest pulse gives way to the new one: all of it at once.
     while (p.pulses.length >= FROST.most) gone(p, ctx, p.pulses.shift(), true);
@@ -188,6 +185,9 @@ function gone(p, ctx, u, all) {
 }
 
 export default {
+  // The tool's numbers and the melting it shares with the ice, lent to the tuning panel at
+  // `rules.freeze` and `rules.heat`.
+  knobs: { freeze: FROST, heat: HEAT },
   events: {
     freeze: '{x, y, cells} a pulse of cold was thrown from here, and this many cells of its water froze',
     thaw: '{x, y} the frost of the pulse thrown from here has all gone',
@@ -197,21 +197,15 @@ export default {
   create(def, level) {
     if (def.proof !== undefined && (!Array.isArray(def.proof) || def.proof.length > FROST.most))
       throw new Error(`level "${level?.id ?? 'unnamed'}": the frost "${def.id}" has a proof that is not a list of at most ${FROST.most} boxes`);
-    const p = { ...def, spent: [], held: false, pending: null, pulses: [], made: 0, ring: null, denied: null, f: { x: 0, y: 0, w: 0, h: 0, cells: NONE, stamp: 0 } };
-    OWN.set(p, { base: level?.base ?? null, mask: null });
-    return p;
+    // `base` is the level's mask, under the frost, for the flame: shared with the level, never written.
+    return { ...def, spent: [], held: false, pending: null, pulses: [], made: 0, ring: null, denied: null, base: level?.base ?? null, f: { x: 0, y: 0, w: 0, h: 0, cells: NONE, stamp: 0 } };
   },
   // The tool is stepped only through a part, so a level with the coil and none is refused here,
-  // by name. The gift is found as anything in the level carrying its name: what the level assumes,
-  // or a field of one of its parts (the plinth that gives it), and not a part's kind or id.
-  //
-  // Only a level of the game is held to this, which is one with `stages`, as every level in the
-  // registry has: a room a check makes up to try the coil itself on (tools/kinds/upgrade.mjs makes
-  // three, with no stages) is not refused, since it never shows the button to anyone.
+  // by name, whatever level it is: one of the game's or one a check makes up. The gift is found as
+  // anything in the level carrying its name: what the level assumes, or a field of one of its parts
+  // (the plinth that gives it), and not a part's kind or id.
   begin(game, level) {
     const mine = game.parts.filter((p) => p.kind === GIFT);
-    for (const p of mine) OWN.get(p).mask = game.mask;
-    if (!Array.isArray(level.stages)) return;
     const name = `level "${level.id ?? 'unnamed'}"`;
     const offered = (level.assumes ?? []).includes(GIFT) || (level.parts ?? []).some((d) => d.kind !== GIFT && Object.entries(d).some(([k, v]) => k !== 'kind' && k !== 'id' && v === GIFT));
     if (offered && !mine.length) throw new Error(`${name} has the frost coil and no part of kind "${GIFT}", so the freeze would do nothing there: add { kind: '${GIFT}', id } to its parts`);
@@ -270,7 +264,7 @@ export default {
   // Worked without the liquid, as tools/reach.mjs needs: the frost of `proof` put where it says,
   // over every cell of each box that the level's rock leaves open, standing for good.
   work(p) {
-    const base = OWN.get(p).base;
+    const base = p.base;
     for (const b of p.proof ?? []) {
       const box = { x: Math.floor(b.x / CELL), y: Math.floor(b.y / CELL), w: Math.ceil((b.x + b.w) / CELL) - Math.floor(b.x / CELL), h: Math.ceil((b.y + b.h) / CELL) - Math.floor(b.y / CELL) };
       const f = iceField(box, (cx, cy) => !(base && base[cy * GW + cx] & (SOLID_WATER | SOLID_PLAYER)), base);

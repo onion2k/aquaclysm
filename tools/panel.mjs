@@ -57,7 +57,7 @@ const live = (id) =>
     const mods = { game: 'tuning', sparks: 'fx', camera: 'camera', lights: 'lights', lens: 'post', sound: 'sound', picture: 'draw' };
     const names = { game: 'T', sparks: 'FX', camera: 'CAM', lights: 'LIGHTS', lens: 'P', sound: 'S', picture: 'DRAW' };
     const [mod, ...path] = id.split('.');
-    let v = (await import(`/src/${mods[mod]}.js`))[names[mod]];
+    let v = mod === 'rules' ? (await import('/src/game.js')).ruleKnobs() : (await import(`/src/${mods[mod]}.js`))[names[mod]];
     for (const p of path) v = v[p];
     return v;
   }, id);
@@ -101,6 +101,8 @@ console.log('-- every number, listed');
       else if (v && typeof v === 'object') for (const k of Object.keys(v)) walk(v[k], `${path}.${k}`);
     };
     for (const [mod, [file, name]] of Object.entries(files)) walk((await import(`/src/${file}.js`))[name], mod);
+    // The rules' numbers are each kind's, gathered.
+    walk((await import('/src/game.js')).ruleKnobs(), 'rules');
     const shown = [...document.querySelectorAll('#sluice-panel input[type=number][data-path]')].map((el) => el.dataset.path);
     const fixed = [...document.querySelectorAll('#sluice-panel input[type=number][data-path]:disabled')].map((el) => el.dataset.path);
     const per = {};
@@ -116,7 +118,19 @@ console.log('-- every number, listed');
   });
   for (const [m, n] of Object.entries(got.per)) console.log(`     ${m.padEnd(8)} ${String(n.want).padStart(4)} numbers, ${String(n.shown).padStart(4)} shown, ${String(n.fixed).padStart(3)} read-only`);
   check('every number in every knob object has a control, and nothing else does', got.want > 0 && got.want === got.shown && got.missing.length === 0 && got.extra.length === 0, `${got.shown} of ${got.want}; missing ${got.missing.slice(0, 5).join(', ')}; extra ${got.extra.slice(0, 5).join(', ')}`);
-  check('grouped by module and by object, and all folded shut', got.groups >= 7 + 10 && got.open === 0, `${got.groups} groups, ${got.open} open`);
+  check('grouped by module and by object, and all folded shut', got.groups >= 8 + 10 && got.open === 0, `${got.groups} groups, ${got.open} open`);
+  const rules = ['rules.heat.near', 'rules.heat.cool', 'rules.freeze.lasts', 'rules.freeze.charges', 'rules.tip.full', 'rules.tip.lean.2', 'rules.swing.swing', 'rules.gifts.twin.fuelSeconds', 'rules.magnet.reach', 'rules.pickup.reach'];
+  const listed = await read(() => [...document.querySelectorAll('#sluice-panel input[type=number][data-path^="rules."]')].map((el) => el.dataset.path));
+  check('the rules lend their numbers to a group of their own: the melting, the frost, the tipper, the flap, the gifts, the magnet', rules.every((id) => listed.includes(id)), `${listed.length} of them`);
+}
+
+console.log('-- a rule\'s number changes the live rule');
+{
+  await (await box('rules.magnet.reach')).fill('70');
+  const reach = await read(async () => (await import('/src/parts/gem.js')).MAGNET.reach);
+  check('typing 70 for rules.magnet.reach sets the gem rule\'s own MAGNET.reach at once', reach === 70 && (await live('rules.magnet.reach')) === 70, String(reach));
+  await (await resetOf('rules.magnet.reach')).click();
+  check('and it is put back by its reset', (await read(async () => (await import('/src/parts/gem.js')).MAGNET.reach)) === 44);
 }
 
 console.log('-- a control changes the live game');

@@ -14,8 +14,8 @@
 //
 //   node tools/rules.mjs
 import * as levelModule from '../src/level.js';
-import { buildLevel, seedParticles, sources, sheet, maskOf, TILE, CELL, CPT, W, H, GW, GH, EMPTY, ROCK, GRATE, FLAP, SOLID_WATER, SOLID_PLAYER, DRAIN, ICE } from '../src/level.js';
-import { createGame, step, relay, listEvents, EVENTS, PACK, probeRects, hits, floatRaft, PROBE, PROBES } from '../src/game.js';
+import { buildLevel, seedParticles, sources, sheet, maskOf, TILE, CELL, CPT, W, H, GW, GH, EMPTY, ROCK, GRATE, HATCH, SOLID_WATER, SOLID_PLAYER, DRAIN, ICE } from '../src/level.js';
+import { createGame, step, relay, snapshot, restore, ruleKnobs, listEvents, EVENTS, PACK, probeRects, hits, floatRaft, PROBE, PROBES } from '../src/game.js';
 import { returnTable, band } from '../src/returns.js';
 import { CONTROLS } from '../src/input.js';
 import { explore, met } from './reach.mjs';
@@ -331,16 +331,16 @@ function afloat(level = real) {
 }
 
 {
-  // The level's own: room to come up past the raft, a flap that holds water and not the player, and the golden gem.
+  // The level's own: room to come up past the raft, a hatch that holds water and not the player, and the golden gem.
   const g = createGame(real);
   const rest = one(real, 'raft');
   const v = rest.vessel;
   const gapLeft = rest.x - v.x * TILE;
   const gapRight = (v.x + v.w) * TILE - (rest.x + rest.w);
   check('there is room in the shaft to come up past the raft', Math.max(gapLeft, gapRight) >= T.playerW + CELL * 2 && Math.min(gapLeft, gapRight) === 0, `${gapLeft}px one side, ${gapRight}px the other, player ${T.playerW}px`);
-  const flaps = [...real.tiles.keys()].filter((i) => real.tiles[i] === FLAP);
-  const watertight = flaps.every((i) => real.base[Math.floor(i / W) * CPT * GW + (i % W) * CPT] === SOLID_WATER);
-  check('a flap holds water and lets the player through', flaps.length >= 2 && watertight, `${flaps.length} tiles of it`);
+  const hatches = [...real.tiles.keys()].filter((i) => real.tiles[i] === HATCH);
+  const watertight = hatches.every((i) => real.base[Math.floor(i / W) * CPT * GW + (i % W) * CPT] === SOLID_WATER);
+  check('a hatch holds water and lets the player through', hatches.length >= 2 && watertight, `${hatches.length} tiles of it`);
   const sensors = new Float32Array(PROBES * 4);
   const seen = new Float32Array(PROBES * 4);
   const gold = all(g, 'gem').find((m) => m.gold);
@@ -637,6 +637,21 @@ function twins() {
     });
   }
   check(`nothing outside src/${KIT.join(', src/')} names a kind of part`, files.length >= 15 && names.length >= 14 && found.length === 0, found.slice(0, 6).join('; ') || `${files.length} files, ${names.length} kinds`);
+
+  // Everything a part is is on the part, so that the search can copy it and put it back: no rule
+  // keeps state of its own in a WeakMap, where a copy of the game would not reach it.
+  const kept = readdirSync(new URL('parts/', src)).filter((f) => /new WeakMap/.test(readFileSync(new URL(`parts/${f}`, src), 'utf8')));
+  check('no rule keeps a part\'s state off the part, where a copy of the game would not reach it', !kept.length, kept.join(', ') || `${readdirSync(new URL('parts/', src)).length} files`);
+
+  // One name, one thing: no tile is called what a kind is called, in the grid or anywhere that
+  // reads it, so that a hatch the player walks through is never taken for the flap at a fork.
+  const tiles = Object.keys(levelModule).filter((k) => /^[A-Z]+$/.test(k) && Number.isInteger(levelModule[k]) && levelModule[k] <= 16 && !['TILE', 'CELL', 'CPT', 'W', 'H', 'GW', 'GH'].includes(k) && !/^SOLID|DRAIN$|^ICE$/.test(k));
+  const clash = tiles.filter((t) => names.includes(t.toLowerCase()));
+  const everywhere = ['../src/', './'].flatMap((dir) => readdirSync(new URL(dir, import.meta.url), { recursive: true }).filter((f) => /\.(m?js)$/.test(f)).map((f) => new URL(dir + f, import.meta.url)));
+  // The old name is spelt in two halves here, so that this file is not found saying it.
+  const was = new RegExp(`\\b${'FL'}${'AP'}\\b`);
+  const old = everywhere.filter((u) => was.test(readFileSync(u, 'utf8'))).map((u) => u.pathname.split('/').slice(-2).join('/'));
+  check('no tile is named as a kind is, and the hatch tile is called a hatch everywhere', !clash.length && levelModule.HATCH === 7 && !old.length, `tiles ${tiles.join(', ')}${clash.length ? `; named as kinds: ${clash.join(', ')}` : ''}${old.length ? `; the old name still in ${old.join(', ')}` : ''}`);
 }
 
 {
@@ -923,6 +938,231 @@ const cellAt = (g, x, y) => g.mask[y * GW + x];
   check('one event said with two shapes is refused, naming both', clash.includes('"chirp"') && clash.includes('cheep'), clash);
   const twice = listEvents({ ...kinds, chirp, cheep: { events: { chirp: '{x, y, pitch} the same chirp' } } }).find((e) => e.name === 'chirp');
   check('one said by two kinds with one shape is listed once, from both', twice.from.join() === 'chirp,cheep');
+}
+
+console.log('-- the sockets the tidy before levels added, each worked by a kind made up here');
+{
+  // A source is a part's to say: a made-up kind whose parts are sources only when their entry says
+  // so, and the real ice, which is a source only when it is wet.
+  const well_ = { source: (def) => !!def.full, lay: (p, rnd, put) => put(p.x * TILE + 4, p.y * TILE + 4) };
+  const lv = room([
+    { kind: 'well_', id: 'dry', x: 6, y: 50, w: 2, h: 2 },
+    { kind: 'well_', id: 'full', x: 10, y: 50, w: 2, h: 2, full: true },
+    { kind: 'ice', id: 'cold', x: 20, y: 50, w: 2, h: 2 },
+    { kind: 'ice', id: 'wet', x: 24, y: 50, w: 2, h: 2, wet: true },
+  ]);
+  const ks = { ...kinds, well_ };
+  const list = sources(lv, ks).map((s) => s.id).join();
+  const laid = seedParticles(lv, 1, ks);
+  const tags = new Set();
+  for (let i = 5; i < laid.length; i += 6) tags.add(laid[i]);
+  check('a kind says of each part whether it is a source, and a part that is not takes none of the sixteen', list === 'full,wet' && [...tags].join() === '1,2' && returnTable(lv, ks).length === 2, `${list}; particles tagged ${[...tags].join(',')}`);
+  const g = createGame(lv, ks);
+  const relayed = [];
+  stepped(g, 1);
+  relay(g, { look() {}, source: (i) => relayed.push(i) });
+  check('and the game numbers the sources as the liquid does, so dry ice is no source to change', sources(lv, ks).every((s, i) => s.source === i) && relayed.length === 0);
+}
+{
+  // ctx.solid: a part asks whether a cell is solid now, and is told what the mask says after the
+  // last step's machines: a slab stamped there, the slab gone, the rock, a field of ice, off the grid.
+  const slab = { solids: (p, put) => p.at && put(p.at[0], p.at[1], 2, 2, SOLID_PLAYER) };
+  const feeler = { create: (def) => ({ ...def, felt: [] }), step: (p, ctx) => p.felt.push(p.cells.map(([x, y]) => (ctx.solid(x, y) ? 1 : 0)).join('')) };
+  const rime = { create: (def) => ({ ...def, f: { x: 60, y: 200, w: 2, h: 2, cells: new Uint8Array(4).fill(ICE | SOLID_WATER | SOLID_PLAYER), stamp: 0 } }), field: (p) => p.f };
+  const g = createGame(room([
+    { kind: 'feeler', id: 'f', cells: [[50, 200], [0, 0], [60, 200], [-1, 5], [GW, 5], [50, 190]] },
+    { kind: 'slab', id: 's', at: null },
+    { kind: 'rime', id: 'r' },
+  ]), { ...kinds, slab, feeler, rime });
+  stepped(g, 1);
+  g.byId.s.at = [50, 200];
+  stepped(g, 2);
+  g.byId.s.at = null;
+  stepped(g, 2);
+  const felt = g.byId.f.felt;
+  check('ctx.solid says what is solid now: a solid as it was last stamped, the rock, ice, and off the grid', felt.join(' ') === '011110 011110 111110 111110 011110', felt.join(' '));
+}
+
+{
+  // ctx.carry: a made-up belt, a slab on the floor that says it carries whoever stands on it a
+  // pixel a step to the right. Standing on it they go with it, stopped by the wall at its end, and
+  // their own speed is theirs; off it, nothing carries them.
+  const belt = {
+    solids: (p, put) => put(p.x * CPT, p.y * CPT, p.w * CPT, CPT, SOLID_PLAYER),
+    step(p, ctx) {
+      const pl = ctx.player;
+      if (pl.y + T.playerH === p.y * TILE && pl.x + T.playerW > p.x * TILE && pl.x < (p.x + p.w) * TILE) ctx.carry(1);
+    },
+  };
+  const lv = room([{ kind: 'belt', id: 'belt', x: 10, y: 55, w: 20 }]);
+  const g = createGame(lv, { ...kinds, belt });
+  Object.assign(g.player, { x: 12 * TILE, y: 55 * TILE - T.playerH, vx: 0, vy: 0 });
+  stepped(g, 2);
+  const x0 = g.player.x;
+  stepped(g, 60);
+  const carried = g.player.x - x0;
+  const vx = g.player.vx;
+  Object.assign(g.player, { x: 33 * TILE, y: 56 * TILE - T.playerH, vx: 0, vy: 0, onGround: true });
+  stepped(g, 30);
+  check('a part carries the player across as it says, a step at a time, and their own speed is left as it was', carried === 60 && vx === 0 && g.player.x === 33 * TILE, `carried ${carried}px in 60 steps; off it, at ${g.player.x}`);
+  Object.assign(g.player, { x: 29 * TILE - T.playerW - 1, y: 55 * TILE - T.playerH });
+  g.mask.fill(SOLID_WATER | SOLID_PLAYER, 54 * CPT * GW + 29 * CPT, 54 * CPT * GW + 29 * CPT + 2);
+  const before = g.player.x;
+  stepped(g, 10);
+  check('and is stopped by what stops them', g.player.x <= 29 * TILE - T.playerW && g.player.x >= before && !hits(g, g.player.x, g.player.y), `at ${g.player.x.toFixed(1)}`);
+}
+{
+  // A rule lends its numbers to the panel under a name of its own: two made-up kinds, one lending
+  // the same object as the other under the same name, gathered once; a third lending another under
+  // that name, refused by both names.
+  const NUMBERS = { pace: 3 };
+  const a = { knobs: { pace: NUMBERS } };
+  const b = { knobs: { pace: NUMBERS, other: { far: 9 } } };
+  const c = { knobs: { pace: { pace: 4 } } };
+  const lent = ruleKnobs({ a, b });
+  let clash = '';
+  try {
+    ruleKnobs({ a, c });
+  } catch (e) {
+    clash = e.message;
+  }
+  check('a kind lends its rule numbers to the panel by name, the very object, and a name lent twice for two objects is refused', lent.pace === NUMBERS && lent.other.far === 9 && clash.includes('"pace"') && clash.includes('a') && clash.includes('c'), clash);
+  const real_ = ruleKnobs();
+  check('the real rules lend the melting, the frost, the tipper, the flap, the gifts and the magnet', ['heat', 'freeze', 'tip', 'swing', 'gifts', 'magnet'].every((n) => real_[n]), Object.keys(real_).join(', '));
+}
+
+console.log('-- the search keeps the whole of the game with each place it rests');
+
+// A game played from a snapshot plays on exactly as it did the first time: the same player, the
+// same events, the same mask and the same parts, step for step, and as many times as it is put
+// back. The controls are made up and seeded, freeze among them, with the player now and then put
+// at one of the parts, so that each is worked; the readings are made up and seeded, so that what
+// weighs water fills and what floats rises; and a window of water everywhere is handed in, so that
+// a press of the freeze makes frost. Everything a part is must be put back for this to hold.
+function playsOnAsItDid(level, kinds_ = kinds) {
+  const g = createGame(level, kinds_);
+  const rnd = levelModule.mulberry32(11);
+  const spots = g.parts.filter((p) => Number.isFinite(p.x) && Number.isFinite(p.y)).map((p) => (p.x < W ? { x: p.x * TILE, y: p.y * TILE - T.playerH } : { x: p.x - T.playerW / 2, y: p.y - T.playerH }));
+  const script = Array.from({ length: 900 }, (_, i) => {
+    const d = rnd();
+    const sensors = new Float32Array(PROBES * 4);
+    for (let k = 3; k < PROBES; k++) sensors.set([rnd() * 900, (rnd() - 0.5) * 9000, rnd() * 30000], k * 4);
+    return { input: { left: d < 0.3, right: d > 0.6, jet: rnd() < 0.5, freeze: rnd() < 0.05 }, sensors, at: i % 90 === 0 && spots.length ? spots[Math.floor(rnd() * spots.length)] : null };
+  });
+  const cells = new Uint8Array(GW * GH).fill(T.rest * 2);
+  const seen = new Float32Array(PROBES * 4);
+  let stamp = 0;
+  const play = (from, to) => {
+    const trace = [];
+    for (let i = from; i < to; i++) {
+      const { input, sensors, at } = script[i];
+      if (at) Object.assign(g.player, at, { vx: 0, vy: 0 });
+      // Read where the boxes are now, as the liquid would have read them.
+      step(g, input, sensors, probeRects(g, seen), dt, { x0: 0, y0: 0, w: GW, h: GH, cells, stamp: ++stamp });
+      // The mask is summed now and then and at the end, which is enough to see it go astray.
+      let sum = 0;
+      if (i % 30 === 0 || i === to - 1) for (let k = 0; k < g.mask.length; k++) if (g.mask[k]) sum = (sum + g.mask[k] * (k + 1)) % 1000000007;
+      // A typed array is summed, but for the level's own mask, which parts share and never write.
+      const summed = (k, v) => (v === level.base ? 'the level' : ArrayBuffer.isView(v) ? Array.prototype.reduce.call(v, (a, b, j) => (a * 7 + b * (j + 1)) % 1e9, 0) : v);
+      trace.push(JSON.stringify([g.player, g.events, sum, g.parts, g.kit, g.pack, g.tally], summed));
+    }
+    return trace;
+  };
+  play(0, 300);
+  const s = snapshot(g);
+  const mask = g.mask.slice();
+  const first = play(300, 900);
+  restore(g, s);
+  const same = g.mask.every((v, k) => v === mask[k]);
+  stamp = 300;
+  const second = play(300, 900);
+  restore(g, s);
+  stamp = 300;
+  const third = play(300, 900);
+  const at = second.findIndex((t, i) => t !== first[i]);
+  const again = third.findIndex((t, i) => t !== first[i]);
+  return { same, at, again, events: first.filter((t) => !t.includes('"events":[]')).length, changed: new Set(first).size };
+}
+{
+  const icy = (await import('./kinds/ice/scenes.mjs')).default;
+  const frosty = (await import('./kinds/frost/scenes.mjs')).default;
+  const routing = (await import('./kinds/routing/level.js')).default;
+  const gauge = (await import('./kinds/ice/gauge.mjs')).default;
+  const { LABS } = await import('./kinds/water.js');
+  const levels = [['level one', real], ['the ice scenes', { id: icy.id, ...icy.build() }], ['the frost scenes', { id: frosty.id, ...frosty.build() }], ['the routing level', { id: routing.id, ...routing.build() }], ...LABS.map((l) => [`the ${l.id}`, { id: l.id, ...l.build() }])];
+  for (const [name, level] of levels) {
+    const r = playsOnAsItDid(level, { ...kinds, gauge });
+    check(`${name}, put back as it was, plays on exactly as it did, and again`, r.same && r.at < 0 && r.again < 0, `the mask ${r.same ? 'as it was' : 'not as it was'}; first step to differ ${r.at}, then ${r.again}; ${r.changed} states in 600 steps`);
+  }
+}
+{
+  // Two trials from one place that each melt two cells of a field, different cells, leave it with
+  // the same stamp. A place kept after the first, put back after the second, must have the first's
+  // cells in the mask: the stamp alone cannot say so, and the field is stamped again whatever it says.
+  const rime = {
+    create: (def) => ({ ...def, f: { x: def.x, y: def.y, w: def.w, h: def.h, cells: new Uint8Array(def.w * def.h).fill(ICE | SOLID_WATER | SOLID_PLAYER), stamp: 0 }, melt: [] }),
+    field: (p) => p.f,
+    step(p) {
+      const k = p.melt.shift();
+      if (k === undefined) return;
+      p.f.cells[k] = 0;
+      p.f.stamp++;
+    },
+  };
+  const g = createGame(room([{ kind: 'rime', id: 'rime', x: 40, y: 200, w: 8, h: 1 }]), { ...kinds, rime });
+  stepped(g, 2);
+  const a = snapshot(g);
+  g.byId.rime.melt = [0, 1];
+  stepped(g, 3);
+  const b = snapshot(g);
+  const mask = g.mask.slice();
+  restore(g, a);
+  g.byId.rime.melt = [5, 6];
+  stepped(g, 3);
+  const second = g.byId.rime.f.stamp === b.parts[0].f.stamp;
+  restore(g, b);
+  const same = g.mask.every((v, k) => v === mask[k]);
+  check('a place put back after another trial that left its field with the same stamp has its own cells in the mask', second && same && !(g.mask[200 * GW + 40] & ICE) && g.mask[200 * GW + 45] & ICE, `stamps ${b.parts[0].f.stamp} both; the mask ${same ? 'as it was' : 'not as it was'}`);
+  check('and the count of ice follows it', (() => {
+    let n = -1;
+    const counter = { step: (p, ctx) => (n = ctx.ice([0, 0, GW, GH])) };
+    const h = createGame(room([{ kind: 'rime', id: 'rime', x: 40, y: 200, w: 8, h: 1 }, { kind: 'counter', id: 'c' }]), { ...kinds, rime, counter });
+    stepped(h, 2);
+    const s = snapshot(h);
+    h.byId.rime.melt = [0, 1, 2];
+    stepped(h, 5);
+    const melted = n;
+    restore(h, s);
+    stepped(h, 1);
+    return melted === 5 && n === 8;
+  })());
+}
+{
+  // A deep shaft beside the start with a lift at its foot, wired from a lever on the other side of
+  // the start: thrown on, the lift carries a player up out of the shaft; off, as it starts, nothing
+  // does, and a player who drops in is stuck. A search that let a lever thrown in one trial flight
+  // stay thrown in the next said there was nowhere to be stuck here.
+  const { tiles, fill } = sheet();
+  fill(0, 0, W - 1, 1, ROCK);
+  fill(0, 40, W - 1, H - 1, ROCK);
+  fill(0, 0, 1, H - 1, ROCK);
+  fill(40, 0, W - 1, H - 1, ROCK);
+  fill(24, 40, 29, 55, EMPTY);
+  const level = {
+    id: 'shaft',
+    tiles,
+    base: maskOf(tiles),
+    start: { x: 14 * TILE, y: 40 * TILE - T.playerH },
+    parts: [
+      { kind: 'lever', id: 'lever', x: 4, y: 38 },
+      { kind: 'lift', id: 'lift', from: 'lever', x: 24, y: 56, w: 6, travel: 16 * TILE },
+    ],
+  };
+  const f = explore(level, { worked: [], reach: ['lever'], not: [] });
+  const below = f.stuck.filter((p) => p.y + T.playerH === 56 * TILE && p.x >= 24 * TILE && p.x < 30 * TILE);
+  check('a shaft that only a lever thrown elsewhere lets the player out of is found to be somewhere to be stuck', below.length > 0 && below.length === f.stuck.length && f.lost.every((l) => l.lost.join() === 'lever'), `${f.stuck.length} places stuck, ${below.length} at the foot of the shaft, of ${f.rests}`);
+  const thrown = explore(level, { worked: ['lever'], reach: [], not: [] });
+  check('and with the lever thrown, the lift carries the player out and nowhere is stuck', thrown.stuck.length === 0 && thrown.rested.some((p) => p.y + T.playerH === 56 * TILE), `${thrown.rests} resting places`);
 }
 
 console.log(failed ? `\n${failed} failed` : '\nall rules hold');
