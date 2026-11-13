@@ -111,6 +111,18 @@ it stands, with the water as it now lies: can every goal still be reached? It ke
 it did, so a place it finds can be walked to again. It runs outside the full check, and a
 level is not finished until an hour of it finds nothing.
 
+Landed 2026-11-13, and found wanting in one thing: it finds a planted trap (a tank that
+leaks dry under the player, the well without its grate) in under a minute of the game, but
+a player that knows nothing does not climb, and in ten minutes never left level one's
+first room. So the wander is carried along the proof (being built): its minutes are shared
+among the level's stages, the player is set down on each stage's worked goals in turn, the
+real water does what it does, and the wanderer plays from there. It says, stage by stage,
+what share of the proof's resting places it stood in, and "an hour finds nothing" is read
+beside that.
+
+What it cannot see: a trap made by moving water (it asks with the water standing still),
+or one shorter than the 45 seconds a goal must stay lost before it counts.
+
 ## What the kit can and cannot do, as the levels' builders found it
 
 Learned while the kinds were built, and binding on a level's design:

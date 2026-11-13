@@ -15,7 +15,7 @@ is being grown; _What is not held_ is long.
 
     node serve.mjs            the game at http://localhost:5190 (or $PORT)
     npm run check             the quick check: every module parses, then rules, golden, sparks, drawn, reach (its
-                              stages on worker threads), and every kind's Node check, tools/kinds/<k>.mjs (~75 s)
+                              stages on worker threads), the wander's Node check, and every kind's Node check, tools/kinds/<k>.mjs (~75 s)
     npm run full              the full check: the quick check, then house, panel, hear, liquid, lens, every kind's
                               check on the real liquid (tools/kinds/<k>/liquid.mjs) and play (~16 min on the CPU adapter)
     node tools/play.mjs --gpu the same play on the machine's GPU, in real time (~45 s)
@@ -32,6 +32,11 @@ is being grown; _What is not held_ is long.
     node tools/play.mjs       a level played in a real browser with the real liquid (~7 min on the CPU adapter);
                               --level <id> plays that level's script, tools/plays/<id>.mjs
     node tools/look.mjs       a picture of the game at a place: see its header for the flags; --lab <file> shows a made-up level
+    node tools/wander.mjs     the stuck hunt, by hand and outside the checks: a player that knows nothing wanders a
+                              level on the GPU (ten minutes), and every five seconds of the game asks whether every
+                              goal due can still be got to with the water as it lies; --level, --lab leak|sound|nograte,
+                              --seed, --minutes; --load <folder> asks a finding again in Node. Read what it covered
+                              before trusting that it found nothing
     node tools/lens.mjs       the post pass's map of what lets light through is the level's being played
 
 There is no pre-commit hook, no formatter and no linter installed. The tools drive a
@@ -134,7 +139,7 @@ nothing else running.
 `game.byId[id]`, the counts are `game.tally.gems` and `game.tally.blooms`), `level` and
 `levels`, `sensors`,
 `particles`, `best`, `posted`, `log` (the last 400 events), `tuning`, `camera`, `fx`,
-`sound`, `restart()`, `teleport(x, y)`, `hold({ left, right, jet, freeze })`, `held`, `window`; and for the front of
+`sound`, `restart()`, `teleport(x, y)`, `hold({ left, right, jet, freeze })`, `held`, `window`, `snapshot(withLevel)` and `water()` (the whole game and where its water lies, as text, for `tools/wander.mjs` alone); and for the front of
 house `shell`, `start()`, `pause()`, `resume()`, `again()`, `ghost`, `ghostDrawn`, `save`,
 `run`, `splits`, `quality`, `governor`. `tools/browser.mjs` opens the game for a tool,
 straight into play with the quality held at 2 unless asked for `title` or `governor`, and
