@@ -1,0 +1,11 @@
+{
+  "note": "The budget tools/perf.mjs holds every scene to, in ms of wall time and game seconds a wall second. The baseline is written only by `node tools/perf.mjs --update`, on a quiet machine; none has been recorded yet.",
+  "budget": {
+    "gapMedian": 17.5,
+    "gapP95": 20,
+    "gapWorst": 50,
+    "stepP95": 6,
+    "speed": 0.97
+  },
+  "baseline": null
+}
