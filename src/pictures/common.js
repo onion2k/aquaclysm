@@ -1,0 +1,78 @@
+// What the pictures of the parts and the stage in `src/draw.js` all paint with: sprites drawn
+// from rows of letters, lines of pixels, a hash for the look of things that must not move from
+// one load to the next, the riveted plate a vessel is backed with, and the work lamp's lantern.
+// It is not a kind of part, so `src/pictures/index.js` does not list it.
+import { TILE, CELL } from '../level.js';
+import { C } from '../palette.js';
+
+// Draws rows of letters as pixels, a run of one colour in a row as one rectangle.
+export function sprite(ctx, rows, x, y, flip, key) {
+  for (let r = 0; r < rows.length; r++) {
+    const row = rows[r];
+    const n = row.length;
+    for (let c = 0; c < n; ) {
+      const ch = row[c];
+      let e = c + 1;
+      while (e < n && row[e] === ch) e++;
+      if (ch !== '.') {
+        ctx.fillStyle = typeof key === 'string' ? key : key[ch];
+        ctx.fillRect(x + (flip ? n - e : c), y + r, e - c, 1);
+      }
+      c = e;
+    }
+  }
+}
+
+export const hash = (x, y) => ((Math.imul(x, 73856093) ^ Math.imul(y, 19349663)) >>> 0) % 97;
+// Whatever moves is drawn on a cell, because that is where it is solid.
+export const snap = (v) => Math.round(v / CELL) * CELL;
+export const fract = (v) => v - Math.floor(v);
+
+export function canvasOf(w, h) {
+  const c = document.createElement('canvas');
+  c.width = w;
+  c.height = h;
+  return c;
+}
+
+// Whether a box in level pixels is on the screen this frame, which every picture asks before it
+// draws: what is off the screen costs as much to draw as what is on it.
+export const seen = (view, x, y, w, h) => x < view.x + view.w && x + w > view.x && y < view.y + view.h && y + h > view.y;
+
+// A line of pixels, for painting what is painted once: struts, legs, arcs.
+export function line(x, x0, y0, x1, y1, colour, thick = 1) {
+  const n = Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0), 1);
+  x.fillStyle = colour;
+  for (let i = 0; i <= n; i++) x.fillRect(Math.round(x0 + ((x1 - x0) * i) / n), Math.round(y0 + ((y1 - y0) * i) / n), thick, thick);
+}
+
+// The work lamp hung on a machine, so its light has something to come from.
+export const LANTERN = ['.SSS.', 'SYYYS', 'SYWYS', 'SOYOS', '.SSS.'];
+export const LANTERN_KEY = { S: C.steel, Y: C.yellow, W: C.white, O: C.orange };
+
+// A vessel's back plate, a box in tiles: riveted panels, and a scale of marks up its side that
+// the water is seen against, so how full it is is read from the water itself and not from
+// anything made up.
+export function plate(x, t) {
+  const x0 = t.x * TILE;
+  const y0 = t.y * TILE;
+  const w = t.w * TILE;
+  const h = t.h * TILE;
+  x.fillStyle = C.deep;
+  x.fillRect(x0, y0, w, h);
+  x.fillStyle = C.brick;
+  for (let px = x0 + 16; px < x0 + w; px += 16) x.fillRect(px, y0, 1, h);
+  for (let py = y0 + 16; py < y0 + h; py += 16) x.fillRect(x0, py, w, 1);
+  x.fillStyle = C.slate;
+  for (let px = x0 + 16; px < x0 + w; px += 16) for (let py = y0 + 3; py < y0 + h; py += 8) x.fillRect(px + 1, py, 1, 1);
+  for (let py = y0 + h - 2; py > y0 + 1; py -= 4) {
+    const long = (y0 + h - py - 2) % 16 === 0;
+    x.fillStyle = long ? C.steel : C.slate;
+    x.fillRect(x0 + w - (long ? 6 : 4), py, long ? 5 : 3, 1);
+  }
+}
+
+// A box in tiles as a box in level pixels.
+export const inTiles = (x, y, w, h) => ({ x: x * TILE, y: y * TILE, w: w * TILE, h: h * TILE });
+// A square in level pixels about a point.
+export const around = (x, y, r) => ({ x: x - r, y: y - r, w: r * 2, h: r * 2 });

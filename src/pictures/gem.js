@@ -1,0 +1,66 @@
+// What is seen of a gem until it is taken: a gem that bobs and now and then catches the light,
+// or, for the one marked `gold`, a bigger one in the warm colours with sparks going round it;
+// and the light each gives. The sprites are kept here for the readouts to show them too.
+import { C } from '../palette.js';
+import { DRAW } from '../draw.js';
+import { LIGHTS } from '../lights.js';
+import { sprite, seen, around } from './common.js';
+
+export const GEM_KEY = { W: C.white, C: C.cyan, S: C.sky, B: C.blue };
+export const GEM = ['..WCC..', '.WCCCS.', 'WCCCSSB', 'CCCSSSB', '.CSSSB.', '..SSB..', '...B...'];
+// The golden gem: bigger than a gem, cut deeper, and in the warm colours, so it is seen at a
+// glance to be the prize at the end of the secret. A small one marks it on the readouts.
+export const GOLD_KEY = { W: C.white, Y: C.yellow, O: C.orange, R: C.red, P: C.plum };
+export const GOLD = ['...WWY...', '..WYYYO..', '.WYWYYYO.', 'WYYYYYOOO', 'YYYYYOOOR', '.OYYOOOR.', '..OOORR..', '...ORP...', '....P....'];
+export const GOLD_SMALL = ['.WYO.', 'WYYOO', 'YYOOR', '.OOR.', '..R..'];
+
+export default {
+  depth: 30,
+  front(ctx, gem, game, view) {
+    if (gem.taken) return;
+    if (gem.gold) drawGold(ctx, gem, game.time, view);
+    else drawGem(ctx, gem, game.time, view);
+  },
+  // A gem twinkles, each to its own time, until it is taken; the golden one glows warmer and wider.
+  lights(gem, game, put) {
+    if (gem.taken) return;
+    const light = gem.gold ? LIGHTS.gold : LIGHTS.gem;
+    put(gem.x, gem.y, light, 1 - light.twinkle * (0.5 + 0.5 * Math.sin(game.time * 5 + gem.index * 2.4)));
+  },
+  keep: (gem) => ({ mushrooms: [around(gem.x, gem.y, 12)] }),
+};
+
+// A gem bobs, each a little out of step with the next, and now and then catches the light.
+function drawGem(ctx, gem, time, view) {
+  const x = Math.round(gem.x) - 3;
+  const y = Math.round(gem.y) - 3 + Math.round(Math.sin(time * 3 + gem.x * 0.05) * 1.5);
+  if (!seen(view, x - 2, y - 3, 11, 12)) return;
+  sprite(ctx, GEM, x, y, false, GEM_KEY);
+  const glint = Math.floor(time * 8 + gem.x) % 24;
+  if (glint < 3) {
+    ctx.fillStyle = C.white;
+    ctx.fillRect(x + 1 + glint, y - 2 + glint, 1, 3);
+    ctx.fillRect(x + glint, y - 1 + glint, 3, 1);
+  }
+}
+
+// The golden gem bobs slower than a gem, glints more often, and has sparks going round it, so
+// it reads as more than a gem from across the chamber before it is reached.
+function drawGold(ctx, gem, time, view) {
+  const r = DRAW.goldOrbit;
+  const x = Math.round(gem.x) - 4;
+  const y = Math.round(gem.y) - 4 + Math.round(Math.sin(time * 2 + gem.x * 0.05) * 1.5);
+  if (!seen(view, x - r, y - r, 9 + r * 2, 9 + r * 2)) return;
+  sprite(ctx, GOLD, x, y, false, GOLD_KEY);
+  for (let i = 0; i < DRAW.goldSparks; i++) {
+    const a = (time * DRAW.goldTurn + i / DRAW.goldSparks) * Math.PI * 2;
+    ctx.fillStyle = i === 0 ? C.white : C.yellow;
+    ctx.fillRect(x + 4 + Math.round(Math.cos(a) * r), y + 4 + Math.round(Math.sin(a) * r * 0.7), 1, 1);
+  }
+  const glint = Math.floor(time * 8 + gem.x) % 12;
+  if (glint < 3) {
+    ctx.fillStyle = C.white;
+    ctx.fillRect(x + 2 + glint, y - 1 + glint, 1, 3);
+    ctx.fillRect(x + 1 + glint, y + glint, 3, 1);
+  }
+}

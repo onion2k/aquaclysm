@@ -1,0 +1,44 @@
+// What is seen of a well: a float riding its water, with a flag on a mast that turns from red to
+// yellow to green as the well fills. The float is eased towards the well's reading, so it rides
+// and does not jump: the one thing this picture remembers, in the art, moved on only when the
+// game's clock is, and wiped when the clock goes back, as it does on a restart.
+import { TILE } from '../level.js';
+import { C } from '../palette.js';
+import { DRAW } from '../draw.js';
+import { seen, snap, inTiles } from './common.js';
+
+function ease(own, level, time) {
+  if (time === own.time) return;
+  const at = own.time ?? -1;
+  const dt = at < 0 || time < at ? 0 : Math.min(0.1, time - at);
+  if (time < at) own.float = null;
+  own.float = own.float === null || own.float === undefined ? level : own.float + (level - own.float) * Math.min(1, DRAW.floatEase * dt);
+  own.time = time;
+}
+
+export default {
+  depth: 60,
+  front(ctx, wl, game, view) {
+    const full = wl.out;
+    ease(view.own, full, game.time);
+    const inside = wl.w * TILE;
+    const bottom = (wl.y + wl.h) * TILE;
+    const span = wl.h * TILE - 14;
+    const y = bottom - 6 - snap(Math.max(0, Math.min(1, view.own.float ?? 0)) * span);
+    const x = wl.x * TILE + Math.floor(inside / 2) - 5;
+    if (!seen(view, x, y - 12, 12, 20)) return;
+    ctx.fillStyle = C.silver;
+    ctx.fillRect(x + 5, y - 9, 1, 9);
+    ctx.fillStyle = full >= 1 ? C.lime : full > 0 ? C.yellow : C.red;
+    ctx.fillRect(x + 6, y - 9, 3, 2);
+    ctx.fillStyle = C.red;
+    ctx.fillRect(x + 1, y, 9, 2);
+    ctx.fillStyle = C.white;
+    ctx.fillRect(x, y + 2, 11, 2);
+    ctx.fillStyle = C.red;
+    ctx.fillRect(x + 1, y + 4, 9, 2);
+    ctx.fillStyle = C.orange;
+    ctx.fillRect(x + 2, y, 3, 1);
+  },
+  keep: (w) => ({ chains: [inTiles(w.x - 3, w.y - 6, w.w + 6, w.h + 12)], mushrooms: [inTiles(w.x - 1, w.y - 1, w.w + 2, w.h + 2)] }),
+};

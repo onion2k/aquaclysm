@@ -1,20 +1,34 @@
 // The picture, apart from the liquid: pixel art drawn by hand in code onto two 2D canvases,
 // one behind the liquid and one in front. It only draws what the game says; no rule lives here.
 //
+// This file is the stage. It knows no kind of part: what is seen of each part is its picture,
+// in `src/pictures/`, and the stage draws every part's picture in the level's order (by each
+// picture's `depth` first). What the stage draws itself is what belongs to no part: the
+// backdrop and its depth, the wall, the tiles, the chains, mushrooms and flaps that the tiles
+// give it, and the player.
+//
 // What never moves is painted once by `createArt`, onto canvases the size of the level: the
-// wall behind (masonry near the rock, open to the depths further out), and the tiles in front.
-// Two layers of far-off machinery are painted too, smaller, and slid less than the level as the
-// camera moves, so the cave has depth. What moves is drawn each frame, and only where the screen
-// can see it, in whole pixels, with `fillRect` and `drawImage` and nothing dearer.
+// wall behind (masonry near the rock, open to the depths further out), and the tiles in front,
+// with what each part paints of itself. Two layers of far-off machinery are painted too,
+// smaller, and slid less than the level as the camera moves, so the cave has depth. What moves
+// is drawn each frame, and only where the screen can see it, in whole pixels, with `fillRect`
+// and `drawImage` and nothing dearer.
 //
 // Everything is drawn from the level's data and the game's state. The one memory the drawing
-// keeps of its own is in the art (a landing, to squash the player, and the well's float, eased),
-// and it moves only when the game's clock does, so the same states draw the same picture.
+// keeps of its own is in the art (a landing, to squash the player, and whatever a picture keeps
+// of its own, such as the well's float, eased), and it moves only when the game's clock does,
+// so the same states draw the same picture.
 import { TILE, CELL, W, H, PX_W, PX_H, ROCK, METAL, GLASS, GRATE, DRAINPIT, LIP, FLAP, EMPTY } from './level.js';
 import { T } from './tuning.js';
 import { C } from './palette.js';
-import { drawText } from './font.js';
-import { fixtures } from './lights.js';
+import * as PICTURES from './pictures/index.js';
+import { placeOf } from './pictures/place.js';
+import { sprite, hash, fract, canvasOf, seen as onScreen } from './pictures/common.js';
+
+// Kept here for whatever drew with them from here: the readouts draw the gems and the flower.
+export { sprite } from './pictures/common.js';
+export { GEM, GEM_KEY, GOLD, GOLD_KEY, GOLD_SMALL } from './pictures/gem.js';
+export { FLOWER, PLANT_KEY } from './pictures/sprout.js';
 
 // The drawing's knobs.
 export const DRAW = {
@@ -81,67 +95,6 @@ const LEGS = {
   ],
   squat: ['..WWWWWW..', '.DDD..DDD.'],
 };
-const VALVE = [
-  ['....XXXX....', '..XX.XX.XX..', '.X...XX...X.', '.X...XX...X.', 'X....XX....X', 'XXXXXXXXXXXX', 'XXXXXXXXXXXX', 'X....XX....X', '.X...XX...X.', '.X...XX...X.', '..XX.XX.XX..', '....XXXX....'],
-  ['....XXXX....', '..XX....XX..', '.XXX....XXX.', '.X.XX..XX.X.', 'X...XXXX...X', 'X....XX....X', 'X....XX....X', 'X...XXXX...X', '.X.XX..XX.X.', '.XXX....XXX.', '..XX....XX..', '....XXXX....'],
-];
-const LANTERN = ['.SSS.', 'SYYYS', 'SYWYS', 'SOYOS', '.SSS.'];
-const LANTERN_KEY = { S: C.steel, Y: C.yellow, W: C.white, O: C.orange };
-
-// A gem, and a sprout at each stage of its drink: wilted, standing, in bud, and in flower.
-// Each sprout is drawn from its foot up, so the stages can be different heights.
-export const GEM_KEY = { W: C.white, C: C.cyan, S: C.sky, B: C.blue };
-export const GEM = ['..WCC..', '.WCCCS.', 'WCCCSSB', 'CCCSSSB', '.CSSSB.', '..SSB..', '...B...'];
-// The golden gem: bigger than a gem, cut deeper, and in the warm colours, so it is seen at a
-// glance to be the prize at the end of the secret. A small one marks it on the readouts.
-export const GOLD_KEY = { W: C.white, Y: C.yellow, O: C.orange, R: C.red, P: C.plum };
-export const GOLD = ['...WWY...', '..WYYYO..', '.WYWYYYO.', 'WYYYYYOOO', 'YYYYYOOOR', '.OYYOOOR.', '..OOORR..', '...ORP...', '....P....'];
-export const GOLD_SMALL = ['.WYO.', 'WYYOO', 'YYOOR', '.OOR.', '..R..'];
-export const PLANT_KEY = { t: C.teal, g: C.green, l: C.lime, r: C.red, o: C.orange, y: C.yellow, w: C.white };
-const SPROUT = [
-  ['...tt....', '..t..t...', '..t..o...', '..t......', '.tgt.....', '..g......'],
-  ['.l.....l.', '.ll.g.ll.', '..llgll..', '....g....', '....g....', '....g....'],
-  ['....y....', '...ygy...', '....g....', '.l..g....', '.ll.g..l.', '..llg.ll.', '....gll..', '....g....', '....g....'],
-];
-export const FLOWER = ['..rr.rr..', '.rorrror.', '.rryyyrr.', '..rywyr..', '.rryyyrr.', '.rorrror.', '..rr.rr..'];
-const STALK = ['....g....', '.ll.g....', '..llg.ll.', '....gll..', '....g....'];
-const DROP = ['.S.', '.S.', 'SSS', 'SWS', '.S.'];
-
-// Draws rows of letters as pixels, a run of one colour in a row as one rectangle.
-export function sprite(ctx, rows, x, y, flip, key) {
-  for (let r = 0; r < rows.length; r++) {
-    const row = rows[r];
-    const n = row.length;
-    for (let c = 0; c < n; ) {
-      const ch = row[c];
-      let e = c + 1;
-      while (e < n && row[e] === ch) e++;
-      if (ch !== '.') {
-        ctx.fillStyle = typeof key === 'string' ? key : key[ch];
-        ctx.fillRect(x + (flip ? n - e : c), y + r, e - c, 1);
-      }
-      c = e;
-    }
-  }
-}
-
-const hash = (x, y) => ((Math.imul(x, 73856093) ^ Math.imul(y, 19349663)) >>> 0) % 97;
-const snap = (v) => Math.round(v / CELL) * CELL;
-const fract = (v) => v - Math.floor(v);
-
-function canvasOf(w, h) {
-  const c = document.createElement('canvas');
-  c.width = w;
-  c.height = h;
-  return c;
-}
-
-// A line of pixels, for painting what is painted once: struts, legs, arcs.
-function line(x, x0, y0, x1, y1, colour, thick = 1) {
-  const n = Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0), 1);
-  x.fillStyle = colour;
-  for (let i = 0; i <= n; i++) x.fillRect(Math.round(x0 + ((x1 - x0) * i) / n), Math.round(y0 + ((y1 - y0) * i) / n), thick, thick);
-}
 
 // The far hall: an arcade of great arches on piers, a gallery across it, and the dark beyond.
 // It is barely lighter than the night, so it sits far back; the lamps pick it out.
@@ -260,7 +213,7 @@ function paintMid(x, w, h) {
 
 // The masonry of the wall behind the level, where it is near enough the rock to be seen, and
 // worn away towards the open middle of each chamber, where the depths show through.
-function paintWall(x, level, at) {
+function paintWall(x, at, held) {
   // How far each open tile is from the rock, in tiles, up to a few.
   const far = 6;
   const dist = new Uint8Array(W * H).fill(far);
@@ -287,8 +240,8 @@ function paintWall(x, level, at) {
         }
       }
   }
-  const inside = (px, py, boxes) => boxes.some((t) => px >= t.x * TILE && px < (t.x + t.w) * TILE && py >= t.y * TILE && py < (t.y + t.h) * TILE);
-  const held = [...level.tanks, ...level.pools];
+  // Where a part's own back covers the wall, as each part's picture says.
+  const inside = (px, py, boxes) => boxes.some((b) => px >= b.x && px < b.x + b.w && py >= b.y && py < b.y + b.h);
   for (let row = 0; row * 8 < PX_H; row++) {
     for (let col = row % 2 ? -8 : 0; col < PX_W; col += 16) {
       const cx = col + 8;
@@ -337,31 +290,25 @@ function paintRims(x, at) {
     }
 }
 
-// A tank's back plate: riveted panels, and a scale of marks up its side that the water is seen
-// against, so a tank's level is read from the water itself and not from anything made up.
-function paintTankBack(x, t) {
-  const x0 = t.x * TILE;
-  const y0 = t.y * TILE;
-  const w = t.w * TILE;
-  const h = t.h * TILE;
-  x.fillStyle = C.deep;
-  x.fillRect(x0, y0, w, h);
-  x.fillStyle = C.brick;
-  for (let px = x0 + 16; px < x0 + w; px += 16) x.fillRect(px, y0, 1, h);
-  for (let py = y0 + 16; py < y0 + h; py += 16) x.fillRect(x0, py, w, 1);
-  x.fillStyle = C.slate;
-  for (let px = x0 + 16; px < x0 + w; px += 16) for (let py = y0 + 3; py < y0 + h; py += 8) x.fillRect(px + 1, py, 1, 1);
-  for (let py = y0 + h - 2; py > y0 + 1; py -= 4) {
-    const long = (y0 + h - py - 2) % 16 === 0;
-    x.fillStyle = long ? C.steel : C.slate;
-    x.fillRect(x0 + w - (long ? 6 : 4), py, long ? 5 : 3, 1);
-  }
+// The parts of a list in the order they are drawn: by their picture's depth, and in the
+// level's order among those of the same depth. Worked out once for each list of parts.
+const ordered = new WeakMap();
+function order(parts) {
+  let list = ordered.get(parts);
+  if (list) return list;
+  const depth = (p) => PICTURES[p.kind]?.depth ?? 0;
+  list = parts
+    .map((p, i) => [p, i])
+    .sort((a, b) => depth(a[0]) - depth(b[0]) || a[1] - b[1])
+    .map(([p]) => p);
+  ordered.set(parts, list);
+  return list;
 }
 
 // The static level is painted once, at full size, and blitted by the camera each frame.
 export function createArt(level) {
-  const at = (tx, ty) => (tx < 0 || ty < 0 || tx >= W || ty >= H ? ROCK : level.tiles[ty * W + tx]);
-  const fix = fixtures(level);
+  const place = placeOf(level);
+  const at = place.at;
   const [vw, vh] = DRAW.view;
 
   const farW = vw + Math.ceil((PX_W - vw) * DRAW.far) + 2;
@@ -373,34 +320,11 @@ export function createArt(level) {
   const mid = canvasOf(midW, midH);
   paintMid(mid.getContext('2d'), midW, midH);
 
-  // The wall behind the level, and everything fixed to it.
+  // The wall behind the level.
   const backdrop = canvasOf(PX_W, PX_H);
   let x = backdrop.getContext('2d');
-  paintWall(x, level, at);
+  paintWall(x, at, place.clear.wall);
   paintRims(x, at);
-  for (const t of level.tanks) {
-    paintTankBack(x, t);
-    // Struts up to whatever is above, so a tank hangs from something.
-    for (const sx of [(t.x - 1) * TILE + 3, (t.x + t.w) * TILE + 3]) {
-      let ty = t.y - 2;
-      while (ty > 0 && at(Math.floor(sx / TILE), ty) === EMPTY) ty--;
-      const top = (ty + 1) * TILE;
-      const bottom = (t.y - 1) * TILE;
-      if (bottom <= top) continue;
-      x.fillStyle = C.slate;
-      x.fillRect(sx, top, 2, bottom - top);
-      x.fillStyle = C.steel;
-      x.fillRect(sx, top, 1, bottom - top);
-      for (let y = top + 6; y < bottom; y += 12) x.fillRect(sx - 1, y, 4, 1);
-    }
-  }
-  // A trough is backed like a tank, so it reads as a thing that holds water even once it is empty.
-  for (const t of level.pools) paintTankBack(x, t);
-  paintRigBack(x, level, fix);
-  paintLiftBack(x, level.lift);
-  paintWheelBack(x, level.wheel, at);
-  paintWellBack(x, level.well, level.lift);
-  paintPitBack(x, level.pit);
 
   const tiles = canvasOf(PX_W, PX_H);
   x = tiles.getContext('2d');
@@ -477,7 +401,7 @@ export function createArt(level) {
         x.fillStyle = C.silver;
         x.fillRect(px + 2, py + 5, 1, 1);
         x.fillRect(px + 5, py + 2, 1, 1);
-        // A tank's rim is capped.
+        // Metal with open air over it is capped, as the rim of a vessel is.
         if (at(tx, ty - 1) === EMPTY) {
           x.fillStyle = C.white;
           x.fillRect(px, py, TILE, 1);
@@ -518,261 +442,32 @@ export function createArt(level) {
       }
     }
   }
-  level.plugs.forEach((pl, i) => paintSpout(x, pl, level.valves[i]));
-  for (const r of [level.gate, level.door]) if (r) paintFrame(x, r);
-  paintWheelFront(x, level.wheel, level.plugs);
-  if (fix.wheelLamp) sprite(x, LANTERN, fix.wheelLamp.x - 2, fix.wheelLamp.y - 2, false, LANTERN_KEY);
+
+  // Then each part paints what of it never moves, onto the wall and over the tiles, and keeps
+  // what else it made for itself.
+  const layers = { back: backdrop.getContext('2d'), front: tiles.getContext('2d') };
+  const own = {};
+  for (const part of order(place.parts)) own[part.id] = PICTURES[part.kind]?.paint?.(layers, part, level, place) ?? {};
 
   return {
     far,
     mid,
     backdrop,
     tiles,
-    wheel: level.wheel ? paintWheelFrames(level.wheel) : null,
-    chains: findChains(level, at),
-    fix,
+    place,
+    own,
+    chains: findChains(at, place.clear.chains),
     flaps: findFlaps(at),
-    // What the drawing remembers, moved on only when the game's clock is.
-    memory: { time: -1, ground: true, fall: 0, landAt: -9, land: 0, float: null },
+    // What the drawing remembers of the player, moved on only when the game's clock is.
+    memory: { time: -1, ground: true, fall: 0, landAt: -9, land: 0 },
   };
 }
 
-// Under each plug, the mouth the water will pour from, and a rod from its valve to the plug,
-// so it can be seen which valve lets out which tank.
-function paintSpout(x, pl, v) {
-  const x0 = pl.x * TILE;
-  const x1 = (pl.x + pl.w) * TILE;
-  const y = (pl.y + 1) * TILE;
-  x.fillStyle = C.slate;
-  x.fillRect(x0 - 3, y, 3, 4);
-  x.fillRect(x1, y, 3, 4);
-  x.fillStyle = C.silver;
-  x.fillRect(x0 - 3, y, 3, 1);
-  x.fillRect(x1, y, 3, 1);
-  x.fillStyle = C.steel;
-  x.fillRect(x0 - 1, y + 1, 1, 3);
-  x.fillRect(x1, y + 1, 1, 3);
-  if (!v) return;
-  const sx = v.x + v.w / 2;
-  const near = sx < x0 ? x0 - 3 : x1 + 3;
-  const a = Math.min(sx, near);
-  const b = Math.max(sx, near);
-  x.fillStyle = C.steel;
-  x.fillRect(a, y + 1, b - a, 2);
-  x.fillStyle = C.silver;
-  x.fillRect(a, y + 1, b - a, 1);
-}
-
-// A gate's frame: posts either side it runs in, and a lintel it rises into.
-function paintFrame(x, r) {
-  const x0 = r.x * TILE;
-  const x1 = (r.x + r.w) * TILE;
-  const y0 = r.y * TILE;
-  const y1 = (r.y + r.h) * TILE;
-  for (const px of [x0 - 3, x1]) {
-    x.fillStyle = C.slate;
-    x.fillRect(px, y0 - 2, 3, y1 - y0 + 2);
-    x.fillStyle = C.steel;
-    x.fillRect(px + 1, y0 - 2, 1, y1 - y0 + 2);
-    x.fillStyle = C.silver;
-    for (let y = y0 + 3; y < y1; y += 10) x.fillRect(px + 1, y, 1, 1);
-  }
-  x.fillStyle = C.slate;
-  x.fillRect(x0 - 4, y0 - 5, x1 - x0 + 8, 4);
-  x.fillStyle = C.silver;
-  x.fillRect(x0 - 4, y0 - 5, x1 - x0 + 8, 1);
-  x.fillStyle = C.yellow;
-  for (let px = x0 - 2; px < x1 + 3; px += 4) x.fillRect(px, y0 - 3, 2, 1);
-}
-
-// The bucket's beam, under what is above it, and the bracket at each end its pulleys turn on.
-function paintRigBack(x, level, fix) {
-  const b = level.bucket;
-  if (!b || fix.beam === null) return;
-  const x0 = b.x * TILE - 4;
-  const x1 = level.gate ? level.gate.x * TILE : (b.x + b.w) * TILE + 4;
-  const y = fix.beam;
-  x.fillStyle = C.slate;
-  x.fillRect(x0, y, x1 - x0, 4);
-  x.fillStyle = C.steel;
-  x.fillRect(x0, y, x1 - x0, 1);
-  x.fillStyle = C.deep;
-  x.fillRect(x0, y + 3, x1 - x0, 1);
-  // A truss of diagonals under it.
-  x.fillStyle = C.slate;
-  for (let px = x0; px < x1 - 6; px += 8) {
-    x.fillRect(px + 1, y + 4, 1, 1);
-    x.fillRect(px + 2, y + 5, 1, 1);
-    x.fillRect(px + 3, y + 6, 2, 1);
-    x.fillRect(px + 5, y + 5, 1, 1);
-    x.fillRect(px + 6, y + 4, 1, 1);
-  }
-  x.fillStyle = C.steel;
-  x.fillRect(x0, y + 6, x1 - x0, 1);
-  if (fix.bucketLamp) {
-    const l = fix.bucketLamp;
-    x.fillStyle = C.steel;
-    x.fillRect(l.x, y + 4, 1, 3);
-    sprite(x, LANTERN, l.x - 2, l.y - 2, false, LANTERN_KEY);
-  }
-}
-
-// The rails the lift runs in, the height of its travel, braced to nothing but themselves.
-function paintLiftBack(x, lf) {
-  if (!lf) return;
-  const x0 = lf.x * TILE;
-  const x1 = (lf.x + lf.w) * TILE;
-  const top = lf.y * TILE - lf.travel - TILE * 2;
-  const bottom = (lf.y + 1) * TILE;
-  for (const px of [x0 + 1, x1 - 4]) {
-    x.fillStyle = C.slate;
-    x.fillRect(px, top, 3, bottom - top);
-    x.fillStyle = C.steel;
-    x.fillRect(px + 1, top, 1, bottom - top);
-    for (let y = top + 4; y < bottom; y += 16) {
-      x.fillStyle = C.silver;
-      x.fillRect(px, y, 3, 1);
-      x.fillStyle = C.deep;
-      x.fillRect(px, y + 1, 3, 1);
-    }
-  }
-  // Height marks between the rails, so the lift's climb is seen.
-  for (let y = lf.y * TILE - TILE; y > top; y -= TILE * 2) {
-    x.fillStyle = (lf.y * TILE - y) % (TILE * 8) === 0 ? C.yellow : C.slate;
-    x.fillRect(x0 + 6, y, 3, 1);
-  }
-}
-
-// The waterwheel's stand: two legs from its axle down to whatever is under it.
-function paintWheelBack(x, wl, at) {
-  if (!wl) return;
-  let ty = Math.floor(wl.cy / TILE) + 1;
-  while (ty < H && at(Math.floor(wl.cx / TILE), ty) === EMPTY) ty++;
-  const floor = ty * TILE;
-  for (const side of [-1, 1]) {
-    const fx = wl.cx + side * (wl.r - 6);
-    line(x, wl.cx, wl.cy, fx, floor, C.slate, 2);
-    line(x, wl.cx + side, wl.cy, fx + side, floor, C.steel, 1);
-    x.fillStyle = C.slate;
-    x.fillRect(fx - 3, floor - 2, 8, 2);
-  }
-  x.fillStyle = C.slate;
-  x.fillRect(wl.cx - (wl.r - 9), Math.round((wl.cy + floor) / 2), (wl.r - 9) * 2, 2);
-}
-
-// The pipe from the well to the lift's piston: the well's level is what the lift runs on.
-function paintWellBack(x, wl, lf) {
-  if (!wl || !lf) return;
-  const x0 = (wl.x + wl.w + 1) * TILE;
-  const x1 = lf.x * TILE + 4;
-  const y = lf.y * TILE - 5;
-  x.fillStyle = C.slate;
-  x.fillRect(x0, y, x1 - x0, 5);
-  x.fillStyle = C.steel;
-  x.fillRect(x0, y + 1, x1 - x0, 1);
-  x.fillStyle = C.deep;
-  x.fillRect(x0, y + 4, x1 - x0, 1);
-  for (let px = x0 + 6; px < x1 - 2; px += 14) {
-    x.fillStyle = C.steel;
-    x.fillRect(px, y - 1, 2, 7);
-    x.fillStyle = C.silver;
-    x.fillRect(px, y - 1, 1, 1);
-  }
-}
-
-// A depth staff in the pit, painted on its back wall, to show the flood rising.
-function paintPitBack(x, pit) {
-  if (!pit) return;
-  const px = pit.x * TILE + 4;
-  const top = pit.y * TILE;
-  const bottom = (pit.y + pit.h) * TILE;
-  x.fillStyle = C.slate;
-  x.fillRect(px, top, 3, bottom - top);
-  for (let y = bottom - 4; y >= top; y -= 4) {
-    const big = (bottom - y) % 16 === 0;
-    x.fillStyle = y < top + 10 ? C.red : big ? C.white : C.silver;
-    x.fillRect(px, y, big ? 5 : 3, 1);
-  }
-}
-
-// The housing over the side of the wheel the water does not fall on, and the cap on its axle.
-function paintWheelFront(x, wl, plugs) {
-  if (!wl) return;
-  const into = plugs.find((pl) => Math.abs((pl.x + pl.w / 2) * TILE - wl.cx) < wl.r * 2);
-  const side = into && (into.x + into.w / 2) * TILE > wl.cx ? -1 : 1;
-  const r = wl.r + 6;
-  for (let i = 0; i <= 40; i++) {
-    const a = -Math.PI / 2 + (i / 40) * (Math.PI * 0.42);
-    const px = Math.round(wl.cx + side * Math.cos(a) * r);
-    const py = Math.round(wl.cy + Math.sin(a) * r);
-    x.fillStyle = C.slate;
-    x.fillRect(px - (side < 0 ? 1 : 0), py, 2, 3);
-    x.fillStyle = C.silver;
-    x.fillRect(px, py, 1, 1);
-  }
-  x.fillStyle = C.slate;
-  x.fillRect(wl.cx - 3, wl.cy - 3, 7, 7);
-  x.fillStyle = C.steel;
-  x.fillRect(wl.cx - 2, wl.cy - 2, 5, 5);
-  x.fillStyle = C.silver;
-  x.fillRect(wl.cx - 1, wl.cy - 1, 2, 2);
-}
-
-// The waterwheel turned through an eighth of a turn, a frame at a time: its eight spokes and
-// paddles look the same every eighth, so this is every way it can look.
-function paintWheelFrames(wl) {
-  const R = wl.r + 4;
-  const S = R * 2 + 1;
-  const n = DRAW.wheelFrames;
-  const atlas = canvasOf(S * n, S);
-  const x = atlas.getContext('2d');
-  for (let f = 0; f < n; f++) {
-    const ox = f * S + R;
-    const oy = R;
-    const dot = (px, py, c) => {
-      x.fillStyle = c;
-      x.fillRect(Math.round(ox + px), Math.round(oy + py), 1, 1);
-    };
-    const turn = (f / n) * (Math.PI / 4);
-    for (let i = 0; i < 220; i++) {
-      const a = (i / 220) * Math.PI * 2;
-      const c = Math.cos(a);
-      const s = Math.sin(a);
-      dot(c * wl.r, s * wl.r, C.steel);
-      dot(c * (wl.r - 1), s * (wl.r - 1), s < -0.3 ? C.silver : C.steel);
-      dot(c * (wl.r - 5), s * (wl.r - 5), C.red);
-      dot(c * 6, s * 6, C.red);
-    }
-    for (let k = 0; k < 8; k++) {
-      const a = turn + (k * Math.PI) / 4;
-      const ca = Math.cos(a);
-      const sa = Math.sin(a);
-      for (let d = 4; d < wl.r - 1; d++) {
-        dot(ca * d, sa * d, C.orange);
-        dot(ca * d - sa, sa * d + ca, C.red);
-      }
-      // A paddle at the spoke's end, standing proud of the rim.
-      for (let d = wl.r - 5; d <= wl.r + 3; d++) {
-        for (let w = -1; w <= 1; w++) dot(ca * d - sa * w, sa * d + ca * w, w === 1 ? C.red : d > wl.r ? C.yellow : C.orange);
-      }
-    }
-    x.fillStyle = C.steel;
-    x.fillRect(ox - 4, oy - 4, 9, 9);
-    x.fillStyle = C.slate;
-    x.fillRect(ox - 4, oy + 4, 9, 1);
-    x.fillRect(ox + 4, oy - 4, 1, 9);
-  }
-  return { atlas, R, S, n };
-}
-
-// Chains hanging from the roof where there is room under it to sway, away from the machines.
-function findChains(level, at) {
-  const keep = [];
-  const boxes = [...level.tanks, level.bucket, level.well, level.pit, level.gate, level.door].filter(Boolean).map((b) => ({ x: b.x - 3, y: b.y - 6, w: b.w + 6, h: (b.h ?? 1) + 12 }));
-  if (level.lift) boxes.push({ x: level.lift.x - 2, y: 0, w: level.lift.w + 4, h: H });
-  if (level.wheel) boxes.push({ x: Math.floor(level.wheel.cx / TILE) - 6, y: Math.floor(level.wheel.cy / TILE) - 8, w: 12, h: 16 });
-  for (const p of level.plugs) boxes.push({ x: p.x - 3, y: p.y, w: p.w + 6, h: H });
-  const clear = (tx, ty) => !boxes.some((b) => tx >= b.x && tx < b.x + b.w && ty >= b.y && ty < b.y + b.h);
+// Chains hanging from the roof where there is room under it to sway, away from the machines:
+// `keep` is every box, in level pixels, that a part keeps clear of them.
+function findChains(at, keep) {
+  const clear = (tx, ty) => !keep.some((b) => tx * TILE >= b.x && tx * TILE < b.x + b.w && ty * TILE >= b.y && ty * TILE < b.y + b.h);
+  const out = [];
   let lastX = -99;
   for (let tx = 2; tx < W - 2; tx++) {
     for (let ty = 1; ty < H - 10; ty++) {
@@ -781,24 +476,24 @@ function findChains(level, at) {
       while (room < 12 && at(tx, ty + 1 + room) === EMPTY) room++;
       const h = hash(tx * 3, ty * 5);
       if (room < 9 || h % 13 !== 0 || tx - lastX < 9 || !clear(tx, ty)) continue;
-      keep.push({ x: tx * TILE + 3 + (h % 3), y: (ty + 1) * TILE, len: 16 + ((h * 7) % 28), phase: h * 0.37 });
+      out.push({ x: tx * TILE + 3 + (h % 3), y: (ty + 1) * TILE, len: 16 + ((h * 7) % 28), phase: h * 0.37 });
       lastX = tx;
     }
   }
-  return keep;
+  return out;
 }
 
-// What is on screen this frame, in level pixels, for anything to ask before it draws.
-const view = { x: 0, y: 0, w: 0, h: 0 };
-const seen = (x, y, w, h) => x < view.x + view.w && x + w > view.x && y < view.y + view.h && y + h > view.y;
+// What is on screen this frame, in level pixels, for anything to ask before it draws, and what
+// each picture is handed as `view`: with the level's `place`, and the part's `own`, set for each.
+const view = { x: 0, y: 0, w: 0, h: 0, place: null, own: null };
+const seen = (x, y, w, h) => onScreen(view, x, y, w, h);
+const ownOf = (art, part) => (art.own[part.id] ??= {});
 
-// The drawing's memory: a landing, from the speed the player came down at, and the well's
-// float, eased towards the reading. Moved on only when the game's clock is, and wiped when
-// the clock goes back, as it does on a restart.
+// The drawing's memory of the player: a landing, from the speed they came down at. Moved on only
+// when the game's clock is, and wiped when the clock goes back, as it does on a restart.
 function remember(mem, g) {
   if (g.time === mem.time) return;
-  const dt = mem.time < 0 || g.time < mem.time ? 0 : Math.min(0.1, g.time - mem.time);
-  if (g.time < mem.time) Object.assign(mem, { ground: true, fall: 0, landAt: -9, land: 0, float: null });
+  if (g.time < mem.time) Object.assign(mem, { ground: true, fall: 0, landAt: -9, land: 0 });
   const p = g.player;
   if (!p.onGround) mem.fall = Math.max(mem.fall, p.vy);
   else {
@@ -809,19 +504,17 @@ function remember(mem, g) {
     mem.fall = 0;
   }
   mem.ground = p.onGround;
-  const charge = g.lift ? g.lift.charge : 0;
-  mem.float = mem.float === null ? charge : mem.float + (charge - mem.float) * Math.min(1, DRAW.floatEase * dt);
   mem.time = g.time;
 }
 
-// Behind the liquid: the depths, the wall, and the moving parts that sit behind the water.
+// Behind the liquid: the depths, the wall, the stage's own small things, and what of each part
+// sits behind the water.
 export function drawBack(ctx, art, g, cam) {
-  const L = g.level;
   const cx = Math.round(cam.x);
   const cy = Math.round(cam.y);
   const vw = ctx.canvas.width;
   const vh = ctx.canvas.height;
-  Object.assign(view, { x: cx, y: cy, w: vw, h: vh });
+  Object.assign(view, { x: cx, y: cy, w: vw, h: vh, place: art.place });
   remember(art.memory, g);
 
   if (vw > art.far.width || vh > art.far.height) {
@@ -835,14 +528,17 @@ export function drawBack(ctx, art, g, cam) {
   ctx.translate(-cx, -cy);
 
   for (const c of art.chains) drawChain(ctx, c, g.time);
-  for (const m of art.fix.mushrooms) drawMushrooms(ctx, m, g.time);
-  if (L.bucket) drawRig(ctx, L.bucket, L.gate, g.bucket, art.fix.beam);
-  if (L.wheel && L.door) drawShaft(ctx, L.wheel, L.door, g.wheel);
-  if (L.well && L.lift) drawFlow(ctx, L.well, L.lift, g.lift, g.time);
-  for (const r of g.rafts) drawRaftFloats(ctx, r);
+  for (const m of art.place.mushrooms) drawMushrooms(ctx, m, g.time);
+  for (const part of order(g.parts)) {
+    const pic = PICTURES[part.kind];
+    if (!pic?.back) continue;
+    view.own = ownOf(art, part);
+    pic.back(ctx, part, g, view);
+  }
 
   ctx.restore();
 }
+
 
 // A chain hanging from the roof, swaying more the further down it is.
 function drawChain(ctx, c, time) {
@@ -887,471 +583,39 @@ function drawMushrooms(ctx, m, time) {
   }
 }
 
-// A rope, twisted: its strands catch the light every third pixel, and move as the rope does.
-// Only the part of it on the screen is drawn.
-function rope(ctx, x, from, to, run) {
-  const y0 = Math.max(from, view.y);
-  const y1 = Math.min(to, view.y + view.h);
-  if (y1 <= y0 || x < view.x || x >= view.x + view.w) return;
-  ctx.fillStyle = C.orange;
-  ctx.fillRect(x, y0, 1, y1 - y0);
-  ctx.fillStyle = C.yellow;
-  const off = (((Math.round(run) - from) % 3) + 3) % 3;
-  for (let y = from + off + Math.max(0, Math.ceil((y0 - from - off) / 3)) * 3; y < y1; y += 3) ctx.fillRect(x, y, 1, 1);
-}
-function ropeAcross(ctx, from, to, y, run) {
-  const x0 = Math.max(from, view.x);
-  const x1 = Math.min(to, view.x + view.w);
-  if (x1 <= x0 || y < view.y || y >= view.y + view.h) return;
-  ctx.fillStyle = C.orange;
-  ctx.fillRect(x0, y, x1 - x0, 1);
-  ctx.fillStyle = C.yellow;
-  const off = (((Math.round(run) - from) % 3) + 3) % 3;
-  for (let x = from + off + Math.max(0, Math.ceil((x0 - from - off) / 3)) * 3; x < x1; x += 3) ctx.fillRect(x, y, 1, 1);
-}
-// A pulley, its spokes turned by how far its rope has run.
-function pulley(ctx, x, y, run) {
-  ctx.fillStyle = C.slate;
-  ctx.fillRect(x - 3, y - 2, 7, 5);
-  ctx.fillRect(x - 2, y - 3, 5, 7);
-  ctx.fillStyle = C.steel;
-  if (((Math.round(run / 2) % 2) + 2) % 2) {
-    ctx.fillRect(x - 2, y, 5, 1);
-    ctx.fillRect(x, y - 2, 1, 5);
-  } else {
-    ctx.fillRect(x - 1, y - 1, 1, 1);
-    ctx.fillRect(x + 1, y + 1, 1, 1);
-    ctx.fillRect(x + 1, y - 1, 1, 1);
-    ctx.fillRect(x - 1, y + 1, 1, 1);
-  }
-  ctx.fillStyle = C.silver;
-  ctx.fillRect(x, y, 1, 1);
-}
-
-// The ropes that hang the bucket from its beam and run over to the gate: as the bucket sinks,
-// its ropes pay out, the pulleys turn, and the gate's rope is hauled up.
-function drawRig(ctx, b, gate, state, beam) {
-  if (beam === null) return;
-  const x0 = b.x * TILE + 4;
-  const x1 = (b.x + b.w) * TILE - 5;
-  const top = b.y * TILE + snap(state.dy);
-  const gx = gate ? gate.x * TILE - 2 : x1 + 16;
-  const low = Math.max(top, gate ? gate.y * TILE : top);
-  if (!seen(x0 - 4, beam - 4, gx - x0 + 8, low - beam + 8)) return;
-  const run = state.dy;
-  const py = beam + 2;
-  rope(ctx, x0, py + 3, top, -run);
-  rope(ctx, x1, py + 3, top, -run);
-  ropeAcross(ctx, x0 + 3, x1 - 2, py - 3, run);
-  ropeAcross(ctx, x1 + 3, gx - 2, py - 3, run);
-  if (gate) rope(ctx, gx, py + 3, gate.y * TILE - 5, run);
-  for (const px of [x0, x1, gx]) if (seen(px - 3, py - 3, 7, 7)) pulley(ctx, px, py, run);
-}
-
-// The shaft from the waterwheel's axle to the door it winds open, turning as the wheel does.
-function drawShaft(ctx, wl, door, state) {
-  const x0 = wl.cx + 5;
-  const x1 = door.x * TILE - 4;
-  const y = wl.cy - 1;
-  if (x1 <= x0 || !seen(x0, y - 4, x1 - x0 + 8, 8)) return;
-  ctx.fillStyle = C.slate;
-  ctx.fillRect(x0, y, x1 - x0, 3);
-  ctx.fillStyle = C.steel;
-  ctx.fillRect(x0, y, x1 - x0, 1);
-  const off = Math.floor(fract(-state.angle / (Math.PI / 2)) * 6);
-  ctx.fillStyle = C.silver;
-  for (let x = x0 + off; x < x1; x += 6) if (x + 2 > view.x && x < view.x + view.w) ctx.fillRect(x, y + 1, 2, 1);
-  // The gearbox where it meets the door.
-  if (!seen(x1 - 1, y - 4, 5, 11)) return;
-  ctx.fillStyle = C.slate;
-  ctx.fillRect(x1 - 1, y - 4, 5, 11);
-  ctx.fillStyle = C.steel;
-  ctx.fillRect(x1, y - 3, 3, 9);
-  ctx.fillStyle = C.yellow;
-  ctx.fillRect(x1 + 1, y + 1 + (Math.floor(fract(state.angle / Math.PI) * 4) % 3) - 1, 1, 1);
-}
-
-// Light runs along the well's pipe towards the lift once there is water in the well to send.
-function drawFlow(ctx, wl, lf, state, time) {
-  if (!(state.charge > 0)) return;
-  const x0 = (wl.x + wl.w + 1) * TILE;
-  const x1 = lf.x * TILE + 4;
-  const y = lf.y * TILE - 4;
-  if (!seen(x0, y - 2, x1 - x0, 6)) return;
-  ctx.fillStyle = state.charge >= 1 ? C.cyan : C.sky;
-  const off = Math.floor(fract(time * 0.8) * 12);
-  for (let x = x0 + off; x < x1 - 2; x += 12) ctx.fillRect(x, y + 1, 3, 1);
-}
-
-// Under a raft, the floats it rides on: behind the water, so they are seen through it, under.
-function drawRaftFloats(ctx, r) {
-  const x = Math.round(r.x);
-  const y = snap(r.y);
-  const w = Math.round(r.w);
-  const h = Math.max(4, Math.round(r.h));
-  if (!seen(x, y, w, h + 4)) return;
-  const fw = Math.min(12, Math.max(4, Math.floor(w / 3)));
-  const places = w >= fw * 2 + 4 ? [x + 1, x + w - fw - 1] : [x + Math.floor((w - fw) / 2)];
-  for (const fx of places) {
-    ctx.fillStyle = C.steel;
-    ctx.fillRect(fx, y + 3, fw, h - 2);
-    ctx.fillStyle = C.silver;
-    ctx.fillRect(fx + 1, y + 3, fw - 2, 1);
-    ctx.fillStyle = C.slate;
-    ctx.fillRect(fx, y + h, fw, 1);
-    ctx.fillStyle = C.red;
-    ctx.fillRect(fx + 2, y + 3, 1, h - 2);
-    ctx.fillRect(fx + fw - 3, y + 3, 1, h - 2);
-  }
-}
-
-// In front of the liquid: the level, everything that moves, and the player.
+// In front of the liquid: what of each part sits under the tiles, the tiles, the flaps, every
+// part, and the player.
 export function drawFront(ctx, art, g, cam) {
-  const L = g.level;
   const cx = Math.round(cam.x);
   const cy = Math.round(cam.y);
   const vw = ctx.canvas.width;
   const vh = ctx.canvas.height;
-  Object.assign(view, { x: cx, y: cy, w: vw, h: vh });
+  Object.assign(view, { x: cx, y: cy, w: vw, h: vh, place: art.place });
   remember(art.memory, g);
   ctx.clearRect(0, 0, vw, vh);
   ctx.save();
   ctx.translate(-cx, -cy);
 
-  // The wheel sits behind the tiles so its lower edge tucks into the grate.
-  if (L.wheel && art.wheel) drawWheel(ctx, art.wheel, L.wheel, g.wheel);
+  const parts = order(g.parts);
+  for (const part of parts) {
+    const pic = PICTURES[part.kind];
+    if (!pic?.under) continue;
+    view.own = ownOf(art, part);
+    pic.under(ctx, part, g, view);
+  }
   ctx.drawImage(art.tiles, 0, 0);
-
-  L.plugs.forEach((pl, i) => drawPlug(ctx, pl, g.valves[i], i, g.time));
-  L.tanks.forEach((t, i) => drawGauge(ctx, t, g.valves[i]));
-
-  for (const s of g.blooms.list) drawSprout(ctx, s, g.time);
-  for (const gem of g.gems.list) if (!gem.taken) (gem.gold ? drawGold : drawGem)(ctx, gem, g.time);
   for (const f of art.flaps) drawFlap(ctx, f, g.player);
-
-  if (L.gate) drawBars(ctx, L.gate, g.gate.open);
-  if (L.door) drawBars(ctx, L.door, g.door.open);
-  if (L.bucket) drawBucket(ctx, L.bucket, g.bucket);
-  if (L.well) drawFloat(ctx, L.well, g.lift, art.memory.float ?? 0);
-  if (L.lift) drawLift(ctx, L.lift, g.lift, g.time);
-  g.valves.forEach((v, i) => drawValve(ctx, v, i, g.time));
-  for (const r of g.rafts) drawRaft(ctx, r);
-  drawExit(ctx, L.exit, g.time);
+  for (const part of parts) {
+    const pic = PICTURES[part.kind];
+    if (!pic?.front) continue;
+    view.own = ownOf(art, part);
+    pic.front(ctx, part, g, view);
+  }
 
   drawPlayer(ctx, g.player, g.time, art.memory);
   ctx.restore();
 }
 
-function drawWheel(ctx, frames, wl, state) {
-  const { atlas, R, S, n } = frames;
-  if (!seen(wl.cx - R, wl.cy - R, S, S)) return;
-  // The water falls on the side away from the housing and carries it down, so the wheel is drawn
-  // turning that way: the game's angle, read backwards.
-  const f = Math.floor(fract(-state.angle / (Math.PI / 4)) * n) % n;
-  ctx.drawImage(atlas, f * S, 0, S, S, wl.cx - R, wl.cy - R, S, S);
-}
-
-// A plug, bolted into the floor of its tank, and while it holds, a drip from the mouth below
-// every so often: a promise of what is behind it.
-function drawPlug(ctx, pl, v, i, time) {
-  const x = pl.x * TILE;
-  const y = pl.y * TILE;
-  const w = pl.w * TILE;
-  if (v && v.open) return;
-  if (!seen(x - 4, y, w + 8, TILE + 36)) return;
-  if (seen(x, y, w, TILE)) {
-    ctx.fillStyle = C.silver;
-    ctx.fillRect(x, y, w, TILE);
-    ctx.fillStyle = C.red;
-    ctx.fillRect(x, y + 3, w, 2);
-    ctx.fillStyle = C.steel;
-    ctx.fillRect(x, y + 7, w, 1);
-    ctx.fillRect(x + 1, y + 1, 1, 1);
-    ctx.fillRect(x + w - 2, y + 1, 1, 1);
-  }
-  const cycle = fract(time / 2.3 + i * 0.37);
-  const dx = x + Math.floor(w / 2) - 1 + (i % 2);
-  if (cycle < 0.45) {
-    // A bead swelling at the lip.
-    ctx.fillStyle = C.sky;
-    ctx.fillRect(dx, y + TILE, 1, cycle < 0.25 ? 1 : 2);
-  } else if (cycle < 0.75) {
-    const t = (cycle - 0.45) / 0.3;
-    ctx.fillStyle = C.sky;
-    ctx.fillRect(dx, y + TILE + 2 + Math.round(t * t * 30), 1, 2);
-    ctx.fillStyle = C.cyan;
-    ctx.fillRect(dx, y + TILE + 2 + Math.round(t * t * 30), 1, 1);
-  }
-}
-
-// A dial on a tank's wall. The game does not know how full a tank is, only whether its valve
-// has let it go, so that is what the needle says: up while it holds, swung over as it empties.
-function drawGauge(ctx, t, v) {
-  const x = (t.x + t.w) * TILE + 1;
-  const y = t.y * TILE + 2;
-  if (!v || !seen(x - 1, y - 1, 8, 8)) return;
-  ctx.fillStyle = C.slate;
-  ctx.fillRect(x, y + 1, 7, 5);
-  ctx.fillRect(x + 1, y, 5, 7);
-  ctx.fillStyle = C.white;
-  ctx.fillRect(x + 1, y + 1, 5, 5);
-  const s = v.open ? v.spin : 0;
-  ctx.fillStyle = s >= 1 ? C.red : C.green;
-  if (s < 0.34) ctx.fillRect(x + 3, y + 1, 1, 3);
-  else if (s < 0.67) {
-    ctx.fillRect(x + 4, y + 2, 1, 1);
-    ctx.fillRect(x + 3, y + 3, 2, 1);
-  } else ctx.fillRect(x + 3, y + 3, 3, 1);
-  ctx.fillStyle = C.night;
-  ctx.fillRect(x + 3, y + 3, 1, 1);
-}
-
-// A portcullis: bars and cross-bars that keep their place on it as it rises, teeth at its foot.
-function drawBars(ctx, r, open) {
-  const h = snap(r.h * TILE * (1 - open));
-  if (h <= 0) return;
-  const x = r.x * TILE;
-  const y = r.y * TILE;
-  const w = r.w * TILE;
-  if (!seen(x, y, w, h)) return;
-  ctx.fillStyle = C.slate;
-  ctx.fillRect(x, y, w, h);
-  ctx.fillStyle = C.silver;
-  for (let i = 1; i < w; i += 4) ctx.fillRect(x + i, y, 2, h - 1);
-  ctx.fillStyle = C.white;
-  for (let i = 1; i < w; i += 4) ctx.fillRect(x + i, y, 1, h - 1);
-  const foot = y + h;
-  for (let j = foot - 6; j >= y; j -= 10) {
-    ctx.fillStyle = C.steel;
-    ctx.fillRect(x, j, w, 2);
-    ctx.fillStyle = C.silver;
-    ctx.fillRect(x, j, w, 1);
-  }
-  ctx.fillStyle = C.slate;
-  for (let i = 0; i < w; i += 4) ctx.fillRect(x + i, foot - 1, 1, 1);
-}
-
-// The bucket: staves of wood bound with iron, and on its side a glass that fills as it does.
-function drawBucket(ctx, b, state) {
-  const bx = b.x * TILE;
-  const by = b.y * TILE + snap(state.dy);
-  const w = b.w * TILE;
-  const h = b.h * TILE;
-  if (!seen(bx, by, w, h)) return;
-  // The two walls, each two staves, and the floor, two planks: red wood, each plank lit along
-  // one edge and parted from the next by a dark seam, with a knot here and there.
-  for (const sx of [bx, bx + w - TILE]) {
-    ctx.fillStyle = C.red;
-    ctx.fillRect(sx, by, TILE, h - TILE);
-    ctx.fillStyle = C.orange;
-    ctx.fillRect(sx, by, 1, h - TILE);
-    ctx.fillRect(sx + 4, by, 1, h - TILE);
-    ctx.fillStyle = C.plum;
-    ctx.fillRect(sx + 3, by, 1, h - TILE);
-    ctx.fillRect(sx + 7, by, 1, h - TILE);
-    ctx.fillRect(sx + 2, by + 21, 1, 2);
-    ctx.fillRect(sx + 5, by + 37, 1, 2);
-  }
-  ctx.fillStyle = C.red;
-  ctx.fillRect(bx, by + h - TILE, w, TILE);
-  ctx.fillStyle = C.orange;
-  ctx.fillRect(bx + TILE, by + h - TILE, w - TILE * 2, 1);
-  ctx.fillRect(bx, by + h - 4, w, 1);
-  ctx.fillStyle = C.plum;
-  ctx.fillRect(bx, by + h - 5, w, 1);
-  ctx.fillRect(bx, by + h - 1, w, 1);
-  for (let px = bx + 19; px < bx + w - 8; px += 22) ctx.fillRect(px, by + h - 7, 2, 1);
-  // Iron hoops round it, riveted, standing a pixel proud of the wood.
-  for (const hy of [by + 5, by + h - 16]) {
-    for (const sx of [bx - 1, bx + w - TILE]) {
-      ctx.fillStyle = C.slate;
-      ctx.fillRect(sx, hy, TILE + 1, 3);
-      ctx.fillStyle = C.silver;
-      ctx.fillRect(sx, hy, TILE + 1, 1);
-      ctx.fillStyle = C.white;
-      ctx.fillRect(sx + 4, hy + 1, 1, 1);
-    }
-  }
-  ctx.fillStyle = C.slate;
-  ctx.fillRect(bx - 1, by + h - 3, w + 2, 2);
-  ctx.fillStyle = C.silver;
-  ctx.fillRect(bx - 1, by + h - 3, w + 2, 1);
-  // The rims, and the rope's eye on each.
-  ctx.fillStyle = C.orange;
-  ctx.fillRect(bx, by, TILE, 1);
-  ctx.fillRect(bx + w - TILE, by, TILE, 1);
-  ctx.fillStyle = C.yellow;
-  ctx.fillRect(bx + 3, by - 2, 3, 2);
-  ctx.fillRect(bx + w - 6, by - 2, 3, 2);
-  // The sight glass.
-  const room = h - TILE * 2 - 2;
-  const mark = Math.round(room * state.fill);
-  ctx.fillStyle = C.slate;
-  ctx.fillRect(bx + 4, by + TILE - 1, 4, room + 2);
-  ctx.fillStyle = C.night;
-  ctx.fillRect(bx + 5, by + TILE, 2, room);
-  if (mark > 0) {
-    ctx.fillStyle = state.full ? C.lime : C.sky;
-    ctx.fillRect(bx + 5, by + TILE + room - mark, 2, mark);
-  }
-}
-
-// The well's float rides its water, with a flag on a mast that turns green when the well is full.
-function drawFloat(ctx, wl, lift, level) {
-  const inside = wl.w * TILE;
-  const bottom = (wl.y + wl.h) * TILE;
-  const span = wl.h * TILE - 14;
-  const y = bottom - 6 - snap(Math.max(0, Math.min(1, level)) * span);
-  const x = wl.x * TILE + Math.floor(inside / 2) - 5;
-  if (!seen(x, y - 12, 12, 20)) return;
-  ctx.fillStyle = C.silver;
-  ctx.fillRect(x + 5, y - 9, 1, 9);
-  ctx.fillStyle = lift.charge >= 1 ? C.lime : lift.charge > 0 ? C.yellow : C.red;
-  ctx.fillRect(x + 6, y - 9, 3, 2);
-  ctx.fillStyle = C.red;
-  ctx.fillRect(x + 1, y, 9, 2);
-  ctx.fillStyle = C.white;
-  ctx.fillRect(x, y + 2, 11, 2);
-  ctx.fillStyle = C.red;
-  ctx.fillRect(x + 1, y + 4, 9, 2);
-  ctx.fillStyle = C.orange;
-  ctx.fillRect(x + 2, y, 3, 1);
-}
-
-// The lift: a deck with a hazard-striped skirt and shoes on its rails, a lamp that is lit once
-// the well can send it to the top, and under it a piston that telescopes out as it rises.
-function drawLift(ctx, lf, state, time) {
-  const lx = lf.x * TILE;
-  const ly = lf.y * TILE - snap(state.rise);
-  const w = lf.w * TILE;
-  const base = (lf.y + 1) * TILE;
-  if (!seen(lx - 2, ly - 2, w + 4, base - ly + 4)) return;
-  const reach = base - ly - TILE;
-  if (reach > 0) {
-    const mid = lx + w / 2;
-    const stages = [
-      [8, C.slate],
-      [6, C.steel],
-      [4, C.silver],
-    ];
-    const each = Math.ceil(reach / 3);
-    stages.forEach(([sw, colour], i) => {
-      const y1 = base - each * i;
-      const y0 = Math.max(ly + TILE, y1 - each - 2);
-      if (y1 <= y0) return;
-      ctx.fillStyle = colour;
-      ctx.fillRect(mid - sw / 2, y0, sw, y1 - y0);
-      ctx.fillStyle = C.white;
-      ctx.fillRect(mid - sw / 2 + 1, y0, 1, y1 - y0);
-      ctx.fillStyle = C.deep;
-      ctx.fillRect(mid - sw / 2, y1 - 1, sw, 1);
-    });
-  }
-  ctx.fillStyle = C.silver;
-  ctx.fillRect(lx, ly, w, 1);
-  ctx.fillStyle = C.steel;
-  ctx.fillRect(lx, ly + 1, w, 1);
-  ctx.fillStyle = C.yellow;
-  ctx.fillRect(lx, ly + 2, w, 4);
-  ctx.fillStyle = C.night;
-  for (let i = 0; i < w + 4; i += 6) {
-    for (let r = 0; r < 4; r++) {
-      const sx = lx + i + r - 4;
-      const a = Math.max(lx, sx);
-      const b = Math.min(lx + w, sx + 3);
-      if (b > a) ctx.fillRect(a, ly + 2 + r, b - a, 1);
-    }
-  }
-  ctx.fillStyle = C.steel;
-  ctx.fillRect(lx, ly + 6, w, 1);
-  ctx.fillStyle = C.slate;
-  ctx.fillRect(lx, ly + 7, w, 1);
-  // Shoes on the rails.
-  for (const sx of [lx, lx + w - 5]) {
-    ctx.fillStyle = C.slate;
-    ctx.fillRect(sx, ly - 2, 5, 11);
-    ctx.fillStyle = C.silver;
-    ctx.fillRect(sx + 1, ly - 2, 3, 1);
-    ctx.fillRect(sx + 2, ly + 3, 1, 1);
-  }
-  // The lamp, which blinks while the lift waits for water.
-  const lit = state.charge >= 1 || Math.floor(time * 2) % 2 === 0;
-  ctx.fillStyle = C.slate;
-  ctx.fillRect(lx + w / 2 - 3, ly + 1, 6, 6);
-  ctx.fillStyle = state.charge >= 1 ? C.lime : state.charge > 0 ? C.yellow : lit ? C.red : C.plum;
-  ctx.fillRect(lx + w / 2 - 2, ly + 2, 4, 4);
-  ctx.fillStyle = C.white;
-  ctx.fillRect(lx + w / 2 - 1, ly + 3, 1, 1);
-}
-
-function drawValve(ctx, v, i, time) {
-  if (!seen(v.x, v.y - TILE, v.w, v.h + TILE)) return;
-  const turning = v.open && v.spin < 1;
-  const frame = turning ? Math.floor(v.spin * 8) % 2 : 0;
-  const blink = !v.open && Math.floor(time * 2.5 + i) % 2 === 0;
-  ctx.fillStyle = C.steel;
-  ctx.fillRect(v.x + 7, v.y - TILE, 2, TILE + 2);
-  ctx.fillStyle = C.silver;
-  ctx.fillRect(v.x + 7, v.y - TILE, 1, TILE + 2);
-  sprite(ctx, VALVE[frame], v.x + 2, v.y + 2, false, v.open ? C.lime : blink ? C.orange : C.red);
-  ctx.fillStyle = C.slate;
-  ctx.fillRect(v.x + 6, v.y + 6, 4, 4);
-  ctx.fillStyle = C.white;
-  ctx.fillRect(v.x + 7, v.y + 7, 2, 2);
-}
-
-// A raft of planks, lashed with rope, riding the water on its floats.
-function drawRaft(ctx, r) {
-  const x = Math.round(r.x);
-  const y = snap(r.y);
-  const w = Math.round(r.w);
-  if (w < 2 || !seen(x, y, w, 4)) return;
-  ctx.fillStyle = C.orange;
-  ctx.fillRect(x, y, w, 3);
-  ctx.fillStyle = C.yellow;
-  ctx.fillRect(x, y, w, 1);
-  ctx.fillStyle = C.red;
-  for (let px = x + 5; px < x + w - 1; px += 5) ctx.fillRect(px, y, 1, 3);
-  ctx.fillStyle = C.plum;
-  ctx.fillRect(x, y + 3, w, 1);
-  ctx.fillStyle = C.yellow;
-  for (const px of w > 8 ? [x + 2, x + w - 3] : [x + Math.floor(w / 2)]) ctx.fillRect(px, y - 1, 1, 5);
-}
-
-// A gem bobs, each a little out of step with the next, and now and then catches the light.
-function drawGem(ctx, gem, time) {
-  const x = Math.round(gem.x) - 3;
-  const y = Math.round(gem.y) - 3 + Math.round(Math.sin(time * 3 + gem.x * 0.05) * 1.5);
-  if (!seen(x - 2, y - 3, 11, 12)) return;
-  sprite(ctx, GEM, x, y, false, GEM_KEY);
-  const glint = Math.floor(time * 8 + gem.x) % 24;
-  if (glint < 3) {
-    ctx.fillStyle = C.white;
-    ctx.fillRect(x + 1 + glint, y - 2 + glint, 1, 3);
-    ctx.fillRect(x + glint, y - 1 + glint, 3, 1);
-  }
-}
-
-// The golden gem bobs slower than a gem, glints more often, and has sparks going round it, so
-// it reads as more than a gem from across the chamber before it is reached.
-function drawGold(ctx, gem, time) {
-  const r = DRAW.goldOrbit;
-  const x = Math.round(gem.x) - 4;
-  const y = Math.round(gem.y) - 4 + Math.round(Math.sin(time * 2 + gem.x * 0.05) * 1.5);
-  if (!seen(x - r, y - r, 9 + r * 2, 9 + r * 2)) return;
-  sprite(ctx, GOLD, x, y, false, GOLD_KEY);
-  for (let i = 0; i < DRAW.goldSparks; i++) {
-    const a = (time * DRAW.goldTurn + i / DRAW.goldSparks) * Math.PI * 2;
-    ctx.fillStyle = i === 0 ? C.white : C.yellow;
-    ctx.fillRect(x + 4 + Math.round(Math.cos(a) * r), y + 4 + Math.round(Math.sin(a) * r * 0.7), 1, 1);
-  }
-  const glint = Math.floor(time * 8 + gem.x) % 12;
-  if (glint < 3) {
-    ctx.fillStyle = C.white;
-    ctx.fillRect(x + 2 + glint, y - 1 + glint, 1, 3);
-    ctx.fillRect(x + 1 + glint, y + glint, 3, 1);
-  }
-}
 
 // Each run of flap tiles, from the level's tiles: its top-left corner and its height, in pixels.
 function findFlaps(at) {
@@ -1422,35 +686,6 @@ function drawFlap(ctx, f, p) {
   ctx.fillRect(x + 1, foot - 2, 6, 2);
   ctx.fillStyle = C.yellow;
   ctx.fillRect(x + 1, foot - 2, 6, 1);
-}
-
-// A sprout stands taller the more it has drunk, so water thrown at it is seen to count. Until
-// it flowers a drop hangs over it, which is all the asking it does.
-function drawSprout(ctx, s, time) {
-  const foot = Math.round(s.y + T.sproutH / 2);
-  const x = Math.round(s.x) - 4;
-  if (!seen(x - 2, foot - 24, 13, 26)) return;
-  if (s.open) {
-    const sway = Math.round(Math.sin(time * 2 + s.x * 0.1));
-    sprite(ctx, STALK, x, foot - STALK.length, false, PLANT_KEY);
-    sprite(ctx, FLOWER, x + sway, foot - STALK.length - FLOWER.length, false, PLANT_KEY);
-    return;
-  }
-  const rows = SPROUT[s.water <= 0 ? 0 : s.water < 0.5 ? 1 : 2];
-  sprite(ctx, rows, x, foot - rows.length, false, PLANT_KEY);
-  if (Math.floor(time * 1.6 + s.x) % 3 !== 0) sprite(ctx, DROP, x + 3, foot - rows.length - 8 + (Math.floor(time * 3.2 + s.x) % 2), false, GEM_KEY);
-}
-
-function drawExit(ctx, e, time) {
-  if (!seen(e.x, e.y - 10, e.w, e.h + 10)) return;
-  ctx.fillStyle = C.green;
-  ctx.fillRect(e.x, e.y, e.w, e.h);
-  ctx.fillStyle = C.night;
-  ctx.fillRect(e.x + 3, e.y + 3, e.w - 6, e.h - 3);
-  ctx.fillStyle = C.lime;
-  ctx.fillRect(e.x, e.y, e.w, 1);
-  ctx.fillRect(e.x + 3 + ((Math.floor(time * 6) * 5) % (e.w - 7)), e.y + 6 + ((Math.floor(time * 6) * 11) % (e.h - 10)), 1, 1);
-  drawText(ctx, 'EXIT', e.x + 5, e.y - 8, C.lime);
 }
 
 // How the player stands, worked out from the game's state and the drawing's memory alone.

@@ -147,7 +147,7 @@ function build() {
     [804, 288],
   ].map(([x, ground], i) => ({ kind: 'sprout', id: `sprout${i + 1}`, x, y: ground - T.sproutH / 2 }));
 
-  const parts = [...valves, ...tanks, pool, bucket, gate, well, lift, wheel, door, pit, ...gems.map(({ stage, ...m }) => m), ...sprouts, raft, exit];
+  const parts = [...valves, ...tanks, pool, bucket, gate, well, lift, wheel, door, pit, ...gems.map(({ stage, ...m }) => m), ...sprouts, raft, exit, ...lamps()];
   return { tiles, base: maskOf(tiles), start: { x: 6 * TILE, y: 56 * TILE - T.playerH }, parts, stages: stages({ gems, well, gate, door, raft }) };
 }
 
@@ -194,6 +194,24 @@ function stages({ gems, well, gate, door, raft }) {
     { name: 'under the raft at the top', worked: SHAFT, from: { x: raft.x + 4, y: deck + raft.h }, reach: ['exit'], not: [] },
     { name: 'beside the raft in the dry shaft', worked: FLOOD, from: { x: raft.x + raft.w + 2, y: shaft.floor - T.playerH }, reach: ['exit'], not: [] },
   ];
+}
+
+// The wall lamps, in level pixels, each in the middle of its tile: a few in each part of the
+// cave, to give it shape between the things that are lit for a reason. They do nothing, so they
+// come after everything that does.
+function lamps() {
+  const at = [
+    [6, 47],
+    [22, 30],
+    [45, 40],
+    [55, 38],
+    [81, 26],
+    [88, 22],
+    [109, 26],
+    [124, 29],
+    [156, 21],
+  ];
+  return at.map(([tx, ty], i) => ({ kind: 'lamp', id: `lamp${i + 1}`, x: tx * TILE + TILE / 2, y: ty * TILE + TILE / 2 }));
 }
 
 export default { id: 'one', name: 'Level one', build };
