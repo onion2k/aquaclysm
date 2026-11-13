@@ -120,7 +120,7 @@ this way and timed, and the plan is put right from what they show.
 - [ ] B. Rooms: the interface, the first fifteen lifted from the levels, each with its
   check, and a made-up level of three rooms put together and played.
 - [ ] C. The pilot, shared.
-- [ ] D. The kit's lessons as rules in `checkLevel`, each seen to fail on a made-up level
+- [x] D. (Landed 2026-11-13: 27 rules, a level checked in about 50 ms.) The kit's lessons as rules in `checkLevel`, each seen to fail on a made-up level
   built to break it, and all three levels passing them as they stand.
 - [ ] Level four, made of rooms, timed.
 - [ ] Level five, the same, with what four showed put right.

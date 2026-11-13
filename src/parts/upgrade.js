@@ -4,7 +4,12 @@
 // holds (one the level assumes, or one taken from another plinth) is not on its plinth: the
 // plinth stands empty and touching it does nothing. Its `out` is 1 once it is taken or empty.
 //
-//   { kind: 'upgrade', id, x, y, gift: 'twin' | 'magnet' | 'frost' }
+//   { kind: 'upgrade', id, x, y, gift: 'twin' | 'magnet' | 'frost', carries? }
+//
+// `carries` says the climb the gift is for, { from, to }, the rows in tiles of the floor the
+// player burns from and the floor they are to reach. Nothing in the game reads it: it is for the
+// level's own rules (`lint`, below), which hold that the pack held with the gift clears the
+// climb with room to spare and the pack without it stops well short.
 //
 // The plinth is drawn standing under the gift with its foot 14 pixels below { x, y }
 // (`PLINTH_FOOT` in its picture), so a level puts y 14 pixels above the floor it stands on.

@@ -14,12 +14,15 @@ is being grown; _What is not held_ is long.
 ## Commands
 
     node serve.mjs            the game at http://localhost:5190 (or $PORT)
-    npm run check             the quick check: every module parses, then steady, rules, golden, jet, slots, sparks, drawn, shapes, reach of every level (its
+    npm run check             the quick check: every module parses, then steady, rules, lint, golden, jet, slots, sparks, drawn, shapes, reach of every level (its
                               stages on worker threads), the wander's Node check, and every kind's Node check, tools/kinds/<k>.mjs (~75 s)
     npm run full              the full check: the quick check, then house, settings, phone, panel, hear, liquid, lens, every kind's
                               check on the real liquid (tools/kinds/<k>/liquid.mjs) and play (~16 min on the CPU adapter)
     node tools/play.mjs --gpu the same play on the machine's GPU, in real time (~45 s)
     node tools/rules.mjs      gems and sprouts, in Node, with made-up sensor readings
+    node tools/lint.mjs       the kit's lessons as rules, in Node: each made-up level breaks one rule and is silent put
+                              right. A real level meets the same rules through `checkLevel`, in about a twentieth of a second
+    node tools/pour.mjs       what a tank's mouth pours, measured on the GPU; by hand, when the liquid's numbers change
     node tools/golden.mjs     a recorded trace of level one, in Node; --check fails at the first step that differs
     node tools/jet.mjs        the jetpack, in Node: for every pack a gift can make, no way of tapping climbs higher
                               than holding, and a caught fall and a hover are what they were
@@ -177,6 +180,12 @@ Every path a new thing can reach:
 - **A bucket and a wheel may each say their own `need`** on the level's entry, in place of
   `T.bucketNeed` and `T.wheelNeed`: a hole's worth of meltwater or a tipper's throws are
   far less than a tank's whole stream.
+- **A lesson learned on the liquid becomes a rule.** A kind's rule may say `lint(part, level,
+  look)`: sentences about a level that would not work (a tank in uncarved rock, water that
+  would lie still and never come back, a wheel that needs more than its feed gives).
+  `checkLevel` gathers them. When a level's builder finds a new limit of the kit by
+  experiment, it is written as a rule with a made-up level that breaks it (`tools/lint/`),
+  not as a paragraph.
 - **A state is told by shape as well as colour.** A picture that draws a state a player must
   read says the pair in its `pairs` (the readouts in `PAIRS` in `src/hud.js`), and
   `tools/shapes.mjs` holds that the two differ in lightness alone. A new state wants a pair.
