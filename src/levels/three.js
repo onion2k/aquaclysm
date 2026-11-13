@@ -39,6 +39,12 @@
 //
 // Off the main line: the gold stair, in the coil room over the ledge, the pillar, the middle
 // trough and the high trough, out of one falling stream; and four sprouts.
+//
+// The route for the quick is the one-trip dash: take the coil, freeze the tub over its leak and
+// then the cup, and go up off the cup's block and through the gate while the tub holds it open,
+// without the first visit to the ledge that beat one teaches. It skips nothing the proof needs and
+// saves the first climb and the drop back to the tub; it is the best the level has, since after the
+// second lever the player waits on the wheel whatever they do. Its stage is 'the quick' below.
 import { sheet, maskOf, TILE, CELL, W, H, ROCK, METAL, GLASS, GRATE, HATCH, EMPTY } from './grid.js';
 import { T } from '../tuning.js';
 
@@ -262,7 +268,7 @@ function build() {
     { kind: 'well', id: 'well', ...a.well },
     { kind: 'lift', id: 'lift', from: 'well', x: a.lift.x, y: a.ledge, w: a.lift.w, travel: a.lift.travel * TILE },
     { kind: 'fountain', id: 'fountain', from: 'lever1', x: a.nozzle.x, y: a.nozzle.y, rise: a.nozzle.y - a.head + 1 },
-    { kind: 'crate', id: 'crate', x: (s.x0 + 2) * TILE, y: s.y * TILE - 4 },
+    { kind: 'crate', id: 'crate', x: (s.x0 + 5) * TILE, y: s.y * TILE - 4 },
     { kind: 'tipper', id: 'tipper', ...a.tipper, side: 1 },
     { kind: 'wheel', id: 'wheel', cx: (a.wheel.x + 3) * TILE, cy: (a.wheel.y + 3) * TILE, r: 22, zone: a.wheel, need: NEED },
     { kind: 'bars', id: 'door', flavour: 'door', from: 'wheel', ...a.door },
@@ -438,6 +444,10 @@ function stages() {
     { name: 'fallen through the shallows, the fountain off', holds: COIL, worked: FROST, from: { x: 92 * TILE, y: a.low * TILE - T.playerH }, reach: ['lever1'], not: [head, farBank] },
     // On the far bank with the door wound: the way out is there, and so is the way back, across or
     // down through the shallows to the low floor and up the fountain.
+    // The route for the quick: from the plinth, the tub frozen and then the cup, in one trip, and up
+    // off the cup's block and through the gate without first standing on the ledge. The frost is the
+    // same frost stage 2 stands; what this says is that it is enough from the coil, in one go.
+    { name: 'the quick: the tub and the cup in one trip', holds: COIL, worked: FROST, from: { x: a.plinth * TILE, y: a.floor * TILE - T.playerH }, reach: [pastGate], not: [head] },
     { name: 'the far bank, the door wound', holds: COIL, worked: [...UP, 'lever2', 'wheel'], from: { x: 113 * TILE, y: a.shallows.y * TILE - T.playerH }, reach: ['exit', 'lever2', 'lever1'], not: [] },
   ];
 }

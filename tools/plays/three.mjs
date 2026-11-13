@@ -43,7 +43,8 @@ export default async function play({ read, hold, waitGame, waitFor, gameTime, ch
   // for a step where a point asks for it. A point is { x, feet } (the middle of the feet, in level
   // pixels) to hover at, { x, land: true } to come down at, or { x, feet, drop: true } to let fall
   // past, the jet off; `freeze` presses there once the player is steady (or, dropping, as the feet
-  // pass), and waits for the pulse to be said; `tol` is how near is near enough.
+  // pass, or the player is as wet as `wet`), and waits for the pulse to be said; `tol` is how near
+  // is near enough.
   await read(() => {
     window.__pilot = (points, limit) =>
       new Promise((done) => {
@@ -78,7 +79,7 @@ export default async function play({ read, hold, waitGame, waitFor, gameTime, ch
           const falling = pt.land && (pt.feet === undefined || Math.abs(dx) <= tol);
           if (pt.drop) {
             // Dropping: the jet off and the flame with it, steered across, until the feet fall past `feet`.
-            there = feet >= pt.feet;
+            there = feet >= pt.feet || (pt.wet !== undefined && p.wet >= pt.wet);
           } else if (falling) {
             // Landed, and the tank full again before setting off, as a player waits a moment.
             there = p.onGround && Math.abs(dx) <= tol + 2 && p.fuel >= 0.99;
@@ -138,6 +139,8 @@ export default async function play({ read, hold, waitGame, waitFor, gameTime, ch
   const ledge = AT.ledge * TILE;
   const grate = (AT.tub.y + AT.tub.h) * TILE;
   const leak = (AT.leak.x + AT.leak.w / 2) * TILE;
+  // Where to hover to freeze it: over the leak, with the player's box clear of the tub's far wall.
+  const overLeak = (AT.leak.x + AT.leak.w) * TILE - W / 2 - 1;
   const gateX = (AT.gate.x + AT.gate.w) * TILE;
   const surface = AT.shallows.y * TILE;
   const nearBank = AT.shallows.x0 * TILE;
@@ -211,7 +214,7 @@ export default async function play({ read, hold, waitGame, waitFor, gameTime, ch
   const s1 = await fly('to over the middle trough, frozen, and onto it', [{ x: mid.x, feet: mid.feet - 6, freeze: true }, { x: mid.x, land: true }], 8);
   await waitGame(0.4);
   const onMid = { ...(await player()), frost: (await frostIn([AT.mid.x0 * TILE, AT.mid.y * TILE - 8, (AT.mid.x1 + 1) * TILE, (AT.mid.y + 1) * TILE])).n > 0 };
-  const s2 = await fly('to over the high trough, frozen, and onto it', [{ x: high.x, feet: high.feet - 6, freeze: true, tol: 2 }, { x: high.x, land: true }], 8);
+  const s2 = await fly('to over the high trough, frozen, and onto it', [{ x: high.x - 12, feet: high.feet - 6, freeze: true, tol: 2 }, { x: high.x - 12, land: true }], 8);
   await waitGame(0.4);
   const onHigh = { ...(await player()), frost: (await frostIn([AT.high.x0 * TILE, AT.high.y * TILE - 8, (AT.high.x1 + 1) * TILE, (AT.high.y + 1) * TILE])).n > 0 };
   check('the middle trough frozen bears the player, a step up from the ledge', s1 && onMid.frost && Math.abs(onMid.feet - mid.feet) <= 8, `feet at ${f2(onMid.feet)}, its water at ${mid.feet}`);
@@ -245,15 +248,33 @@ export default async function play({ read, hold, waitGame, waitFor, gameTime, ch
   // the player, fourteen pixels tall, is through only at seven twelfths open or more.
   const PASS = 7 / 12;
   check('leaking, the tub never fills its top row: the gate only twitches, too low to pass', twitch < PASS, `open at most ${f2(twitch)} over five seconds; the player passes at ${f2(PASS)}`);
+  // The tub frozen over its leak: a hover over it, then let fall, the flame off so as not to blow
+  // the water from the leak, one press as the feet reach the leak or the player is in the water (the
+  // tub runs nearly full, and a player floats in it), and a wait in the tub for the gate. A pulse
+  // that finds too little water there leaves the gate shut, and a player would press again: so does
+  // the play, up to five times, keeping `spare` charges back, and says how many presses it took.
+  const freezeTub = async (name, spare = 0) => {
+    let presses = 0;
+    let open = false;
+    let at = null;
+    while (presses < 5 && !open) {
+      await waitCharges(1 + spare);
+      await fly(name, [{ x: overLeak, feet: grate - 40, tol: 4 }, { x: overLeak, feet: grate - 10, drop: true, wet: 0.3, freeze: true }], 10);
+      presses++;
+      at = await gameTime();
+      open = await waitFor(new Function(`return sluice.game.byId.gate.open >= ${PASS};`), 4);
+    }
+    return { presses, open, at };
+  };
   // The slow try: the tub frozen, and the player waits on the floor of the coil room.
-  await waitCharges(1);
-  await fly('down into the tub', [{ x: stream + 44, feet: 420, tol: 6 }, { x: leak, feet: grate - 10, freeze: true }], 10);
+  await waitCharges(2);
+  const slowTub = await freezeTub('down into the tub');
   const slowAt = await read(() => sluice.log.filter((e) => e.type === 'freeze').at(-1)?.x ?? null);
-  const slowT = await gameTime();
-  const opened = await waitFor(new Function(`return sluice.game.byId.gate.open >= ${PASS};`), 8);
+  const slowT = slowTub.at;
+  const opened = slowTub.open;
   // Out sideways first, as below, so that the flame does not burn the plug away, then down onto the floor.
   await fly('out onto the floor beside the tub', [{ x: leak - 24, feet: grate - 26, tol: 5 }, { x: leak - 24, feet: AT.floor * TILE - 16, tol: 5 }, { x: 216, feet: AT.floor * TILE - 16, tol: 4 }, { x: 216, land: true, tol: 3 }], 10);
-  check('frozen over its leak, the tub fills and the gate opens', opened, `the freeze thrown at ${slowAt}, the gate at ${f2(await read(() => sluice.game.byId.gate.open))}`);
+  check('frozen over its leak, the tub fills and the gate opens', opened, `${slowTub.presses} press${slowTub.presses > 1 ? 'es' : ''}, the last thrown at ${f2(slowAt)}, the gate at ${f2(await read(() => sluice.game.byId.gate.open))}`);
   await shot('3-gate-held');
   const shut = await waitFor(new Function(`return sluice.game.time > ${slowT + 20} && sluice.game.byId.gate.open < ${PASS};`), 40);
   const slow = await read(([t0, pass]) => {
@@ -270,11 +291,11 @@ export default async function play({ read, hold, waitGame, waitFor, gameTime, ch
   await shot('3-gate-shut');
   // The dash: the tub frozen, the stream frozen, up and through at a run. First the last of the
   // slow try's frost is let thaw, as a player waits for the tub to be water again.
-  await waitCharges(2);
+  await waitCharges(3);
   const tubBox = [AT.tub.x * TILE, AT.tub.y * TILE - 8, (AT.tub.x + AT.tub.w) * TILE, grate + 8];
   await waitFor(new Function(`const m = sluice.game.mask; for (let cy = ${tubBox[1] / 2}; cy < ${tubBox[3] / 2}; cy++) for (let cx = ${tubBox[0] / 2}; cx < ${tubBox[2] / 2}; cx++) if (m[cy * 720 + cx] & 8) return false; return true;`), 15);
-  await fly('back into the tub', [{ x: leak, feet: grate - 10, freeze: true }], 8);
-  const dashT = await gameTime();
+  const dashTub = await freezeTub('back into the tub', 1);
+  const dashT = dashTub.at;
   // Out sideways first, so as not to burn the plug away with the flame, then up over the cup.
   const out1 = await fly('out of the tub', [{ x: leak - 24, feet: grate - 26, tol: 5 }], 6);
   const again = out1 && (await freezeCup());
@@ -294,7 +315,7 @@ export default async function play({ read, hold, waitGame, waitFor, gameTime, ch
   check(
     'the dash: from the freeze in the tub, the cup frozen again and through the gate before it shuts, with seconds to spare',
     dash && through && win.shut !== null && dashTook < win.shut - 5,
-    `through ${f2(dashTook)}s after the freeze; the gate passable from ${f2(win.open)}s to ${f2(win.shut)}s, so ${f2(win.shut - dashTook)}s to spare`,
+    `${dashTub.presses} press${dashTub.presses > 1 ? 'es' : ''} in the tub; through ${f2(dashTook)}s after the freeze; the gate passable from ${f2(win.open)}s to ${f2(win.shut)}s, so ${f2(win.shut - dashTook)}s to spare`,
   );
   check('and the gate shuts behind the player', shutBehind && (await player()).x > gateX, `the player at ${f2((await player()).x)}`);
   console.log(`     TIMED: freeze to through ${f2(dashTook)}s; passable ${f2(win.open)}s to ${f2(win.shut)}s after the freeze (the slow try: ${f2(slow.open)}s to ${f2(slow.shut)}s)`);
@@ -310,10 +331,11 @@ export default async function play({ read, hold, waitGame, waitFor, gameTime, ch
   const top = await read(() => sluice.game.byId.lift.rise);
   check('and the lift rises with the player on it', rose, `risen ${f2(top)}px`);
   await shot('4-lift');
-  const alcove = await fly('into the gems\' alcove', [{ x: liftX, feet: 100, tol: 4 }, { x: 290, feet: 100, tol: 6 }, { x: 260, land: true, tol: 8 }], 8);
+  // A held burn up the shaft's side and in over the alcove's floor as soon as the feet clear it.
+  const alcove = await fly('into the gems\' alcove', [{ x: 296, feet: 96, tol: 8 }, { x: 260, land: true, tol: 8 }], 8);
   const lifted = await waitFor(() => ['gem8', 'gem9', 'gem10'].every((id) => sluice.game.byId[id].taken), 3);
   check("from the lift's top the player reaches the alcove and its gems", alcove && lifted);
-  await fly('back down past the lift', [{ x: 300, feet: 100, tol: 6 }, { x: 327, feet: 140, tol: 4 }, { x: 327, land: true, tol: 4 }], 10);
+  await fly('back down past the lift', [{ x: 300, feet: 98, tol: 6 }, { x: 327, feet: 98, tol: 4 }, { x: 327, land: true, tol: 4 }], 10);
   // The first lever, thrown on: the flap swings, the stream goes right and the fountain wakes.
   const lever1X = AT.lever1.x * TILE;
   const throwOn = await walk({ right: true }, () => sluice.game.byId.lever1.on, 6);
@@ -334,12 +356,14 @@ export default async function play({ read, hold, waitGame, waitFor, gameTime, ch
   // beside the nozzle, where the column takes the player up.
   await walk({ right: true }, new Function(`return sluice.game.player.y + 14 >= ${low} && sluice.game.player.onGround;`), 6);
   await walk({ right: true }, new Function(`return sluice.game.player.vx === 0 && sluice.game.player.x > ${(AT.nozzle.x - 3) * TILE};`), 6);
+  const rideT = await gameTime();
   const carried = await waitFor(new Function(`return sluice.game.player.y + 14 <= ${head + 6};`), 15);
+  const ride = await read((t0) => { const r = window.__rec.filter((s) => s[0] >= t0); return { x: r[0]?.[2], top: Math.min(...r.map((s) => s[3])) }; }, rideT);
   await shot('5-fountain');
   // Off the column and onto the ledge, stopping short of the second lever beyond it.
   const offColumn = () => fly('off the column onto the ledge', [{ x: 70 * TILE + 2, land: true, tol: 3 }], 4);
   const stepped = (await offColumn()) && Math.abs((await read(() => sluice.game.player.y + 14)) - head) <= 1;
-  check('walked into the wall beside the nozzle, the fountain carries the player up to its head, and they step off onto the ledge', carried && stepped, `feet at ${f2((await player()).feet)}, the ledge at ${head}`);
+  check('walked into the wall beside the nozzle, the fountain carries the player up to its head, and they step off onto the ledge', carried && stepped, `carried from x ${f2(ride.x)} up to feet ${f2(ride.top)}; now feet at ${f2((await player()).feet)}, the ledge at ${head}`);
   const sprays = await waitFor(() => sluice.game.byId.sprout1.open && sluice.game.byId.sprout2.open, 15);
   check("the fountain's spray waters the sprout at its head, and its spill the one on the low floor", sprays);
 
@@ -357,23 +381,20 @@ export default async function play({ read, hold, waitGame, waitFor, gameTime, ch
     w();
   });
   // Over the second lever, not into it (it is thrown below, on the way across): straight up off the
-  // ledge, clear of the lever, into the notch in the roof over it, along the notch, down under the low
-  // roof clear of the lever's far side, out over the crate, and then let fall into the water.
+  // ledge, clear of the lever, into the notch in the roof over it, along the notch to its far end,
+  // between the lever and the crate, and there let fall into the water.
   const notch = (AT.roof - 2) * TILE;
   const wading = await fly(
     'over the second lever and into the shallows',
     [
-      { x: nearBank - 40, feet: notch + 22, tol: 4 },
-      { x: nearBank - 8, feet: notch + 22, tol: 3 },
-      { x: nearBank + 8, feet: notch + 22, tol: 3 },
-      { x: nearBank + 8, feet: surface - 14, tol: 3 },
-      { x: nearBank + 56, feet: surface - 14, tol: 4 },
-      { x: nearBank + 56, land: true, tol: 6 },
+      { x: nearBank - 40, feet: notch + 18, tol: 4 },
+      { x: nearBank - 8, feet: notch + 18, tol: 3 },
+      { x: nearBank + 6, feet: notch + 18, tol: 3 },
+      { x: nearBank + 6, land: true, tol: 4 },
     ],
     14,
   );
   const wade = { ...(await player()), wet: await read(() => window.__wet), lever: await read(() => sluice.game.byId.lever2.on) };
-  if (wade.lever) console.log(`     the second lever came on with the player at ${JSON.stringify(await read(() => window.__rec.findLast((s, i, r) => s[7] && i > 0 && !r[i - 1][7]).slice(2, 4)))}`);
   check(
     'walked into, the shallows do not float the player: they sink through to the low floor, and the second lever was passed over',
     wading && wade.onGround && wade.x < farBank && wade.feet === low && wade.wet < 0.72 && !wade.lever,
@@ -392,14 +413,12 @@ export default async function play({ read, hold, waitGame, waitFor, gameTime, ch
   check(
     'walked into, the second lever is thrown on and the second flap swings',
     throw2 && lever2T !== null && (await waitFor(() => sluice.game.byId.flap2.at === 6, 2)),
-    `the player at ${await read(() => `${sluice.game.player.x.toFixed(1)},${(sluice.game.player.y + 14).toFixed(1)}`)}; the lever said ${JSON.stringify(await said('lever', 'lever2'))}`,
+    `the player at ${await read(() => `${sluice.game.player.x.toFixed(1)},${(sluice.game.player.y + 14).toFixed(1)}`)}`,
   );
   await shot('6-lever2');
 
   // Across on frost: out over the water, a pulse, onto it; again; and onto the far bank.
-  const tw = await gameTime();
   await waitCharges(2);
-  const tc = await gameTime();
   const hop = (x) => [{ x, feet: surface - 6, freeze: true, tol: 3 }, { x, land: true, tol: 3 }];
   const a1 = await fly('out over the shallows, frozen, and onto it', hop(nearBank + 112), 10);
   const first = { ...(await player()), frost: await onFrost() };
@@ -412,7 +431,6 @@ export default async function play({ read, hold, waitGame, waitFor, gameTime, ch
   const a3 = await fly('onto the far bank', [{ x: farBank + 20, feet: surface - 10, tol: 6 }, { x: farBank + 20, land: true, tol: 6 }], 8);
   const across = await player();
   const farT = await gameTime();
-  console.log(`     ACROSS: from the lever, ${f2(tw - lever2T)}s to set off, ${f2(tc - tw)}s waiting for charges, ${f2(farT - tc)}s across`);
   check(
     'the shallows crossed on frost: two pulses out over the water, each stood on, and the far bank reached',
     a1 && a2 && a3 && first.frost && second.frost && Math.abs(first.feet - surface) <= 6 && across.x >= farBank && across.onGround,
