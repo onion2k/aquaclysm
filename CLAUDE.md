@@ -44,7 +44,12 @@ adapter, about a fifth of real speed) and `?flat` (liquid, no post pass). The to
 `soft` unless told `--gpu`, so a check never lands on the GPU by accident. Since 2026-11-12
 the GPU is free to use: `--gpu` is the quick way to play and to look, and the CPU adapter
 is the slow machine that shows up what a quick one hides (its readings come 12 steps late).
-A change is played on both before it lands.
+A change is played on both before it lands. **The CPU adapter is run one tool at a time.**
+Each of its browsers takes two cores to simulate the liquid; nine at once on this machine's
+twelve (four builders, 2026-11-13) put the load at 95, turned a three-minute play into an
+hour and failed timing checks that were right. So a part's builder works and verifies on
+the GPU, and the CPU adapter's run of the full check is made once, after the merge, with
+nothing else running.
 
 ## Layout
 
