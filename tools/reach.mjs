@@ -19,12 +19,14 @@
 //   node tools/reach.mjs --map        the level drawn as text first
 //
 // A check of a kind of its own (tools/kinds/) imports `explore` and `met` to search a made-up
-// level with made-up kinds; run as a command, this file proves a level of the registry.
+// level with made-up kinds; run as a command, this file proves a level of the registry. And
+// tools/wander.mjs imports `exploreFrom`, the same search begun from a snapshot of a game in play
+// with the water where it lay, to ask whether the player could be stuck where a wander has got to.
 import { pathToFileURL } from 'node:url';
 import { availableParallelism } from 'node:os';
 import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
-import { buildLevel, mulberry32, TILE, CELL, W, H, ROCK, METAL, GLASS, GRATE, DRAINPIT, LIP } from '../src/level.js';
-import { createGame, step, snapshot, restore, PROBE, PROBES } from '../src/game.js';
+import { buildLevel, mulberry32, TILE, CELL, W, H, ROCK, METAL, GLASS, GRATE, DRAINPIT, LIP, ICE } from '../src/level.js';
+import { createGame, step, snapshot, restore, probeRects, PROBE, PROBES } from '../src/game.js';
 import * as KINDS from '../src/parts/index.js';
 import { T } from '../src/tuning.js';
 
@@ -99,23 +101,59 @@ const overlaps = (p, r) => p.x < r.x + r.w && p.x + T.playerW > r.x && p.y < r.y
 // `from` puts the player somewhere other than the start before the search begins. `kinds` is
 // every kind there is, unless a check hands it others besides, as `createGame` takes them.
 export function explore(level, { worked, reach, not, from = null, holds = [] }, kinds = KINDS, seed = 7) {
-  const kindOf = (part) => kinds[part.kind];
   const { g, sensors, seen, feel } = stage(level, kinds, worked, holds);
-  const rnd = mulberry32(seed);
   const tick = (input) => {
     feel();
     step(g, input, sensors, seen, dt);
   };
   if (from) Object.assign(g.player, from, { vx: 0, vy: 0 });
   for (let i = 0; i < 30; i++) tick({});
+  const { found, visited, ways, does, began } = search(g, tick, kinds, { watch: [...reach, ...not], seed });
 
+  // Nowhere to be stuck: from every resting place, through others, the player can still do all
+  // that could be done from where the search began: every goal, but those the stage has worked
+  // already. Getting back to the start is not asked, because a level may be one way. What each
+  // place can do is what its own flights touched and all its ways lead to, worked out by going
+  // round until nothing more is learnt.
+  let more = true;
+  while (more) {
+    more = false;
+    for (const [a, to] of ways) {
+      const mine = does.get(a);
+      for (const b of to) for (const w of does.get(b) ?? []) if (!mine.has(w)) mine.add(w), (more = true);
+    }
+  }
+  // A search that began where the player cannot come to rest (falling, after the moment they
+  // are given to settle) has nothing to measure the rest against, and that is said as stuck.
+  found.unsettled = !does.has(began);
+  const all = [...(does.get(began) ?? [])].filter((w) => !worked.includes(w));
+  const lost = [...visited.keys()].filter((k) => all.some((w) => !does.get(k).has(w)));
+  found.stuck = lost.map((k) => visited.get(k).p);
+  // What each place it is stuck at can no longer do, for whoever has to find out why.
+  found.places = visited;
+  found.lost = lost.map((k) => ({ x: Math.round(visited.get(k).p.x), y: Math.round(visited.get(k).p.y), lost: all.filter((w) => !does.get(k).has(w)) }));
+  return found;
+}
+
+// The search itself, from wherever `g` stands once it has settled, stepped by `tick`: from every
+// place the player can come to rest it tries `trials` flights and walks, and keeps each new place
+// they come to rest. `watch` is the ids whose rising `out` is noted as reached, beside the goals.
+// Every place it keeps was come to from where it began, so a goal that any flight touched can be
+// got to from there; `wanted`, a list of goals' ids, ends the search as soon as every one of them
+// has been touched, which is all that a search from a snapshot asks (`exploreFrom`). A stage
+// leaves it out and searches to the end, so that it can say where the player would be stuck.
+function search(g, tick, kinds, { watch = [], seed = 7, trials = 50, wanted = null }) {
+  const kindOf = (part) => kinds[part.kind];
+  const rnd = mulberry32(seed);
   // What the player must never lose the way to: every part whose kind says so.
   const goals = g.parts.filter((p) => kindOf(p).goal);
   const boxes = goals.map((goal) => [kindOf(goal).box, goal]);
   // What is watched for being reached: the parts the stage names, and the goals, which are said.
-  const asked = new Set([...reach, ...not].filter((t) => typeof t === 'string'));
+  const asked = new Set(watch.filter((t) => typeof t === 'string'));
   const watched = g.parts.filter((p) => asked.has(p.id) || kindOf(p).goal);
   const found = { reached: new Set(), maxX: 0, rests: 0 };
+  // Every goal that any flight has touched, from anywhere, for a search that ends once it has them all.
+  const touched = new Set();
   // A resting place is kept with the whole of the game as it was there (`snapshot`): every part,
   // every field, what is held and the pack, so that what one trial flight did (a gift taken, a
   // lever thrown, ice melted, a crate shoved) is not still so in the next, which sets off from the
@@ -158,9 +196,15 @@ export function explore(level, { worked, reach, not, from = null, holds = [] }, 
     const p = g.player;
     // A part is reached once its `out` has risen: a valve opened, a gem taken, the exit come to.
     for (const part of watched) if (part.out > 0) found.reached.add(part.id);
-    if (leaving !== null) for (const [box, goal] of boxes) if (overlaps(p, box(goal))) does.get(leaving).add(goal.id);
+    if (leaving !== null)
+      for (const [box, goal] of boxes)
+        if (overlaps(p, box(goal))) {
+          does.get(leaving).add(goal.id);
+          touched.add(goal.id);
+        }
     found.maxX = Math.max(found.maxX, p.x);
   };
+  const done = () => wanted !== null && wanted.every((id) => touched.has(id));
   rest();
 
   // The fixed tries cover what random ones are slow to find: waiting on a lift, and full burns.
@@ -173,10 +217,10 @@ export function explore(level, { worked, reach, not, from = null, holds = [] }, 
     () => ({ jet: true }),
   ];
   const began = key(save());
-  while (queue.length) {
+  while (queue.length && !done()) {
     const from = queue.shift();
     leaving = key(from);
-    for (let trial = 0; trial < 50; trial++) {
+    for (let trial = 0; trial < trials && !done(); trial++) {
       load(from);
       let input = {};
       let hold = 0;
@@ -198,29 +242,109 @@ export function explore(level, { worked, reach, not, from = null, holds = [] }, 
   }
   found.rests = visited.size;
   found.rested = [...visited.values()].map((s) => s.p);
-  // Nowhere to be stuck: from every resting place, through others, the player can still do all
-  // that could be done from where the search began: every goal, but those the stage has worked
-  // already. Getting back to the start is not asked, because a level may be one way. What each
-  // place can do is what its own flights touched and all its ways lead to, worked out by going
-  // round until nothing more is learnt.
-  let more = true;
-  while (more) {
-    more = false;
-    for (const [a, to] of ways) {
-      const mine = does.get(a);
-      for (const b of to) for (const w of does.get(b) ?? []) if (!mine.has(w)) mine.add(w), (more = true);
+  return { found, visited, ways, does, began, touched };
+}
+
+// A search from a snapshot of a game in play, as tools/wander.mjs asks it: from exactly where the
+// player is, with every part as it is there, can each goal in `wanted` (a list of ids) still be
+// got to? `snap` is what `snapshot` in src/game.js gives, carried across from the page, and
+// `water` is where the liquid lay when it was taken: `{ cells }`, the particles in each 2px cell
+// of the level, row by row, as `sluice.water()` gives it.
+//
+// The water is taken as still, and as lying where it lay. Every sensor reads what the real one
+// would read of it, with no delay: the player's three boxes and every part's, so that a vessel
+// half full is half full, a pool sloshed somewhere odd floats the player there, and a raft or a
+// well stands where its water holds it. What water does by moving is not there: a stream that
+// would push the player is a column of still water to float in, a wheel that only falling water
+// turns stays as wound as it was, and a tank opened in the search keeps its water. A source that
+// carries the player with its running water (one whose kind is a source and whose `work` stands it
+// in for by still water: a fountain) is stood in for so while it is on, as the stages stand it in
+// for, since its column read as still is too thin to lift anyone. Water frozen where the mask is
+// ice is not counted, as no sensor counts it.
+//
+// It searches as a stage is searched, `trials` flights from each resting place, and stops once
+// every wanted goal has been touched. It gives back `touched` and `lost` (the wanted goals no
+// flight came to), `rests`, `unsettled` (the player never came to rest, so nothing could be
+// asked, and every wanted goal is given back as lost), and how many steps the search took.
+export function exploreFrom(level, snap, water, { wanted, seed = 7, trials = 50 } = {}, kinds = KINDS) {
+  const kindOf = (part) => kinds[part.kind];
+  const g = createGame(level, kinds);
+  restore(g, snap);
+  g.won = false;
+  const sensors = new Float32Array(PROBES * 4);
+  const seen = new Float32Array(PROBES * 4);
+  const rects = new Float32Array(PROBES * 4);
+  const count = waterCounter(level, water.cells, kinds);
+  // The still water that stands in for a running source that carries the player, asked of a copy
+  // of the part, so that asking does not work the game's own.
+  const carriers = g.parts
+    .filter((p) => kindOf(p).source && kindOf(p).work)
+    .map((p) => [p, kindOf(p).work(structuredClone(p))?.water])
+    .filter(([, w]) => w);
+  const full = (T.playerW / CELL) * (T.playerH / CELL) * T.rest;
+  let steps = 0;
+  const tick = (input) => {
+    probeRects(g, rects);
+    for (let i = 0; i < PROBES; i++) {
+      sensors[i * 4] = count(g.mask, rects[i * 4], rects[i * 4 + 1], rects[i * 4 + 2], rects[i * 4 + 3]);
+      sensors[i * 4 + 1] = 0;
+      sensors[i * 4 + 2] = 0;
+    }
+    seen.set(rects);
+    // Where a carrier is on and the player is over it, their boxes read at least what its still
+    // water would give them, as a stage's `feel` reads it.
+    const p = g.player;
+    const cx = p.x + T.playerW / 2;
+    const top = Math.floor(p.y / CELL) * CELL;
+    for (const [part, w] of carriers) {
+      if (!(part.out >= 0.5 && cx > w.x0 && cx < w.x1 && top < w.bed)) continue;
+      const under = (y) => Math.max(0, Math.min(1, (y + T.playerH - w.surface) / T.playerH)) * full;
+      sensors[PROBE.ABOVE * 4] = Math.max(sensors[PROBE.ABOVE * 4], under(top - T.playerH));
+      sensors[PROBE.PLAYER * 4] = Math.max(sensors[PROBE.PLAYER * 4], under(top));
+      sensors[PROBE.BELOW * 4] = Math.max(sensors[PROBE.BELOW * 4], under(top + T.playerH));
+    }
+    step(g, input, sensors, seen, dt);
+    steps++;
+  };
+  // The player is given time to come to rest first, as a stage's is, and more of it, since a
+  // snapshot may be taken in the middle of a flight high over the floor.
+  for (let i = 0; i < 600 && (i < 30 || !(g.player.onGround || g.player.wet > 0.4)); i++) tick({});
+  const { found, does, began, touched } = search(g, tick, kinds, { seed, trials, wanted });
+  const unsettled = !does.has(began);
+  return { touched: [...touched], lost: unsettled ? [...wanted] : wanted.filter((id) => !touched.has(id)), rests: found.rests, unsettled, steps, maxX: Math.round(found.maxX) };
+}
+
+// How many particles lie in a box of cells, from the count of them in every cell: what a sensor
+// would read of still water there. Cells that are ice in the mask as it is now are left out, as
+// the liquid leaves out a frozen particle. A level with no part that makes a field of cells can
+// have no ice, so its boxes are four reads of a running sum; one with fields counts cell by cell.
+function waterCounter(level, cells, kinds) {
+  const gw = W * (TILE / CELL);
+  const gh = H * (TILE / CELL);
+  if (cells.length !== gw * gh) throw new Error(`the water map has ${cells.length} cells, and the level has ${gw * gh}`);
+  const clip = (x0, y0, x1, y1) => [Math.max(0, Math.trunc(x0)), Math.max(0, Math.trunc(y0)), Math.min(gw, Math.trunc(x1)), Math.min(gh, Math.trunc(y1))];
+  if ((level.parts ?? []).some((p) => kinds[p.kind]?.field)) {
+    return (mask, ...box) => {
+      const [x0, y0, x1, y1] = clip(...box);
+      let n = 0;
+      for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) if (!(mask[y * gw + x] & ICE)) n += cells[y * gw + x];
+      return n;
+    };
+  }
+  const row = gw + 1;
+  const sum = new Int32Array(row * (gh + 1));
+  for (let y = 0; y < gh; y++) {
+    let run = 0;
+    for (let x = 0; x < gw; x++) {
+      run += cells[y * gw + x];
+      sum[(y + 1) * row + x + 1] = sum[y * row + x + 1] + run;
     }
   }
-  // A search that began where the player cannot come to rest (falling, after the moment they
-  // are given to settle) has nothing to measure the rest against, and that is said as stuck.
-  found.unsettled = !does.has(began);
-  const all = [...(does.get(began) ?? [])].filter((w) => !worked.includes(w));
-  const lost = [...visited.keys()].filter((k) => all.some((w) => !does.get(k).has(w)));
-  found.stuck = lost.map((k) => visited.get(k).p);
-  // What each place it is stuck at can no longer do, for whoever has to find out why.
-  found.places = visited;
-  found.lost = lost.map((k) => ({ x: Math.round(visited.get(k).p.x), y: Math.round(visited.get(k).p.y), lost: all.filter((w) => !does.get(k).has(w)) }));
-  return found;
+  return (mask, ...box) => {
+    const [x0, y0, x1, y1] = clip(...box);
+    if (x0 >= x1 || y0 >= y1) return 0;
+    return sum[y1 * row + x1] - sum[y0 * row + x1] - sum[y1 * row + x0] + sum[y0 * row + x0];
+  };
 }
 
 // A target is reached when: a part's id, its `out` has risen; `past`, the player has been at

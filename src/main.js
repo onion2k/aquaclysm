@@ -573,4 +573,56 @@ window.sluice = {
   get title() {
     return { chosen: shell.chosen, top: shell.top, open: LEVELS.map((l, i) => shell.isOpen(i)), cleared: progress(bests).map((p) => p.cleared), targets };
   },
+  // For tools/wander.mjs, which asks from where a wander has got to whether the player could be
+  // stuck, and so needs the game and the water carried out of the page into Node. Both are for the
+  // tools alone: the game never calls them, and nothing is read back from the GPU unless one is.
+  //
+  // The whole game as `snapshot` in src/game.js copies it (and, asked for, the level it is a game
+  // of), as JSON text. JSON alone would lose what a snapshot holds that is not plain: a typed
+  // array (a field of ice), a Set or a Map, a number that is not finite (a pit's bed), and a key
+  // whose value is undefined. Each is written as an object with a `$` naming what it was, which
+  // tools/wander/plain.js reads back. The game module is asked for again here, rather than named
+  // at the top of this file, and is the same module the page runs.
+  async snapshot(withLevel = false) {
+    const { snapshot } = await import('./game.js');
+    const bytes = (v) => {
+      const b = new Uint8Array(v.buffer, v.byteOffset, v.byteLength);
+      let s = '';
+      for (let i = 0; i < b.length; i += 0x8000) s += String.fromCharCode.apply(null, b.subarray(i, i + 0x8000));
+      return btoa(s);
+    };
+    const plain = (k, v) => {
+      if (ArrayBuffer.isView(v)) return { $: v.constructor.name, b64: bytes(v) };
+      if (v instanceof Set) return { $: 'Set', v: [...v] };
+      if (v instanceof Map) return { $: 'Map', v: [...v] };
+      if (v === undefined) return { $: 'undefined' };
+      if (typeof v === 'number' && !Number.isFinite(v)) return { $: 'number', v: String(v) };
+      return v;
+    };
+    return JSON.stringify(withLevel ? { snapshot: snapshot(game), level: game.level } : { snapshot: snapshot(game) }, plain);
+  },
+  // Where the water is, over the whole level: every particle that is alive, counted into the
+  // liquid's 2px cells, as `{ w, h, time, particles, cells }`, `cells` a byte a cell, row by row, in
+  // base64. Counting particles is cheaper than reading back the blurred density: the particles are
+  // 24 bytes each (about 450 KB for level one's 19,000), the grid 16 bytes a cell (about 2.9 MB), and
+  // a count of particles in a box is what a sensor reads. It is `readParticles`, which copies the
+  // particles off the GPU, so it costs a read-back each time it is asked; with no liquid, no water.
+  async water() {
+    const { GW, GH, CELL } = await import('./level.js');
+    const f = liquid.readParticles ? await liquid.readParticles() : new Float32Array(0);
+    const cells = new Uint8Array(GW * GH);
+    let particles = 0;
+    for (let i = 0; i < f.length; i += 6) {
+      if (!(f[i + 5] >= 0.5)) continue;
+      const cx = Math.floor(f[i] / CELL);
+      const cy = Math.floor(f[i + 1] / CELL);
+      if (cx < 0 || cy < 0 || cx >= GW || cy >= GH) continue;
+      const k = cy * GW + cx;
+      if (cells[k] < 255) cells[k]++;
+      particles++;
+    }
+    let s = '';
+    for (let i = 0; i < cells.length; i += 0x8000) s += String.fromCharCode.apply(null, cells.subarray(i, i + 0x8000));
+    return { w: GW, h: GH, time: game.time, particles, cells: btoa(s) };
+  },
 };
