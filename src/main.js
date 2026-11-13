@@ -3,7 +3,10 @@
 // liquid advance by the same fixed step however fast the screen is, and the picture is drawn
 // once a frame from wherever they are. Nothing here decides anything about the game: it only
 // passes things along, and does what the shell (`src/shell.js`) says a key or a tap means.
+// The level played is one of those in the registry (`src/levels/index.js`), the first unless
+// the address asks for another by its id (`?level=one`), and the title chooses among them.
 import { buildLevel, seedParticles, PX_W, PX_H } from './level.js';
+import { LEVELS } from './levels/index.js';
 import { createGame, step, probeRects, PROBES } from './game.js';
 import { createLiquid } from './liquid.js';
 import { returnTable } from './returns.js';
@@ -26,13 +29,28 @@ const backCtx = layers.back.getContext('2d');
 const frontCtx = layers.front.getContext('2d');
 const hudCtx = layers.hud.getContext('2d');
 
-const level = buildLevel();
-// The name the level's best is kept under. There is one level; the next will bring its own.
-const LEVEL = level.id ?? 'one';
-const art = createArt(level);
-const particles = seedParticles(level, SEED);
-// Where spilled water is laid back: `?noreturn` leaves it lost, as it was before water came back.
-const returns = new URLSearchParams(location.search).has('noreturn') ? undefined : returnTable(level);
+// `?level=id` plays that level, and one that is not in the registry is refused by name.
+const askedFor = new URLSearchParams(location.search).get('level') ?? LEVELS[0].id;
+if (!LEVELS.some((l) => l.id === askedFor)) {
+  const msg = document.getElementById('msg');
+  msg.textContent = `There is no level "${askedFor}". The levels are ${LEVELS.map((l) => l.id).join(', ')}.`;
+  msg.hidden = false;
+  throw new Error(msg.textContent);
+}
+// The level being played, and what is made of it once: its art, its liquid at the start and
+// where its spilled water is laid back. All of it is made again when another level is chosen.
+// `?noreturn` leaves spilled water lost, as it was before water came back.
+let level = null;
+let art = null;
+let particles = null;
+let returns;
+function useLevel(id) {
+  level = buildLevel(id);
+  art = createArt(level);
+  particles = seedParticles(level, SEED);
+  returns = new URLSearchParams(location.search).has('noreturn') ? undefined : returnTable(level);
+}
+useLevel(askedFor);
 let game = createGame(level);
 
 // `?dry` runs the game with no liquid and no GPU at all, to look at the level and the player on their own.
@@ -80,8 +98,8 @@ governor.pinned = pinned !== null;
 let quality = pinned ?? 2;
 
 // The session around the game, and what the run being played is judged against.
-const shell = createShell(query.has('play') ? 'playing' : 'title');
-let save = loadSave(LEVEL);
+const shell = createShell(query.has('play') ? 'playing' : 'title', LEVELS.length, LEVELS.findIndex((l) => l.id === askedFor));
+let save = loadSave(level.id);
 let ghost = createGhost(save.ghost);
 let ghostDrawn = false;
 let recorder = createRecorder();
@@ -107,6 +125,20 @@ const BLEND = 1.1;
 const LET_GO = Object.fromEntries(CONTROLS.map((k) => [k, false]));
 
 const quieten = () => sound.setMuted(muted || shell.state === 'paused');
+
+// What the readouts last drew to be touched, and the one a touch landed on, which the touch is
+// then said to be on: a level's line on the title, or the next level on the cleared screen.
+let targets = [];
+let touched = null;
+
+// Plays another level from the registry: everything made of a level is made again, its record
+// is read, and the run begins again on it.
+function switchLevel(id) {
+  if (id === level.id) return;
+  useLevel(id);
+  save = loadSave(level.id);
+  restart();
+}
 
 const restart = () => {
   game = createGame(level);
@@ -155,7 +187,12 @@ function toggleFullscreen() {
 
 // Does what the shell said a key or a tap means.
 function act(what) {
-  if (what === 'start' && shell.start()) blend = { view: titleView(), at: shell.clock };
+  const chosen = () => LEVELS[shell.chosen].id;
+  if ((what === 'earlier' || what === 'later') && shell.choose(what === 'later' ? 1 : -1, true)) switchLevel(chosen());
+  else if (what === 'onward' && shell.choose(1, true)) {
+    switchLevel(chosen());
+    shell.again();
+  } else if (what === 'start' && shell.start()) blend = { view: titleView(), at: shell.clock };
   else if (what === 'pause') shell.pause();
   else if (what === 'resume') shell.resume();
   else if (what === 'restart' || what === 'again') {
@@ -200,29 +237,54 @@ if (query.has('panel')) togglePanel();
 const input = createInput({
   // The backtick is the panel's alone: on the title it does not start the game as other keys do.
   onKey: (code) => (code === 'Backquote' ? togglePanel() : act(shell.key(code))),
-  onTap: (on) => act(shell.touch(on)),
+  onTap: (on) => {
+    // A touch on something the readouts drew is on that thing. A level touched on the title is
+    // chosen before the touch starts it.
+    const target = on === 'screen' ? touched : null;
+    touched = null;
+    if (target && Number.isInteger(target.level) && shell.state === 'title' && shell.choose(target.level)) switchLevel(LEVELS[shell.chosen].id);
+    act(shell.touch(target ?? on));
+  },
   onFirstTouch: () => sound.unlock(),
 });
+// Where a touch landed on the readouts, found before the input is told of it (this listens on the
+// way down, the input on the way back up), in the readouts' own pixels.
+addEventListener(
+  'pointerdown',
+  (e) => {
+    const box = layers.hud.getBoundingClientRect();
+    const x = ((e.clientX - box.left) / box.width) * layers.hud.width;
+    const y = ((e.clientY - box.top) / box.height) * layers.hud.height;
+    touched = targets.find((t) => x >= t.x && x < t.x + t.w && y >= t.y && y < t.y + t.h)?.on ?? null;
+  },
+  { capture: true },
+);
 // A hidden tab is paused, and stays paused when it comes back, for the player to go on.
 document.addEventListener('visibilitychange', () => document.hidden && act('pause'));
 document.body.dataset.shell = shell.state;
 
+// The two counts a run is saved with, as so many of so many: none of none for a level without them.
+const NONE = { got: 0, total: 0, at: null };
+const tallies = () => ({ gems: game.tally.gems ?? NONE, blooms: game.tally.blooms ?? NONE });
+
 function clearRun() {
   const prev = { ...save.best };
   const time = game.wonAt;
+  const { gems, blooms } = tallies();
   run = {
     time,
-    gems: game.gems.got,
-    blooms: game.blooms.got,
-    gold: game.gems.list.some((m) => m.gold && m.taken),
-    totals: { gems: game.gems.total, blooms: game.blooms.total },
+    gems: gems.got,
+    blooms: blooms.got,
+    // The golden gem is whichever part is marked so, taken.
+    gold: game.parts.some((m) => m.gold && m.taken),
+    totals: { gems: gems.total, blooms: blooms.total },
     splits: [...splits.times],
     prev,
     quicker: prev.time === null || time < prev.time,
-    medal: medalFor(time),
-    next: nextMedal(time),
+    medal: medalFor(time, level.medals),
+    next: nextMedal(time, level.medals),
   };
-  save = saveRun(LEVEL, save, { time, gems: run.gems, blooms: run.blooms, splits: run.splits, ghost: recorder.finish(), gold: run.gold });
+  save = saveRun(level.id, save, { time, gems: run.gems, blooms: run.blooms, splits: run.splits, ghost: recorder.finish(), gold: run.gold });
   run.ghost = !!save.ghost;
   shell.clear();
   document.body.dataset.shell = shell.state;
@@ -295,7 +357,8 @@ function view() {
 
 // What the readouts are told about the session, made fresh each frame.
 function ui() {
-  const reach = medalFor(Math.max(game.won ? game.wonAt : game.time, T.step));
+  const reach = medalFor(Math.max(game.won ? game.wonAt : game.time, T.step), level.medals);
+  const { gems, blooms } = tallies();
   return {
     state: shell.state,
     clock: shell.clock,
@@ -305,8 +368,12 @@ function ui() {
     muted,
     full: canFull,
     best: save.best,
-    medal: medalFor(save.best.time),
-    totals: { gems: game.gems.total, blooms: game.blooms.total },
+    medal: medalFor(save.best.time, level.medals),
+    medals: level.medals ?? [],
+    totals: { gems: gems.total, blooms: blooms.total },
+    levels: LEVELS.map((l) => l.name),
+    chosen: shell.chosen,
+    onward: shell.onward ? LEVELS[shell.chosen + 1].name : null,
     reach,
     split: lastSplit,
     splits: splits.times,
@@ -345,7 +412,7 @@ function frame(now) {
   drawFront(frontCtx, art, game, cam);
   ghostDrawn = (shell.state === 'playing' || shell.state === 'paused') && drawGhost(frontCtx, ghost, game.time, cam, game.player);
   fx.drawFront(frontCtx, cam);
-  drawHud(hudCtx, game, ui());
+  targets = drawHud(hudCtx, game, ui()) ?? [];
   if (post) {
     const lightCount = collectLights(game, fx, lights);
     // A player floating with their head out is mostly wet, and the lens should not be: it goes
@@ -373,6 +440,13 @@ window.sluice = {
   },
   get best() {
     return save.best;
+  },
+  // The level being played, `{ id, name }`, and the ids of every level there is, in order.
+  get level() {
+    return { id: level.id, name: level.name };
+  },
+  get levels() {
+    return LEVELS.map((l) => l.id);
   },
   get posted() {
     return !!post;
