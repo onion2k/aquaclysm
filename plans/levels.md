@@ -1,7 +1,7 @@
 # Levels: two more, and the reasons to play all three
 
-State: designed, 2026-11-13. Not building: it waits on pass 3 (`plans/toys.md`), whose
-parts these levels are made of, and is to be read against the code as it stands then.
+State: building, 2026-11-13, on branch `juice`. The kinds these levels are made of have
+landed (`plans/toys.md`), and this file was revised against what they can and cannot do.
 Pass 4 of `plans/great.md`.
 
 A level is a module in `src/levels/`: its tiles, its parts in order, the `stages` that
@@ -108,3 +108,29 @@ tool at random. Every few seconds it stops and asks the proof's own question fro
 it stands, with the water as it now lies: can every goal still be reached? It keeps what
 it did, so a place it finds can be walked to again. It runs outside the full check, and a
 level is not finished until an hour of it finds nothing.
+
+## What the kit can and cannot do, as the levels' builders found it
+
+Learned while the kinds were built, and binding on a level's design:
+
+- **The bucket does not come back up.** It latches when full. The leaking vessel on a gate
+  is a pit or a well over the vessel's inside, driving the bars, as the frost's own check
+  builds it. Frozen over its leak, the frost plugs it and it fills.
+- **A frozen stream is thin.** Falling water breaks into drops within five tiles of the
+  mouth. Freeze within three tiles under a deep tank's mouth, from beside the stream; a
+  pulse gives a pillar about two cells wide, which is enough to land and refuel on.
+- **A pool's surface:** hover with the feet about 6 pixels over it; each pulse makes about
+  22 pixels of walkway, so three charges cross about 60.
+- **The fountain** takes up only a player standing on its nozzle: put a wall against one
+  side to walk into. Its shaft is nine tiles wide or more, with a drain under the nozzle,
+  floor that leads the fallen water to a drain, ledges in the spray made of grate, and a
+  ledge to step off a tile below where it holds the feet. It has water of its own.
+- **The tipper** throws most of its water six to twelve tiles out and five down, with
+  spray beyond; it wants clear air to swing into and a drain under where it stands.
+- **Wet ice floods its own hole,** and the player floats away from the flame: keep a wet
+  store about four tiles deep, or give its water somewhere to run.
+- **The proof is made on foot.** `tools/reach.mjs` cannot ride a crate or a thrown arc of
+  water, takes a part-drained tank as dry, and stages frost with `proof` boxes on the
+  frost part: every beat must be provable by flying, standing, floating in still water, a
+  fountain worked, or frost stood where the level says.
+- **A tank that runs from the start** is wired to a lever or valve that starts on.

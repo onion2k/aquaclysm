@@ -1,6 +1,6 @@
 # Great: the road from a good level to a great game
 
-State: building, on branch `juice`. Passes 1 and 2 landed by 2026-11-13; pass 3 is next.
+State: building, on branch `juice`. Passes 1, 2 and 3 landed by 2026-11-13; pass 4 is next.
 
 The user asked for all of it: the sixteen things listed on 2026-11-12 that would take the
 game from good to great, and three more of their own: improvements to collect (a better
@@ -58,11 +58,11 @@ rule lives in one file. This pass makes room.
 
 ### Pass 3: new things to do, each a part in the kit (`plans/toys.md`, to be written)
 
-- [ ] I. Ice, melted by the jetpack's flame. (the user's)
-- [ ] Z. The freeze tool, on its own button, with a charge. (the user's)
-- [ ] U. Improvements to collect: a better jetpack, a magnet for gems. (the user's)
-- [ ] R. Routing: levers and flaps that send a flow one way or the other. (7)
-- [ ] T. Water toys: a tipping bucket, a fountain to ride, floating crates. (8)
+- [x] I. Ice, melted by the jetpack's flame. (the user's)
+- [x] Z. The freeze tool, on its own button, with a charge. (the user's)
+- [x] U. Improvements to collect: a better jetpack, a magnet for gems. (the user's)
+- [x] R. Routing: levers and flaps that send a flow one way or the other. (7)
+- [x] T. Water toys: a tipping bucket, a fountain to ride, floating crates. (8)
 
 ### Pass 4: levels and the reasons to play them (`plans/levels.md`, to be written)
 

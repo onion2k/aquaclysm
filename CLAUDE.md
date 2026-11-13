@@ -14,9 +14,10 @@ is being grown; _What is not held_ is long.
 ## Commands
 
     node serve.mjs            the game at http://localhost:5190 (or $PORT)
-    npm run check             the quick check: every module parses, then rules, golden, sparks, drawn, reach,
-                              and every check under tools/kinds/ (~80 s)
-    npm run full              the full check: the quick check, then house, panel, hear, liquid and play (~12 min on the CPU adapter)
+    npm run check             the quick check: every module parses, then rules, golden, sparks, drawn, reach (its
+                              stages on worker threads), and every kind's Node check, tools/kinds/<k>.mjs (~75 s)
+    npm run full              the full check: the quick check, then house, panel, hear, liquid, lens, every kind's
+                              check on the real liquid (tools/kinds/<k>/liquid.mjs) and play (~16 min on the CPU adapter)
     node tools/play.mjs --gpu the same play on the machine's GPU, in real time (~45 s)
     node tools/rules.mjs      gems and sprouts, in Node, with made-up sensor readings
     node tools/golden.mjs     a recorded trace of level one, in Node; --check fails at the first step that differs
@@ -30,7 +31,8 @@ is being grown; _What is not held_ is long.
     node tools/hear.mjs       the sound rendered offline: every event heard, nothing clipping (--wav writes it out)
     node tools/play.mjs       a level played in a real browser with the real liquid (~7 min on the CPU adapter);
                               --level <id> plays that level's script, tools/plays/<id>.mjs
-    node tools/look.mjs       a picture of the game at a place: see its header for the flags
+    node tools/look.mjs       a picture of the game at a place: see its header for the flags; --lab <file> shows a made-up level
+    node tools/lens.mjs       the post pass's map of what lets light through is the level's being played
 
 There is no pre-commit hook, no formatter and no linter installed. The tools drive a
 headless Chromium through Playwright borrowed from `~/projects/artshape-game-template`
@@ -58,6 +60,13 @@ A change is played on both before it lands.
   built with), and `src/tuning.js` (every game and liquid number). Light, lens, sound,
   effects, camera and the picture each keep their knobs in one object at the top of their
   own file (`LIGHTS`, `P`, `S`, `FX`, `CAM`, `DRAW`).
+- **Everything a part is lives on the part, as plain data.** `tools/reach.mjs` saves and
+  puts back the whole game with each place it searches from (`snapshot` and `restore` in
+  `src/game.js`); state kept anywhere else is state the search loses.
+- **A kind proves itself in a made-up level:** `tools/kinds/<k>.mjs` in Node and
+  `tools/kinds/<k>/liquid.mjs` on the real liquid, served by `openLab` in
+  `tools/kinds/lab.js`; and says what a made-up one of it looks like (`sample`), so the
+  two-of-everything levels in `tools/drawn.mjs` and `tools/sparks.mjs` take it in.
 - **Nothing outside the kit names a kind.** `tools/rules.mjs` greps for it. A kind's
   lights and drawing numbers sit in its picture's `knobs` and are lent to `LIGHTS` and
   `DRAW`, as an effect's are to `S`, `FX` and `CAM`, so the panel finds them at one path.
@@ -155,6 +164,8 @@ Every path a new thing can reach:
   `tools/reach.mjs` proves.
 - **Ice** is mask bit 8 (`ICE`), put there by a kind's `field` of cells; the liquid in an
   ice cell is held still, and `ctx.ice(box)` counts it, since no sensor does.
+- **A rule's numbers** are lent to the panel under `rules` (a kind's `knobs`), as a
+  picture's and an effect's are under theirs.
 - **No liquid, no window.** `ctx.window` (where water is, asked with `ctx.look`) is null
   in `?dry` and in Node unless a check hands one in.
 - **Twenty-four lights** at most reach the post pass (`MAX_LIGHTS`); `collectLights` picks

@@ -1,7 +1,6 @@
 # Toys: new things to do, each a part in the kit
 
-State: building, 2026-11-13, on branch `juice`. Pass 3 of `plans/great.md`. The kit it
-waited on has landed (`plans/kit.md`); this file was revised against it the same day.
+State: landed, 2026-11-13, on branch `juice`: S, I, U, R, T, Z and Y. Pass 3 of `plans/great.md`.
 
 New things to do, each a kind (or a few) in the kit. None of them builds a level: each
 proves itself in a small made-up level in its own check, and pass 4 builds the levels that
@@ -20,7 +19,7 @@ renderer's own noise, the panel's knobs at the same paths and values).
   the parts below would otherwise each have to cut into shared files for.
 - [x] Then side by side: **I** (ice, landed 2026-11-13), **U** (improvements, landed 2026-11-13), **R** (routing, landed 2026-11-13), **T** (toys, landed 2026-11-13).
 - [x] Then **Z** (the freeze tool, landed 2026-11-13), which makes ice and so needs I.
-- [ ] Then **Y** (the tidy before levels): what the builders above found wanting in the kit.
+- [x] Then **Y** (the tidy before levels, landed 2026-11-13): what the builders above found wanting in the kit.
 
 ## Adding a kind
 
@@ -40,20 +39,21 @@ The recipe, from the builder who finished the kit. A kind `<k>` is three files a
    `name: '{fields} what it means'` (there is no shared header), and has a sound in the
    effect, or `tools/hear.mjs` fails.
 5. **`<k>` is named nowhere else in `src/`.** `tools/rules.mjs` greps for it. Tools may name it.
-6. **It is proved in a made-up level,** in a check of its own, `tools/kinds/<k>.mjs` (run by
-   `npm run check`; `tools/kinds/sockets.mjs` is the shape to copy): `createGame(level,
-   { ...KINDS, ...more })` takes `{ id, tiles, base, start, parts, assumes? }` and every kind
-   as its second argument, and `explore(level, stage, kinds)` from `tools/reach.mjs` searches it.
+6. **It is proved in a made-up level,** in `tools/kinds/<k>.mjs` (Node, run by `npm run
+   check`) and with the real liquid in `tools/kinds/<k>/liquid.mjs` (run by `npm run full`),
+   served by `openLab` in `tools/kinds/lab.js`; `createGame(level, { ...KINDS, ...more })`
+   and `explore(level, stage, kinds)` from `tools/reach.mjs` as before. Its rule says what a
+   made-up one looks like (`sample`), or `tools/drawn.mjs` fails.
 7. **The checks:** `npm run check` (rules with its grep, the recorded trace, sparks,
    drawn, reach, and every check under `tools/kinds/`), `node tools/hear.mjs`,
    `node tools/panel.mjs`, `node tools/play.mjs --gpu`, then `npm run full`.
 
-8. **The sockets,** each documented in the three index headers. On the rule: `field` (a
-   box of cells and a byte of mask bits for each, stamped again when its `stamp` rises:
-   how ice is put in the mask), `begin(game, level)`, `inlet(part)`, `events`. On the
-   picture: `readout(part, game)`. In a step, on `ctx`: `input` (the controls, `freeze`
-   among them), `ice(box)`, `look(cx, cy)` and `window`, `kit` and `pack` (what the player
-   holds, and the jetpack's numbers as multiples of `T`'s), `want(name, on)`, `inlet(entry)`.
+8. **The sockets,** each documented in the three index headers. On the rule: `field`,
+   `begin(game, level)`, `inlet(part)`, `events`, `water(part)`, `knobs`, `sample`, and
+   `source` as a function of the level's entry. On the picture: `readout(part, game)`,
+   `kindReadout(game)`, `found(names)`. In a step, on `ctx`: `input`, `ice(box)`,
+   `solid(cx, cy)`, `look(cx, cy)` and `window`, `kit` and `pack`, `want(name, on)`,
+   `inlet(entry)`, `carry(dx)`. Everything a part is lives on the part, as plain data.
 
 ## S. Sockets
 
