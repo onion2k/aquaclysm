@@ -81,6 +81,17 @@ rule lives in one file. This pass makes room.
 - [x] Sound (11): the user heard it on 2026-11-12 and said it is good as it is. Nothing is to be done to it but give new things their sounds.
 - [ ] A phone pass: buttons, buzz, performance, and how to get it onto a real phone. (15) The user will test on a phone later and is not available for it during this phase: build what can be built without one, and leave what needs one written down for them.
 
+## For later, from the user
+
+- **Melting ice is hard** (said 2026-11-13, after playing): the jet has to be feathered just
+  above the ice, and under water that is harder still. Their idea: a key or button that
+  fires the jetpack where the player stands, without flying. To be designed, not built yet.
+  What to weigh: a burn that gives flame and no lift (so the player stands on the ice and
+  melts through it); whether it wants a fourth button on a phone or can be the down key
+  and a hold; what it does under water; what it costs in fuel; and that since holding
+  became the best way up (the same day) a tapped hover sits lower and melts slower (level
+  two's ice went from about 2 seconds to about 3), which made this worse.
+
 ## What only the user can do
 
 Play it and say whether it is fun, and try it on a real phone, which comes later. They
