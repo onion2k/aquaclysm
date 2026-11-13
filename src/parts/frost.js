@@ -17,7 +17,7 @@
 // kind would show the button and do nothing, since a kind is stepped only through its parts: such
 // a level is refused by name as the game is made, as is one that lists two, whether it is one of
 // the game's levels or one a check makes up.
-import { CELL, GW, GH, SOLID_WATER, SOLID_PLAYER } from '../levels/grid.js';
+import { CELL, GW, GH, SOLID_WATER, SOLID_PLAYER, GRATE } from '../levels/grid.js';
 import { T } from '../tuning.js';
 import { iceField, thaw, melt, meltAll, HEAT } from './icefield.js';
 
@@ -196,6 +196,26 @@ export default {
   // The tool's numbers and the melting it shares with the ice, lent to the tuning panel at
   // `rules.freeze` and `rules.heat`.
   knobs: { freeze: FROST, heat: HEAT },
+  // What its builders learnt, of a leak the freeze is meant to plug: a vessel on a gate (a part with
+  // a box of tiles that something is wired from) with grate in the row under it. The frost cannot
+  // freeze the grate, only the three rows of cells over it, so the water must stand over the whole
+  // of the leak for a press to plug it: over a grate two tiles wide it ran across as a broken sheet
+  // and a press plugged it by chance (tools/kinds/frost/scenes.mjs); over one a tile wide it stood.
+  lint(def, level, look) {
+    const said = [];
+    for (const v of level.parts) {
+      if (v === def || ![v.x, v.y, v.w, v.h].every(Number.isInteger) || !level.parts.some((p) => p.from === v.id)) continue;
+      let run = 0;
+      for (let tx = v.x; tx <= v.x + v.w; tx++) {
+        if (tx < v.x + v.w && look.tile(tx, v.y + v.h) === GRATE) run++;
+        else if (run) {
+          if (run > 1) said.push(`the leak under "${v.id}" at tile ${tx - run}, ${v.y + v.h} is a grate ${run} tiles wide, and the frost plugs a grate only where water stands over it: make the leak a tile wide, so that what pours in stands over it`);
+          run = 0;
+        }
+      }
+    }
+    return said;
+  },
   events: {
     freeze: '{x, y, cells} a pulse of cold was thrown from here, and this many cells of its water froze',
     thaw: '{x, y} the frost of the pulse thrown from here has all gone',

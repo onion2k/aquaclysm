@@ -3,7 +3,7 @@
 // It is a source: the liquid is laid in it at the start, denser than rest and nearly to the top.
 //
 //   { kind: 'tank', id, from, x, y, w, h, plug: { x, y, w } }
-import { TILE, CELL, CPT, SOLID_WATER, SOLID_PLAYER } from '../levels/grid.js';
+import { TILE, CELL, CPT, SOLID_WATER, SOLID_PLAYER, EMPTY } from '../levels/grid.js';
 import { T } from '../tuning.js';
 
 export default {
@@ -18,6 +18,21 @@ export default {
     move: (t, k) => Object.assign(t, { open: k > 0, out: k > 0 ? 1 : 0 }),
   },
   source: true,
+  // What its builders learnt: a tank laid in rock that is not carved for it has its water squeezed
+  // out into the nearest open space, and a tank wired to nothing never opens (a fountain wired to
+  // nothing is always on; a tank is the other way about).
+  lint(t, level, look) {
+    const said = [];
+    rock: for (let ty = t.y; ty < t.y + t.h; ty++)
+      for (let tx = t.x; tx < t.x + t.w; tx++)
+        if (look.tile(tx, ty) !== EMPTY) {
+          said.push(`the tank "${t.id}" is laid in rock at tile ${tx}, ${ty}: its water would be squeezed out into the nearest open space; cut its inside out of the rock before the tank is painted (the brush paints its walls and floor, not its inside)`);
+          break rock;
+        }
+    if (t.from === undefined || t.from === null)
+      said.push(`the tank "${t.id}" at tile ${t.x}, ${t.y} is wired to nothing, so it never opens: a tank meant to run from the start is wired to a lever that starts on (\`on: true\`)`);
+    return said;
+  },
   create: (def) => ({ ...def, open: false }),
   // It follows its `from` in the same step, after it in the level's list, so a valve flown into
   // and the plug it opens are one step and not two.

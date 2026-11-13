@@ -25,6 +25,9 @@ import { T } from '../tuning.js';
 // again before its readings are believed, which is longer than a reading can be late (12 steps).
 const TIP = { lean: [0, 4, 8], over: [15, 30, 45, 60, 75, 90, 105, 120], full: 0.7, hold: 0.25, tip: 0.3, open: 1.5, back: 0.8, settle: 0.4, wall: 4 };
 const ANGLES = [...TIP.lean, ...TIP.over];
+// Where most of what it throws comes down, in tiles out from its pivot on that side, as its builders
+// saw it on the real liquid (five tiles down, with spray beyond).
+const THROW = { near: 6, far: 12 };
 const LEAN = TIP.lean.length - 1;
 const TOP = ANGLES.length - 1;
 
@@ -133,6 +136,36 @@ export default {
     size: [8, 10],
     make: (r) => [{ kind: 'tipper', id: r.id('tipper'), x: r.x + 1, y: r.y + 3, w: 4, h: 5, side: 1 }],
     move: 'work',
+  },
+  // What its builders learnt: it wants clear air to swing into, every shape it passes on its way
+  // over clear of the rock; and a floor that leads water to a drain both under where it stands and
+  // where it throws, which is most of it six to twelve tiles out on its pivot's side (THROW).
+  lint(def, level, look) {
+    const t = { side: 1, ...def };
+    t.side = t.side < 0 ? -1 : 1;
+    const where = `the tipper "${def.id}" at tile ${def.x}, ${def.y}`;
+    const said = [];
+    hit: for (const [k, s] of shapes(t).entries())
+      for (let j = 0; j < s.h; j++)
+        for (let i = 0; i < s.w; i++)
+          if (s.cells[j * s.w + i] && look.mask(s.x + i, s.y + j) & (SOLID_WATER | SOLID_PLAYER)) {
+            said.push(`${where} has no clear air to swing into: going over, at ${ANGLES[k]} degrees, it meets the rock at tile ${Math.floor((s.x + i) / CPT)}, ${Math.floor((s.y + j) / CPT)}; stand it at a ledge's edge with the air on its ${t.side > 0 ? 'right' : 'left'} open`);
+            break hit;
+          }
+    const p = pivotOf(t);
+    const row = p.y / CELL - 1;
+    const from = [];
+    for (let tx = t.x; tx < t.x + t.w; tx++) from.push(['where it stands', tx * CPT + CPT / 2, row]);
+    for (let k = THROW.near; k <= THROW.far; k++) from.push(['where it throws', (p.x + t.side * k * TILE) / CELL, row]);
+    for (const [what, cx, cy] of from) {
+      if (!look.open(cx, cy)) continue;
+      const f = look.flood([[cx, cy]]);
+      if (!f.drain) {
+        said.push(`${where} lets water go ${what}, about tile ${Math.floor(cx / CPT)}, ${Math.floor(cy / CPT)}, onto a floor that leads to no drain: it comes to lie still${f.rest ? ` at tile ${f.rest.x}, ${f.rest.y}` : ''} and never comes back to be thrown again; give the floor a fall to a drain`);
+        break;
+      }
+    }
+    return said;
   },
   // How it leans, tips and rights itself, lent to the tuning panel at `rules.tip`.
   knobs: { tip: TIP },

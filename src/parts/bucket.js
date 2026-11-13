@@ -8,7 +8,7 @@
 // `need` is how many particles it must hold to fill, `T.bucketNeed` if the entry says nothing; a
 // bucket under one hole's worth of meltwater wants fewer than one under a tank's whole stream. One
 // that is not a positive number is refused by name.
-import { TILE, CELL, CPT, SOLID_WATER, SOLID_PLAYER } from '../levels/grid.js';
+import { TILE, CELL, CPT, SOLID_WATER, SOLID_PLAYER, EMPTY } from '../levels/grid.js';
 import { T } from '../tuning.js';
 
 const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v);
@@ -29,6 +29,33 @@ export default {
     move: (b, k) => Object.assign(b, { dy: b.drop * k, fill: k, full: k > 0, out: k }),
   },
   events: { bucketFull: 'the bucket began to sink' },
+  // What its builders learnt. Its beam hangs under the first solid row over it (its picture finds it
+  // so, up the column a tile in from its left) and runs level from there to what it hauls, which is
+  // to its right, with open air under the beam between. And it fills only if what feeds it (every
+  // source whose water, let go, comes into its inside) holds its need, and gives it in thirty
+  // seconds through the mouths it pours from.
+  lint(b, level, look) {
+    const said = [];
+    const gate = level.parts.find((p) => p.from === b.id);
+    if (gate) {
+      let row = b.y - 1;
+      while (row > 0 && look.tile(b.x + 1, row) === EMPTY) row--;
+      if (!(gate.x >= b.x + b.w)) said.push(`the bucket "${b.id}" at tile ${b.x}, ${b.y} hauls "${gate.id}" at tile ${gate.x}, which is not to its right: its rope runs right along its beam, so put what it hauls to the right of tile ${b.x + b.w - 1}`);
+      else
+        for (let tx = b.x; tx < gate.x; tx++)
+          if (look.tile(tx, row + 1) !== EMPTY) {
+            said.push(`the bucket "${b.id}" at tile ${b.x}, ${b.y} hangs its beam under row ${row}, and the beam's run to "${gate.id}" is shut by rock at tile ${tx}, ${row + 1}: open the row under the beam from the bucket to what it hauls, or move the bucket under a roof that runs level to it`);
+            break;
+          }
+    }
+    const need = b.need ?? T.bucketNeed;
+    const fed = look.feeds([(b.x + 1) * CPT, (b.y + 1) * CPT, (b.x + b.w - 1) * CPT, (b.y + b.h - 1) * CPT]);
+    const by = fed.sources.map((s) => `"${s.id}"`).join(' and ');
+    if (!fed.sources.length) said.push(`the bucket "${b.id}" at tile ${b.x}, ${b.y} is fed by nothing: no source's water, let go, comes into it; put it under a tank's mouth, or under where water runs`);
+    else if (need > fed.holds) said.push(`the bucket "${b.id}" at tile ${b.x}, ${b.y} needs ${need} particles, and what feeds it (${by}) holds ${fed.holds}: give it a smaller \`need\`, or a bigger tank`);
+    else if (fed.gives !== null && need > fed.gives) said.push(`the bucket "${b.id}" at tile ${b.x}, ${b.y} needs ${need} particles, and what feeds it (${by}) gives ${fed.gives} in thirty seconds through its mouths: widen a mouth, or give it a smaller \`need\``);
+    return said;
+  },
   create(def, level) {
     if (def.need !== undefined && !(typeof def.need === 'number' && Number.isFinite(def.need) && def.need > 0))
       throw new Error(`level "${level?.id ?? 'unnamed'}": the bucket "${def.id}" needs ${typeof def.need === 'string' ? `"${def.need}"` : String(def.need)} particles, and a bucket's need is a positive number`);

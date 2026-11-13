@@ -190,7 +190,8 @@ function build() {
   // niche's mouth, to its right, as a bucket's rope must.
   const bucket = { kind: 'bucket', id: 'bucket', x: 63, y: 44, w: 8, h: 8, drop: 3 * TILE, need: 600 };
   const gate = { kind: 'bars', id: 'gate', flavour: 'gate', from: 'bucket', x: n.x - 2, y: n.y, w: 2, h: n.h };
-  const twin = { kind: 'upgrade', id: 'twin', gift: 'twin', x: (n.x + 2.5) * TILE, y: (n.y + n.h) * TILE - 14 };
+  // The climb it is for: the chimney, from its foot to the hall floor (tools/lint.mjs holds it).
+  const twin = { kind: 'upgrade', id: 'twin', gift: 'twin', x: (n.x + 2.5) * TILE, y: (n.y + n.h) * TILE - 14, carries: { from: AT.low, to: AT.hall } };
   const magnet = { kind: 'upgrade', id: 'magnet', gift: 'magnet', x: 96 * TILE, y: AT.hall * TILE - 14 };
   // The wheel wants 2000 particles through it, half what a wheel wants by default: the fall cut a
   // little way down lets the reservoir over at about 140 a second, so the door is open some twenty

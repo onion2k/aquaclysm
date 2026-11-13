@@ -21,6 +21,20 @@ export default {
     move: (l, k) => Object.assign(l, { rise: (l.travel * k) / 2, charge: 1, out: k / 2 }),
   },
   events: { liftTop: 'the lift arrived at the top' },
+  // What its builders learnt: coming down it waits a tile over the head of a player under it, so a
+  // player in its seat must be able to get out of it from there: the seat runs on two tiles past one
+  // side of the lift with two tiles of air over its floor, to walk out under its edge and burn up
+  // clear of it. A seat flush with the floor beside it is open to both sides.
+  lint(l, level, look) {
+    const mid = l.x + Math.floor(l.w / 2);
+    let floor = l.y;
+    while (floor < l.y + 8 && !(look.mask(mid * CPT + 1, floor * CPT) & SOLID_PLAYER)) floor++;
+    const air = (tx) => [1, 2].every((up) => !(look.mask(tx * CPT + 1, (floor - up) * CPT + 1) & SOLID_PLAYER));
+    const left = air(l.x - 1) && air(l.x - 2);
+    const right = air(l.x + l.w) && air(l.x + l.w + 1);
+    if (left || right) return [];
+    return [`the lift "${l.id}" at tile ${l.x}, ${l.y} has a seat a player cannot get out of: coming down it waits a tile over their head, and its seat over row ${floor} is shut on both sides; run the seat on two tiles past one side, flush with its floor and two tiles high, as level one's runs under its wall`];
+  },
   create: (def) => ({ ...def, rise: 0, charge: 0 }),
   step(lift, ctx) {
     const p = ctx.player;

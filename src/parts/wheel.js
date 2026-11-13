@@ -21,6 +21,20 @@ export default {
     move: (w, k) => Object.assign(w, { angle: 1.1 * k, omega: 4 * k, progress: k / 2, out: k / 2 }),
     lively: (w) => (w.omega = 6),
   },
+  // What its builders learnt: it winds only if what feeds it (every source whose water, let go,
+  // comes into its zone) holds its need, and gives it in thirty seconds through the mouths it pours
+  // from. A wheel's water goes round and may come through again; its need is held to what is laid
+  // all the same, so that a wheel is never wound by water that has to come back first.
+  lint(w, level, look) {
+    const need = w.need ?? T.wheelNeed;
+    const z = w.zone;
+    const fed = look.feeds([z.x * CPT, z.y * CPT, (z.x + z.w) * CPT, (z.y + z.h) * CPT]);
+    const by = fed.sources.map((s) => `"${s.id}"`).join(' and ');
+    if (!fed.sources.length) return [`the wheel "${w.id}" at tile ${z.x}, ${z.y} is fed by nothing: no source's water, let go, comes through its zone; put it under a tank's mouth, or where water falls`];
+    if (need > fed.holds) return [`the wheel "${w.id}" at tile ${z.x}, ${z.y} needs ${need} particles through it, and what feeds it (${by}) holds ${fed.holds}: give it a smaller \`need\`, or a bigger tank`];
+    if (fed.gives !== null && need > fed.gives) return [`the wheel "${w.id}" at tile ${z.x}, ${z.y} needs ${need} particles through it, and what feeds it (${by}) gives ${fed.gives} in thirty seconds through its mouths: widen a mouth, or give it a smaller \`need\``];
+    return [];
+  },
   create(def, level) {
     if (def.need !== undefined && !(typeof def.need === 'number' && Number.isFinite(def.need) && def.need > 0))
       throw new Error(`level "${level?.id ?? 'unnamed'}": the wheel "${def.id}" needs ${typeof def.need === 'string' ? `"${def.need}"` : String(def.need)} particles, and a wheel's need is a positive number`);
