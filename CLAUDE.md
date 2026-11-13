@@ -27,7 +27,8 @@ is being grown; _What is not held_ is long.
     node tools/perf.mjs       a fixed minute on the GPU against the budget in tools/perf.json; --update records a baseline
     node tools/liquid.mjs     the liquid alone, on a page of its own: water returns, ice holds, the window agrees (~1 min)
     node tools/hear.mjs       the sound rendered offline: every event heard, nothing clipping (--wav writes it out)
-    node tools/play.mjs       the level played in a real browser with the real liquid (~7 min on the CPU adapter)
+    node tools/play.mjs       a level played in a real browser with the real liquid (~7 min on the CPU adapter);
+                              --level <id> plays that level's script, tools/plays/<id>.mjs
     node tools/look.mjs       a picture of the game at a place: see its header for the flags
 
 There is no pre-commit hook, no formatter and no linter installed. The tools drive a
@@ -56,9 +57,9 @@ A change is played on both before it lands.
   built with), and `src/tuning.js` (every game and liquid number). Light, lens, sound,
   effects, camera and the picture each keep their knobs in one object at the top of their
   own file (`LIGHTS`, `P`, `S`, `FX`, `CAM`, `DRAW`).
-- **Old names, going:** `game.gate`, `level.bucket`, `PROBE.WELL` and their like are views
-  onto the first part of each kind, kept until the picture and the sound are moved onto
-  parts (`plans/kit.md`, K2 and K3). Nothing new should read them.
+- **Nothing outside the kit names a kind.** `tools/rules.mjs` greps for it. A kind's
+  lights and drawing numbers sit in its picture's `knobs` and are lent to `LIGHTS` and
+  `DRAW`, as an effect's are to `S`, `FX` and `CAM`, so the panel finds them at one path.
 - **The liquid:** `src/liquid.js`. WGSL compute shaders: count particles into 2px cells,
   blur to a density, push particles off high density, collide with the mask. Water that
   leaves the level is laid back in its source (`src/returns.js` is the table of inlets); a
@@ -80,7 +81,8 @@ A change is played on both before it lands.
 - **The shell:** `index.html`, `src/input.js`, and `src/main.js`, the one place that wires
   everything and owns the clock. It decides nothing about the game.
 - **The persisted shape:** `src/save.js`, one record in `localStorage` under
-  `sluice.save.v2`: `{ v: 2, levels: { one: { time, gems, blooms, gold, splits, ghost } } }`, a
+  `sluice.save.v2`: `{ v: 2, levels: { one: { time, gems, blooms, gold, splits, ghost } } }`
+  (`splits` a list of up to sixteen clocks, one for each entry in the level's `splits`), a
   best for each level by its id. The older `sluice.best.v1` still loads into level `one`
   and is never written. Everything read back is treated as if anyone had written it.
 - **The front of house:** `src/shell.js` (title, playing, paused, cleared; medals, splits,
@@ -98,7 +100,8 @@ A change is played on both before it lands.
 - **A thing the player sees and uses:** the bucket and gate. Its entry in the level's list
   (`src/levels/one.js`), its rule in `src/parts/bucket.js` and `src/parts/bars.js` (a sensor
   read, a state, an event, a moving solid, and `work` for the proof), its drawing in
-  `drawBucket` and `drawRig` in `src/draw.js`, its stage in the level's `stages` and its
+  `src/pictures/bucket.js` and `src/pictures/bars.js`, its sound and sparks in
+  `src/effects/bucket.js` and `src/effects/bars.js`, its stage in the level's `stages` and its
   check in `tools/play.mjs`.
 - **A tool that measures:** `tools/reach.mjs`. It imports the game, works the parts a stage
   names without any liquid, explores by playing, and exits non-zero when a stage fails.
@@ -106,7 +109,9 @@ A change is played on both before it lands.
 
 ## The test API
 
-`window.sluice`, at the foot of `src/main.js`: `game` (the live state), `sensors`,
+`window.sluice`, at the foot of `src/main.js`: `game` (the live state: a part is
+`game.byId[id]`, the counts are `game.tally.gems` and `game.tally.blooms`), `level` and
+`levels`, `sensors`,
 `particles`, `best`, `posted`, `log` (the last 400 events), `tuning`, `camera`, `fx`,
 `sound`, `restart()`, `teleport(x, y)`, `hold({ left, right, jet })`; and for the front of
 house `shell`, `start()`, `pause()`, `resume()`, `again()`, `ghost`, `ghostDrawn`, `save`,
@@ -121,6 +126,9 @@ clock to pass.
 Every path a new thing can reach:
 
 - **Three ways to run:** `?dry` (sensors all zero), `?soft`, and the GPU. And `?flat`.
+- **Two clocks.** `game.time` stands still on the title and while paused; the picture's
+  clock (`view.clock` in a picture) runs whenever the picture is alive. What should move on
+  the title uses the second; what follows the game or its light uses the first.
 - **Four states:** title, playing, paused, cleared. The game steps only while playing; the
   liquid, effects and sound run on the title too. A new thing must be right in all four.
 - **Restart** (`R`, the touch button): `createGame` again, the liquid reset, and `reset()`

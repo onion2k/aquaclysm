@@ -1,8 +1,6 @@
 # Kit: the ground for everything after
 
-State: designed, 2026-11-12. Not building: it waits on pass 1 (`plans/depth.md`) being
-merged, and is to be read against the code as it stands then before a builder is briefed.
-Pass 2 of `plans/great.md`.
+State: landed, 2026-11-13, on branch `juice`: groundwork, K1, K2a, K2b, K3, L, P and W.
 
 Every mechanism in the game is one of a kind: `level.bucket`, `game.gate`, one well, one
 wheel. Every rule lives in `src/game.js`, every picture in `src/draw.js`, and the sound,

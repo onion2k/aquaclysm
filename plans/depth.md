@@ -1,6 +1,6 @@
 # Depth: shadows, a front of house, a livelier picture, and a raft
 
-State: building, 2026-11-12, on branch `juice`. Pass 1 of `plans/great.md`. Built by Opus 5.5 builders; three parts have unfinished work parked from builders that were stopped.
+State: landed, 2026-11-13, on branch `juice`: E, F, G, H and the tidy-up of what fell between them.
 
 The game is lit, loud and has things to do, but it starts cold, ends flat, is drawn
 sparely, and its lights pass through walls. This makes the one level a finished thing: light

@@ -1,18 +1,89 @@
 # Toys: new things to do, each a part in the kit
 
-State: designed, 2026-11-12. Not building: it waits on pass 2 (`plans/kit.md`), and is to
-be read against the code as it stands then before a builder is briefed. Pass 3 of
-`plans/great.md`.
+State: building, 2026-11-13, on branch `juice`. Pass 3 of `plans/great.md`. The kit it
+waited on has landed (`plans/kit.md`); this file was revised against it the same day.
 
-Five parts, side by side, each a new kind (or a few) in `src/parts/` with its picture in
-`src/pictures/`, its sounds and its sparks. None of them builds a level: each proves
-itself in a small made-up level in its own check, and pass 4 builds the levels that use
-them. Each new event gets its sound in the same part, in the style of what is there (the
-user has heard the sound and likes it as it is: add, do not retune).
+New things to do, each a kind (or a few) in the kit. None of them builds a level: each
+proves itself in a small made-up level in its own check, and pass 4 builds the levels that
+use them. The user has heard the sound and likes it as it is: a new event gets a sound in
+the style of what is there, and nothing that exists is retuned.
 
 What holds for all of them: the player can never be stuck; nothing hurts the player;
 every rule runs in Node with made-up readings; `tools/reach.mjs` can work each one without
-the liquid, so a level that uses it can still be proved.
+the liquid (`work()`), so a level that uses it can still be proved; level one does not
+change (the recorded trace, its picture to the pixel in mode `dry`, its sound within the
+renderer's own noise, the panel's knobs at the same paths and values).
+
+## Order
+
+- [ ] **S. Sockets**, alone, first: the few things the kit lacks that more than one of
+  the parts below would otherwise each have to cut into shared files for.
+- [ ] Then side by side: **I** (ice), **U** (improvements), **R** (routing), **T** (toys).
+- [ ] Then **Z** (the freeze tool), which makes ice and so needs I.
+
+## Adding a kind
+
+The recipe, from the builder who finished the kit. A kind `<k>` is three files and three lines:
+
+1. **The rule:** `src/parts/<k>.js`, a default export as the header of `src/parts/index.js`
+   describes; one line appended to that index.
+2. **The picture:** `src/pictures/<k>.js`, with `depth` and any of `paint`, `under`, `back`,
+   `front`, `lights`, `pours`, `keep`. Its numbers stay in the file, exported as
+   `knobs: { lights, picture }`, under names no other picture uses (a clash is refused at
+   load). `view.clock` for what should move on the title, `game.time` for what follows the
+   game or its light. One line appended to `src/pictures/index.js`.
+3. **The effect:** `src/effects/<k>.js` (`sounds`, `sparks`, `voice`, `grind`, `spray` and
+   the rest, with `knobs: { sound, sparks, camera }`). Its line goes at the **end** of
+   `EFFECTS` in `src/effects/index.js`: the order there is the order chance is drawn in.
+4. **A new event** carries `x`, `y` and `id: part.id`, is documented where the sockets
+   part says events are documented, and has a sound in the effect, or `tools/hear.mjs` fails.
+5. **`<k>` is named nowhere else in `src/`.** `tools/rules.mjs` greps for it. Tools may name it.
+6. **It is proved in a made-up level,** in a check of its own under `tools/kinds/`:
+   `createGame` takes `{ id, tiles, base, start, parts }`.
+7. **The checks:** `npm run check` (rules with its grep, the recorded trace, sparks,
+   drawn, reach, and every check under `tools/kinds/`), `node tools/hear.mjs`,
+   `node tools/panel.mjs`, `node tools/play.mjs --gpu`, then `npm run full`.
+
+## S. Sockets
+
+Files: whatever of `src/` and `tools/` the list needs. Nobody else is building while it is.
+
+1. **Ice in the mask.** `ICE = 8` exported beside the other mask bits. A part can put a
+   field of cells into the mask (a box, and a byte of flags for each cell in it), stamped
+   again only when the part says it has changed: ice is not a box, and melts a cell at a
+   time. `ctx.ice(box)` counts the ice cells in a box of cells.
+2. **A fourth control.** `freeze`, held like the others: keys X and Shift, a touch button
+   in the space kept for it (shown only while something in the game says it is wanted:
+   `game.wants.freeze`), `sluice.hold({ freeze })`, and `ctx.input` so a part can read the
+   controls. The ghost and the recorded trace do not change.
+3. **The game can ask where water is.** `ctx.look(cx, cy)` asks; `src/main.js` passes the
+   asking on to `liquid.look`; the answer comes back into `step` beside the sensors and is
+   `ctx.window` (`{ x0, y0, w, h, cells, stamp }`, or null: with no liquid there is none,
+   and a part must cope). In Node a check hands in a made-up window.
+4. **What the player holds.** `game.kit`, the set of gifts held, and `game.pack`, the
+   jetpack's numbers for this run (a copy of the ones in `T` that `stepPlayer` reads, which
+   it then reads from the pack instead), so that a part can change the pack without
+   touching the player's rule. `level.assumes` is a list of gifts held from the first
+   step: a kind may export `begin(game, level)`, called once when the game is made, which
+   is where a kind that gives gifts hands over the assumed ones.
+5. **Readouts from pictures.** A picture may export `readout(part, game)`, giving a small
+   icon and a few characters, and the readouts lay those out after the gems and blooms
+   without knowing what they are.
+6. **Sources from parts.** The table of inlets that the liquid is handed is asked of each
+   source part (`inlet(part)`: a box, a velocity, whether it takes water back, whether it
+   holds it), with today's band along the top as what a part gets if it says nothing; and
+   when a part changes its inlet while the game runs, `src/main.js` passes that on
+   (`liquid.source`). `src/returns.js` keeps the default and names no kind.
+7. **Events said where they are made.** A kind exports `events`, the name and shape of
+   each event it emits, and `tools/hear.mjs` gathers the list from the kinds and from the
+   game (the player's own), so a builder adding an event does not edit a shared header.
+8. **A place for each kind's check.** `npm run check` runs every `tools/kinds/*.mjs`, so a
+   builder adds a check by adding a file. `tools/reach.mjs` learns `holds` in a stage: the
+   gifts the player holds while that stage is searched.
+
+Proved by: the recorded trace the same; level one's picture the same to the pixel and its
+knobs the same; each socket exercised by a made-up kind in `tools/rules.mjs`, seen to
+fail with its bug put back; `npm run full` green and `node tools/play.mjs --gpu` green.
 
 ## I. Ice, melted by the jetpack
 
@@ -43,15 +114,16 @@ water where it melts and none before.
 
 ## Z. The freeze tool
 
-A fourth control, `freeze`: a key (X, and Shift) and a touch button, shown only once the
-player has the tool. It is an improvement that is found (see U), named the frost coil.
+The fourth control, `freeze` (the sockets part wires it): shown only once the player has
+the tool. It is an improvement that is found (see U), named the frost coil.
 
 Pressing it throws a pulse of cold around the player's feet, 26 pixels across. The game
 asks the liquid for its window of density there (`liquid.look`), and when it arrives a few
 steps later every cell in the pulse that holds water (half the resting density or more)
 becomes ice, except any cell within two cells of the player's own box, so they are never
 frozen in. The ice belongs to a part of its own kind, `frost`, and melts under the flame
-exactly as any ice does.
+exactly as any ice does: the heat and the melting are a helper that part I writes for
+both kinds to use, beside the parts and not a kind itself.
 
 Frost does not last: twenty-five seconds after it forms it thaws from its edges inward
 over three more. That is what keeps the player from ever being stuck behind their own

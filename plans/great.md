@@ -1,6 +1,6 @@
 # Great: the road from a good level to a great game
 
-State: building, 2026-11-12, on branch `juice`. Pass 1 of 5 is being built.
+State: building, on branch `juice`. Passes 1 and 2 landed by 2026-11-13; pass 3 is next.
 
 The user asked for all of it: the sixteen things listed on 2026-11-12 that would take the
 game from good to great, and three more of their own: improvements to collect (a better
@@ -44,7 +44,7 @@ A later pass is designed while the one before it is built.
 Nothing below can be built side by side while every mechanism is one of a kind and every
 rule lives in one file. This pass makes room.
 
-- [ ] K. (K1, K2a and K2b landed 2026-11-13; K3, taking the old names out, to come.) The kit of parts: each kind of mechanism a module of its own (its rule, its
+- [x] K. (Landed 2026-11-13 in four parts: K1, K2a, K2b, K3.) The kit of parts: each kind of mechanism a module of its own (its rule, its
   picture, its light, its sound and spray), a level a list of parts, any number of each;
   levels in a registry, a way to move between them, a record for each. Level one rebuilt
   from the kit and proved the same as before. (ground for 7, 8, 9 and the user's three)
