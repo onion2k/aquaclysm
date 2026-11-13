@@ -5,7 +5,6 @@
 // of ice, each weighing what a resting cell of water does, `T.rest` particles).
 //
 //   { kind: 'gauge', id, box }
-import '../../steady.mjs';
 export default {
   create: (def) => ({ ...def, count: 0, ice: 0 }),
   probes: (g) => [g.box],
