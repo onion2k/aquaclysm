@@ -12,10 +12,14 @@ export const PX_H = H * TILE;
 export const GW = W * CPT;
 export const GH = H * CPT;
 
-// Mask bits. A grate stops the player and lets water through; a drain swallows water.
+// Mask bits. A grate stops the player and lets water through; a drain swallows water. A cell
+// of ice holds whatever liquid is in it still (see src/liquid.js), and is written by the part
+// that makes it as ICE | SOLID_WATER | SOLID_PLAYER, so that it stops the player and the
+// liquid alike and lets go of its water where it lies once it thaws.
 export const SOLID_WATER = 1;
 export const SOLID_PLAYER = 2;
 export const DRAIN = 4;
+export const ICE = 8;
 
 export const EMPTY = 0;
 export const ROCK = 1;

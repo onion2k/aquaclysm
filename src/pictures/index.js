@@ -28,6 +28,13 @@
 //                        { x, y, w, h } in level pixels: `wall`, where no masonry is painted
 //                        behind it; `chains`, where none hangs from the roof; `mushrooms`, where
 //                        none grows.
+//   readout(part, game)  what it shows on the readouts this frame, or null for nothing: { icon,
+//                        key, text, lit }, `icon` rows of letters and `key` their colours as
+//                        `sprite` in common.js takes them (an icon about 7 pixels square, as the
+//                        gem's is), `text` a few characters in the readouts' font, and `lit` true
+//                        to light the text as a count is lit when it rises. The readouts lay out
+//                        whatever the level's parts give, in the level's order, after the gems and
+//                        the blooms, and know nothing of what any of it is.
 //   knobs: { lights, picture }       its numbers, said once in its own file and read there: each
 //                        member of `lights` is lent to `LIGHTS` in src/lights.js and each of
 //                        `picture` to `DRAW` in src/draw.js, under the same name, so the tuning

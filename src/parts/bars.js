@@ -9,6 +9,8 @@ import { TILE, CPT, SOLID_WATER, SOLID_PLAYER } from '../levels/grid.js';
 const SAID = { gate: 'gateOpen', door: 'doorOpen' };
 
 export default {
+  // One event for each flavour, said as it finishes opening.
+  events: { gateOpen: 'a gate finished opening', doorOpen: 'a door finished opening' },
   create: (def) => ({ ...def, open: 0 }),
   step(b, ctx) {
     const was = b.open;

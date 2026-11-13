@@ -115,9 +115,18 @@
           width: 23vmin;
           height: 23vmin;
         }
+        /* The fourth control sits in the space kept for it, above and to the left of the jet, and
+           is there only while the game wants it: until then its button is hidden. */
+        #freeze {
+          right: calc(max(14px, env(safe-area-inset-right)) + 21vmin);
+          bottom: calc(max(14px, env(safe-area-inset-bottom)) + 19vmin);
+          width: 16vmin;
+          height: 16vmin;
+          font-size: 6vmin;
+        }
         /* The top right holds the buttons that are not steering, right to left: pause, restart,
            sound, fullscreen. The bottom left holds the walk and the bottom right the jet; the
-           space above and to the left of the jet is kept for a fourth control. */
+           space above and to the left of the jet holds the fourth control, the freeze. */
         .top {
           position: fixed;
           top: max(10px, env(safe-area-inset-top));
@@ -169,6 +178,7 @@
       <button class="pad move" id="left" data-hold="left" aria-label="Move left">&#9664;</button>
       <button class="pad move" id="right" data-hold="right" aria-label="Move right">&#9654;</button>
       <button class="pad move" id="jet" data-hold="jet" aria-label="Fire jetpack">&#9650;</button>
+      <button class="pad move" id="freeze" data-hold="freeze" aria-label="Freeze water" hidden>&#10052;</button>
       <button class="pad top" id="pause" data-tap="pause" aria-label="Pause">II</button>
       <button class="pad top" id="again" data-tap="restart" aria-label="Restart level">&#8635;</button>
       <button class="pad top" id="mute" data-tap="mute" aria-label="Sound on or off">&#9835;</button>

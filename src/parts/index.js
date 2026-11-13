@@ -14,6 +14,16 @@
 //   step(part, ctx)      one step, before the player moves: the machines.
 //   solids(part, put)    the boxes it puts in the mask, in cells, each put(x, y, w, h, flags),
 //                        asked after every step of the machines. A box of no size is none.
+//   field(part)          a field of cells it puts in the mask, for what is not a box (ice, which
+//                        melts a cell at a time): { x, y, w, h, cells, stamp }, a box in cells and
+//                        `cells` a Uint8Array of w * h mask bits, row by row, 0 for none in a cell
+//                        (ICE | SOLID_WATER | SOLID_PLAYER for ice: ICE is in src/levels/grid.js).
+//                        Asked after every step of the machines, and stamped again only when
+//                        `stamp` or the box differs from when it was last stamped: a part that
+//                        changes its cells changes its stamp (`f.stamp++`), and costs nothing in
+//                        a step it does not. Where a field and a solid or another field share a
+//                        cell, the cell has the bits of both, whatever their order, and a solid
+//                        that moves away leaves the field's cells as they were.
 //   box(part)            where the player touches it, in level pixels, { x, y, w, h }: looked at
 //                        once and let go, so it may be the same object every time.
 //   touch(part, player, ctx)  once the player has moved, on a step their box overlaps `box`.
@@ -26,9 +36,25 @@
 //   lay(part, rnd, put)  for a source of liquid: lays its particles at the start, put(x, y)
 //                        for each, with `rnd` the seeded generator.
 //   source: true         it is a source of liquid, in `sources(level)`, in the level's order.
+//   inlet(part)          for a source: where its water comes back to, asked of the level's entry
+//                        when the liquid is made: { x, y, w, h, vx, vy, back, hold } in level
+//                        pixels and pixels a second (`reset` in src/liquid.js says the rest), or
+//                        null to take nothing back. Without it, or given back undefined, it is the
+//                        band along the top of its box (`band` in src/returns.js). An inlet that
+//                        changes while the game runs is said with `ctx.inlet(entry)`.
 //   tally: 'name'        `ctx.score()` counts it in `game.tally[name]`, { got, total, at }.
 //   goal: true           the player must always be able to get to it while there is anything
 //                        left to do: tools/reach.mjs proves there is nowhere they lose it.
+//   begin(game, level)   once, as every game is made, for every kind whether the level has a part
+//                        of it or not, after the parts are made and before anything is stamped.
+//                        A kind that gives gifts does here what holding the ones the level
+//                        assumes does: `game.kit` already holds `level.assumes`, and `game.pack`
+//                        is the jetpack's numbers as multiples of T's (PACK in src/game.js).
+//   events: { name: 'shape' }  every event it emits, each with a line saying its shape: its
+//                        fields in braces, then what it means, as '{x, y, got} a gem was picked
+//                        up'. Every event of a part carries `id: part.id` and, said or not, an
+//                        `x` and `y` in level pixels where it happened. tools/hear.mjs gathers
+//                        these (`listEvents` in src/game.js) and fails on any without a sound.
 //
 // `ctx`, the same for every part, set for each in turn:
 //
@@ -41,12 +67,32 @@
 //                   which is not where the boxes are now if the part has moved since
 //   signal(id)      that part's `out`, from 0 to 1; 0 for no id. This is all that passes
 //                   between parts, so a level can wire any driver to any mover.
-//   emit(event)     says what happened, for the sound, the sparks and the camera
+//   emit(event)     says what happened, for the sound, the sparks and the camera: an event in
+//                   the kind's `events`
 //   touching(box)   whether the player's box overlaps a box in level pixels
 //   fits(x, y)      whether the player's box would be clear of everything solid there
 //   score()         counts the part in its kind's tally and gives back the count
 //   win()           the run is over: this part was reached, and the win is said with its id
 //                   and the middle of its `box` (of the part itself, if it has none)
+//   input           the controls held this step, { left, right, jet, freeze }, each true or
+//                   missing: to be read and not written
+//   ice(box)        how many cells of ice the mask has in a box of cells [x0, y0, x1, y1], the
+//                   far edges not in it, whichever part's ice it is
+//   look(x, y)      asks to be shown the liquid about a point in level pixels. One window is
+//                   asked for a step, the last part's to ask, and it lands a few steps later
+//   window          the last window of the liquid to land, or null: { x0, y0, w, h, cells,
+//                   stamp }, its box in cells, `cells` the particles in each cell row by row, and
+//                   `stamp` rising with each that lands. It is of where it was asked for, which
+//                   may be another part's asking: its box is all a part may assume. With no
+//                   liquid (`?dry`, and in Node unless a check makes one up) it is always null
+//   kit             the gifts the player holds, a Set of names; a part that gives one adds it
+//   pack            the jetpack's numbers for this run, each a multiple of T's: { thrust,
+//                   maxRise, fuelSeconds, refillGround, refillWater }; a part may change them
+//   want(control, on)  says whether a control beyond the three is wanted ('freeze'), so its
+//                   button is shown (game.wants)
+//   inlet(entry)    for a source: changes where its water comes back to while the game runs, an
+//                   entry as `inlet` gives one, or null for none. It reaches the liquid after
+//                   the step, by `relay` in src/game.js
 export { default as tank } from './tank.js';
 export { default as pool } from './pool.js';
 export { default as valve } from './valve.js';

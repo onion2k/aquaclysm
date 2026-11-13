@@ -9,6 +9,7 @@ import { T } from '../tuning.js';
 export default {
   // Its count is kept by the game as `game.tally.blooms`.
   tally: 'blooms',
+  events: { bloom: '{x, y, index} a sprout was watered into flower' },
   create: (def) => ({ ...def, water: 0, open: false }),
   // A sprout's box stands on the ground it grows from, so it counts what lies or runs there.
   probes(s) {

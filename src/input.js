@@ -1,11 +1,12 @@
-// The browser's keys and touches turned into the things the game asks about: left, right and
-// jet. Keyboard and on-screen buttons are kept apart and merged, so letting go of one never
+// The browser's keys and touches turned into the things the game asks about: left, right, jet
+// and freeze. Keyboard and on-screen buttons are kept apart and merged, so letting go of one never
 // cancels the other. Every fresh key press and every tap is also passed on as it is, for the
 // shell to say what it means on the screen it is showing: nothing here knows about screens.
 
-// The controls held in play, and the keys for each. A fourth (a tool on a key and a button of
-// its own) is one more name here, a key or two below and a `data-hold` button in index.html.
-export const CONTROLS = ['left', 'right', 'jet'];
+// The controls held in play, and the keys for each. Each has a `data-hold` button in index.html
+// too. The fourth, `freeze`, is a tool's: its button is shown only while the game wants it
+// (`game.wants.freeze`), and its keys do nothing until something in the game reads them.
+export const CONTROLS = ['left', 'right', 'jet', 'freeze'];
 const KEYS = {
   ArrowLeft: 'left',
   KeyA: 'left',
@@ -14,6 +15,9 @@ const KEYS = {
   ArrowUp: 'jet',
   KeyW: 'jet',
   Space: 'jet',
+  KeyX: 'freeze',
+  ShiftLeft: 'freeze',
+  ShiftRight: 'freeze',
 };
 // Keys the page would otherwise act on: scrolling, and Escape leaving fullscreen is the browser's own.
 const QUIET_PAGE = new Set(['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight']);
@@ -85,5 +89,22 @@ export function createInput({ onKey, onTap, onFirstTouch }) {
   }
   for (const el of document.querySelectorAll('[data-tap]')) el.addEventListener('contextmenu', (e) => e.preventDefault());
 
-  return { state, touch: matchMedia('(pointer: coarse)').matches };
+  // Shows a control's button or hides it, as the game wants it, doing nothing when it is as asked.
+  // A button hidden under a thumb is let go of, since its pointer will never be lifted from it.
+  const shown = {};
+  const show = (k, on) => {
+    on = !!on;
+    if (shown[k] === on) return;
+    shown[k] = on;
+    for (const el of document.querySelectorAll(`[data-hold="${k}"]`)) {
+      el.hidden = !on;
+      if (!on) el.classList.remove('down');
+    }
+    if (!on && touch[k]) {
+      touch[k] = false;
+      merge();
+    }
+  };
+
+  return { state, show, touch: matchMedia('(pointer: coarse)').matches };
 }

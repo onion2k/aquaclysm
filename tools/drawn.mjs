@@ -18,7 +18,8 @@ import { createGame, step, raftTop, PROBES } from '../src/game.js';
 import { T } from '../src/tuning.js';
 import { C } from '../src/palette.js';
 import * as drawModule from '../src/draw.js';
-import { drawHud } from '../src/hud.js';
+import { drawHud, HUD } from '../src/hud.js';
+import * as KINDS from '../src/parts/index.js';
 import { collectLights, LIGHTS, MAX_LIGHTS, LIGHT_FLOATS } from '../src/lights.js';
 import * as PICTURES from '../src/pictures/index.js';
 
@@ -645,6 +646,54 @@ function frontLog(art, g, cam) {
     const without = drawn(state, false);
     const withGold = drawn(state, true);
     check(`the ${state === 'playing' ? 'readouts say' : state + ' screen says'} the golden gem is ${state === 'playing' ? 'held' : 'found'}`, withGold > without && !problems.has('colour'), `${without} gold rectangles without it, ${withGold} with`);
+  }
+}
+
+// The readouts lay out whatever the level's parts' pictures give, after the gems and the blooms
+// and before the clock, knowing nothing of what it is: a kind made up here gives a badge. With
+// no part giving one the readouts are as they were, and many of them keep clear of a phone's
+// buttons along the top right, on a second row when the first is full.
+{
+  const hud = recordingCanvas(VIEW_W, VIEW_H);
+  const SPLITS = level.splits;
+  const ui = (touch) => ({ state: 'playing', clock: 3, since: 3, ready: true, touch, muted: false, full: false, best: { time: null, gems: 0, blooms: 0, splits: [], gold: false }, medal: null, totals: { gems: 16, blooms: 4 }, reach: 'gold', split: null, splits: SPLITS.map(() => null), against: [], run: null });
+  const ICON = ['.rrr.', 'rr.rr', 'r...r', 'rr.rr', '.rrr.'];
+  const badge = {
+    readout: (part) => (part.shown ? { icon: ICON, key: { r: C.navy }, text: part.text ?? 'AB', lit: part.lit } : null),
+  };
+  const pictures = { ...PICTURES, badge };
+  const kinds = { ...KINDS, badge: {} };
+  const withBadges = (defs) => createGame({ ...level, parts: [...level.parts, ...defs.map((d, i) => ({ kind: 'badge', id: `badge${i}`, ...d }))] }, kinds);
+  const drawn = (g, touch = false) => {
+    hud.state.log = [];
+    hud.state.problems = null;
+    drawHud(hud.ctx, g, ui(touch), pictures);
+    const log = hud.state.log;
+    hud.state.log = null;
+    return log;
+  };
+  const top = (log) => log.filter(([, y]) => y < 30);
+  const plain = drawn(fresh());
+  const silent = drawn(withBadges([{ shown: false }]));
+  check('a part whose picture gives no readout changes nothing on the readouts', JSON.stringify(silent) === JSON.stringify(plain) && JSON.stringify(drawn(fresh(), true)) === JSON.stringify(drawn(withBadges([{ shown: false }]), true)));
+  const one = drawn(withBadges([{ shown: true }]));
+  const plates = (log) => log.filter(([, y, , h, c]) => y === 5 && h === 9 && c === C.night).map(([x, , w]) => [x, w]);
+  const [was, now] = [plates(plain), plates(one)];
+  const badged = one.filter(([, , , , c]) => c === C.navy);
+  check(
+    'a readout given is drawn after the gems and blooms, and the clock moves along for it',
+    now.length === was.length + 1 && now[3][0] === was[3][0] && now[4][0] > was[3][0] && badged.length > 0 && badged.every(([x, y]) => x > now[3][0] && x < now[4][0] && y >= 5 && y < 14) && !problems.has('colour'),
+    `plates at ${was.map(([x]) => x).join(',')} then ${now.map(([x]) => x).join(',')}`,
+  );
+  const lit = drawn(withBadges([{ shown: true, lit: true }]));
+  check('a lit readout lights its text', lit.filter(([, , , , c]) => c === C.yellow).length > one.filter(([, , , , c]) => c === C.yellow).length);
+  const many = Array.from({ length: 12 }, () => ({ shown: true, text: 'ABC' }));
+  for (const touch of [true, false]) {
+    const log = top(drawn(withBadges(many), touch));
+    const edge = touch ? HUD.rowTouch : HUD.rowDesk;
+    const over = log.filter(([x, , w]) => x + w > edge);
+    const second = log.filter(([, y, , , c]) => y === 16 && c === C.night).length;
+    check(`a dozen readouts keep left of ${edge} on a ${touch ? 'phone' : 'desk'}, on a second row when the first is full`, over.length === 0 && second > 0, `${second} on the second row; over the edge: ${over.slice(0, 2).map((r) => r.join(' ')).join('; ') || 'none'}`);
   }
 }
 

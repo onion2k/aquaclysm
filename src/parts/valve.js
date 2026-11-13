@@ -3,6 +3,8 @@
 //
 //   { kind: 'valve', id, x, y, w, h }
 export default {
+  // What it says, and the shape of each: see `events` in src/parts/index.js.
+  events: { valve: '{index, x, y} a valve was opened' },
   // Flying into it is what works it, so the player must always be able to get to it.
   goal: true,
   create: (def) => ({ ...def, open: false, spin: 0 }),

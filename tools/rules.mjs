@@ -8,12 +8,17 @@
 // any other; a level that cannot be wired refused by name. And what holds the kit together:
 // no part is found by an old one-of-a-kind name, nothing outside the kit's folders names a kind,
 // the win says which exit was reached, and every level in the registry gives back all of what
-// a level is, or is refused by name.
+// a level is, or is refused by name. And the sockets a new kind is built on, each worked by a
+// kind made up here: ice in the mask, the fourth control, a window of the liquid, what the
+// player holds, sources with inlets of their own, and events said where they are made.
 //
 //   node tools/rules.mjs
 import * as levelModule from '../src/level.js';
-import { buildLevel, seedParticles, sheet, maskOf, TILE, CELL, CPT, W, H, GW, GH, EMPTY, ROCK, GRATE, FLAP, SOLID_WATER, SOLID_PLAYER } from '../src/level.js';
-import { createGame, step, probeRects, hits, floatRaft, PROBE, PROBES } from '../src/game.js';
+import { buildLevel, seedParticles, sources, sheet, maskOf, TILE, CELL, CPT, W, H, GW, GH, EMPTY, ROCK, GRATE, FLAP, SOLID_WATER, SOLID_PLAYER, DRAIN, ICE } from '../src/level.js';
+import { createGame, step, relay, listEvents, EVENTS, PACK, probeRects, hits, floatRaft, PROBE, PROBES } from '../src/game.js';
+import { returnTable, band } from '../src/returns.js';
+import { CONTROLS } from '../src/input.js';
+import { explore, met } from './reach.mjs';
 import * as kinds from '../src/parts/index.js';
 import { LEVELS, LEVEL_HAS, checkLevel } from '../src/levels/index.js';
 import { SAVE } from '../src/save.js';
@@ -650,6 +655,274 @@ function twins() {
   const many = odd(Array.from({ length: SAVE.splits + 1 }, (_, i) => ({ event: 'gem', id: `gem${(i % 16) + 1}`, say: `G${i}` })));
   check(`a level with more splits than the record keeps (${SAVE.splits}) is refused`, many.some((m) => m.includes(`${SAVE.splits + 1} splits`)), many.join(' / '));
   check('a level with no splits is a level', odd([]).length === 0 && splitsOf(one_) === 5);
+}
+
+// The sockets: what a kind can reach without cutting into a shared file. Each is worked by a
+// kind made up here, in a small made-up level of its own, with made-up values for whatever
+// the liquid would give, and with no page.
+console.log('-- the sockets, each worked by a kind made up here');
+
+// A room of floor and walls, ten tiles high and forty across, for a made-up kind to be put in.
+function room(parts, more = {}) {
+  const { tiles, fill } = sheet();
+  fill(0, 0, W - 1, 1, ROCK);
+  fill(0, 56, W - 1, H - 1, ROCK);
+  fill(0, 0, 1, H - 1, ROCK);
+  fill(40, 0, W - 1, H - 1, ROCK);
+  return { id: 'room', tiles, base: maskOf(tiles), start: { x: 4 * TILE, y: 56 * TILE - T.playerH }, parts, ...more };
+}
+const nothing = () => new Float32Array(PROBES * 4);
+const stepped = (g, n = 1, input = {}, window) => {
+  const sensors = nothing();
+  const seen = nothing();
+  for (let i = 0; i < n; i++) window === undefined ? step(g, input, sensors, seen, dt) : step(g, input, sensors, seen, dt, window);
+};
+const cellAt = (g, x, y) => g.mask[y * GW + x];
+
+{
+  // 1. Ice in the mask: a field of cells, stamped once and again only when its part says so.
+  // `rime` is a block of ice a part's own size; `melt` names cells to melt, one a step.
+  const rime = {
+    create: (def) => ({ ...def, f: { x: def.x, y: def.y, w: def.w, h: def.h, cells: new Uint8Array(def.w * def.h).fill(ICE | SOLID_WATER | SOLID_PLAYER), stamp: 0 }, melt: [], counted: -1, asked: 0 }),
+    field(p) {
+      p.asked++;
+      return p.f;
+    },
+    step(p, ctx) {
+      const k = p.melt.shift();
+      if (k !== undefined) {
+        p.f.cells[k] = 0;
+        p.f.stamp++;
+      }
+      p.counted = ctx.ice([p.x - 4, p.y - 4, p.x + p.w + 4, p.y + p.h + 4]);
+    },
+  };
+  // A slab: a solid box, put where it is told, or nowhere.
+  const slab = { solids: (s, put) => put(s.x, s.y, s.on ? s.w : 0, s.h, SOLID_WATER | SOLID_PLAYER) };
+  const withIce = { ...kinds, rime, slab };
+  const g = createGame(room([
+    { kind: 'rime', id: 'ice', x: 40, y: 200, w: 20, h: 6 },
+    { kind: 'slab', id: 'slab', x: 50, y: 198, w: 20, h: 4, on: true },
+  ]), withIce);
+  const ice = g.byId.ice;
+  const slabbed = g.byId.slab;
+  const iceCells = () => {
+    let n = 0;
+    for (const v of g.mask) if (v & ICE) n++;
+    return n;
+  };
+  check('ICE is the mask bit the liquid holds still, 8, beside the others', ICE === 8 && levelModule.ICE === 8 && (ICE & (SOLID_WATER | SOLID_PLAYER | DRAIN)) === 0);
+  check('a field of ice is in the mask from the first step, and nowhere else', iceCells() === 120 && cellAt(g, 40, 200) === (ICE | SOLID_WATER | SOLID_PLAYER) && !(cellAt(g, 39, 200) & ICE), `${iceCells()} cells of ice`);
+  check('where the slab lies over it, a cell is both: neither erases the other', cellAt(g, 55, 200) === (ICE | SOLID_WATER | SOLID_PLAYER) && cellAt(g, 55, 198) === (SOLID_WATER | SOLID_PLAYER));
+  stepped(g);
+  check('ctx.ice counts the cells of ice in a box of cells', ice.counted === 120, `${ice.counted}`);
+  g.maskDirty = false;
+  stepped(g, 5);
+  check('a field that has not changed is not stamped again', g.maskDirty === false && ice.asked >= 6);
+  ice.melt.push(0, 21);
+  stepped(g, 1);
+  check('a cell melted is stamped out at once, and only it', g.maskDirty === true && cellAt(g, 40, 200) === 0 && cellAt(g, 41, 200) === (ICE | SOLID_WATER | SOLID_PLAYER) && iceCells() === 119);
+  stepped(g, 1);
+  // A part counts the mask as its step found it, before what the machines did in that step is stamped.
+  check('and the next, a step later, as its part counts it a step after', cellAt(g, 41, 201) === 0 && iceCells() === 118 && ice.counted === 119, `${ice.counted}`);
+  stepped(g, 1);
+  check('ctx.ice follows the melting', ice.counted === 118, `${ice.counted}`);
+  slabbed.on = false;
+  stepped(g, 1);
+  check('the slab gone, the ice under it is still ice, and the cells above it are bare again', cellAt(g, 55, 200) === (ICE | SOLID_WATER | SOLID_PLAYER) && cellAt(g, 55, 198) === 0 && iceCells() === 118);
+  slabbed.on = true;
+  ice.melt.push(15);
+  stepped(g, 1);
+  check('a cell melted under the slab is the slab alone, and the slab back over the ice is both', cellAt(g, 55, 200) === (SOLID_WATER | SOLID_PLAYER) && cellAt(g, 56, 200) === (ICE | SOLID_WATER | SOLID_PLAYER) && cellAt(g, 55, 198) === (SOLID_WATER | SOLID_PLAYER));
+  // A field moved takes its cells with it, and gives back where it was.
+  ice.f.x = 80;
+  stepped(g, 1);
+  check('a field moved leaves the level as it was where it stood', cellAt(g, 41, 200) === 0 && !(cellAt(g, 42, 200) & ICE) && cellAt(g, 82, 200) === (ICE | SOLID_WATER | SOLID_PLAYER) && cellAt(g, 55, 198) === (SOLID_WATER | SOLID_PLAYER));
+  // Two fields over one another: each one's ice is there for as long as either holds it.
+  const two = createGame(room([
+    { kind: 'rime', id: 'a', x: 40, y: 200, w: 10, h: 2 },
+    { kind: 'rime', id: 'b', x: 45, y: 200, w: 10, h: 2 },
+  ]), withIce);
+  two.byId.a.melt.push(7);
+  stepped(two, 1);
+  check('a cell two fields share stays ice while the other still holds it', (two.mask[200 * GW + 47] & ICE) !== 0 && (two.mask[200 * GW + 42] & ICE) !== 0);
+}
+
+{
+  // 2. The fourth control: a part reads ctx.input.freeze, and says the button is wanted.
+  const ear = {
+    create: (def) => ({ ...def, heard: [] }),
+    step(p, ctx) {
+      p.heard.push(!!ctx.input.freeze);
+      ctx.want('freeze', true);
+    },
+  };
+  const g = createGame(room([{ kind: 'ear', id: 'ear' }]), { ...kinds, ear });
+  check('freeze is the fourth control', CONTROLS.join() === 'left,right,jet,freeze');
+  check('no control beyond the three is wanted until a part says so', g.wants.freeze === false && createGame(real).wants.freeze === false);
+  stepped(g, 1, {});
+  stepped(g, 2, { freeze: true });
+  stepped(g, 1, { jet: true });
+  check('a part reads the freeze held, step by step, and nothing else as it', g.byId.ear.heard.join() === 'false,true,true,false', g.byId.ear.heard.join());
+  check('and its saying so is what the page shows the button by', g.wants.freeze === true);
+  const plain = createGame(real);
+  const held = createGame(real);
+  stepped(plain, 120, { right: true, jet: true });
+  stepped(held, 120, { right: true, jet: true, freeze: true });
+  check('holding freeze in level one changes nothing of the player', JSON.stringify(plain.player) === JSON.stringify(held.player));
+}
+
+{
+  // 3. Asking where water is: a part looks, and reads whatever window it is handed, by its box.
+  const eye = {
+    create: (def) => ({ ...def, read: null, stamps: [] }),
+    step(p, ctx) {
+      ctx.look(p.x, p.y);
+      const w = ctx.window;
+      p.stamps.push(w ? w.stamp : null);
+      // What is at its own point, read through the window's own box, if the point is in it.
+      const cx = Math.floor(p.x / CELL) - (w?.x0 ?? 0);
+      const cy = Math.floor(p.y / CELL) - (w?.y0 ?? 0);
+      p.read = w && cx >= 0 && cy >= 0 && cx < w.w && cy < w.h ? w.cells[cy * w.w + cx] : null;
+    },
+  };
+  const g = createGame(room([{ kind: 'eye', id: 'eye', x: 100, y: 300 }]), { ...kinds, eye });
+  stepped(g, 1);
+  check('a part asks to look, and the game keeps where until it is handed on', g.looking?.x === 100 && g.looking?.y === 300 && g.byId.eye.read === null && g.byId.eye.stamps[0] === null);
+  const asked = [];
+  const liquid = { look: (x, y) => asked.push([x, y]), source: () => asked.push('source') };
+  relay(g, liquid);
+  relay(g, liquid);
+  check('relay hands the asking to the liquid once, and lets go of it', asked.length === 1 && asked[0].join() === '100,300' && g.looking === null, JSON.stringify(asked));
+  const cells = new Float32Array(64 * 64);
+  const window = { x0: 20, y0: 120, w: 64, h: 64, cells, stamp: 3 };
+  cells[(150 - 120) * 64 + (50 - 20)] = 2.5;
+  stepped(g, 1, {}, window);
+  check('handed a made-up window, the part reads it where its own box puts its point', g.byId.eye.read === 2.5 && g.byId.eye.stamps.at(-1) === 3, `${g.byId.eye.read}`);
+  stepped(g, 1, {}, { ...window, x0: 200 });
+  check('a window of somewhere else is not read as if it were here', g.byId.eye.read === null);
+  stepped(g, 1);
+  check('with no liquid there is no window, and the part copes', g.byId.eye.read === null && g.byId.eye.stamps.at(-1) === null);
+}
+
+{
+  // 4. What the player holds: a kind that doubles the tank, assumed by a level that has no part of it.
+  const boon = {
+    begin(game) {
+      game.started = (game.started ?? 0) + 1;
+      if (game.kit.has('boon')) game.pack.fuelSeconds *= 2;
+    },
+  };
+  const withBoon = { ...kinds, boon };
+  const burn = (g) => {
+    let n = 0;
+    while (g.player.fuel > 0 && n < 1000) stepped(g, 1, { jet: true }), n++;
+    return n;
+  };
+  const plain = createGame(room([]), withBoon);
+  const held = createGame(room([], { assumes: ['boon'] }), withBoon);
+  check("a level's assumes are held from the first step, and a kind with no part in it is begun once", held.kit.has('boon') && held.kit.size === 1 && plain.kit.size === 0 && held.started === 1 && plain.started === 1);
+  check('the pack starts as T, all ones, and the gift is what changes it', Object.values(plain.pack).every((v) => v === 1) && Object.keys(plain.pack).join() === Object.keys(PACK).join() && held.pack.fuelSeconds === 2);
+  const a = burn(plain);
+  const b = burn(held);
+  check('the player burns twice as long with the gift, and the rule read the pack to know it', b === a * 2 || Math.abs(b - a * 2) <= 1, `${a} steps plain, ${b} with it`);
+  // The panel changes T while a run is going: ten steps into a burn, the tank is made half as
+  // long again, and the rest of the burn is half as long again with it.
+  const was = T.fuelSeconds;
+  const live = createGame(room([], { assumes: ['boon'] }), withBoon);
+  stepped(live, 10, { jet: true });
+  T.fuelSeconds = was * 1.5;
+  const c = 10 + burn(live);
+  T.fuelSeconds = was;
+  check('a change to T reaches a run with the gift at once, since the pack is multiples of T', Math.abs(c - (10 + (b - 10) * 1.5)) <= 1, `${c} steps with T's tank made half as long again ten steps in`);
+  check('the kit prints as a list, so the game is still plain data', JSON.stringify({ kit: held.kit }) === '{"kit":["boon"]}');
+
+  // And tools/reach.mjs searches a stage holding what it says: a ledge out of reach of one tank
+  // is reached with two. It is proved by playing, as every stage is.
+  const climb = { ...kinds, boon: { begin: (game) => game.kit.has('boon') && (game.pack.fuelSeconds *= 3) } };
+  const { tiles, fill } = sheet();
+  fill(0, 0, W - 1, 1, ROCK);
+  fill(0, 56, W - 1, H - 1, ROCK);
+  fill(0, 0, 1, H - 1, ROCK);
+  fill(28, 0, W - 1, H - 1, ROCK);
+  fill(16, 40, 27, 40, ROCK);
+  const ledgeLevel = { id: 'ledge', tiles, base: maskOf(tiles), start: { x: 4 * TILE, y: 56 * TILE - T.playerH }, parts: [] };
+  const ledge = { rest: [16 * TILE, 40 * TILE - 4, 27 * TILE, 40 * TILE], say: 'the ledge' };
+  const without = explore(ledgeLevel, { worked: [], reach: [], not: [] }, climb);
+  const withIt = explore(ledgeLevel, { worked: [], reach: [], not: [], holds: ['boon'] }, climb);
+  check("a stage's holds are held while it is searched: the ledge is out of reach without, in reach with", !met(ledge, without) && met(ledge, withIt), `${without.rests} resting places without, ${withIt.rests} with`);
+}
+
+// 5. Readouts from pictures are held in tools/drawn.mjs, which has a canvas to draw them on.
+
+{
+  // 6. Sources from parts: a spring whose inlet is a nozzle that it turns on while the game runs.
+  const nozzle = (p, vy) => ({ x: p.x, y: p.y, w: 8, h: 4, vx: 0, vy, back: true });
+  const spring = {
+    source: true,
+    lay: (p, rnd, put) => put(p.x, p.y),
+    inlet: (p) => nozzle(p, 0),
+    create: (def) => ({ ...def, on: false }),
+    step(p, ctx) {
+      if (p.on || ctx.time < 0.1) return;
+      p.on = true;
+      ctx.inlet(nozzle(p, -300));
+    },
+  };
+  const withSpring = { ...kinds, spring };
+  // A part that is no source comes first, so a source's place among the parts is not its place in the table.
+  const level = room([
+    { kind: 'gem', id: 'first', x: 50, y: 400 },
+    { kind: 'pool', id: 'basin', x: 10, y: 50, w: 6, h: 4 },
+    { kind: 'spring', id: 'jet', x: 200, y: 400 },
+  ]);
+  const table = returnTable(level, withSpring);
+  check("a source's kind gives its inlet; one that says nothing has the band along its top", JSON.stringify(table[1]) === JSON.stringify(nozzle(level.parts[2], 0)) && JSON.stringify(table[0]) === JSON.stringify(band(sources(level)[0])), JSON.stringify(table));
+  check('the table is in the order the particles are told their source in', sources(level, withSpring).map((s) => s.id).join() === 'basin,jet' && seedParticles(level, 1, withSpring).at(-1) === 2);
+  const one_table = returnTable(real);
+  check("level one's table is the band along each source's top, as it was", one_table.length === 6 && one_table.every((e, i) => JSON.stringify(e) === JSON.stringify(band(sources(real)[i]))));
+  const g = createGame(level, withSpring);
+  const sent = [];
+  const liquid = { look: () => {}, source: (i, e) => sent.push([i, e]) };
+  for (let i = 0; i < 10; i++) {
+    stepped(g, 1);
+    if (g.inlets.length) relay(g, liquid);
+  }
+  check('a part that changes its inlet is noted with its place in the table, and handed on once', sent.length === 1 && sent[0][0] === 1 && sent[0][1].vy === -300 && g.inlets.length === 0, JSON.stringify(sent));
+  const quiet = createGame(level, withSpring);
+  const none = [];
+  for (let i = 0; i < 10; i++) {
+    stepped(quiet, 1);
+    relay(quiet, { look: () => {}, source: (i, e) => none.push(i) }, false);
+  }
+  check('with no table of inlets (?noreturn), a changed inlet is not handed on', none.length === 0);
+  let refused = '';
+  try {
+    const odd = createGame(room([{ kind: 'liar', id: 'liar' }]), { ...kinds, liar: { step: (p, ctx) => ctx.inlet(null) } });
+    stepped(odd, 1);
+  } catch (e) {
+    refused = e.message;
+  }
+  check('a part that is no source and changes its inlet is refused by name', refused.includes('"liar"'), refused);
+}
+
+{
+  // 7. Events said where they are made: a kind's `events` is gathered with the game's own.
+  const chirp = { events: { chirp: '{x, y, pitch} a chirp, from a made-up kind' } };
+  const gathered = listEvents({ ...kinds, chirp });
+  const said = gathered.find((e) => e.name === 'chirp');
+  check('a made-up kind with an event of its own is in the list tools/hear.mjs gathers', said?.fields.join() === 'x,y,pitch' && said.from.join() === 'chirp' && said.says === 'a chirp, from a made-up kind');
+  const real_ = listEvents();
+  check("and the real list is every kind's and the game's, each once", !real_.some((e) => e.name === 'chirp') && new Set(real_.map((e) => e.name)).size === real_.length && Object.keys(EVENTS).every((n) => real_.some((e) => e.name === n && e.from.includes('game'))), real_.map((e) => e.name).join(' '));
+  let clash = '';
+  try {
+    listEvents({ ...kinds, chirp, cheep: { events: { chirp: '{x} another chirp' } } });
+  } catch (e) {
+    clash = e.message;
+  }
+  check('one event said with two shapes is refused, naming both', clash.includes('"chirp"') && clash.includes('cheep'), clash);
+  const twice = listEvents({ ...kinds, chirp, cheep: { events: { chirp: '{x, y, pitch} the same chirp' } } }).find((e) => e.name === 'chirp');
+  check('one said by two kinds with one shape is listed once, from both', twice.from.join() === 'chirp,cheep');
 }
 
 console.log(failed ? `\n${failed} failed` : '\nall rules hold');
