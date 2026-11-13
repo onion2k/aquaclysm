@@ -79,9 +79,9 @@ rule lives in one file. This pass makes room.
 - [ ] Asked for by the user on 2026-11-13: at least ten levels eventually, each made and
   proved far faster than the four hours levels two and three took. Tools at speed, a play
   that begins at a stage, rooms made once and used again, one pilot, the kit's lessons as
-  rules. Begins when level three has landed; levels four and five are built with it and timed.
+  rules. The user's order (2026-11-13): after pass 5. Levels four and five are built with it and timed.
 
-### Pass 5: finish (`plans/finish.md`, planned)
+### Pass 5: finish (`plans/finish.md`, building)
 
 - [ ] Comfort and access: reduced motion, states told by shape as well as colour, a
   gamepad, keys that can be changed. (14)

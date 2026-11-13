@@ -1,8 +1,8 @@
 # Faster levels: ten of them, each made and proved in an hour or two
 
 State: planned, 2026-11-13, on branch `juice`. Asked for by the user the same day: "Creating
-new levels takes a very long time. I want to have at least 10 eventually." It begins when
-level three has landed, since it lifts things out of all three levels.
+new levels takes a very long time. I want to have at least 10 eventually." The user set the order: pass 5
+(`plans/finish.md`) first, then this. It begins when pass 5 and level three have landed.
 
 ## Why a level takes so long today
 
