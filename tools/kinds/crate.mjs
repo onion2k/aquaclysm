@@ -7,6 +7,7 @@
 // another crate as they stand. On the real liquid it is tools/kinds/crate/liquid.mjs.
 //
 //   node tools/kinds/crate.mjs
+import '../steady.mjs';
 import { hits, listEvents } from '../../src/game.js';
 import { TILE, CELL, GW, W, H, ROCK, SOLID_PLAYER, sheet, maskOf } from '../../src/level.js';
 import { T } from '../../src/tuning.js';

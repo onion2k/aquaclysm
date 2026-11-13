@@ -15,6 +15,7 @@
 // And `stage(name)`, awaited where the play has brought the game to one of the level's `stages`
 // (by its name there): here it does nothing; tools/wander.mjs --along hands the same play one that
 // stops it there and sweeps that stage.
+import './steady.mjs';
 import { existsSync, mkdirSync } from 'node:fs';
 import { open } from './browser.mjs';
 import { LEVELS } from '../src/levels/index.js';

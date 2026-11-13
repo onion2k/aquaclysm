@@ -15,6 +15,7 @@
 // the sprout and the wheel do not; a level with the coil and no frost part is refused by name; a
 // worked proof stands in for the frost in tools/reach.mjs; and the picture is whole pixels in the
 // palette, shows the frost's age and the charges, and never writes the game.
+import '../steady.mjs';
 import { TILE, CELL, CPT, GW, GH, ICE, SOLID_WATER, SOLID_PLAYER, sheet, maskOf, W, H, ROCK, EMPTY } from '../../src/level.js';
 import { createGame, step, listEvents, PROBES } from '../../src/game.js';
 import * as KINDS from '../../src/parts/index.js';

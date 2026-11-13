@@ -10,6 +10,7 @@
 // pixels in the palette, in every state.
 //
 //   node tools/kinds/upgrade.mjs
+import '../steady.mjs';
 import { sheet, maskOf, buildLevel, TILE, CELL, W, H, ROCK, GRATE, SOLID_PLAYER, SOLID_WATER } from '../../src/level.js';
 import { createGame, step, listEvents, PROBES, PACK } from '../../src/game.js';
 import * as KINDS from '../../src/parts/index.js';

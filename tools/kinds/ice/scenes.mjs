@@ -8,6 +8,7 @@
 //
 // Imported by tools/kinds/ice.mjs in Node, and served to the page in the registry for the length
 // of the check, so the two are the same level. Its imports are relative, which both resolve.
+import '../../steady.mjs';
 import { sheet, maskOf, TILE, CPT, W, H, ROCK, EMPTY } from '../../../src/level.js';
 import { T } from '../../../src/tuning.js';
 

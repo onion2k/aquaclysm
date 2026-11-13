@@ -7,6 +7,7 @@
 //
 // Playwright is borrowed from the game template's install rather than added here; point
 // PLAYWRIGHT_FROM at any folder that has it in node_modules.
+import './steady.mjs';
 import { createRequire } from 'node:module';
 import { homedir, tmpdir } from 'node:os';
 import { join } from 'node:path';

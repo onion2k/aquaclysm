@@ -8,6 +8,7 @@
 //
 // Time here is steps of the liquid, each `T.step` long, stepped as fast as the adapter allows.
 // A reading is taken by stepping until a new one lands, so it is right however late they come.
+import './steady.mjs';
 import { open } from './browser.mjs';
 import { T } from '../src/tuning.js';
 

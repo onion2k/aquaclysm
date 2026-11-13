@@ -11,6 +11,7 @@
 //            thing that keeps the player out of a well too deep to climb out of until it is full;
 //            from level one's own start, with its stages, so that a carried wander comes to it.
 //   wellstep the same, begun on the step by the well with the gate taken out (see below).
+import '../steady.mjs';
 import { sheet, maskOf, TILE, W, H, ROCK, GRATE, EMPTY } from '../../src/levels/grid.js';
 import { T } from '../../src/tuning.js';
 import one from '../../src/levels/one.js';

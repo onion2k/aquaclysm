@@ -7,6 +7,7 @@
 //   node tools/panel.mjs        about half a minute
 //
 // It exits non-zero when anything fails.
+import './steady.mjs';
 import { open } from './browser.mjs';
 import { T } from '../src/tuning.js';
 import { CAM } from '../src/camera.js';

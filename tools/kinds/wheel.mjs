@@ -4,6 +4,7 @@
 // nothing (level one's) winds as it always did.
 //
 //   node tools/kinds/wheel.mjs
+import '../steady.mjs';
 import { createGame, step, PROBES } from '../../src/game.js';
 import { buildLevel, sheet, maskOf, TILE, W, H, ROCK, EMPTY } from '../../src/level.js';
 import { T } from '../../src/tuning.js';

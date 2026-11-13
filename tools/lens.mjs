@@ -6,6 +6,7 @@
 //
 //   node tools/lens.mjs            on Chromium's CPU adapter
 //   node tools/lens.mjs --gpu      on the machine's GPU
+import './steady.mjs';
 import { openLab } from './kinds/lab.js';
 import { seeThrough } from '../src/post.js';
 import { buildLevel } from '../src/level.js';

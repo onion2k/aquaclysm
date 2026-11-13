@@ -6,6 +6,7 @@
 // the start carries the player into the first valve, and no word on the readouts says what they show.
 //
 //   node tools/kinds/mural.mjs
+import '../steady.mjs';
 import { readFileSync } from 'node:fs';
 import { buildLevel, TILE } from '../../src/level.js';
 import { createGame, step, snapshot, PROBES } from '../../src/game.js';

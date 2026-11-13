@@ -22,6 +22,7 @@
 // level with made-up kinds; run as a command, this file proves a level of the registry. And
 // tools/wander.mjs imports `exploreFrom`, the same search begun from a snapshot of a game in play
 // with the water where it lay, to ask whether the player could be stuck where a wander has got to.
+import './steady.mjs';
 import { pathToFileURL } from 'node:url';
 import { availableParallelism } from 'node:os';
 import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';

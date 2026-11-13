@@ -6,6 +6,7 @@
 // solid; and tools/reach.mjs can work it.
 //
 //   node tools/kinds/flap.mjs
+import '../steady.mjs';
 import { CELL, GW, SOLID_WATER, SOLID_PLAYER } from '../../src/level.js';
 import { listEvents } from '../../src/game.js';
 import * as KINDS from '../../src/parts/index.js';

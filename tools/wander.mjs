@@ -114,6 +114,7 @@
 // what was looked at: the share of the resting places tools/reach.mjs finds at that stage (counted in
 // the wanderer's own squares of 32 pixels) that the wanderer was in while it wandered the stage,
 // beside the ground it ranged over and the goals it met. It exits non-zero if it found anything.
+import './steady.mjs';
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { open } from './browser.mjs';

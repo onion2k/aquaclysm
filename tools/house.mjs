@@ -10,6 +10,7 @@
 // another `src/levels/index.js`: nothing of it is kept.
 //
 // It exits non-zero when anything fails.
+import './steady.mjs';
 import { mkdirSync, readFileSync } from 'node:fs';
 import * as shellModule from '../src/shell.js';
 import { open } from './browser.mjs';

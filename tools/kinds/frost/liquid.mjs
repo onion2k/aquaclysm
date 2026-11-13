@@ -22,6 +22,7 @@
 //   --size 844x390 --phone                           the window, and a touch device
 //
 // It is not in `npm run check`, which is Node only; `npm run full` runs it.
+import '../../steady.mjs';
 import { mkdirSync } from 'node:fs';
 import { openLab } from '../lab.js';
 import { readPng } from '../png.js';

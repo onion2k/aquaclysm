@@ -13,6 +13,7 @@
 // any of it sounds good: only a person can.
 //
 // The browser runs in mode `dry`: no liquid and no GPU, which sound does not need.
+import './steady.mjs';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { open } from './browser.mjs';

@@ -13,6 +13,7 @@
 // player holds, sources with inlets of their own, and events said where they are made.
 //
 //   node tools/rules.mjs
+import './steady.mjs';
 import * as levelModule from '../src/level.js';
 import { buildLevel, seedParticles, sources, sheet, maskOf, TILE, CELL, CPT, W, H, GW, GH, EMPTY, ROCK, GRATE, HATCH, SOLID_WATER, SOLID_PLAYER, DRAIN, ICE } from '../src/level.js';
 import { createGame, step, relay, snapshot, restore, ruleKnobs, listEvents, EVENTS, PACK, probeRects, hits, floatRaft, PROBE, PROBES } from '../src/game.js';

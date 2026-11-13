@@ -10,6 +10,7 @@
 // the hard landing and the win are the game's own.
 //
 // It exits non-zero when anything fails.
+import './steady.mjs';
 import { createHash } from 'node:crypto';
 import { readFileSync, readdirSync } from 'node:fs';
 import { open } from './browser.mjs';

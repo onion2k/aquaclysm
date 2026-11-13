@@ -7,6 +7,7 @@
 // holds nothing; it is drawn where it is solid; and tools/reach.mjs can work it.
 //
 //   node tools/kinds/tipper.mjs
+import '../steady.mjs';
 import { CELL, GW, SOLID_WATER } from '../../src/level.js';
 import { listEvents, PROBES } from '../../src/game.js';
 import * as KINDS from '../../src/parts/index.js';

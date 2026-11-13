@@ -11,6 +11,7 @@
 //
 //   node tools/sparks.mjs            every check, pass or fail
 //   node tools/sparks.mjs --steps N  a longer or shorter storm (the default is two minutes of game)
+import './steady.mjs';
 import { buildLevel, mulberry32, PX_W, PX_H, TILE, W, H, EMPTY } from '../src/level.js';
 import { EFFECTS } from '../src/effects/index.js';
 import { createGame, step, PROBE, PROBES } from '../src/game.js';

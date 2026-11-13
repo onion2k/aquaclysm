@@ -8,6 +8,7 @@
 //   node tools/kinds/ice/liquid.mjs --gpu     on the machine's GPU
 //
 // It is not in `npm run check`, which is Node only; `npm run full` runs it.
+import '../../steady.mjs';
 import { CPT, TILE } from '../../../src/level.js';
 import { T } from '../../../src/tuning.js';
 import { openLab } from '../lab.js';

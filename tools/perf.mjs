@@ -22,6 +22,7 @@
 // The figures come from the `stats` main keeps for the tuning panel: a small recorder is served
 // in place of src/panel.js and mounted with `?panel`, so the real panel's own drawing is not
 // in what is measured.
+import './steady.mjs';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { open } from './browser.mjs';
 import { TILE } from '../src/level.js';
