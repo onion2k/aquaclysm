@@ -33,7 +33,7 @@ const AT = {
   // The gate's niche and the chimney's foot, side by side, and the hall floor the chimney reaches.
   niche: { x: 82, y: 46, w: 5, h: 4 },
   chimney: { x: 88, w: 6 },
-  hall: 37,
+  hall: 40,
   // The fall: the column of ice, and the reservoir it holds back.
   fall: { x: 148, y: 10, w: 2, h: 44 },
   pond: { x: 150, y: 13, w: 17, h: 7 },
@@ -78,15 +78,17 @@ function build() {
   // ice, and once that grate is open what it pours, and all that comes back to it, falls straight
   // through to the bucket, even if a hole over the near grate is draining the rest of the pond.
   //
-  // Its numbers are the bucket's. The bucket wants 1150 particles, far more than a hole's worth of
-  // ice, so the tank's water is most of what fills it and the ice is the door it goes through. The
-  // store is wide and the tank shallow so that the water lies on the ice under ten pixels deep, too
-  // shallow to float in: a player afloat over the ice is lifted away from it and their flame does
-  // not reach its bottom. The ice is two tiles deep, all of it in reach of a flame from its top.
-  // Some of the pond stays lying on the ice that is left, so on the real liquid the bucket fills
-  // when two or three spots have been burnt over the far grate, not one: the bucket's sight glass
-  // stops rising, and the next spot sets it going again. All of the floor under the ice is grate
-  // but for the tile between the halves, so that nothing melted lies on metal.
+  // Its numbers are the bucket's. The tank's water is most of what fills the bucket and the ice is
+  // the door it goes through. The store is wide and the tank shallow so that the water lies on the
+  // ice under ten pixels deep, too shallow to float in: a player afloat over the ice is lifted away
+  // from it and their flame does not reach its bottom. The ice is two tiles deep, all of it in
+  // reach of a flame from its top. Some of the pond stays lying on the ice that is left, so one
+  // hole over the far grate lets through only what runs to it: on the real liquid about 900
+  // particles, with the near grate already open and draining the rest (tools/plays/two.mjs). The
+  // bucket wants 600 of its own, not the 1150 a bucket wants by default, so that the first hole
+  // in the right place is the one that opens the gate, with room for a hole burnt at the far
+  // grate's edge. All of the floor under the ice is grate but for the tile between the halves, so
+  // that nothing melted lies on metal.
   cut(41, 20, 78, 34);
   const s = AT.store;
   fill(s.x, s.y, s.x, s.floor, METAL);
@@ -127,12 +129,14 @@ function build() {
   // Beat 3, the twin burner. Its plinth is in a niche behind the gate, and beside the niche is the
   // foot of the chimney, which is reached under the niche's floor while the gate is still shut: so
   // the player can stand at the foot, try the chimney with the plain pack, and fail, with the twin
-  // burner in sight through the bars. The chimney is nineteen tiles from its foot to the hall floor.
+  // burner in sight through the bars. The chimney is sixteen tiles from its foot to the hall floor.
   // A tank of the plain pack burnt with the jet held lifts the player ten and a half tiles, 85
   // pixels, and holding is the best way up there is: letting go mid-climb cuts the climb, so no
-  // tapping rises higher (tools/jet.mjs). Nineteen tiles, 152 pixels, is far out of the plain
-  // pack's reach. The twin burner held lifts 158, which comes a few pixels over the hall floor.
-  // Nothing the plain pack can stand on is near the chimney: that is what the proof holds.
+  // tapping rises higher (tools/jet.mjs). Sixteen tiles, 128 pixels, leaves the plain pack's held
+  // climb more than five tiles short of the hall floor. The twin burner held lifts 158, so its
+  // climb straight up the middle comes nearly four tiles over the floor and the player has room
+  // to drift onto it. Nothing the plain pack can stand on is near the chimney: that is what the
+  // proof holds.
   const n = AT.niche;
   cut(n.x - 2, n.y, n.x + n.w - 1, n.y + n.h - 1);
   cut(80, 52, 87, AT.low - 1);
@@ -184,11 +188,14 @@ function build() {
   const valve = { kind: 'valve', id: 'valve', x: 42 * TILE, y: 26 * TILE, w: 16, h: 16 };
   // The bucket hangs under the far grate, and its rope runs along the beam to the gate in the
   // niche's mouth, to its right, as a bucket's rope must.
-  const bucket = { kind: 'bucket', id: 'bucket', x: 63, y: 44, w: 8, h: 8, drop: 3 * TILE };
+  const bucket = { kind: 'bucket', id: 'bucket', x: 63, y: 44, w: 8, h: 8, drop: 3 * TILE, need: 600 };
   const gate = { kind: 'bars', id: 'gate', flavour: 'gate', from: 'bucket', x: n.x - 2, y: n.y, w: 2, h: n.h };
   const twin = { kind: 'upgrade', id: 'twin', gift: 'twin', x: (n.x + 2.5) * TILE, y: (n.y + n.h) * TILE - 14 };
   const magnet = { kind: 'upgrade', id: 'magnet', gift: 'magnet', x: 96 * TILE, y: AT.hall * TILE - 14 };
-  const wheel = { kind: 'wheel', id: 'wheel', cx: 145.5 * TILE, cy: 49 * TILE, r: 22, zone: { x: 144, y: 45, w: 4, h: 9 } };
+  // The wheel wants 2000 particles through it, half what a wheel wants by default: the fall cut a
+  // little way down lets the reservoir over at about 140 a second, so the door is open some twenty
+  // seconds after the first water reaches the wheel, and a player burning on is not kept waiting.
+  const wheel = { kind: 'wheel', id: 'wheel', cx: 145.5 * TILE, cy: 49 * TILE, r: 22, zone: { x: 144, y: 45, w: 4, h: 9 }, need: 2000 };
   const door = { kind: 'bars', id: 'door', flavour: 'door', from: 'wheel', x: 130, y: 47, w: 2, h: 7 };
   const exit = { kind: 'exit', id: 'exit', x: 121 * TILE, y: AT.foot * TILE - 40, w: 24, h: 40 };
 
@@ -207,14 +214,14 @@ function build() {
     // in sight from its foot and out of the plain pack's reach however it is flown: the chimney
     // said as a gem.
     [82.5 * TILE, 49 * TILE, 1],
-    [91 * TILE, 34 * TILE, 2],
+    [91 * TILE, 37 * TILE, 2],
     // The hall's cloud, for the magnet: hung just over the head of a player walking the floor, out
     // of their touch and in the magnet's reach, all but the one that wants a hop.
-    [100 * TILE, 33 * TILE, 2],
-    [105 * TILE, 32 * TILE, 2],
-    [110 * TILE, 33.5 * TILE, 2],
-    [116 * TILE, 29.5 * TILE, 2],
-    [123 * TILE, 32.5 * TILE, 2],
+    [100 * TILE, 36 * TILE, 2],
+    [105 * TILE, 35 * TILE, 2],
+    [110 * TILE, 36.5 * TILE, 2],
+    [116 * TILE, 32.5 * TILE, 2],
+    [123 * TILE, 35.5 * TILE, 2],
     // The golden gem, at the surface of the basin under its lid.
     [111.5 * TILE, 13 * TILE + 3, 2, true],
     // By the top ledge of the fall.
@@ -274,15 +281,17 @@ const SPLITS = [
 ];
 
 // The clock a run has to beat for each medal, in seconds, best first, set as plans/levels.md says
-// from the builder's own clean run: tools/plays/two.mjs on the GPU, 2026-11-13, reached the exit at
-// 128.1 s with every mechanism worked (other runs of it took up to 175 s, as the wheel turned
-// faster or slower), gold a little under that, silver half as long again and bronze twice. That
-// run is moved between the beats rather than flown, and also waits on its checks and takes in the
-// golden gem, the long way round and the route for the quick: no person has played against these.
+// from the builder's own clean run: tools/plays/two.mjs on the GPU, 2026-11-13, once the chimney was
+// cut down and the bucket and the wheel given needs of their own, reached the exit at 73.4 s with
+// every mechanism worked (four runs of it took 73.4 to 75.7 s: one hole fills the bucket and the
+// wheel winds in sixteen seconds or so, so the clock no longer waits on chance), gold a little
+// under that, silver half as long again and bronze twice. That run is moved between the beats
+// rather than flown, and also waits on its checks and takes in the golden gem, the long way round
+// and the route for the quick: no person has played against these.
 const MEDALS = [
-  { name: 'gold', time: 120 },
-  { name: 'silver', time: 190 },
-  { name: 'bronze', time: 255 },
+  { name: 'gold', time: 70 },
+  { name: 'silver', time: 110 },
+  { name: 'bronze', time: 145 },
 ];
 
 // What tools/reach.mjs proves, stage by stage, as level one's stages say. The level is proved in
@@ -341,10 +350,10 @@ function lamps() {
     [158, 8],
     [60, 47],
     [91, 49],
-    [86, 33],
-    [104, 30],
-    [117, 24],
-    [128, 30],
+    [86, 36],
+    [104, 33],
+    [117, 27],
+    [128, 33],
     [111, 9],
     [135, 29],
     [139, 21],

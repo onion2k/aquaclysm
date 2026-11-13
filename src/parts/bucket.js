@@ -3,7 +3,11 @@
 // is its outside, in tiles; its inside, one tile in on three sides, is where its water is
 // counted, and it sinks `drop` pixels.
 //
-//   { kind: 'bucket', id, x, y, w, h, drop }
+//   { kind: 'bucket', id, x, y, w, h, drop, need? }
+//
+// `need` is how many particles it must hold to fill, `T.bucketNeed` if the entry says nothing; a
+// bucket under one hole's worth of meltwater wants fewer than one under a tank's whole stream. One
+// that is not a positive number is refused by name.
 import { TILE, CELL, CPT, SOLID_WATER, SOLID_PLAYER } from '../levels/grid.js';
 import { T } from '../tuning.js';
 
@@ -25,14 +29,18 @@ export default {
     move: (b, k) => Object.assign(b, { dy: b.drop * k, fill: k, full: k > 0, out: k }),
   },
   events: { bucketFull: 'the bucket began to sink' },
-  create: (def) => ({ ...def, dy: 0, held: 0, full: false, fill: 0 }),
+  create(def, level) {
+    if (def.need !== undefined && !(typeof def.need === 'number' && Number.isFinite(def.need) && def.need > 0))
+      throw new Error(`level "${level?.id ?? 'unnamed'}": the bucket "${def.id}" needs ${typeof def.need === 'string' ? `"${def.need}"` : String(def.need)} particles, and a bucket's need is a positive number`);
+    return { ...def, dy: 0, held: 0, full: false, fill: 0 };
+  },
   // The box moves down with the bucket, so it is always its inside that is counted.
   probes: (b) => [inside(b)],
   // It has to hold its fill for a moment, so a splash passing through does not count as full.
   // Water frozen in it weighs what it did, though no sensor counts a frozen particle: each cell of
   // ice in its inside is a resting cell of water.
   step(b, ctx) {
-    b.fill = clamp((ctx.readings[0][0] + ctx.ice(inside(b)) * T.rest) / T.bucketNeed, 0, 1);
+    b.fill = clamp((ctx.readings[0][0] + ctx.ice(inside(b)) * T.rest) / (b.need ?? T.bucketNeed), 0, 1);
     if (!b.full) {
       b.held = b.fill >= 1 ? b.held + ctx.dt : 0;
       if (b.held > 0.4) {
