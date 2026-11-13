@@ -1,0 +1,45 @@
+// A bucket hung on a chain: filled, it sinks by its own weight, and its `out` is how far it has
+// sunk, from 0 to 1, which is what a gate on the other end of the chain is opened by. Its box
+// is its outside, in tiles; its inside, one tile in on three sides, is where its water is
+// counted, and it sinks `drop` pixels.
+//
+//   { kind: 'bucket', id, x, y, w, h, drop }
+import { CELL, CPT, SOLID_WATER, SOLID_PLAYER } from '../levels/grid.js';
+import { T } from '../tuning.js';
+
+const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v);
+// Where its walls are, in cells, as far as it has sunk: it is solid on a cell.
+const top = (b) => b.y * CPT + Math.round(b.dy / CELL);
+
+export default {
+  create: (def) => ({ ...def, dy: 0, held: 0, full: false, fill: 0 }),
+  // The box moves down with the bucket, so it is always its inside that is counted.
+  probes: (b) => [[(b.x + 1) * CPT, top(b) + CPT, (b.x + b.w - 1) * CPT, top(b) + (b.h - 1) * CPT]],
+  // It has to hold its fill for a moment, so a splash passing through does not count as full.
+  step(b, ctx) {
+    b.fill = clamp(ctx.readings[0][0] / T.bucketNeed, 0, 1);
+    if (!b.full) {
+      b.held = b.fill >= 1 ? b.held + ctx.dt : 0;
+      if (b.held > 0.4) {
+        b.full = true;
+        ctx.emit({ type: 'bucketFull' });
+      }
+    } else {
+      b.dy = Math.min(b.drop, b.dy + T.bucketSpeed * ctx.dt);
+    }
+    b.out = b.dy / b.drop;
+  },
+  // Two walls and a floor, each a tile thick, so the water inside is held and the player can stand on its rim.
+  solids(b, put) {
+    const by = top(b);
+    const flags = SOLID_WATER | SOLID_PLAYER;
+    put(b.x * CPT, by, CPT, b.h * CPT, flags);
+    put((b.x + b.w - 1) * CPT, by, CPT, b.h * CPT, flags);
+    put(b.x * CPT, by + (b.h - 1) * CPT, b.w * CPT, CPT, flags);
+  },
+  // Worked without the liquid, as tools/reach.mjs needs: full and sunk all the way.
+  work(b) {
+    b.full = true;
+    b.dy = b.drop;
+  },
+};

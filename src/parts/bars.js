@@ -1,0 +1,21 @@
+// Bars across a way through: a gate or a door. They are as far open as the part they are wired
+// to (`from`) says, drawn up from the bottom, and say so once when they are all the way open.
+// `flavour` is which they are, and names that event: `gateOpen` or `doorOpen`. The box is in
+// tiles, and the bars are solid to both the player and the water.
+//
+//   { kind: 'bars', id, from, flavour: 'gate' | 'door', x, y, w, h }
+import { CPT, SOLID_WATER, SOLID_PLAYER } from '../levels/grid.js';
+
+const SAID = { gate: 'gateOpen', door: 'doorOpen' };
+
+export default {
+  create: (def) => ({ ...def, open: 0 }),
+  step(b, ctx) {
+    const was = b.open;
+    b.open = ctx.signal(b.from);
+    b.out = b.open;
+    if (b.open >= 1 && was < 1) ctx.emit({ type: SAID[b.flavour] });
+  },
+  // They are solid on a cell, so what is left of them is rounded to one.
+  solids: (b, put) => put(b.x * CPT, b.y * CPT, b.w * CPT, Math.round(b.h * CPT * (1 - b.open)), SOLID_WATER | SOLID_PLAYER),
+};

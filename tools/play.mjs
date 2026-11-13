@@ -36,7 +36,7 @@ const level = await read(() => {
 });
 // The sprouts in the level's order, and what each one's sensor reads now and how far it has drunk.
 const SPROUT = { overflow: 0, trough: 1, bank: 2, culvert: 3 };
-const sprout = (i) => read((i) => ({ ...sluice.game.blooms.list[i], n: Math.round(sluice.sensors[(7 + i) * 4]) }), i);
+const sprout = (i) => read((i) => ({ ...sluice.game.blooms.list[i], n: Math.round(sluice.sensors[sluice.game.blooms.list[i].slot * 4]) }), i);
 const drunk = (s) => `sensor ${s.n}, drunk ${s.water.toFixed(2)}`;
 const intoValve = (i) => teleport(level.valves[i].x + 3, level.valves[i].y + 1);
 
@@ -52,7 +52,7 @@ check('a gem is taken by touch, and said once', took.got === 1 && took.said.leng
 
 await intoValve(0);
 const gate = await waitFor(() => sluice.game.gate.open >= 1, 12);
-check('valve 1 fills the bucket and the gate opens', gate, `bucket ${Math.round(await read(() => sluice.sensors[4]))} of ${T.bucketNeed}`);
+check('valve 1 fills the bucket and the gate opens', gate, `bucket ${Math.round(await read(() => sluice.sensors[sluice.game.byId.bucket.slot * 4]))} of ${T.bucketNeed}`);
 await shot('1-gate');
 const first = await waitFor(() => sluice.game.blooms.list[0].open, 15);
 check("the bucket's overflow waters the first sprout into flower", first && (await read(() => sluice.log.filter((e) => e.type === 'bloom' && e.index === 0).length)) === 1, drunk(await sprout(SPROUT.overflow)));
@@ -66,7 +66,7 @@ check('a drop into the full bucket reaches the gem in it', dived, `feet at ${Mat
 
 await intoValve(1);
 const charged = await waitFor(() => sluice.game.lift.charge >= 1, 12);
-check('valve 2 fills the well', charged, `well ${Math.round(await read(() => sluice.sensors[8]))} of ${T.wellFull}`);
+check('valve 2 fills the well', charged, `well ${Math.round(await read(() => sluice.sensors[sluice.game.byId.well.slot * 4]))} of ${T.wellFull}`);
 await shot('2-well');
 await teleport((level.lift.x + level.lift.w / 2) * TILE - T.playerW / 2, level.lift.y * TILE - T.playerH);
 const top = await waitFor(() => sluice.game.lift.rise >= sluice.game.level.lift.travel, 8);
@@ -102,7 +102,7 @@ const door = await waitFor(() => sluice.game.door.open >= 1, 12);
 check('valve 3 turns the wheel and the door opens', door, `wheel ${(await read(() => sluice.game.wheel.progress)).toFixed(2)}`);
 await shot('4-wheel');
 await waitGame(10);
-const pit = await read(() => sluice.sensors[16]);
+const pit = await read(() => sluice.sensors[sluice.game.byId.pit.slot * 4]);
 check('the pit floods', pit > 4200, `${Math.round(pit)} particles`);
 const under = await waitFor(() => sluice.game.blooms.list[3].open, 4);
 check('the culvert carries water over the sprout under the grate', under, drunk(await sprout(SPROUT.culvert)));
@@ -148,13 +148,13 @@ while ((await game.gameTime()) < until) {
   if (s.rise >= raft.travel) break;
   await game.page.waitForTimeout(150);
 }
-// Sensor 44 is the raft's count, PROBE.RAFT, as 16 is the pit's and 8 the well's.
-const atTop = await read(() => ({ rise: sluice.game.rafts[0].rise, y: sluice.game.rafts[0].y, feet: sluice.game.player.y + sluice.tuning.playerH, n: Math.round(sluice.sensors[44]) }));
+// Each part's sensors are where the game handed them out, from its `slot`: the raft's is all of its shaft.
+const atTop = await read(() => ({ rise: sluice.game.rafts[0].rise, y: sluice.game.rafts[0].y, feet: sluice.game.player.y + sluice.tuning.playerH, n: Math.round(sluice.sensors[sluice.game.rafts[0].slot * 4]) }));
 check('the secret valve floods the shaft and the raft rises to the top', atTop.rise >= raft.travel, `rise ${atTop.rise.toFixed(1)} of ${raft.travel}, shaft ${atTop.n} of ${T.raftFull}`);
 check('carrying the player on its deck the whole way, never stepping back', atTop.feet === atTop.y && ride.samples >= 5 && ride.aboard >= ride.samples * 0.95 && ride.worst <= 2 * 2 && ride.back === 0, `${ride.aboard} of ${ride.samples} looks aboard, feet off the deck by ${ride.worst.toFixed(1)}px at most, ${ride.back} steps down`);
 await shot('5-shaft-top');
 await waitGame(3);
-const held = await read(() => ({ y: sluice.game.rafts[0].y, n: Math.round(sluice.sensors[44]) }));
+const held = await read(() => ({ y: sluice.game.rafts[0].y, n: Math.round(sluice.sensors[sluice.game.rafts[0].slot * 4]) }));
 check('the shaft holds its water and the raft stays up', held.y === atTop.y && held.n > T.raftFull, `deck at ${held.y}, shaft ${held.n}`);
 
 // The cache is on the shelf beside the brim: walk off the raft onto it and along it.

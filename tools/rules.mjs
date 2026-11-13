@@ -3,12 +3,17 @@
 // touch, and says so once; a sprout flowers only after enough water, once; a raft rises and
 // falls with what its sensor reads, carries the player, and never shakes or crushes them; and
 // the level's own gems, sprouts and raft are somewhere a player and a sensor can get at. And
-// every particle is laid knowing which tank or pool it came from.
+// every particle is laid knowing which tank or pool it came from. And the kit of parts: a
+// made-up level with two of each, and a kind made up here, each worked alone without moving
+// any other; a level that cannot be wired refused by name; and level one's old names still
+// views onto its parts.
 //
 //   node tools/rules.mjs
 import * as levelModule from '../src/level.js';
-import { buildLevel, seedParticles, TILE, CELL, CPT, W, H, GW, GH, EMPTY, GRATE, FLAP, SOLID_WATER, SOLID_PLAYER } from '../src/level.js';
+import { buildLevel, seedParticles, sheet, maskOf, TILE, CELL, CPT, W, H, GW, GH, EMPTY, ROCK, GRATE, FLAP, SOLID_WATER, SOLID_PLAYER } from '../src/level.js';
 import { createGame, step, probeRects, hits, floatRaft, PROBE, PROBES } from '../src/game.js';
+import * as kinds from '../src/parts/index.js';
+import { LEVELS } from '../src/levels/index.js';
 import { T } from '../src/tuning.js';
 
 const dt = T.step;
@@ -32,7 +37,7 @@ function rig(gems, sprouts) {
       log.push(...g.events.filter((e) => e.type === 'gem' || e.type === 'bloom').map((e) => ({ ...e })));
     }
   };
-  const water = (index, n) => (sensors[(PROBE.SPROUT + index) * 4] = n);
+  const water = (index, n) => (sensors[g.blooms.list[index].slot * 4] = n);
   const put = (x, y) => Object.assign(g.player, { x: x - T.playerW / 2, y: y - T.playerH / 2, vx: 0, vy: 0 });
   return { g, log, run, water, put };
 }
@@ -123,12 +128,13 @@ const far = { x: start.x + 90, y: start.y };
   const g = createGame(real);
   const rects = probeRects(g, new Float32Array(PROBES * 4));
   const box = (i) => [...rects.slice(i * 4, i * 4 + 4)];
-  check('there is a sensor for every sprout', real.sprouts.length >= 3 && real.sprouts.length <= 4 && PROBE.SPROUT + real.sprouts.length <= PROBES, `${real.sprouts.length} sprouts from slot ${PROBE.SPROUT} of ${PROBES}`);
-  const taken = new Set(Object.entries(PROBE).filter(([k]) => k !== 'SPROUT').map(([, v]) => v));
-  check('and none shares a slot with a mechanism', real.sprouts.every((_, i) => !taken.has(PROBE.SPROUT + i)));
+  const slots = g.blooms.list.map((s) => s.slot);
+  check('there is a sensor for every sprout', real.sprouts.length >= 3 && real.sprouts.length <= 4 && slots.every((s) => s >= 3 && s < PROBES), `${real.sprouts.length} sprouts in slots ${slots.join(',')} of ${PROBES}`);
+  const taken = new Set(g.parts.filter((p) => p.kind !== 'sprout' && p.slot !== undefined).map((p) => p.slot));
+  check('and none shares a slot with a mechanism or the player', slots.every((s) => !taken.has(s) && s > PROBE.BELOW) && new Set(slots).size === slots.length);
   const solid = (px, py) => (real.base[Math.floor(py / CELL) * GW + Math.floor(px / CELL)] & 1) !== 0;
   real.sprouts.forEach((s, i) => {
-    const [x0, y0, x1, y1] = box(PROBE.SPROUT + i);
+    const [x0, y0, x1, y1] = box(g.blooms.list[i].slot);
     const foot = s.y + T.sproutH / 2;
     const around = x0 * CELL <= s.x - 8 && x1 * CELL >= s.x + 8 && y1 * CELL === foot && y0 * CELL < s.y;
     const inside = x0 >= 0 && y0 >= 0 && x1 <= GW && y1 <= GH && x1 > x0 && y1 > y0;
@@ -165,7 +171,7 @@ function afloat(level = real) {
   // `riding` says the player is meant to be on the deck for all of it, and counts the steps they are not.
   const run = (steps, input = {}, riding = false) => {
     for (let i = 0; i < steps; i++) {
-      sensors[PROBE.RAFT * 4] = Math.max(0, reading + noise(i));
+      sensors[r.slot * 4] = Math.max(0, reading + noise(i));
       const was = { y: r.y, rise: r.rise };
       step(g, input, sensors, seen, dt);
       if (r.y !== was.y) trace.moves++;
@@ -187,10 +193,10 @@ function afloat(level = real) {
   check('a raft is solid to the player and not to the water', cell(r.x + 1, r.y + 1) === SOLID_PLAYER && cell(r.x + r.w - 1, r.y + r.h - 1) === SOLID_PLAYER, `mask ${cell(r.x + 1, r.y + 1)}`);
   const rects = probeRects(g, new Float32Array(PROBES * 4));
   const v = rest.vessel;
-  const box = [...rects.slice(PROBE.RAFT * 4, PROBE.RAFT * 4 + 4)].map((c) => c * CELL);
-  const slots = new Set([...Object.entries(PROBE).filter(([k]) => k !== 'SPROUT' && k !== 'RAFT').map(([, s]) => s), ...real.sprouts.map((_, i) => PROBE.SPROUT + i)]);
+  const box = [...rects.slice(r.slot * 4, r.slot * 4 + 4)].map((c) => c * CELL);
+  const slots = new Set(g.parts.filter((p) => p !== r && p.slot !== undefined).map((p) => p.slot));
   const whole = box[0] === v.x * TILE && box[1] === v.y * TILE && box[2] === (v.x + v.w) * TILE && box[3] === (v.y + v.h) * TILE;
-  check('its sensor is all of its vessel, in a slot of its own', PROBE.RAFT + real.rafts.length <= PROBES && !slots.has(PROBE.RAFT) && whole && box[0] <= rest.x && box[2] >= rest.x + rest.w && box[3] === rest.y + rest.h, `box ${box.join(',')}px`);
+  check('its sensor is all of its vessel, in a slot of its own', r.slot > PROBE.BELOW && r.slot < PROBES && !slots.has(r.slot) && whole && box[0] <= rest.x && box[2] >= rest.x + rest.w && box[3] === rest.y + rest.h, `slot ${r.slot}, box ${box.join(',')}px`);
 
   run(120);
   check('a raft on a dry floor stays there', r.rise === 0 && r.y === rest.y && trace.moves === 0);
@@ -341,6 +347,209 @@ function afloat(level = real) {
   check('the level says how many sources there are and which is which', list.length === real.tanks.length + real.pools.length && order === want && list.every((s, i) => s.source === i), order);
   check('every particle is laid in the source its last float names, and every source has some', !bad && counts.every((c) => c > 0), bad || counts.join(','));
   check('and every one is still alive to the shaders', [...Array(n).keys()].every((i) => parts[i * 6 + 5] >= 0.5));
+}
+
+// The kit. A made-up level that level one could never be: two buckets each hauling its own gate,
+// two wells each driving its own lift, a valve opening a tank, and a kind that is not in
+// src/parts at all, defined here, wired to a gate of the kinds that are. Each is worked alone,
+// by its own sensors, and everything else is seen not to have moved.
+//
+// The made-up kind is a beacon: two boxes of water side by side, solid to the player until it
+// is lit, and lit by more water in its left box than its right. It is counted each step the
+// player is in it, which shows `touch`; it is read by a gate, which shows that a new kind wires
+// to an old one through `out` and nothing else.
+const beacon = {
+  create: (def) => ({ ...def, touched: 0 }),
+  probes: (b) => [
+    [b.x * CPT, b.y * CPT, (b.x + 2) * CPT, (b.y + 2) * CPT],
+    [(b.x + 2) * CPT, b.y * CPT, (b.x + 4) * CPT, (b.y + 2) * CPT],
+  ],
+  step(b, ctx) {
+    b.out = ctx.readings[0][0] > ctx.readings[1][0] + 50 ? 1 : 0;
+  },
+  solids: (b, put) => put(b.x * CPT, (b.y + 6) * CPT, 4 * CPT, b.out ? 0 : 2 * CPT, SOLID_PLAYER),
+  box: (b) => ({ x: b.x * TILE, y: (b.y + 6) * TILE - 40, w: 4 * TILE, h: 40 }),
+  touch(b) {
+    b.touched++;
+  },
+};
+const withBeacon = { ...kinds, beacon };
+
+function twinLevel(extra = []) {
+  const { tiles, fill, tank } = sheet();
+  fill(0, 0, W - 1, 1, ROCK);
+  fill(0, 56, W - 1, H - 1, ROCK);
+  fill(0, 0, 1, H - 1, ROCK);
+  fill(W - 2, 0, W - 1, H - 1, ROCK);
+  // Each lift rests in a gap in the floor, as level one's does.
+  fill(80, 56, 85, 56, EMPTY);
+  fill(105, 56, 110, 56, EMPTY);
+  const held = tank(160, 20, 170, 30, 164, 165);
+  const parts = [
+    { kind: 'valve', id: 'tap', x: 150 * TILE, y: 50 * TILE, w: 16, h: 16 },
+    { kind: 'tank', id: 'store', from: 'tap', ...held },
+    { kind: 'bucket', id: 'bucketA', x: 10, y: 40, w: 10, h: 8, drop: 3 * TILE },
+    { kind: 'bars', id: 'gateA', flavour: 'gate', from: 'bucketA', x: 30, y: 48, w: 2, h: 8 },
+    { kind: 'bucket', id: 'bucketB', x: 40, y: 40, w: 10, h: 8, drop: 2 * TILE },
+    { kind: 'bars', id: 'gateB', flavour: 'gate', from: 'bucketB', x: 60, y: 48, w: 2, h: 8 },
+    { kind: 'well', id: 'wellA', x: 66, y: 30, w: 5, h: 10 },
+    { kind: 'lift', id: 'liftA', from: 'wellA', x: 80, y: 56, w: 6, travel: 5 * TILE },
+    { kind: 'well', id: 'wellB', x: 90, y: 30, w: 5, h: 10 },
+    { kind: 'lift', id: 'liftB', from: 'wellB', x: 105, y: 56, w: 6, travel: 7 * TILE },
+    { kind: 'beacon', id: 'beacon', x: 120, y: 48 },
+    { kind: 'bars', id: 'gateC', flavour: 'door', from: 'beacon', x: 140, y: 48, w: 2, h: 8 },
+    ...extra,
+  ];
+  return { id: 'twins', tiles, base: maskOf(tiles), start: { x: 4 * TILE, y: 56 * TILE - T.playerH }, parts };
+}
+
+function twins() {
+  const g = createGame(twinLevel(), withBeacon);
+  const sensors = new Float32Array(PROBES * 4);
+  const seen = new Float32Array(PROBES * 4);
+  const said = [];
+  const run = (steps, input = {}) => {
+    for (let i = 0; i < steps; i++) {
+      step(g, input, sensors, seen, dt);
+      said.push(...g.events.filter((e) => !['land', 'jetOn', 'jetOff'].includes(e.type)).map((e) => e.type));
+    }
+  };
+  // `pour(id, n, j)` makes a part's j-th box read n particles, in the slot it was handed.
+  const pour = (id, n, j = 0) => (sensors[(g.byId[id].slot + j) * 4] = n);
+  const solid = (tx, ty) => (g.mask[(ty * CPT + 1) * GW + tx * CPT + 1] & SOLID_PLAYER) !== 0;
+  const shut = (id) => solid(g.byId[id].x, g.byId[id].y + g.byId[id].h - 1);
+  // A part as data, without what is meant to change, to see that it has not.
+  const still = (...ids) => JSON.stringify(ids.map((id) => g.byId[id]));
+  const ride = (id) => Object.assign(g.player, { x: (g.byId[id].x + 3) * TILE - T.playerW / 2, y: g.byId[id].y * TILE - T.playerH, vx: 0, vy: 0, onGround: true });
+  return { g, sensors, run, pour, shut, still, said, ride };
+}
+
+{
+  const { g } = twins();
+  const slots = g.parts.filter((p) => p.slot !== undefined).map((p) => `${p.id}@${p.slot}`);
+  const want = 'bucketA@3,bucketB@4,wellA@5,wellB@6,beacon@7';
+  check('a made-up level has two of a kind as easily as one, each given its own sensors in the order it asks', slots.join() === want && g.byId.beacon.slot === 7, slots.join());
+  check("and the beacon's two boxes are both its own", probeRects(g, new Float32Array(PROBES * 4))[8 * 4] === 122 * CPT);
+  check('each part is found by its id, and knows its place among its kind', g.byId.bucketB.index === 1 && g.byId.liftA.index === 0 && g.byId.gateC.index === 2 && g.parts.length === 12);
+  check('every gate starts shut, and nothing is said standing still', g.parts.every((p) => p.kind !== 'bars' || p.open === 0) && ['gateA', 'gateB', 'gateC'].every((id) => twins().shut(id)));
+}
+
+{
+  const { g, run, pour, shut, still, said } = twins();
+  const others = still('bucketB', 'gateB', 'wellA', 'liftA', 'wellB', 'liftB', 'beacon', 'gateC', 'tap', 'store');
+  pour('bucketA', T.bucketNeed + 10);
+  run(60 * 3);
+  const a = g.byId.bucketA;
+  check('the first bucket fills and sinks, and its own gate opens', a.full && a.dy === a.drop && a.out === 1 && g.byId.gateA.open === 1 && !shut('gateA'), `dy ${a.dy}, gate ${g.byId.gateA.open}`);
+  check('and nothing else moves', still('bucketB', 'gateB', 'wellA', 'liftA', 'wellB', 'liftB', 'beacon', 'gateC', 'tap', 'store') === others && shut('gateB') && shut('gateC'));
+  check('it is said once each', said.join() === 'bucketFull,gateOpen', said.join());
+  pour('bucketA', 0);
+  pour('bucketB', T.bucketNeed + 10);
+  run(60 * 3);
+  const b = g.byId.bucketB;
+  check('then the second, by its own sensor, sinks its own drop and opens its own gate', b.full && b.dy === b.drop && b.drop === 2 * TILE && g.byId.gateB.open === 1 && !shut('gateB') && !shut('gateA'), `dy ${b.dy}, gate ${g.byId.gateB.open}`);
+  check('and the first stays where it is', a.dy === a.drop && g.byId.gateA.open === 1 && said.join() === 'bucketFull,gateOpen,bucketFull,gateOpen', said.join());
+}
+
+{
+  const { g, run, pour, still, said, ride } = twins();
+  ride('liftA');
+  pour('wellA', T.wellFull);
+  const others = still('liftB', 'wellB', 'bucketA', 'gateA', 'bucketB', 'gateB', 'beacon', 'gateC');
+  run(60 * 3);
+  const [a, b] = [g.byId.liftA, g.byId.liftB];
+  check('the first well, full, sends its own lift to the top with the player on it', a.charge === 1 && a.rise === a.travel && g.player.y + T.playerH === g.byId.liftA.y * TILE - a.travel && said.includes('liftTop'), `rise ${a.rise} of ${a.travel}, feet at ${g.player.y + T.playerH}`);
+  check('and the other lift and well do not move', b.rise === 0 && b.charge === 0 && g.byId.wellB.out === 0 && still('liftB', 'wellB', 'bucketA', 'gateA', 'bucketB', 'gateB', 'beacon', 'gateC') === others);
+  ride('liftB');
+  run(60 * 3);
+  check("a full well does not lift a lift that is not wired to it", b.rise === 0 && b.charge === 0 && a.rise === 0, `liftB ${b.rise}, liftA back to ${a.rise}`);
+  pour('wellB', (T.wellEmpty + T.wellFull) / 2);
+  run(60 * 5);
+  check('the second, half full, takes its own lift half its own way', b.charge === 0.5 && b.rise === b.travel / 2 && a.rise === 0, `charge ${b.charge}, rise ${b.rise} of ${b.travel}`);
+}
+
+{
+  const { g, run, pour, shut, still } = twins();
+  const others = still('bucketA', 'gateA', 'bucketB', 'gateB', 'liftA', 'liftB');
+  pour('beacon', 300, 1);
+  run(30);
+  check('the made-up kind reads its boxes in the order it asked for them', g.byId.beacon.out === 0 && shut('gateC'));
+  pour('beacon', 300, 0);
+  pour('beacon', 0, 1);
+  run(60 * 2);
+  check('lit, its `out` opens a gate of a kind that has never heard of it', g.byId.beacon.out === 1 && g.byId.gateC.open === 1 && !shut('gateC') && g.events.length === 0);
+  check('and the mask is changed where its solids say', (g.mask[((48 + 6) * CPT + 1) * GW + 120 * CPT + 1] & SOLID_PLAYER) === 0 && still('bucketA', 'gateA', 'bucketB', 'gateB', 'liftA', 'liftB') === others);
+  pour('beacon', 0, 0);
+  run(5);
+  check("it goes out again and the gate follows, as `from` says, and nothing else does", g.byId.beacon.out === 0 && g.byId.gateC.open === 0 && shut('gateC'));
+  const before = g.byId.beacon.touched;
+  Object.assign(g.player, { x: 121 * TILE, y: 54 * TILE - T.playerH, vx: 0, vy: 0 });
+  run(10);
+  const during = g.byId.beacon.touched - before;
+  Object.assign(g.player, { x: 20 * TILE, y: 56 * TILE - T.playerH, vx: 0, vy: 0 });
+  run(10);
+  check('it is touched on the steps the player is in its box, and not otherwise', during === 10 && g.byId.beacon.touched - before === 10, `${during} steps in, ${g.byId.beacon.touched - before - during} out`);
+}
+
+{
+  // A valve opens the tank it is wired to in the same step as it is flown into, in any level.
+  const { g, run, shut } = twins();
+  const plug = g.byId.store.plug;
+  const plugged = () => (g.mask[(plug.y * CPT + 1) * GW + plug.x * CPT + 1] & SOLID_WATER) !== 0;
+  run(5);
+  const before = plugged() && !g.byId.store.open;
+  Object.assign(g.player, { x: 150 * TILE + 3, y: 50 * TILE + 1, vx: 0, vy: 0 });
+  run(1);
+  check("a valve flown into opens its tank's plug in the same step, and says so with its place", before && !plugged() && g.byId.tap.out === 1 && g.events.some((e) => e.type === 'valve' && e.index === 0) && shut('gateA'));
+}
+
+{
+  // Refused by name: a level that cannot be wired is not quietly cut short.
+  const refused = (level, k = withBeacon) => {
+    try {
+      createGame(level, k);
+      return '';
+    } catch (e) {
+      return e.message;
+    }
+  };
+  // The twins take nine sensors; eleven more beacons of two and a well of one take the rest.
+  const full = [...Array.from({ length: 11 }, (_, i) => ({ kind: 'beacon', id: `more${i + 1}`, x: 10 + i * 5, y: 10 })), { kind: 'well', id: 'last', x: 1, y: 1, w: 1, h: 1 }];
+  const many = refused(twinLevel([...full, { kind: 'beacon', id: 'over', x: 100, y: 10 }]));
+  check('a level that asks for more sensors than there are is refused, naming the part that does not fit', many.includes('"twins"') && many.includes('"over"') && many.includes(`${PROBES}`), many);
+  check('one that asks for exactly as many is not', refused(twinLevel(full)) === '' && createGame(twinLevel(full), withBeacon).byId.last.slot === PROBES - 1);
+  const strange = refused(twinLevel(), kinds);
+  check('a kind that is not there is refused by its name', strange.includes('"beacon"') && strange.includes('no such kind'), strange);
+  const loose = refused(twinLevel([{ kind: 'bars', id: 'gateD', flavour: 'gate', from: 'bucketZ', x: 1, y: 1, w: 1, h: 1 }]));
+  check('a part wired from one that is not there is refused, by both names', loose.includes('"gateD"') && loose.includes('"bucketZ"'), loose);
+  const twice = refused(twinLevel([{ kind: 'well', id: 'wellA', x: 1, y: 1, w: 1, h: 1 }]));
+  check('two parts with one id are refused', twice.includes('"wellA"'), twice);
+}
+
+{
+  // Level one's parts, as the old names see them: the sensors where `PROBE` says, and each
+  // view the very part it names, so a write through one is a write to the other.
+  const g = createGame(real);
+  const at = (id) => g.byId[id].slot;
+  const sprouts = g.blooms.list.map((s) => s.slot).join();
+  check(
+    "level one's sensors are where PROBE names them, the player's three first",
+    at('bucket') === PROBE.BUCKET && at('well') === PROBE.WELL && at('wheel') === PROBE.WHEEL && at('pit') === PROBE.PIT && at('raft') === PROBE.RAFT && sprouts === '7,8,9,10' && PROBE.PLAYER === 0 && PROBE.ABOVE === 1 && PROBE.BELOW === 2,
+    `bucket ${at('bucket')}, well ${at('well')}, wheel ${at('wheel')}, pit ${at('pit')}, sprouts ${sprouts}, raft ${at('raft')}`,
+  );
+  const views = g.bucket === g.byId.bucket && g.gate === g.byId.gate && g.door === g.byId.door && g.lift === g.byId.lift && g.wheel === g.byId.wheel && g.rafts[0] === g.byId.raft && g.valves[4] === g.byId.valve5 && g.gems.list[15] === g.byId.gem16 && g.blooms.list[0] === g.byId.sprout1 && g.gems === g.tally.gems;
+  const level = real.bucket === real.parts.find((p) => p.id === 'bucket') && real.plugs[1] === real.parts.find((p) => p.id === 'tank2').plug && real.exit.kind === 'exit' && real.gate.flavour === 'gate' && real.door.flavour === 'door';
+  check('the old names are views onto the first part of each kind, in the game and in the level', views && level);
+  check('and every part of level one is a kind there is, wired from a part there is', real.parts.every((p) => kinds[p.kind] && (!p.from || real.parts.some((q) => q.id === p.from))) && LEVELS[0].id === 'one');
+  // A level is refused as it is made into a game; every one in the registry is made into one here.
+  const built = LEVELS.map((l) => {
+    try {
+      return createGame(buildLevel(l.id)).parts.length > 0;
+    } catch (e) {
+      return console.log(`     ${e.message}`), false;
+    }
+  });
+  check('every level in the registry builds into a game', built.every(Boolean), LEVELS.map((l) => l.id).join(', '));
 }
 
 console.log(failed ? `\n${failed} failed` : '\nall rules hold');
