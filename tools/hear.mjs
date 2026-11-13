@@ -93,7 +93,20 @@ function install() {
       one: (kind, flavour) => stage.game.parts.find((p) => p.kind === kind && (!flavour || p.flavour === flavour)),
       says(type) {
         const p = stage.game.parts.find((p) => effects.EFFECTS[p.kind]?.sounds?.[type] && (!p.flavour || type.startsWith(p.flavour)));
-        return p ? { id: p.id } : {};
+        if (p) return { id: p.id };
+        // An event of a kind this level has no part of would otherwise be said by nobody, and a
+        // new kind's sound could never be heard here. A stand-in of that kind is put where the
+        // player is, once, and says it.
+        const kind = Object.keys(effects.EFFECTS).find((k) => effects.EFFECTS[k]?.sounds?.[type]);
+        if (!kind) return {};
+        const id = `heard-${kind}`;
+        if (!stage.game.byId[id]) {
+          const at = stage.game.player;
+          const stand = { kind, id, x: at.x, y: at.y, out: 0 };
+          stage.game.parts.push(stand);
+          stage.game.byId[id] = stand;
+        }
+        return { id };
       },
       // The same thing main.js does on R: a new game, and the sound told.
       restart() {
@@ -349,6 +362,14 @@ function install() {
         g.won = t >= 55;
         exit.out = g.won ? 1 : 0;
         say(55, 'win');
+        // Whatever the list holds that the level's own minute has not said (the events of kinds
+        // this level has no part of) is said once each in the minute's last seconds, so a new
+        // kind's event is heard here without the script knowing its name. With no such event
+        // these seconds are as they were.
+        if (t >= 56 && i % 12 === 0) {
+          const next = events.find((e) => !told.has(e.name));
+          if (next) told.add(next.name), out.push({ type: next.name, ...s.says(next.name), ...here() });
+        }
         if (i === 3599) s.missed = events.map((e) => e.name).filter((n) => !told.has(n));
         return out;
       };
