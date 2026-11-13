@@ -82,7 +82,7 @@ A change is played on both before it lands.
 - **The shell:** `index.html`, `src/input.js`, and `src/main.js`, the one place that wires
   everything and owns the clock. It decides nothing about the game.
 - **The persisted shape:** `src/save.js`, one record in `localStorage` under
-  `sluice.save.v2`: `{ v: 2, levels: { one: { time, gems, blooms, gold, splits, ghost } } }`
+  `sluice.save.v2`: `{ v: 2, found: [gift, …], levels: { one: { time, gems, blooms, gold, splits, ghost } } }`
   (`splits` a list of up to sixteen clocks, one for each entry in the level's `splits`), a
   best for each level by its id. The older `sluice.best.v1` still loads into level `one`
   and is never written. Everything read back is treated as if anyone had written it.
