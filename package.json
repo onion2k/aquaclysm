@@ -11,7 +11,7 @@
     "plays": "for l in $(node tools/levels.mjs); do echo \"-- level $l\"; node tools/play.mjs --gpu --level $l || exit 1; done",
     "look": "node tools/look.mjs",
     "hear": "node tools/hear.mjs",
-    "full": "npm run -s check && node tools/house.mjs && node tools/panel.mjs && node tools/hear.mjs && node tools/liquid.mjs && node tools/lens.mjs && for f in tools/kinds/*/liquid.mjs; do [ -e \"$f\" ] || continue; echo \"-- $f\"; node \"$f\" || exit 1; done && node tools/play.mjs",
+    "full": "npm run -s check && node tools/house.mjs && node tools/phone.mjs && node tools/panel.mjs && node tools/hear.mjs && node tools/liquid.mjs && node tools/lens.mjs && for f in tools/kinds/*/liquid.mjs; do [ -e \"$f\" ] || continue; echo \"-- $f\"; node \"$f\" || exit 1; done && node tools/play.mjs",
     "perf": "node tools/perf.mjs"
   }
 }
