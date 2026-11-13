@@ -124,11 +124,19 @@ level is not finished until an hour of it finds nothing.
 Landed 2026-11-13, and found wanting in one thing: it finds a planted trap (a tank that
 leaks dry under the player, the well without its grate) in under a minute of the game, but
 a player that knows nothing does not climb, and in ten minutes never left level one's
-first room. So the wander is carried along the proof (being built): its minutes are shared
-among the level's stages, the player is set down on each stage's worked goals in turn, the
-real water does what it does, and the wanderer plays from there. It says, stage by stage,
-what share of the proof's resting places it stood in, and "an hour finds nothing" is read
-beside that.
+first room. So the wander is carried along the proof (landed the same day): its minutes
+are shared among the level's stages, the player is set down on each stage's worked goals
+in turn, the real water does what it does, and the wanderer plays from there. It says,
+stage by stage, what share of the proof's resting places it stood in. On level one that
+was 11 to 50 in a hundred after twenty minutes, and it did not find the well without its
+grate from the level's real start: a wanderer that knows nothing does not cover a stage.
+
+So the tool stops relying on one (being built): at each stage it sweeps, setting the
+player down at every resting place the proof knows, one a square, letting the real game
+bring them to rest, and asking from there with the water as it lies. A place lost twice is
+a finding. That asks from every place by construction; the wanderer is kept for what lies
+between. A level is finished when its sweep finds nothing and an hour's wander finds
+nothing.
 
 What it cannot see: a trap made by moving water (it asks with the water standing still),
 or one shorter than the 45 seconds a goal must stay lost before it counts.
