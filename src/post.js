@@ -19,9 +19,19 @@
 //           A light that casts a shadow is cut where a pixel lies past its reach that way,
 //           and what it puts in the air is written beside it, as shafts: a faint cone of lit
 //           air, brighter where the light has passed an edge.
+//   wet     the memory of where water has been: a texel a cell of the liquid's grid, over the
+//           whole level, 1 where there is water now and drying from what it was otherwise,
+//           from the edges of a patch inwards. Kept from frame to frame, in level space, so it
+//           looks the same wherever the camera is; it is started again when the level restarts.
+//   mist    a texel a light texel, pinned to the level as the light is: what was there last
+//           frame, risen, drifted and faded, and more wherever the liquid in the lens moves
+//           differently within a few pixels where it meets the air: a stream landing, a wave
+//           breaking. It is seen, not simulated: no particle is added.
 //   scene   at the game's own 480 by 270: the back layer seen through the liquid (bent, tinted
 //           by depth, with caustics), the liquid, then the front layer, all lit. Offsets are
-//           whole pixels and nothing is filtered, so the drawing stays hard-edged.
+//           whole pixels and nothing is filtered, so the drawing stays hard-edged. The lights
+//           are thrown back by the water's surface line and broken water as glints, and down
+//           into it as a broken reflection; wet solids are darker and glossy; mist veils the air.
 //   glow    what is bright in the scene, halved four times and added back up: a wide soft
 //           bloom for four taps a pixel at sizes that shrink to nothing.
 //   final   at the screen's size: the scene, jolted and fringed by the shake, softened and
@@ -40,22 +50,33 @@
 // and both reads of the level at every step of every ray. At the screen's 960 by 540:
 //
 //   tier 2   shadow and edge 6 x 256 x (72 x 2 + 13), light 161 x 91 x (2 + 6 x 4),
-//            scene 480 x 270 x 7, glow 342,840, final 960 x 540 x 5: 4,464,118.
-//   tier 1   shadow as tier 2, light 161 x 91 x (2 + 6 x 2), scene x 6, glow, final x 3:
-//            3,121,906. No wide shadow edge, no splitting of colour, no fringes.
+//            scene 480 x 270 x 7, glow 342,840, final 960 x 540 x 5, and the water's own:
+//            wet 720 x 256 x 5 + 480 x 270 x 3, mist 161 x 91 x 5 + 480 x 270: 5,977,373.
+//   tier 1   shadow as tier 2, light 161 x 91 x (2 + 6 x 2), scene x 6, glow, final x 3,
+//            wet and mist as tier 2: 4,635,161. No wide shadow edge, no splitting of colour,
+//            no fringes.
 //   tier 0   shadow 3 x 256 x (72 x 2 + 13), light 161 x 91 x (2 + 3 x 2), scene x 5,
-//            final x 2: 1,922,584. Three lights cast, hard-edged; no shafts, no glow, a flat lens.
+//            final x 2: 1,922,584. Three lights cast, hard-edged; no shafts, no glow, a flat
+//            lens; glints on the surface line, but no reflection under it, no mist, no memory.
 //
-// Before there were shadows the pass read at most 3,712,440. None of this has been measured
-// on a real GPU or a phone: the figures are arithmetic, not timings, and they leave out the
-// arithmetic itself (the light pass's loop over 24 lights is the largest of it).
+// The water's own parts add 1,310,400 for the memory (921,600 of it the update over every
+// cell of the level, the dearest single thing added) and 202,855 for the mist, at tiers 1 and 2;
+// the glints add no read at any tier, being a loop over the lights for the pixels at the
+// water's surface. Before there were shadows the pass read at most 3,712,440, and before the
+// water's parts 4,464,118. None of this has been measured on a real GPU or a phone: the
+// figures are arithmetic, not timings, and they leave out the arithmetic itself (the light
+// pass's loop over 24 lights is the largest of it, and the glints' the same loop again for
+// each pixel of the surface).
 //
 // A change of tier is eased over `P.fade` seconds, each part of the look by its own weight,
 // and a stage is left out only once its weight has reached nothing, so nothing flashes. The
 // lights that cast keep their places from frame to frame, and one that gains or loses its
 // shadow while it is on screen does so over the same time, so a shadow never pops either.
+// The mist and the memory of wetness, which carry over from frame to frame, start again from
+// nothing once they have faded out, so a return to a tier that has them brings nothing stale.
 import { MAX_LIGHTS, LIGHT_FLOATS } from './lights.js';
 import { buildLevel, GLASS, GRATE, CELL, CPT, GW, GH, W as TILES_W, H as TILES_H } from './level.js';
+import { T } from './tuning.js';
 
 // What each kind of tile does to light, where it would otherwise stop it: glass lets it all by
 // (1) and a grate some of it (2). Every other solid tile stops it.
@@ -140,10 +161,15 @@ export const P = {
   // what costs most for what it shows: the fringes are two reads a screen pixel, the wide
   // edge two a light pixel a caster. Tier 0 keeps the lights and the level's shadows, which
   // are what make it a cave, the liquid's tint and the vignette.
+  //
+  // Then the water's own: its glints on the surface line and broken water, the reflection that
+  // reaches down into it under a light, mist, and the memory of where it has been (`damp`). Tier
+  // 0 keeps the glints on the line, which cost no texture reads and are what make water read as
+  // wet at all; the rest are tier 1's and 2's, the memory being the dearest of them.
   tiers: [
-    { casters: 3, soft: 0, shaft: 0, bend: 0, disperse: 0, fringe: 0, bloom: 0 },
-    { casters: 6, soft: 0, shaft: 1, bend: 1, disperse: 0, fringe: 0, bloom: 1 },
-    { casters: 6, soft: 1, shaft: 1, bend: 1, disperse: 1, fringe: 1, bloom: 1 },
+    { casters: 3, soft: 0, shaft: 0, bend: 0, disperse: 0, fringe: 0, bloom: 0, glint: 1, reflect: 0, mist: 0, damp: 0 },
+    { casters: 6, soft: 0, shaft: 1, bend: 1, disperse: 0, fringe: 0, bloom: 1, glint: 1, reflect: 1, mist: 1, damp: 1 },
+    { casters: 6, soft: 1, shaft: 1, bend: 1, disperse: 1, fringe: 1, bloom: 1, glint: 1, reflect: 1, mist: 1, damp: 1 },
   ],
   // How long a change of tier takes, in seconds, and a shadow gained or lost with it.
   fade: 0.6,
@@ -198,6 +224,93 @@ export const P = {
   // The vignette: how dark the corners go, and how much more under water.
   vignette: 0.36,
   vignetteWet: 0.12,
+
+  // Glints: the lights thrown back by the water. A still surface is a mirror, so a light above
+  // it shows on the surface line under it, spreading wider the higher the light hangs; broken
+  // water, spray and a fast stream are rough, and catch any light near enough, whatever its
+  // angle. `glint` is how bright they are against the light itself, out to `glintReach` times a
+  // light's radius. The mirror's image is `glintWidth` either side of the point under the light,
+  // and `glintSpread` more for each pixel of height. Water faster than the first of
+  // `glintBroken` starts to scatter, and fully at the second. Only a light of the first of
+  // `glintFrom` in strength glints at all, and fully from the second: a glint is a bright
+  // thing's image, and the player's own faint light would otherwise put a glare under them
+  // wherever they stood in water.
+  glint: 6,
+  glintReach: 1.4,
+  glintWidth: 4,
+  glintSpread: 0.3,
+  glintBroken: [80, 220],
+  glintFrom: [0.3, 0.7],
+  // How much the pale band under the line and a loose droplet take, against the line's 1; how
+  // much of the mirror's image reaches into the body under the line, in dashes, as a lamp's
+  // reflection breaks up on water, fading out by `glintDeep` of the lens's depth; and how far
+  // the water's own colour gives way to a glint's at its brightest.
+  glintFoam: 0.8,
+  glintSpray: 1,
+  glintColumn: 0.8,
+  glintDeep: 0.55,
+  glintTint: 0.6,
+  // Broken water flashes: this fraction of its pixels at a time, changing this often a second,
+  // each this bright against a mirror's glint. A flash is a single pixel, and as bright as a
+  // mirror's it would bloom into a white blur over a whole stream.
+  twinkle: 0.2,
+  twinkleRate: 7,
+  glintRough: 0.25,
+  // A glint is seen only where the water is lit, by how far the light there stands over the
+  // cave's ambient, so that a light behind a wall does not glint on water it cannot reach.
+  glintShade: [0.02, 0.25],
+
+  // Mist: where fast water meets still, and where a stream lands, a pale veil rises into the
+  // air. It is read from the liquid's velocity in the lens, at the light texture's size and
+  // pinned to the level as that is, and kept from frame to frame so that it can drift and fade.
+  // A place sends up mist where the water within `mistTap` pixels of it moves differently, by
+  // the first of `mistShear` in pixels a second and fully by the second, and only where that
+  // water meets the air. It is the velocities that are compared and not the speeds, so a stream
+  // turned aside by a floor makes mist as well as one falling into a pool; a stream falling
+  // freely is all one velocity, and makes none along its length.
+  mistTap: 2,
+  mistShear: [30, 130],
+  // How fast it gathers, how long it lasts (seconds to a third), the most it can thicken to, how
+  // fast it rises and wanders sideways in pixels a second.
+  mistRate: 4,
+  mistLife: 1.0,
+  mistCap: 1.4,
+  mistRise: 20,
+  mistDrift: 7,
+  // How much it veils at its thickest, its colour, lit by what lights the air with a little of
+  // its own, and how much less of it is seen over the drawing in front and over the water.
+  mist: 0.4,
+  mistTint: [0.8, 0.9, 1.0],
+  mistGlow: 0.12,
+  mistBehind: 0.6,
+  mistOnWater: 0.5,
+
+  // The memory of wetness: one number a cell of the liquid's grid, 1 where there is water now,
+  // drying slowly once it has gone. A cell is wet from the first of `wetFrom` of the resting
+  // density, fully at the second. A solid cell under wet ones soaks up `wetSoak` of it for each
+  // cell down, two cells below the face, so a floor is wet a little way down and not only at
+  // its face, which is a single pixel of the drawing.
+  wetFrom: 0.06,
+  wetFull: 0.45,
+  wetSoak: 0.85,
+  // How many seconds a wet place takes to dry, and how much faster it dries where a neighbour
+  // either side is drier, a second, which is what dries a patch from its edges inwards. Some
+  // places dry faster than others, by up to `dryBlotch` either way, in patches `dryBlotchSize`
+  // cells across, so that it dries in blotches and not as a fading block.
+  dryTime: 10,
+  dryEdge: 1.2,
+  dryBlotch: 0.5,
+  dryBlotchSize: 5,
+  // What wetness does to the level: how much darker a wet solid goes and a wet wall behind,
+  // and how much it shines: with the light on it over the cave's dark (so that it is a gloss
+  // near a light and nothing in the dark), and with the glints of the lights above a wet
+  // floor's face as still water takes them. The face of a floor, its top cell, takes all of
+  // it and the solid under its face `sheenSide` of it.
+  darken: 0.5,
+  darkenBack: 0.25,
+  sheen: 0.7,
+  sheenGlint: 1.2,
+  sheenSide: 0.15,
 };
 
 const f = (n) => (Number.isInteger(n) ? n.toFixed(1) : String(n));
@@ -206,12 +319,18 @@ const v3 = (c) => `vec3f(${c.map(f).join(', ')})`;
 const COMMON = /* wgsl */ `
 // \`origin\` and \`lightRes\` are where the light texture lies in the level and how much of
 // it it covers. \`casters\` is how many of the first lights have a row of the shadow texture,
-// and the weights after it are the parts of the look, as in P.tiers.
+// and the weights after it are the parts of the look, as in P.tiers. \`dt\` is how far the
+// picture's clock has gone since the last frame, \`shift\` how many light texels the light
+// texture's corner has moved since the mist was last made, and the two \`keep\` flags whether
+// the mist and the memory of wetness carry on from last frame or start again from nothing.
 struct Frame {
   cam: vec2f, res: vec2f, origin: vec2f, lightRes: vec2f,
   time: f32, shake: f32, wet: f32, lightCount: u32,
   casters: u32, soft: f32, shaft: f32, bend: f32,
-  disperse: f32, fringe: f32, bloom: f32,
+  disperse: f32, fringe: f32, bloom: f32, glint: f32,
+  reflect: f32, mist: f32, damp: f32, dt: f32,
+  shift: vec2f, keepMist: f32, keepWet: f32,
+  parity: f32,
 };
 struct Light { pos: vec2f, radius: f32, strength: f32, color: vec3f, shadow: f32 };
 struct V { @builtin(position) pos: vec4f, @location(0) uv: vec2f };
@@ -376,8 +495,110 @@ fn fs(in: V) -> Lit {
 }
 `;
 
+// The memory of wetness, a texel a cell of the liquid's grid, so it belongs to the level and
+// not the screen: it looks the same wherever the camera is, and dries off screen as on it.
+// Where there is water now a cell is wet; otherwise it dries from what it was last frame, the
+// faster where a neighbour beside it is drier. Which neighbour is looked at swaps each frame,
+// so that one smooth read stands for both and a patch dries from either side alike.
+const WET = /* wgsl */ `${COMMON}
+@group(0) @binding(0) var<uniform> frame: Frame;
+@group(0) @binding(1) var<storage, read> grid: array<vec4f>;
+@group(0) @binding(2) var prev: texture_2d<f32>;
+@group(0) @binding(3) var soft: sampler;
+
+fn cellAt(c: vec2i) -> vec4f {
+  let cc = clamp(c, vec2i(0), vec2i(${GW - 1}, ${GH - 1}));
+  return grid[u32(cc.y) * ${GW}u + u32(cc.x)];
+}
+fn hash(c: vec2f) -> f32 {
+  return fract(sin(dot(c, vec2f(127.1, 311.7))) * 43758.5453);
+}
+// Smooth noise in patches, fixed to the level, so that some places stay wet longer than others.
+fn blotch(c: vec2f) -> f32 {
+  let p = c / ${f(P.dryBlotchSize)};
+  let i = floor(p);
+  let t = p - i;
+  let s = t * t * (3.0 - 2.0 * t);
+  let a = mix(hash(i), hash(i + vec2f(1.0, 0.0)), s.x);
+  let b = mix(hash(i + vec2f(0.0, 1.0)), hash(i + vec2f(1.0, 1.0)), s.x);
+  return mix(a, b, s.y) * 2.0 - 1.0;
+}
+
+@fragment
+fn fs(in: V) -> @location(0) vec4f {
+  let c = vec2i(in.pos.xy);
+  let here = cellAt(c);
+  var now = smoothstep(${f(P.wetFrom)}, ${f(P.wetFull)}, here.x / ${f(T.rest)});
+  // A solid cell holds no water, but the grid's blur reaches one cell into it; the one under
+  // that soaks up what is above it, so a floor is wet a little way down.
+  if ((u32(here.w) & 3u) != 0u) {
+    let up = vec2f(cellAt(c - vec2i(0, 1)).x, cellAt(c - vec2i(0, 2)).x) / ${f(T.rest)};
+    let soaked = smoothstep(vec2f(${f(P.wetFrom)}), vec2f(${f(P.wetFull)}), up) * vec2f(${f(P.wetSoak)}, ${f(P.wetSoak * P.wetSoak)});
+    now = max(now, max(soaked.x, soaked.y));
+  }
+  if (frame.keepWet < 0.5) { return vec4f(now, 0.0, 0.0, 1.0); }
+  let was = textureLoad(prev, c, 0).r;
+  // Half way between this cell and the one beside it is the mean of the two, in one read.
+  let side = select(-0.5, 0.5, frame.parity > 0.5);
+  let pair = textureSampleLevel(prev, soft, (vec2f(c) + vec2f(0.5 + side, 0.5)) / vec2f(${GW}.0, ${GH}.0), 0.0).r;
+  let edge = max(0.0, was - pair) * 2.0;
+  let rate = (1.0 + ${f(P.dryBlotch)} * blotch(vec2f(c))) / ${f(P.dryTime)} + ${f(P.dryEdge)} * edge;
+  return vec4f(max(now, was - frame.dt * rate), 0.0, 0.0, 1.0);
+}
+`;
+
+// Mist, a texel for each of the light texture's and pinned to the level in the same way. Each
+// frame what was there rises a little and wanders, carried across when the texture's corner
+// moves with the camera, and fades; and wherever the liquid in the lens under this texel meets
+// the air while fast beside slow, or fast at all, more gathers.
+const MIST = /* wgsl */ `${COMMON}
+@group(0) @binding(0) var<uniform> frame: Frame;
+@group(0) @binding(1) var lensTex: texture_2d<f32>;
+@group(0) @binding(2) var prev: texture_2d<f32>;
+@group(0) @binding(3) var soft: sampler;
+
+@fragment
+fn fs(in: V) -> @location(0) vec4f {
+  let size = vec2f(textureDimensions(prev));
+  let wp = frame.origin + in.pos.xy * ${f(P.lightScale)};
+  let top = vec2i(frame.res) - vec2i(1);
+  var lo = vec2f(10000.0);
+  var hi = vec2f(-10000.0);
+  var water = false;
+  var open = false;
+  for (var i = 0; i < 4; i++) {
+    let o = vec2f(f32(i & 1) * 2.0 - 1.0, f32(i >> 1u) * 2.0 - 1.0) * ${f(P.mistTap)};
+    let l = textureLoad(lensTex, clamp(vec2i(floor(wp + o - frame.cam)), vec2i(0), top), 0);
+    if (l.a < 0.1) { open = true; continue; }
+    // Spray and the surface line are where the water meets the air. A droplet carries no
+    // velocity in the lens, so it says only that, or every falling stream's ragged edge would
+    // read as fast beside still.
+    if (l.a < 0.4) { open = true; continue; }
+    if (l.a > 0.9) { open = true; }
+    let v = (l.rg - 0.5) * 800.0;
+    lo = min(lo, v);
+    hi = max(hi, v);
+    water = true;
+  }
+  var source = 0.0;
+  if (water && open) { source = smoothstep(${f(P.mistShear[0])}, ${f(P.mistShear[1])}, length(hi - lo)); }
+  var was = 0.0;
+  if (frame.keepMist > 0.5) {
+    // What is here now was a little below last frame, and to one side by a drift that varies
+    // with height and time, so the veil curls as it rises.
+    let drift = vec2f(sin(wp.y * 0.07 + frame.time * 0.8) * ${f(P.mistDrift)}, ${f(P.mistRise)}) * frame.dt / ${f(P.lightScale)};
+    let q = in.pos.xy + frame.shift + drift;
+    if (all(q >= vec2f(0.0)) && all(q <= size)) { was = textureSampleLevel(prev, soft, q / size, 0.0).r; }
+  }
+  let m = min(${f(P.mistCap)}, was * exp(-frame.dt / ${f(P.mistLife)}) + source * ${f(P.mistRate)} * frame.dt);
+  return vec4f(m, 0.0, 0.0, 1.0);
+}
+`;
+
 // The picture at the game's own size, lit. Everything is read at whole pixels, so nothing
 // drawn is blurred; only the light, which is sampled smoothly, varies within a flat colour.
+// The glints, the mist and the wetness are light too: they brighten, veil and darken whole
+// pixels without moving or mixing them.
 const SCENE = /* wgsl */ `${COMMON}
 @group(0) @binding(0) var<uniform> frame: Frame;
 @group(0) @binding(1) var backTex: texture_2d<f32>;
@@ -387,6 +608,34 @@ const SCENE = /* wgsl */ `${COMMON}
 @group(0) @binding(5) var lightTex: texture_2d<f32>;
 @group(0) @binding(6) var soft: sampler;
 @group(0) @binding(7) var shaftTex: texture_2d<f32>;
+@group(0) @binding(8) var<uniform> lights: array<Light, ${MAX_LIGHTS}>;
+@group(0) @binding(9) var wetTex: texture_2d<f32>;
+@group(0) @binding(10) var mistTex: texture_2d<f32>;
+@group(0) @binding(11) var mask: texture_2d<u32>;
+
+// The lights as the water throws them back at a place: \`mirror\` as a still surface does, each
+// light's image straight under it and wider the higher it hangs, and \`rough\` as broken water
+// does, each light caught by how near it is. Lights are a uniform, so this reads no texture.
+struct Glint { mirror: vec3f, rough: vec3f };
+fn glints(wp: vec2f) -> Glint {
+  var g = Glint(vec3f(0.0), vec3f(0.0));
+  for (var i = 0u; i < frame.lightCount; i++) {
+    let l = lights[i];
+    let v = wp - l.pos;
+    let r = l.radius * ${f(P.glintReach)};
+    let d2 = dot(v, v);
+    if (d2 >= r * r) { continue; }
+    let fall = 1.0 - d2 / (r * r);
+    let c = l.color * l.strength * smoothstep(${f(P.glintFrom[0])}, ${f(P.glintFrom[1])}, l.strength) * fall * fall;
+    let w = ${f(P.glintWidth)} + ${f(P.glintSpread)} * abs(v.y);
+    g.mirror += c * exp(-v.x * v.x / (w * w)) * smoothstep(-6.0, 4.0, v.y);
+    g.rough += c;
+  }
+  return g;
+}
+fn hash(p: vec2f) -> f32 {
+  return fract(sin(dot(p, vec2f(127.1, 311.7))) * 43758.5453);
+}
 
 // Two bent wave trains crossed: where their product passes through nothing there is a thin
 // bright line, and the lines wander as the trains slide past each other.
@@ -406,9 +655,18 @@ fn fs(in: V) -> @location(0) vec4f {
   let luv = (wp + 0.5 - frame.origin) / frame.lightRes;
   let light = textureSampleLevel(lightTex, soft, luv, 0.0).rgb;
   let lens = textureLoad(lensTex, p, 0);
+  let ambient = mix(${v3(P.ambient)}, ${v3(P.ambientWet)}, frame.wet);
+  // How much more than the cave's own dark this place is lit: what a glint or a sheen needs.
+  let over = max(light - ambient, vec3f(0.0));
+  let shown = smoothstep(${f(P.glintShade[0])}, ${f(P.glintShade[1])}, max(over.r, max(over.g, over.b)));
+  // The memory of wetness, sampled smoothly: it shades whole pixels as light does.
+  var damp = 0.0;
+  if (frame.damp > 0.0) {
+    damp = textureSampleLevel(wetTex, soft, (wp + 0.5) / ${f(CELL)} / vec2f(${GW}.0, ${GH}.0), 0.0).r * frame.damp;
+  }
   var under: vec3f;
   if (lens.a < 0.1) {
-    under = textureLoad(backTex, p, 0).rgb * light;
+    under = textureLoad(backTex, p, 0).rgb * light * (1.0 - ${f(P.darkenBack)} * damp);
   } else {
     let vel = (lens.rg - 0.5) * 800.0;
     let depth = lens.b;
@@ -438,11 +696,72 @@ fn fs(in: V) -> @location(0) vec4f {
     else if (lens.a > 0.6) { cover = ${f(P.foam)}; shine = ${f(0.5 + P.crestShine / 2)}; }
     let water = textureLoad(waterTex, p, 0).rgb * lit * shine;
     under = mix(wall, water, cover);
+
+    // The lights thrown back. The surface line, the pale band under it and loose droplets take
+    // them; under a light the body takes a broken reflection a little way down, at tiers that
+    // have it. Water is a mirror while it is still and rough once it is broken or fast. Every
+    // pattern here is a function of the level's pixel and the clock, so it holds still as the
+    // camera moves.
+    if (frame.glint > 0.0 && shown > 0.0) {
+      let t = frame.time;
+      let rough = smoothstep(${f(P.glintBroken[0])}, ${f(P.glintBroken[1])}, length(vel));
+      // How much of a mirror's glint and of a rough one this pixel takes. A fast body takes
+      // neither: it is the line, the pale band and the droplets of broken water that sparkle,
+      // and a whole stream lit up would wash out its drawing.
+      var mirror = 0.0;
+      var scatter = 0.0;
+      if (lens.a > 0.9) { mirror = 1.0 - rough; scatter = rough; }
+      else if (lens.a > 0.6) { mirror = ${f(P.glintFoam)} * (1.0 - rough); scatter = ${f(P.glintFoam)} * rough; }
+      else if (lens.a < 0.4) { scatter = ${f(P.glintSpray)}; }
+      else { mirror = ${f(P.glintColumn)} * (1.0 - smoothstep(0.0, ${f(P.glintDeep)}, depth)) * (1.0 - rough) * frame.reflect; }
+      if (mirror + scatter > 0.0) {
+        let g = glints(wp);
+        // The line glitters in dashes that run along it; the reflection under it is shorter
+        // dashes, each row to its own phase, as a lamp's image breaks up on ripples.
+        var run: f32;
+        if (lens.a > 0.6) {
+          run = 0.45 + 0.55 * smoothstep(0.1, 0.8, sin(wp.x * 0.5 - t * 2.4 + 1.7 * sin(wp.x * 0.13 + t * 0.8)));
+        } else {
+          run = smoothstep(0.35, 0.85, sin(wp.x * 0.45 + wp.y * 2.3 + t * 1.6 + 1.5 * sin(wp.y * 0.7 - t * 1.1)));
+        }
+        // Broken water flashes, a few pixels at a time, each for a moment.
+        let flash = step(${f(1 - P.twinkle)}, hash(wp + floor(t * ${f(P.twinkleRate)}) * vec2f(17.3, 5.1)));
+        let gl = (g.mirror * run * mirror + g.rough * flash * scatter * ${f(P.glintRough)}) * shown * ${f(P.glint)} * frame.glint;
+        // A glint is the light's colour, so the water's own colour gives way to it a little: on
+        // the white line, adding alone would only make it whiter.
+        let strong = min(1.0, max(gl.r, max(gl.g, gl.b)));
+        under = under * (1.0 - ${f(P.glintTint)} * strong) + gl;
+      }
+    }
   }
   let front = textureLoad(frontTex, p, 0);
-  var air = max(light - mix(${v3(P.ambient)}, ${v3(P.ambientWet)}, frame.wet), vec3f(0.0)) * ${f(P.haze)};
+  var litFront = front.rgb * light;
+  // Wet solids: darker, and glossy where the light is on them. A floor's face, a solid cell with
+  // open air over it, takes the lights' glints as still water would; the solid under the face
+  // takes less of the gloss. Only what is drawn in front and is solid in the mask is touched, so
+  // the player and the things in front of the level stay as they are.
+  if (damp > 0.01 && front.a > 0.0) {
+    let cell = vec2i(floor(wp / ${f(CELL)}));
+    let m = textureLoad(mask, clamp(cell, vec2i(0), vec2i(${GW - 1}, ${GH - 1})), 0).r;
+    if ((m & 3u) != 0u) {
+      let face = (textureLoad(mask, clamp(cell - vec2i(0, 1), vec2i(0), vec2i(${GW - 1}, ${GH - 1})), 0).r & 3u) == 0u;
+      var gloss = over * ${f(P.sheen)};
+      if (face && frame.glint > 0.0) { gloss += glints(wp).mirror * shown * ${f(P.sheenGlint)}; }
+      if (!face) { gloss *= ${f(P.sheenSide)}; }
+      litFront = litFront * (1.0 - ${f(P.darken)} * damp) + gloss * damp * front.a;
+    }
+  }
+  var air = over * ${f(P.haze)};
   if (frame.shaft > 0.0) { air += textureSampleLevel(shaftTex, soft, luv, 0.0).rgb * ${f(P.shaft)}; }
-  return vec4f(front.rgb * light + under * (1.0 - front.a) + air, 1.0);
+  var col = litFront + under * (1.0 - front.a) + air;
+  // Mist veils what is behind it with its own pale colour, lit as the air is, less over what is
+  // drawn in front and over the water it rises from.
+  if (frame.mist > 0.0) {
+    let m = min(1.0, textureSampleLevel(mistTex, soft, luv, 0.0).r);
+    let veil = m * ${f(P.mist)} * frame.mist * (1.0 - ${f(P.mistBehind)} * front.a) * select(1.0, ${f(P.mistOnWater)}, lens.a >= 0.1);
+    col = col * (1.0 - 0.5 * veil) + ${v3(P.mistTint)} * (light + ${f(P.mistGlow)}) * veil;
+  }
+  return vec4f(col, 1.0);
 }
 `;
 
@@ -570,10 +889,14 @@ export async function createPost(liquid, layers) {
     });
   };
   const adding = { color: { srcFactor: 'one', dstFactor: 'one' }, alpha: { srcFactor: 'one', dstFactor: 'one' } };
-  const [shadow, edge, light, scene, bright, down, up, final] = await Promise.all([
+  // The memory of wetness and the mist are one number a texel, each kept between frames.
+  const ONE = 'r16float';
+  const [shadow, edge, light, wetPipe, mistPipe, scene, bright, down, up, final] = await Promise.all([
     pipeline(SHADOW, 'post shadow', [HDR]),
     pipeline(EDGE, 'post edge', [HDR]),
     pipeline(LIGHT, 'post light', [HDR, HDR]),
+    pipeline(WET, 'post wet', [ONE]),
+    pipeline(MIST, 'post mist', [ONE]),
     pipeline(SCENE, 'post scene', [HDR]),
     pipeline(BRIGHT, 'post bright', [HDR]),
     pipeline(BLUR, 'post down', [HDR], { constants: { SPREAD: 1, GAIN: 1 } }),
@@ -598,6 +921,12 @@ export async function createPost(liquid, layers) {
   const shaftView = texture(LW, LH, HDR).createView();
   const sceneView = texture(W, H, HDR).createView();
   const glow = [2, 4, 8, 16].map((n) => texture(W / n, H / n, HDR).createView());
+  // Each is a pair, read from one and written to the other, turn about. The memory can be copied
+  // out, for a tool to see that it is wet where water has been and empty after a restart.
+  const kept = GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_SRC;
+  const wetTex = [0, 1].map(() => texture(GW, GH, ONE, kept));
+  const wetViews = wetTex.map((t) => t.createView());
+  const mistViews = [0, 1].map(() => texture(LW, LH, ONE).createView());
 
   // Which cells light passes, a byte a cell like the mask: 1 for glass, 2 for a grate, and
   // nothing for everything else. Neither ever moves, so this is written once; everything that
@@ -617,11 +946,12 @@ export async function createPost(liquid, layers) {
 
   const soft = device.createSampler({ magFilter: 'linear', minFilter: 'linear', addressModeU: 'clamp-to-edge', addressModeV: 'clamp-to-edge' });
   const hard = device.createSampler({ magFilter: 'nearest', minFilter: 'nearest' });
-  // The frame's numbers, laid out as the Frame struct is: four pairs, then one number a slot.
-  const frameData = new ArrayBuffer(96);
+  // The frame's numbers, laid out as the Frame struct is: four pairs, then one number a slot
+  // with one more pair, `shift`, at slot 24.
+  const frameData = new ArrayBuffer(128);
   const frameF = new Float32Array(frameData);
   const frameU = new Uint32Array(frameData);
-  const frameBuf = device.createBuffer({ size: 96, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
+  const frameBuf = device.createBuffer({ size: 128, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
   const lightBuf = device.createBuffer({ size: MAX_LIGHTS * LIGHT_FLOATS * 4, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
   // The lights as the shaders want them: the ones that cast a shadow first, a row each, then the rest.
   const ordered = new Float32Array(MAX_LIGHTS * LIGHT_FLOATS);
@@ -634,10 +964,41 @@ export async function createPost(liquid, layers) {
 
   // How much of each part of the look is being done now. It follows the tier asked for, a
   // little each frame, and starts at whatever the first frame asks.
-  const mix = { soft: 0, shaft: 0, bend: 0, disperse: 0, fringe: 0, bloom: 0 };
+  const mix = { soft: 0, shaft: 0, bend: 0, disperse: 0, fringe: 0, bloom: 0, glint: 0, reflect: 0, mist: 0, damp: 0 };
   const parts = Object.keys(mix);
   let started = false;
   let lastDraw = 0;
+  // The memory needs the liquid's grid; a liquid that does not hand it out leaves the memory out.
+  const memory = !!liquid.gridBuffer;
+  // Which of each pair holds the latest, and whether it is to be carried on from or started
+  // again: it is started again on the first frame, after a restart, after the picture's clock
+  // goes back, and after a stretch at a tier without it, so that nothing stale comes back.
+  // `corner` is where the light texture's corner was when the mist was last made.
+  let wetAt = 0;
+  let mistAt = 0;
+  let wetFresh = true;
+  let mistFresh = true;
+  let corner = [0, 0];
+  let lastTime = null;
+  let frames = 0;
+  let forgotten = 0;
+  let settling = false;
+  const forget = () => {
+    wetFresh = true;
+    mistFresh = true;
+    settling = true;
+    forgotten++;
+  };
+  // The level's restart resets the liquid, and the pass is told of it by wrapping that one call:
+  // nothing in what `draw` is given says that the level has begun again, and the picture's clock
+  // runs straight on through a restart. A clock that does go back is taken as a restart too.
+  if (typeof liquid.reset === 'function') {
+    const resetLiquid = liquid.reset;
+    liquid.reset = function (...args) {
+      forget();
+      return resetLiquid.apply(this, args);
+    };
+  }
   // The lights that have a row of the shadow texture, in row order: where each was last frame,
   // how much of its shadow it casts now (eased, so that it never pops), and its place in this
   // frame's list. And where every casting light was last frame, to tell one that has just
@@ -651,11 +1012,20 @@ export async function createPost(liquid, layers) {
   // One draw of a whole target: where it goes, with what, whether what is there is kept, and
   // whether it is needed at all this frame.
   const glowing = () => mix.bloom > 0;
+  // The pairs' stages read from the one that holds the latest, so each has a group for either,
+  // and the scene one for each way the two pairs can stand.
+  const wetGroups = memory ? wetViews.map((v) => bind(wetPipe, [frameBuf, liquid.gridBuffer, v, soft])) : [];
+  const mistGroups = mistViews.map((v) => bind(mistPipe, [frameBuf, water.lens, v, soft]));
+  const sceneGroups = wetViews.map((w) =>
+    mistViews.map((m) => bind(scene, [frameBuf, back.view, water.color, water.lens, front.view, lightView, soft, shaftView, lightBuf, w, m, liquid.mask])),
+  );
   const stages = [
     { pipe: shadow, to: [reachView], group: bind(shadow, [frameBuf, lightBuf, liquid.mask, seeView]), when: () => rows.length > 0 },
     { pipe: edge, to: [shadowView], group: bind(edge, [reachView]), when: () => rows.length > 0 },
     { pipe: light, to: [lightView, shaftView], group: bind(light, [frameBuf, lightBuf, shadowView, liquid.mask, seeView]) },
-    { pipe: scene, to: [sceneView], group: bind(scene, [frameBuf, back.view, water.color, water.lens, front.view, lightView, soft, shaftView]) },
+    { pipe: wetPipe, to: () => [wetViews[1 - wetAt]], group: () => wetGroups[wetAt], when: () => memory && mix.damp > 0, done: () => (wetAt = 1 - wetAt) },
+    { pipe: mistPipe, to: () => [mistViews[1 - mistAt]], group: () => mistGroups[mistAt], when: () => mix.mist > 0, done: () => (mistAt = 1 - mistAt) },
+    { pipe: scene, to: [sceneView], group: () => sceneGroups[wetAt][mistAt] },
     { pipe: bright, to: [glow[0]], group: bind(bright, [frameBuf, sceneView, soft]), when: glowing },
     ...[0, 1, 2].map((i) => ({ pipe: down, to: [glow[i + 1]], group: bind(down, [glow[i], soft]), when: glowing })),
     ...[3, 2, 1].map((i) => ({ pipe: up, to: [glow[i - 1]], group: bind(up, [glow[i], soft]), keep: true, when: glowing })),
@@ -682,25 +1052,84 @@ export async function createPost(liquid, layers) {
       scene: W * H * (5 + (t.disperse ? 1 : 0) + (t.shaft ? 1 : 0)),
       glow: t.bloom ? 4 * (2 * glowPixels[0] + 2 * glowPixels[1] + 2 * glowPixels[2] + glowPixels[3]) : 0,
       final: layers.screen.width * layers.screen.height * (2 + (t.bloom ? 1 : 0) + (t.fringe ? 2 : 0)),
+      // The glints read no texture: the lights are a uniform. They cost arithmetic, a loop over
+      // the lights for each pixel of the water's surface and the band under it, and for each
+      // pixel of a wet floor's face.
+      glint: 0,
+      // Mist: four reads of the lens and one of last frame's mist a texel, then one a pixel.
+      mist: t.mist ? LW * LH * 5 + W * H : 0,
+      // The memory: a cell's grid, the grid in the two cells over a solid one, last frame's and
+      // a smooth read beside it, every cell of the level a frame (buffer reads counted as
+      // texture reads); then a pixel reads it and the mask twice.
+      damp: t.damp && memory ? GW * GH * 5 + W * H * 3 : 0,
     };
-    cost.total = cost.shadow + cost.light + cost.scene + cost.glow + cost.final;
+    cost.total = cost.shadow + cost.light + cost.scene + cost.glow + cost.final + cost.mist + cost.damp;
     return cost;
   };
 
+  // How wet the memory is, copied back from the GPU: the sum over every cell, how many cells are
+  // more than a tenth wet, and the wettest, over the whole level or over a box of cells given as
+  // [x0, y0, x1, y1]. For a tool, to see it fill and dry and be forgotten.
+  const half = (h) => {
+    const e = (h >> 10) & 31;
+    const m = h & 1023;
+    return e === 0 ? m / 16777216 : e === 31 ? Infinity : (1 + m / 1024) * 2 ** (e - 15);
+  };
+  const wetRow = Math.ceil((GW * 2) / 256) * 256;
+  async function wetness([x0, y0, x1, y1] = [0, 0, GW, GH]) {
+    const out = device.createBuffer({ size: wetRow * GH, usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.MAP_READ });
+    const enc = device.createCommandEncoder();
+    enc.copyTextureToBuffer({ texture: wetTex[wetAt] }, { buffer: out, bytesPerRow: wetRow }, [GW, GH]);
+    device.queue.submit([enc.finish()]);
+    await out.mapAsync(GPUMapMode.READ);
+    const raw = new Uint16Array(out.getMappedRange());
+    let sum = 0;
+    let cells = 0;
+    let most = 0;
+    for (let y = Math.max(0, y0); y < Math.min(GH, y1); y++) {
+      for (let x = Math.max(0, x0); x < Math.min(GW, x1); x++) {
+        const v = half(raw[(y * wetRow) / 2 + x]);
+        sum += v;
+        if (v > 0.1) cells++;
+        if (v > most) most = v;
+      }
+    }
+    out.unmap();
+    out.destroy();
+    return { sum, cells, most, fresh: wetFresh };
+  }
+
   // For a tool or the console: `pin` holds the pass at a tier whatever `draw` is asked for
   // (the address's `tier=1` sets it from the start), and the rest is there to be read.
+  // `forgot` counts the times the mist and the memory have been started again.
   const pinned = new URLSearchParams(globalThis.location?.search ?? '').get('tier');
-  const hook = { pin: pinned === null || pinned === '' ? null : Number(pinned), tier: 2, mix, ceiling, rows: () => rows.map((r) => ({ x: r.x, y: r.y, w: r.w })) };
+  const hook = {
+    pin: pinned === null || pinned === '' ? null : Number(pinned),
+    tier: 2,
+    mix,
+    ceiling,
+    rows: () => rows.map((r) => ({ x: r.x, y: r.y, w: r.w })),
+    wetness,
+    get forgot() {
+      return forgotten;
+    },
+  };
   globalThis.sluicePost = hook;
 
-  const fill = (enc, { pipe, to, group, keep }) => {
+  const fill = (enc, { pipe, to, group, keep, done }) => {
     const pass = enc.beginRenderPass({
-      colorAttachments: to.map((view) => ({ view, clearValue: { r: 0, g: 0, b: 0, a: 1 }, loadOp: keep ? 'load' : 'clear', storeOp: 'store' })),
+      colorAttachments: (typeof to === 'function' ? to() : to).map((view) => ({
+        view,
+        clearValue: { r: 0, g: 0, b: 0, a: 1 },
+        loadOp: keep ? 'load' : 'clear',
+        storeOp: 'store',
+      })),
     });
     pass.setPipeline(pipe);
-    pass.setBindGroup(0, group);
+    pass.setBindGroup(0, typeof group === 'function' ? group() : group);
     pass.draw(3);
     pass.end();
+    done?.();
   };
 
   // Which lights cast this frame, and how much. The lights.js order is by worth and shuffles
@@ -777,9 +1206,18 @@ export async function createPost(liquid, layers) {
     lastDraw = now;
     started = true;
     for (const part of parts) {
-      const want = P.tiers[tier][part];
+      const want = P.tiers[tier][part] ?? 0;
       mix[part] = want > mix[part] ? Math.min(want, mix[part] + moved) : Math.max(want, mix[part] - moved);
     }
+    if (!memory) mix.damp = 0;
+    // The mist and the memory run on the picture's clock, so they stand still on the pause. A
+    // stretch without one, once it has faded out, leaves it to start again from nothing.
+    const clock = Number.isFinite(time) ? time : 0;
+    if (lastTime !== null && clock < lastTime - 1e-3) forget();
+    const dt = lastTime === null ? 0 : Math.max(0, Math.min(0.1, clock - lastTime));
+    lastTime = clock;
+    if (!(mix.damp > 0)) wetFresh = true;
+    if (!(mix.mist > 0)) mistFresh = true;
 
     // The casting lights go first, a row each and in the rows' order, each with its shadow
     // scaled by how far it has come in; then every other light, as it came.
@@ -818,6 +1256,17 @@ export async function createPost(liquid, layers) {
     frameF[16] = mix.disperse;
     frameF[17] = mix.fringe;
     frameF[18] = mix.bloom;
+    frameF[19] = mix.glint;
+    frameF[20] = mix.reflect;
+    frameF[21] = mix.mist;
+    frameF[22] = mix.damp;
+    frameF[23] = dt;
+    // The mist is carried across by however many whole light texels the corner has moved.
+    frameF[24] = mistFresh ? 0 : (frameF[4] - corner[0]) / P.lightScale;
+    frameF[25] = mistFresh ? 0 : (frameF[5] - corner[1]) / P.lightScale;
+    frameF[26] = mistFresh ? 0 : 1;
+    frameF[27] = wetFresh ? 0 : 1;
+    frameF[28] = frames++ & 1;
     device.queue.writeBuffer(frameBuf, 0, frameData);
     device.queue.writeBuffer(lightBuf, 0, ordered);
     water.draw(cam.x, cam.y, time);
@@ -826,7 +1275,18 @@ export async function createPost(liquid, layers) {
     for (const stage of stages) if (!stage.when || stage.when()) fill(enc, stage);
     fill(enc, { pipe: final, to: [ctx.getCurrentTexture().createView()], group: finalGroup });
     device.queue.submit([enc.finish()]);
+    // After a restart the grid still holds the old water until the liquid has stepped, so both
+    // keep starting from nothing until the picture's clock has moved.
+    if (settling && dt > 0) settling = false;
+    if (settling) return;
+    if (mix.mist > 0) {
+      mistFresh = false;
+      corner = [frameF[4], frameF[5]];
+    }
+    if (memory && mix.damp > 0) wetFresh = false;
   }
 
-  return { draw };
+  // `reset` starts the mist and the memory of wetness again, for a caller that knows the level
+  // has restarted; wrapping the liquid's reset above does the same for today's caller.
+  return { draw, reset: forget };
 }
