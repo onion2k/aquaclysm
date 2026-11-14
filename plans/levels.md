@@ -303,3 +303,13 @@ each on a made-up level). Each lesson is given with the rule that holds it, in b
 - **A stage's search keys a resting place by where it is,** not by what the player holds
   there: prove what comes after a gift with `holds`, not by taking the gift mid-stage. Prose: it
   is the proof's, as above.
+- **A wheel cannot turn a pump that must stop.** Its `out` is how far it has wound, and it
+  never comes down. A pump is turned by something whose `out` follows the water there now:
+  a well or a pit the stream falls through, with a floor to its reading so a stray drop
+  does not turn it. Prose: no rule holds it, and a turner made for the job would be a kind
+  worth having (found on level five, 2026-11-14).
+- **The rules cannot see water that fills a basin and runs over.** Their flood falls and
+  runs and never rises: a wheel, a bucket or a pipe's mouth fed only by an overflow is told
+  it is fed by nothing. Feed the main line by a falling or a running path. Prose: it is the
+  rules' own limit.
+- **A pipe's own `out` reads low at a high flow** (88 said, with about 790 a second passing).
