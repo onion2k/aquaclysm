@@ -37,11 +37,18 @@ What it changes that is already proved: nothing, where it is not pressed. The pr
 levels one to three are proved again with it: a place only a dive reaches must have a way
 out that a float or a held burn makes.
 
-- [ ] The rule in `src/game.js`, its numbers in the tuning, the control in `src/input.js`
+- [x] The rule in `src/game.js`, its numbers in the tuning, the control in `src/input.js`
   (keys, pad, the phone's button, the settings' list of controls), the flame drawn
   turned over, its sound the jet's. After pass 5's part C, which is in those files now.
-- [ ] The proof presses it; levels one to three proved and played again.
-- [ ] A wall picture for it where it is first of use.
+- [x] The proof presses it; levels one to three proved and played again.
+- [ ] A wall picture for it where it is first of use; the burn's flame gives light as the
+  jet's does; the ghost shows it. (With level four.)
+
+Landed 2026-11-14, with levels one and two (level three takes it when it lands). A floor
+of ice four tiles thick: 1.03 seconds standing, 2.82 hovering with the jet. A dive sinks at
+78 pixels a second and one tank reaches the floor of a pool six tiles deep. The tank does
+not come back while the burn is held, or a standing burn would never run dry. No level
+needed changing: with dives searched, every claim of levels one and two holds.
 
 ### Slivers of ice melt away
 
@@ -127,7 +134,7 @@ level five, and on down the list, each kind landing with the level that teaches 
 each level: the play, the proof, the sweep along the play, a full check, a push, and its
 time to build written here.
 
-- [ ] The down burn, and levels one to three proved with it
+- [x] The down burn, and levels one and two proved with it (three when it lands)
 - [ ] Level four: Undertow
 - [ ] The pipe and the pump; level five: Pumphouse
 - [ ] The scales; level six: Counterweight

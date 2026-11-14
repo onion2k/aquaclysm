@@ -14,7 +14,7 @@ is being grown; _What is not held_ is long.
 ## Commands
 
     node serve.mjs            the game at http://localhost:5190 (or $PORT)
-    npm run check             the quick check: every module parses, then steady, rules, lint, golden, jet, slots, sparks, drawn, shapes, reach of every level (its
+    npm run check             the quick check: every module parses, then steady, rules, lint, golden, jet, down, slots, sparks, drawn, shapes, reach of every level (its
                               stages on worker threads), the wander's Node check, and every kind's Node check, tools/kinds/<k>.mjs (~75 s)
     npm run full              the full check: the quick check, then house, settings, phone, pad, kept, panel, hear, liquid, lens, every kind's
                               check on the real liquid (tools/kinds/<k>/liquid.mjs) and play (~16 min on the CPU adapter)
@@ -25,6 +25,8 @@ is being grown; _What is not held_ is long.
                               right. A real level meets the same rules through `checkLevel`, in about a twentieth of a second
     node tools/pour.mjs       what a tank's mouth pours, measured on the GPU; by hand, when the liquid's numbers change
     node tools/golden.mjs     a recorded trace of level one, in Node; --check fails at the first step that differs
+    node tools/down.mjs       the down burn, in Node: standing, falling, diving, and never a way up; with down unpressed
+                              the game is step for step what it was
     node tools/jet.mjs        the jetpack, in Node: for every pack a gift can make, no way of tapping climbs higher
                               than holding, and a caught fall and a hover are what they were
     node tools/slots.mjs      the queue for CPU-adapter browsers: never more than three across the machine
@@ -165,7 +167,7 @@ nothing else running.
 `game.byId[id]`, the counts are `game.tally.gems` and `game.tally.blooms`), `level` and
 `levels`, `sensors`,
 `particles`, `best`, `posted`, `log` (the last 400 events), `tuning`, `camera`, `fx`,
-`sound`, `restart()`, `teleport(x, y)`, `hold({ left, right, jet, freeze })`, `held`, `window`, `kept` (`take()` and `put(kept)`: the whole game and every particle, for a play begun at a stage), `passed` (what the post pass is handed), `settings`, `snapshot(withLevel)` and `water()` (the whole game and where its water lies, as text, for `tools/wander.mjs` alone); and for the front of
+`sound`, `restart()`, `teleport(x, y)`, `hold({ left, right, jet, freeze, down })`, `held`, `window`, `kept` (`take()` and `put(kept)`: the whole game and every particle, for a play begun at a stage), `passed` (what the post pass is handed), `settings`, `snapshot(withLevel)` and `water()` (the whole game and where its water lies, as text, for `tools/wander.mjs` alone); and for the front of
 house `shell`, `start()`, `pause()`, `resume()`, `again()`, `ghost`, `ghostDrawn`, `save`,
 `run`, `splits`, `quality`, `governor`. `tools/browser.mjs` opens the game for a tool,
 straight into play with the quality held at 2 unless asked for `title` or `governor`, and
@@ -200,9 +202,9 @@ Every path a new thing can reach:
   `checkLevel` gathers them. When a level's builder finds a new limit of the kit by
   experiment, it is written as a rule with a made-up level that breaks it (`tools/lint/`),
   not as a paragraph.
-- **The controls are the player's.** Left, right, jet and freeze each keep up to three keys
-  in the settings (`settings.keys`; the defaults are the arrows, A and D, W and Space, X and
-  Shift), a pad is a third source beside keys and thumbs, and the wall pictures show the
+- **The controls are the player's.** Left, right, jet, freeze and down each keep up to three
+  keys in the settings (`settings.keys`; the defaults are the arrows, A and D, W and Space, X
+  and Shift, the down arrow and S), a pad is a third source beside keys and thumbs, and the wall pictures show the
   controls as bound (`cam.controls`). A new control is added in all four places: the keys,
   the pad, a button on a phone, the list on the settings screen. A touch on the screen acts
   when the finger lifts, so a thumb can scroll; a touch on a button acts as it lands.
@@ -246,7 +248,16 @@ Every path a new thing can reach:
 - **A new event** is said in its kind's `events` (`name: '{fields} meaning'`); the game's
   own are `EVENTS` in `src/game.js`. `listEvents()` gathers both, and `tools/hear.mjs`
   fails until each has a sound.
-- **Four controls.** The fourth, `freeze` (X or either Shift), has a touch button shown
+- **The down burn.** `down`, with the jet not held, turns the jetpack over (`p.burning`): it
+  pushes the player down by `T.downThrust` of the jet's thrust and no faster than the fastest
+  fall, so standing it only burns, in water it is a dive, in the air a quicker fall. Its flame
+  melts ice a tile wider than the player each side (`HEAT.wide`). It burns fuel as the jet
+  does and the tank does not come back while it is held. With the jet it is the jet. The
+  proof dives where the game wants the button (`game.wants.down`) and carries a dive's real
+  fuel, so a place only a dive reaches must have a way out a float or a held burn makes;
+  `tools/down.mjs` and `tools/jet.mjs` hold the rule. Not yet: the burn's flame gives no
+  light and the ghost does not show it.
+- **Five controls.** The fourth, `freeze` (X or either Shift), has a touch button shown
   only while something in the game wants it (`game.wants.freeze`).
 - **What the player holds.** `game.kit` (gifts) and `game.pack` (the jetpack's numbers as
   multiples of `T`'s). A level's `assumes` and a stage's `holds` change what
