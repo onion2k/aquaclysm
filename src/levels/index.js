@@ -32,13 +32,14 @@ import one from './one.js';
 import two from './two.js';
 import three from './three.js';
 import four from './four.js';
+import five from './five.js';
 import * as KINDS from '../parts/index.js';
 import { createGame, step, PROBE, PROBES, PACK } from '../game.js';
 import { isSource } from '../level.js';
 import { sheet, maskOf, TILE, CELL, CPT, W, H, GW, GH, ROCK, SOLID_WATER, SOLID_PLAYER, DRAIN } from './grid.js';
 import { T } from '../tuning.js';
 
-export const LEVELS = [one, two, three, four];
+export const LEVELS = [one, two, three, four, five];
 
 // What every level's `build()` must give back.
 export const LEVEL_HAS = ['tiles', 'base', 'start', 'parts', 'stages', 'medals', 'splits'];
