@@ -3,7 +3,10 @@
 // air it brings the fall to the fastest fall and no faster; in still water (the made-up liquid of
 // the kinds' checks, tools/kinds/rig.js, read late as the real one is) the player sinks while it is
 // held and rises once it is let go, and with the tank dry they rise though it is still held; its
-// button is wanted in water, over ice it can reach and while it burns, and nowhere else; the jet
+// button is wanted in water, over ice it can reach and while it burns, and nowhere else; the search
+// of tools/reach.mjs dives for a gem at the foot of a lake too deep to float or plunge to, and finds
+// it, and does not with the dive's thrust taken away (so it is the dive that finds it), nor one past
+// what a dive on one tank reaches (so it does not dive deeper and deeper from where it was); the jet
 // and down held together are the jet, to the pixel; and with `down` never pressed a made-up flight,
 // over water and ice, is step for step what it was before the rule came in: src/game.js as it was
 // in the commit before the one that brought `burnOn` into it (the working tree's last commit, while
@@ -20,6 +23,8 @@ import { sheet, maskOf, TILE, W, H, ROCK, mulberry32 } from '../src/level.js';
 import { createGame, step, PROBES } from '../src/game.js';
 import { T } from '../src/tuning.js';
 import { rig } from './kinds/rig.js';
+import * as KINDS from '../src/parts/index.js';
+import { explore, met } from './reach.mjs';
 
 let failed = 0;
 const check = (name, ok, detail = '') => {
@@ -178,6 +183,40 @@ console.log('-- what the game wants shown');
     said.rock === 'never' && said.ice === 'always' && said.over === 'always' && said.roofed === 'never' && said.water === 'always' && said.burning !== 'never',
     Object.entries(said).map(([k, v]) => `${k} ${v}`).join(', '),
   );
+}
+
+console.log('-- the proof dives');
+{
+  // A lake in a room, with a shelf at its rim to jump in from and a gem on its bed. Its water is
+  // still water as the proof stands it in for, held by a made-up part. Ten tiles deep, the gem is
+  // past what a plunge from the top of a jump reaches (seven) and in reach of a dive; sixteen deep,
+  // it is past what a dive reaches on one tank, and a dive is not made deeper by diving again from
+  // where the float after the last caught the player.
+  const lakeOf = (bed) => {
+    const top = 30;
+    const { tiles, fill } = sheet();
+    fill(0, 0, W - 1, H - 1, ROCK);
+    fill(2, 10, 57, 29, 0);
+    fill(20, top, 39, bed - 1, 0);
+    const lake = { water: () => ({ x0: 20 * TILE, x1: 40 * TILE, bed: bed * TILE, surface: top * TILE + 4 }) };
+    const lv = { id: 'lake', tiles, base: maskOf(tiles), start: { x: 6 * TILE, y: top * TILE - T.playerH }, parts: [{ kind: 'lake', id: 'lake' }, { kind: 'gem', id: 'gem', x: 30 * TILE, y: bed * TILE - 6 }] };
+    return (thrust = T.downThrust) => {
+      const was = T.downThrust;
+      T.downThrust = thrust;
+      try {
+        return explore(lv, { worked: [], reach: ['gem'], not: [] }, { ...KINDS, lake });
+      } finally {
+        T.downThrust = was;
+      }
+    };
+  };
+  const ten = lakeOf(40);
+  const found = ten();
+  const without = ten(0);
+  const deep = lakeOf(46)();
+  const said = (f) => `${met('gem', f) ? 'reached' : 'not reached'} over ${f.rests} resting places, ${f.stuck.length} stuck`;
+  check('the proof dives for a gem on the bed of a lake ten tiles deep, too deep to plunge to, and finds it; with no thrust to the dive, it does not', met('gem', found) && !met('gem', without) && !found.stuck.length, `with the dive ${said(found)}; without, ${said(without)}`);
+  check('and one sixteen tiles deep it does not find: a dive is as deep as a tank, and no deeper', !met('gem', deep) && !deep.stuck.length, said(deep));
 }
 
 // A made-up flight: runs of the controls drawn from a seeded chance, over water and over a slab of
