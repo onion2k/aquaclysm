@@ -8,10 +8,28 @@
 // so a store burnt open over the wrong chute can be burnt again; `back: null` lets it go. Its
 // `out` is how much of it has melted, from 0 to 1. How it melts is `src/parts/icefield.js`.
 //
+// Once the flame has cut into it, a sliver of it too thin to stand (a strip a cell or two wide with
+// air or water both sides, or a skin as thin over a hole) crumbles away by itself, from the ends of
+// the strip inward, and lets go of its water as any melted cell does: a fall burnt off centre leaves
+// nothing standing to hold the water back (`crumble` in src/parts/icefield.js). Ice the flame has
+// never touched stands as its level laid it, however thin; and the frost does not crumble.
+//
 //   { kind: 'ice', id, x, y, w, h, wet?, rows?, back? }
 import { TILE, CELL, CPT, GW, SOLID_WATER, SOLID_PLAYER } from '../levels/grid.js';
 import { T } from '../tuning.js';
-import { iceField, thaw, meltAll, HEAT } from './icefield.js';
+import { iceField, thaw, crumble, meltAll, HEAT } from './icefield.js';
+
+// What is too thin to stand, and how fast it goes.
+export const ICE = {
+  // A run of ice along a row or a column fewer than this many cells long (a cell is two pixels),
+  // with air or water at both ends, is a sliver. Three cells is six pixels: a strip of that stands.
+  sliver: 3,
+  // How many cells a second a run of slivers goes by, from each of its ends: a strip of one or two
+  // cells is gone a cell every two steps from its top and its foot, so a fall's strip forty cells
+  // tall is gone in under half a second, crumbling, and what the flame leaves of a strip as it
+  // burns down goes as it is left.
+  sliverRate: 30,
+};
 
 // Whether a tile of the level, in tiles, is ice in this entry.
 const tileIn = (def, tx, ty) => {
@@ -29,7 +47,8 @@ export default {
     move: 'work',
   },
   // How fast the flame melts it, lent to the tuning panel at `rules.heat`; the frost lends the same.
-  knobs: { heat: HEAT },
+  // And what of it is too thin to stand, at `rules.ice`, which is its own.
+  knobs: { heat: HEAT, ice: ICE },
   // Only wet ice lays water, and so only wet ice is a source: dry ice takes none of the liquid's
   // sixteen sources, and gives nothing back.
   source: (def) => !!def.wet,
@@ -109,9 +128,12 @@ export default {
     return p;
   },
   field: (p) => p.f,
-  // While the flame is on it, where it is melting is said a few times a second.
+  // While the flame is on it, where it is melting is said a few times a second; and where a sliver
+  // of it is crumbling, as often. The slivers are found before the flame's step, while the mask
+  // holds this field as it is.
   step(p, ctx) {
-    const said = thaw(p.f, ctx.player, ctx.dt);
+    const fell = crumble(p.f, ctx.solid, ctx.dt, ICE);
+    const said = thaw(p.f, ctx.player, ctx.dt) ?? fell;
     if (said) ctx.emit({ type: 'melt', x: said.x, y: said.y, id: p.id });
     p.out = p.f.total ? 1 - p.f.left / p.f.total : 1;
   },

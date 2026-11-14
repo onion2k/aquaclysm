@@ -57,3 +57,41 @@ export function build() {
 }
 
 export default { id: 'icecheck', name: 'Ice, made up', build };
+
+// A level of its own, the shape of level two's frozen fall: a column of wet ice two tiles wide
+// standing on a chamber's floor, the wall of a reservoir laid three tiles under its top, with rock
+// behind it below the reservoir; the chamber in front of it open to its floor, where what runs
+// over the ice is gauged. tools/kinds/ice/liquid.mjs burns it down off centre, as the user did.
+//
+//   fall    the column of ice, from its top at row 16 to the floor at row 51
+//   pond    the reservoir, rows 19 to 25, behind it
+//   spill   a gauge over the chamber's floor, where the reservoir's water comes once it runs
+export const DAM = {
+  fall: { x: 46, y: 16, w: 2, h: 35 },
+  pond: { x: 48, y: 19, w: 17, h: 7 },
+};
+// Where the player is put to burn it: feet on its top, the middle of the player three pixels to
+// the chamber's side of the middle of the ice, so that the flame's cone leaves the two cells on
+// the reservoir's side standing.
+DAM.spot = { x: (DAM.fall.x + DAM.fall.w / 2) * TILE - 3 - T.playerW / 2, y: DAM.fall.y * TILE - T.playerH };
+
+export const dam = {
+  id: 'icedam',
+  name: 'A frozen fall, made up',
+  build() {
+    const { tiles, fill } = sheet();
+    fill(0, 0, W - 1, H - 1, ROCK);
+    const { fall: f, pond: p } = DAM;
+    fill(20, 6, f.x - 1, f.y + f.h - 1, EMPTY);
+    fill(f.x, 8, p.x + p.w - 1, f.y - 1, EMPTY);
+    fill(f.x, f.y, f.x + f.w - 1, f.y + f.h - 1, EMPTY);
+    fill(p.x, f.y, p.x + p.w - 1, p.y + p.h - 1, EMPTY);
+    const parts = [
+      { kind: 'ice', id: 'fall', ...f, wet: true },
+      { kind: 'pool', id: 'pond', ...p },
+      { kind: 'gauge', id: 'spill', box: box(20, 40, f.x, f.y + f.h) },
+      { kind: 'gauge', id: 'behind', box: box(p.x, f.y, p.x + p.w, p.y + p.h) },
+    ];
+    return { tiles, base: maskOf(tiles), start: { x: 24 * TILE, y: (f.y + f.h) * TILE - T.playerH }, parts, stages: [], medals: [], splits: [] };
+  },
+};

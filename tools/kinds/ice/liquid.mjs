@@ -2,7 +2,10 @@
 // the length of the check, with its made-up gauges among the kinds: no water is let go before the
 // flame is on the ice, the water frozen in each scene comes out where it was melted and nowhere
 // else, the melting is heard, a restart freezes it all again, and no particle held in ice is
-// drawn as a drop of water.
+// drawn as a drop of water. And in a level of its own the shape of level two's frozen fall
+// (`dam` in ./scenes.mjs), burnt off centre as the user burnt it: the strip the flame leaves on the
+// reservoir's side crumbles, nothing is left standing in the rows burnt a second after, and the
+// reservoir runs over, every particle still there.
 //
 //   node tools/kinds/ice/liquid.mjs           on Chromium's CPU adapter
 //   node tools/kinds/ice/liquid.mjs --gpu     on the machine's GPU
@@ -13,7 +16,7 @@ import { CPT, TILE } from '../../../src/level.js';
 import { T } from '../../../src/tuning.js';
 import { openLab } from '../lab.js';
 import { readPng } from '../png.js';
-import scenes, { SPOTS } from './scenes.mjs';
+import scenes, { SPOTS, DAM } from './scenes.mjs';
 
 let failed = 0;
 const check = (name, ok, detail = '') => {
@@ -138,6 +141,59 @@ check('the melting is heard: a hiss over the bed of the cave', heard.db > -45, `
 check('no errors on the console', tool.errors.length === 0, [...new Set(tool.errors)].slice(0, 4).join(' | '));
 await tool.close();
 
+
+// A frozen fall burnt off centre, as the user burnt level two's: the flame's cone is narrower than
+// the ice, and a player a few pixels to one side of its middle leaves a strip a cell or two wide on
+// the other, which held the reservoir back. Too thin to stand, it crumbles: a second after the burn
+// ends no cell of ice is left in the rows the burn cut into, and the reservoir runs over into the
+// chamber, every particle of it still there.
+{
+  const dam = await openLab({ levels: [{ from: 'tools/kinds/ice/scenes.mjs', name: 'dam' }], kinds: { gauge: 'tools/kinds/ice/gauge.mjs' }, level: 'icedam', mode: gpu ? 'gpu' : 'soft' });
+  await dam.waitGame(2);
+  const was = await dam.read(() => ({ n: sluice.particles, spill: Math.round(sluice.game.byId.spill.count), behind: Math.round(sluice.game.byId.behind.count) }));
+  // Burnt down, feathered, from its top until the feet are four tiles into the reservoir's depth.
+  const down = (DAM.pond.y + 4) * TILE;
+  const cut = await burner(dam)(DAM.spot, `g.player.y + ${T.playerH} > ${down}`, 20);
+  // The rows the burn cut into, from the top to the deepest with a cell gone, and the ice left in
+  // them, a moment after the burn and a second after it.
+  const left = () =>
+    dam.read(() => {
+      const f = sluice.game.byId.fall.f;
+      let deep = -1;
+      for (let j = 0; j < f.h; j++) for (let i = 0; i < f.w; i++) if (!f.cells[j * f.w + i]) deep = Math.max(deep, j);
+      let n = 0;
+      const cols = new Set();
+      for (let j = 0; j <= deep; j++)
+        for (let i = 0; i < f.w; i++)
+          if (f.cells[j * f.w + i]) {
+            n++;
+            cols.add(i);
+          }
+      return { n, rows: deep + 1, cols: [...cols].join(' '), t: sluice.game.time };
+    });
+  const end = await dam.gameTime();
+  const until = (s) => dam.read((at) => new Promise((done) => (function wait() { if (sluice.game.time >= at) done(); else requestAnimationFrame(wait); })()), end + s);
+  await until(0.1);
+  const moment = await left();
+  await until(1);
+  const second = await left();
+  check(
+    'a frozen fall burnt off centre leaves no ice standing in the rows it cut a second after the burn',
+    cut.y + T.playerH > down && second.rows > 6 * CPT && second.n === 0,
+    `burnt ${f2(cut.t)}s to ${second.rows} rows down; ${moment.n} cells left in them a moment after${moment.n ? ` (columns ${moment.cols})` : ''}, ${second.n} a second after${second.n ? ` (columns ${second.cols})` : ''}`,
+  );
+  await dam.waitGame(3);
+  const ran = await dam.read(() => ({ n: sluice.particles, spill: Math.round(sluice.game.byId.spill.count), behind: Math.round(sluice.game.byId.behind.count) }));
+  // A thousand particles is more than the burnt ice's own meltwater (about 350), so it is the
+  // reservoir's water that has come over, and not only the fall's.
+  check(
+    'and the reservoir runs over into the chamber, every particle of it still there',
+    was.behind - ran.behind > 1000 && ran.spill - was.spill > 1000 && ran.n === was.n,
+    `${was.behind} then ${ran.behind} particles behind the ice, ${was.spill} then ${ran.spill} on the chamber's floor three seconds later; ${ran.n} particles of ${was.n}`,
+  );
+  check('no errors on the console, at the frozen fall', dam.errors.length === 0, [...new Set(dam.errors)].slice(0, 4).join(' | '));
+  await dam.close();
+}
 
 // Held water is not drawn as water. The liquid alone (`?flat`, every other layer hidden): over the
 // frozen store, where every particle is held in ice, no pixel of it is drawn at all; and once the

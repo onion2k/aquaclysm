@@ -12,11 +12,21 @@
 // through an ice floor, by melting it as it flies, and not without the flame; and the picture is
 // drawn in whole pixels and the palette's colours, in rectangles; and the ice is counted in four
 // reads, so that the search over a level with a large field of it is as quick as over one without.
+//
+// And what is too thin to stand, in a room made up here: a column one cell wide and one two cells
+// wide left by a burn crumble within half a second, and the part's `out` comes to 1; one three
+// cells wide stands; a cell that goes is open in the mask at once and nothing else in it moves; a
+// skin two cells thick left over a hole goes; a run that ends in a wall, or rows lying on a floor,
+// stand; ice the flame never touched stands however thin; what the flame leaves of a pane crumbles
+// from its ends inward over several stamps and is said as melting is; and a pillar two cells wide
+// that the freeze tool makes stands until its thaw, the flame put to it or not.
 import '../steady.mjs';
 import { TILE, CELL, CPT, GW, GH, ICE, seedParticles, sheet, maskOf, mulberry32, ROCK, EMPTY, W, H } from '../../src/level.js';
 import { createGame, step, listEvents, PROBES } from '../../src/game.js';
 import * as KINDS from '../../src/parts/index.js';
-import { iceField, thaw, HEAT, FROZEN } from '../../src/parts/icefield.js';
+import { iceField, thaw, crumble, HEAT, FROZEN } from '../../src/parts/icefield.js';
+import { ICE as THIN } from '../../src/parts/ice.js';
+import { FROST } from '../../src/parts/frost.js';
 import { T } from '../../src/tuning.js';
 import { C } from '../../src/palette.js';
 import { explore, met } from '../reach.mjs';
@@ -218,12 +228,15 @@ const takes = (dy) => HEAT.near + ((HEAT.far - HEAT.near) * Math.max(0, dy)) / H
   // A second kind, made up here, holds a field of the same cells by the helper alone, as the
   // freeze tool's frost will, and does not import the ice: played the same, it melts the same,
   // step for step, cell for cell, and says the same.
+  // It asks for slivers to crumble, as the ice does, with numbers of its own of the same size.
+  const rule = { ...THIN };
   const frost = {
     events: { melt: '{x, y} the made-up frost is melting under the flame' },
     create: (def, lv) => ({ ...def, f: iceField({ x: def.x * CPT, y: def.y * CPT, w: def.w * CPT, h: def.h * CPT }, null, lv.base) }),
     field: (p) => p.f,
     step(p, ctx) {
-      const said = thaw(p.f, ctx.player, ctx.dt);
+      const fell = crumble(p.f, ctx.solid, ctx.dt, rule);
+      const said = thaw(p.f, ctx.player, ctx.dt) ?? fell;
       if (said) ctx.emit({ type: 'melt', x: said.x, y: said.y, id: p.id });
     },
   };
@@ -314,6 +327,254 @@ const takes = (dy) => HEAT.near + ((HEAT.far - HEAT.near) * Math.max(0, dy)) / H
   check('the picture is rectangles at whole pixels in the palette, and never writes the game', bad.length === 0 && states.every((s) => !s.wrote), bad.slice(0, 3).join('; ') || states.map((s) => `${s.name} ${s.log.length} rectangles`).join(', '));
   const [whole, melting, cooled] = states;
   check('melting shows as it goes, and its glow is lit there; cooled, only the hole is left', melting.log.length > whole.log.length && melting.lights.length === 4 && cooled.lights.length === 3 && cooled.log.length !== whole.log.length, `${whole.lights.length}, ${melting.lights.length} and ${cooled.lights.length} lights`);
+}
+
+console.log('-- what is too thin to stand');
+// A room of its own, made up here: three columns of ice two tiles wide standing on the floor, to be
+// burnt down from the top so that one, two and three cells of each are left; a slab over a drop
+// between two ledges, burnt so that a skin is left over the hole; a column against a wall, burnt
+// so that a cell is left against the wall; a slab on the floor, burnt so that two rows are left on
+// the floor; and a pane a cell thick, laid as a level might lay one, that the flame never touches.
+const SLIVERS = (() => {
+  const { tiles, fill } = sheet();
+  fill(0, 0, W - 1, H - 1, ROCK);
+  fill(2, 4, 170, 56, EMPTY);
+  fill(66, 30, 69, 31, ROCK);
+  fill(78, 30, 81, 31, ROCK);
+  fill(90, 40, 93, 56, ROCK);
+  const parts = [
+    { kind: 'ice', id: 'one', x: 10, y: 51, w: 2, h: 6, wet: true },
+    { kind: 'ice', id: 'two', x: 30, y: 51, w: 2, h: 6, wet: true },
+    { kind: 'ice', id: 'three', x: 50, y: 51, w: 2, h: 6, wet: true },
+    { kind: 'ice', id: 'skin', x: 70, y: 30, w: 8, h: 2, wet: true },
+    { kind: 'ice', id: 'wall', x: 94, y: 51, w: 2, h: 6, wet: true },
+    { kind: 'ice', id: 'floor', x: 110, y: 55, w: 6, h: 2, wet: true },
+    { kind: 'ice', id: 'pane', x: 130, y: 40, w: 4, h: 1 },
+  ];
+  return { id: 'slivers', tiles, base: maskOf(tiles), start: { x: 150 * TILE, y: 57 * TILE - T.playerH }, parts };
+})();
+// Out of the way of every part, on the floor at the far end of the room.
+const AWAY = { x: 160 * TILE, y: 57 * TILE - T.playerH };
+// The cells of a field whose middle is in the flame's cone across, with its middle at `mid`.
+const coneCols = (f, mid) => [...Array(f.w).keys()].filter((i) => Math.abs((f.x + i + 0.5) * CELL - mid) < HEAT.side);
+// Burns a part from its top, the player held with the middle of their feet at `mid` and the feet
+// on the highest ice under the flame, as a player burning down follows the hole, until `done(f)`
+// or the clock has run `most` seconds; then the player is put out of the way. Gives back when the
+// burn ended. Each step, `watch` is handed the game. With `hover`, the feet are held that many
+// pixels over the top of the part instead, and the flame reaches only so far down into it.
+function burnDown(t, id, mid, done, { most = 20, watch = () => {}, hover = null } = {}) {
+  const f = t.g.byId[id].f;
+  const cols = coneCols(f, mid);
+  const t0 = t.g.time;
+  while (!done(f) && t.g.time - t0 < most) {
+    let top = f.h;
+    for (const i of cols) for (let j = 0; j < f.h; j++) if (f.cells[j * f.w + i]) top = Math.min(top, j);
+    if (top === f.h) top = f.h - 1;
+    const feet = hover === null ? (f.y + top) * CELL : f.y * CELL - hover;
+    Object.assign(t.g.player, { x: mid - T.playerW / 2, y: feet - T.playerH, vx: 0, vy: 0, fuel: 1 });
+    t.tick({ jet: true });
+    watch(t.g);
+  }
+  Object.assign(t.g.player, AWAY, { vx: 0, vy: 0 });
+  return t.g.time;
+}
+// The cone's columns gone from the top of a field down to its foot.
+const burntThrough = (mid) => (f) => coneCols(f, mid).every((i) => [...Array(f.h).keys()].every((j) => !f.cells[j * f.w + i]));
+// Steps with the flame off for `seconds`, the player out of the way, and gives back when each of
+// `id`'s cells went, from the end of the burn.
+function after(t, id, seconds, from, watch = () => {}) {
+  const f = t.g.byId[id].f;
+  let last = -1;
+  for (let i = 0; i < seconds / dt; i++) {
+    const was = f.left;
+    Object.assign(t.g.player, AWAY, { vx: 0, vy: 0 });
+    t.tick({});
+    watch(t.g);
+    if (f.left !== was) last = t.g.time - from;
+  }
+  return last;
+}
+// The cells of a field standing in its columns `cols`.
+const standing = (f, cols) => cols.reduce((n, i) => n + [...Array(f.h).keys()].filter((j) => f.cells[j * f.w + i]).length, 0);
+const WITHIN = 0.5;
+// Feet held this high over a slab two tiles thick, the flame's cone reaches the middles of its top
+// six rows of cells and not of the last two (HEAT.below is 22 pixels).
+const SIX = HEAT.below - 2 * 5 - 2;
+{
+  // A column of one cell and one of two, left standing by a burn down a column two tiles wide with
+  // the flame off its middle, go within half a second of the burn ending, crumbling from their
+  // ends one cell after another; and a column three cells wide stands. And as each cell goes, its
+  // place in the mask is open (no ice, nothing solid) the step it goes from the field, and nothing
+  // else in the mask moves: the water frozen in it is let go, and none is held in a cell that is
+  // solid without being ice, which is how water would be lost.
+  const t = fresh(SLIVERS);
+  const g = t.g;
+  let wrong = 0;
+  let freed = 0;
+  let was = g.mask.slice();
+  const fields = ['one', 'two', 'three'].map((id) => g.byId[id].f);
+  let had = fields.map((f) => f.cells.slice());
+  const watch = (gm) => {
+    for (const [n, f] of fields.entries()) {
+      for (let k = 0; k < f.cells.length; k++) {
+        if (!had[n][k] || f.cells[k]) continue;
+        const at = (f.y + Math.floor(k / f.w)) * GW + f.x + (k % f.w);
+        freed++;
+        if (gm.mask[at] !== 0) wrong++;
+      }
+      had[n] = f.cells.slice();
+    }
+    // Nothing but the cells of these fields changed in the mask.
+    for (let k = 0; k < gm.mask.length; k++) if (gm.mask[k] !== was[k] && !(was[k] === FROZEN && gm.mask[k] === 0)) wrong++;
+    was = gm.mask.slice();
+  };
+  const left = {};
+  for (const [id, off] of [['one', 9], ['two', 11], ['three', 13]]) {
+    const f = g.byId[id].f;
+    const mid = f.x * CELL + off;
+    const keep = [...Array(f.w).keys()].filter((i) => !coneCols(f, mid).includes(i));
+    const end = burnDown(t, id, mid, burntThrough(mid), { watch });
+    const at = { end: standing(f, keep) };
+    at.last = after(t, id, 2, end, watch);
+    at.then = standing(f, keep);
+    at.keep = keep.length;
+    at.out = g.byId[id].out;
+    left[id] = at;
+  }
+  const say = (a) => `${a.keep} left by the flame, ${a.end} of their cells standing as it ended, ${a.then} two seconds later${a.last >= 0 ? `, the last gone ${f2(a.last)}s after` : ''}`;
+  check(`a column one cell wide left standing by a burn is gone within ${WITHIN}s of the burn, and the part's out is 1`, left.one.keep === 1 && left.one.then === 0 && left.one.last <= WITHIN && left.one.out === 1, say(left.one));
+  check(`and one two cells wide, the same`, left.two.keep === 2 && left.two.then === 0 && left.two.last <= WITHIN && left.two.out === 1, say(left.two));
+  check('a column three cells wide stands', left.three.keep === 3 && left.three.end === 3 * 6 * CPT && left.three.then === left.three.end && g.byId.three.out < 1, say(left.three));
+  check("each cell that goes is open in the mask the step it goes, and nothing else in it moves: its water is let go, and none is held in rock", wrong === 0 && freed > 3 * 2 * 6 * CPT, `${freed} cells gone, ${wrong} wrong`);
+}
+{
+  // A skin left over a hole: a slab two tiles thick over a drop, burnt from the top for as long
+  // as it takes the flame to melt all but the last two rows of cells under it, hovering so that the
+  // flame reaches no further. The skin goes, from
+  // where it meets the ice the flame did not reach, inward; the ice beside the hole stands.
+  const t = fresh(SLIVERS);
+  const f = t.g.byId.skin.f;
+  const mid = 74 * TILE;
+  const cols = coneCols(f, mid);
+  const row = (j) => cols.filter((i) => f.cells[j * f.w + i]).length;
+  const end = burnDown(t, 'skin', mid, () => row(f.h - 3) === 0 && row(0) === 0, { most: 5, hover: SIX });
+  const skin = row(f.h - 2) + row(f.h - 1);
+  const beside = f.left - skin;
+  const last = after(t, 'skin', 2, end);
+  check(`a skin of ice two cells thick left over a hole goes within ${WITHIN}s, and the ice beside the hole stands`, skin === 2 * cols.length && row(f.h - 2) + row(f.h - 1) === 0 && last <= WITHIN && f.left === beside, `${skin} cells of skin as the burn ended, ${row(f.h - 2) + row(f.h - 1)} two seconds later, the last gone ${f2(last)}s after; ${f.left} of the ${beside} beside it standing`);
+}
+{
+  // A thin run that ends in a wall at one end, or a floor, stands: a cell left against the wall
+  // by the same burn as the column one cell wide, and two rows left on the floor by a burn like
+  // the skin's.
+  const t = fresh(SLIVERS);
+  const w = t.g.byId.wall.f;
+  const mid = w.x * CELL + 9;
+  const keep = [...Array(w.w).keys()].filter((i) => !coneCols(w, mid).includes(i));
+  const end = burnDown(t, 'wall', mid, burntThrough(mid));
+  const was = standing(w, keep);
+  after(t, 'wall', 2, end);
+  const f = t.g.byId.floor.f;
+  const fmid = 113 * TILE;
+  const cols = coneCols(f, fmid);
+  const row = (j) => cols.filter((i) => f.cells[j * f.w + i]).length;
+  const fend = burnDown(t, 'floor', fmid, () => row(f.h - 3) === 0 && row(0) === 0, { most: 5, hover: SIX });
+  const lying = row(f.h - 2) + row(f.h - 1);
+  after(t, 'floor', 2, fend);
+  check('a run a cell wide that ends in a wall stands, and two rows lying on a floor stand', keep.length === 1 && was === 6 * CPT && standing(w, keep) === was && lying === 2 * cols.length && row(f.h - 2) + row(f.h - 1) === lying, `${standing(w, keep)} of ${was} against the wall, ${row(f.h - 2) + row(f.h - 1)} of ${lying} on the floor, two seconds after`);
+}
+{
+  // Ice the flame has never touched stands however thin: a pane a cell thick and sixteen long in
+  // the air, laid so (a field made here in place of the tile the level names), stands for three
+  // seconds while another part beside it melts.
+  const t = fresh(SLIVERS);
+  const p = t.g.byId.pane;
+  p.f = iceField({ x: p.x * CPT, y: p.y * CPT, w: p.w * CPT, h: 1 }, null, SLIVERS.base);
+  p.f.stamp = 1;
+  burnDown(t, 'one', t.g.byId.one.f.x * CELL + 9, burntThrough(t.g.byId.one.f.x * CELL + 9));
+  after(t, 'pane', 3, t.g.time);
+  // The pane in the mask, and nothing under it: the tile the level named is not left there.
+  const mask = [...Array(p.w * CPT).keys()].every((i) => t.g.mask[p.y * CPT * GW + p.x * CPT + i] === FROZEN && t.g.mask[(p.y * CPT + 1) * GW + p.x * CPT + i] === 0);
+  check('ice the flame has never touched stands however thin', p.f.left === p.f.total && p.f.total === 16 && mask && t.g.byId.one.f.left < t.g.byId.one.f.total, `${p.f.left} of ${p.f.total} cells of a pane a cell thick standing three seconds on`);
+}
+{
+  // The same pane with the flame put to its left end: what the flame leaves of it crumbles, from
+  // its two ends inward, a cell at a time from each, over several stamps, and it is said where it
+  // goes as melting is said.
+  const t = fresh(SLIVERS);
+  const p = t.g.byId.pane;
+  p.f = iceField({ x: p.x * CPT, y: p.y * CPT, w: p.w * CPT, h: 1 }, null, SLIVERS.base);
+  p.f.stamp = 1;
+  const f = p.f;
+  const at = { x: f.x * CELL - T.playerW / 2, y: f.y * CELL - T.playerH };
+  while (f.left === f.total && t.g.time < 2) {
+    Object.assign(t.g.player, at, { vx: 0, vy: 0, fuel: 1 });
+    t.tick({ jet: true });
+  }
+  const flamed = f.total - f.left;
+  const gone = new Float64Array(f.w).fill(-1);
+  const t0 = t.g.time;
+  let said = 0;
+  for (let i = 0; i < 2 / dt; i++) {
+    Object.assign(t.g.player, AWAY, { vx: 0, vy: 0 });
+    t.tick({});
+    said += t.g.events.filter((e) => e.type === 'melt' && e.id === 'pane' && e.y > f.y * CELL && e.y < (f.y + 1) * CELL).length;
+    for (let k = 0; k < f.w; k++) if (gone[k] < 0 && !f.cells[k]) gone[k] = t.g.time - t0;
+  }
+  // From the end of what the flame left, inward: each cell goes no later than any further in.
+  const rest = [...Array(f.w).keys()].filter((k) => k >= flamed);
+  const inward = (k) => Math.min(k - flamed, f.w - 1 - k);
+  const ordered = rest.every((a) => rest.every((b) => inward(a) >= inward(b) || gone[a] <= gone[b]));
+  const times = new Set(rest.map((k) => gone[k].toFixed(3)));
+  const last = Math.max(...rest.map((k) => gone[k]));
+  check(
+    `a pane cut into by the flame crumbles from its ends inward, over ${times.size} stamps, gone within ${WITHIN}s, and is said as melting is`,
+    flamed > 0 && rest.length > 6 && rest.every((k) => gone[k] >= 0) && ordered && times.size >= 3 && last <= WITHIN && said >= 1 && f.left === 0 && p.out === 1,
+    `${flamed} cells taken by the flame, the ${rest.length} left gone from ${f2(Math.min(...rest.map((k) => gone[k])))}s to ${f2(last)}s, said ${said} times`,
+  );
+}
+{
+  // The frost does not crumble: a pillar two cells wide that the freeze tool makes, out of a made-up
+  // window of the liquid with water in two columns, and the flame then put to its top, stands until
+  // its thaw. The player presses on the floor beside it and is put out of the way before the window
+  // lands, so all the water in the pulse freezes.
+  const { tiles, fill } = sheet();
+  fill(0, 0, W - 1, H - 1, ROCK);
+  fill(2, 4, 170, 56, EMPTY);
+  const lv = { id: 'pillar', tiles, base: maskOf(tiles), start: { x: 150 * TILE, y: 57 * TILE - T.playerH }, assumes: ['frost'], parts: [{ kind: 'frost', id: 'coil' }] };
+  const g = createGame(lv, kinds);
+  const [s, seen] = blank();
+  const pillar = [200, 201];
+  const cells = new Float32Array(GW * GH);
+  for (const cx of pillar) for (let cy = 4 * CPT; cy < 57 * CPT; cy++) cells[cy * GW + cx] = T.rest;
+  const win = { x0: 0, y0: 0, w: GW, h: GH, cells, stamp: 1 };
+  const tick = (input = {}) => {
+    win.stamp++;
+    step(g, input, s, seen, dt, win);
+  };
+  Object.assign(g.player, { x: 200 * CELL - T.playerW / 2, y: 57 * TILE - T.playerH, vx: 0, vy: 0 });
+  step(g, { freeze: true }, s, seen, dt, win);
+  Object.assign(g.player, AWAY, { vx: 0, vy: 0 });
+  tick({});
+  const u = g.byId.coil.pulses[0];
+  const f = u?.f;
+  const wide = f ? new Set([...f.cells.keys()].filter((k) => f.cells[k]).map((k) => f.x + (k % f.w))).size : 0;
+  // The flame on its top until it has taken a cell or two.
+  let top = f ? Math.min(...[...f.cells.keys()].filter((k) => f.cells[k]).map((k) => Math.floor(k / f.w))) : 0;
+  const total = f?.total ?? 0;
+  for (let i = 0; f && f.left === total && i < 120; i++) {
+    Object.assign(g.player, { x: 201 * CELL - T.playerW / 2, y: (f.y + top) * CELL - T.playerH, vx: 0, vy: 0, fuel: 1 });
+    tick({ jet: true });
+  }
+  const burnt = f ? total - f.left : 0;
+  Object.assign(g.player, AWAY, { vx: 0, vy: 0 });
+  for (let i = 0; i < 3 / dt; i++) {
+    Object.assign(g.player, AWAY, { vx: 0, vy: 0 });
+    tick({});
+  }
+  const stood = f ? f.left : 0;
+  const lasts = g.time - (u?.born ?? 0) < FROST.lasts;
+  check("the frost's pillars are untouched: one two cells wide that the freeze made, with the flame put to it, stands until its thaw", f && wide === 2 && burnt > 0 && stood === total - burnt && lasts && g.byId.coil.pulses.length === 1, `${total} cells, ${wide} wide; ${burnt} melted by the flame, ${stood} standing three seconds on`);
 }
 
 console.log('-- counting it costs four reads');
