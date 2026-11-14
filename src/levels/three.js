@@ -15,13 +15,15 @@
 //      thing to try is the new button, beside the stream, where a pulse leaves a pillar three to
 //      four tiles under the tank's mouth (the stream is thick there; lower it breaks into drops).
 //   2. The tub and the gate, in the same room. The tub is sunk in the floor (its rim is no step)
-//      and leaks through a grate a tile wide at its right end as fast as the stream fills it (a hatch
-//      beside it catches what the cup spills into it), so the gate on the ledge, which reads its top
-//      row, only twitches. Frozen over its leak, the tub fills in two or three seconds and the gate
-//      stands open until the frost thaws (twenty-five to twenty-eight seconds); a pulse that finds too
-//      little water at the leak to plug it leaves the gate shut, and is pressed again. The player needs a second pillar to get up to it, which is the second use asking a
-//      little more, and the third combined with the first. Too slow, they are on the near side, the
-//      tub leaks again and the charges come back.
+//      and leaks at its right end, through a sump under its floor, as fast as the stream fills it (a
+//      hatch beside it catches what the cup spills into it), so the gate on the ledge, which reads its
+//      top row, only twitches. The sump is a trap that stands full whatever the tub holds: the player
+//      drops into the tub at its leak end, stands on its floor over the sump's mouth and presses once,
+//      and the frost plugs the sump right across. The tub fills in two or three seconds and the gate
+//      stands open until the frost thaws (twenty-five to twenty-eight seconds). The player needs a
+//      second pillar to get up to it, which is the second use asking a little more, and the third
+//      combined with the first. Too slow, they are on the near side, the tub leaks again and the
+//      charges come back.
 //   3. The fork. Past the gate, a lever on the corridor floor throws the flap under the fork's tank:
 //      left (as it starts), the stream fills a shallow well and the lift beside it rises to an
 //      alcove of gems; right, the stream runs off in a channel and the fountain wakes. The fountain
@@ -30,7 +32,10 @@
 //   4. The shallows, at the fountain's head: a basin a tile deep lying on hatches, which hold water
 //      and not the player, over a pit as deep as the fountain is tall. Walked into, it lets the
 //      player through to the low floor beside the fountain; flown over, it is too wide for one
-//      tank under its low roof. Frozen ahead from a hover, it is walked on. A crate floats at its
+//      tank under its low roof. Frozen ahead, it is stood on: a hover's flame blows the water from
+//      under the player, so the pulse that leaves ice to stand on is the one pressed on the way down,
+//      the flame let go a moment before, as the feet come within a few pixels of the water; pressed
+//      from the hover itself it leaves a few cells, or none. A crate floats at its
 //      near end: a still platform to stand on and freeze from, and nothing more, since the shallows
 //      carry no current (see the far side).
 //   5. The far side. The second lever, on the near bank, sends the fork's stream on along a channel
@@ -46,7 +51,7 @@
 // without the first visit to the ledge that beat one teaches. It skips nothing the proof needs and
 // saves the first climb and the drop back to the tub; it is the best the level has, since after the
 // second lever the player waits on the wheel whatever they do. Its stage is 'the quick' below.
-import { sheet, maskOf, TILE, CELL, W, H, ROCK, METAL, GLASS, GRATE, HATCH, EMPTY } from './grid.js';
+import { sheet, maskOf, TILE, CELL, W, H, ROCK, METAL, GLASS, GRATE, HATCH, DRAINPIT, EMPTY } from './grid.js';
 import { T } from '../tuning.js';
 
 // Where things are, in tiles, so that the parts, the stages and the play script read one place.
@@ -56,6 +61,9 @@ export const AT = {
   plinth: 14,
   tub: { x: 17, y: 58, w: 9, h: 4 },
   leak: { x: 25, w: 1 },
+  // The sump at the tub's leak end: a slot a tile wide and two deep under the tub's floor, in the
+  // level's last two rows, and the riser beside it (see the tub).
+  sump: { y: 62, h: 2 },
   // The cascade, top to bottom: the gold tank under the roof, two troughs (hatch, so that only
   // frozen water in them can be stood on), each spilling over its left lip into the one below, and
   // the beat-one tank over the tub. Each trough is its row of water and the tiles it spans.
@@ -104,9 +112,25 @@ function build() {
   // the stair is out of its reach from the ledge.
   carve(2, 2, 27, a.floor - 1);
   // The tub, sunk in the floor so that its rim is not a step: the beat-one stream falls into its
-  // left end and leaks out of a grate at its right end as fast as it comes in.
+  // left end and leaks out at its right end, through a sump, as fast as it comes in.
   carve(a.tub.x, a.tub.y, a.tub.x + a.tub.w - 1, a.tub.y + a.tub.h - 1);
-  drain(a.leak.x, a.leak.x + a.leak.w - 1, a.tub.y + a.tub.h);
+  // The sump is a trap, as under a sink: a slot a tile wide and two deep under the tub's floor at its
+  // leak end, open at its foot under the tub's wall into a riser three tiles wide, which drains over
+  // its top a tile above the tub's floor. So the slot stands full whatever the tub holds, a tile of
+  // water over its mouth, and a player standing on the tub's floor over its mouth (wading, and not
+  // afloat) freezes four rows of it right across with one press, which plugs it. The frost freezes
+  // no cell within four pixels of the player and none more than thirteen from their feet: over a
+  // grate in the tub's floor, as it was, it could reach only the three rows over the grate while the
+  // player hung over it, and a press made dropping into the tub froze nothing there once the player
+  // had come down onto the floor (ten plugs in twenty). A slot drained at its own foot does not hold
+  // its water, which falls through it as a sheet down its far wall; a riser drained level with the
+  // tub's floor holds it, but its top rows, at the water's surface, were dry in one moment in six.
+  // The slot is narrower than the player, who never goes into it, so it needs no grate.
+  const s0 = { x: a.leak.x, y: a.sump.y, foot: a.sump.y + a.sump.h - 1 };
+  carve(s0.x, s0.y, s0.x, s0.foot);
+  carve(s0.x + 1, s0.y, s0.x + 4, s0.foot);
+  carve(s0.x + 2, s0.y - 1, s0.x + 4, s0.y - 1);
+  fill(s0.x + 2, s0.y - 2, s0.x + 4, s0.y - 2, DRAINPIT);
   // The mains: a lever that starts on, under a glass floor beside the start, wired to the two
   // tanks that run from the start. It is seen and never touched, which says that the water is on.
   carve(4, 59, 5, 60);
@@ -205,7 +229,14 @@ function build() {
   carve(a.shaft.x0, a.shaft.top, a.shaft.x1, a.low - 1);
   carve(60, 42, 60, a.low - 1);
   carve(72, 42, 73, a.low - 1);
-  drain(a.shaft.x0, a.shaft.x1, a.low);
+  // The low floor is drain either side of the shaft, and on under the shallows past seven tiles of rock
+  // beside the shaft, where the fountain's spill runs and the second sprout stands. Water left lying on
+  // rock never comes back: on the whole floor under the shallows the column lost so much that it was
+  // seen too thin to lift the player two minutes on (its head at 50 pixels of its 190), and the play's
+  // second ride failed twice in eight. Drained right up to the shaft, the spill never reached the
+  // sprout.
+  drain(a.shaft.x0 - 1, a.shaft.x1, a.low);
+  drain(a.shaft.x1 + 8, a.shallows.x1, a.low);
   // The wall beside the nozzle that a player walks into, which stops them where the column takes them
   // up: a tile high, too high to step up and low enough to hop back over from the low floor's far side.
   fill(a.nozzle.x + 1, a.low - 1, a.nozzle.x + 1, a.low - 1, ROCK);
@@ -264,10 +295,13 @@ function build() {
     { kind: 'lever', id: 'lever2', ...a.lever2 },
     { kind: 'flap', id: 'flap1', from: 'lever1', ...a.hinge, len: 3, a: 315, b: 225 },
     { kind: 'flap', id: 'flap2', from: 'lever2', ...a.hinge2, len: 2, a: 315, b: 225 },
-    // What the gate reads is the top row of the tub's right end, over the leak and away from where
-    // the stream falls in: leaking, the water lies low there and the row holds only splashes;
-    // plugged, the tub fills to the brim and the row is full.
-    { kind: 'pit', id: 'tub', x: a.leak.x - 2, y: a.tub.y, w: a.tub.x + a.tub.w - a.leak.x + 2, h: 1 },
+    // What the gate reads is the top row of the tub's middle, three tiles across, away from where the
+    // stream falls in at its left end and from its right wall, which what runs to the sump splashes up:
+    // leaking, the water lies low and the row holds only splashes; plugged, the tub fills to the brim
+    // and the row is full. Read at the right end, over the sump, the splashes there stood the gate as
+    // much as 0.41 open while it leaked (the middle's top row held 0.02 to 0.03 on the mean, the right
+    // end's 0.05 to 0.08, and in the twentieth part of the time the most, 0.13 against 0.31).
+    { kind: 'pit', id: 'tub', x: a.tub.x + 3, y: a.tub.y, w: 3, h: 1 },
     { kind: 'bars', id: 'gate', flavour: 'gate', from: 'tub', ...a.gate },
     { kind: 'well', id: 'well', ...a.well },
     { kind: 'lift', id: 'lift', from: 'well', x: a.lift.x, y: a.ledge, w: a.lift.w, travel: a.lift.travel * TILE },
@@ -284,7 +318,9 @@ function build() {
   return {
     tiles,
     base: maskOf(tiles),
-    start: { x: 2 * TILE + 2, y: a.floor * TILE - T.playerH },
+    // Nine tiles in, so that on a phone (844x390) the player does not start under the touch buttons
+    // at the screen's left, where the view, held at the level's edge, put them two tiles in.
+    start: { x: 9 * TILE + 2, y: a.floor * TILE - T.playerH },
     parts,
     assumes: ['twin', 'magnet'],
     stages: stages(),
@@ -294,13 +330,18 @@ function build() {
 }
 
 // What the wheel needs to wind the last door, in particles through its zone, and what the tipper
-// tips at. A tipper that tips at 350 throws every five seconds or so with the well full, and a throw
-// puts 70 to 100 particles through the wheel (measured on the GPU), so this is three throws: the
-// door opens about fourteen seconds after the second lever, as the player, who reached the far
-// bank at seven and has watched two throws land, comes along the hall to it. A tipper brim-full
-// (616) threw every seven and a half seconds, and the door could not both wait for two throws
-// seen from the far bank and keep a player waiting at it under five seconds.
-const NEED = 250;
+// tips at. A tipper that tips at 350 throws every four seconds or so, and a throw puts 70 to 173
+// particles through the wheel, 106 on the mean (22 throws measured on the GPU), so this is three
+// throws, now and then four: the first lands about four seconds after the second lever, before the
+// player is on the far bank (at six and a half), and the door opens as the third lands, about
+// fourteen seconds on, with the player, who has watched the second and third land, at it. At 250
+// two large throws together were enough (two in a row came to 275 at the most), and once the door
+// opened at 11.9 seconds with one throw seen; at 290 no two measured came to it, and the three that
+// fall short of it (269 to 288) take a fourth, which lands about seventeen and a half seconds on,
+// with the player at the door three or four seconds. A tipper brim-full (616) threw every seven and
+// a half seconds, and the door could not both wait for two throws seen from the far bank and keep a
+// player waiting at it under five seconds.
+const NEED = 290;
 const TIP = 350;
 
 // Where a run is split, in the order the level meets them.
@@ -315,13 +356,15 @@ const SPLITS = [
 
 // The clock a run has to beat for each medal, in seconds, best first: set from the builder's own
 // clean run, as plans/levels.md says, gold a little under it, silver half as long again, bronze twice.
-// The clean run is tools/plays/three.mjs on the GPU, 2026-11-13: 157.4 seconds, and it takes the
-// gold stair, both tries at the gate, the lift and the fall through the shallows on the way, which
+// The clean run is tools/plays/three.mjs on the GPU at real speed, 2026-11-14: 140.9 seconds (the
+// three in a row came to 140.9, 162.8 and 175.8, the last two walking into the fountain again after
+// the fall through the shallows), and it takes the gold stair, both tries at the gate,
+// the lift, the fall through the shallows and two throws watched from the far bank on the way, which
 // a player after the clock need not.
 const MEDALS = [
-  { name: 'gold', time: 150 },
-  { name: 'silver', time: 236 },
-  { name: 'bronze', time: 315 },
+  { name: 'gold', time: 135 },
+  { name: 'silver', time: 211 },
+  { name: 'bronze', time: 282 },
 ];
 
 // The wall lamps, in tiles, each lit in the middle of its tile. They do nothing; they give the
@@ -353,8 +396,9 @@ function lamps() {
 // The gems, in level pixels, each with the first of the stages at which it is meant to be
 // reachable (an index into `stages`), and the golden one marked.
 const GEMS = [
-  // The coil room: one on the way to the plinth, one over the tub, one up by the ledge.
-  [92, 452, 0],
+  // The coil room: one by the plinth, beyond the magnet's reach from the start, one over the tub,
+  // one up by the ledge.
+  [124, 436, 0],
   [110, 400, 0],
   [250, 236, 2],
   // Up the gold stair: between the upper tank and the trough, beside the gold tank's mouth, and the
