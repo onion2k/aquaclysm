@@ -774,7 +774,7 @@ const cellAt = (g, x, y) => g.mask[y * GW + x];
     },
   };
   const g = createGame(room([{ kind: 'ear', id: 'ear' }]), { ...kinds, ear });
-  check('freeze is the fourth control', CONTROLS.join() === 'left,right,jet,freeze');
+  check('freeze is the fourth control', CONTROLS.slice(0, 4).join() === 'left,right,jet,freeze');
   check('no control beyond the three is wanted until a part says so', g.wants.freeze === false && createGame(real).wants.freeze === false);
   stepped(g, 1, {});
   stepped(g, 2, { freeze: true });

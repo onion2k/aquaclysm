@@ -91,7 +91,7 @@ console.log('-- the keys, from made-up settings');
 {
   const base = start();
   const keysOf = (r) => JSON.stringify(r.settings.keys);
-  check('the keys at first, as they always were: arrows or A and D to walk, up, W or space for the jet, X or Shift to freeze', same(base.keys, { left: ['ArrowLeft', 'KeyA'], right: ['ArrowRight', 'KeyD'], jet: ['ArrowUp', 'KeyW', 'Space'], freeze: ['KeyX', 'ShiftLeft'] }));
+  check('the keys at first, as they always were: arrows or A and D to walk, up, W or space for the jet, X or Shift to freeze; and down or S for the down burn', same(base.keys, { left: ['ArrowLeft', 'KeyA'], right: ['ArrowRight', 'KeyD'], jet: ['ArrowUp', 'KeyW', 'Space'], freeze: ['KeyX', 'ShiftLeft'], down: ['ArrowDown', 'KeyS'] }));
   const bound = withKey(base, 'jet', 1, 'KeyK');
   check('a key is given to a control and a slot', !bound.refused && same(bound.settings.keys.jet, ['ArrowUp', 'KeyK', 'Space']) && same(base.keys, KEYS), keysOf(bound));
   const swap = withKey(base, 'jet', 0, 'KeyA');
@@ -119,6 +119,34 @@ console.log('-- the keys, from made-up settings');
   const back = fakeStore();
   saveSettings(swap.settings, back);
   check('put back puts the keys back too', same(putBack(back).keys, KEYS) && !back.data.has(SETTINGS.key));
+
+  // The fifth control, the down burn, as the others: a key given, a third in its empty slot, one of
+  // another's swapped, a kept one refused, its last key not taken by another, and kept.
+  const given = withKey(base, 'down', 1, 'KeyG');
+  const third = withKey(given.settings, 'down', 2, 'KeyH');
+  const swapped = withKey(base, 'down', 0, 'KeyX');
+  const keptOut = ['Escape', 'KeyR', 'Enter'].map((code) => withKey(base, 'down', 0, code));
+  const lone = withKey({ ...base, keys: { ...KEYS, down: ['KeyS'] } }, 'jet', 3, 'KeyS');
+  const loneTo = withKey({ ...base, keys: { ...KEYS, down: ['KeyS'] } }, 'jet', 2, 'KeyS');
+  check(
+    'the down burn has its keys as the others do: given, a third, swapped with another, the kept refused, its last not taken',
+    same(given.settings.keys.down, ['ArrowDown', 'KeyG']) && same(third.settings.keys.down, ['ArrowDown', 'KeyG', 'KeyH']) && same(swapped.settings.keys.down, ['KeyX', 'KeyS']) && same(swapped.settings.keys.freeze, ['ArrowDown', 'ShiftLeft']) && keptOut.every((r, i) => r.refused === ['Escape', 'KeyR', 'Enter'][i] && r.settings === base) && lone.refused === 'unknown' && same(loneTo.settings.keys.jet, ['ArrowUp', 'KeyW', 'KeyS']) && same(loneTo.settings.keys.down, ['Space']),
+    `${keysOf(given)}; ${keysOf(third)}; ${keysOf(swapped)}; ${keptOut.map((r) => r.refused).join(', ')}; ${keysOf(loneTo)}`,
+  );
+  const onlyOne = withKey({ ...base, keys: { ...KEYS, jet: ['KeyW', 'KeyE', 'KeyQ'], down: ['KeyS'] } }, 'jet', 3, 'KeyS');
+  const takeLast = withKey({ ...base, keys: { ...KEYS, down: ['KeyS'] } }, 'left', 2, 'KeyS');
+  check("the down burn's last key is not taken from it", takeLast.refused === 'last' && onlyOne.refused === 'unknown', `${takeLast.refused}; ${onlyOne.refused}`);
+  // A map kept before there was a down burn (the four controls) keeps its keys, and the down burn has
+  // whichever of its own they leave free; one that took both of them is no map, and is the default.
+  const before = (keys) => loadSettings(fakeStore({ [SETTINGS.key]: JSON.stringify({ v: 1, motion: 'less', keys }) })).keys;
+  const four = { left: ['KeyA'], right: ['KeyD'], jet: ['KeyW', 'Space'], freeze: ['KeyX'] };
+  const tookS = { ...four, left: ['KeyA', 'KeyS'] };
+  const tookBoth = { ...four, left: ['KeyA', 'KeyS'], jet: ['ArrowDown'] };
+  check(
+    'a map of keys kept before the down burn keeps its keys, and the burn has its own that are free',
+    same(before(four), { ...four, down: ['ArrowDown', 'KeyS'] }) && same(before(tookS), { ...tookS, down: ['ArrowDown'] }) && same(before(tookBoth), KEYS),
+    `${JSON.stringify(before(four))}; ${JSON.stringify(before(tookS))}; ${JSON.stringify(before(tookBoth))}`,
+  );
   const damaged = [
     'not a map',
     [],
@@ -603,6 +631,12 @@ const reload = async (tool) => {
   await press('ArrowRight', 'Enter', 'KeyZ');
   s = await st();
   check('and the empty third slot given a third', same(s.keys.freeze, ['KeyQ', 'KeyE', 'KeyZ']), JSON.stringify(s.keys.freeze));
+  await press('ArrowDown', 'Enter', 'KeyG');
+  s = await st();
+  check('down the list is the fifth control, the down burn, and its empty third slot takes a key', same(s.keys.down, ['ArrowDown', 'KeyS', 'KeyG']) && s.controls.row === 4, JSON.stringify(s.keys.down));
+  await press('ArrowDown', 'Enter', 'KeyN');
+  s = await st();
+  check('there is no row past it, and a kept key given it is refused', s.controls.row === 4 && s.controls.said === 'KeyN' && same(s.keys.down, ['ArrowDown', 'KeyS', 'KeyG']), JSON.stringify(s.controls));
   if (shots) await tool.shot(`${shots}/controls-960.png`);
   check('the list was drawn, and changed as keys were given', listHash !== (await hudHash(read)));
   await press('Escape');
@@ -617,8 +651,9 @@ const reload = async (tool) => {
     await page.waitForTimeout(60);
     return Object.keys(h).filter((k) => h[k]).join('+') || 'nothing';
   };
-  const answers = { KeyK: await holds('KeyK'), ArrowRight: await holds('ArrowRight'), KeyQ: await holds('KeyQ'), KeyE: await holds('KeyE'), KeyZ: await holds('KeyZ'), KeyX: await holds('KeyX'), ShiftLeft: await holds('ShiftLeft'), KeyW: await holds('KeyW'), Space: await holds('Space'), ArrowUp: await holds('ArrowUp') };
+  const answers = { KeyK: await holds('KeyK'), ArrowRight: await holds('ArrowRight'), KeyQ: await holds('KeyQ'), KeyE: await holds('KeyE'), KeyZ: await holds('KeyZ'), KeyX: await holds('KeyX'), ShiftLeft: await holds('ShiftLeft'), KeyW: await holds('KeyW'), Space: await holds('Space'), ArrowUp: await holds('ArrowUp'), KeyG: await holds('KeyG'), ArrowDown: await holds('ArrowDown'), KeyS: await holds('KeyS') };
   check('in play the game answers the new keys and no longer the old', answers.KeyK === 'right' && answers.ArrowRight === 'jet' && answers.KeyQ === 'freeze' && answers.KeyE === 'freeze' && answers.KeyZ === 'freeze' && answers.KeyX === 'nothing' && answers.ShiftLeft === 'nothing' && answers.KeyW === 'nothing' && answers.Space === 'jet' && answers.ArrowUp === 'jet', JSON.stringify(answers));
+  check('and the down burn answers its keys, the new one too', answers.KeyG === 'down' && answers.ArrowDown === 'down' && answers.KeyS === 'down', JSON.stringify(answers));
   await page.keyboard.down('KeyQ');
   await page.keyboard.down('KeyE');
   await page.keyboard.up('KeyQ');
