@@ -493,17 +493,47 @@ export function hits(g, x, y) {
 
 const overlaps = (p, r) => p.x < r.x + r.w && p.x + T.playerW > r.x && p.y < r.y + r.h && p.y + T.playerH > r.y;
 
+// Whether the player's box at x, y would be in a wall of the level's own: a tile that stops the
+// player (`level.base`), or ice, which is a field's and never a solid's that moved. Off the grid is
+// a wall. What moved, and the fields that move (a tipper's bucket, a flap's plate), are not.
+function walled(g, x, y) {
+  const x0 = Math.floor(x / CELL);
+  const x1 = Math.floor((x + T.playerW - 0.001) / CELL);
+  const y0 = Math.floor(y / CELL);
+  const y1 = Math.floor((y + T.playerH - 0.001) / CELL);
+  if (x0 < 0 || y0 < 0 || x1 >= GW || y1 >= GH) return true;
+  const base = g.level.base;
+  const under = WIRED.get(g).under;
+  for (let cy = y0; cy <= y1; cy++)
+    for (let cx = x0; cx <= x1; cx++) {
+      const c = cy * GW + cx;
+      if (base[c] & SOLID_PLAYER || (under[c] & ICE && under[c] & SOLID_PLAYER)) return true;
+    }
+  return false;
+}
+
 // A solid that moved may now be inside the player: a lift coming up underfoot, a bucket coming down.
-// The player is put in the nearest free spot, up first, so a rising floor carries them.
+// The player is put in the nearest free spot, up first, so a rising floor carries them. The search
+// passes through what moved, which is what they are inside, but never through a wall of the level:
+// a way is given up where it first meets one, so a wall a tile thick with open space behind it is
+// not the nearest free spot. With none in reach the player stays where they are. A player who is in
+// a wall already, which nothing in the game does and a tool's set-down can (the golden trace's, the
+// frost check's), is searched out of it as they always were.
 function unstick(g) {
   const p = g.player;
   if (!hits(g, p.x, p.y)) return;
-  for (let d = CELL; d <= 12; d += CELL) if (!hits(g, p.x, p.y - d)) return void (p.y -= d);
-  for (let d = CELL; d <= 48; d += CELL) {
-    if (!hits(g, p.x - d, p.y)) return void (p.x -= d);
-    if (!hits(g, p.x + d, p.y)) return void (p.x += d);
+  const walls = !walled(g, p.x, p.y);
+  const shut = (x, y) => walls && walled(g, x, y);
+  for (let d = CELL; d <= 12 && !shut(p.x, p.y - d); d += CELL) if (!hits(g, p.x, p.y - d)) return void (p.y -= d);
+  let left = true;
+  let right = true;
+  for (let d = CELL; d <= 48 && (left || right); d += CELL) {
+    left &&= !shut(p.x - d, p.y);
+    if (left && !hits(g, p.x - d, p.y)) return void (p.x -= d);
+    right &&= !shut(p.x + d, p.y);
+    if (right && !hits(g, p.x + d, p.y)) return void (p.x += d);
   }
-  for (let d = CELL; d <= 12; d += CELL) if (!hits(g, p.x, p.y + d)) return void (p.y += d);
+  for (let d = CELL; d <= 12 && !shut(p.x, p.y + d); d += CELL) if (!hits(g, p.x, p.y + d)) return void (p.y += d);
 }
 
 // Movement goes a cell at a time, so nothing is tunnelled through and a blocked move can be
