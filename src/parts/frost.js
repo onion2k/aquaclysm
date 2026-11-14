@@ -6,11 +6,14 @@
 // any ice, since it is a field of the same helper (`src/parts/icefield.js`), once it is no longer
 // newly made (`FROST.fresh`: a pulse thrown over a lit jet stands). Air does not freeze, but for
 // the hole the player's own flame has made in the water it is freezing: when the jet or the down
-// burn was lit at the press, in each row of the pulse the cells of air in the flame's reach that lie
-// between frozen water on both sides in that row (some to the left, some to the right, however far)
-// are frozen too (the bridge). They hold no water and
-// thaw to nothing, so nothing is made or lost; a row with water on one side only, or none, is not
-// bridged, and with no flame lit a pulse freezes its water alone. Frost does not last:
+// burn was lit at the press, or at any step in the `FROST.lit` seconds before it (a player who
+// feathers a hover has usually just let go), in each row of the pulse the cells of air in the
+// flame's reach that lie between frozen water on both sides in that row (some to the left, some to
+// the right, however far) are frozen too (the bridge). They hold no water and thaw to nothing, so
+// nothing is made or lost; a row with water on one side only, or none, is not bridged, and with no
+// flame lit a pulse freezes its water alone. Known, and let be for now: a bridge is ice in the mask
+// like any frost, and what weighs water weighs ice (`ctx.ice`), so a bridge inside a bucket or a pit
+// reads as a little more water than there is, until it thaws. Frost does not last:
 // it thaws from its edges inward, and so the player is never kept behind their own ice for long,
 // nor can freeze away for good the water that something needs.
 //
@@ -50,6 +53,8 @@ export const FROST = {
   // the frost as it melts any ice. A player presses from a hover, the jet lit over the water, and
   // without it the flame melted half of what a pulse froze in the steps after it formed.
   fresh: 0.6,
+  // A flame lit this long before a press, or at it, has blown the hole the pulse bridges.
+  lit: 0.3,
   // How many pulses of frost may stand at once. Three charges each back in eight seconds, and frost
   // that lasts twenty-eight, would let six stand; past four the oldest goes at once, all of it, and
   // says its thaw, so that the mask is never asked to hold more than four fields of frost.
@@ -277,7 +282,7 @@ export default {
     if (def.proof !== undefined && (!Array.isArray(def.proof) || def.proof.length > FROST.most))
       throw new Error(`level "${level?.id ?? 'unnamed'}": the frost "${def.id}" has a proof that is not a list of at most ${FROST.most} boxes`);
     // `base` is the level's mask, under the frost, for the flame: shared with the level, never written.
-    return { ...def, spent: [], held: false, pending: null, pulses: [], made: 0, ring: null, denied: null, base: level?.base ?? null, f: { x: 0, y: 0, w: 0, h: 0, cells: NONE, stamp: 0 } };
+    return { ...def, spent: [], held: false, pending: null, pulses: [], made: 0, ring: null, denied: null, jetAt: null, burnAt: null, base: level?.base ?? null, f: { x: 0, y: 0, w: 0, h: 0, cells: NONE, stamp: 0 } };
   },
   // The tool is stepped only through a part, so a level with the coil and none is refused here,
   // by name, whatever level it is: one of the game's or one a check makes up. The gift is found as
@@ -296,6 +301,9 @@ export default {
     ctx.want('freeze', has);
     const now = ctx.time;
     while (p.spent.length && now - p.spent[0] >= FROST.back - 1e-9) p.spent.shift();
+    // When each flame was last seen lit, as the player is at this step (null for never).
+    if (ctx.player.thrusting) p.jetAt = now;
+    if (ctx.player.burning) p.burnAt = now;
     const down = !!ctx.input.freeze;
     const press = down && !p.held;
     p.held = down;
@@ -307,8 +315,8 @@ export default {
       } else {
         // The window it waits for is one that lands after this step, of a box that covers the pulse.
         // And which flame was lit as it was pressed, whose hole in the water the pulse bridges.
-        const pl = ctx.player;
-        p.pending = { x: at.x, y: at.y, at: now, after: ctx.window?.stamp ?? 0, lit: pl.thrusting ? 'jet' : pl.burning ? 'burn' : null };
+        const lately = (t) => t !== null && now - t <= FROST.lit + 1e-9;
+        p.pending = { x: at.x, y: at.y, at: now, after: ctx.window?.stamp ?? 0, lit: lately(p.jetAt) ? 'jet' : lately(p.burnAt) ? 'burn' : null };
       }
     }
     if (p.pending) {

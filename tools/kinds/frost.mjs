@@ -516,13 +516,16 @@ console.log('-- how frost goes');
     const side = (cx + 0.5) * CELL < mid ? left : right;
     return side || hole(cx) ? T.rest : 0;
   };
-  const pressOver = (density, lit) => {
+  // `gap` is how long the flame has been let go of before the press, in steps.
+  const pressOver = (density, lit, gap = 0) => {
     const lv = room();
     const lq = liquid(density(lv), 3);
     const t = play(lv, lq);
     const hold = () => Object.assign(t.g.player, at, { vx: 0, vy: 0, fuel: 1 });
-    const input = lit === 'jet' ? { jet: true } : lit === 'burn' ? { down: true } : {};
+    let input = lit === 'jet' ? { jet: true } : lit === 'burn' ? { down: true } : {};
     for (let i = 0; i < 5; i++) hold() && t.tick(input);
+    if (gap) input = {};
+    for (let i = 0; i < gap; i++) hold() && t.tick(input);
     hold();
     const said = [...t.tick({ ...input, freeze: true })];
     for (let i = 0; i < 40 && !said.some((e) => e.type === 'freeze' || e.type === 'noCharge'); i++) {
@@ -570,6 +573,18 @@ console.log('-- how frost goes');
   const burn = pressOver(pool, 'burn');
   const b = want(burn, 'burn');
   check('and over the down burn the same, in its wider reach', burn.u && b.wrong.length === 0 && b.bridge >= 6 && burn.u.dry === b.bridge, b.wrong.slice(0, 4).join('; ') || `${b.water} and ${b.bridge}`);
+  // A flame let go of just before the press still counts, for FROST.lit seconds, and no longer. The
+  // parts are stepped before the player, so a jet let go of is seen lit for one step more.
+  const lately = Math.round(FROST.lit / dt) - 1;
+  const just = pressOver(pool, 'jet', lately);
+  const late = pressOver(pool, 'jet', lately + 2);
+  const e = want(just, 'jet');
+  const l = want(late, null);
+  check(
+    `a press ${f2(lately * dt)}s after the jet was let go is bridged as if it were lit, and one ${f2((lately + 2) * dt)}s after is not`,
+    just.u && e.wrong.length === 0 && just.u.dry === jet.u.dry && late.u && l.wrong.length === 0 && late.u.dry === 0,
+    (e.wrong[0] ?? l.wrong[0]) || `${just.u?.dry} cells of the bridge, then ${late.u?.dry}`,
+  );
   const one = pressOver((lv) => pool(lv, { right: false }), 'jet');
   const c = want(one, null);
   check('water on one side of the hole only, it is not bridged', one.u && c.wrong.length === 0 && one.u.dry === 0 && c.water > 5, c.wrong.slice(0, 4).join('; ') || `${c.water} cells of water froze, none of the air`);
@@ -594,24 +609,25 @@ console.log('-- how frost goes');
     const lv = room();
     const lq = liquid(pool(lv), 3);
     const t = play(lv, lq);
-    const step1 = (freeze = false) => {
+    const step1 = (jet, freeze = false) => {
       Object.assign(t.g.player, at, { vx: 0, vy: 0, fuel: 1 });
-      return t.tick({ jet: true, freeze });
+      return t.tick({ jet, freeze });
     };
-    for (let i = 0; i < 5; i++) step1();
-    step1(true);
+    // The jet lit, then let go of a tenth of a second, and kept; a tenth more and the press.
+    for (let i = 0; i < 5; i++) step1(true);
+    for (let i = 0; i < 6; i++) step1(false);
     const s = snapshot(t.g);
     const on = () => {
       lq.reset();
       const out = [];
-      for (let i = 0; i < 90; i++) out.push(JSON.stringify(step1()) + t.g.mask.join() + t.coil.pulses.map((u) => `${u.f.left}/${u.dry}`).join());
+      for (let i = 0; i < 96; i++) out.push(JSON.stringify(step1(false, i === 6)) + t.g.mask.join() + t.coil.pulses.map((u) => `${u.f.left}/${u.dry}`).join());
       return { out, dry: t.coil.pulses[0]?.dry ?? 0 };
     };
     const first = on();
     restore(t.g, s);
     const again = on();
     const parts = again.out.findIndex((v, i) => v !== first.out[i]);
-    check('a game kept between a press over a lit jet and its pulse, and put back, makes the same bridge and is the same game', first.dry > 0 && parts < 0, parts < 0 ? `a bridge of ${first.dry} cells both times, the same over a second and a half` : `they part at step ${parts}`);
+    check('a game kept just after the jet was let go, and put back, makes the same bridge at the press and is the same game', first.dry > 0 && parts < 0, parts < 0 ? `a bridge of ${first.dry} cells both times, the same over a second and a half` : `they part at step ${parts}`);
   }
 }
 {

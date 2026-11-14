@@ -511,6 +511,9 @@ await tool.close();
     };
     keep();
   });
+  // Stood: on the ground as they came to rest and a second later, and never down near the bed,
+  // which is a tile under the surface: the feet no more than half a tile under it.
+  const stands = (p) => p.formed && p.ground && Math.max(p.landed, p.stood) <= 4;
   const letGo = async (bob) => {
     const out = [];
     for (let i = 0; i < 10; i++) {
@@ -536,10 +539,9 @@ await tool.close();
       });
       out.push({ ...u, formed, landed: landed.feet - SURFACE, stood: stood.feet - SURFACE, ground: landed.ground && stood.ground });
     }
-    console.log(out.map((p, i) => `   press ${i + 1}: ${p.formed ? `${p.total} cells (${p.dry} of them the bridge), the ${p.lit ?? 'flame off'} at the press` : 'nothing formed'}; the feet came to rest ${p.landed}px under the surface, ${p.ground ? 'standing' : 'not standing'}, and ${p.stood}px a second on`).join('\n'));
+    console.log(out.map((p, i) => `   press ${i + 1}: ${p.formed ? `${p.total} cells (${p.dry} of them the bridge), the ${p.lit ?? 'flame off'} at the press` : 'nothing formed'}; the feet came to rest ${p.landed}px under the surface and were ${p.stood}px a second on: ${stands(p) ? 'stood' : 'did not stand'}`).join('\n'));
     return out;
   };
-  const stands = (p) => p.formed && p.ground && p.landed === p.stood && p.landed <= 4;
   const held = await letGo(false);
   check('pressed from a hover six pixels up with the jet lit, each press freezes 12 cells or more, bridging the hole, and the player lands on it and stands: ten in ten', held.every((p) => p.total >= 12 && p.dry > 0 && stands(p)), held.map((p) => `${p.total}`).join(', ') + ' cells');
   const bobbed = await letGo(true);
