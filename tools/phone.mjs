@@ -46,6 +46,7 @@ import { serve } from '../serve.mjs';
 import { HUD } from '../src/hud.js';
 import { T } from '../src/tuning.js';
 import { LEVELS } from '../src/levels/index.js';
+import { SHELL } from '../src/shell.js';
 
 const from = process.env.PLAYWRIGHT_FROM ?? join(homedir(), 'projects/artshape-game-template/');
 const need = createRequire(from.endsWith('/') ? from : from + '/');
@@ -344,9 +345,12 @@ for (const size of SIZES) {
   const state = () => read(() => ({ shell: sluice.shell.state, level: sluice.level.id, time: sluice.game.time, chosen: sluice.title.chosen }));
   const hud = await readouts(page);
   const targets = await read(() => sluice.title.targets);
+  // A phone lists `SHELL.rowsTouch` levels at once: the lines there are, the way into the settings,
+  // and an arrow to turn the list when there are more levels than lines.
+  const listed = Math.min(LEVELS.length, SHELL.rowsTouch);
   const line = (i) => toScreen(hud.frame, hud.k, targets.find((t) => t.on?.level === i));
-  const lines = LEVELS.map((l, i) => line(i));
-  await thumbs(where, 'the title', tool, LEVELS.length + 1);
+  const lines = LEVELS.slice(0, listed).map((l, i) => line(i));
+  await thumbs(where, 'the title', tool, listed + 1 + (LEVELS.length > listed ? 1 : 0));
   if (shots) await tool.shot(`${shots}/title-${where}.png`);
   // The settings screen from the title, every choice, put back and back.
   await tapAt(page, await targetBox(tool, (t) => t.on?.settings === 'open'));

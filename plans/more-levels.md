@@ -41,7 +41,7 @@ out that a float or a held burn makes.
   (keys, pad, the phone's button, the settings' list of controls), the flame drawn
   turned over, its sound the jet's. After pass 5's part C, which is in those files now.
 - [x] The proof presses it; levels one to three proved and played again.
-- [ ] A wall picture for it where it is first of use; the burn's flame gives light as the
+- [x] A wall picture for it where it is first of use; the burn's flame gives light as the
   jet's does; the ghost shows it. (With level four.)
 
 Landed 2026-11-14, with levels one and two (level three takes it when it lands). A floor
@@ -143,7 +143,7 @@ each level: the play, the proof, the sweep along the play, a full check, a push,
 time to build written here.
 
 - [x] The down burn, and levels one and two proved with it (three when it lands)
-- [ ] Level four: Undertow
+- [x] Level four: Undertow (landed 2026-11-14)
 - [ ] The pipe and the pump (the kind landed 2026-11-14); level five: Pumphouse
 - [ ] The scales; level six: Counterweight
 - [ ] The vine; level seven: Greenhouse
@@ -153,4 +153,16 @@ time to build written here.
 
 ## What each level took
 
-(Filled in as they land: the builder's time, the tool calls, what slowed it.)
+For comparison, built before the tools of `plans/faster-levels.md`: level two took 3.9
+hours and 364 tool calls; level three about fourteen hours over four builders.
+
+- **Level four, Undertow: 68 minutes, 187 tool calls** (2026-11-14). The rules named one
+  uncarved tank and nothing else; the proof took 5 to 20 seconds a run; a play at four
+  times speed begun from a kept stage took about 25. What cost time: finding that a dive
+  with the twin burner goes 94 pixels, not the 50 the brief gave for the plain pack, and
+  that deep water stands far lower than it is laid (two rebuilds of the last room, 15
+  minutes); a kept state gone stale without saying so when a part was moved (10 minutes);
+  the stuck hunt and the three real-time runs, simply waited on (12 minutes). Asked for: a
+  tool that says where each body of water really stands and how deep a dive goes; a stale
+  kept state said when a part moves, not only a tile; pools the proof can feel.
+
