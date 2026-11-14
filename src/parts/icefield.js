@@ -6,14 +6,16 @@
 // A field is a box in cells and a byte of mask bits for each cell in it, as a kind's `field`
 // gives it to the game (see `field` in src/parts/index.js), with a heat beside each cell:
 //
-//   { x, y, w, h, cells, stamp, heat, total, left, hot, hx, hy, base, clock, stamped, due, warm, sayIn }
+//   { x, y, w, h, cells, stamp, heat, total, left, hot, hx, hy, base, clock, stamped, due, warm, sayIn,
+//     thin, crumb, list, thinAt, thinWhen, slivers, crumbs, crumbIn }
 //
 // `cells` is FROZEN where there is ice and 0 where there is none; `heat` is from 0 to 1 for each
 // cell; `total` is how many cells were ice at the start and `left` how many still are; `hot` is
 // how many the flame heated in the last step and `hx`, `hy` the middle of them in level pixels,
 // for the picture and the effects. `base` is the level's mask (`level.base`), shared and never
-// written, and what comes after it is the helper's f. All of it is on the field, as plain data,
-// so that a copy of the game (`snapshot` in src/game.js) is a copy of the ice and how it melts.
+// written, and what comes after it is the helper's own (from `thin` on, `crumble`'s). All of it is
+// on the field, as plain data, so that a copy of the game (`snapshot` in src/game.js) is a copy of
+// the ice and how it melts.
 //
 // A kind that holds ice makes its field with `iceField`, hands it to the game from `field`, and
 // calls `thaw` once a step; `thaw` says where it is melting a few times a second, which the kind
@@ -72,7 +74,9 @@ export function iceField(box, keep = null, base = null) {
   }
   // `base` is what is under the field, the level's own mask, which holds no ice: the flame is
   // stopped by rock between it and the ice, and does not melt through a floor.
-  return { x, y, w, h, cells, stamp: 0, heat: new Float32Array(w * h), total, left: total, hot: 0, hx: 0, hy: 0, base, clock: 0, stamped: -Infinity, due: 0, warm: 0, sayIn: 0 };
+  // What `crumble` keeps is there from the start, empty, so that every field has the one shape
+  // whether its kind asks for crumbling or not: its lists are made the first time it is asked.
+  return { x, y, w, h, cells, stamp: 0, heat: new Float32Array(w * h), total, left: total, hot: 0, hx: 0, hy: 0, base, clock: 0, stamped: -Infinity, due: 0, warm: 0, sayIn: 0, thin: null, crumb: null, list: null, thinAt: NaN, thinWhen: -Infinity, slivers: 0, crumbs: 0, crumbIn: 0 };
 }
 
 // A cell of the field, by its place in `cells`, stops being ice now. It is stamped with the next
@@ -168,4 +172,127 @@ export function thaw(f, player, dt) {
   f.sayIn += HEAT.said;
   if (f.sayIn <= 0) f.sayIn = HEAT.said;
   return { x: f.hx, y: f.hy };
+}
+
+// Ice too thin to stand goes by itself, a little at a time, with no flame on it: a kind asks for
+// it by calling this once a step, before `thaw`, with its own numbers, `rule` = { sliver, sliverRate }
+// (the ice does; the frost does not, so a pillar it freezes stands until its thaw). `solid(cx, cy)`
+// is the game's (`ctx.solid`), what stops the water now; asked before `thaw` the mask holds every
+// cell of this field as it is, since all it melted is stamped at the end of the step it melted in.
+//
+// A cell is a sliver when the run of ice it is in, along its row or along its column, is fewer
+// than `rule.sliver` cells long with nothing solid at either end of it: air or water both sides.
+// A run that meets rock, a grate, a solid or more ice at either end is not a sliver that way. Only
+// a field the flame has already cut into has slivers: one whole as it was made is as its level laid
+// it, however thin. A sliver goes from the ends of its run of slivers inward (a strip a cell or two
+// wide from its top and its foot, a skin from where it meets what is left of the ice), each cell
+// `1 / rule.sliverRate` seconds after the one before it in the run, so it crumbles and does not
+// vanish; the cells due go together at the next stamp, no more often than the flame's do, and share
+// the flame's stamps. Gives back where it is crumbling, { x, y } in level pixels, when that is to be
+// said (as often as the flame's melting is), and null otherwise.
+//
+// What it keeps is on the field with the rest, as plain data: `thin`, for each cell, whether it is a
+// sliver across a row (1) or down a column (2), worked out again whenever the field's stamp moves
+// and at least as often as a stamp may be made,
+// `thinAt` and `thinWhen` the stamp it was worked out at and when, `list` the cells it found (and
+// any already due to go) and `slivers` how many; `crumb`, how far along each
+// cell is to going, from 0, and due at 1; `crumbIn` the time to the next saying of it.
+export function crumble(f, solid, dt, rule) {
+  if (f.left === f.total || !f.left) return null;
+  const { w, h, cells } = f;
+  const now = f.clock + dt;
+  // Worked out again when the field has changed, and as often as it may be stamped besides, since
+  // what holds a run (another field, a solid) can change without this field changing.
+  if (f.thinAt !== f.stamp || !(now - f.thinWhen < HEAT.every - 1e-9)) {
+    f.thin ??= new Uint8Array(w * h);
+    f.crumb ??= new Float32Array(w * h);
+    const thin = f.thin;
+    thin.fill(0);
+    // Whether a run of ice ends against something that holds it: rock, a solid, or other ice.
+    const held = (cx, cy) => solid(cx, cy);
+    const most = rule.sliver;
+    for (let j = 0; j < h; j++) {
+      let i = 0;
+      while (i < w) {
+        if (!cells[j * w + i]) {
+          i++;
+          continue;
+        }
+        let e = i;
+        while (e < w && cells[j * w + e]) e++;
+        if (e - i < most && !held(f.x + i - 1, f.y + j) && !held(f.x + e, f.y + j)) for (let k = i; k < e; k++) thin[j * w + k] |= 1;
+        i = e;
+      }
+    }
+    for (let i = 0; i < w; i++) {
+      let j = 0;
+      while (j < h) {
+        if (!cells[j * w + i]) {
+          j++;
+          continue;
+        }
+        let e = j;
+        while (e < h && cells[e * w + i]) e++;
+        if (e - j < most && !held(f.x + i, f.y + j - 1) && !held(f.x + i, f.y + e)) for (let k = j; k < e; k++) thin[k * w + i] |= 2;
+        j = e;
+      }
+    }
+    // The slivers, and any cell already due to go, listed so that a step looks at them alone.
+    const list = [];
+    for (let k = 0; k < thin.length; k++) {
+      if (cells[k] && (thin[k] || f.crumb[k] >= 1)) list.push(k);
+      // A cell that is no longer a sliver starts again from nothing, should it be one later.
+      else if (f.crumb[k] < 1) f.crumb[k] = 0;
+    }
+    f.list = Int32Array.from(list);
+    f.slivers = list.length;
+    f.thinAt = f.stamp;
+    f.thinWhen = now;
+  }
+  if (!f.slivers) {
+    f.crumbIn = 0;
+    return null;
+  }
+  const { thin, crumb, list } = f;
+  // A sliver still standing and not yet due: what the ends of a run are found against.
+  const live = (i, j) => i >= 0 && j >= 0 && i < w && j < h && thin[j * w + i] !== 0 && cells[j * w + i] !== 0 && crumb[j * w + i] < 1;
+  // The ends of every run, found before any of them moves on, so that a run goes as fast down as up.
+  const ends = [];
+  for (const k of list) {
+    const t = thin[k];
+    if (!t || !cells[k] || crumb[k] >= 1) continue;
+    const i = k % w;
+    const j = (k - i) / w;
+    // Thin across its row, it runs down its column, and the other way about; thin both ways, either.
+    const end = (t & 1 && (!live(i, j - 1) || !live(i, j + 1))) || (t & 2 && (!live(i - 1, j) || !live(i + 1, j)));
+    if (end) ends.push(k);
+  }
+  let due = 0;
+  for (const k of ends) {
+    // Due within a hair of 1 is due, so that a rate of a cell a step is a cell a step.
+    crumb[k] = crumb[k] + dt * rule.sliverRate >= 1 - 1e-6 ? 1 : crumb[k] + dt * rule.sliverRate;
+    if (crumb[k] >= 1) due++;
+  }
+  f.crumbs += due;
+  // The cells due go together, at a stamp of their own or with the flame's.
+  let sx = 0;
+  let sy = 0;
+  let gone = 0;
+  if (f.crumbs && now - f.stamped >= HEAT.every - 1e-9) {
+    for (const k of list) {
+      if (crumb[k] < 1) continue;
+      crumb[k] = 0;
+      if (!cells[k]) continue;
+      melt(f, k);
+      gone++;
+      sx += k % w;
+      sy += Math.floor(k / w);
+    }
+    f.crumbs = 0;
+    f.stamped = now;
+  }
+  f.crumbIn -= dt;
+  if (!gone || f.crumbIn > 0) return null;
+  f.crumbIn = HEAT.said;
+  return { x: (f.x + sx / gone + 0.5) * CELL, y: (f.y + sy / gone + 0.5) * CELL };
 }
