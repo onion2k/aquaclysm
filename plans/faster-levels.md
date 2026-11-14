@@ -122,8 +122,17 @@ this way and timed, and the plan is put right from what they show.
   `tools/browser.mjs`, `tools/wander.mjs`.) The plays of levels one to three pass at speed
   4 as at 1, three runs each.
 - [ ] B. Rooms: the interface, the first fifteen lifted from the levels, each with its
-  check, and a made-up level of three rooms put together and played.
-- [ ] C. The pilot, shared.
+  check, and a made-up level of three rooms put together and played. **Set aside,
+  2026-11-14:** level four was built in 68 minutes with parts A and D alone, which is
+  what rooms were meant to buy, and lifting fifteen rooms out and proving each would
+  cost more builders' hours than the next six levels are now likely to. To be taken up
+  again only if levels five and six show the same rooms being laid by hand a third time.
+- [ ] C. The pilot, shared, and steered once a step of the game, not once a frame: level
+  three's play loses its aim at four times speed for want of it. After level three lands.
+- [ ] What level four's builder asked for: a tool that says where each body of water
+  really stands and how deep a dive goes; pools the proof can feel without a pit laid
+  over them; a kept state that says loudly what changed when it is stale. After level
+  three lands (it is in the same file of rules).
 - [x] D. (Landed 2026-11-13: 27 rules, a level checked in about 50 ms.) The kit's lessons as rules in `checkLevel`, each seen to fail on a made-up level
   built to break it, and all three levels passing them as they stand.
 - [ ] Level four, made of rooms, timed.
