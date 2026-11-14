@@ -1,6 +1,6 @@
 # Great: the road from a good level to a great game
 
-State: building, on branch `juice`. Passes 1, 2 and 3 landed by 2026-11-13; pass 4 is building.
+State: building, on branch `juice`; `main` was brought up to it on 2026-11-14 at the user's word ("commit and push everything to main now"), at the commit the full check had passed (1,939 checks). Passes 1, 2 and 3 landed by 2026-11-13; pass 4 is building.
 
 The user asked for all of it: the sixteen things listed on 2026-11-12 that would take the
 game from good to great, and three more of their own: improvements to collect (a better
