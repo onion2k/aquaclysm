@@ -13,10 +13,13 @@
 //
 // A kind is an object, the default export of its file, and every member is optional:
 //
-//   create(def, level)   the part's live state, from its entry in the level; the entry itself,
+//   create(def, level, place)  the part's live state, from its entry in the level; the entry itself,
 //                        copied, if there is no `create`. The game adds `kind`, `id`, `from`,
 //                        `index` (its place among the parts of its kind), `out` (0 until the
 //                        part says otherwise) and, if it asks for sensors, `slot` (the first).
+//                        `place` is { source }, the part's place in the table of inlets (-1 for a
+//                        part that is no source), for a part that names itself in the mask; a
+//                        tool that makes a part only to ask it something may leave it out.
 //   probes(part)         the boxes it wants the liquid counted in, in cells, each [x0, y0, x1, y1],
 //                        as many every time as the first time it is asked.
 //   step(part, ctx)      one step, before the player moves: the machines.
@@ -176,3 +179,4 @@ export { default as fountain } from './fountain.js';
 export { default as crate } from './crate.js';
 export { default as frost } from './frost.js';
 export { default as mural } from './mural.js';
+export { default as pipe } from './pipe.js';
