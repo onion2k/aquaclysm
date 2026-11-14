@@ -13,7 +13,7 @@
 //   node tools/wander/check.mjs
 import '../steady.mjs';
 import { buildLevel, seedParticles, CELL, GW, GH, TILE } from '../../src/level.js';
-import { createGame, step, snapshot, PROBES } from '../../src/game.js';
+import { createGame, step, snapshot, restore, PROBES } from '../../src/game.js';
 import { explore, exploreFrom } from '../reach.mjs';
 import { T } from '../../src/tuning.js';
 import { toPlain, parsePlain, relink } from './plain.js';
@@ -21,7 +21,7 @@ import { createPool, dueGoals } from './ask.js';
 import * as KINDS from '../../src/parts/index.js';
 import { leak, sound, nograte } from './levels.mjs';
 import { carryPlan, coverage, squareOf, uncarried } from './carry.js';
-import { alongGuard, askedAt, failedSince, nameOf, openFrom, predictSettle, stageIndex, sweepAlong, watchedStages } from './along.js';
+import { alongGuard, askedAt, BEYOND, failedSince, leaveAlone, nameOf, openFrom, predictSettle, settleSpan, stageIndex, sweepAlong, touchState, visitAlong, watchedStages } from './along.js';
 import { sweepPlaces, sweepOrder, sweepStage, moving, STILL } from './sweep.js';
 
 let failed = 0;
@@ -442,6 +442,93 @@ const at = (level, x, y) => {
   const n = await sweepAlong({ failed: by, keep: async () => touched.push('keep'), put: async () => touched.push('put'), sweep: async () => touched.push('sweep') });
   check("a stage come to after a check of the play failed in the beat that led to it is not swept, and says which", !n.swept && !touched.length && n.why === "not swept: the play's own check failed before it: the fountain carries the player up again", `${n.why}; ${touched.join(', ') || 'nothing touched'}`);
   check('and one come to after a beat whose checks all passed is', failedSince(checks, 0) !== null && failedSince(checks.slice(0, 1), 0) === null && failedSince(checks, 3) === null);
+}
+
+{
+  // A machine that moves by itself is not the set-down's doing. Level three with its tipper going
+  // over as the sweep begins (as at "the door wound", where it throws again and again): set down two
+  // pixels from where the player stands, the forecast says nothing changes, though the tipper swings
+  // in the span; set down on a gem, it says the gem, and not the tipper. The forecast was once taken
+  // against the game as it was kept, and said "tipper cells" of 49 places of 85.
+  const level = buildLevel('three');
+  const g = createGame(level);
+  const z = new Float32Array(PROBES * 4);
+  for (let i = 0; i < 5; i++) step(g, {}, z, z, T.step);
+  Object.assign(g.byId.tipper, { state: 'over', wait: 0 });
+  const s = relink(level, parsePlain(toPlain({ snapshot: snapshot(g) })).snapshot);
+  const dry = new Uint8Array(GW * GH);
+  const work = createGame(level);
+  const near = predictSettle(level, work, s, dry, { x: s.player.x + 2, y: s.player.y });
+  const left = settleSpan(level, work, s, dry);
+  restore(work, s);
+  const swung = left['tipper cells'] !== touchState(level, s)['tipper cells'];
+  check('a tipper going over by itself is no set-down\'s doing: set down beside where the player stands, nothing changes', swung && !near.solid && !near.changes.length, `the tipper's cells ${touchState(level, s)['tipper cells']} to ${left['tipper cells']} in the span; said ${JSON.stringify(near.changes)}`);
+  const gem = level.parts.find((p) => p.id === 'gem1');
+  const onGem = predictSettle(level, work, s, dry, { x: gem.x - T.playerW / 2, y: gem.y - T.playerH / 2 });
+  // (and the gem beside it, drawn in by the magnet, and the tally of gems: the set-down's doing too)
+  const what = onGem.changes.map((c) => c.what);
+  check("and set down on a gem while it swings, the gem is the set-down's doing and the tipper is not", what.includes('gem1') && !what.includes('tipper cells'), what.join(', '));
+}
+
+{
+  // A place is left alone only where no player can be, or where putting the game back could not give
+  // back what the set-down took: a place whose set-down is forecast to open a valve is asked from, and
+  // put back; one inside the rock, or sealed off, is left alone.
+  check('a place forecast to change something is asked from and put back, not left alone', leaveAlone({ solid: false, sealed: false, changes: [{ what: 'valve1', was: 'out 0', now: 'out 1' }] }) === null);
+  check('one inside something solid, or sealed off, is left alone', /solid/.test(leaveAlone({ solid: true, sealed: false, changes: [] }) ?? '') && /sealed/.test(leaveAlone({ solid: false, sealed: true, changes: [] }) ?? ''));
+  check('and nothing a set-down changes in the game is beyond putting back', BEYOND.length === 0);
+}
+
+{
+  // The way out reached by a set-down, on a stand-in page: put back like any other change, counted as
+  // asked, and the sweep goes on to the next place with the game as it was kept; where it once ended
+  // the sweep and stopped the play with an error. A set-down that throws a lever is asked from as it
+  // was captured, and then put back.
+  const page = { state: 'playing', won: false, lever: 0, x: 0, log: [] };
+  const keep = async () => ({ state: page.state, won: page.won, lever: page.lever, x: page.x });
+  const put = async (k) => {
+    page.log.push('put');
+    Object.assign(page, k);
+  };
+  const places = ['a', 'exit', 'lever', 'b'].map((name, i) => ({ name, x: (i + 1) * 10, y: 0, square: name }));
+  const seenAt = {};
+  const asked = [];
+  const rows = [];
+  const sweep = (undo) => {
+    const guard = alongGuard({ before: () => null, stateOf: (cap) => ({ lever: `out ${cap.lever}`, won: String(cap.won) }), start: { lever: 'out 0', won: 'false' }, undo });
+    const visit = async (place) => {
+      seenAt[place.name] = { ...page };
+      const r = await visitAlong(place, {
+        guard,
+        setDown: async (p) => {
+          page.x = p.x;
+          page.log.push(`set ${p.name}`);
+          if (p.name === 'exit') Object.assign(page, { state: 'cleared', won: true });
+          if (p.name === 'lever') page.lever = 1 - page.lever;
+          return { state: page.state, came: { x: p.x, y: 0, square: p.name } };
+        },
+        capture: async () => ({ name: place.name, lever: page.lever, won: page.won }),
+      });
+      rows.push({ name: place.name, ...r.row });
+      return r.cap;
+    };
+    return sweepStage(places, { visit, ask: async (cap) => (asked.push(`${cap.name} lever ${cap.lever}`), { lost: [] }), strong: async () => [] });
+  };
+  let threw = null;
+  let r = null;
+  try {
+    r = await sweepAlong({ keep, put, sweep });
+  } catch (e) {
+    threw = e.message;
+  }
+  const exit = rows.find((x) => x.name === 'exit');
+  check(
+    'a set-down that reaches the way out is put back and counted as asked, and the sweep goes on from the game as kept',
+    !threw && !!r?.swept && exit?.asked && exit.won && exit.why === 'the way out is reached from here' && page.log.slice(0, 4).join() === 'set a,set exit,put,set lever' && seenAt.lever?.state === 'playing' && !seenAt.lever.won,
+    threw ?? `${page.log.join(', ')}; at the lever the page was ${JSON.stringify(seenAt.lever)}; the way out's row ${JSON.stringify(exit)}`,
+  );
+  const lever = rows.find((x) => x.name === 'lever');
+  check('and a set-down that throws a lever is asked from as it was captured, and then put back before the next', lever?.asked && lever.putBack && asked.includes('lever lever 1') && seenAt.b?.lever === 0 && page.lever === 0 && page.x === 0, `${asked.join('; ')}; at b the lever ${seenAt.b?.lever}; ${page.log.join(', ')}`);
 }
 
 process.exit(failed ? 1 : 0);
