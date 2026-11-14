@@ -71,6 +71,7 @@ export const EFFECTS = {
   frost: (await import('./frost.js')).default,
   pipe: (await import('./pipe.js')).default,
   scales: (await import('./scales.js')).default,
+  vine: (await import('./vine.js')).default,
 };
 
 // Every kind's numbers for one module and one place in it, gathered into one object: the very

@@ -10,14 +10,18 @@
 // is; charges run down and come back each eight seconds after it was spent; a press with none, or
 // with no liquid, or with a window that never lands, says noCharge and spends nothing; frost
 // thaws from its edges inward from twenty-five seconds to twenty-eight, and not before; the flame
-// melts it step for step as it melts ice made by the same helper; at the bound the oldest pulse
+// melts it step for step as it melts ice made by the same helper, once it is no longer newly made;
+// newly made it is hard, and a pulse thrown from a hover stands its first FROST.fresh seconds under
+// the flame and then melts as it did, one thrown with no flame is what it was all its life, the
+// level's ice takes heat from its first step, and a game kept mid-hardness and put back is the
+// same game; at the bound the oldest pulse
 // gives way; the restamps are bounded; every rule that weighs water weighs the ice in its box, and
 // the sprout and the wheel do not; a level with the coil and no frost part is refused by name; a
 // worked proof stands in for the frost in tools/reach.mjs; and the picture is whole pixels in the
 // palette, shows the frost's age and the charges, and never writes the game.
 import '../steady.mjs';
 import { TILE, CELL, CPT, GW, GH, ICE, SOLID_WATER, SOLID_PLAYER, sheet, maskOf, W, H, ROCK, EMPTY } from '../../src/level.js';
-import { createGame, step, listEvents, PROBES } from '../../src/game.js';
+import { createGame, step, listEvents, PROBES, snapshot, restore } from '../../src/game.js';
 import * as KINDS from '../../src/parts/index.js';
 import { iceField, thaw, HEAT } from '../../src/parts/icefield.js';
 import { FROST } from '../../src/parts/frost.js';
@@ -65,6 +69,12 @@ function liquid(density, late = 3) {
     },
     get asked() {
       return asked;
+    },
+    // Nothing in flight and nothing landed, as a liquid just made: so that a game kept and put back
+    // can be played on twice with the liquid starting the same both times.
+    reset() {
+      flight = null;
+      landed = null;
     },
     after(g, i) {
       if (flight && i >= flight.due) {
@@ -331,6 +341,8 @@ console.log('-- how frost goes');
   t.tick({ freeze: true });
   Object.assign(t.g.player, { x: 20 * TILE, y: FLOOR * TILE - T.playerH });
   while (!t.coil.pulses.length) t.tick({});
+  // Once it is no longer newly made, and hard (FROST.fresh, below).
+  while (t.g.time - t.coil.pulses[0].born < FROST.fresh - 1e-9) t.tick({});
   const f = t.coil.pulses[0].f;
   const copy = f.cells.slice();
   const helper = {
@@ -366,6 +378,257 @@ console.log('-- how frost goes');
   }
   const melted = f.total - f.left;
   check('the flame melts frost step for step as it melts ice of the same helper, and says so as ice does', differ < 0 && melted > 30 && melts > 5, differ < 0 ? `${melted} cells melted alike over ten seconds, melt said ${melts} times` : `they part at step ${differ}`);
+}
+{
+  // Frost newly made is hard: for its first FROST.fresh seconds the flame does not heat it, so a
+  // pulse thrown from a hover, the jet lit over the water, stands. Each run here is a game of the
+  // room with water from row `sea` down, the player held six pixels over it every step, and a
+  // press in the first; `fresh` is put in FROST for the run, 0 being the tool as it was before.
+  const S = 30 * TILE;
+  const wet = (lv) => (cx, cy) => (cy * CELL >= S && !lv.base[cy * GW + cx] ? T.rest : 0);
+  const at = { x: 60 * TILE, y: S - 6 - T.playerH };
+  const aside = { x: 20 * TILE, y: FLOOR * TILE - T.playerH };
+  // `plan(i, age)` says, for step i and the pulse's age then (null before it forms), where the
+  // player is held and whether the jet is lit. Gives back the game, the step each cell of the first
+  // pulse melted at counted from the step it formed, the mask and the events of every step.
+  const hovered = (fresh, plan, steps) => {
+    const was = FROST.fresh;
+    FROST.fresh = fresh;
+    try {
+      const lv = room();
+      const t = play(lv, liquid(wet(lv), 3));
+      let u = null;
+      let born = -1;
+      let gone = null;
+      const masks = [];
+      const said = [];
+      const lefts = [];
+      for (let i = 0; i < steps; i++) {
+        const age = u ? t.g.time - u.born : null;
+        const { where, jet } = plan(i, age);
+        Object.assign(t.g.player, where, { vx: 0, vy: 0, fuel: 1 });
+        const e = t.tick({ jet, freeze: i === 0 });
+        said.push(JSON.stringify(e));
+        if (!u && t.coil.pulses.length) {
+          u = t.coil.pulses[0];
+          born = i;
+          gone = new Int32Array(u.f.cells.length).fill(-1);
+        }
+        if (u) {
+          for (let k = 0; k < gone.length; k++) if (gone[k] < 0 && u.depth[k] && !u.f.cells[k]) gone[k] = i - born;
+          lefts.push({ age: t.g.time - u.born, left: u.f.left, total: u.f.total });
+        }
+        masks.push(t.g.mask.join());
+      }
+      return { t, u, gone, masks, said, lefts };
+    } finally {
+      FROST.fresh = was;
+    }
+  };
+  const lit = () => ({ where: at, jet: true });
+  const grace = Math.round(FROST.fresh / dt);
+  const now = hovered(FROST.fresh, lit, 360);
+  const before = hovered(0, lit, 360 - grace);
+  const early = now.lefts.filter((l) => l.age < FROST.fresh - 1e-9);
+  const broke = early.filter((l) => l.left !== l.total).length;
+  const meltedThen = before.lefts.filter((l) => l.age < FROST.fresh - 1e-9).at(-1);
+  // Every cell melts `grace` steps later than it did, and no other way: the same cells, in the
+  // same order, at the same steps apart.
+  const shifted = [...now.gone].every((s, k) => (before.gone[k] < 0 ? s < 0 : s === before.gone[k] + grace));
+  const melted = [...before.gone].filter((s) => s >= 0).length;
+  check(
+    `a pulse thrown from a hover, the jet lit over it, stands whole for its first ${FROST.fresh}s`,
+    now.u && early.length >= grace - 1 && broke === 0 && meltedThen.left < meltedThen.total,
+    `${now.u?.f.total} cells, whole for ${early.length - broke} of its first ${early.length} steps; as it was, ${meltedThen.total - meltedThen.left} of them had melted by then`,
+  );
+  check(
+    'and then the flame melts it as it did, cell for cell, only that much later',
+    shifted && melted >= 10 && now.u.f.total === before.u.f.total,
+    `${melted} cells melted in ${f2((360 - grace) * dt)}s, each ${grace} steps later than it did${shifted ? '' : ': they differ'}`,
+  );
+
+  // A pulse thrown with no flame is what it was through the whole of its life: left, burnt over
+  // two seconds on for three, and left to thaw, step for step and cell for cell.
+  const life = (i, age) => (age === null || age < 2 ? { where: at, jet: false } : age < 5 ? { where: at, jet: true } : { where: aside, jet: false });
+  const steps = Math.ceil((FROST.lasts + FROST.thaws + 1) / dt);
+  const a = hovered(FROST.fresh, life, steps);
+  const b = hovered(0, life, steps);
+  const parts = a.masks.findIndex((m, i) => m !== b.masks[i] || a.said[i] !== b.said[i]);
+  const burnt = [...b.gone].filter((s) => s >= 0 && s * dt < 5.5).length;
+  check(
+    'a pulse thrown with no flame is what it was, cell for cell and step for step, through its whole life',
+    parts < 0 && a.u && burnt >= 10 && a.t.coil.pulses.length === 0,
+    parts < 0 ? `${a.u.f.total} cells over ${f2(steps * dt)}s, ${burnt} of them burnt off from two seconds on, the rest thawed` : `they part at step ${parts}`,
+  );
+
+  // The level's own ice takes heat from its first step, as it did: a slab of it with the player
+  // hovering over it from the start.
+  const lv = room({ assumes: [], parts: [{ kind: 'ice', id: 'slab', x: 58, y: 30, w: 6, h: 2 }] });
+  const g = play(lv);
+  // The parts are stepped before the player, so the flame is lit here as the step before left it.
+  Object.assign(g.g.player, { x: 60 * TILE, y: 30 * TILE - 4 - T.playerH, vx: 0, vy: 0, fuel: 1, thrusting: true });
+  g.tick({ jet: true });
+  const slab = g.g.byId.slab.f;
+  const warm = slab.heat.reduce((n, h) => n + (h > 0 ? 1 : 0), 0);
+  check('the level\'s own ice takes heat from the first step the flame is on it', slab.fresh === 0 && warm > 0, `${warm} cells warm after one step`);
+  const shape = (f) => Object.keys(f).join();
+  check('and a field of frost has the one shape a field of ice has', shape(now.u.f) === shape(slab) && shape(now.u.f) === shape(iceField({ x: 0, y: 0, w: 1, h: 1 })));
+
+  // A game kept and put back while its frost is still hard is the same game: kept a third of a
+  // second after the pulse formed, played on two seconds, put back and played on again.
+  const klv = room();
+  const k = play(klv, liquid(wet(klv), 3));
+  const on = () => {
+    Object.assign(k.g.player, at, { vx: 0, vy: 0, fuel: 1 });
+    return k.tick({ jet: true });
+  };
+  Object.assign(k.g.player, at, { vx: 0, vy: 0, fuel: 1 });
+  k.tick({ jet: true, freeze: true });
+  for (let i = 0; i < 60 && !k.coil.pulses.length; i++) on();
+  while (k.coil.pulses.length && k.g.time - k.coil.pulses[0].born < FROST.fresh / 2 - 1e-9) on();
+  const s = snapshot(k.g);
+  const onFor = (n) => {
+    const out = [];
+    for (let i = 0; i < n; i++) out.push(JSON.stringify(on()) + k.g.mask.join() + k.coil.pulses.map((u) => u.f.left).join());
+    return out;
+  };
+  const first = onFor(120);
+  const lost = k.coil.pulses[0]?.f.total - k.coil.pulses[0]?.f.left;
+  restore(k.g, s);
+  const again = onFor(120);
+  const differs = again.findIndex((v, i) => v !== first[i]);
+  check('a game kept while its frost is hard and put back is the same game', k.coil.pulses.length && differs < 0 && lost > 0, differs < 0 ? `the same over two seconds, ${lost} cells melting in them once the frost was no longer hard` : `they part at step ${differs}`);
+}
+{
+  // The bridge. A made-up pool from row S down, the player held six pixels over it, and the hole a
+  // lit jet blows in it: no water within five pixels of the middle of the player. What should
+  // freeze is worked out here from the rule as the file's header says it: water in the pulse, clear
+  // of the player and not rock; and, the jet or the burn lit at the press, the air in the flame's
+  // reach in a row with frozen water to its left and to its right in that row.
+  const S = 30 * TILE;
+  const at = { x: 60 * TILE, y: S - 6 - T.playerH };
+  const mid = at.x + T.playerW / 2;
+  const feet = at.y + T.playerH;
+  const hole = (cx) => Math.abs((cx + 0.5) * CELL - mid) < 5;
+  const pool = (lv, { left = true, right = true, gap = true } = {}) => (cx, cy) => {
+    if (cy * CELL < S || lv.base[cy * GW + cx]) return 0;
+    if (gap && hole(cx)) return 0;
+    const side = (cx + 0.5) * CELL < mid ? left : right;
+    return side || hole(cx) ? T.rest : 0;
+  };
+  // `gap` is how long the flame has been let go of before the press, in steps.
+  const pressOver = (density, lit, gap = 0) => {
+    const lv = room();
+    const lq = liquid(density(lv), 3);
+    const t = play(lv, lq);
+    const hold = () => Object.assign(t.g.player, at, { vx: 0, vy: 0, fuel: 1 });
+    let input = lit === 'jet' ? { jet: true } : lit === 'burn' ? { down: true } : {};
+    for (let i = 0; i < 5; i++) hold() && t.tick(input);
+    if (gap) input = {};
+    for (let i = 0; i < gap; i++) hold() && t.tick(input);
+    hold();
+    const said = [...t.tick({ ...input, freeze: true })];
+    for (let i = 0; i < 40 && !said.some((e) => e.type === 'freeze' || e.type === 'noCharge'); i++) {
+      hold();
+      said.push(...t.tick(input));
+    }
+    return { t, lv, lq, density: density(lv), said, u: t.coil.pulses[0] ?? null };
+  };
+  // What the rule says, cell by cell, over the pulse's box, and what the mask holds there.
+  const want = (r, lit) => {
+    const box = near(at);
+    const r2 = (SAID.across / 2) ** 2;
+    const free = (cx, cy) => ((cx + 0.5) * CELL - mid) ** 2 + ((cy + 0.5) * CELL - feet) ** 2 < r2 && !inBox(box, cx, cy) && !(r.lv.base[cy * GW + cx] & SOLID_WATER);
+    const water = (cx, cy) => free(cx, cy) && r.density(cx, cy) >= T.rest * SAID.water;
+    const cx0 = Math.floor((mid - 14) / CELL);
+    const cy0 = Math.floor((feet - 14) / CELL);
+    const out = { water: 0, bridge: 0, wrong: [], got: 0 };
+    for (let cy = cy0; cy < cy0 + 15; cy++)
+      for (let cx = cx0; cx < cx0 + 15; cx++) {
+        const dy = (cy + 0.5) * CELL - feet;
+        const reach = Math.abs((cx + 0.5) * CELL - mid) < (lit === 'jet' ? HEAT.side : HEAT.wide) && dy > -HEAT.above && dy < HEAT.below;
+        let both = false;
+        if (lit && reach && free(cx, cy) && !water(cx, cy)) {
+          let l = false;
+          let rr = false;
+          for (let k = cx0; k < cx0 + 15; k++) if (water(k, cy)) k < cx ? (l = true) : k > cx && (rr = true);
+          both = l && rr;
+        }
+        const w = water(cx, cy);
+        if (w) out.water++;
+        if (both) out.bridge++;
+        const got = iceAt(r.t.g, cx, cy);
+        if (got) out.got++;
+        if (got !== (w || both)) out.wrong.push(`${cx},${cy} ${got ? 'froze' : 'did not'}${both ? ' (bridge)' : w ? ' (water)' : ''}`);
+      }
+    return out;
+  };
+  const jet = pressOver(pool, 'jet');
+  const a = want(jet, 'jet');
+  check(
+    'pressed over a lit jet, the hole it has blown in the water is bridged, and nothing else freezes that is not water',
+    jet.u && a.wrong.length === 0 && a.bridge >= 6 && jet.u.dry === a.bridge && jet.u.f.total === a.water + a.bridge,
+    a.wrong.slice(0, 4).join('; ') || `${a.water} cells of water and ${a.bridge} of the bridge; the pulse says ${jet.u?.dry} of its ${jet.u?.f.total} held no water`,
+  );
+  const burn = pressOver(pool, 'burn');
+  const b = want(burn, 'burn');
+  check('and over the down burn the same, in its wider reach', burn.u && b.wrong.length === 0 && b.bridge >= 6 && burn.u.dry === b.bridge, b.wrong.slice(0, 4).join('; ') || `${b.water} and ${b.bridge}`);
+  // A flame let go of just before the press still counts, for FROST.lit seconds, and no longer. The
+  // parts are stepped before the player, so a jet let go of is seen lit for one step more.
+  const lately = Math.round(FROST.lit / dt) - 1;
+  const just = pressOver(pool, 'jet', lately);
+  const late = pressOver(pool, 'jet', lately + 2);
+  const e = want(just, 'jet');
+  const l = want(late, null);
+  check(
+    `a press ${f2(lately * dt)}s after the jet was let go is bridged as if it were lit, and one ${f2((lately + 2) * dt)}s after is not`,
+    just.u && e.wrong.length === 0 && just.u.dry === jet.u.dry && late.u && l.wrong.length === 0 && late.u.dry === 0,
+    (e.wrong[0] ?? l.wrong[0]) || `${just.u?.dry} cells of the bridge, then ${late.u?.dry}`,
+  );
+  const one = pressOver((lv) => pool(lv, { right: false }), 'jet');
+  const c = want(one, null);
+  check('water on one side of the hole only, it is not bridged', one.u && c.wrong.length === 0 && one.u.dry === 0 && c.water > 5, c.wrong.slice(0, 4).join('; ') || `${c.water} cells of water froze, none of the air`);
+  const off = pressOver(pool, null);
+  const d = want(off, null);
+  check('with no flame lit there is no bridge: the same cells as before, water alone', off.u && d.wrong.length === 0 && off.u.dry === 0 && off.u.f.total === d.water, d.wrong.slice(0, 4).join('; ') || `${d.water} cells`);
+  const dry = pressOver(() => () => 0, 'jet');
+  check('over a dry floor, the jet lit, a press freezes nothing', !dry.u && dry.said.some((e) => e.type === 'freeze' && e.cells === 0) && iceCount(dry.t.g) === 0, `${iceCount(dry.t.g)} cells`);
+
+  // The bridge thaws to nothing: none of it held water, and the pulse's own count says so; once it
+  // has all gone no ice is left, and the cells that held water are the water there was.
+  const tj = jet.t;
+  const u = jet.u;
+  const held = u.f.total - u.dry;
+  Object.assign(tj.g.player, { x: 20 * TILE, y: FLOOR * TILE - T.playerH, vx: 0, vy: 0 });
+  for (let i = 0; i < (FROST.lasts + FROST.thaws + 1) / dt && tj.coil.pulses.length; i++) tj.tick({});
+  check('the bridge holds no water and thaws to none: what the pulse held is the water it froze', held === a.water && tj.coil.pulses.length === 0 && iceCount(tj.g) === 0, `${held} cells held water of ${u.f.total}, ${u.dry} the bridge; ${iceCount(tj.g)} cells of ice left`);
+
+  // A game kept between the press and the pulse, the jet lit, and put back, makes the same bridge
+  // and plays on the same: the liquid starts afresh both times.
+  {
+    const lv = room();
+    const lq = liquid(pool(lv), 3);
+    const t = play(lv, lq);
+    const step1 = (jet, freeze = false) => {
+      Object.assign(t.g.player, at, { vx: 0, vy: 0, fuel: 1 });
+      return t.tick({ jet, freeze });
+    };
+    // The jet lit, then let go of a tenth of a second, and kept; a tenth more and the press.
+    for (let i = 0; i < 5; i++) step1(true);
+    for (let i = 0; i < 6; i++) step1(false);
+    const s = snapshot(t.g);
+    const on = () => {
+      lq.reset();
+      const out = [];
+      for (let i = 0; i < 96; i++) out.push(JSON.stringify(step1(false, i === 6)) + t.g.mask.join() + t.coil.pulses.map((u) => `${u.f.left}/${u.dry}`).join());
+      return { out, dry: t.coil.pulses[0]?.dry ?? 0 };
+    };
+    const first = on();
+    restore(t.g, s);
+    const again = on();
+    const parts = again.out.findIndex((v, i) => v !== first.out[i]);
+    check('a game kept just after the jet was let go, and put back, makes the same bridge at the press and is the same game', first.dry > 0 && parts < 0, parts < 0 ? `a bridge of ${first.dry} cells both times, the same over a second and a half` : `they part at step ${parts}`);
+  }
 }
 {
   // At the bound the oldest pulse gives way to the newest, all of it at once, and says so.

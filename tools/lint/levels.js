@@ -11,6 +11,7 @@ import { T } from '../../src/tuning.js';
 import { PIPE_CASES } from './pipe.js';
 import { CARRY_CASES } from './carry.js';
 import { SCALES_CASES } from './scales.js';
+import { VINE_CASES } from './vine.js';
 
 // A level of rock with one room cut out of it, x 2 to 60 and rows 2 to 55, its floor the top of row
 // 56; `paint` lays the rest. The player stands at its left.
@@ -173,4 +174,5 @@ export const CASES = [
   ...PIPE_CASES,
   ...CARRY_CASES,
   ...SCALES_CASES,
+  ...VINE_CASES,
 ];

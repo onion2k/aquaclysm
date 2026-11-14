@@ -3,7 +3,17 @@
 // goes down, not every step it is held) throws a pulse of cold about the player's feet. The pulse
 // asks the liquid where its water is, and when a window of the density lands that covers it, every
 // cell in the pulse that holds water becomes ice: frost, which the flame melts exactly as it melts
-// any ice, since it is a field of the same helper (`src/parts/icefield.js`). Frost does not last:
+// any ice, since it is a field of the same helper (`src/parts/icefield.js`), once it is no longer
+// newly made (`FROST.fresh`: a pulse thrown over a lit jet stands). Air does not freeze, but for
+// the hole the player's own flame has made in the water it is freezing: when the jet or the down
+// burn was lit at the press, or at any step in the `FROST.lit` seconds before it (a player who
+// feathers a hover has usually just let go), in each row of the pulse the cells of air in the
+// flame's reach that lie between frozen water on both sides in that row (some to the left, some to
+// the right, however far) are frozen too (the bridge). They hold no water and thaw to nothing, so
+// nothing is made or lost; a row with water on one side only, or none, is not bridged, and with no
+// flame lit a pulse freezes its water alone. Known, and let be for now: a bridge is ice in the mask
+// like any frost, and what weighs water weighs ice (`ctx.ice`), so a bridge inside a bucket or a pit
+// reads as a little more water than there is, until it thaws. Frost does not last:
 // it thaws from its edges inward, and so the player is never kept behind their own ice for long,
 // nor can freeze away for good the water that something needs.
 //
@@ -19,7 +29,7 @@
 // the game's levels or one a check makes up.
 import { CELL, GW, GH, SOLID_WATER, SOLID_PLAYER, GRATE } from '../levels/grid.js';
 import { T } from '../tuning.js';
-import { iceField, thaw, melt, meltAll, HEAT } from './icefield.js';
+import { iceField, thaw, melt, meltAll, cone, HEAT } from './icefield.js';
 
 // The gift that is the tool, as src/parts/upgrade.js names it.
 const GIFT = 'frost';
@@ -39,6 +49,12 @@ export const FROST = {
   // How long frost stands whole, and how long it then takes to thaw from its edges to its middle.
   lasts: 25,
   thaws: 3,
+  // Frost newly made is hard: for this long the flame does not heat it at all, and after it melts
+  // the frost as it melts any ice. A player presses from a hover, the jet lit over the water, and
+  // without it the flame melted half of what a pulse froze in the steps after it formed.
+  fresh: 0.6,
+  // A flame lit this long before a press, or at it, has blown the hole the pulse bridges.
+  lit: 0.3,
   // How many pulses of frost may stand at once. Three charges each back in eight seconds, and frost
   // that lasts twenty-eight, would let six stand; past four the oldest goes at once, all of it, and
   // says its thaw, so that the mask is never asked to hold more than four fields of frost.
@@ -102,10 +118,36 @@ function depths(f) {
 }
 
 // One pulse's frost, standing: its field, made by the helper, where it was thrown, when it formed,
-// how deep it goes, and how many of its rings have thawed.
-function stand(p, f, x, y, born, stays) {
+// how deep it goes, how many of its rings have thawed, and how many of its cells are the bridge,
+// which held no water (`dry`; the rest held water at the resting density or more).
+function stand(p, f, x, y, born, stays, dry = 0) {
   const { depth, rings } = depths(f);
-  return { n: ++p.made, x, y, born, f, depth, rings, gone: 0, stays };
+  return { n: ++p.made, x, y, born, f, depth, rings, gone: 0, stays, dry };
+}
+
+// The bridge over the hole the flame has blown in the water: in each row of the pulse's box, every
+// cell that is not water, in the flame's reach (`c`, from `cone`) and free to freeze (`open`), with
+// a cell of frozen water somewhere to its left in the row and somewhere to its right, is frozen too.
+// Marks those cells 2 in `grid`, which holds 1 for each cell of water that freezes.
+function bridge(grid, box, c, open) {
+  for (let j = 0; j < box.h; j++) {
+    const row = j * box.w;
+    const cy = box.y + j;
+    const dy = (cy + 0.5) * CELL - c.feet;
+    if (!(dy > -HEAT.above && dy < HEAT.below)) continue;
+    let first = -1;
+    let last = -1;
+    for (let i = 0; i < box.w; i++)
+      if (grid[row + i] === 1) {
+        if (first < 0) first = i;
+        last = i;
+      }
+    for (let i = first + 1; i < last; i++) {
+      const cx = box.x + i;
+      if (grid[row + i] || !(Math.abs((cx + 0.5) * CELL - c.mid) < c.side) || !open(cx, cy)) continue;
+      grid[row + i] = 2;
+    }
+  }
 }
 
 // The one field the game is handed for all the frost there is: every pulse's cells, over the box
@@ -146,7 +188,7 @@ const feet = (pl) => ({ x: pl.x + T.playerW / 2, y: pl.y + T.playerH });
 // cells near the player as they are now, and those already solid now, since the window is a few
 // steps old and the player and the machines have moved since it was read.
 function form(p, ctx, w) {
-  const { x, y, at } = p.pending;
+  const { x, y, at, lit } = p.pending;
   p.pending = null;
   p.spent.push(ctx.time);
   const pl = ctx.player;
@@ -157,20 +199,34 @@ function form(p, ctx, w) {
   const py1 = Math.floor((pl.y + T.playerH - 0.001) / CELL) + m;
   const r2 = (FROST.across / 2) ** 2;
   const wet = FROST.water * T.rest;
-  const keep = (cx, cy) => {
+  // Whether a cell may freeze at all: in the pulse, clear of the player, and not solid now, by the
+  // game's own say (the level, every field and every solid).
+  const open = (cx, cy) => {
     const dx = (cx + 0.5) * CELL - x;
     const dy = (cy + 0.5) * CELL - y;
     if (dx * dx + dy * dy >= r2) return false;
     if (cx >= px0 && cx <= px1 && cy >= py0 && cy <= py1) return false;
-    // What is solid now, by the game's own say: the level, every field and every solid.
-    if (ctx.solid(cx, cy)) return false;
-    return w.cells[(cy - w.y0) * w.w + (cx - w.x0)] >= wet;
+    return !ctx.solid(cx, cy);
   };
-  const f = iceField(pulseBox(x, y), keep, p.base);
+  const box = pulseBox(x, y);
+  // 1 for a cell of water that freezes, 2 for a cell of the bridge.
+  const grid = new Uint8Array(box.w * box.h);
+  for (let j = 0; j < box.h; j++)
+    for (let i = 0; i < box.w; i++) {
+      const cx = box.x + i;
+      const cy = box.y + j;
+      if (open(cx, cy) && w.cells[(cy - w.y0) * w.w + (cx - w.x0)] >= wet) grid[j * box.w + i] = 1;
+    }
+  if (lit) bridge(grid, box, cone({ x: pl.x, y: pl.y, thrusting: lit === 'jet' }), open);
+  let dry = 0;
+  for (const v of grid) if (v === 2) dry++;
+  const f = iceField(box, (cx, cy) => grid[(cy - box.y) * box.w + (cx - box.x)] !== 0, p.base);
+  // Frost newly made is hard: the flame does not heat it until its clock is past this.
+  f.fresh = FROST.fresh;
   if (f.total) {
     // At the bound, the oldest pulse gives way to the new one: all of it at once.
     while (p.pulses.length >= FROST.most) gone(p, ctx, p.pulses.shift(), true);
-    p.pulses.push(stand(p, f, x, y, ctx.time, false));
+    p.pulses.push(stand(p, f, x, y, ctx.time, false, dry));
     gather(p);
   }
   // The ring the picture draws, and when its press was, which says how late the window came.
@@ -226,7 +282,7 @@ export default {
     if (def.proof !== undefined && (!Array.isArray(def.proof) || def.proof.length > FROST.most))
       throw new Error(`level "${level?.id ?? 'unnamed'}": the frost "${def.id}" has a proof that is not a list of at most ${FROST.most} boxes`);
     // `base` is the level's mask, under the frost, for the flame: shared with the level, never written.
-    return { ...def, spent: [], held: false, pending: null, pulses: [], made: 0, ring: null, denied: null, base: level?.base ?? null, f: { x: 0, y: 0, w: 0, h: 0, cells: NONE, stamp: 0 } };
+    return { ...def, spent: [], held: false, pending: null, pulses: [], made: 0, ring: null, denied: null, jetAt: null, burnAt: null, base: level?.base ?? null, f: { x: 0, y: 0, w: 0, h: 0, cells: NONE, stamp: 0 } };
   },
   // The tool is stepped only through a part, so a level with the coil and none is refused here,
   // by name, whatever level it is: one of the game's or one a check makes up. The gift is found as
@@ -245,6 +301,9 @@ export default {
     ctx.want('freeze', has);
     const now = ctx.time;
     while (p.spent.length && now - p.spent[0] >= FROST.back - 1e-9) p.spent.shift();
+    // When each flame was last seen lit, as the player is at this step (null for never).
+    if (ctx.player.thrusting) p.jetAt = now;
+    if (ctx.player.burning) p.burnAt = now;
     const down = !!ctx.input.freeze;
     const press = down && !p.held;
     p.held = down;
@@ -255,7 +314,9 @@ export default {
         ctx.emit({ type: 'noCharge', x: at.x, y: at.y, id: p.id });
       } else {
         // The window it waits for is one that lands after this step, of a box that covers the pulse.
-        p.pending = { x: at.x, y: at.y, at: now, after: ctx.window?.stamp ?? 0 };
+        // And which flame was lit as it was pressed, whose hole in the water the pulse bridges.
+        const lately = (t) => t !== null && now - t <= FROST.lit + 1e-9;
+        p.pending = { x: at.x, y: at.y, at: now, after: ctx.window?.stamp ?? 0, lit: lately(p.jetAt) ? 'jet' : lately(p.burnAt) ? 'burn' : null };
       }
     }
     if (p.pending) {
@@ -269,7 +330,7 @@ export default {
       } else ctx.look(x, y);
     }
 
-    // The frost standing: melted by the flame as any ice is, and thawed from its edges once it has
+    // The frost standing: melted by the flame as any ice is once it is not newly made, and thawed from its edges once it has
     // lasted. A cell melted by the flame is gone from its ring already; the thaw passes over it.
     let changed = false;
     let said = null;

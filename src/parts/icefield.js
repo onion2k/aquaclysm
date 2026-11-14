@@ -6,7 +6,7 @@
 // A field is a box in cells and a byte of mask bits for each cell in it, as a kind's `field`
 // gives it to the game (see `field` in src/parts/index.js), with a heat beside each cell:
 //
-//   { x, y, w, h, cells, stamp, heat, total, left, hot, hx, hy, base, clock, stamped, due, warm, sayIn,
+//   { x, y, w, h, cells, stamp, heat, total, left, hot, hx, hy, base, clock, fresh, stamped, due, warm, sayIn,
 //     thin, crumb, list, thinAt, thinWhen, slivers, crumbs, crumbIn }
 //
 // `cells` is FROZEN where there is ice and 0 where there is none; `heat` is from 0 to 1 for each
@@ -82,7 +82,9 @@ export function iceField(box, keep = null, base = null) {
   // stopped by rock between it and the ice, and does not melt through a floor.
   // What `crumble` keeps is there from the start, empty, so that every field has the one shape
   // whether its kind asks for crumbling or not: its lists are made the first time it is asked.
-  return { x, y, w, h, cells, stamp: 0, heat: new Float32Array(w * h), total, left: total, hot: 0, hx: 0, hy: 0, base, clock: 0, stamped: -Infinity, due: 0, warm: 0, sayIn: 0, thin: null, crumb: null, list: null, thinAt: NaN, thinWhen: -Infinity, slivers: 0, crumbs: 0, crumbIn: 0 };
+  // `fresh` is the field's clock up to which the flame does not heat it, ice too new to take heat:
+  // nothing for ice a level lays, and set by a kind whose ice is hard when it forms (the frost's).
+  return { x, y, w, h, cells, stamp: 0, heat: new Float32Array(w * h), total, left: total, hot: 0, hx: 0, hy: 0, base, clock: 0, fresh: 0, stamped: -Infinity, due: 0, warm: 0, sayIn: 0, thin: null, crumb: null, list: null, thinAt: NaN, thinWhen: -Infinity, slivers: 0, crumbs: 0, crumbIn: 0 };
 }
 
 // A cell of the field, by its place in `cells`, stops being ice now. It is stamped with the next
@@ -149,8 +151,9 @@ export function thaw(f, player, dt) {
   let sx = 0;
   let sy = 0;
   // The flame only heats what is in its cone and in reach, column by column from the feet down:
-  // the jet's, or the down burn's, which is wider.
-  if ((player.thrusting || player.burning) && f.left) {
+  // the jet's, or the down burn's, which is wider. A field still too new to take heat (its clock
+  // not yet past `fresh`) is passed over, as if the flame were off it.
+  if ((player.thrusting || player.burning) && f.left && f.clock > f.fresh + 1e-9) {
     const { mid, feet, side, i0: c0, i1: c1, j0, j1 } = cone(player);
     const base = f.base;
     const i0 = Math.max(f.x, c0);
