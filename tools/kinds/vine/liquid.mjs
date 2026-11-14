@@ -182,8 +182,12 @@ const mid = await player();
 check('stood on a leaf half way up, the player stands there', mid.onGround && mid.y + PLAYER_H === (VINE.y + 1 - 11) * TILE, `feet at ${(mid.y + PLAYER_H).toFixed(1)}`);
 await shoot('vine-full');
 
-// Water poured down over the leaves falls through them: none held on them, none lost.
-await aside();
+// Water poured down over the leaves falls through them: none held on them, none lost. The player
+// stands on the ledge at the top through it, their feet over every leaf, so that every leaf is as
+// firm as it ever is: a leaf under nobody's feet is a box of no size, and would hold nothing
+// whatever it was made of.
+await t.teleport((WALL.x1 - 3) * TILE, WALL.top * TILE - PLAYER_H);
+await t.waitGame(0.3);
 await throwIt('rain', true);
 const leaves = Array.from({ length: VINE.height }, (_, i) => i + 1)
   .filter((k) => k >= 2)
@@ -197,6 +201,7 @@ let held = 0;
 const heldAt = [];
 let through = 0;
 let looks = 0;
+let before = [];
 for (let i = 0; i < 30; i++) {
   await t.waitGame(0.5);
   const c = await count();
@@ -204,12 +209,21 @@ for (let i = 0; i < 30; i++) {
   // Held on a leaf is still, in the band from a little over its top to its foot, with nothing under
   // it that holds water, a cell or two down: a drop on the rock beside a leaf, or on the film of water
   // there (the ledge's lip, flush with the top leaf, seen twice on the CPU adapter), is the rock's.
+  // And held is held: a drop at the top of its arc is slow for one look and gone by the next, half a
+  // second on (seen on the CPU adapter, two drops drifting at 12 pixels a second past the second
+  // leaf), so a drop counts only if one was slow at the same place on the same leaf the look before.
+  const slow = [];
   for (const p of c.all) {
     if (Math.abs(p[4]) < 0.5) continue;
-    for (const l of leaves) if (p[0] >= l.x0 && p[0] < l.x0 + TILE && p[1] >= l.top - 3 && p[1] < l.top + 4 && Math.abs(p[3]) < 15 && Math.abs(p[2]) < 15 && !onRock(p)) held++, heldAt.push([(VINE.y + 1) - l.top / TILE, ...p.slice(0, 4).map((v) => Math.round(v))].join(' '));
+    for (const l of leaves)
+      if (p[0] >= l.x0 && p[0] < l.x0 + TILE && p[1] >= l.top - 3 && p[1] < l.top + 4 && Math.abs(p[3]) < 15 && Math.abs(p[2]) < 15 && !onRock(p)) {
+        slow.push([l.top, p[0], p[1]]);
+        if (before.some((b) => b[0] === l.top && Math.abs(b[1] - p[0]) < 1.5 && Math.abs(b[2] - p[1]) < 1.5)) held++, heldAt.push([(VINE.y + 1) - l.top / TILE, ...p.slice(0, 4).map((v) => Math.round(v))].join(' '));
+      }
     // Rain water under the lowest leaf it fell past, falling.
     if (Math.abs(p[4] - 2) < 0.25 && p[1] > (VINE.y - 2) * TILE && p[1] < FLOOR * TILE && p[0] > (VINE.x - 1) * TILE && p[0] < (VINE.x + 2) * TILE) through++;
   }
+  before = slow;
   if (i === 6) await shoot('vine-rain');
 }
 const c3 = await count();
