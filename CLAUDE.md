@@ -190,6 +190,12 @@ Every path a new thing can reach:
   `src/parts/ice.js`). Ice never touched stands however thin, so a level may lay a pane on
   purpose, and the freeze tool's ice is not touched by it. State kept on a field of ice is
   made in `iceField`, never added later: a field whose shape changes slows the proof sevenfold.
+- **A pipe carries water to somewhere else.** `{ kind: 'pipe', mouth, spout, path, pump, rate }`:
+  what comes into its mouth is laid at its spout, by the means water goes back to its tank
+  (the mask's four high bits in a drain cell name the source that lays it again), and a pump
+  passes only while the part it names turns. It costs one of the sixteen sources, and must
+  be among the first fifteen in the level's order, and one sensor. Water it has carried
+  that later finds a drain goes home to its own tank, not back into the pipe.
 - **A lift waits for a player under it.** Coming down, it stops a tile over the player's
   head, so they can walk or jet out of its seat, and goes on down when the way is clear
   (`tools/kinds/lift.mjs`).

@@ -69,6 +69,14 @@ its own (`plans/faster-levels.md`).
   only while something turns it (a wheel's `out`, a lever). It is how water goes uphill,
   and how one room's waste is the next room's supply. Drawn as the pipes already on the
   backdrop, lit where water is in them.
+  Landed 2026-11-14 (the kind; its level is to come). On the real liquid on both adapters:
+  3,762 particles poured into a mouth at the bottom of a made-up level, 3,680 in the basin
+  at the top thirty seconds on and the rest a film on the tank's floor, none lost; a still
+  pump keeps every drop; turned, it passes 150 a second to within one. A pipe costs one of
+  the sixteen sources and one sensor. Left for level five's builder: the level's rules
+  cannot yet follow water through a pipe (a wheel fed only through one is told it is fed
+  by nothing); a tank wired from a lever draws wrongly; and the drawing's ceiling of
+  rectangles a frame is nearly met (693 of 700).
 - **The scales.** Two pans on a beam. Water in a pan weighs it down and the other rises,
   by as much as the difference: unlike the bucket it does not latch, so it is a platform
   the player raises by filling the far pan and lowers by draining it. Frozen, a pan keeps
@@ -136,7 +144,7 @@ time to build written here.
 
 - [x] The down burn, and levels one and two proved with it (three when it lands)
 - [ ] Level four: Undertow
-- [ ] The pipe and the pump; level five: Pumphouse
+- [ ] The pipe and the pump (the kind landed 2026-11-14); level five: Pumphouse
 - [ ] The scales; level six: Counterweight
 - [ ] The vine; level seven: Greenhouse
 - [ ] Level eight: Glacier
