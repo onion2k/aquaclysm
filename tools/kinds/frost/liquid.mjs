@@ -486,6 +486,64 @@ await tool.close();
   console.log(presses.map((p, i) => `   press ${i + 1}: ${p.total} cells (${p.under} under the feet), ${whole(p) ? 'all' : Math.min(...p.hard)} standing to ${f2(p.last)}s, ${p.after} half a second after; let go, the feet came to ${p.feet}px under the surface`).join('\n'));
   check(`pressed from a hover with the jet lit, every pulse stands whole under the flame for its first ${fresh}s`, presses.every(whole), presses.map((p) => `${p.total}`).join(', ') + ' cells');
   check('and the flame melts it after, as it melts any ice', presses.filter((p) => p.after < p.total).length >= 8, `${presses.filter((p) => p.after < p.total).length} of 10 melting half a second on`);
+
+  // The press a player makes from a hover, and lets go of the jet as the ring shows: the jet has
+  // blown a hole in the water under the feet, and the pulse bridges it, so they land on the frost
+  // and stand, over the water and not down on the pool's bed (a tile, 8 pixels, under the surface).
+  // Ten times held still six pixels up; then ten times from a real hover, the jet feathered as a
+  // player does (lit while the feet are under six pixels up, let go while over) for a second before
+  // the press and until the pulse forms. In the page, every frame: the player held or feathered,
+  // which flame was lit as the press was taken, and the jet let go as the pulse forms.
+  await t.read(() => {
+    const f = (window.__let = { bob: null, pin: null, n: 0, lit: undefined });
+    const keep = () => {
+      const g = sluice.game;
+      const c = g.byId.coil;
+      if (f.pin) Object.assign(g.player, f.pin, { vx: 0, vy: 0, fuel: 1 });
+      if (f.bob !== null) sluice.hold({ jet: g.player.y + 14 > f.bob });
+      if (c.pending && f.lit === undefined) f.lit = c.pending.lit;
+      if ((f.pin || f.bob !== null) && c.pulses.at(-1)?.n > f.n) {
+        f.pin = null;
+        f.bob = null;
+        sluice.hold({ jet: false });
+      }
+      requestAnimationFrame(keep);
+    };
+    keep();
+  });
+  const letGo = async (bob) => {
+    const out = [];
+    for (let i = 0; i < 10; i++) {
+      const at = { x: (AT.basin.x + 3) * TILE + i * 32, y: SURFACE - 6 - H };
+      await t.read(() => (sluice.game.byId.coil.spent = []));
+      await t.teleport(at.x, at.y);
+      await t.read(([at, bob, surface]) => Object.assign(window.__let, { n: sluice.game.byId.coil.made, lit: undefined, pin: bob ? null : at, bob: bob ? surface - 6 : null }), [at, bob, SURFACE]);
+      if (!bob) await t.hold({ jet: true });
+      await t.waitGame(1);
+      await t.hold({ freeze: true });
+      await t.waitGame(0.1);
+      await t.hold({ freeze: false });
+      const formed = await t.waitFor(() => sluice.game.byId.coil.made > window.__let.n, 2);
+      await t.read(() => Object.assign(window.__let, { pin: null, bob: null }));
+      await t.hold({ jet: false });
+      await t.waitGame(1.2);
+      const landed = await t.read(() => ({ feet: sluice.game.player.y + 14, ground: sluice.game.player.onGround }));
+      await t.waitGame(1);
+      const stood = await t.read(() => ({ feet: sluice.game.player.y + 14, ground: sluice.game.player.onGround }));
+      const u = await t.read(() => {
+        const u = sluice.game.byId.coil.pulses.at(-1);
+        return { total: u?.f.total ?? 0, dry: u?.dry ?? 0, lit: window.__let.lit };
+      });
+      out.push({ ...u, formed, landed: landed.feet - SURFACE, stood: stood.feet - SURFACE, ground: landed.ground && stood.ground });
+    }
+    console.log(out.map((p, i) => `   press ${i + 1}: ${p.formed ? `${p.total} cells (${p.dry} of them the bridge), the ${p.lit ?? 'flame off'} at the press` : 'nothing formed'}; the feet came to rest ${p.landed}px under the surface, ${p.ground ? 'standing' : 'not standing'}, and ${p.stood}px a second on`).join('\n'));
+    return out;
+  };
+  const stands = (p) => p.formed && p.ground && p.landed === p.stood && p.landed <= 4;
+  const held = await letGo(false);
+  check('pressed from a hover six pixels up with the jet lit, each press freezes 12 cells or more, bridging the hole, and the player lands on it and stands: ten in ten', held.every((p) => p.total >= 12 && p.dry > 0 && stands(p)), held.map((p) => `${p.total}`).join(', ') + ' cells');
+  const bobbed = await letGo(true);
+  console.log(`   from a feathered hover: ${bobbed.filter((p) => p.total >= 12).length} of 10 froze 12 cells or more, ${bobbed.filter(stands).length} of 10 stood on it, the jet lit at ${bobbed.filter((p) => p.lit === 'jet').length} of the presses`);
   check('no errors on the console, from a hover', t.errors.length === 0, [...new Set(t.errors)].slice(0, 4).join(' | '));
   await t.close();
 }
