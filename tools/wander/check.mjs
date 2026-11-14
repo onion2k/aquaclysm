@@ -21,8 +21,9 @@ import { createPool, dueGoals } from './ask.js';
 import * as KINDS from '../../src/parts/index.js';
 import { leak, sound, nograte } from './levels.mjs';
 import { carryPlan, coverage, squareOf, uncarried } from './carry.js';
-import { alongGuard, askedAt, BEYOND, failedSince, leaveAlone, nameOf, openFrom, predictSettle, settleSpan, stageIndex, sweepAlong, touchState, visitAlong, watchedStages } from './along.js';
-import { sweepPlaces, sweepOrder, sweepStage, moving, STILL } from './sweep.js';
+import { alongGuard, askedAlong, askedAt, BEYOND, failedSince, leaveAlone, nameOf, openFrom, predictSettle, questionOf, settleSpan, stageIndex, sweepAlong, touchState, visitAlong, watchedStages } from './along.js';
+import { sweepPlaces, sweepOrder, sweepStage, moving, STILL, RUNNING, verdict } from './sweep.js';
+import { LEVELS, checkLevel } from '../../src/levels/index.js';
 
 let failed = 0;
 const check = (name, ok, detail = '') => {
@@ -529,6 +530,145 @@ const at = (level, x, y) => {
   );
   const lever = rows.find((x) => x.name === 'lever');
   check('and a set-down that throws a lever is asked from as it was captured, and then put back before the next', lever?.asked && lever.putBack && asked.includes('lever lever 1') && seenAt.b?.lever === 0 && page.lever === 0 && page.x === 0, `${asked.join('; ')}; at b the lever ${seenAt.b?.lever}; ${page.log.join(', ')}`);
+}
+
+{
+  // An aside stage asks the main line's question. Level five's "the golden shaft" is off the main
+  // line: swept along the play, what is asked from its places is what "the pump turned" asks, the
+  // last stage before it that is not aside, gated by that stage's proof, and never the top of the
+  // golden shaft, which only the places by the shaft could answer yes to (77 of the first 82 said no,
+  // at 18 seconds and three stronger searches each). The stage's own question, at a stage that is
+  // not aside, is its own; and a main line stage's question leaves out what an aside after it reaches.
+  const level = buildLevel('five');
+  // The second lever thrown, as the play has it there: no goal of "the pump turned" is left due, so
+  // what is asked is where the level goes on from.
+  const g5 = createGame(level);
+  const fresh = snapshot(g5);
+  Object.assign(fresh.parts[g5.parts.findIndex((p) => p.id === 'lever2')], { out: 1 });
+  const gold = stageIndex(level, 'the golden shaft');
+  const pumped = stageIndex(level, 'the pump turned');
+  const goldShaft = level.stages[gold].reach.find((t) => t.say === 'the top of the golden shaft');
+  const upper = level.stages[pumped].reach.find((t) => t.say === 'the upper floor');
+  const inBox = (b) => ({ x: (b[0] + b[2]) / 2 - T.playerW / 2, y: Math.min(b[3], 1e6) - T.playerH - 1 });
+  // Stand-in proofs that got everywhere: the lever, the upper floor and the golden shaft's top.
+  const everywhere = { reached: new Set(['lever2', 'lever3', 'exit']), rested: [inBox(goldShaft.rest), inBox(upper.rest)], maxX: 1e9 };
+  const proofs = level.stages.map(() => everywhere);
+  const say = (a) => `${a.by}: ${a.asked.map(nameOf).join(', ') || '-'}`;
+  const a = askedAlong(level, gold, fresh, proofs, [0, 1, pumped]);
+  check(
+    'level five\'s "the golden shaft" is aside, and asks what "the pump turned" asks, not the top of the golden shaft',
+    level.stages[gold].aside === true && a.question === pumped && !a.asked.some((t) => nameOf(t) === 'the top of the golden shaft') && a.asked.some((t) => t === 'lever2' || nameOf(t) === 'the upper floor'),
+    `the question of "${level.stages[a.question]?.name}": ${say(a)}`,
+  );
+  const own = askedAlong(level, pumped, fresh, proofs, [0, 1]);
+  check('a stage that is not aside asks its own question, and leaves out what an aside after it reaches', own.question === pumped && !own.asked.some((t) => nameOf(t) === 'the top of the golden shaft'), `the question of "${level.stages[own.question]?.name}": ${say(own)}`);
+  // Level three's play comes to "the well full" after "past the gate, the gate shut, no frost": the
+  // main line before it in the play's order, and not "the door wound", which the list has between.
+  const three = buildLevel('three');
+  const well = stageIndex(three, 'the well full');
+  const past = stageIndex(three, 'past the gate, the gate shut, no frost');
+  const q = questionOf(three, well, [0, 1, past]);
+  check('an aside stage asks the question of the main line stage the play came to before it, in the play\'s order', q === past && questionOf(three, well) === stageIndex(three, 'the door wound'), `"${three.stages[q].name}"; with no play, "${three.stages[questionOf(three, well)].name}"`);
+  // Carried, the goals due leave an aside stage out: level one with its secret shaft flooded has come
+  // to "pit flooded, shaft dry" on the main line, and the way out and the fourth valve are due.
+  const one = buildLevel('one');
+  const g = createGame(one);
+  const s = snapshot(g);
+  // Each worked as the carry's wait reads it: a goal's `out` moved, a vessel's or a wheel's at its top.
+  for (const id of ['valve1', 'valve2', 'valve3', 'valve5']) Object.assign(s.parts[g.parts.findIndex((p) => p.id === id)], { open: true, out: 1 });
+  for (const id of ['bucket', 'well', 'wheel', 'pit', 'raft']) {
+    const k = g.parts.findIndex((p) => p.id === id);
+    KINDS[g.parts[k].kind].work(s.parts[k]);
+    s.parts[k].out = 1;
+  }
+  const d = dueGoals(one, relink(one, parsePlain(toPlain({ snapshot: s })).snapshot));
+  check('carried, an aside stage is left out of the goals due: level one with its secret shaft flooded asks the main line\'s', d.stages.join() === 'pit flooded, shaft dry' && d.due.includes('exit'), `${d.stages.join(', ')}: ${d.due.join(', ')}`);
+}
+
+{
+  // Five losses running are one finding, and the target is asked for no more in that stage, while the
+  // stage's other targets go on being asked. A stand-in for the page and the workers, its answers
+  // coming back out of order: "far" is lost from every place, "near" from none.
+  const places = Array.from({ length: 12 }, (_, i) => ({ name: `p${i}`, x: i * 40, y: 0 }));
+  const asks = [];
+  const strongs = [];
+  const visits = {};
+  const later = (ms) => new Promise((r) => setTimeout(r, ms));
+  const page = {
+    visit: async (p) => (await later(4), (visits[p.name] = (visits[p.name] ?? 0) + 1), { name: p.name, n: visits[p.name] }),
+    ask: async (cap, dropped) => {
+      await later((Number(cap.name.slice(1)) * 7) % 5);
+      const asked = ['far', 'near'].filter((t) => !dropped.has(t));
+      asks.push({ name: cap.name, asked });
+      if (!asked.length) return { lost: [], asked, skipped: 'given up' };
+      return { lost: asked.filter((t) => t === 'far'), asked };
+    },
+    strong: async (cap, goals, dropped) => (strongs.push(cap.name), await later(3), goals.filter((g) => !dropped.has(g))),
+  };
+  const r = await sweepStage(places, page);
+  const askedFar = asks.filter((a) => a.asked.includes('far')).map((a) => a.name);
+  check(
+    'a target lost from five places running is one finding, with the five places',
+    RUNNING === 5 && r.everywhere.length === 1 && r.everywhere[0].target === 'far' && r.everywhere[0].places.length === 5 && !r.findings.length,
+    `${r.everywhere.map((e) => `${e.target} from ${e.places.map((p) => p.place.name).join(' ')}`).join('; ') || 'none'}; ${r.findings.length} other findings`,
+  );
+  check('and it is asked for no more in that stage, nor gone back to for', askedFar.length < places.length && !Object.values(visits).some((n) => n > 1), `asked for "far" at ${askedFar.length} of ${places.length} places; visits ${JSON.stringify(visits)}`);
+  check("while the stage's other targets go on being asked at every place", asks.filter((a) => a.asked.includes('near')).length === places.length, `"near" asked at ${asks.filter((a) => a.asked.includes('near')).length}`);
+  // Four lost, then one found, then four lost: no run of five, and nothing given up.
+  const broken = await sweepStage(places.slice(0, 9), {
+    visit: async (p) => ({ name: p.name }),
+    ask: async (cap) => ({ lost: cap.name === 'p4' ? [] : ['far'], asked: ['far'] }),
+    strong: async (cap, goals) => goals,
+  });
+  check('four lost, one found and four lost again is no run of five, and each lost place is gone back to', !broken.everywhere.length && broken.kept.length === 8 && broken.findings.length === 8, `${broken.everywhere.length} given up, ${broken.kept.length} kept`);
+  // A place the stronger searches find the way from breaks a run as well.
+  const doubted = await sweepStage(places.slice(0, 9), {
+    visit: async (p) => ({ name: p.name }),
+    ask: async () => ({ lost: ['far'], asked: ['far'] }),
+    strong: async (cap, goals) => (cap.name === 'p4' ? [] : goals),
+  });
+  check('and so is one where the stronger searches find a way', !doubted.everywhere.length && doubted.kept.length === 8, `${doubted.everywhere.length} given up, ${doubted.kept.length} kept`);
+}
+
+{
+  // A run cut short names its unswept stages and does not say "found nothing": the sweep stops
+  // visiting when told to, and says so; and what the run says at its end names every stage not swept.
+  const places = Array.from({ length: 6 }, (_, i) => ({ name: `p${i}`, x: i * 40, y: 0 }));
+  let n = 0;
+  const r = await sweepStage(places, { visit: async (p) => (n++, { name: p.name }), ask: async () => ({ lost: [] }), strong: async () => [], stop: () => n >= 3 });
+  check('a sweep told to stop visits no place more and says where it was cut', n === 3 && r.cut?.at === 3 && r.cut.of === 6, JSON.stringify(r.cut));
+  const stages = [
+    { name: 'start', swept: true },
+    { name: 'the golden shaft', swept: false, why: 'cut short after 40 of its 100 places' },
+    { name: 'the loop closed', swept: false, why: 'not come to: the run was cut short' },
+  ];
+  const v = verdict(stages, 0, 'at 60 minutes, --most');
+  check(
+    'a run cut short names its unswept stages and does not say "found nothing"',
+    !v.done && !/^found nothing/.test(v.line) && v.line.includes('"the golden shaft"') && v.line.includes('"the loop closed"') && v.unswept.length === 2,
+    v.line,
+  );
+  const whole = verdict([{ name: 'start', swept: true }], 0, null);
+  const part = verdict(stages, 0, null);
+  check('and "found nothing" is said only of a run that swept every stage', whole.done && whole.line === 'found nothing' && part.line !== 'found nothing' && part.line.includes('"the loop closed"'), `${whole.line} | ${part.line}`);
+}
+
+{
+  // `checkLevel` accepts a stage that says `aside: true`, and refuses one whose `aside` is not true
+  // or left out. Every level of the registry is whole with its asides marked.
+  const five = LEVELS.find((l) => l.id === 'five');
+  const withAside = (aside) => ({ ...five, build: () => {
+    const b = five.build();
+    b.stages = b.stages.map((s, i) => (i === 1 ? { ...s, aside } : s));
+    return b;
+  } });
+  const yes = checkLevel(withAside(true));
+  const no = checkLevel(withAside('yes'));
+  const off = checkLevel(withAside(false));
+  check('checkLevel accepts `aside: true`', !yes.length, yes.join(' | '));
+  check('and refuses an `aside` that is not true or left out', no.some((w) => /aside/.test(w) && w.includes('"the pipe passing"')) && off.some((w) => /aside/.test(w)), `${no.join(' | ')} / ${off.join(' | ')}`);
+  const all = LEVELS.flatMap((l) => checkLevel(l));
+  check('and every level of the registry is whole with its asides marked', !all.length && LEVELS.every((l) => l.build().stages.some((s) => s.aside === true)), all.join(' | '));
 }
 
 process.exit(failed ? 1 : 0);

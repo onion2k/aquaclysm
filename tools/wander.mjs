@@ -28,7 +28,34 @@
 // --every <s> (seconds of the game between askings, 5), --hold <s> (how long a goal must stay
 // lost before it is a finding, and the longest the water is waited for to lie still before a stage
 // is swept, 45), --trials <n> (flights from each resting place in an asking, 20),
-// --workers <n> (threads the askings run on, 4), --out <folder> (tmp/wander/<level>-s<seed>-<time>).
+// --workers <n> (threads the askings run on, 4), --out <folder> (tmp/wander/<level>-s<seed>-<time>),
+// --most <minutes> (the most the run takes by the wall's clock, 60: then it stops at the next place).
+//
+// A run that is cut short says so. At `--most` minutes, or stopped by hand (Ctrl-C once: it stops at
+// the next place; twice, there and then), no place more is set down at, what was waiting to be asked
+// is not asked, the play is stopped at the stage it is at, and the table is printed as far as it got:
+// a stage swept to its end, one cut short and after how many of its places, one never come to. It
+// then says NOT DONE and names every stage not swept, and exits 2 if it found nothing. "found
+// nothing" is said only of a run that swept every one of the level's stages to its end; otherwise
+// what was not swept is named beside it. run.json says the same (`done`, `stages`, `verdict`), and is
+// written after each stage's sweep, so that a run ended any other way still says what it swept.
+//
+// Being stuck is being unable to go on with the level, not being unable to get back to a golden gem.
+// A stage that says `aside: true` (src/levels/index.js) proves something off the main line, and at
+// it the sweep asks the main line's question: what the last stage before it that is not aside asks
+// (before it in the play's order, along a play; in the level's list otherwise), from the aside's own
+// resting places with the water as the play left it there (`askedAlong` in tools/wander/along.js).
+// Carried, the goals due leave an aside out (`dueGoals` in tools/wander/ask.js). And what an aside
+// reaches is never asked for as where the level goes on from. The table says whose question was asked.
+//
+// A target lost from five places running in a stage's sweep (RUNNING in tools/wander/sweep.js, with
+// why five), the three stronger searches agreeing at each, is one finding, "cannot be got to from
+// anywhere asked at this stage: five of five", in a folder as any finding's is (the last of the five
+// places, asked for that target alone, and a picture from going back there), and the target is asked
+// for no more in that stage while its other targets go on being asked. So a stage's worst case is
+// bounded: a target lost from everywhere costs five places' askings and their stronger searches, and
+// then nothing; the stronger searches of a place lost go before the first askings still waiting, so
+// that the five are known in the first minutes of the stage and not after every place has been asked.
 //
 // The wanderer (tools/wander/player.js) plays in the page through the real controls and nothing
 // else: it never moves the player and never writes the game. By itself it was seen never to leave
@@ -65,7 +92,9 @@
 // ice, or one holding a gift, or one that sets the player down somewhere of its own (`from`), it
 // cannot come to. The level's play-through can: it brings the real game to every stage with the real
 // water and the real controls, and says where (each of its beats begins at a stage, a name from the
-// level's `stages`, tools/beats.js; a name the level does not list is refused). There the play is stopped,
+// level's `stages`, tools/beats.js; a name the level does not list is refused). There the play is stopped
+// and the game kept as the play left it (put back once the stage is swept, so that the play goes on
+// from that and not from the game the wait and the sweep made of it),
 // the water waited for as a carry waits for it, the whole game and every particle kept, the stage
 // swept as above from the proof's resting places at that stage, the kept game put back after any
 // place whose set-down changed what the play depends on and again at the end, the controls the play
@@ -138,8 +167,8 @@ import { createGame } from '../src/game.js';
 import { createPool, dueGoals, askOnce, readFinding } from './wander/ask.js';
 import { parsePlain, relink, toPlain, waterOf, waterText } from './wander/plain.js';
 import { carryPlan, coverage, squareOf, uncarried } from './wander/carry.js';
-import { alongGuard, askedAt, failedSince, leaveAlone, nameOf, openFrom, predictSettle, sayChanges, stageIndex, stateChanges, sweepAlong, touchState, visitAlong, watchedStages } from './wander/along.js';
-import { sweepPlaces, sweepOrder, sweepStage, moving, STILL } from './wander/sweep.js';
+import { alongGuard, askedAlong as askedAtStage, failedSince, leaveAlone, nameOf, openFrom, predictSettle, sayChanges, stageIndex, stateChanges, sweepAlong, touchState, visitAlong, watchedStages } from './wander/along.js';
+import { sweepPlaces, sweepOrder, sweepStage, moving, STILL, RUNNING, verdict } from './wander/sweep.js';
 import { wanderer } from './wander/player.js';
 import { loadPlay, kitFor, runBeats } from './beats.js';
 
@@ -157,8 +186,25 @@ async function playSpeed(playId) {
   return Number.isInteger(s) && s >= 1 ? s : null;
 }
 
+// A run cut short says so (`--most`, or stopped by hand), and what it swept and what it did not. The
+// run sets this to say it, and to write it into run.json, if the run ends some other way than its end.
+let unfinished = null;
+// Thrown from a stage of the play to stop it there, the run cut short.
+class CutShort extends Error {
+  constructor() {
+    super('the run was cut short');
+  }
+}
 if (arg('--load')) await load(arg('--load'));
-else await wander();
+else {
+  try {
+    await wander();
+  } catch (e) {
+    console.log(`the run stopped: ${e.stack ?? e.message}`);
+    unfinished?.(`it stopped: ${e.message}`);
+    process.exit(2);
+  }
+}
 
 // A finding asked again from its folder alone: once as the wander asked it, with its seed and its
 // flights, and then with every flight a stage is searched with from three more seeds. Exits
@@ -170,7 +216,8 @@ async function load(dir) {
   const wanted = targets ?? finding.wanted;
   const say = (r) => `${r.lost.length ? `lost ${r.lost.join(', ')}` : 'nothing lost'}${r.unsettled ? ' (never came to rest)' : ''}; ${r.rests} resting places, ${r.steps} steps, ${r.ms} ms`;
   console.log(`${finding.level}: from x ${finding.player.x}, y ${finding.player.y} at ${finding.time.toFixed(1)}s of the game, asking for ${wanted.map(nameOf).join(', ')}`);
-  if (finding.by === 'sweep') console.log(`  found by the sweep of "${finding.stage}": set down at ${finding.place.x},${finding.place.y}, lost at ${finding.first.t.toFixed(1)}s from ${finding.first.x},${finding.first.y} and again at ${finding.second.t.toFixed(1)}s from ${finding.second.x},${finding.second.y}`);
+  if (finding.everywhere) console.log(`  found by the sweep of "${finding.stage}": lost from ${finding.places.length} places running, the stronger searches agreeing at each (${finding.places.map((p) => `${p.x},${p.y} at ${p.t.toFixed(1)}s`).join('; ')}); asked again here from the last of them`);
+  else if (finding.by === 'sweep') console.log(`  found by the sweep of "${finding.stage}": set down at ${finding.place.x},${finding.place.y}, lost at ${finding.first.t.toFixed(1)}s from ${finding.first.x},${finding.first.y} and again at ${finding.second.t.toFixed(1)}s from ${finding.second.x},${finding.second.y}`);
   for (const c of finding.carried ?? []) console.log(`  carried to "${c.stage}" at ${c.at.toFixed(1)}s: set down on ${c.setDown.map((s) => s.id).join(', ') || 'nothing'}`);
   for (const a of finding.along ?? []) console.log(`  along the play to "${a.stage}" at ${a.at.toFixed(1)}s`);
   const again = askOnce(level, snapText, water.cells, { wanted, seed: finding.seed, trials: finding.trials });
@@ -195,6 +242,27 @@ async function wander() {
 
   const trials = num('--trials', 20);
   const workers = num('--workers', 4);
+  // The most the run takes by the wall's clock, from its start: then it stops at the next place, as
+  // it does when stopped by hand (Ctrl-C once; twice stops it there and then), and says what it swept.
+  const most = num('--most', 60);
+  if (!(most > 0)) {
+    console.log(`FAIL --most is a number of minutes over nought, not "${arg('--most')}"`);
+    process.exit(1);
+  }
+  const wallBegan = Date.now();
+  let stopped = null;
+  const stopNow = () => {
+    if (!stopped && Date.now() - wallBegan >= most * 60000) stopped = `at ${most} minutes of the wall, --most`;
+    return !!stopped;
+  };
+  process.on('SIGINT', () => {
+    if (stopped) {
+      unfinished?.('stopped by hand, twice');
+      process.exit(130);
+    }
+    stopped = 'stopped by hand';
+    console.log('\nstopping at the next place (stop again to stop now)');
+  });
   const mode = process.argv.includes('--cpu') ? 'soft' : 'gpu';
   // A play that says the speed it is played at (`speed` in tools/plays/<id>.mjs) is played at it
   // when the wander may go along it, unless told a speed: level three's pilot steers once a frame.
@@ -529,19 +597,49 @@ async function wander() {
     const snap = relink(level, parsePlain(c.s).snapshot);
     const due = dueNow(snap);
     const i = asked++;
-    return { i, run, leg, stage, t: c.t, x: Math.round(snap.player.x), y: Math.round(snap.player.y), won: snap.won, due: due.due, by: due.by, met: due.met, stages: due.stages, seed: seed * 100000 + i, apart: c.apart, snapText: c.s, snap, cells: water.cells, water: c.w, picture: shot };
+    return { i, run, leg, stage, t: c.t, x: Math.round(snap.player.x), y: Math.round(snap.player.y), won: snap.won, due: due.due, by: due.by, met: due.met, stages: due.stages, question: due.question ?? (due.stages?.join(' / ') || null), seed: seed * 100000 + i, apart: c.apart, snapText: c.s, snap, cells: water.cells, water: c.w, picture: shot };
   };
 
   // Askings handed to the threads in the order they were made, each as soon as one is free, without
-  // waiting for the answer: the promise given back is of the answer.
-  let queue = Promise.resolve();
-  const askFree = (cap, opts) => {
-    const handed = queue.then(async () => {
-      while (!pool.free()) await new Promise((r) => setTimeout(r, 20));
-      return { answer: pool.ask(cap.snapText, cap.cells, opts) };
+  // waiting for the answer: the promise given back is of the answer. The stronger searches of a place
+  // lost (`first`) go before the first askings still waiting, so that a target lost from five places
+  // running is known after those five, not after every place of the stage has been asked once. What
+  // is asked is decided as it is handed over (`opts()`), so that a target given up on meanwhile is
+  // left out; `{ skip }` there, and it is not asked at all.
+  const jobs = [];
+  let handed = 0;
+  let handing = false;
+  const handOver = async () => {
+    if (handing) return;
+    handing = true;
+    try {
+      while (jobs.length) {
+        while (!pool.free()) await new Promise((r) => setTimeout(r, 20));
+        jobs.sort((a, b) => b.first - a.first || a.n - b.n);
+        jobs.shift().start();
+      }
+    } finally {
+      handing = false;
+    }
+  };
+  const askFree = (cap, opts, first = false) =>
+    new Promise((done, fail) => {
+      jobs.push({
+        n: handed++,
+        first,
+        start: () => {
+          const o = opts();
+          if (o.skip) return done({ lost: [], asked: [], skipped: o.skip, rests: 0, steps: 0, ms: 0 });
+          pool.ask(cap.snapText, cap.cells, o).then((r) => done({ ...r, asked: o.wanted.map(nameOf) }), fail);
+        },
+      });
+      handOver();
     });
-    queue = handed;
-    return handed.then((h) => h.answer);
+  // What is left to ask of a capture's targets (`among`, its own if not said), the given up left out.
+  const toAsk = (cap, dropped, among = cap.due) => {
+    if (stopNow()) return { skip: `the run was cut short (${stopped}) before it was asked` };
+    const wanted = among.filter((t) => !dropped.has(nameOf(t)));
+    return wanted.length ? { wanted } : { skip: `given up in this stage: ${among.map(nameOf).join(', ')} lost from ${RUNNING} places running` };
   };
 
   // The sweep of a stage: the player set down at each of the proof's resting places there in turn,
@@ -602,7 +700,7 @@ async function wander() {
         if (!r.cap || !r.cap.due.length) return null;
         r.cap.place = place;
         r.cap.came = row.came;
-        Object.assign(row, { due: r.cap.due.map(nameOf), by: r.cap.by });
+        Object.assign(row, { due: r.cap.due.map(nameOf), by: r.cap.by, question: r.cap.question });
         r.cap.row = row;
         return r.cap;
       }
@@ -638,28 +736,48 @@ async function wander() {
         record.push({ ...here, came, asked: false, again: again > 1, why: guard ? 'nothing to ask' : 'nothing due' });
         return null;
       }
-      const row = { ...here, came, asked: true, again: again > 1, due: cap.due.map(nameOf), by: cap.by };
+      const row = { ...here, came, asked: true, again: again > 1, due: cap.due.map(nameOf), by: cap.by, question: cap.question };
       record.push(row);
       cap.row = row;
       return cap;
     };
     // `--trace`: every place and every asking said as it goes, for a sweep that is slow to end.
     const trace = process.argv.includes('--trace') ? (m) => console.log(`    [${name}] ${m}`) : () => {};
-    const ask = async (cap) => {
-      const r = await askFree(cap, { wanted: cap.due, seed: cap.seed, trials });
-      trace(`asked from ${cap.x},${cap.y} for ${cap.due.map(nameOf).join(', ')}: ${r.lost?.length ? `lost ${r.lost.join(', ')}` : 'nothing lost'}${r.unsettled ? ', unsettled' : ''} in ${r.ms} ms`);
+    const ask = async (cap, dropped) => {
+      const r = await askFree(cap, () => {
+        const o = toAsk(cap, dropped);
+        return o.skip ? o : { wanted: o.wanted, seed: cap.seed, trials };
+      });
+      if (r.skipped) {
+        trace(`not asked from ${cap.x},${cap.y}: ${r.skipped}`);
+        // The first asking alone says whether a place was asked; going back to it does not unsay it.
+        if (!cap.row.again && cap.row.ms === undefined) Object.assign(cap.row, { asked: false, why: r.skipped });
+        return r;
+      }
+      trace(`asked from ${cap.x},${cap.y} for ${r.asked.join(', ')}: ${r.lost?.length ? `lost ${r.lost.join(', ')}` : 'nothing lost'}${r.unsettled ? ', unsettled' : ''} in ${r.ms} ms`);
       cap.lostThen = r.lost;
-      Object.assign(cap.row, { lost: r.lost, unsettled: r.unsettled, ms: r.ms, rests: r.rests });
+      Object.assign(cap.row, { due: r.asked, lost: r.lost, unsettled: r.unsettled, ms: r.ms, rests: r.rests });
       return r;
     };
-    const strong = async (cap, goals) => {
+    const strong = async (cap, goals, dropped) => {
       trace(`the stronger searches from ${cap.x},${cap.y} for ${goals.join(', ')}`);
-      const answers = await Promise.all([7, 8, 9].map((sd) => askFree(cap, { wanted: named(cap, goals), seed: sd, trials: 50 })));
-      trace(`the stronger searches from ${cap.x},${cap.y}: ${answers.map((a) => `${a.lost.length ? 'lost' : 'found'} in ${a.ms} ms`).join(', ')}`);
-      cap.strongAnswers = answers.map((a, k) => ({ seed: 7 + k, lost: a.lost, rests: a.rests, steps: a.steps, ms: a.ms }));
-      return goals.filter((g) => answers.every((a) => a.lost.includes(g)));
+      const answers = await Promise.all(
+        [7, 8, 9].map((sd) =>
+          askFree(
+            cap,
+            () => {
+              const o = toAsk(cap, dropped, named(cap, goals));
+              return o.skip ? o : { wanted: o.wanted, seed: sd, trials: 50 };
+            },
+            true,
+          ),
+        ),
+      );
+      trace(`the stronger searches from ${cap.x},${cap.y}: ${answers.map((a) => (a.skipped ? 'not asked' : `${a.lost.length ? 'lost' : 'found'} in ${a.ms} ms`)).join(', ')}`);
+      cap.strongAnswers = answers.map((a, k) => ({ seed: 7 + k, lost: a.lost, rests: a.rests, steps: a.steps, ms: a.ms, ...(a.skipped ? { skipped: a.skipped } : {}) }));
+      return goals.filter((g) => answers.every((a) => !a.skipped && a.lost.includes(g)));
     };
-    const r = await sweepStage(places, { visit, ask, strong });
+    const r = await sweepStage(places, { visit, ask, strong, stop: stopNow });
     const firsts = record.filter((x) => !x.again);
     const inSquare = firsts.filter((x) => x.asked && x.came.square === x.square).length;
     const elsewhere = firsts.filter((x) => x.asked && x.came.square !== x.square);
@@ -680,11 +798,27 @@ async function wander() {
         console.log(`FINDING ${n}: ${goal} cannot be got to from x ${f.second.cap.x}, y ${f.second.cap.y}, set down at ${f.place.x},${f.place.y} in the sweep of "${name}" (lost at ${f.first.cap.t.toFixed(1)}s and again at ${f.second.cap.t.toFixed(1)}s, and by 3 of 3 stronger searches both times)\n  ${finding.command}`);
       }
     }
-    const entry = { run, stage: name, seconds, wait, places: places.length, inSquare, elsewhere: elsewhere.length, unasked: unasked.length, keptOut: keptOut.length, nothing: nothing.length, askedFor, keptOnce: r.kept.length, findings: r.findings.length, putBack: putBack.length, won: won.length, forecast: forecast.length, ended, record };
+    // A target lost from five places running is one finding: the last of the five is gone back to for
+    // a picture of it (unless the run is stopping), and saved as it was asked the first time, asking
+    // for that target alone, so that `--load` asks it again.
+    for (const e of r.everywhere) {
+      const last = e.places.at(-1).cap;
+      const shot = stopped ? null : await visit(e.places.at(-1).place);
+      const cap = { ...last, due: named(last, [e.target]), lostThen: [e.target], picture: shot?.picture ?? null };
+      const { n, finding } = writeFinding(cap, e.target, { by: 'sweep', everywhere: true, stage: name, place: e.places.at(-1).place, places: e.places.map((p) => said(p.cap)), strong: last.strongAnswers });
+      console.log(`FINDING ${n}: ${e.target} cannot be got to from anywhere asked at this stage: five of five, in the sweep of "${name}" (${e.places.map((p) => `${p.cap.x},${p.cap.y}`).join('; ')}, by 3 of 3 stronger searches at each); not asked for again in this stage\n  ${finding.command}`);
+    }
+    // Whose question was asked: the stages the asked places' targets were the question of.
+    const question = [...new Set(record.filter((x) => x.question).map((x) => x.question))];
+    // Cut short: the sweep stopped visiting, or every place was visited and some were never asked, the
+    // run stopping while their askings waited for a thread.
+    const leftWaiting = firsts.filter((x) => /^the run was cut short/.test(x.why ?? '')).length;
+    const cut = r.cut ? { ...r.cut, why: stopped } : leftWaiting ? { at: places.length - leftWaiting, of: places.length, again: false, why: stopped } : null;
+    const entry = { run, stage: name, seconds, wait, places: places.length, inSquare, elsewhere: elsewhere.length, unasked: unasked.length, keptOut: keptOut.length, nothing: nothing.length, askedFor, question, keptOnce: r.kept.length, findings: r.findings.length + r.everywhere.length, everywhere: r.everywhere.map((e) => e.target), putBack: putBack.length, won: won.length, forecast: forecast.length, cut, ended, record };
     journal.sweeps.push(entry);
     const whys = (list) => [...new Set(list.map((x) => x.why.replace(/ \(.*$/, '').replace(/:.*$/, '')))].slice(0, 8).join('; ');
     console.log(
-      `  swept "${name}" in ${seconds}s: ${places.length} places, asked from ${inSquare} in their square${elsewhere.length ? `, ${elsewhere.length} where the player came to rest elsewhere (${elsewhere.slice(0, 4).map((x) => `${Math.round(x.place.x)},${Math.round(x.place.y)} to ${x.came.x},${x.came.y}`).join('; ')})` : ''}${unasked.length ? `, ${unasked.length} not asked (${whys(unasked)})` : ''}; asked for ${askedFor.join(', ') || 'nothing: nothing to ask'}; ${r.kept.length} lost once and gone back to, ${r.findings.length} findings${guard ? `; the kept game put back after ${putBack.length} (the way out reached from ${won.length}), ${forecast.length} forecast to change something` : ''}`,
+      `  swept "${name}" in ${seconds}s${cut ? ` and CUT SHORT (${stopped}) after ${cut.again ? `all ${cut.of} places, going back to ${cut.left} lost once` : `${cut.at} of its ${cut.of} places`}` : ''}${question.length && question.join() !== name ? `, asking the question of "${question.join('", "')}"` : ''}: ${places.length} places, asked from ${inSquare} in their square${elsewhere.length ? `, ${elsewhere.length} where the player came to rest elsewhere (${elsewhere.slice(0, 4).map((x) => `${Math.round(x.place.x)},${Math.round(x.place.y)} to ${x.came.x},${x.came.y}`).join('; ')})` : ''}${unasked.length ? `, ${unasked.length} not asked (${whys(unasked)})` : ''}; asked for ${askedFor.join(', ') || 'nothing: nothing to ask'}; ${r.kept.length} lost once (${r.again.length} gone back to), ${r.findings.length + r.everywhere.length} findings${r.everywhere.length ? ` (${r.everywhere.map((e) => `${e.target}, lost from five places running`).join('; ')})` : ''}${guard ? `; the kept game put back after ${putBack.length} (the way out reached from ${won.length}), ${forecast.length} forecast to change something` : ''}`,
     );
     await read(() => {
       if (!window.__wander) return;
@@ -724,33 +858,64 @@ async function wander() {
   // The whole game, every particle, the log and the splits, kept in the page, as tools/kept/keep.js
   // keeps them; and how long the play's own record in the page (`window.__rec`, where it keeps one)
   // was, so that what the sweep added to it is cut away when the game is put back.
-  const keepGame = () =>
+  // `slot` is where in the page it is kept: the sweep's own, or the play's, kept as the play left it.
+  const takeGame = (slot) =>
     pausedFor(() =>
-      read(async () => {
+      read(async (slot) => {
         const k = await sluice.kept.take();
-        window.__sweepKept = { text: await sluice.snapshot(), ...k, log: JSON.parse(JSON.stringify(sluice.log)), rec: Array.isArray(window.__rec) ? window.__rec.length : null };
-        return window.__sweepKept.text;
-      }),
-    ).then((text) => (keptState = touchState(level, relink(level, parsePlain(text).snapshot))));
+        window[slot] = { text: await sluice.snapshot(), ...k, log: JSON.parse(JSON.stringify(sluice.log)), rec: Array.isArray(window.__rec) ? window.__rec.length : null };
+        return window[slot].text;
+      }, slot),
+    );
+  const keepGame = () => takeGame('__sweepKept').then((text) => (keptState = touchState(level, relink(level, parsePlain(text).snapshot))));
   // What the play depends on in the game as the sweep kept it: what each place, and the end of the
   // sweep, is compared with.
   let keptState = null;
-  const putGame = () =>
+  const putGame = (slot = '__sweepKept') =>
     pausedFor(() =>
-      read(async () => {
+      read(async (slot) => {
         const { parseSnapshot } = await import('/tools/kept/page.js');
         const { relink } = await import('/tools/wander/plain.js');
-        const k = window.__sweepKept;
+        const k = window[slot];
         // The way out reached by a set-down has cleared the run: begun again first, then put back.
         if (sluice.shell.state === 'cleared') sluice.again();
         await sluice.kept.put({ snapshot: relink(sluice.game.level, parseSnapshot(k.text).snapshot), particles: k.particles.slice(), sources: k.sources, sensors: k.sensors, seen: k.seen, splits: k.splits, log: JSON.parse(JSON.stringify(k.log)) });
         if (k.rec !== null && Array.isArray(window.__rec) && window.__rec.length > k.rec) window.__rec.length = k.rec;
         return sluice.snapshot();
-      }),
+      }, slot),
     ).then((text) => (putLast = text));
   // The game as it was put back, read before a step is taken: what the end of a sweep is compared by,
   // since a machine that moves by itself (a tipper swinging) has moved again a few steps later.
   let putLast = null;
+  // The stages the play has come to, by their index, in its order.
+  const cameTo = [];
+  // Each of the level's stages, swept to its end or not and why not: what the end of the run says,
+  // and run.json, as the run goes.
+  const stageStatus = () =>
+    (level.stages ?? []).map((st, k) => {
+      const cutWhy = (w) => `cut short (${w.cut.why}) ${w.cut.again ? `going back to ${w.cut.left} places lost once` : `after ${w.cut.at} of its ${w.cut.of} places`}`;
+      if (along) {
+        const r = alongRows[k];
+        if (r.entry?.cut) return { name: st.name, swept: false, why: cutWhy(r.entry) };
+        if (r.entry) return { name: st.name, swept: true };
+        return { name: st.name, swept: false, why: r.why ?? (stopped ? `not come to: the run was cut short (${stopped})` : 'not come to by the play') };
+      }
+      const j = plan.findIndex((c) => c.name === st.name);
+      if (j < 0) return { name: st.name, swept: false, why: 'not carried to: a place of its own' };
+      const w = swept[j];
+      if (w?.cut) return { name: st.name, swept: false, why: cutWhy(w) };
+      if (w) return { name: st.name, swept: true };
+      return { name: st.name, swept: false, why: stopped ? `not come to: the run was cut short (${stopped})` : sweeping ? 'not come to' : 'not swept: --no-sweep' };
+    });
+  const foundSoFar = () => journal.findings.filter((f) => !f.doubted).length;
+  // run.json as it stands, written after each stage's sweep, so that a run stopped some other way
+  // than its end still says what it swept and what it did not.
+  const progress = () => writeFileSync(join(out, 'run.json'), JSON.stringify({ ...journal, done: false, stages: stageStatus() }));
+  unfinished = (why) => {
+    const v = verdict(stageStatus(), foundSoFar(), why);
+    writeFileSync(join(out, 'run.json'), JSON.stringify({ ...journal, done: false, stages: stageStatus(), verdict: v }));
+    console.log(`\n${v.line}\neverything it did and saw: ${join(out, 'run.json')}`);
+  };
   const stageHook = async (name) => {
     const i = stageIndex(level, name);
     const row = alongRows[i];
@@ -762,14 +927,28 @@ async function wander() {
       journal.along.push({ stage: name, at, again: true });
       return;
     }
+    // The stages the play came to before this one, in its order: whose question an aside asks.
+    const before = cameTo.slice();
+    cameTo.push(i);
     if (failedHere) {
       Object.assign(row, { come: 'along', entry: null, changes: null, at, why: `not swept: the play's own check failed before it: ${failedHere}` });
       journal.along.push({ stage: name, at, notSwept: failedHere });
       console.log(`  along the play to "${name}" at ${at.toFixed(1)}s: ${row.why}`);
       return;
     }
+    // Cut short: the play is stopped here, and this stage and those after it are named as not swept.
+    if (stopNow()) {
+      Object.assign(row, { come: 'along', entry: null, changes: null, at, why: `not swept: the run was cut short (${stopped}) before it` });
+      throw new CutShort();
+    }
     stage = i;
     const back = await read(() => ({ player: { ...sluice.game.player }, held: { ...sluice.held } }));
+    // The game as the play left it, kept before anything is let go of: the play goes on from this,
+    // and not from the game after the wait for the water and the sweep. Waited for with the controls
+    // let go, a player the play had in flight falls (at level five's "the pump turned", to the floor
+    // by the first lever, which the play's walk to the lift then threw back: the pump stopped, and
+    // every beat after it failed).
+    const asLeft = touchState(level, relink(level, parsePlain(await takeGame('__playKept')).snapshot));
     await read(() => sluice.hold({ left: false, right: false, jet: false, freeze: false }));
     const stilled = await waitStill();
     // What the play depends on, as the game's own snapshot has it, before the sweep.
@@ -780,15 +959,16 @@ async function wander() {
     const open = openFrom(g, snap0);
     forecasts.clear();
     keptState = null;
+    // At an aside stage, the main line's question (`askedAlong` in tools/wander/along.js).
     dueNow = (snap) => {
-      const a = askedAt(level, i, snap, proofsAll[i]);
-      return { due: a.asked, by: a.by, met: a.met, stages: [name] };
+      const a = askedAtStage(level, i, snap, proofsAll, before);
+      return { due: a.asked, by: a.by, met: a.met, stages: [name], question: level.stages[a.question].name };
     };
     let done;
     try {
       done = await sweepAlong({
         keep: keepGame,
-        put: putGame,
+        put: () => putGame(),
         sweep: (undo) =>
           sweepAt({
             name,
@@ -811,14 +991,16 @@ async function wander() {
       });
     } finally {
       dueNow = dueAsStages;
+      // And the game as the play left it put back, whatever the sweep did.
+      await putGame('__playKept');
     }
-    // The controls the play held, held again: the game is the one the play left, the water stilled.
+    // The controls the play held, held again: the game is the one the play left.
     await read((h) => sluice.hold(h), back.held);
     const entry = done.entry;
     // What differs from the game the play left, once the kept game is back, as it was put back:
     // nothing, if it was put back.
     const snap1 = relink(level, parsePlain(putLast ?? (await read(() => sluice.snapshot()))).snapshot);
-    const changes = stateChanges(keptState ?? state0, touchState(level, snap1));
+    const changes = stateChanges(asLeft, touchState(level, snap1));
     const p1 = snap1.player;
     const putBacks = done.puts - 1;
     Object.assign(row, { come: 'along', entry, changes, at, putBacks });
@@ -826,6 +1008,8 @@ async function wander() {
     console.log(
       `  along the play to "${name}" at ${at.toFixed(1)}s: ${stilled.seconds}s for the water to lie still (${stilled.still ? 'it did' : 'it never did, and the limit was the rule'}); the kept game put back ${putBacks ? `after ${putBacks} place${putBacks > 1 ? 's' : ''} that changed what the play depends on, and ` : ''}at the end, the player at ${Math.round(p1.x)},${Math.round(p1.y)}; ${changes.length ? `and still it differs: ${sayChanges(changes)}` : 'nothing the play depends on differs'}`,
     );
+    progress();
+    if (entry.cut) throw new CutShort();
   };
 
   // The play itself, with the kit tools/play.mjs hands it, its checks printed as it prints them.
@@ -846,11 +1030,14 @@ async function wander() {
     try {
       await runBeats(play, kitFor(play, { ...tool, check, shot: async () => {}, parts, byId }), { hook: stageHook });
     } catch (e) {
-      playError = e.message;
-      console.log(`the play stopped: ${e.message}`);
+      if (e instanceof CutShort) console.log(`the play stopped: the run was cut short (${stopped})`);
+      else {
+        playError = e.message;
+        console.log(`the play stopped: ${e.message}`);
+      }
     }
     journal.playSeconds = Math.round((Date.now() - playBegan) / 1000);
-    if (minutes > 0) {
+    if (minutes > 0 && !stopped) {
       await read(wanderer, { seed });
       if ((await read(() => sluice.shell.state)) === 'cleared') await restart('the play reached the way out');
     }
@@ -871,12 +1058,13 @@ async function wander() {
     if (sweeping && !swept[i]) {
       const wait = journal.carries.filter((c) => c.stage === plan[i].name).at(-1)?.stilled ?? null;
       swept[i] = await sweepAt({ name: plan[i].name, list: toSweep[i], wait, recome: () => carryTo(i) });
+      progress();
     }
     lastT = await read(() => sluice.game.time);
     lastWall = Date.now();
   };
-  if (carrying) await arrive(stage);
-  while (Date.now() < end) {
+  if (carrying && !stopNow()) await arrive(stage);
+  while (Date.now() < end && !stopNow()) {
     await page.waitForTimeout(200);
     const st = await read(() => {
       const W = window.__wander;
@@ -984,6 +1172,9 @@ async function wander() {
     looked,
     play: along ? { seconds: journal.playSeconds, checks: playChecks.length, failed: playChecks.filter((c) => !c.ok).map((c) => c.name), stopped: playError, consoleErrors } : null,
   };
+  // What was swept and what was not, stage by stage, and whether the run was done or cut short.
+  const closing = verdict(stageStatus(), found.length, stopped);
+  Object.assign(journal, { done: closing.done, cut: stopped, stages: stageStatus(), verdict: closing });
   // The journal without the captures' bulk: a finding's folder holds those it needs.
   writeFileSync(join(out, 'run.json'), JSON.stringify(journal));
   const s = journal.summary;
@@ -1028,7 +1219,9 @@ async function wander() {
         continue;
       }
       const askedFrom = w.inSquare + w.elsewhere;
-      const askedFor = w.askedFor.length ? w.askedFor.join(', ') : w.nothing ? 'nothing to ask' : '-';
+      // Whose question it was: the stage's own, or (an aside's) the main line's.
+      const whose = w.question?.length && w.question.join() !== l.stage ? ` (the question of "${w.question.join('", "')}")` : '';
+      const askedFor = `${w.cut ? `CUT SHORT after ${w.cut.at} of ${w.cut.of}; ` : ''}${w.askedFor.length ? w.askedFor.join(', ') : w.nothing ? 'nothing to ask' : '-'}${whose}${w.everywhere?.length ? `; lost from five running: ${w.everywhere.join(', ')}` : ''}`;
       console.log(
         `  ${l.stage.padEnd(30)} ${l.come.padEnd(7)} ${`${Math.round(w.wait?.seconds ?? 0)}s`.padStart(5)} ${(w.wait ? (w.wait.still ? 'still' : 'limit') : '-').padStart(5)} ${`${((w.wait?.moving ?? 0) * 100).toFixed(1)}%`.padStart(6)} ${`${w.seconds}s`.padStart(5)} ${String(w.places).padStart(7)} ${String(askedFrom).padStart(5)} ${`${Math.round((w.places ? w.inSquare / w.places : 0) * 100)}%`.padStart(5)} ${String(w.elsewhere).padStart(9)} ${String(w.places - askedFrom).padStart(7)} ${String(w.keptOut).padStart(4)} ${String(w.keptOnce).padStart(4)} ${String(w.findings).padStart(8)} ${(l.changes === null ? '-' : l.changes.length ? String(l.changes.length) : 'none').padStart(7)}  ${askedFor}`,
       );
@@ -1048,9 +1241,12 @@ async function wander() {
   if (!along || minutes > 0) console.log(`\nwhat was looked at, stage by stage: the resting places the proof finds there, by squares of 32 pixels, that the wanderer was in`);
   if (!along || minutes > 0) console.log(`  ${'stage'.padEnd(26)} ${'wandered'.padStart(8)} ${'places'.padStart(6)} ${'looked'.padStart(6)} ${'share'.padStart(5)}   ${'x'.padEnd(10)} ${'y'.padEnd(9)} goals met`);
   if (!along || minutes > 0) for (const l of looked) console.log(`  ${l.stage.padEnd(26)} ${`${l.seconds}s`.padStart(8)} ${String(l.places).padStart(6)} ${String(l.looked).padStart(6)} ${`${Math.round(l.share * 100)}%`.padStart(5)}   ${range(l.x).padEnd(10)} ${range(l.y).padEnd(9)} ${l.met.join(', ') || '-'}`);
-  if (!found.length) console.log('\nfound nothing');
-  for (const f of found) console.log(`FINDING: ${f.goal} cannot be got to from x ${f.player.x}, y ${f.player.y} at ${f.time.toFixed(1)}s\n  ${f.command}`);
+  // "found nothing" only of a run that swept every stage to its end; a run cut short says it is not
+  // done, and names what it did not sweep.
+  console.log(`\n${closing.line}`);
+  for (const f of found) console.log(`FINDING: ${f.goal} cannot be got to from ${f.everywhere ? `anywhere asked at "${f.stage}": five of five, the last at` : ''} x ${f.player.x}, y ${f.player.y} at ${f.time.toFixed(1)}s\n  ${f.command}`);
   console.log(`everything it did and saw: ${join(out, 'run.json')}`);
   const playFailed = along && (playError || playChecks.some((c) => !c.ok) || consoleErrors.length);
-  process.exit(found.length || playFailed ? 1 : 0);
+  // Non-zero if it found anything or the play failed; 2 if it found nothing but was not done.
+  process.exit(found.length || playFailed ? 1 : closing.done ? 0 : 2);
 }
