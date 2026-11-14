@@ -163,6 +163,12 @@ can come to neither.
   play in seven minutes, all six stages: nothing. Level one along its play, 684 places:
   nothing. A dry well planted in level two's second half is found at every stage after
   the twin burner. A place behind ice not yet melted is left for the stage that melts it.
+- [ ] A sweep leaves the game as it found it. Found 2026-11-14 on level three: a player set
+  down by the running fountain was carried onto the first lever and threw it back, the
+  play's ride then failed, and every place after it was "lost": 82 findings, all noise.
+  The game is to be kept at the start of each stage's sweep and put back after it and
+  after any set-down that changes something, and a stage whose play check failed is not
+  swept. Being built.
 - [ ] Level three's play says its stages, and the level is swept along it. (Swept
   2026-11-14: 13 findings at its first two stages, all the tool's mistake: a stage worked
   only by frost standing was taken as reached from the first step, since frost is no goal.
