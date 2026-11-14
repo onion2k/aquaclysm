@@ -226,6 +226,15 @@ Every path a new thing can reach:
 - **A bucket and a wheel may each say their own `need`** on the level's entry, in place of
   `T.bucketNeed` and `T.wheelNeed`: a hole's worth of meltwater or a tipper's throws are
   far less than a tank's whole stream.
+- **Water that is carried is followed.** A kind that takes water in one place and lets it go
+  in another says so (`carries(def, level, look)`: a pipe, a tipper's throw, a fountain, a
+  flap), and the rules' flood goes on from where it is let go, so what feeds a wheel or a
+  bucket is what any such chain brings. A new kind that moves water says its `carries`.
+- **A sweep leaves the game as it found it.** The stuck hunt keeps the whole game at the start
+  of a stage's sweep and puts it back after it, and after any set-down that changes what the
+  play depends on (a lever turns each time it is walked into, met or not). A stage the play's
+  own check failed before is not swept. A play may export `speed` (level three's says 1: its
+  pilot is steered once a frame and loses its aim at four times speed).
 - **A lesson learned on the liquid becomes a rule.** A kind's rule may say `lint(part, level,
   look)`: sentences about a level that would not work (a tank in uncarved rock, water that
   would lie still and never come back, a wheel that needs more than its feed gives).

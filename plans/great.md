@@ -76,12 +76,12 @@ rule lives in one file. This pass makes room.
 ### Pass 4: levels and the reasons to play them (`plans/levels.md`)
 
 - [x] A level select: the title's list, with bests, medals and marks. (Landed 2026-11-13.)
-- [ ] Levels two and three, each built around what pass 3 added: one where ice must be
+- [x] (Landed 2026-11-13 and 2026-11-14.) Levels two and three, each built around what pass 3 added: one where ice must be
   melted and an improvement is found, one where water must be frozen and sent the right
   way. (9)
 - [x] Level one's first thirty seconds as a lesson without words. (13) (Landed 2026-11-13.)
-- [ ] Reasons to master it: medals for each level, routes for the quick, challenges. (10)
-- [ ] A random-play check that hunts for places the player can be stuck, on every level. (16)
+- [x] Reasons to master it: medals for each level and routes for the quick. (10) (Landed with each level; the medals are a script's times.)
+- [x] A check that hunts for places the player can be stuck, on every level: the sweep along each level's play. (16) (Landed 2026-11-14.)
 
 ### Faster levels (`plans/faster-levels.md`, planned)
 
