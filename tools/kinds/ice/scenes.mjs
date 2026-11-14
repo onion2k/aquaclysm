@@ -95,3 +95,50 @@ export const dam = {
     return { tiles, base: maskOf(tiles), start: { x: 24 * TILE, y: (f.y + f.h) * TILE - T.playerH }, parts, stages: [], medals: [], splits: [] };
   },
 };
+
+// Two places for the down burn (the jetpack turned over), side by side in a level of their own.
+//
+//   lid     a pool six tiles deep, a lid of ice a tile thick let into its floor over a shaft with a
+//           drain at its foot: the player dives to the lid, burns it open, and the pool drains
+//   thick   a floor of ice four tiles thick across a gap in a ledge, with air under it: burnt
+//           through standing, and through again hovering with the jet, each timed
+//
+// tools/kinds/ice/liquid.mjs works both, with `?noreturn` so that the drained pool stays drained.
+export const BURN = {
+  pool: { x: 20, y: 40, w: 14, h: 6 },
+  lid: { x: 25, y: 46, w: 4, h: 1 },
+  shaft: { x: 25, y: 47, w: 4, h: 8 },
+  slab: { x: 100, y: 30, w: 12, h: 4 },
+};
+// Where the player is put: floating at the middle of the pool's surface, over the lid; and standing
+// on the middle of the thick floor, their edge on a cell's edge.
+BURN.float = { x: (BURN.lid.x + BURN.lid.w / 2) * TILE - T.playerW / 2, y: BURN.pool.y * TILE - 4 };
+BURN.stand = { x: (BURN.slab.x + BURN.slab.w / 2) * TILE - 6, y: BURN.slab.y * TILE - T.playerH };
+
+export const burns = {
+  id: 'iceburn',
+  name: 'The down burn, made up',
+  build() {
+    const { tiles, fill, drain } = sheet();
+    fill(0, 0, W - 1, H - 1, ROCK);
+    const { pool: p, lid: l, shaft: s, slab: b } = BURN;
+    // The pool and the room over it, the lid's place and the shaft under it, the drain at its foot.
+    fill(4, 20, 50, p.y - 1, EMPTY);
+    fill(p.x, p.y, p.x + p.w - 1, p.y + p.h - 1, EMPTY);
+    fill(l.x, l.y, l.x + l.w - 1, l.y + l.h - 1, EMPTY);
+    fill(s.x, s.y, s.x + s.w - 1, s.y + s.h - 1, EMPTY);
+    drain(s.x, s.x + s.w - 1, s.y + s.h);
+    // The thick floor: a room, a ledge across it, a gap in the ledge filled with ice, air under it.
+    fill(80, 10, 130, 50, EMPTY);
+    fill(80, b.y, b.x - 1, b.y + b.h - 1, ROCK);
+    fill(b.x + b.w, b.y, 130, b.y + b.h - 1, ROCK);
+    const parts = [
+      { kind: 'pool', id: 'pool', ...p },
+      { kind: 'ice', id: 'lid', ...l },
+      { kind: 'ice', id: 'slab', ...b },
+      { kind: 'gauge', id: 'inPool', box: box(p.x, p.y, p.x + p.w, p.y + p.h) },
+      { kind: 'gauge', id: 'inShaft', box: box(s.x, s.y, s.x + s.w, s.y + s.h) },
+    ];
+    return { tiles, base: maskOf(tiles), start: { x: 8 * TILE, y: p.y * TILE - T.playerH }, parts, stages: [], medals: [], splits: [] };
+  },
+};

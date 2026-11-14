@@ -6,6 +6,7 @@
 // no tapping rises higher, searched three ways (feathered under every share of full speed, tapped
 // regularly at every pair of on and off lengths, and a seeded hill-climb over runs of on and off).
 // And that what never met the cut is as it was: a fall caught by the jet, and tapping to hover.
+// And that mixing the down burn into a climb, searched two ways as well, rises no higher.
 //
 //   node tools/jet.mjs                 the check
 //   node tools/jet.mjs --letgo 0.6     the same with T.letGo set to this, to see where it breaks
@@ -75,7 +76,9 @@ function fly(pack, jet, { from = 0, steps = 900, settle = 10, until = null } = {
   let lets = 0;
   let i = 0;
   for (; i < steps; i++) {
-    const input = { jet: !!jet(p, i) };
+    // A press is the jet held or not, or { jet, down } where the down burn may be mixed in.
+    const press = jet(p, i);
+    const input = press && typeof press === 'object' ? { jet: !!press.jet, down: !!press.down } : { jet: !!press };
     if (p.thrusting && !input.jet && p.fuel > 0 && !p.onGround) lets++;
     step(g, input, sensors, seen, dt);
     top = Math.min(top, p.y);
@@ -192,6 +195,73 @@ function asRuns(pressed) {
   return out;
 }
 
+// The best climb with the down burn mixed in, searched two ways: regular cycles of the jet, the
+// burn and nothing, for every length of each up to twelve steps, from standing and once at full
+// speed; and a seeded hill-climb over runs, each run the jet, the burn or nothing for so many
+// steps, a run lengthened, shortened, split, its press changed, or three joined. A flight that
+// never lets go of the jet in the air with fuel in the tank is a held one, and is not counted, as
+// in the tapping; nor is one that never presses the burn, which the tapping has searched already.
+const PRESS = [{}, { jet: true }, { down: true }];
+const pressRuns = (list) => {
+  const on = [];
+  for (const [k, n] of list) for (let j = 0; j < n; j++) on.push(PRESS[k]);
+  return (_, i) => on[i] ?? {};
+};
+function mixed(pack) {
+  const full = T.maxRise * pack.maxRise;
+  let best = { rise: -Infinity, how: 'none' };
+  let flights = 0;
+  const score = (jet, how) => {
+    let burnt = false;
+    const f = fly(pack, (p, i) => {
+      const k = jet(p, i);
+      burnt ||= !!k.down && !k.jet;
+      return k;
+    });
+    flights++;
+    const rise = f.lets && burnt ? f.rise : -1;
+    if (rise > best.rise) best = { rise, how };
+    return rise;
+  };
+  for (let a = 1; a <= 12; a++)
+    for (let b = 1; b <= 12; b++)
+      for (let c = 0; c <= 12; c += 3) {
+        const cycle = (i) => (i % (a + b + c) < a ? PRESS[1] : i % (a + b + c) < a + b ? PRESS[2] : PRESS[0]);
+        score((_, i) => cycle(i), `${a} jet, ${b} down, ${c} off, from standing`);
+        let from = -1;
+        score((p, i) => {
+          if (from < 0) {
+            if (-p.vy < full - 1e-9) return PRESS[1];
+            from = i;
+          }
+          return cycle(i - from);
+        }, `${a} jet, ${b} down, ${c} off, once at full speed`);
+      }
+  const rnd = mulberry32(0xd0e);
+  const pick = (n) => Math.floor(rnd() * n);
+  const starts = [];
+  for (let k = 0; k < 8; k++) starts.push(Array.from({ length: 2 + pick(14) }, (_, j) => [j % 2 ? 1 + pick(2) : 1, 1 + pick(k % 2 ? 6 : 20)]));
+  for (let list of starts) {
+    const how = (l) => `runs ${l.map(([k, n]) => `${['off', 'jet', 'down'][k]} ${n}`).join(', ')}`;
+    let h = score(pressRuns(list), how(list));
+    for (let k = 0; k < 600; k++) {
+      const next = list.map((r) => r.slice());
+      const r = pick(next.length);
+      const kind = pick(5);
+      if (kind === 0) next[r][1] += 1 + pick(3);
+      else if (kind === 1) next[r][1] = Math.max(1, next[r][1] - 1 - pick(3));
+      else if (kind === 2 && next[r][1] > 2) {
+        const cut = 1 + pick(next[r][1] - 2);
+        next.splice(r, 1, [next[r][0], cut], [pick(3), 1], [next[r][0], next[r][1] - cut - 1]);
+      } else if (kind === 3) next[r][0] = pick(3);
+      else if (next.length > 3 && r + 2 < next.length) next.splice(r, 3, [next[r][0], next[r][1] + next[r + 1][1] + next[r + 2][1]]);
+      const hn = score(pressRuns(next), how(next));
+      if (hn >= h) [list, h] = [next, hn];
+    }
+  }
+  return { best, flights };
+}
+
 const round = (x) => Math.round(x * 10) / 10;
 const withLetGo = (v, fn) => {
   const was = T.letGo;
@@ -217,6 +287,13 @@ all.forEach(({ name, pack }, k) => {
   check(`${name}: no way of tapping rises higher than holding`, best.rise < h, `held ${h.toFixed(2)}, tapped ${best.rise.toFixed(2)}: ${best.how}; ${t.flights} flights`);
 });
 console.log(`pack       held  feathered   regular   climbed\n${table.join('\n')}`);
+
+console.log('-- the down burn mixed into a climb');
+for (const { name, pack } of all) {
+  const h = held(pack);
+  const { best, flights } = mixed(pack);
+  check(`${name}: no way of mixing the down burn into a climb rises higher than a held jet`, best.rise < h, `held ${h.toFixed(2)}, mixed ${best.rise.toFixed(2)}: ${best.how}; ${flights} flights`);
+}
 
 console.log('-- what never meets the cut is as it was');
 for (const { name, pack } of all) {

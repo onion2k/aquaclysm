@@ -16,7 +16,7 @@
 //   { bind: { control, slot, code } }  that key given to that control's slot (`withKey` in
 //                             src/settings.js), which may refuse it; the screen then says why
 //
-// The controls line opens a list of the four controls, each with up to three keys: a slot is chosen
+// The controls line opens a list of the five controls, each with up to three keys: a slot is chosen
 // and the next key pressed is given to it. It is shown where keys can be pressed: on a fine pointer,
 // or once a key has been (`screen.keys`), and not on a phone that has only been touched.
 import { C } from './palette.js';
@@ -48,7 +48,7 @@ export const LINES = [
     names: { on: 'ON', off: 'OFF' },
     note: { on: 'M TURNS IT OFF ANYWHERE', off: 'M TURNS IT ON ANYWHERE' },
   },
-  { id: 'controls', say: 'CONTROLS', note: 'THE KEYS FOR WALKING, THE JET AND THE FREEZE' },
+  { id: 'controls', say: 'CONTROLS', note: 'THE KEYS FOR WALKING, THE JET, THE FREEZE AND DOWN' },
   { id: 'putBack', say: 'PUT BACK AS IT WAS', note: 'EVERY SETTING TO WHAT IT WAS AT FIRST - THE KEYS TOO' },
 ];
 
@@ -56,7 +56,7 @@ export const LINES = [
 export const linesOf = (screen) => LINES.filter((l) => l.id !== 'controls' || screen?.keys !== false);
 
 // What the list of controls calls each control, and each key.
-export const CONTROL_NAMES = { left: 'LEFT', right: 'RIGHT', jet: 'JET', freeze: 'FREEZE' };
+export const CONTROL_NAMES = { left: 'LEFT', right: 'RIGHT', jet: 'JET', down: 'DOWN', freeze: 'FREEZE' };
 const SPECIAL = { ArrowLeft: 'LEFT ARROW', ArrowRight: 'RIGHT ARROW', ArrowUp: 'UP ARROW', ArrowDown: 'DOWN ARROW', Space: 'SPACE', ShiftLeft: 'SHIFT', ControlLeft: 'CTRL', AltLeft: 'ALT', Comma: ',', Period: '.', Slash: '/', Minus: '-', Quote: "'" };
 export function keyName(code) {
   if (typeof code !== 'string') return '-';

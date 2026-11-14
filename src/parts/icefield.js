@@ -46,6 +46,12 @@ export const HEAT = {
   side: 7,
   above: 2,
   below: 22,
+  // The down burn's cone (the jetpack turned over, `player.burning`), which blows no liquid: this
+  // far either side of the middle of the player, a tile wider than the player on each side (five
+  // pixels to the player's edge and eight more), reaching as far below the feet as the jet's, and
+  // melting at the jet's rate by depth. Standing, the feet are on the ice, so it melts as a flame
+  // hovering at its nearest does, and the player melts straight down through what they stand on.
+  wide: 13,
   // A field is stamped into the mask again, and the mask sent to the liquid, at most this often
   // while it melts: the cells that reach full heat between two stamps wait for the next.
   every: 0.1,
@@ -97,6 +103,42 @@ export function meltAll(f) {
 // Whether a cell of the level, in cells, is ice in this field.
 export const iceAt = (f, cx, cy) => cx >= f.x && cy >= f.y && cx < f.x + f.w && cy < f.y + f.h && f.cells[(cy - f.y) * f.w + (cx - f.x)] !== 0;
 
+// The flame's cone under a player as it is now, in cells: the jet's, or the down burn's while it
+// burns (and, with neither lit, the down burn's, which is what would burn if it were pressed).
+// The middle of the player and their feet in level pixels, how far either side it reaches, and the
+// columns and rows a cell's middle may be in, the far ones in it.
+export function cone(player) {
+  const mid = player.x + T.playerW / 2;
+  const feet = player.y + T.playerH;
+  const side = player.thrusting ? HEAT.side : HEAT.wide;
+  return {
+    mid,
+    feet,
+    side,
+    i0: Math.ceil((mid - side) / CELL - 0.5),
+    i1: Math.floor((mid + side) / CELL - 0.5),
+    j0: Math.ceil((feet - HEAT.above) / CELL - 0.5),
+    j1: Math.floor((feet + HEAT.below) / CELL - 0.5),
+  };
+}
+
+// Whether there is ice the down burn could melt from where the player is: a cell of ice in its
+// cone, in a column the rock (`base`, the level's mask) does not stop it in first. `mask` is the
+// game's, where every field's ice is.
+export function iceInReach(mask, base, player) {
+  const { mid, feet, i0, i1, j0, j1 } = cone({ x: player.x, y: player.y });
+  for (let cx = Math.max(0, i0); cx <= Math.min(GW - 1, i1); cx++) {
+    if (!(Math.abs((cx + 0.5) * CELL - mid) < HEAT.wide)) continue;
+    for (let cy = Math.max(0, j0); cy <= Math.min(GH - 1, j1); cy++) {
+      const dy = (cy + 0.5) * CELL - feet;
+      if (!(dy > -HEAT.above && dy < HEAT.below)) continue;
+      if (base && base[cy * GW + cx] & SOLID) break;
+      if (mask[cy * GW + cx] & ICE) return true;
+    }
+  }
+  return false;
+}
+
 // One step of the field under the player: while they burn, every cell of ice in the flame's cone
 // that the flame can get to gains heat, faster the nearer their feet it is; the rest cools; and
 // a cell at full heat stops being ice, at the next stamp. Gives back where it is melting,
@@ -106,18 +148,16 @@ export function thaw(f, player, dt) {
   f.hot = 0;
   let sx = 0;
   let sy = 0;
-  // The flame only heats what is in its cone and in reach, column by column from the feet down.
-  if (player.thrusting && f.left) {
-    const mid = player.x + T.playerW / 2;
-    const feet = player.y + T.playerH;
+  // The flame only heats what is in its cone and in reach, column by column from the feet down:
+  // the jet's, or the down burn's, which is wider.
+  if ((player.thrusting || player.burning) && f.left) {
+    const { mid, feet, side, i0: c0, i1: c1, j0, j1 } = cone(player);
     const base = f.base;
-    const i0 = Math.max(f.x, Math.ceil((mid - HEAT.side) / CELL - 0.5));
-    const i1 = Math.min(f.x + f.w - 1, Math.floor((mid + HEAT.side) / CELL - 0.5));
-    const j0 = Math.ceil((feet - HEAT.above) / CELL - 0.5);
-    const j1 = Math.floor((feet + HEAT.below) / CELL - 0.5);
+    const i0 = Math.max(f.x, c0);
+    const i1 = Math.min(f.x + f.w - 1, c1);
     for (let cx = i0; cx <= i1; cx++) {
       const dx = (cx + 0.5) * CELL - mid;
-      if (!(Math.abs(dx) < HEAT.side)) continue;
+      if (!(Math.abs(dx) < side)) continue;
       for (let cy = j0; cy <= j1; cy++) {
         const dy = (cy + 0.5) * CELL - feet;
         if (!(dy > -HEAT.above && dy < HEAT.below)) continue;

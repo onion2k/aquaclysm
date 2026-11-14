@@ -6,7 +6,8 @@
 //
 // What it checks:
 //   - each button and the stick give their control: the left stick and the d-pad walk, A and the
-//     right trigger are the jet, X and the left trigger the freeze tool
+//     right trigger are the jet, X and the left trigger the freeze tool, the d-pad down and the
+//     stick pushed down past half way the down burn (and a walk pushed a little low does not burn)
 //   - the stick's dead middle (0.3) holds, and past it the walk is whole, not half
 //   - a pad and a key held together, and either let go, leave the control held
 //   - a pad taken away lets go of everything it held, and of nothing a key holds
@@ -91,7 +92,7 @@ const frames = (read, n = 3) => read((n) => new Promise((done) => {
   const next = () => (n-- <= 0 ? done() : requestAnimationFrame(next));
   next();
 }), n);
-const heldNames = (h) => ['left', 'right', 'jet', 'freeze'].filter((k) => h[k]).join('+') || 'nothing';
+const heldNames = (h) => ['left', 'right', 'jet', 'freeze', 'down'].filter((k) => h[k]).join('+') || 'nothing';
 
 console.log('-- each button and the stick, in play');
 {
@@ -108,7 +109,7 @@ console.log('-- each button and the stick, in play');
   const press = (b, on, value) => read(([b, on, value]) => __press(0, b, on, value), [b, on, value]);
   const said = [];
   let unlockedAt = null;
-  for (const [name, b, want] of [['A', A, 'jet'], ['the right trigger', RT, 'jet'], ['X', X, 'freeze'], ['the left trigger', LT, 'freeze'], ['the d-pad left', LEFT, 'left'], ['the d-pad right', RIGHT, 'right']]) {
+  for (const [name, b, want] of [['A', A, 'jet'], ['the right trigger', RT, 'jet'], ['X', X, 'freeze'], ['the left trigger', LT, 'freeze'], ['the d-pad left', LEFT, 'left'], ['the d-pad right', RIGHT, 'right'], ['the d-pad down', DOWN, 'down']]) {
     await press(b, true);
     const down = await held();
     if (unlockedAt === null) unlockedAt = await read(() => window.__unlocked);
@@ -142,6 +143,15 @@ console.log('-- each button and the stick, in play');
   const left = await held();
   await stick(0);
   check('the stick to the left walks left, and back in the middle lets go', left === 'left' && (await held()) === 'nothing', left);
+  // Down past half way is the down burn; a walk pushed a little low, or down not so far, is not.
+  const downs = [];
+  for (const [x, y, want] of [[0, 0.45, 'nothing'], [0, 0.55, 'down'], [0, 1, 'down'], [0.7, 0.4, 'right'], [-0.7, 0.7, 'left+down'], [0, -0.9, 'nothing']]) {
+    await stick(x, y);
+    const h = await held();
+    downs.push({ ok: h === want, text: `${x},${y}: ${h}` });
+  }
+  await stick(0);
+  check('the stick pushed down past half way is the down burn, and a walk pushed a little low is not', downs.every((d) => d.ok) && (await held()) === 'nothing', downs.map((d) => d.text).join('; '));
 
   // A pad and a key together, each let go in turn, the pad read between each step.
   await press(A, true);
@@ -174,12 +184,13 @@ console.log('-- each button and the stick, in play');
   await press(LEFT, true);
   await press(A, true);
   await press(X, true);
+  await press(DOWN, true);
   await page.keyboard.down('KeyD');
   const before = await held();
   await read(() => __unplug(0));
   const after = await held();
   await page.keyboard.up('KeyD');
-  check('a pad taken away lets go of all it held, and of nothing a key holds', before === 'left+right+jet+freeze' && after === 'right' && (await held()) === 'nothing', `${before}, then ${after}`);
+  check('a pad taken away lets go of all it held, and of nothing a key holds', before === 'left+right+jet+freeze+down' && after === 'right' && (await held()) === 'nothing', `${before}, then ${after}`);
   await read(() => __pad(0));
   check('plugged in again it holds nothing until pressed', (await held()) === 'nothing');
 
@@ -200,6 +211,12 @@ console.log('-- each button and the stick, in play');
   await frames(read);
   check('in play, A is the jet and nothing to the shell', (await state()) === 'playing' && (await held()) === 'jet');
   await press(A, false);
+  await press(DOWN, true);
+  await frames(read);
+  const burnt = await read(() => ({ burning: sluice.game.player.burning, level: sluice.level.id }));
+  const downHeld = await held();
+  await press(DOWN, false);
+  check('in play, the d-pad down is the down burn and nothing to the shell', (await state()) === 'playing' && downHeld === 'down' && burnt.burning && burnt.level === 'one', `${downHeld}, ${JSON.stringify(burnt)}`);
   check('no errors in play', tool.errors.length === 0, tool.errors.join(' | '));
   await tool.close();
 }

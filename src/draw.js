@@ -752,6 +752,7 @@ function drawPlayer(ctx, p, time, mem) {
   const at = (dx) => (flip ? x - dx : x + dx);
   const o = pose(p, time, mem);
   if (p.thrusting) drawFlame(ctx, p, x, y + o.by, flip, time);
+  else if (p.burning) drawBurn(ctx, p, x, y + o.by, flip, time);
   // Legs stand on the same floor however many rows they have.
   sprite(ctx, o.legs, at(o.lx), y + T.playerH - o.legs.length + o.ly, flip, SPRITE_KEY);
   // A body lifted off its legs keeps its hips on them.
@@ -786,4 +787,26 @@ function drawFlame(ctx, p, x, y, flip, time) {
   ctx.fillRect(fx + (trail > 0 ? 1 : trail < 0 ? 0 : flick), y + 9 + len, 1, 1);
   ctx.fillStyle = C.red;
   ctx.fillRect(fx + (trail > 0 ? 1 : trail < 0 ? 0 : 1 - flick) + trail, y + 10 + len, 1, 1);
+}
+
+// The down burn's flame: the jet's turned over, rising from the top of the pack past the back of
+// the head, a white-hot root, a yellow body that flutters, an orange tip, trailing back from the
+// way the player is going, and a pixel longer in a fast dive.
+function drawBurn(ctx, p, x, y, flip, time) {
+  const fx = flip ? x + 8 : x;
+  const root = y + HEAD.length - 1;
+  const len = 4 + (Math.floor(time * 30) % 3) + (p.vy > 60 ? 1 : 0);
+  const trail = Math.abs(p.vx) > 40 ? -Math.sign(p.vx) : 0;
+  const flick = Math.floor(time * 45) % 2;
+  ctx.fillStyle = C.white;
+  ctx.fillRect(fx, root, 2, 1);
+  ctx.fillStyle = C.yellow;
+  ctx.fillRect(fx, root - (len - 3), 2, len - 3);
+  ctx.fillStyle = C.white;
+  ctx.fillRect(fx + flick, root - 1, 1, 1);
+  ctx.fillStyle = C.orange;
+  ctx.fillRect(fx, root - (len - 2), 2, 1);
+  ctx.fillRect(fx + (trail > 0 ? 1 : trail < 0 ? 0 : flick), root - (len - 1), 1, 1);
+  ctx.fillStyle = C.red;
+  ctx.fillRect(fx + (trail > 0 ? 1 : trail < 0 ? 0 : 1 - flick) + trail, root - len, 1, 1);
 }

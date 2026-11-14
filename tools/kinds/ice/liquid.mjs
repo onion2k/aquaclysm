@@ -16,7 +16,7 @@ import { CPT, TILE } from '../../../src/level.js';
 import { T } from '../../../src/tuning.js';
 import { openLab } from '../lab.js';
 import { readPng } from '../png.js';
-import scenes, { SPOTS, DAM } from './scenes.mjs';
+import scenes, { SPOTS, DAM, BURN } from './scenes.mjs';
 
 let failed = 0;
 const check = (name, ok, detail = '') => {
@@ -193,6 +193,144 @@ await tool.close();
   );
   check('no errors on the console, at the frozen fall', dam.errors.length === 0, [...new Set(dam.errors)].slice(0, 4).join(' | '));
   await dam.close();
+}
+
+// The down burn, on the real liquid (`burns` in ./scenes.mjs, with `?noreturn` so that drained water
+// stays gone). A pool six tiles deep with a lid of ice a tile thick in its floor over a drain: from
+// floating at its surface the player dives, lets go a few times on the way down to see that the
+// water takes them up again, and dives on until the lid is burnt open, letting go to fill the tank
+// whenever it runs dry; the pool drains through the hole, and takes the player down it with the
+// water once it gives way. Every time they let go before then they rise, and once the pool has
+// gone down the hole they are out of the water: never held under. And a floor
+// of ice four tiles thick, burnt through standing (the burn held until the tank is dry, let go
+// until it is full, held again) and then, the level begun again, hovering with the jet as a
+// player feathers it: how long each takes, in the game's clock.
+{
+  const t = await openLab({ levels: [{ from: 'tools/kinds/ice/scenes.mjs', name: 'burns' }], kinds: { gauge: 'tools/kinds/ice/gauge.mjs' }, level: 'iceburn', mode: gpu ? 'gpu' : 'soft', query: 'noreturn' });
+  await t.waitGame(2);
+  await t.teleport(BURN.float.x, BURN.float.y);
+  const dive = await t.read(
+    ([most, shaftTop]) =>
+      new Promise((done) => {
+        const t0 = sluice.game.time;
+        const lid = sluice.game.byId.lid.f;
+        const pool0 = Math.round(sluice.game.byId.inPool.count);
+        const out = { releases: [], dives: 0, reached: null, opened: null, through: null, pool0, deepest: 0, sank: 0 };
+        let phase = 'settle';
+        let from = 0;
+        let rel = null;
+        let start = null;
+        const tick = () => {
+          const g = sluice.game;
+          const p = g.player;
+          const t = g.time - t0;
+          if (t > most) {
+            sluice.hold({ down: false });
+            out.end = t;
+            return done(out);
+          }
+          if (out.opened === null && lid.left < lid.total && lid.cells.some((c, k) => !c && [...Array(lid.h).keys()].every((j) => !lid.cells[j * lid.w + (k % lid.w)]))) out.opened = t;
+          if (out.through === null && p.y > shaftTop) out.through = t;
+          out.deepest = Math.max(out.deepest, p.y);
+          if (phase === 'settle' && t > 1.5) {
+            phase = 'dive';
+            from = t;
+            start = p.y;
+            out.dives++;
+          } else if (phase === 'dive') {
+            sluice.hold({ down: true });
+            if (p.burning) out.sank = Math.max(out.sank, p.vy);
+            if (out.reached === null && p.onGround && p.y + 14 >= shaftTop - 8 - 1) out.reached = t;
+            // The first four dives are let go of early, a little later each time; the rest when the tank is dry.
+            const early = out.dives <= 4 && t - from >= 0.15 * out.dives;
+            if (early || p.fuel <= 0 || (out.opened !== null && t - out.opened > 0.3)) {
+              sluice.hold({ down: false });
+              phase = 'up';
+              rel = { after: +(t - from).toFixed(2), at: t, y: p.y, low: p.y, wet: p.wet, wetLow: p.wet, dived: +(p.y - start).toFixed(1), drained: out.opened !== null };
+            }
+          } else if (phase === 'up') {
+            rel.low = Math.min(rel.low, p.y);
+            rel.wetLow = Math.min(rel.wetLow, p.wet);
+            // Let go as the lid gives way, the water going down the hole takes the player with it:
+            // that is the pool draining, and they are asked to be out of it once it has gone.
+            rel.drained ||= out.opened !== null;
+            if (rel.drained ? p.wet < 0.3 || t - rel.at >= 8 : t - rel.at >= 1.5) {
+              out.releases.push({ after: rel.after, dived: rel.dived, rose: +(rel.y - rel.low).toFixed(1), wet: +rel.wet.toFixed(2), wetLow: +rel.wetLow.toFixed(2), drained: rel.drained });
+              if (rel.drained) {
+                out.end = t;
+                return done(out);
+              }
+              phase = 'fill';
+            }
+          } else if (phase === 'fill' && p.fuel >= 0.99) {
+            phase = 'dive';
+            from = t;
+            start = p.y;
+            out.dives++;
+          }
+          requestAnimationFrame(tick);
+        };
+        tick();
+      }),
+    [40, BURN.shaft.y * TILE],
+  );
+  await t.waitGame(3);
+  const after = await t.read(() => ({ pool: Math.round(sluice.game.byId.inPool.count), p: sluice.game.player.y, wet: sluice.game.player.wet }));
+  const early = dive.releases.filter((r) => !r.drained);
+  const late = dive.releases.filter((r) => r.drained);
+  check(
+    'in the real pool the player dives to the lid of ice, and burns it open, and goes down through it',
+    dive.reached !== null && dive.opened !== null && dive.through !== null,
+    `at the lid ${dive.reached === null ? 'never' : f2(dive.reached) + 's'}, open ${dive.opened === null ? 'never' : f2(dive.opened) + 's'}, through ${dive.through === null ? 'never' : f2(dive.through) + 's'}, in ${dive.dives} dives, sinking at ${f2(dive.sank)} px/s at most`,
+  );
+  check('and the pool drains through it', after.pool < dive.pool0 * 0.25, `${dive.pool0} particles in the pool before, ${after.pool} after`);
+  check(
+    'every time they let go they rise, and once the pool drains they are out of the water: never held under',
+    early.length >= 4 && early.every((r) => r.rose >= 4) && late.length >= 1 && late.every((r) => r.wetLow < 0.3) && after.wet < 0.3,
+    dive.releases.map((r) => `${r.drained ? 'drained' : `let go after ${r.after}s ${r.dived}px down`}: up ${r.rose}px, wet ${r.wet} to ${r.wetLow}`).join('; '),
+  );
+  console.log(`     the dive: sinking at up to ${f2(dive.sank)} px/s, let go and rising ${early.map((r) => r.rose).join(', ')} px in a second and a half`);
+
+  // A floor of ice four tiles thick, burnt through standing, and then hovering with the jet.
+  const bottom = (BURN.slab.y + BURN.slab.h) * TILE;
+  await t.read(() => sluice.restart());
+  await t.waitGame(1);
+  await t.teleport(BURN.stand.x, BURN.stand.y);
+  await t.waitGame(0.5);
+  const standing = await t.read(
+    ([bottom, most]) =>
+      new Promise((done) => {
+        const t0 = sluice.game.time;
+        let filling = false;
+        let presses = 0;
+        const tick = () => {
+          const g = sluice.game;
+          const p = g.player;
+          const t = g.time - t0;
+          if (p.y > bottom || t > most) {
+            sluice.hold({ down: false });
+            return done({ t, y: p.y, presses });
+          }
+          if (filling && p.fuel >= 0.99) filling = false;
+          else if (!filling && p.fuel <= 0) filling = true;
+          if (!filling && !sluice.held.down) presses++;
+          sluice.hold({ down: !filling });
+          requestAnimationFrame(tick);
+        };
+        tick();
+      }),
+    [bottom, 30],
+  );
+  await t.read(() => sluice.restart());
+  await t.waitGame(1);
+  const hovering = await burner(t)(BURN.stand, `g.player.y > ${bottom}`, 60);
+  check(
+    'a floor of ice four tiles thick is burnt through standing, sooner than hovering with the jet',
+    standing.y > bottom && hovering.y > bottom && standing.t < hovering.t,
+    `standing ${f2(standing.t)}s in ${standing.presses} presses, hovering ${f2(hovering.t)}s, in the game's clock`,
+  );
+  check('no errors on the console, with the down burn', t.errors.length === 0, [...new Set(t.errors)].slice(0, 4).join(' | '));
+  await t.close();
 }
 
 // Held water is not drawn as water. The liquid alone (`?flat`, every other layer hidden): over the

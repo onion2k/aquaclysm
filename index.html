@@ -153,6 +153,17 @@
           height: var(--freeze);
           font-size: 6vmin;
         }
+        /* The down burn, the jetpack turned over, is there only while the game wants it (in water,
+           over ice). It sits straight over the jet, its box 6 pixels clear of it: the right thumb
+           rolls up onto it from the jet, about 78 pixels between their middles on a phone, the
+           freeze tool's distance, and it is clear of the freeze, which is to the jet's left. */
+        #down {
+          right: calc(var(--r) + (var(--jet) - var(--freeze)) / 2);
+          bottom: calc(var(--b) + var(--jet) + 6px);
+          width: var(--freeze);
+          height: var(--freeze);
+          font-size: 6vmin;
+        }
         /* The top right holds the buttons that are not steering, two by two, clear of the
            readouts along the top left: pause in the corner, restart beside it, sound under pause
            and fullscreen under restart. The bottom left holds the walk and the bottom right the jet. */
@@ -220,6 +231,7 @@
       <button class="pad move" id="left" data-hold="left" aria-label="Move left">&#9664;</button>
       <button class="pad move" id="right" data-hold="right" aria-label="Move right">&#9654;</button>
       <button class="pad move" id="jet" data-hold="jet" aria-label="Fire jetpack">&#9650;</button>
+      <button class="pad move" id="down" data-hold="down" aria-label="Fire the jetpack downward" hidden>&#9660;</button>
       <button class="pad move" id="freeze" data-hold="freeze" aria-label="Freeze water" hidden>&#10052;</button>
       <button class="pad top" id="pause" data-tap="pause" aria-label="Pause">II</button>
       <button class="pad top" id="again" data-tap="restart" aria-label="Restart level">&#8635;</button>

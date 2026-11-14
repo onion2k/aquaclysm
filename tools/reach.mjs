@@ -11,7 +11,9 @@
 // Nothing here knows what a bucket or a raft is.
 //
 // It explores by playing: from every place the player can stand it tries a few hundred random
-// flights and walks, and keeps each new place they come to rest. That finds what can be
+// flights and walks, and keeps each new place they come to rest. Where the down burn can matter (in
+// water, and over ice it can reach: where the game wants its button) it presses that too, since a
+// dive reaches places a float does not and a burn in place goes down through what it stands on. That finds what can be
 // reached; it cannot prove something is out of reach, only that a great many tries did not get there.
 //
 //   node tools/reach.mjs              level one's stages, pass or fail
@@ -97,6 +99,10 @@ function stage(level, kinds, worked, holds) {
   return { g, sensors, seen, feel };
 }
 
+// A player in water moving up or down slower than this, in pixels a second, is floating where they
+// are, and could stay there to fill the tank.
+const FLOATING = 12;
+
 const overlaps = (p, r) => p.x < r.x + r.w && p.x + T.playerW > r.x && p.y < r.y + r.h && p.y + T.playerH > r.y;
 
 // `from` puts the player somewhere other than the start before the search begins. `kinds` is
@@ -162,9 +168,15 @@ function search(g, tick, kinds, { watch = [], seed = 7, trials = 50, wanted = nu
   // every field, what is held and the pack, so that what one trial flight did (a gift taken, a
   // lever thrown, ice melted, a crate shoved) is not still so in the next, which sets off from the
   // same place. It is kept with a full tank: standing or floating there a moment longer would fill it.
+  // But for a place in water that the player is passing through, not floating at: the float carries
+  // them up from it (or a plunge down through it), so they cannot stay there to fill the tank, and it
+  // is kept with what is left in it. Kept full, a dive could be made deeper and deeper by diving
+  // again from where the float after the last one was caught.
+  let dove = false;
   const save = () => {
     const s = snapshot(g);
-    Object.assign(s.player, { fuel: 1, vx: 0 });
+    const sunk = !s.player.onGround && s.player.wet > 0.4 && (dove || Math.abs(s.player.vy) > FLOATING);
+    Object.assign(s.player, { fuel: sunk ? s.player.fuel : 1, vx: 0 });
     return { p: s.player, s };
   };
   const load = (s) => {
@@ -185,7 +197,9 @@ function search(g, tick, kinds, { watch = [], seed = 7, trials = 50, wanted = nu
   let leaving = null;
   const rest = () => {
     const p = g.player;
-    if (!(p.onGround || p.wet > 0.4)) return;
+    // A player held under by their own down burn is in the middle of a dive, and not at rest: it is
+    // kept where the dive ends, as the float takes them, or where they land.
+    if (!(p.onGround || p.wet > 0.4) || p.burning) return;
     for (const t of places) if (t.rest && inBox(t.rest)(p)) touched.add(say(t));
     const k = keyAt(p);
     if (leaving !== null) ways.get(leaving).add(k);
@@ -222,24 +236,37 @@ function search(g, tick, kinds, { watch = [], seed = 7, trials = 50, wanted = nu
     () => ({ left: true, jet: true }),
     () => ({ jet: true }),
   ];
+  // And from a place where the down burn can matter, a burn held all the way down (a dive, or a burn
+  // in place through what is underfoot) straight and either way, tried besides the rest: a dive held
+  // until the tank is dry, and then the float that takes the player back up with it still held.
+  const diving = [() => ({ down: true }), () => ({ down: true, right: true }), () => ({ down: true, left: true })];
   const began = key(save());
   while (queue.length && !done()) {
     const from = queue.shift();
     leaving = key(from);
-    for (let trial = 0; trial < trials && !done(); trial++) {
+    load(from);
+    const dives = g.wants.down ? diving.length : 0;
+    for (let trial = 0; trial < trials + dives && !done(); trial++) {
       load(from);
+      dove = false;
       let input = {};
       let hold = 0;
       // Standing still is tried for long enough to ride the lift its whole way; a flight is over in under three seconds.
       const steps = trial === 0 ? 420 : 170;
+      const dive = trial - fixed.length;
       for (let i = 0; i < steps; i++) {
         if (trial < fixed.length) input = fixed[trial]();
+        else if (dive < dives) input = diving[dive]();
         else if (hold-- <= 0) {
           hold = 4 + Math.floor(rnd() * 30);
           const d = rnd();
           input = { left: d < 0.35, right: d > 0.55, jet: rnd() < 0.55 };
+          // The down burn is drawn only where it can matter, so that elsewhere the flights are
+          // the very ones they were before there was one.
+          if (g.wants.down) input.down = rnd() < 0.4;
         }
         tick(input);
+        dove ||= g.player.burning;
         note();
         if (i % 20 === 19) rest();
       }

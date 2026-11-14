@@ -577,6 +577,108 @@ const SIX = HEAT.below - 2 * 5 - 2;
   check("the frost's pillars are untouched: one two cells wide that the freeze made, with the flame put to it, stands until its thaw", f && wide === 2 && burnt > 0 && stood === total - burnt && lasts && g.byId.coil.pulses.length === 1, `${total} cells, ${wide} wide; ${burnt} melted by the flame, ${stood} standing three seconds on`);
 }
 
+console.log('-- the down burn');
+// A slab of ice two tiles thick across a gap in a floor, with air under it. The player stands on
+// its middle, their edge on a cell's edge, and holds `down`: the burn melts straight down under
+// their feet, a tile wider than they are on each side and no wider, and they come down through
+// the hole. Gives back the field, the player and when they were through.
+const SLAB = { x: 20, y: 30, w: 12, h: 2 };
+const slabbed = (parts) => {
+  const { tiles, fill } = sheet();
+  fill(0, 0, W - 1, H - 1, ROCK);
+  fill(3, 10, 60, 50, EMPTY);
+  fill(3, SLAB.y, SLAB.x - 1, SLAB.y + SLAB.h - 1, ROCK);
+  fill(SLAB.x + SLAB.w, SLAB.y, 60, SLAB.y + SLAB.h - 1, ROCK);
+  return { id: 'slab', tiles, base: maskOf(tiles), start: { x: 6 * TILE, y: SLAB.y * TILE - T.playerH }, parts };
+};
+{
+  const t = fresh(slabbed([{ kind: 'ice', id: 'slab', ...SLAB }]));
+  const p = t.g.player;
+  const f = t.g.byId.slab.f;
+  const x = (SLAB.x + SLAB.w / 2) * TILE - 6;
+  Object.assign(p, { x, y: SLAB.y * TILE - T.playerH, vx: 0, vy: 0 });
+  for (let i = 0; i < 10; i++) t.tick({});
+  let through = -1;
+  let strayed = 0;
+  const t0 = t.g.time;
+  for (let i = 0; i < 180 && through < 0; i++) {
+    t.tick({ down: true });
+    if (p.x !== x) strayed++;
+    if (p.y >= (SLAB.y + SLAB.h) * TILE) through = t.g.time - t0;
+  }
+  for (let i = 0; i < 60; i++) t.tick({});
+  // The columns melted through, and the cells gone outside them.
+  const gone = (i) => [...Array(f.h).keys()].every((j) => !f.cells[j * f.w + i]);
+  const cols = [...Array(f.w).keys()].filter(gone);
+  const want = [...Array(f.w).keys()].filter((i) => (f.x + i) * CELL >= x - TILE && (f.x + i + 1) * CELL <= x + T.playerW + TILE);
+  const outside = [...f.cells.keys()].filter((k) => !want.includes(k % f.w) && !f.cells[k]).length;
+  check(
+    'standing on a slab, the down burn melts straight down through it, a tile wider than the player each side and no wider',
+    cols.join() === want.join() && outside === 0 && want.length === (T.playerW + 2 * TILE) / CELL,
+    `${cols.length} columns through, from ${(f.x + cols[0]) * CELL}px to ${(f.x + cols.at(-1) + 1) * CELL}px, the player from ${x}px to ${x + T.playerW}px; ${outside} cells gone outside them`,
+  );
+  check('and the player comes down through the hole as it goes, never moved across', through > 0 && strayed === 0, `through ${f2(through)}s after the burn was held`);
+}
+{
+  // The freeze tool's ice is burnt the same: a game of a room of water (a made-up window of it, as
+  // the frost's own check has it) where a pulse is frozen, and a second game holding the same cells
+  // in a field of the helper's alone (as ice is made), the same burn held standing on top of each.
+  const { tiles, fill } = sheet();
+  fill(0, 0, W - 1, H - 1, ROCK);
+  fill(2, 4, W - 3, 39, EMPTY);
+  const lv = { id: 'frosty', tiles, base: maskOf(tiles), start: { x: 60 * TILE, y: 40 * TILE - T.playerH }, parts: [{ kind: 'frost', id: 'coil' }], assumes: ['frost'], stages: [], medals: [], splits: [] };
+  const g = createGame(lv, kinds);
+  const [s, seen] = blank();
+  // The water's window: everywhere in the room's air at resting density, landing the step after it is asked for.
+  let win = null;
+  let stamp = 0;
+  const tick = (input = {}) => {
+    step(g, input, s, seen, dt, win);
+    if (g.looking) {
+      const x0 = Math.max(0, Math.min(GW - 64, Math.floor(g.looking.x / CELL) - 32));
+      const y0 = Math.max(0, Math.min(GH - 64, Math.floor(g.looking.y / CELL) - 32));
+      const cells = new Float32Array(64 * 64);
+      for (let j = 0; j < 64; j++) for (let k = 0; k < 64; k++) cells[j * 64 + k] = lv.base[(y0 + j) * GW + x0 + k] ? 0 : T.rest;
+      win = { x0, y0, w: 64, h: 64, cells, stamp: ++stamp };
+    }
+  };
+  Object.assign(g.player, { x: 60 * TILE, y: 20 * TILE, vx: 0, vy: 0 });
+  tick({ freeze: true });
+  Object.assign(g.player, { x: 20 * TILE, y: 40 * TILE - T.playerH });
+  for (let i = 0; i < 30 && !g.byId.coil.pulses.length; i++) tick({});
+  const pulse = g.byId.coil.pulses[0];
+  const f = pulse?.f;
+  if (!f) check("the freeze tool's ice is burnt as ice is", false, 'no pulse was frozen');
+  else {
+    const copy = f.cells.slice();
+    const helper = {
+      events: { melt: '{x, y} the made-up ice is melting under the flame' },
+      create: (def, level) => ({ ...def, f: iceField({ x: f.x, y: f.y, w: f.w, h: f.h }, (cx, cy) => copy[(cy - f.y) * f.w + (cx - f.x)] !== 0, level.base) }),
+      field: (p) => p.f,
+      step(p, ctx) {
+        const said = thaw(p.f, ctx.player, ctx.dt);
+        if (said) ctx.emit({ type: 'melt', x: said.x, y: said.y, id: p.id });
+      },
+    };
+    const other = createGame({ ...lv, assumes: [], parts: [{ kind: 'helper', id: 'coil' }] }, { ...kinds, helper });
+    const top = (() => {
+      const i = Math.floor(f.w / 2);
+      let j = 0;
+      while (j < f.h && !f.cells[j * f.w + i]) j++;
+      return { x: (f.x + i) * CELL - T.playerW / 2, y: (f.y + j) * CELL - T.playerH };
+    })();
+    for (const h of [g, other]) Object.assign(h.player, top, { vx: 0, vy: 0, fuel: 1, onGround: true });
+    let differ = -1;
+    for (let i = 0; i < 120 && differ < 0; i++) {
+      tick({ down: true });
+      step(other, { down: true }, s, seen, dt);
+      if (g.mask.some((v, k) => v !== other.mask[k]) || g.player.y !== other.player.y || g.player.x !== other.player.x) differ = i;
+    }
+    const melted = f.total - f.left;
+    check("the freeze tool's ice is burnt by the down burn step for step as ice is, and the player goes down into it", differ < 0 && melted > 30 && g.player.y > top.y + TILE, differ < 0 ? `${melted} cells of ${f.total} melted alike in two seconds, the player ${f2(g.player.y - top.y)}px down` : `they part at step ${differ}`);
+  }
+}
+
 console.log('-- counting it costs four reads');
 {
   // `ctx.ice` against a count of the mask cell by cell, over boxes of every size, as the ice melts.

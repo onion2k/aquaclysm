@@ -8,6 +8,7 @@
 import { CELL, GW, GH, SOLID_WATER, SOLID_PLAYER, ICE, isSource } from './level.js';
 import * as KINDS from './parts/index.js';
 import { T } from './tuning.js';
+import { iceInReach } from './parts/icefield.js';
 
 export { floatRaft, raftTop } from './parts/raft.js';
 
@@ -19,6 +20,8 @@ export { floatRaft, raftTop } from './parts/raft.js';
 export const EVENTS = {
   jetOn: 'the jetpack lit',
   jetOff: 'the jetpack cut',
+  burnOn: 'the jetpack lit turned over, for the down burn',
+  burnOff: 'the down burn cut',
   fuelOut: 'the tank ran dry mid-burn',
   land: '{speed} feet touched down',
   splash: '{speed, x, y} the player went under',
@@ -183,8 +186,10 @@ export function createGame(level, kinds = KINDS) {
     kit,
     pack: { ...PACK },
     // The controls beyond left, right and jet that something in the game wants shown, by name:
-    // the page shows a control's button only while it is wanted here.
-    wants: { freeze: false },
+    // the page shows a control's button only while it is wanted here. `down` is the game's own,
+    // worked out with the player each step: wanted in water, over ice the burn can reach, and
+    // while it burns, so that a thumb on it is not let go of as the last of the ice melts.
+    wants: { freeze: false, down: false },
     // Where a part asked this step to be shown the liquid, in level pixels { x, y }, or null; and
     // the inlets parts changed this step, each { source, entry }. Both are emptied at the start
     // of every step, and `relay` hands them to the liquid.
@@ -197,7 +202,7 @@ export function createGame(level, kinds = KINDS) {
     wonAt: 0,
     moved: false,
     events: [],
-    player: { x: level.start.x, y: level.start.y, vx: 0, vy: 0, onGround: true, fuel: 1, thrusting: false, facing: 1, wet: 0, walk: 0, swimming: false, dry: false },
+    player: { x: level.start.x, y: level.start.y, vx: 0, vy: 0, onGround: true, fuel: 1, thrusting: false, burning: false, facing: 1, wet: 0, walk: 0, swimming: false, dry: false },
     // Everything solid that moves: each part's boxes of cells, stamped into the mask over the
     // static level, in the list's order, one list for each part and empty if it has none.
     solids: parts.map(() => []),
@@ -586,7 +591,14 @@ function stepPlayer(g, input, sensors, seen, dt) {
 
   p.vy += T.gravity * dt;
   const wasThrusting = p.thrusting;
+  const wasBurning = !!p.burning;
   p.thrusting = !!input.jet && p.fuel > 0;
+  // The down burn: the jetpack turned over, held with `down` and not the jet (held together they
+  // are the jet, and up wins). It pushes the player down by a share of the jet's thrust and burns
+  // the tank as the jet does; and while it is pressed the tank does not fill, so a dry tank does
+  // nothing and a player who runs dry under water floats up with it still held.
+  const pressing = !!input.down && !input.jet;
+  p.burning = pressing && p.fuel > 0;
   // Letting go of the jet while climbing cuts the climb, so holding is the best way up and a tap
   // coasts for nothing. A burn that ends with the tank dry and the jet still held coasts on.
   if (wasThrusting && !input.jet) p.vy = Math.max(p.vy, -T.letGo * T.maxRise * pack.maxRise);
@@ -595,9 +607,15 @@ function stepPlayer(g, input, sensors, seen, dt) {
     p.vy -= T.thrust * pack.thrust * dt;
     p.fuel = Math.max(0, p.fuel - dt / (T.fuelSeconds * pack.fuelSeconds));
   }
+  if (p.burning) {
+    g.moved = true;
+    p.vy += T.thrust * pack.thrust * T.downThrust * dt;
+    p.fuel = Math.max(0, p.fuel - dt / (T.fuelSeconds * pack.fuelSeconds));
+  }
   if (p.thrusting !== wasThrusting) g.events.push({ type: p.thrusting ? 'jetOn' : 'jetOff' });
+  if (p.burning !== wasBurning) g.events.push({ type: p.burning ? 'burnOn' : 'burnOff' });
   // The tank running dry is said once, and not again until some fuel has come back.
-  if (input.jet && p.fuel <= 0 && !p.dry) g.events.push({ type: 'fuelOut' });
+  if ((input.jet || pressing) && p.fuel <= 0 && !p.dry) g.events.push({ type: 'fuelOut' });
   p.dry = p.fuel <= 0;
 
   // Water lifts the player and carries them with it. A falling stream pushes down; a pool floats them.
@@ -628,10 +646,16 @@ function stepPlayer(g, input, sensors, seen, dt) {
   }
 
   // Fuel comes back on the ground, and slowly while floating, so a swim never strands the player.
-  if (p.onGround) p.fuel = Math.min(1, p.fuel + dt / (T.refillGround * pack.refillGround));
+  // Not while the down burn is pressed, lit or dry.
+  if (pressing) {
+    // The tank fills only when it is let go of.
+  } else if (p.onGround) p.fuel = Math.min(1, p.fuel + dt / (T.refillGround * pack.refillGround));
   else if (p.wet > 0.4 && !p.thrusting) p.fuel = Math.min(1, p.fuel + dt / (T.refillWater * pack.refillWater));
 
   p.walk = p.onGround && Math.abs(p.vx) > 10 ? p.walk + dt * 10 : 0;
+
+  // The down burn's button is wanted in water, over ice its flame can reach, and while it burns.
+  g.wants.down = p.burning || p.swimming || iceInReach(g.mask, g.level.base, p);
 }
 
 // One step. The machines first, each part in the level's order, so a driver is read by what it
@@ -710,7 +734,7 @@ function context(g, wired) {
       g.wonAt = g.time;
       g.events.push({ type: 'win', x: box.x + (box.w ?? 0) / 2, y: box.y + (box.h ?? 0) / 2, id: part.id });
     },
-    // The controls held this step, { left, right, jet, freeze }, to be read and not written.
+    // The controls held this step, { left, right, jet, down, freeze }, to be read and not written.
     input: NO_INPUT,
     // The last window of the liquid's density to land, or null: { x0, y0, w, h, cells, stamp },
     // its corner and size in cells, the particles in each cell row by row, and a count that

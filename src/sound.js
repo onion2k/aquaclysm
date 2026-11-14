@@ -56,6 +56,8 @@ export const S = {
     sputterBelow: 0.4,
     sputter: [13, 26],
     sputterDepth: 0.5,
+    // The down burn is the jet's sound, its lighting and its cutting too, this much lower in pitch.
+    low: 0.8,
   },
 
   water: {
@@ -115,7 +117,7 @@ export const S = {
 
   // The loudness of each event's sound as a whole: the player's and the run's here, every
   // part's in its effect.
-  shots: { ...gather('sound', 'shots'), land: 1, splash: 1, surface: 1.7, fuelOut: 1.6, jetOn: 1, jetOff: 1, win: 1 },
+  shots: { ...gather('sound', 'shots'), land: 1, splash: 1, surface: 1.7, fuelOut: 1.6, jetOn: 1, jetOff: 1, burnOn: 1, burnOff: 1, win: 1 },
 };
 
 const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v);
@@ -430,17 +432,21 @@ export function buildSound(ctx) {
       [392, 311, 233].forEach((f, i) => tone(t + i * 0.085, { type: 'square', f, lp: 1500, dur: 0.08, gain: 0.09 * v }));
       hiss(t, { filter: 'lowpass', f: 600, to: 200, dur: 0.2, gain: 0.16 * v });
     },
-    // The pack lighting: a whoomp that opens upwards.
-    jetOn(e, g, t) {
-      const v = S.shots.jetOn;
-      hiss(t, { f: 300, to: 1500, glide: 0.09, q: 0.9, dur: 0.16, gain: 0.2 * v });
-      tone(t, { f: 68, to: 150, glide: 0.08, dur: 0.13, gain: 0.2 * v });
+    // The pack lighting: a whoomp that opens upwards. The down burn lights the same, lower.
+    jetOn(e, g, t, v = S.shots.jetOn, k = 1) {
+      hiss(t, { f: 300 * k, to: 1500 * k, glide: 0.09, q: 0.9, dur: 0.16, gain: 0.2 * v });
+      tone(t, { f: 68 * k, to: 150 * k, glide: 0.08, dur: 0.13, gain: 0.2 * v });
     },
-    // The pack cutting: a puff that closes downwards.
-    jetOff(e, g, t) {
-      const v = S.shots.jetOff;
-      hiss(t, { filter: 'highpass', f: 1900, to: 600, glide: 0.12, dur: 0.18, gain: 0.09 * v });
-      tone(t, { f: 150, to: 58, glide: 0.12, dur: 0.15, gain: 0.14 * v });
+    // The pack cutting: a puff that closes downwards. The down burn cuts the same, lower.
+    jetOff(e, g, t, v = S.shots.jetOff, k = 1) {
+      hiss(t, { filter: 'highpass', f: 1900 * k, to: 600 * k, glide: 0.12, dur: 0.18, gain: 0.09 * v });
+      tone(t, { f: 150 * k, to: 58 * k, glide: 0.12, dur: 0.15, gain: 0.14 * v });
+    },
+    burnOn(e, g, t) {
+      on.jetOn(e, g, t, S.shots.burnOn, S.jet.low);
+    },
+    burnOff(e, g, t) {
+      on.jetOff(e, g, t, S.shots.burnOff, S.jet.low);
     },
     // The exit: a run up a major chord, then the chord held, with a drum under it and a shimmer over.
     win(e, g, t) {
@@ -553,12 +559,14 @@ export function buildSound(ctx) {
       // The jetpack. The last of the fuel drops its pitch and breaks it up.
       const fuel = clamp(p.fuel, 0, 1);
       const sputter = clamp(1 - fuel / J.sputterBelow, 0, 1);
-      const burn = p.thrusting ? J.level : 0;
+      // The down burn is heard as the jet is, lower.
+      const burn = p.thrusting || p.burning ? J.level : 0;
+      const k = p.burning && !p.thrusting ? J.low : 1;
       aim(jet.out.gain, burn * (1 - J.sputterDepth * sputter));
       aim(jet.depth.gain, burn * J.sputterDepth * sputter);
       aim(jet.chop.frequency, J.sputter[0] + (J.sputter[1] - J.sputter[0]) * sputter);
-      aim(jet.hiss.frequency, J.hiss[0] + J.hiss[1] * fuel);
-      aim(jet.drone.frequency, J.drone[0] + J.drone[1] * fuel);
+      aim(jet.hiss.frequency, (J.hiss[0] + J.hiss[1] * fuel) * k);
+      aim(jet.drone.frequency, (J.drone[0] + J.drone[1] * fuel) * k);
 
       // Water, by how much is moving in each box and how near the box is.
       voicesFor(game);
