@@ -52,7 +52,7 @@ function drawn(t, at) {
   const canvas = canvasOf(w + 2, h + 2);
   const real = canvas.getContext('2d');
   real.translate(1, 1);
-  for (const ctx of [inked(real), real]) {
+  for (const ctx of [inked(real, 1, 1), real]) {
     const deg = (t.angles[at] * Math.PI) / 180;
     const c = Math.cos(deg);
     const s = Math.sin(deg);
@@ -81,6 +81,7 @@ function drawn(t, at) {
         from = x;
       }
     }
+    if (ctx !== real) ctx.flush();
   }
   got = { canvas, x: x0 - 1, y: y0 - 1, w: w + 2, h: h + 2 };
   DRAWN.set(key, got);

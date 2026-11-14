@@ -176,6 +176,7 @@ function paintFrames(wl) {
     x.fillStyle = C.slate;
     x.fillRect(ox - 4, oy + 4, 9, 1);
     x.fillRect(ox + 4, oy - 4, 1, 9);
+    if (x !== real) x.flush();
   }
   return { atlas, R, S, n };
 }

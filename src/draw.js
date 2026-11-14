@@ -871,9 +871,10 @@ export function drawFront(ctx, art, g, cam) {
   ctx.drawImage(art.tiles, 0, 0);
   // Each thing in front is drawn twice, its ink and then itself, so all its ink lies under all
   // its stuff and shows only round its edge, over whatever was drawn before it.
-  const ink = inked(ctx);
+  const ink = inked(ctx, -cx, -cy);
   for (const f of art.hatches) {
     drawHatch(ink, f, g.player, true);
+    ink.flush();
     drawHatch(ctx, f, g.player);
   }
   for (const part of parts) {
@@ -882,11 +883,13 @@ export function drawFront(ctx, art, g, cam) {
     view.own = ownOf(art, part);
     view.inking = true;
     pic.front(ink, part, g, view);
+    ink.flush();
     view.inking = false;
     pic.front(ctx, part, g, view);
   }
 
   drawPlayer(ink, g.player, g.time, art.memory, true);
+  ink.flush();
   drawPlayer(ctx, g.player, g.time, art.memory);
   ctx.restore();
 }

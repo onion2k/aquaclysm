@@ -4,9 +4,12 @@
 // It is not a kind of part, so `src/pictures/index.js` does not list it.
 import { TILE, CELL } from '../level.js';
 import { C } from '../palette.js';
+import { inkSprite } from '../ink.js';
 
-// Draws rows of letters as pixels, a run of one colour in a row as one rectangle.
+// Draws rows of letters as pixels, a run of one colour in a row as one rectangle. In the ink
+// pass the whole sprite is handed over at once, to be inked as its outline.
 export function sprite(ctx, rows, x, y, flip, key) {
+  if (inkSprite(ctx, rows, x, y, flip, key)) return;
   for (let r = 0; r < rows.length; r++) {
     const row = rows[r];
     const n = row.length;
