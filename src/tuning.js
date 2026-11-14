@@ -80,4 +80,12 @@ export const T = {
   sproutSip: 3,
   sproutGulp: 16,
   sproutThirst: 24,
+  // A vine drinks what the sensor at its foot counts, as a sprout does: nothing under a sip, no
+  // more than a gulp at once. Each tile it grows takes `vineNeed` particles times seconds of it,
+  // unless its entry says its own `need`; so a stream grows it a tile a second or so, and a
+  // trickle much slower. Its leaves are this many pixels thick.
+  vineSip: 3,
+  vineGulp: 48,
+  vineNeed: 30,
+  vineLeaf: 4,
 };
