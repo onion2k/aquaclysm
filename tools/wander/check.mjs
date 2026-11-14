@@ -5,7 +5,10 @@
 // water laid as it starts, find nothing lost. And the sweep along a play: a name the level does not
 // list is refused by name; what is asked at a stage that names no goal; a place where being set
 // down would undo what the play has done is left alone; which levels the plain carry cannot come
-// to; and an asking for a part that is no goal and for a place. Run by hand beside the wander:
+// to; an asking for a part that is no goal and for a place; on a stand-in page, a set-down that
+// throws a lever followed by the kept game put back before the next place, the kept game put back at
+// the end of a sweep, and a stage come to after a failed check of the play not swept. Run by hand
+// beside the wander:
 //
 //   node tools/wander/check.mjs
 import '../steady.mjs';
@@ -18,7 +21,7 @@ import { createPool, dueGoals } from './ask.js';
 import * as KINDS from '../../src/parts/index.js';
 import { leak, sound, nograte } from './levels.mjs';
 import { carryPlan, coverage, squareOf, uncarried } from './carry.js';
-import { askedAt, nameOf, openFrom, predictSettle, stageIndex, watchedStages } from './along.js';
+import { alongGuard, askedAt, failedSince, nameOf, openFrom, predictSettle, stageIndex, sweepAlong, watchedStages } from './along.js';
 import { sweepPlaces, sweepOrder, sweepStage, moving, STILL } from './sweep.js';
 
 let failed = 0;
@@ -390,6 +393,55 @@ const at = (level, x, y) => {
   const s = at(level, level.start.x, level.start.y);
   const r = exploreFrom(level, s, { cells: new Uint8Array(GW * GH) }, { wanted: ['gem2', { say: 'along', past: level.start.x + 40 }, { say: 'off the level', past: 1e9 }], trials: 12 });
   check('an asking for a part that is no goal and for places says each by its name, and loses only the place that is not there', r.lost.join() === 'off the level' && r.touched.join() === 'gem2,along', `lost ${r.lost.join(', ')}; got ${r.touched.join(', ')}`);
+}
+
+// A sweep along a play leaves the game as it found it, on a stand-in page: a game of a lever and a
+// player, kept and put back whole. Three places in a row, the middle one beside the lever, which
+// being set down there throws (as a real fountain carried a player into level three's first lever).
+{
+  const page = { lever: 0, x: 0, log: [] };
+  const keep = async () => {
+    page.log.push('keep');
+    return { lever: page.lever, x: page.x };
+  };
+  const put = async (k) => {
+    page.log.push('put');
+    Object.assign(page, { lever: k.lever, x: k.x });
+  };
+  const places = [
+    { x: 10, y: 0, name: 'a' },
+    { x: 20, y: 0, name: 'lever' },
+    { x: 30, y: 0, name: 'b' },
+  ];
+  const leverAt = {};
+  const sweep = (undo) => {
+    const guard = alongGuard({ before: () => null, stateOf: (cap) => ({ lever: `out ${cap.lever}` }), start: { lever: 'out 0' }, undo });
+    const visit = async (place) => {
+      leverAt[place.name] = page.lever;
+      page.x = place.x;
+      if (place.name === 'lever') page.lever = 1 - page.lever;
+      page.log.push(`set ${place.name}`);
+      const changed = await guard.after({ lever: page.lever });
+      return changed.length ? null : { place };
+    };
+    return sweepStage(places, { visit, ask: async () => ({ lost: [] }), strong: async () => [] });
+  };
+  const r = await sweepAlong({ keep, put, sweep });
+  check('a set-down that throws a lever is followed by the kept game put back, before the next place is set down at', page.log.slice(0, 5).join() === 'keep,set a,set lever,put,set b' && leverAt.b === 0, `${page.log.join(', ')}; the lever ${leverAt.b} at b`);
+  check('and at the end of the sweep the kept game is put back, the player where the play left them', page.log.at(-1) === 'put' && page.x === 0 && page.lever === 0 && r.swept && r.puts === 2, `${page.log.join(', ')}; the player at ${page.x}, ${r.puts} puts`);
+  const quiet = { lever: 0, x: 0, log: [] };
+  await sweepAlong({ keep: async () => ({ x: quiet.x }), put: async (k) => (quiet.log.push('put'), (quiet.x = k.x)), sweep: async () => (quiet.x = 99) });
+  check('a sweep that changed nothing is put back at its end all the same', quiet.log.join() === 'put' && quiet.x === 0, `${quiet.log.join(', ')}; the player at ${quiet.x}`);
+  const checks = [
+    { name: 'the coil is taken', ok: true },
+    { name: 'the fountain carries the player up again', ok: false },
+    { name: 'the second lever is thrown', ok: false },
+  ];
+  const by = failedSince(checks, 1);
+  const touched = [];
+  const n = await sweepAlong({ failed: by, keep: async () => touched.push('keep'), put: async () => touched.push('put'), sweep: async () => touched.push('sweep') });
+  check("a stage come to after a check of the play failed in the beat that led to it is not swept, and says which", !n.swept && !touched.length && n.why === "not swept: the play's own check failed before it: the fountain carries the player up again", `${n.why}; ${touched.join(', ') || 'nothing touched'}`);
+  check('and one come to after a beat whose checks all passed is', failedSince(checks, 0) !== null && failedSince(checks.slice(0, 1), 0) === null && failedSince(checks, 3) === null);
 }
 
 process.exit(failed ? 1 : 0);
