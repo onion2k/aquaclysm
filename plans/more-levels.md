@@ -156,7 +156,7 @@ time to build written here.
 
 - [x] The down burn, and levels one and two proved with it (three when it lands)
 - [x] Level four: Undertow (landed 2026-11-14)
-- [ ] The pipe and the pump (the kind landed 2026-11-14); level five: Pumphouse
+- [x] The pipe and the pump (the kind landed 2026-11-14); level five: Pumphouse (landed 2026-11-14, with two things owed: a route for the quick, and its stuck hunt finished)
 - [ ] The scales (the kind landed 2026-11-14); level six: Counterweight
 - [ ] The vine (the kind landed 2026-11-14); level seven: Greenhouse
 - [ ] Level eight: Glacier
@@ -177,4 +177,14 @@ hours and 364 tool calls; level three about fourteen hours over four builders.
   the stuck hunt and the three real-time runs, simply waited on (12 minutes). Asked for: a
   tool that says where each body of water really stands and how deep a dive goes; a stale
   kept state said when a part moves, not only a tile; pools the proof can feel.
+
+- **Level five, Pumphouse: 3 hours 55 minutes, 367 tool calls** (2026-11-14). Not the hour
+  hoped for. An hour of it went on making the pump turn and stop on the real liquid: a
+  wheel's `out` is how far it has wound and never comes down, so a wheel cannot turn a pump
+  that must stop or go faster, and the turner had to be found by trial (it is a small well
+  the streams fall through; the wheel is for the eye). Forty minutes on laying the level
+  out three times, once it was found that the rules' flood only falls and runs and cannot
+  see a basin that fills and runs over. Forty-five on the stuck hunt stalling twice at one
+  stage. What would have saved most: a turner whose `out` follows the water passing it.
+  Not built: a route for the quick. Not finished: the stuck hunt, past its third stage.
 
