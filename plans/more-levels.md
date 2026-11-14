@@ -45,9 +45,11 @@ out that a float or a held burn makes.
 
 ### Slivers of ice melt away
 
-Being built (2026-11-13): ice the flame has touched that is left one or two cells thin,
+Landed 2026-11-14: ice the flame has touched that is left one or two cells thin,
 with air or water at both ends, crumbles within half a second. The frost's pillars are not
-touched by it.
+touched by it. At level two's frozen fall a burn three pixels off centre left a strip of 58
+cells holding the reservoir back; it leaves none, and the fall burns through in 3.7
+seconds where it took ten.
 
 ## New kinds, each with the level that teaches it
 

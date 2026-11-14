@@ -290,9 +290,9 @@ const SPLITS = [
 // rather than flown, and also waits on its checks and takes in the golden gem, the long way round
 // and the route for the quick: no person has played against these.
 const MEDALS = [
-  { name: 'gold', time: 70 },
-  { name: 'silver', time: 110 },
-  { name: 'bronze', time: 145 },
+  { name: 'gold', time: 65 },
+  { name: 'silver', time: 100 },
+  { name: 'bronze', time: 135 },
 ];
 
 // What tools/reach.mjs proves, stage by stage, as level one's stages say. The level is proved in
