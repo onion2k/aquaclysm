@@ -53,7 +53,11 @@ is being grown; _What is not held_ is long.
                               there with the water as it lies (the sweep), then a player that knows nothing wanders
                               (--minutes). A level whose stages are not all come to by goals is swept along its play,
                               a beat for each stage (see "A level's play" below). --level, --lab <name>, --along, --speed,
-                              --carry, --no-sweep, --seed; --load <folder> asks a finding again in Node. Level one
+                              --carry, --no-sweep, --seed, --most <minutes> (60 if not said: it stops at the next
+                              place, says NOT DONE and names what it did not sweep); --load <folder> asks a finding
+                              again in Node. A stage that says `aside: true` (a golden gem, a route for the quick)
+                              is asked the main line's question, and a target lost from five places running is
+                              given up as one finding. Level one
                               takes about 15 minutes and level two 7. Read its table before trusting "found nothing"
     node tools/lens.mjs       the post pass: its map of what lets light through is the level's being played, a held
                               moment is the same picture twice, and every number of the lens is live (all 122 with --gpu;

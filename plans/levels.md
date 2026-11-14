@@ -179,6 +179,23 @@ can come to neither.
   only by frost standing was taken as reached from the first step, since frost is no goal.
   Being put right, with the plain carry's crash on the same level.)
 
+- [x] A stage off the main line says so, and the hunt's cost is bounded (landed 2026-11-14).
+  Level five's hunt stalled at "the golden shaft": it asked for the optional gem's shaft from
+  every place, 77 of 82 lost at eighteen seconds each and three stronger searches after. A
+  stage may say `aside: true`; the hunt asks there what the main line's stage before it asks.
+  A target lost from five places running is given up as one finding, `--most` stops a run,
+  and a run cut short never says "found nothing". Level five swept whole, 480 places in 22
+  minutes; levels one to four, 740, 422, 170 and 241 places, nothing. Level five's two
+  findings are both the tool's and are owed:
+  - lever3 at "the loop closed" is lost from everywhere because the play names the stage
+    before its water is worked (the trough is a sixth full) and the proof asks with it full.
+    To do: where a stage's water is not yet worked in the game, ask the stage before's question.
+  - A player set down in the lift's shaft as the lift came down came to rest inside the
+    sealed well beside it, behind glass. Not known: whether a real lift coming down can push a
+    player through glass. To be looked at in the game, not the tool.
+  The bound does not cover a target lost from many places and never five running: only
+  `--most` stops that.
+
 What it cannot see: a trap made by moving water (it asks with the water standing still),
 or one shorter than the 45 seconds a goal must stay lost before it counts.
 
