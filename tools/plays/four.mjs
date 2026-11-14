@@ -24,13 +24,14 @@
 //
 // and off the main line, the golden gem in the sunken chamber under the second overhang. The real
 // controls are held for every walk, burn, dive and flight (`hold({ left, right, jet, down })`, from
-// inside the page, every frame). Between beats the player is moved (`teleport`) only where it is said
+// inside the page, every step of the game, by the plays' pilot: so at any speed alike). Between beats the player is moved (`teleport`) only where it is said
 // in a comment; tools/reach.mjs is what shows the way between can be flown. What is timed is timed
 // by the game's clock.
 //
 // It is a set-up and then beats, each begun at a stage of the level (tools/beats.js).
 import { TILE } from '../../src/level.js';
 import { T } from '../../src/tuning.js';
+import { pilotFor } from './pilot.js';
 
 export function setup({ read, teleport, parts, byId }) {
   const gems = parts.filter((p) => p.kind === 'gem');
@@ -42,32 +43,13 @@ export function setup({ read, teleport, parts, byId }) {
   // Where the water's surfaces are, from the pits laid over them: a pit's top is its water's line.
   const line = { cistern: cistern.y * TILE, basin: basinWater.y * TILE, shaft: flood.y * TILE, deep: deepWater.y * TILE };
 
-  // Drives the real controls from inside the page, every frame, until `until` (a line of script
-  // about `g`, the game, `t`, the seconds since it began, and `arg`) is true or `most` seconds of the
-  // game's clock have gone. `body` gives the controls for a frame. Gives back how long it took, where
-  // the player is, and `arg`, which `body` may keep things in.
-  const drive = (body, until, most, arg = null) =>
-    read(
-      ([body, until, most, arg]) =>
-        new Promise((done) => {
-          const t0 = sluice.game.time;
-          const test = new Function('g', 't', 'arg', `return ${until}`);
-          const pick = new Function('g', 't', 'arg', 'k', body);
-          const off = { left: false, right: false, jet: false, down: false };
-          const tick = () => {
-            const g = sluice.game;
-            const t = g.time - t0;
-            if (test(g, t, arg) || t > most) {
-              sluice.hold(off);
-              return done({ t, met: !!test(g, t, arg), x: g.player.x, feet: g.player.y + sluice.tuning.playerH, arg });
-            }
-            sluice.hold({ ...off, ...pick(g, t, arg, Math.floor(t / sluice.tuning.step)) });
-            requestAnimationFrame(tick);
-          };
-          tick();
-        }),
-      [body, until, most, arg],
-    );
+  // Drives the real controls from inside the page, every step of the game (the plays' pilot,
+  // tools/plays/pilot.js), until `until` (a line of script about `g`, the game, `t`, the seconds since
+  // it began, and `arg`) is true or `most` seconds of the game's clock have gone. `body` gives the
+  // controls for a step, `k` the steps since it began. Gives back how long it took, where the player
+  // is, and `arg`, which `body` may keep things in.
+  const steer = pilotFor({ read }, { paced: true });
+  const drive = (body, until, most, arg = null) => steer.drive(body, until, most, arg);
   // A walk one way, as a player walks: held, with a hop where something a tile high is in the way.
   const walk = (dir, until, most) =>
     drive(`arg.still = g.player.onGround && Math.abs(g.player.vx) < 4 && t > 0.15 ? arg.still + 1 : 0; arg.hop = arg.still > 3 ? 10 : Math.max(0, arg.hop - 1); return { ${dir}: true, jet: arg.hop > 0 };`, until, most, { still: 0, hop: 0 });

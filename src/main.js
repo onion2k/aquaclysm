@@ -439,12 +439,16 @@ function advance(controls, live) {
   if (won) clearRun();
 }
 
+// For the tools alone (`sluice.steer`, tools/plays/pilot.js): called with the game once every step of
+// it, just before the step, and what it gives is held for that step as `hold` holds it. Unset, nothing
+// is called. Once the exit is reached it is still called, and what it gives is not held.
+let steer = null;
 function tick() {
   shell.tick(T.step);
   if (shell.state === 'paused') return;
   shown += T.step;
-  if (shell.state === 'playing') advance(input.state, true);
-  else if (shell.state === 'cleared') advance(LET_GO, false);
+  if (shell.state === 'playing') advance(steer ? Object.assign(input.state, steer(game)) : input.state, true);
+  else if (shell.state === 'cleared') advance((steer?.(game), LET_GO), false);
   else world();
 }
 
@@ -626,6 +630,13 @@ window.sluice = {
   // The controls as they are held now, by the keys, the buttons or `hold`: a copy, to be read.
   get held() {
     return { ...input.state };
+  },
+  // `(game) => controls | undefined`, called once every step of the game, just before it (see `tick`).
+  get steer() {
+    return steer;
+  },
+  set steer(fn) {
+    steer = typeof fn === 'function' ? fn : null;
   },
   // The shell: its state ('title', 'playing', 'paused' or 'cleared') and its clock, and the
   // ways out of each, as a key or a tap would take them.
