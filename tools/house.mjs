@@ -5,6 +5,9 @@
 //   node tools/house.mjs                  the checks, about a minute
 //   node tools/house.mjs --shots tmp/house and pictures of each screen at both sizes
 //
+// The menus are worked by click and by key on the real registry: a click on nothing does nothing, and
+// each button does what it says.
+//
 // The levels are checked with made-up levels put in the registry for the length of the check
 // (a second level, one with a gift in it, and lists of three and of eight), by serving the page
 // another `src/levels/index.js`: nothing of it is kept.
@@ -15,7 +18,7 @@ import { mkdirSync, readFileSync } from 'node:fs';
 import * as shellModule from '../src/shell.js';
 import { open } from './browser.mjs';
 import { T } from '../src/tuning.js';
-import { SHELL, medalFor, nextMedal, createSplits, splitDelta, buzzFor, createShell, createGovernor, GOVERNOR, progress, marksOf, marksAdded } from '../src/shell.js';
+import { SHELL, PER_PAGE, medalFor, nextMedal, createSplits, splitDelta, buzzFor, createShell, createGovernor, GOVERNOR, progress, marksOf, marksAdded } from '../src/shell.js';
 import { HUD } from '../src/hud.js';
 import { loadSave, saveRun, readRecord, SAVE } from '../src/save.js';
 import { createRecorder, createGhost, cleanGhost, GHOST } from '../src/ghost.js';
@@ -108,37 +111,54 @@ console.log('-- medals and splits, from made-up times');
 
 console.log('-- the shell, stepped by hand');
 {
-  const s = createShell();
+  // Four levels, the last of them chosen.
+  const s = createShell('title', 4, 3);
+  const stand = (sh) => {
+    for (let i = 0; i < Math.ceil(SHELL.clearedHold / T.step) + 1; i++) sh.tick(T.step);
+  };
   check('it starts on the title', s.state === 'title');
-  check('on the title any key starts, and Shift or a function key does not', s.key('KeyQ') === 'start' && s.key('ShiftLeft') === null && s.key('F12') === null && s.key('Tab') === null);
+  check('on the title Enter and Space play, and a key that is not the title\'s does nothing', s.key('Enter') === 'start' && s.key('Space') === 'start' && ['KeyQ', 'KeyX', 'KeyR', 'Escape', 'KeyN', 'ShiftLeft', 'F12', 'Tab'].every((k) => s.key(k) === null));
   check('M is the sound and F is fullscreen in every state', s.key('KeyM') === 'mute' && s.key('KeyF') === 'fullscreen');
-  check('a touch anywhere starts from the title', s.touch('screen') === 'start');
+  check('a touch on nothing on the title does nothing', s.touch('screen') === null && s.touch('restart') === null && s.touch('next') === null && s.touch('menu') === null);
   s.start();
   check('playing: Escape and P pause, R restarts, an arrow does nothing to the shell', s.key('Escape') === 'pause' && s.key('KeyP') === 'pause' && s.key('KeyR') === 'restart' && s.key('ArrowLeft') === null);
   check('playing: a touch on the screen does nothing, on the pause button pauses', s.touch('screen') === null && s.touch('pause') === 'pause');
   s.pause();
-  check('paused: any key goes on, and R restarts', s.key('Space') === 'resume' && s.key('KeyR') === 'restart' && s.touch('screen') === 'resume');
+  check('paused: Escape, P and Enter go on, R restarts, Q goes to the menu, and other keys do nothing', s.key('Escape') === 'resume' && s.key('KeyP') === 'resume' && s.key('Enter') === 'resume' && s.key('KeyR') === 'restart' && s.key('KeyQ') === 'menu' && s.key('Space') === null && s.key('KeyX') === null);
+  check('paused: each button does what it says, and a touch on nothing does nothing', s.touch('resume') === 'resume' && s.touch('restart') === 'restart' && s.touch({ settings: 'open' }) === 'settings' && s.touch('menu') === 'menu' && s.touch('full') === 'fullscreen' && s.touch('screen') === null && s.touch('pause') === 'resume');
   s.resume();
   s.clear();
-  check('cleared: a key is refused until the screen has stood', s.state === 'cleared' && s.key('Space') === null && s.touch('screen') === null);
-  for (let i = 0; i < Math.ceil(SHELL.clearedHold / T.step) + 1; i++) s.tick(T.step);
-  check('cleared: then any key or touch goes again', s.key('Space') === 'again' && s.touch('screen') === 'again');
+  check('cleared: a key or a button is refused until the screen has stood', s.state === 'cleared' && s.key('Enter') === null && s.key('KeyR') === null && s.touch('again') === null && s.touch('menu') === null && s.touch('next') === null);
+  stand(s);
+  check('cleared on the last level: Enter, Space and N go again, R goes again, Escape goes to the menu, and there is no next', !s.onward && s.key('Enter') === 'again' && s.key('Space') === 'again' && s.key('KeyN') === 'again' && s.key('KeyR') === 'again' && s.key('Escape') === 'menu' && s.touch('next') === null);
+  check('cleared: AGAIN and MENU do what they say, and a touch on nothing or a key not the screen\'s does nothing', s.touch('again') === 'again' && s.touch('menu') === 'menu' && s.touch('screen') === null && s.key('KeyX') === null && s.key('KeyP') === null);
   check('a change is said once: pausing twice changes nothing the second time', s.again() && s.pause() && !s.pause() && s.state === 'paused');
-  check('the title is left only by start', !createShell().again() && !createShell().pause());
+  check('the title is left only by start', !createShell().again() && !createShell().pause() && !createShell().menu());
+  check('MENU goes from the pause to the title, once, and the level stays chosen', s.menu() && s.state === 'title' && s.chosen === 3 && !s.menu() && s.settings === null);
+  check('MENU is not there in play', ((p) => p.start() && p.key('KeyQ') === null && p.touch('menu') === null && !p.menu() && p.state === 'playing')(createShell('title', 2)));
 
+  // The title's levels are a grid, two across: left and right go a level, up and down a row.
+  const four = createShell('title', 4);
+  check(`the title is a grid ${SHELL.columns} across and ${SHELL.rows} down`, SHELL.columns === 2 && SHELL.rows === 3 && four.rows === 6);
+  check('on the title, right and left choose the level beside, down and up the one a row under or over', JSON.stringify(four.key('ArrowRight')) === '{"choose":1}' && JSON.stringify(four.key('ArrowDown')) === '{"choose":2}' && four.key('ArrowLeft') === null && four.key('ArrowUp') === null && JSON.stringify(four.key('KeyD')) === '{"choose":1}');
+  four.choose(3);
+  check('and none goes off the grid', four.key('ArrowRight') === null && four.key('ArrowDown') === null && JSON.stringify(four.key('ArrowUp')) === '{"choose":1}' && JSON.stringify(four.key('ArrowLeft')) === '{"choose":2}');
   const one = createShell('title', 1);
-  check('with one level, an arrow on the title starts it, as any key does', one.key('ArrowDown') === 'start' && one.key('ArrowUp') === 'start' && !one.onward);
+  check('with one level, an arrow chooses nothing and Enter starts it', one.key('ArrowDown') === null && one.key('ArrowRight') === null && one.key('Enter') === 'start' && !one.onward);
   const two = createShell('title', 2);
-  check('with two levels, up and down on the title choose, and any other key starts', two.key('ArrowDown') === 'later' && two.key('ArrowUp') === 'earlier' && two.key('Space') === 'start' && two.chosen === 0);
   check('choosing goes round, and says when it changed anything', two.choose(1, true) && two.chosen === 1 && two.choose(1, true) && two.chosen === 0 && !two.choose(0) && two.choose(1) && two.chosen === 1);
   check('a level touched on the title starts it', two.touch({ level: 0 }) === 'start');
   two.choose(0);
   two.start();
   two.clear();
-  for (let i = 0; i < Math.ceil(SHELL.clearedHold / T.step) + 1; i++) two.tick(T.step);
-  check('cleared with a level after it: N goes on to it, a touch on it does, and any other key goes again', two.onward && two.key('KeyN') === 'onward' && two.key('Enter') === 'onward' && two.touch('onward') === 'onward' && two.key('Space') === 'again');
-  two.choose(1);
-  check('cleared on the last level: there is none to go on to, and N goes again', !two.onward && two.key('KeyN') === 'again' && two.touch('onward') === 'again');
+  stand(two);
+  check('cleared with a level after it: NEXT, Enter, Space and N go on to it, and R goes again', two.onward && two.nextOpen && two.touch('next') === 'onward' && ['Enter', 'Space', 'KeyN'].every((k) => two.key(k) === 'onward') && two.key('KeyR') === 'again');
+  check('MENU from the cleared screen goes to the title, the level left chosen', two.menu() && two.state === 'title' && two.chosen === 0);
+  const shutNext = createShell('title', 2, 0, [true, false]);
+  shutNext.start();
+  shutNext.clear();
+  stand(shutNext);
+  check('cleared with the next level shut: NEXT and Enter do nothing, AGAIN still goes again', shutNext.onward && !shutNext.nextOpen && shutNext.touch('next') === null && shutNext.key('Enter') === null && shutNext.touch('again') === 'again');
 
   // Open and cleared, from the bests alone: a best clock is a clear, and a clear opens the next.
   const bests = (...times) => times.map((time) => ({ time, gems: 0, blooms: 0, gold: false }));
@@ -148,23 +168,19 @@ console.log('-- the shell, stepped by hand');
   check('a later level cleared by its address opens the next, and leaves the one before it as it was', said(progress(bests(null, 50, null))) === '-o Cs -o');
   check('rubbish for a best is no clear', said(progress([{ time: -1 }, { time: 'x' }, null, undefined])) === '-o -s -s -s' && progress().length === 0);
   const three = createShell('title', 3, 0, [true, false, false]);
-  check('a shut level is chosen by a key, and a start asked of it is refused', three.key('ArrowDown') === 'later' && three.choose(1, true) && three.key('Space') === 'shut' && three.key('Enter') === 'shut' && !three.start() && three.state === 'title');
-  check('a touch on a shut level is answered so, and on an open one starts it', three.touch({ level: 2 }) === 'shut' && three.touch({ level: 0 }) === 'start' && three.touch('screen') === 'shut');
+  check('a shut level is chosen by a key, and a start asked of it is refused', JSON.stringify(three.key('ArrowRight')) === '{"choose":1}' && three.choose(1) && three.key('Space') === 'shut' && three.key('Enter') === 'shut' && !three.start() && three.state === 'title');
+  check('a touch on a shut level is answered so, and on an open one starts it', three.touch({ level: 2 }) === 'shut' && three.touch({ level: 0 }) === 'start' && three.touch('screen') === null);
   three.open = [true, true, false];
   check('once it is open, it starts', three.key('Space') === 'start' && three.start() && three.state === 'playing');
   check('a shell told nothing of which are open has them all open', createShell('title', 3).isOpen(2) && createShell('title', 3).key('Space') === 'start');
-  // A long list is paged, keeping the chosen level among those listed.
-  const eight = createShell('title', 8);
+  // More levels than a page holds: the grid is paged, showing the page the chosen level is on.
+  const eight = createShell('title', 14);
   const tops = [];
-  for (let i = 0; i < 8; i++) tops.push(eight.choose(1, true) && eight.top);
-  check(`eight levels: the list follows the chosen one, ${SHELL.rows} at a time`, tops.join() === '0,0,0,1,2,3,4,0', tops.join());
-  check('and is turned a page by the arrows, which do not choose, and stops at its ends', eight.touch({ page: 1 }) === 'pageOn' && eight.touch({ page: -1 }) === 'pageBack' && !eight.page(-1) && eight.page(1) && eight.top === 4 && !eight.page(1) && eight.chosen === 0 && eight.page(-1) && eight.top === 0);
-  const ten = createShell('title', 10, 0, null, true);
-  const drawn = [ten.rows, ten.drag(-0.6, true), ten.drag(-1.1), ten.top, ten.drag(-3.9), ten.top, ten.drag(-1.2), ten.top, ten.drag(-40, true), ten.top, ten.chosen];
-  check(`ten levels on a coarse pointer: ${SHELL.rowsTouch} listed, a thumb drawn along turns the list a line for each line it goes, and stops at the ends`, drawn.join() === `${SHELL.rowsTouch},false,true,1,true,3,true,1,true,8,0`, drawn.join());
-  ten.start();
-  check('and a thumb drawn anywhere but on the title turns nothing', !ten.drag(-3, true) && ten.top === 8);
-  check('a level chosen at the start is listed', ((s) => s.top <= 6 && s.top + SHELL.rows > 6)(createShell('title', 8, 6)) && createShell('title', 3, 2).top === 0);
+  for (let i = 0; i < 14; i++) tops.push(eight.choose(1, true) && eight.top);
+  check('fourteen levels: the grid shows the page the chosen one is on, six at a time', tops.join() === '0,0,0,0,0,6,6,6,6,6,6,12,12,0', tops.join());
+  check('and is turned a page by the arrows, which do not choose, and stops at its ends', eight.touch({ page: 1 }) === 'pageOn' && eight.touch({ page: -1 }) === 'pageBack' && !eight.page(-1) && eight.page(1) && eight.top === 6 && eight.page(1) && eight.top === 12 && !eight.page(1) && eight.chosen === 0 && eight.page(-1) && eight.top === 6);
+  check('the page arrows are the title\'s alone', ((p) => p.start() && p.touch({ page: 1 }) === null)(createShell('title', 14)));
+  check('a level chosen at the start is on the page shown', createShell('title', 14, 7).top === 6 && createShell('title', 3, 2).top === 0);
   // The four marks, and what a run added.
   const L1 = { totals: { gems: 16, blooms: 4 }, medals: MEDALS, golden: true };
   const m = (b, l = L1) => marksOf(b, l.totals, l.medals, l.golden);
@@ -437,7 +453,7 @@ const desk = await open({ mode: 'dry', title: true, governor: true });
   if (shots) await desk.shot(`${shots}/title-960.png`);
 
   await page.keyboard.press('Space');
-  check('a key starts play', (await shell()) === 'playing');
+  check('Space on the title starts play', (await shell()) === 'playing');
   await desk.waitGame(0.5);
   check("the game's clock moves while playing", (await time()) >= 0.5);
 
@@ -447,7 +463,9 @@ const desk = await open({ mode: 'dry', title: true, governor: true });
   check("P pauses, and the game's clock does not move while paused", (await shell()) === 'paused' && (await time()) === pausedAt, `${pausedAt.toFixed(3)}s then ${(await time()).toFixed(3)}s`);
   if (shots) await desk.shot(`${shots}/pause-960.png`);
   await page.keyboard.press('ArrowLeft');
-  check('any key goes on', (await shell()) === 'playing');
+  check('an arrow does not go on from the pause', (await shell()) === 'paused');
+  await page.keyboard.press('Escape');
+  check('Escape goes on', (await shell()) === 'playing');
   await page.keyboard.press('Escape');
   check('Escape pauses too', (await shell()) === 'paused');
   await page.keyboard.press('KeyR');
@@ -465,7 +483,7 @@ const desk = await open({ mode: 'dry', title: true, governor: true });
     document.dispatchEvent(new Event('visibilitychange'));
   });
   check('and coming back leaves it paused for the player to go on', (await shell()) === 'paused');
-  await page.keyboard.press('Space');
+  await page.keyboard.press('Escape');
 
   // A run: walk right along the ledge the start is on, then step into the exit. The path is read as it goes, each
   // reading the game's clock and the player's place from the same step.
@@ -491,8 +509,8 @@ const desk = await open({ mode: 'dry', title: true, governor: true });
   check('a key is refused while the cleared screen has only just come up', (await shell()) === 'cleared');
   await waitShell(SHELL.clearedHold + 0.6);
   if (shots) await desk.shot(`${shots}/cleared-960.png`);
-  await page.keyboard.press('Space');
-  check('then a key goes again', (await shell()) === 'playing' && (await time()) < 0.3);
+  await page.keyboard.press('KeyR');
+  check('then R goes again', (await shell()) === 'playing' && (await time()) < 0.3);
 
   const replay = await read((path) => path.map((p) => ({ ...p, ghost: sluice.ghost?.at(p.t) && { ...sluice.ghost.at(p.t) } })), path);
   const off = replay.map((p) => (p.ghost ? Math.hypot(p.ghost.x - p.x, p.ghost.y - p.y) : Infinity));
@@ -855,21 +873,21 @@ console.log('-- two levels, with a made-up second one in the registry');
   await page.waitForTimeout(400);
   const levels = await read(() => sluice.levels);
   const lines = await read(() => sluice.title.targets.filter((t) => Number.isInteger(t.on.level)).map((t) => t.on.level));
-  check('the title lists both levels, one to a line, the first chosen', levels.join() === 'one,two' && (await state()).level === 'one' && lines.join() === '0,1', `${levels.join()}; lines for ${lines.join()}`);
+  check('the title shows both levels, a button each, the first chosen', levels.join() === 'one,two' && (await state()).level === 'one' && lines.join() === '0,1', `${levels.join()}; buttons for ${lines.join()}`);
   if (shots) await tool.shot(`${shots}/title-levels-960.png`);
 
-  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('ArrowRight');
   const down = await state();
-  await page.keyboard.press('ArrowUp');
+  await page.keyboard.press('ArrowLeft');
   const up = await state();
-  check('down chooses the second and up the first, and the title stays', down.level === 'two' && down.shell === 'title' && up.level === 'one' && up.shell === 'title', `${down.level} then ${up.level}`);
+  check('right chooses the second and left the first, and the title stays', down.level === 'two' && down.shell === 'title' && up.level === 'one' && up.shell === 'title', `${down.level} then ${up.level}`);
 
-  // A touch on the second level's line chooses it, but with level one never cleared it is shut,
+  // A click on the second level's button chooses it, but with level one never cleared it is shut,
   // and the title stays to say what opens it.
   const tapLine = async (i) => {
     const at = await read((i) => {
       const t = sluice.title.targets.find((t) => t.on.level === i);
-      const box = document.getElementById('hud').getBoundingClientRect();
+      const box = document.getElementById('frame').getBoundingClientRect();
       return { x: box.left + ((t.x + t.w / 2) / 480) * box.width, y: box.top + ((t.y + t.h / 2) / 270) * box.height };
     }, i);
     await page.mouse.click(at.x, at.y);
@@ -893,7 +911,7 @@ console.log('-- two levels, with a made-up second one in the registry');
   };
 
   // Level one, chosen and cleared, opens level two and offers it.
-  await page.keyboard.press('ArrowUp');
+  await page.keyboard.press('ArrowLeft');
   const fromTitle = await read(() => ({ level: sluice.level.id, best: sluice.save.best.time }));
   check('level one has no record of its own until it is cleared', fromTitle.level === 'one' && fromTitle.best === null);
   await page.keyboard.press('Space');
@@ -976,9 +994,9 @@ console.log('-- the title with one, three and eight levels, made up for the chec
       [box, colours],
     );
   const lineBoxes = (read) => read(async () => (await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))), sluice.title.targets).filter((t) => Number.isInteger(t.on.level)));
-  // Each listed line drawn on the screen, clear of the record under it and the call to start (on a
-  // coarse pointer the record sits lower, under the taller lines).
-  const onScreen = (lines, touchy = false) => lines.every((t) => t.x >= 0 && t.y >= 90 && t.x + t.w <= 480 && t.y + t.h <= (touchy ? HUD.recordYTouch - 9 : 176));
+  // Each level's button on the screen, under the words beneath the name and clear of the line at
+  // the foot.
+  const onScreen = (lines) => lines.every((t) => t.x >= 0 && t.y >= 101 && t.x + t.w <= 480 && t.y + t.h <= HUD.footY - 2);
 
   for (const [n, touchy] of [
     [1, false],
@@ -1006,7 +1024,7 @@ console.log('-- the title with one, three and eight levels, made up for the chec
     // Where a box of the readouts' pixels is on the page, its middle, for a tap or a click.
     const middleOf = (t) =>
       read((t) => {
-        const box = document.getElementById('hud').getBoundingClientRect();
+        const box = document.getElementById('frame').getBoundingClientRect();
         return { x: box.left + ((t.x + t.w / 2) / 480) * box.width, y: box.top + ((t.y + t.h / 2) / 270) * box.height };
       }, t);
     const tap = async (t) => {
@@ -1016,11 +1034,11 @@ console.log('-- the title with one, three and eight levels, made up for the chec
     };
     let t = await title();
     const lines = await lineBoxes(read);
-    const shown = Math.min(n, touchy ? SHELL.rowsTouch : SHELL.rows);
-    check(`${where}: the title lists ${shown === n ? 'every one' : `${shown} at a time`}, each on the screen and clear of the record`, lines.length === shown && onScreen(lines, touchy) && t.level === 'one', JSON.stringify(lines.map((l) => [l.x, l.y, l.w, l.h])));
-    // With no record, only the first is open, and none is cleared: its marks are all still to get.
-    const marks = await pixels(read, [HUD.levelsX + HUD.levelsW - 46, lines[0].y, 44, touchy ? HUD.levelsGapTouch : HUD.levelsLine], ['steel', 'cyan', 'yellow', 'lime']);
-    check(`${where}: with no record only the first is open, and its four marks are all still to get`, t.open.join() === [true, ...new Array(n - 1).fill(false)].join() && marks.steel > 30 && marks.cyan === 0 && marks.yellow === 0 && marks.lime === 0, `${t.open.join()}; ${JSON.stringify(marks)}`);
+    const shown = Math.min(n, PER_PAGE);
+    check(`${where}: the title shows ${shown === n ? 'every one' : `${shown} at a time`}, a button each, on the screen and clear of the foot`, lines.length === shown && onScreen(lines) && t.level === 'one', JSON.stringify(lines.map((l) => [l.x, l.y, l.w, l.h])));
+    // With no record, only the first is open, and none is cleared: no button has a medal or a clock.
+    const first = await pixels(read, [lines[0].x, lines[0].y, lines[0].w, lines[0].h], ['silver', 'yellow', 'orange']);
+    check(`${where}: with no record only the first is open, and it shows no best clock`, t.open.join() === [true, ...new Array(n - 1).fill(false)].join() && first.silver === 0, `${t.open.join()}; ${JSON.stringify(first)}`);
     if (shots) await tool.shot(`${shots}/title-${n}${touchy ? '-phone' : '-960'}.png`);
 
     if (touchy) {
@@ -1033,11 +1051,11 @@ console.log('-- the title with one, three and eight levels, made up for the chec
       );
       const css = await Promise.all(lines.map(async (l) => ({ ...(await middleOf(l)), l })));
       const hud = await read(() => {
-        const r = document.getElementById('hud').getBoundingClientRect();
+        const r = document.getElementById('frame').getBoundingClientRect();
         return { x: r.x, y: r.y, k: r.width / 480 };
       });
       const under = lines.filter((l) => buttons.some((b) => hud.x + l.x * hud.k < b.x + b.w && hud.x + (l.x + l.w) * hud.k > b.x && hud.y + l.y * hud.k < b.y + b.h && hud.y + (l.y + l.h) * hud.k > b.y));
-      check(`${where}: no line is under a button`, under.length === 0 && buttons.length > 0, `${buttons.length} buttons shown; ${under.length} lines under one; lines ${Math.round(lines[0].h * hud.k)}px tall`);
+      check(`${where}: the title shows none of the page's own buttons, so none is over a level`, under.length === 0 && buttons.length === 0, `${buttons.length} buttons shown; ${under.length} levels under one; levels ${Math.round(lines[0].h * hud.k)}px tall`);
       await tap(lines[1]);
       t = await title();
       check(`${where}: a tap on a shut level chooses it, and the title stays and says what opens it`, t.chosen === 1 && t.state === 'title' && t.level === 'm2', JSON.stringify({ chosen: t.chosen, state: t.state }));
@@ -1046,15 +1064,15 @@ console.log('-- the title with one, three and eight levels, made up for the chec
       t = await title();
       check(`${where}: a tap on the open one chooses it and starts it`, t.chosen === 0 && t.state === 'playing' && t.level === 'one', JSON.stringify({ chosen: t.chosen, state: t.state }));
     } else if (n === 3) {
-      // A shut level chosen by key says what opens it when a start is asked of it.
+      // A shut level chosen by key says what opens it when a start is asked of it: down is the
+      // level a row under, the third.
       await page.keyboard.press('ArrowDown');
-      await page.keyboard.press('ArrowDown');
-      const before = await pixels(read, [100, 176, 280, 30], ['yellow']);
+      const before = await pixels(read, [40, HUD.footY - 4, 400, 14], ['yellow']);
       await page.keyboard.press('Space');
       await page.waitForTimeout(250);
       t = await title();
-      const after = await pixels(read, [100, 176, 280, 30], ['yellow']);
-      check(`${where}: a key on a shut level does not start it, and lights what opens it`, t.state === 'title' && t.level === 'm3' && after.yellow > before.yellow + 20, `${before.yellow} then ${after.yellow} yellow pixels where the record is`);
+      const after = await pixels(read, [40, HUD.footY - 4, 400, 14], ['yellow']);
+      check(`${where}: a key on a shut level does not start it, and lights what opens it`, t.state === 'title' && t.level === 'm3' && after.yellow > before.yellow + 20, `${before.yellow} then ${after.yellow} yellow pixels on the line at the foot`);
       if (shots) await tool.shot(`${shots}/title-shut-960.png`);
       // Every level is reached by its address whether it is open or not, straight into play or
       // on the title, where it may be started: that is how the tools reach a level to check it.
@@ -1069,11 +1087,12 @@ console.log('-- the title with one, three and eight levels, made up for the chec
       await read(() => localStorage.setItem('sluice.save.v2', JSON.stringify({ v: 2, levels: { one: { time: 70, gems: 16, blooms: 2, gold: true } } })));
       await fresh();
       t = await title();
-      const got = await pixels(read, [HUD.levelsX + HUD.levelsW - 46, (await lineBoxes(read))[0].y, 44, HUD.levelsLine], ['cyan', 'yellow', 'steel']);
+      const b0 = (await lineBoxes(read))[0];
+      const got = await pixels(read, [b0.x, b0.y, b0.w, b0.h], ['silver', 'orange', 'yellow']);
       check(`${where}: level one cleared opens the second and leaves the third shut`, t.open.join() === 'true,true,false' && t.cleared.join() === 'true,false,false', `${t.open.join()}; cleared ${t.cleared.join()}`);
-      check(`${where}: and its marks show every gem, the golden gem and the gold medal got, and the blooms not`, got.cyan > 10 && got.yellow > 10 && got.steel > 10, JSON.stringify(got));
+      check(`${where}: and its button shows its gold medal and its best clock`, got.silver > 20 && got.orange > 5 && got.yellow > 10, JSON.stringify(got));
       if (shots) await tool.shot(`${shots}/title-3-record-960.png`);
-      await page.keyboard.press('ArrowDown');
+      await page.keyboard.press('ArrowRight');
       await page.keyboard.press('Enter');
       t = await title();
       check(`${where}: and the second, now open, is started by a key`, t.state === 'playing' && t.level === 'm2', JSON.stringify({ level: t.level, state: t.state }));
@@ -1085,34 +1104,37 @@ console.log('-- the title with one, three and eight levels, made up for the chec
       t = await title();
       check(`${where}: an old record of the first level, from before there were levels, opens the second`, t.open.join() === 'true,true,false' && t.cleared.join() === 'true,false,false', t.open.join());
     } else if (n === 8) {
-      // Eight are paged: the chosen one is always among those listed, and the arrows turn the list.
+      // Eight are paged six at a time: the chosen one is always on the page shown, and the arrows
+      // turn the page.
       const arrows = (await read(() => sluice.title.targets)).filter((x) => x.on.page);
-      for (let i = 0; i < 7; i++) await page.keyboard.press('ArrowDown');
+      for (let i = 0; i < 3; i++) await page.keyboard.press('ArrowDown');
       t = await title();
       const after = await lineBoxes(read);
-      check(`${where}: down to the last keeps it listed, the list turned under it`, t.chosen === 7 && t.top === 8 - SHELL.rows && after.some((l) => l.on.level === 7) && onScreen(after) && after.length === SHELL.rows, `chosen ${t.chosen}, top ${t.top}, listed ${after.map((l) => l.on.level).join()}`);
+      check(`${where}: down past the last row turns to the page the chosen one is on`, t.chosen === 6 && t.top === PER_PAGE && after.map((l) => l.on.level).join() === '6,7' && onScreen(after), `chosen ${t.chosen}, top ${t.top}, shown ${after.map((l) => l.on.level).join()}`);
       if (shots) await tool.shot(`${shots}/title-8-end-960.png`);
       await page.keyboard.press('ArrowDown');
+      await page.keyboard.press('ArrowRight');
+      await page.keyboard.press('ArrowRight');
       t = await title();
-      check(`${where}: and down again wraps round to the first`, t.chosen === 0 && t.top === 0);
-      const back = await read(async () => (await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))), sluice.title.targets).find((x) => x.on.page === 1));
+      check(`${where}: and there is nothing past the last`, t.chosen === 7 && t.top === PER_PAGE, `chosen ${t.chosen}`);
+      const back = await read(async () => (await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))), sluice.title.targets).find((x) => x.on.page === -1));
       await tap(back);
       t = await title();
-      check(`${where}: a click on the arrow turns the list a page and chooses nothing`, arrows.length === 1 && arrows[0].on.page === 1 && t.top === SHELL.rows && t.chosen === 0 && t.state === 'title', `top ${t.top}, chosen ${t.chosen}`);
-      const turned = await read(async () => (await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))), sluice.title.targets).find((x) => x.on.page === -1));
-      await tap(turned);
-      check(`${where}: and the arrow back turns it back`, !!turned && (await title()).top === 0);
+      check(`${where}: a click on the arrow back turns the grid a page and chooses nothing`, arrows.length === 1 && arrows[0].on.page === 1 && !!back && t.top === 0 && t.chosen === 7 && t.state === 'title', `top ${t.top}, chosen ${t.chosen}`);
+      const on = await read(async () => (await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))), sluice.title.targets).find((x) => x.on.page === 1));
+      await tap(on);
+      check(`${where}: and the arrow on turns it on again`, !!on && (await title()).top === PER_PAGE);
     } else {
-      // One level: the list is a line, and the title is as it was around it.
+      // One level: one button, and the title as it was around it, with its line of keys at the foot.
       const name = await pixels(read, [140, 30, 200, 60]);
-      check(`${where}: the name, the line and the call to start are all there`, name.lit > 2000 && lines[0].on.level === 0 && (await pixels(read, [100, 240, 280, 16], ['yellow', 'orange'])).lit > 100);
+      check(`${where}: the name, the button and the line of keys are all there`, name.lit > 2000 && lines[0].on.level === 0 && (await pixels(read, [100, HUD.footY - 2, 280, 10], ['silver'])).silver > 50);
     }
     check(`${where}: no errors`, tool.errors.length === 0, tool.errors.join(' | '));
     await tool.close();
   }
 }
 
-console.log('-- the cleared screen shows the marks the run made, and which are new');
+console.log('-- the run keeps the marks it made, and which are new');
 {
   const tool = await open({ mode: 'dry', title: true });
   const { page, read } = tool;
@@ -1134,16 +1156,8 @@ console.log('-- the cleared screen shows the marks the run made, and which are n
   const run = await read(() => sluice.run);
   check('the run says its four marks: the gold medal got, the gems, the blooms and the golden gem not', JSON.stringify(run.marks) === JSON.stringify({ gems: false, blooms: false, gold: false, medal: true }), JSON.stringify(run.marks));
   check('and that the gold medal is new to the record, and nothing else', JSON.stringify(run.added) === JSON.stringify({ gems: false, blooms: false, gold: false, medal: true }), JSON.stringify(run.added));
-  // The marks sit at the foot of the found column, the word under the new one.
-  const said = await read(() => {
-    const d = document.getElementById('hud').getContext('2d').getImageData(84 + 196, 26 + 98 + 44, 120, 22).data;
-    let n = 0;
-    for (let i = 0; i < d.length; i += 4) n += d[i + 3] === 255 && d[i] > 200 && d[i + 1] > 100 && d[i + 2] < 140 ? 1 : 0;
-    return n;
-  });
-  check('the cleared screen draws the marks and the word for the new one', said > 20, `${said} warm pixels where the marks are`);
   if (shots) await tool.shot(`${shots}/cleared-marks-960.png`);
-  await page.keyboard.press('Space');
+  await page.keyboard.press('KeyR');
   await tool.waitGame(0.3);
   const again = await read(() => ({ marks: sluice.run?.marks ?? null }));
   check('a run again from the cleared screen is a new run', again.marks === null);
@@ -1190,7 +1204,7 @@ console.log('-- what has been found, kept and shown on the title');
   const none = await corner();
   check('with nothing found, the title shows nothing found', none === 0 && (await read(() => sluice.found.length)) === 0, `${none} bright pixels in the corner`);
 
-  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('ArrowRight');
   await page.keyboard.press('Space');
   await tool.waitGame(0.5);
   const played = await read(() => ({ level: sluice.level.id, kit: [...sluice.game.kit], found: sluice.found, raw: JSON.parse(localStorage.getItem('sluice.save.v2') ?? 'null'), said: sluice.log.filter((e) => e.type === 'upgrade').length }));
@@ -1208,7 +1222,7 @@ console.log('-- what has been found, kept and shown on the title');
 
   await read(() => localStorage.setItem('sluice.save.v2', JSON.stringify({ v: 2, levels: { one: { time: 100 } }, found: ['frost', 'magnet', 'twin'] })));
   await fresh('?dry&quality=2');
-  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('ArrowRight');
   await page.keyboard.press('Space');
   const second = await read(() => ({ level: sluice.level.id, kit: [...sluice.game.kit], fuel: sluice.game.pack.fuelSeconds, time: sluice.game.time }));
   check('the level with a gift in it, entered from the title, starts with what it assumes, whatever the record has found', second.level === 'gifts' && second.kit[0] === 'twin' && !second.kit.includes('frost') && second.fuel === 1.6, JSON.stringify(second));
@@ -1218,6 +1232,114 @@ console.log('-- what has been found, kept and shown on the title');
   }
   check('no errors with gifts found', tool.errors.length === 0, tool.errors.join(' | '));
   await tool.close();
+}
+
+console.log('-- the menus, by click and by key, on a desk');
+{
+  // The real registry, with no record: level one open, the rest shut. Every screen is worked by
+  // its buttons, clicked where they are drawn, and by the keys they say; a click on nothing does
+  // nothing.
+  // Waits on the shell's own clock, which runs on the game's fixed steps in every state.
+  const waitShell = async (tool, seconds) => {
+    const until = (await tool.read(() => sluice.shell.clock)) + seconds;
+    while ((await tool.read(() => sluice.shell.clock)) < until) await tool.page.waitForTimeout(50);
+  };
+  const tool = await open({ mode: 'dry', title: true });
+  const { page, read } = tool;
+  await read(() => localStorage.clear());
+  await page.reload();
+  await page.waitForFunction(() => window.sluice);
+  await page.waitForTimeout(300);
+  const st = () => read(() => ({ shell: sluice.shell.state, level: sluice.level.id, chosen: sluice.title.chosen, time: sluice.game.time, settings: sluice.settings.open }));
+  const targets = () => read(async () => (await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))), sluice.title.targets));
+  // A click at a place in the readouts' pixels, found on the frame every layer fills.
+  const clickAt = async (x, y) => {
+    const box = await read(() => { const r = document.getElementById('frame').getBoundingClientRect(); return { x: r.x, y: r.y, k: r.width / 480 }; });
+    await page.mouse.click(box.x + x * box.k, box.y + y * box.k);
+    await new Promise((r) => setTimeout(r, 50));
+  };
+  const click = async (test) => {
+    const t = (await targets()).find(test);
+    if (t) await clickAt(t.x + t.w / 2, t.y + t.h / 2);
+    return !!t;
+  };
+  const clear = async () => {
+    await tool.waitGame(0.3);
+    const exit = await read(() => sluice.game.parts.find((p) => p.kind === 'exit'));
+    await tool.teleport(exit.x + 4, exit.y + 10);
+    await tool.waitFor(() => sluice.shell.state === 'cleared', 2);
+    await waitShell(tool, SHELL.clearedHold + 0.2);
+  };
+  // Clicks on the name, the band between the buttons and the foot, which are nothing.
+  const nothing = async () => {
+    for (const [x, y] of [[240, 50], [240, 262], [12, 200]]) await clickAt(x, y);
+  };
+  let s;
+  await nothing();
+  s = await st();
+  check('a click on nothing on the title does nothing', s.shell === 'title' && s.chosen === 0 && s.level === 'one', JSON.stringify(s));
+  const shown = (await targets()).map((t) => JSON.stringify(t.on)).join(' ');
+  check('the title draws a button for each level and one for the settings, and nothing else to press', shown === '{"level":0} {"level":1} {"level":2} {"level":3} {"settings":"open"}', shown);
+  check('a click on a shut level chooses it and does not start it', (await click((t) => t.on.level === 1)) && ((s = await st()), s.shell === 'title' && s.chosen === 1), JSON.stringify(s));
+  check('a click on an open level starts it', (await click((t) => t.on.level === 0)) && ((s = await st()), s.shell === 'playing' && s.level === 'one'), JSON.stringify(s));
+
+  // The pause, by its buttons.
+  await tool.waitGame(0.5);
+  await page.keyboard.press('Escape');
+  const pauseOn = (await targets()).map((t) => JSON.stringify(t.on)).join(' ');
+  check('the pause draws RESUME, RESTART, SETTINGS, MENU and FULLSCREEN, and nothing else to press', /^"resume" "restart" \{"settings":"open"\} "menu"( "full")?$/.test(pauseOn), pauseOn);
+  await nothing();
+  check('a click on nothing on the pause does nothing', (await st()).shell === 'paused');
+  check('a click on RESTART starts the level again', (await click((t) => t.on === 'restart')) && ((s = await st()), s.shell === 'playing' && s.time < 0.3), JSON.stringify(s));
+  await tool.waitGame(0.5);
+  await page.keyboard.press('Escape');
+  check('a click on SETTINGS opens the settings over the pause', (await click((t) => t.on.settings === 'open')) && (await st()).settings === true);
+  await page.keyboard.press('Escape');
+  check('a click on RESUME goes on', (await st()).shell === 'paused' && (await click((t) => t.on === 'resume')) && (await st()).shell === 'playing');
+  await page.keyboard.press('Escape');
+  check('a click on MENU goes to the title, the level left chosen and reset', (await click((t) => t.on === 'menu')) && ((s = await st()), s.shell === 'title' && s.chosen === 0 && s.level === 'one' && s.time === 0), JSON.stringify(s));
+  await page.keyboard.press('Enter');
+  await tool.waitGame(0.5);
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('KeyQ');
+  s = await st();
+  check('Q on the pause goes to the menu as MENU does', s.shell === 'title' && s.chosen === 0 && s.time === 0, JSON.stringify(s));
+
+  // The cleared screen, by its buttons.
+  await page.keyboard.press('Enter');
+  await clear();
+  const clearedOn = (await targets()).map((t) => JSON.stringify(t.on)).join(' ');
+  check('the cleared screen draws NEXT, AGAIN and MENU, and nothing else to press', clearedOn === '"next" "again" "menu"', clearedOn);
+  await nothing();
+  check('a click on nothing on the cleared screen does nothing', (await st()).shell === 'cleared');
+  check('a click on AGAIN plays the level again', (await click((t) => t.on === 'again')) && ((s = await st()), s.shell === 'playing' && s.level === 'one' && s.time < 0.3), JSON.stringify(s));
+  await clear();
+  check('a click on MENU goes to the title, the level left chosen and reset', (await click((t) => t.on === 'menu')) && ((s = await st()), s.shell === 'title' && s.chosen === 0 && s.level === 'one' && s.time === 0), JSON.stringify(s));
+  await page.keyboard.press('Enter');
+  await clear();
+  check('a click on NEXT plays the next level', (await click((t) => t.on === 'next')) && ((s = await st()), s.shell === 'playing' && s.level === 'two' && s.chosen === 1 && s.time < 0.3), JSON.stringify(s));
+  await clear();
+  await page.keyboard.press('Escape');
+  s = await st();
+  check('Escape on the cleared screen goes to the menu, that level left chosen', s.shell === 'title' && s.chosen === 1 && s.level === 'two' && s.time === 0, JSON.stringify(s));
+  check('no errors with the menus', tool.errors.length === 0, tool.errors.join(' | '));
+  await tool.close();
+
+  // The last level: its cleared screen has no NEXT, and Enter plays it again.
+  const last = await open({ mode: 'dry', title: true, level: 'four' });
+  await last.page.waitForTimeout(300);
+  await last.page.keyboard.press('Enter');
+  await last.waitGame(0.3);
+  const exit = await last.read(() => sluice.game.parts.find((p) => p.kind === 'exit'));
+  await last.teleport(exit.x + 4, exit.y + 10);
+  await last.waitFor(() => sluice.shell.state === 'cleared', 2);
+  await waitShell(last, SHELL.clearedHold + 0.2);
+  const lastOn = (await last.read(async () => (await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))), sluice.title.targets))).map((t) => JSON.stringify(t.on)).join(' ');
+  await last.page.keyboard.press('Enter');
+  const again = await last.read(() => ({ shell: sluice.shell.state, level: sluice.level.id, time: sluice.game.time }));
+  check('the last level cleared has AGAIN and MENU and no NEXT, and Enter plays it again', lastOn === '"again" "menu"' && again.shell === 'playing' && again.level === 'four' && again.time < 0.3, `${lastOn}; ${JSON.stringify(again)}`);
+  check('no errors on the last level', last.errors.length === 0, last.errors.join(' | '));
+  await last.close();
 }
 
 console.log('-- the fourth control');
@@ -1255,17 +1377,30 @@ console.log('-- on a phone');
   await page.waitForTimeout(800);
   check('the title shows on a phone', (await shell()) === 'title');
   if (shots) await phone.shot(`${shots}/title-phone.png`);
-  await page.touchscreen.tap(422, 150);
-  check('a touch starts play', (await shell()) === 'playing');
+  // A tap on something the readouts drew, at its middle, found on the frame every layer fills.
+  const tapOn = async (test) => {
+    const at = await read(async (src) => {
+      await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+      const t = sluice.title.targets.find(new Function('t', `return (${src})(t)`));
+      const box = document.getElementById('frame').getBoundingClientRect();
+      return t && { x: box.left + ((t.x + t.w / 2) / 480) * box.width, y: box.top + ((t.y + t.h / 2) / 270) * box.height };
+    }, test.toString());
+    if (at) await page.touchscreen.tap(at.x, at.y);
+    return !!at;
+  };
+  await page.touchscreen.tap(422, 40);
+  check('a touch on the name does not start play', (await shell()) === 'title');
+  check("a touch on level one's button starts play", (await tapOn((t) => t.on.level === 0)) && (await shell()) === 'playing');
   const box = await page.locator('[data-tap="pause"]').boundingBox();
   check('the pause button sits in the top right', box && box.x > 844 / 2 && box.y < 390 / 3, JSON.stringify(box));
   await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2);
   check('the pause button pauses', (await shell()) === 'paused');
   if (shots) await phone.shot(`${shots}/pause-phone.png`);
-  await page.touchscreen.tap(422, 150);
-  check('a touch goes on', (await shell()) === 'playing');
-  const full = await page.locator('[data-tap="full"]').count();
-  check('there is a fullscreen button', full === 1);
+  const full = await read(async () => (await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))), sluice.title.targets.some((t) => t.on === 'full')));
+  check('the pause has a FULLSCREEN button, and the page none of its own', full && (await page.locator('[data-tap="full"]').count()) === 0);
+  await page.touchscreen.tap(422, 380);
+  check('a touch on nothing on the pause does not go on', (await shell()) === 'paused');
+  check('a touch on RESUME goes on', (await tapOn((t) => t.on === 'resume')) && (await shell()) === 'playing');
   // The fourth control's button: hidden until the game wants it, in the space kept for it beside
   // the jet, held like the others, and let go of if it is hidden under a thumb.
   const freeze = page.locator('[data-hold="freeze"]');
@@ -1306,7 +1441,7 @@ console.log('-- on a phone');
     await phone.waitFor(() => sluice.shell.state === 'cleared', 2);
     await page.waitForTimeout(2200);
     await phone.shot(`${shots}/cleared-phone.png`);
-    await page.touchscreen.tap(422, 150);
+    await tapOn((t) => t.on === 'again');
     await phone.waitGame(1.4);
     await phone.shot(`${shots}/ghost-phone.png`);
   }

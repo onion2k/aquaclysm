@@ -588,7 +588,8 @@ function frontLog(art, g, cam) {
   check("handed no clock, the drawing takes the game's", moments.every((t) => flame(t) === flame(t, t)));
 }
 
-// The readouts, the cleared screen and the title say when the golden gem is held and found.
+// The readouts and the cleared screen say when the golden gem is held and found. The title does
+// not: its level buttons show a number, a name, a padlock, a medal and a best clock, and nothing else.
 {
   const SPLITS = level.splits;
   const hud = recordingCanvas(VIEW_W, VIEW_H);
@@ -605,11 +606,36 @@ function frontLog(art, g, cam) {
     hud.state.log = null;
     return n;
   };
-  for (const state of ['playing', 'title', 'cleared']) {
+  for (const state of ['playing', 'cleared']) {
     const without = drawn(state, false);
     const withGold = drawn(state, true);
     check(`the ${state === 'playing' ? 'readouts say' : state + ' screen says'} the golden gem is ${state === 'playing' ? 'held' : 'found'}`, withGold > without && !problems.has('colour'), `${without} gold rectangles without it, ${withGold} with`);
   }
+}
+
+// The cleared screen's NEXT: there, and to be pressed, when the next level is open; shut, with its
+// padlock and nothing to press, when it is not; and not there at all on the last level.
+{
+  const hud = recordingCanvas(VIEW_W, VIEW_H);
+  const run = { time: 40.2, gems: 3, blooms: 1, totals: { gems: 16, blooms: 4 }, splits: [], prev: { time: null, splits: [] }, quicker: true, medal: 'gold', next: null, ghost: false, gold: false, opened: null };
+  const ui = (onward, nextOpen) => ({ state: 'cleared', clock: 3, since: 3, ready: true, touch: false, muted: false, full: false, best: { time: 40.2 }, medal: 'gold', totals: { gems: 16, blooms: 4 }, reach: 'gold', split: null, splits: [], against: [], run, onward, nextOpen });
+  // What it gives to be pressed, and how many pixels of the padlock's keyhole (night, inside the
+  // NEXT button) it drew.
+  const drawn = (onward, nextOpen) => {
+    hud.state.log = [];
+    const on = drawHud(hud.ctx, fresh(), ui(onward, nextOpen)).map((t) => t.on);
+    const x0 = Math.round((VIEW_W - (HUD.nextW + 2 * HUD.againW + 2 * HUD.clearGap)) / 2);
+    const y0 = HUD.panelY + HUD.panelH - HUD.clearH - 8;
+    const hole = hud.state.log.filter(([x, y, , , c]) => c === C.night && x >= x0 && x < x0 + HUD.nextW && y >= y0 && y < y0 + HUD.clearH).length;
+    hud.state.log = null;
+    return { on: on.join(), hole };
+  };
+  const open = drawn('Coldstore', true);
+  const shut = drawn('Coldstore', false);
+  const last = drawn(null, false);
+  check('the cleared screen offers NEXT when the next level is open', open.on === 'next,again,menu' && open.hole === 0, JSON.stringify(open));
+  check('and draws it shut, with its padlock and nothing to press, when it is not', shut.on === 'again,menu' && shut.hole > 0, JSON.stringify(shut));
+  check('and leaves it out on the last level', last.on === 'again,menu' && last.hole === 0, JSON.stringify(last));
 }
 
 // The readouts lay out whatever the level's parts' pictures give, after the gems and the blooms
