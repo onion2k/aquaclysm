@@ -143,7 +143,14 @@ const wells = (id, n) =>
     return Array.from({ length: n }, (_, i) => ({ kind: 'well', id: `well${i}`, x: 3 + i * 5, y: 46, w: 4, h: 10 }));
   });
 
+// A plain room that says where it is open to the sky.
+const open = (id, sky) => ({ ...level(id, () => []), sky });
+const boxes = (n) => Array.from({ length: n }, (_, i) => ({ x: 2 + i * 6, y: 2, w: 5, h: 10 }));
+
 export const CASES = [
+  { rule: 'a box open to the sky lies inside the level', holder: 'the level', broke: 'a box that runs off the level\'s right side', says: /sky box 0 \(170, 2, 20 by 10\) does not lie inside the level/, make: (b) => open('sky-inside', [{ x: 170, y: 2, w: b ? 20 : 10, h: 10 }]) },
+  { rule: 'eight boxes open to the sky at most', holder: 'the level', broke: 'nine boxes', says: /has 9 boxes open to the sky, and the light takes 8/, make: (b) => open('sky-count', boxes(b ? 9 : 8)) },
+  { rule: 'a sky box\'s light is from 0 to 1', holder: 'the level', broke: 'a light of 1.5', says: /sky box 0 has a light of 1\.5, and it is from 0 to 1/, make: (b) => open('sky-light', [{ x: 2, y: 2, w: 20, h: 10, light: b ? 1.5 : 0.5 }]) },
   { rule: 'a tank laid in rock that is not carved for it', holder: 'tank', broke: 'its inside left as rock', says: /tank "feed" is laid in rock at tile 25, 11/, make: (b) => level('tank-rock', ({ fill, tank }) => (b && fill(24, 10, 37, 21, ROCK), [tap, { kind: 'tank', id: 'feed', from: 'tap', ...tank(24, 10, 37, 21, 30, 31) }])) },
   { rule: 'a tank meant to run from the start, wired to nothing that starts on', holder: 'tank', broke: 'no `from`', says: /tank "feed" at tile 25, 11 is wired to nothing/, make: (b) => level('tank-wired', ({ tank }) => [tap, { kind: 'tank', id: 'feed', ...(b ? {} : { from: 'tap' }), ...tank(24, 10, 37, 21, 30, 31) }]) },
   { rule: 'water under melting ice must lead to a drain', holder: 'ice', broke: 'the store floored with metal, no drain', says: /floor under the ice "store" leads its water to no drain from tile 21 to 39/, make: (b) => store('ice-drain', { drained: !b }) },

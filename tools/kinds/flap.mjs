@@ -13,7 +13,7 @@ import * as KINDS from '../../src/parts/index.js';
 import PICTURE from '../../src/pictures/flap.js';
 import { T } from '../../src/tuning.js';
 import routing, { AT } from './routing/level.js';
-import { check, done, play, wet, drains, pushed, recorder, covered, sparks } from './routing/kit.mjs';
+import { check, done, play, wet, drains, pushed, recorder, covered, apart, sparks } from './routing/kit.mjs';
 
 const level = { id: 'routing', ...routing.build() };
 const CPT = 4;
@@ -161,6 +161,8 @@ console.log('-- the picture');
   const f = s.g.byId.flap;
   const view = { x: 0, y: 0, w: 480, h: 270, clock: 1 };
   const off = [];
+  const stray = [];
+  let inked = 0;
   let all = true;
   const drawn = [];
   for (let at = 0; at <= STEPS; at++) {
@@ -168,8 +170,12 @@ console.log('-- the picture');
     const c = make(480, 270);
     PICTURE.front(c.getContext('2d'), f, s.g, view);
     drawn.push(JSON.stringify(c.rects));
-    // Every cell of the plate is drawn on, and nothing of it more than a pixel off the plate's cells.
+    // Every cell of the plate is drawn on, and nothing of it but its ink more than a pixel off the
+    // plate's cells: the ink lies a pixel outside what it outlines, so it is held to lie beside it.
     const px = covered(c.rects);
+    const shown = apart(c.rects);
+    inked += shown.ink.size;
+    stray.push(...shown.stray.map((k) => `${k} at shape ${at}`));
     const sh = f.shapes[at];
     const near = (x, y) => {
       for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
@@ -187,7 +193,7 @@ console.log('-- the picture');
         if (![[0, 0], [1, 0], [0, 1], [1, 1]].some(([a, b]) => px.has(`${X + a},${Y + b}`))) all = false;
       }
     const hinge = { x: AT.hinge.x * 8, y: AT.hinge.y * 8 };
-    for (const k of px) {
+    for (const k of shown.stuff) {
       const [x, y] = k.split(',').map(Number);
       if (Math.abs(x - hinge.x) <= 3 && Math.abs(y - hinge.y) <= 3) continue;
       if (!near(x, y)) off.push(`${x},${y} at shape ${at}`);
@@ -195,7 +201,7 @@ console.log('-- the picture');
   }
   check('it is drawn whole pixels in the palette, rectangles and its own canvases only', wrong.size === 0, [...wrong].join('; '));
   check('at every shape every cell of the plate is drawn on', all);
-  check('and nothing of it is drawn more than a pixel off where it is solid', off.length === 0, off.slice(0, 4).join('; '));
+  check('and what of it is not ink is drawn no more than a pixel off where it is solid, and its ink no more than a pixel beyond that', off.length === 0 && stray.length === 0 && inked > 0, `${inked} pixels of ink over all shapes; off: ${off.slice(0, 4).join('; ') || 'none'}; ink beside nothing: ${stray.slice(0, 4).join('; ') || 'none'}`);
   check('every shape of the swing is a picture of its own', new Set(drawn).size === STEPS + 1);
 }
 

@@ -194,6 +194,24 @@ export async function sparks(g, e, steps = 1) {
 
 // The pixels a list of rectangles covers, as a set of 'x,y', for a picture to be compared with
 // where its part is solid.
+// The pixels drawn, told apart by what shows at each, the last colour drawn there: `ink`, those
+// that show `C.ink`, the outline src/ink.js draws one pixel outside what it outlines; `stuff`, the
+// rest; and `stray`, the ink that is not beside stuff, up, down, left or right, which the outline
+// never draws (a rectangle's ink is grown by a pixel each of those ways, and no further).
+export function apart(rects) {
+  const shows = new Map();
+  for (const [x, y, w, h, c] of rects) for (let j = y; j < y + h; j++) for (let i = x; i < x + w; i++) shows.set(`${i},${j}`, c);
+  const stuff = new Set();
+  const ink = new Set();
+  for (const [k, c] of shows) (c.toLowerCase() === C.ink.toLowerCase() ? ink : stuff).add(k);
+  const stray = [];
+  for (const k of ink) {
+    const [x, y] = k.split(',').map(Number);
+    if (![[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => stuff.has(`${x + dx},${y + dy}`))) stray.push(k);
+  }
+  return { stuff, ink, stray };
+}
+
 export function covered(rects) {
   const out = new Set();
   for (const [x, y, w, h] of rects) for (let j = y; j < y + h; j++) for (let i = x; i < x + w; i++) out.add(`${i},${j}`);

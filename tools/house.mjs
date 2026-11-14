@@ -22,7 +22,7 @@ import { SHELL, PER_PAGE, medalFor, nextMedal, createSplits, splitDelta, buzzFor
 import { HUD } from '../src/hud.js';
 import { loadSave, saveRun, readRecord, SAVE } from '../src/save.js';
 import { createRecorder, createGhost, cleanGhost, GHOST } from '../src/ghost.js';
-import { levelById } from '../src/levels/index.js';
+import { levelById, LEVELS } from '../src/levels/index.js';
 import { EFFECTS } from '../src/effects/index.js';
 
 // Level one's medals and splits, which are the level's own.
@@ -1279,7 +1279,9 @@ console.log('-- the menus, by click and by key, on a desk');
   s = await st();
   check('a click on nothing on the title does nothing', s.shell === 'title' && s.chosen === 0 && s.level === 'one', JSON.stringify(s));
   const shown = (await targets()).map((t) => JSON.stringify(t.on)).join(' ');
-  check('the title draws a button for each level and one for the settings, and nothing else to press', shown === '{"level":0} {"level":1} {"level":2} {"level":3} {"settings":"open"}', shown);
+  // A button for each level in the registry, however many it has, and the settings.
+  const want = [...LEVELS.map((_, i) => JSON.stringify({ level: i })), '{"settings":"open"}'].join(' ');
+  check('the title draws a button for each level and one for the settings, and nothing else to press', shown === want, shown);
   check('a click on a shut level chooses it and does not start it', (await click((t) => t.on.level === 1)) && ((s = await st()), s.shell === 'title' && s.chosen === 1), JSON.stringify(s));
   check('a click on an open level starts it', (await click((t) => t.on.level === 0)) && ((s = await st()), s.shell === 'playing' && s.level === 'one'), JSON.stringify(s));
 
@@ -1325,8 +1327,9 @@ console.log('-- the menus, by click and by key, on a desk');
   check('no errors with the menus', tool.errors.length === 0, tool.errors.join(' | '));
   await tool.close();
 
-  // The last level: its cleared screen has no NEXT, and Enter plays it again.
-  const last = await open({ mode: 'dry', title: true, level: 'four' });
+  // The last level in the registry: its cleared screen has no NEXT, and Enter plays it again.
+  const lastId = LEVELS[LEVELS.length - 1].id;
+  const last = await open({ mode: 'dry', title: true, level: lastId });
   await last.page.waitForTimeout(300);
   await last.page.keyboard.press('Enter');
   await last.waitGame(0.3);
@@ -1337,7 +1340,7 @@ console.log('-- the menus, by click and by key, on a desk');
   const lastOn = (await last.read(async () => (await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))), sluice.title.targets))).map((t) => JSON.stringify(t.on)).join(' ');
   await last.page.keyboard.press('Enter');
   const again = await last.read(() => ({ shell: sluice.shell.state, level: sluice.level.id, time: sluice.game.time }));
-  check('the last level cleared has AGAIN and MENU and no NEXT, and Enter plays it again', lastOn === '"again" "menu"' && again.shell === 'playing' && again.level === 'four' && again.time < 0.3, `${lastOn}; ${JSON.stringify(again)}`);
+  check('the last level cleared has AGAIN and MENU and no NEXT, and Enter plays it again', lastOn === '"again" "menu"' && again.shell === 'playing' && again.level === lastId && again.time < 0.3, `${lastOn}; ${JSON.stringify(again)}`);
   check('no errors on the last level', last.errors.length === 0, last.errors.join(' | '));
   await last.close();
 }

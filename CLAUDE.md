@@ -60,8 +60,9 @@ is being grown; _What is not held_ is long.
                               given up as one finding. Level one
                               takes about 15 minutes and level two 7. Read its table before trusting "found nothing"
     node tools/lens.mjs       the post pass: its map of what lets light through is the level's being played, a held
-                              moment is the same picture twice, and every number of the lens is live (all 122 with --gpu;
-                              --against <commit> holds the picture to what it was there, to the pixel; ~5 min on the CPU adapter)
+                              moment is the same picture twice, and every number of the lens is live where it is for, the
+                              cave's on level five and the day's on level five under a made-up sky (all 159 with --gpu, ~5 min there;
+                              --against <commit> holds the picture to what it was there, to the pixel)
     node tools/pilot.mjs      the plays' pilot, in dry mode: steered once a step at speed 1 and at 4, a press made on its step
     node tools/pad.mjs        a gamepad, with a stand-in for the browser's, in dry mode: every button, the stick's
                               dead middle, each screen worked by pad, rumble scaled by the motion
@@ -171,7 +172,7 @@ nothing else running.
 
 ## The test API
 
-`window.sluice`, at the foot of `src/main.js`: `game` (the live state: a part is
+`window.sluice`, published by `src/main.js` at the end of its first frame, not at the foot of the module (a tool that holds the page's frames, as `tools/lens.mjs` does, runs one before it waits for it): `game` (the live state: a part is
 `game.byId[id]`, the counts are `game.tally.gems` and `game.tally.blooms`), `level` and
 `levels`, `sensors`,
 `particles`, `best`, `posted`, `log` (the last 400 events), `tuning`, `camera`, `fx`,
@@ -394,8 +395,7 @@ private; `main` is not protected.
 Given by the user on 2026-11-14 ("Push to main after work is completed. Never open prs in this
 projects."), in place of the rule that taking `main` forward was asked for each time. It allows
 merging a finished piece into `main` and pushing `main`. Finished is what it was: merged up to
-date with `main`, and `npm run full` green on it, or what is not green said by name in the commit
-and the report. It allows nothing else: work in progress is not pushed to `main`, and tagging is
+date with `main`, and `npm run full` green on it. It allows nothing else: work in progress is not pushed to `main`, and tagging is
 still asked for each time. A builder agent in a worktree never pushes; whoever merges its part does.
 
 **A full check that fails once and passes when run again is said, not hidden.** The check
