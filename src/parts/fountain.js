@@ -129,6 +129,21 @@ export default {
     }
     return said;
   },
+  // What it carries: its own water, and no other's. Its water is laid in the drain's pit under its
+  // nozzle, which swallows it, and comes back up the column, so a flood of it from where it is laid
+  // ends at once; this takes it on from that pit and lets it go up the column and about its head,
+  // four tiles each way, where its lint has it fall. Another source's water that goes down the same
+  // drain goes home to its own tank, not up the column, which is why it says `of`.
+  carries(def) {
+    if (!(def.rise > 0) || !Number.isInteger(def.y) || !Number.isInteger(def.x * 2)) return [];
+    const x0 = Math.round(def.x * CPT);
+    const floor = def.y * CPT;
+    const head = Math.max(0, Math.round((def.y * TILE - def.rise * TILE - FOUNTAIN.short) / CELL));
+    const lets = [];
+    for (let cy = head; cy < floor; cy++) for (let cx = x0; cx < x0 + CPT; cx++) lets.push([cx, cy]);
+    for (let cx = x0 - 4 * CPT; cx < x0 + 5 * CPT; cx++) if (cx < x0 || cx >= x0 + CPT) lets.push([cx, head]);
+    return [{ takes: [x0, floor + CPT, x0 + CPT, floor + 2 * CPT], lets, of: def.id }];
+  },
   // A fountain the liquid cannot throw, or one with no drain under it to keep its water in, is
   // refused here, by name, and not left to misbehave on the page.
   create(def, level) {

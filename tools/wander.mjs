@@ -20,7 +20,8 @@
 //                                                 fifth as fast and so covers a fifth of the ground
 //   node tools/wander.mjs --speed N               the game N times as fast as real time (`?speed=N`): on
 //                                                 the GPU it is SPEED in tools/browser.mjs unless told, on
-//                                                 the CPU adapter 1; it says at the start what it runs at
+//                                                 the CPU adapter 1, and along a play that says its own
+//                                                 `speed`, that; it says at the start what it runs at
 //   node tools/wander.mjs --load <folder>         a finding asked again in Node from its saved files alone
 //
 // and --every <s> (seconds of the game between askings, 5), --hold <s> (how long a goal must stay
@@ -64,10 +65,13 @@
 // cannot come to. The level's play-through can: it brings the real game to every stage with the real
 // water and the real controls, and says where (each of its beats begins at a stage, a name from the
 // level's `stages`, tools/beats.js; a name the level does not list is refused). There the play is stopped,
-// the water waited for as a carry waits for it, the stage swept as above from the proof's resting
-// places at that stage, the player put back where they were with the controls they held, and the
-// play let go on. Nothing wanders unless `--minutes` asks, and then only once the play has ended.
-// What is asked at a stage is what the stages say is due, and where they give nothing, whether the
+// the water waited for as a carry waits for it, the whole game and every particle kept, the stage
+// swept as above from the proof's resting places at that stage, the kept game put back after any
+// place whose set-down changed what the play depends on and again at the end, the controls the play
+// held held again, and the play let go on from exactly the game it had. A stage come to after one of
+// the play's own checks failed in the beat that led to it is not swept, and the table says why. Nothing wanders unless `--minutes` asks, and then only once the play has ended.
+// What is asked at a stage is the goals the stage the play names says are due, the play believed
+// and not the game's state guessed at, and where they give nothing, whether the
 // player can still get to where the level goes on from (`askedAt` in tools/wander/along.js): the
 // parts to be worked and the places named in the reach of this stage and of those after it, as far
 // as the proof's own search got to them at this stage. The sweep must not undo the play: a place
@@ -127,7 +131,7 @@ import { createGame } from '../src/game.js';
 import { createPool, dueGoals, askOnce, readFinding } from './wander/ask.js';
 import { parsePlain, relink, toPlain, waterOf, waterText } from './wander/plain.js';
 import { carryPlan, coverage, squareOf, uncarried } from './wander/carry.js';
-import { askedAt, nameOf, openFrom, predictSettle, sayChanges, stageIndex, stateChanges, touchState, watchedStages } from './wander/along.js';
+import { alongGuard, askedAt, failedSince, nameOf, openFrom, predictSettle, sayChanges, stageIndex, stateChanges, sweepAlong, touchState, watchedStages } from './wander/along.js';
 import { sweepPlaces, sweepOrder, sweepStage, moving, STILL } from './wander/sweep.js';
 import { wanderer } from './wander/player.js';
 import { loadPlay, kitFor, runBeats } from './beats.js';
@@ -137,6 +141,14 @@ const arg = (name, fallback = null) => {
   return i < 0 ? fallback : process.argv[i + 1];
 };
 const num = (name, fallback) => Number(arg(name, fallback));
+
+// The speed a level's play says it is played at, or null if it says none or there is no play.
+async function playSpeed(playId) {
+  const file = playId ? new URL(`./plays/${playId}.mjs`, import.meta.url) : null;
+  if (!file || !existsSync(file)) return null;
+  const s = (await import(file.href)).speed;
+  return Number.isInteger(s) && s >= 1 ? s : null;
+}
 
 if (arg('--load')) await load(arg('--load'));
 else await wander();
@@ -177,7 +189,11 @@ async function wander() {
   const trials = num('--trials', 20);
   const workers = num('--workers', 4);
   const mode = process.argv.includes('--cpu') ? 'soft' : 'gpu';
-  const speed = num('--speed', mode === 'gpu' ? SPEED : 1);
+  // A play that says the speed it is played at (`speed` in tools/plays/<id>.mjs) is played at it
+  // when the wander may go along it, unless told a speed: level three's pilot steers once a frame.
+  const playAt = await playSpeed(lab ? (labEntry?.play ?? null) : id);
+  const mayGoAlong = process.argv.includes('--along') || !['--carry', '--no-carry', '--no-sweep'].some((f) => process.argv.includes(f));
+  const speed = num('--speed', mayGoAlong && playAt ? playAt : mode === 'gpu' ? SPEED : 1);
   if (!Number.isInteger(speed) || speed < 1) {
     console.log(`FAIL --speed is a whole number of 1 or more, not "${arg('--speed')}"`);
     process.exit(1);
@@ -540,7 +556,8 @@ async function wander() {
     });
   // `guard`, along a play: `before(place)`, why a place is to be left alone (or null), tried before
   // the player is set down there; `after(cap)`, what being set down there changed of what the play
-  // depends on. A place that changed anything is left unasked. And the way out reached there ends
+  // depends on, the game kept at the start of the sweep put back before it says so. A place that
+  // changed anything is left unasked. And the way out reached there ends
   // the sweep, since along a play the game cannot be begun again; carried, it is begun again.
   const sweepAt = async ({ name, list, wait = null, guard = null, recome = null }) => {
     const began = Date.now();
@@ -581,7 +598,7 @@ async function wander() {
       const cap = await capture(again > 1);
       cap.place = place;
       cap.came = came;
-      const changed = guard?.after(cap) ?? [];
+      const changed = (await guard?.after(cap)) ?? [];
       if (changed.length) {
         record.push({ ...here, came, asked: false, again: again > 1, kept: true, changes: changed, why: `set down there, it changed ${sayChanges(changed)}` });
         return null;
@@ -642,21 +659,64 @@ async function wander() {
   };
   const swept = plan.map(() => null);
 
+  // The play's own checks, as it makes them (see below).
+  const playChecks = [];
   // Along the play: each of the level's stages, and how it was come to and swept.
   const alongRows = (level.stages ?? []).map((s) => ({ stage: s.name, from: !!s.from, come: null, entry: null }));
-  // The play stopped at a stage it says it has come to: the water waited for, the stage swept from
-  // the proof's places there, and the player put back as they were, with the controls they held.
+  // The play stopped at a stage it says it has come to: the water waited for, the game kept, the
+  // stage swept from the proof's places there, and the kept game put back (`sweepAlong` in
+  // tools/wander/along.js), so that the play goes on from exactly the game it had. A stage come to
+  // after one of the play's own checks failed in the beat that led to it is not swept.
+  let checksAtLast = 0;
+  const pausedFor = async (work) => {
+    const was = await read(() => sluice.shell.state);
+    if (was === 'playing') await read(() => sluice.pause());
+    try {
+      return await work();
+    } finally {
+      if (was === 'playing') await read(() => sluice.resume());
+    }
+  };
+  // The whole game, every particle, the log and the splits, kept in the page, as tools/kept/keep.js
+  // keeps them; and how long the play's own record in the page (`window.__rec`, where it keeps one)
+  // was, so that what the sweep added to it is cut away when the game is put back.
+  const keepGame = () =>
+    pausedFor(() =>
+      read(async () => {
+        const k = await sluice.kept.take();
+        window.__sweepKept = { text: await sluice.snapshot(), ...k, log: JSON.parse(JSON.stringify(sluice.log)), rec: Array.isArray(window.__rec) ? window.__rec.length : null };
+        return true;
+      }),
+    );
+  const putGame = () =>
+    pausedFor(() =>
+      read(async () => {
+        const { parseSnapshot } = await import('/tools/kept/page.js');
+        const { relink } = await import('/tools/wander/plain.js');
+        const k = window.__sweepKept;
+        await sluice.kept.put({ snapshot: relink(sluice.game.level, parseSnapshot(k.text).snapshot), particles: k.particles.slice(), sources: k.sources, sensors: k.sensors, seen: k.seen, splits: k.splits, log: JSON.parse(JSON.stringify(k.log)) });
+        if (k.rec !== null && Array.isArray(window.__rec) && window.__rec.length > k.rec) window.__rec.length = k.rec;
+      }),
+    );
   const stageHook = async (name) => {
     const i = stageIndex(level, name);
     const row = alongRows[i];
     const at = await read(() => sluice.game.time);
+    const failedHere = failedSince(playChecks, checksAtLast);
+    checksAtLast = playChecks.length;
     if (row.come) {
       console.log(`  the play says "${name}" again at ${at.toFixed(1)}s: it was swept the first time`);
       journal.along.push({ stage: name, at, again: true });
       return;
     }
+    if (failedHere) {
+      Object.assign(row, { come: 'along', entry: null, changes: null, at, why: `not swept: the play's own check failed before it: ${failedHere}` });
+      journal.along.push({ stage: name, at, notSwept: failedHere });
+      console.log(`  along the play to "${name}" at ${at.toFixed(1)}s: ${row.why}`);
+      return;
+    }
     stage = i;
-    const back = await read(() => ({ player: { ...sluice.game.player }, held: sluice.held }));
+    const back = await read(() => ({ player: { ...sluice.game.player }, held: { ...sluice.held } }));
     await read(() => sluice.hold({ left: false, right: false, jet: false, freeze: false }));
     const stilled = await waitStill();
     // What the play depends on, as the game's own snapshot has it, before the sweep.
@@ -665,50 +725,54 @@ async function wander() {
     const state0 = touchState(level, snap0);
     const g = createGame(level);
     const open = openFrom(g, snap0);
-    let last = state0;
-    const guard = {
-      before(place) {
-        const r = predictSettle(level, g, snap0, water0.cells, place, undefined, undefined, open);
-        if (r.solid) return 'inside something solid now (ice not melted, a gate shut)';
-        if (r.sealed) return 'sealed off from where the play is (by ice not melted, a gate shut)';
-        if (r.changes.length) return `being set down there would change ${sayChanges(r.changes)}`;
-        return null;
-      },
-      after(cap) {
-        const now = touchState(level, cap.snap);
-        const changed = stateChanges(last, now);
-        last = now;
-        return changed;
-      },
-    };
     dueNow = (snap) => {
       const a = askedAt(level, i, snap, proofsAll[i]);
       return { due: a.asked, by: a.by, met: a.met, stages: [name] };
     };
-    let entry;
+    let done;
     try {
-      entry = await sweepAt({ name, list: toSweepAll[i], wait: stilled, guard });
+      done = await sweepAlong({
+        keep: keepGame,
+        put: putGame,
+        sweep: (undo) =>
+          sweepAt({
+            name,
+            list: toSweepAll[i],
+            wait: stilled,
+            guard: alongGuard({
+              before(place) {
+                const r = predictSettle(level, g, snap0, water0.cells, place, undefined, undefined, open);
+                if (r.solid) return 'inside something solid now (ice not melted, a gate shut)';
+                if (r.sealed) return 'sealed off from where the play is (by ice not melted, a gate shut)';
+                if (r.changes.length) return `being set down there would change ${sayChanges(r.changes)}`;
+                return null;
+              },
+              stateOf: (cap) => touchState(level, cap.snap),
+              start: state0,
+              undo,
+            }),
+          }),
+      });
     } finally {
       dueNow = dueAsStages;
     }
+    // The controls the play held, held again: the game is the one the play left, the water stilled.
+    await read((h) => sluice.hold(h), back.held);
+    const entry = done.entry;
+    // What differs from the game the play left, once the kept game is back: nothing, if it was put back.
     const snap1 = relink(level, parsePlain(await read(() => sluice.snapshot())).snapshot);
     const changes = stateChanges(state0, touchState(level, snap1));
-    // Put back where the play left them, as they were, holding what they held.
-    await read((p) => {
-      sluice.teleport(p.x, p.y);
-      Object.assign(sluice.game.player, p);
-    }, back.player);
-    await read((h) => sluice.hold(h), back.held);
-    Object.assign(row, { come: 'along', entry, changes, at });
-    journal.along.push({ stage: name, at, stilled, back: { x: Math.round(back.player.x), y: Math.round(back.player.y) }, changes, keptOut: entry.record.filter((x) => x.kept && !x.again).map((x) => ({ place: x.place, why: x.why })) });
+    const p1 = snap1.player;
+    const putBacks = done.puts - 1;
+    Object.assign(row, { come: 'along', entry, changes, at, putBacks });
+    journal.along.push({ stage: name, at, stilled, back: { x: Math.round(p1.x), y: Math.round(p1.y) }, changes, putBacks, keptOut: entry.record.filter((x) => x.kept && !x.again).map((x) => ({ place: x.place, why: x.why })) });
     console.log(
-      `  along the play to "${name}" at ${at.toFixed(1)}s: ${stilled.seconds}s for the water to lie still (${stilled.still ? 'it did' : 'it never did, and the limit was the rule'}); ${changes.length ? `the sweep changed ${sayChanges(changes)}` : 'nothing the play depends on changed'}; put back at ${Math.round(back.player.x)},${Math.round(back.player.y)}`,
+      `  along the play to "${name}" at ${at.toFixed(1)}s: ${stilled.seconds}s for the water to lie still (${stilled.still ? 'it did' : 'it never did, and the limit was the rule'}); the kept game put back ${putBacks ? `after ${putBacks} place${putBacks > 1 ? 's' : ''} that changed what the play depends on, and ` : ''}at the end, the player at ${Math.round(p1.x)},${Math.round(p1.y)}; ${changes.length ? `and still it differs: ${sayChanges(changes)}` : 'nothing the play depends on differs'}`,
     );
     if (entry.ended) throw new Error(`the sweep of "${name}" reached the way out when set down at ${entry.ended.place.x},${entry.ended.place.y}, and the play cannot go on from a game that is over`);
   };
 
   // The play itself, with the kit tools/play.mjs hands it, its checks printed as it prints them.
-  const playChecks = [];
   let playError = null;
   if (along) {
     const play = await loadPlay(playId);
@@ -891,7 +955,7 @@ async function wander() {
     const table = (level.stages ?? []).map((st, k) => {
       if (along) {
         const r = alongRows[k];
-        return { stage: st.name, come: r.come ?? 'never', w: r.entry, changes: r.changes ?? null };
+        return { stage: st.name, come: r.come ?? 'never', w: r.entry, changes: r.changes ?? null, why: r.why ?? null };
       }
       const j = plan.findIndex((c) => c.name === st.name);
       return { stage: st.name, come: j < 0 ? 'never' : 'carried', w: j < 0 ? null : swept[j], changes: null };
@@ -903,7 +967,7 @@ async function wander() {
     for (const l of table) {
       const w = l.w;
       if (!w) {
-        const why = along ? (l.come === 'never' ? 'not come to by the play' : 'not swept') : l.come === 'never' ? 'not carried to: a place of its own' : 'not swept';
+        const why = along ? (l.come === 'never' ? 'not come to by the play' : (l.why ?? 'not swept')) : l.come === 'never' ? 'not carried to: a place of its own' : 'not swept';
         console.log(`  ${l.stage.padEnd(30)} ${l.come.padEnd(7)} ${why}`);
         continue;
       }
@@ -913,7 +977,7 @@ async function wander() {
         `  ${l.stage.padEnd(30)} ${l.come.padEnd(7)} ${`${Math.round(w.wait?.seconds ?? 0)}s`.padStart(5)} ${(w.wait ? (w.wait.still ? 'still' : 'limit') : '-').padStart(5)} ${`${((w.wait?.moving ?? 0) * 100).toFixed(1)}%`.padStart(6)} ${`${w.seconds}s`.padStart(5)} ${String(w.places).padStart(7)} ${String(askedFrom).padStart(5)} ${`${Math.round((w.places ? w.inSquare / w.places : 0) * 100)}%`.padStart(5)} ${String(w.elsewhere).padStart(9)} ${String(w.places - askedFrom).padStart(7)} ${String(w.keptOut).padStart(4)} ${String(w.keptOnce).padStart(4)} ${String(w.findings).padStart(8)} ${(l.changes === null ? '-' : l.changes.length ? String(l.changes.length) : 'none').padStart(7)}  ${askedFor}`,
       );
     }
-    console.log(`  (asked: places asked from, wherever the player came to rest; share: of the squares, asked from in their own square; left: places left alone so as not to undo the play; kept: lost once and gone back to; changed: what the play depends on that differed after the sweep)`);
+    console.log(`  (asked: places asked from, wherever the player came to rest; share: of the squares, asked from in their own square; left: places left alone so as not to undo the play; kept: lost once and gone back to; changed: what the play depends on that differed after the sweep, the kept game put back)`);
     for (const l of table) {
       const left = (l.w?.record ?? []).filter((x) => x.kept && !x.again);
       if (left.length) {

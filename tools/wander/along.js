@@ -2,7 +2,7 @@
 // (tools/wander/carry.js: ice to be melted, a gift to be held) is come to stage by stage by its own
 // play-through, tools/plays/<id>.mjs, which brings the real game to each stage with the real water
 // and the real controls and says so (`await stage(name)`). tools/wander.mjs stops the play there,
-// sweeps the stage, puts the player back and lets the play go on. This is what it decides in Node:
+// keeps the game, sweeps the stage, puts the kept game back and lets the play go on. This is what it decides in Node:
 // which stage a name is, what is asked for at a stage, which places a sweep must leave alone so as
 // not to undo what the play has done, and what changed if one did. It is not a check, which is why
 // it is not an .mjs.
@@ -11,7 +11,7 @@ import { createGame, restore, step, probeRects, hits, PROBES } from '../../src/g
 import { CELL, GW, GH, ICE, SOLID_PLAYER } from '../../src/level.js';
 import { T } from '../../src/tuning.js';
 import { met } from '../reach.mjs';
-import { dueGoals } from './ask.js';
+import { workedIn } from './ask.js';
 
 // A target as tools/reach.mjs says it: a part by its id, a place by its `say`.
 export const nameOf = (t) => (typeof t === 'string' ? t : (t.say ?? JSON.stringify(t)));
@@ -59,20 +59,28 @@ const outsAtFirst = (level, kinds) => {
 // proof's own search found at that stage (`proof`, as tools/reach.mjs's `explore` gives it, having
 // watched what `watchedStages` says).
 //
-// First, as everywhere: the goals the stages say are due (`dueGoals` in tools/wander/ask.js). Where
-// they give nothing, the question is whether the player can get to where the level goes on from:
-// every target askable in the `reach` of this stage and of each stage after it in the level's list,
-// a part not yet worked and a place, as far as the proof's search at this stage got to it at all,
-// so that nothing the proof says cannot yet be got to is asked for. If that is nothing too, there
-// is nothing to ask, which is said so and is not the same as having found nothing.
+// The play says which stage it has come to, and that is believed: what is due is the goals in this
+// stage's own `reach` not yet met that its proof got to, and not what `dueGoals` in
+// tools/wander/ask.js would guess from the game as it is (a stage worked by frost standing has no
+// reading it could be come to by, and the guess once took such a stage as come to from the first
+// step). Where they give nothing, the
+// question is whether the player can get to where the level goes on from: every target askable in
+// the `reach` of this stage and of each stage after it in the level's list, a part not yet worked
+// and a place, as far as the proof's search at this stage got to it at all, so that nothing the
+// proof says cannot yet be got to is asked for. If that is nothing too, there is nothing to ask,
+// which is said so and is not the same as having found nothing.
 //
-// Gives back `asked`, the targets, and `by`: 'due' for the stages' goals, 'on' for where the level
-// goes on from, 'nothing' for nothing to ask.
+// Gives back `asked`, the targets, and `by`: 'due' for the stage's goals, 'on' for where the level
+// goes on from, 'nothing' for nothing to ask; and `met`, the goals met.
 export function askedAt(level, i, snap, proof, kinds = KINDS) {
-  const d = dueGoals(level, snap, kinds);
-  if (d.due.length) return { asked: d.due, by: 'due', met: d.met };
+  const parts = level.parts ?? [];
+  const now = workedIn(level, snap, kinds);
+  const isGoal = (t) => typeof t === 'string' && !!kinds[parts.find((p) => p.id === t)?.kind]?.goal;
+  const done = parts.filter((p) => isGoal(p.id) && now.has(p.id)).map((p) => p.id);
+  const due = ((level.stages ?? [])[i]?.reach ?? []).filter((t) => isGoal(t) && !done.includes(t) && (!proof || met(t, proof)));
+  if (due.length) return { asked: due, by: 'due', met: done };
   const outs = outsAtFirst(level, kinds);
-  const index = new Map((level.parts ?? []).map((p, k) => [p.id, k]));
+  const index = new Map(parts.map((p, k) => [p.id, k]));
   const worked = (id) => index.has(id) && snap.parts[index.get(id)].out !== outs[index.get(id)];
   const seen = new Set();
   const asked = [];
@@ -86,7 +94,7 @@ export function askedAt(level, i, snap, proof, kinds = KINDS) {
       asked.push(t);
     }
   }
-  return { asked, by: asked.length ? 'on' : 'nothing', met: d.met };
+  return { asked, by: asked.length ? 'on' : 'nothing', met: done };
 }
 
 // What a sweep must not change: of every part the player works by being there (a goal, a part with
@@ -187,3 +195,62 @@ export function predictSettle(level, game, snap, cells, place, kinds = KINDS, st
   return { solid: false, sealed: false, changes: stateChanges(was, now), at: { x: Math.round(p.x), y: Math.round(p.y) } };
 }
 const snapOf = (g) => ({ kit: g.kit, tally: g.tally, won: g.won });
+
+// A sweep leaves the game as it found it. The page keeps the whole game and every particle at the
+// start of a stage's sweep (`keep`, `sluice.kept.take()`); a place whose set-down changed anything
+// the play depends on is followed by the kept game put back (`undo`) before the next place is set
+// down at; and at the end of the sweep the kept game is put back whatever was seen to change, so
+// that the play goes on from exactly the game it had. A set-down can change what no forecast in
+// Node sees (the real fountain's column carried a player set down beside it into the first lever,
+// which turns each time it is walked into, and the fountain slept for the rest of the play).
+//
+// A stage the play did not truly come to is not swept: when one of the play's own checks failed in
+// the beat that led to it (`failed`, its name, or null), what was asked there would be about a game
+// the level never has, and every place after it lost. Given what the page does:
+//
+//   keep()       keeps the game and gives back what was kept
+//   put(kept)    puts that back into the page
+//   sweep(undo)  sweeps the stage, calling `undo()` after a place that changed what the play depends on
+//
+// gives back `{ swept, why, entry, puts }`.
+export async function sweepAlong({ failed = null, keep, put, sweep }) {
+  if (failed) return { swept: false, why: `not swept: the play's own check failed before it: ${failed}`, entry: null, puts: 0 };
+  const kept = await keep();
+  let puts = 0;
+  const undo = async () => {
+    await put(kept);
+    puts++;
+  };
+  let entry;
+  try {
+    entry = await sweep(undo);
+  } finally {
+    await put(kept);
+    puts++;
+  }
+  return { swept: true, why: null, entry, puts };
+}
+
+// What the sweep of a stage along a play is guarded by: `before(place)`, why a place is to be left
+// alone before the player is set down there (or null), and `after(cap)`, what being set down there
+// changed of what the play depends on (`stateOf(cap)` against the game as it was kept, `start`),
+// with the kept game put back (`undo`) before it says so whenever anything did.
+export function alongGuard({ before, stateOf, start, undo }) {
+  let last = start;
+  return {
+    before,
+    async after(cap) {
+      const now = stateOf(cap);
+      const changed = stateChanges(last, now);
+      if (changed.length) {
+        await undo();
+        last = start;
+      } else last = now;
+      return changed;
+    },
+  };
+}
+
+// The first of the play's checks (`{ name, ok }`, in the order it made them) to fail since the
+// `from`th, which is where the beat that led to the stage now come to began; its name, or null.
+export const failedSince = (checks, from) => checks.slice(from).find((c) => !c.ok)?.name ?? null;

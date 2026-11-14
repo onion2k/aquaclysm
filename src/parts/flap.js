@@ -111,6 +111,27 @@ export default {
     ],
     move: 'work',
   },
+  // What it carries, for the look's flood, which knows only the level's own walls and so lets water
+  // fall past a flap as if it were not there: what comes about its hinge, within its length, runs
+  // off the low end of the plate at either of its places, and is let go a tile beyond that end the
+  // way it runs, just over it. Pointing up, the low end is the hinge and the water runs off away from
+  // the tip; pointing down, it runs off the tip. Either place may be the one it rests at, so both.
+  carries(def) {
+    if (![def.x, def.y, def.len, def.a, def.b].every(Number.isFinite) || !(def.len > 0)) return [];
+    const cpt = TILE / CELL;
+    const hx = def.x * TILE;
+    const hy = def.y * TILE;
+    const r = Math.ceil(def.len * cpt);
+    const lets = [];
+    for (const deg of [def.a, def.b]) {
+      const c = Math.cos(deg * RAD);
+      const s = Math.sin(deg * RAD);
+      const tip = { x: hx + c * def.len * TILE, y: hy + s * def.len * TILE };
+      const low = s > 0 ? tip : { x: hx, y: hy };
+      for (const way of Math.abs(c) < 1e-6 ? [-1, 1] : [s > 0 ? Math.sign(c) : -Math.sign(c)]) lets.push([Math.floor(low.x / CELL) + way * cpt, Math.floor(low.y / CELL) - 1]);
+    }
+    return [{ takes: [def.x * cpt - r, def.y * cpt - r, def.x * cpt + r, def.y * cpt + r], lets }];
+  },
   // How it swings, lent to the tuning panel at `rules.swing`.
   knobs: { swing: SWING },
   events: {

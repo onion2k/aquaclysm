@@ -44,6 +44,22 @@ const insideOf = (t) => [t.x * CPT + TIP.wall / CELL, t.y * CPT, (t.x + t.w) * C
 // Where it turns, in level pixels: the foot of the side it tips to.
 const pivotOf = (t) => ({ x: (t.side > 0 ? t.x + t.w : t.x) * TILE, y: (t.y + t.h) * TILE });
 
+// The row of cells over its pivot's foot, where its lint and its carry let water go, and the
+// columns a tile apart where what it throws comes down (THROW), out from the pivot on its side.
+const throwRow = (t) => pivotOf(t).y / CELL - 1;
+const throwCols = (t) => {
+  const p = pivotOf(t);
+  const cols = [];
+  for (let k = THROW.near; k <= THROW.far; k++) cols.push((p.x + t.side * k * TILE) / CELL);
+  return cols;
+};
+// An entry with its side made 1 or -1, as `create` makes it.
+const sided = (def) => {
+  const t = { side: 1, ...def };
+  t.side = t.side < 0 ? -1 : 1;
+  return t;
+};
+
 // The cells of its walls and floor turned by an angle about the pivot, in a box of cells. A cell
 // is the bucket's if its middle, turned back upright, is in a wall. It is worked out as if it
 // tipped to the right, and mirrored for one that tips to the left.
@@ -141,8 +157,7 @@ export default {
   // over clear of the rock; and a floor that leads water to a drain both under where it stands and
   // where it throws, which is most of it six to twelve tiles out on its pivot's side (THROW).
   lint(def, level, look) {
-    const t = { side: 1, ...def };
-    t.side = t.side < 0 ? -1 : 1;
+    const t = sided(def);
     const where = `the tipper "${def.id}" at tile ${def.x}, ${def.y}`;
     const said = [];
     hit: for (const [k, s] of shapes(t).entries())
@@ -152,11 +167,10 @@ export default {
             said.push(`${where} has no clear air to swing into: going over, at ${ANGLES[k]} degrees, it meets the rock at tile ${Math.floor((s.x + i) / CPT)}, ${Math.floor((s.y + j) / CPT)}; stand it at a ledge's edge with the air on its ${t.side > 0 ? 'right' : 'left'} open`);
             break hit;
           }
-    const p = pivotOf(t);
-    const row = p.y / CELL - 1;
+    const row = throwRow(t);
     const from = [];
     for (let tx = t.x; tx < t.x + t.w; tx++) from.push(['where it stands', tx * CPT + CPT / 2, row]);
-    for (let k = THROW.near; k <= THROW.far; k++) from.push(['where it throws', (p.x + t.side * k * TILE) / CELL, row]);
+    for (const cx of throwCols(t)) from.push(['where it throws', cx, row]);
     for (const [what, cx, cy] of from) {
       if (!look.open(cx, cy)) continue;
       const f = look.flood([[cx, cy]]);
@@ -166,6 +180,17 @@ export default {
       }
     }
     return said;
+  },
+  // What it carries: whatever pours into its inside, thrown out where its throws come down, every
+  // cell from THROW.near to THROW.far tiles out from the pivot on its side, over the pivot's foot.
+  carries(def) {
+    const t = sided(def);
+    const cols = throwCols(t);
+    const [a, b] = [Math.min(...cols), Math.max(...cols)];
+    const row = throwRow(t);
+    const lets = [];
+    for (let cx = a; cx <= b; cx++) lets.push([cx, row]);
+    return [{ takes: insideOf(t), lets }];
   },
   // How it leans, tips and rights itself, lent to the tuning panel at `rules.tip`.
   knobs: { tip: TIP },

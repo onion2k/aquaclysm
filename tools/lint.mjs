@@ -4,7 +4,9 @@
 // on a made-up level built to break it (tools/lint/levels.js) and must say so, naming the part and the
 // place; the same level put right must be silent, every rule of it. Then every level in the registry
 // must pass every rule as it stands, each in about a second; the climb the rules measure is the one
-// tools/jet.mjs holds; and no rule writes the level it looks at.
+// tools/jet.mjs holds; and no rule writes the level it looks at. A case fed only through a part
+// that carries water (tools/lint/carry.js) is asked again with that kind's `carries` left out, and
+// must then be fed by nothing.
 //
 //   node tools/lint.mjs
 import './steady.mjs';
@@ -28,6 +30,14 @@ for (const c of CASES) {
     !!said && right.length === 0,
     said ? `says: ${said}${right.length ? `; put right it still says: ${right.join(' / ')}` : ''}` : `said nothing to match ${c.says}: ${broken.join(' / ') || 'nothing at all'}`,
   );
+}
+// A level fed only through what carries its water is fed only because the carrier says so: put
+// right, with that kind's `carries` left out, it must say what it says broken.
+for (const c of CASES.filter((c) => c.carrier)) {
+  const without = { ...KINDS };
+  for (const k of c.carrier) without[k] = { ...KINDS[k], carries: undefined };
+  const said = lintLevel(c.make(false), without).find((s) => /is fed by nothing/.test(s));
+  check(`${c.rule} (${c.holder}): only by its carries, since with ${c.carrier.join(' and ')}'s left out the level put right is fed by nothing`, !!said, said ?? 'nothing said of it');
 }
 const holders = new Set(CASES.map((c) => c.holder));
 const linted = Object.entries(KINDS).filter(([, k]) => k.lint).map(([name]) => name);

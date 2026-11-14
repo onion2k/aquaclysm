@@ -83,6 +83,12 @@ function openIn(base, x, y, w, h) {
   for (let cy = y * CPT; cy < (y + h) * CPT; cy++) for (let cx = x * CPT; cx < (x + w) * CPT; cx++) if (base[cy * GW + cx] & SOLID_WATER) return false;
   return true;
 }
+// The cells of its spout's tile, where what it carries is let go.
+function spoutCellsOf(s) {
+  const cells = [];
+  for (let cy = s.y * CPT; cy < (s.y + 1) * CPT; cy++) for (let cx = s.x * CPT; cx < (s.x + 1) * CPT; cx++) cells.push([cx, cy]);
+  return cells;
+}
 const overlap = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
 
 export default {
@@ -206,6 +212,13 @@ export default {
     Object.assign(p, { flow: cap, out: 1, running: true });
     return { readings: [[Math.round((cap * RUN) / PIPE.speed), dx * cap * RUN, dy * cap * RUN]] };
   },
+  // What it carries: whatever comes into its mouth, let go from its spout's tile.
+  carries(def) {
+    const m = def.mouth;
+    const s = def.spout;
+    if (!box(m) || !s || !whole(s.x) || !whole(s.y)) return [];
+    return [{ takes: [m.x * CPT, m.y * CPT, (m.x + m.w) * CPT, (m.y + m.h) * CPT], lets: spoutCellsOf(s) }];
+  },
   // What its builders learnt, as rules: its spout must let its water go somewhere, its mouth must be
   // where water comes, and a pipe that takes every drop of a level's water must not be pumped by
   // what only that water, come through it, can turn, or it holds it all for good.
@@ -216,22 +229,12 @@ export default {
     const s = def.spout;
     if (!box(m) || !s || !TO[s.to]) return said;
     const mouthCells = [m.x * CPT, m.y * CPT, (m.x + m.w) * CPT, (m.y + m.h) * CPT];
-    const spoutCells = [];
-    for (let cy = s.y * CPT; cy < (s.y + 1) * CPT; cy++) for (let cx = s.x * CPT; cx < (s.x + 1) * CPT; cx++) spoutCells.push([cx, cy]);
-    // What comes into the mouth: the level's sources, and other pipes' spouts, let go.
+    const spoutCells = spoutCellsOf(s);
+    // What comes into the mouth: the level's sources, followed through whatever carries their water
+    // there (another pipe's spout, a tipper's throw), which `feeds` does.
     const fed = look.feeds(mouthCells);
-    const into = (f) => {
-      for (let cy = mouthCells[1]; cy < mouthCells[3]; cy++) for (let cx = mouthCells[0]; cx < mouthCells[2]; cx++) if (f.seen(cx, cy)) return true;
-      return false;
-    };
-    const others = level.parts.filter((p) => p !== def && p.kind === def.kind && p.spout && TO[p.spout.to]);
-    const byPipes = others.filter((p) => {
-      const from = [];
-      for (let cy = p.spout.y * CPT; cy < (p.spout.y + 1) * CPT; cy++) for (let cx = p.spout.x * CPT; cx < (p.spout.x + 1) * CPT; cx++) from.push([cx, cy]);
-      return into(look.flood(from));
-    });
-    if (!fed.sources.length && !byPipes.length)
-      said.push(`${name} at tile ${m.x}, ${m.y} is fed by nothing: no source's water, let go, and no other pipe's spout comes into its mouth; put its mouth under a tank's mouth, or at the foot of where water runs`);
+    if (!fed.sources.length)
+      said.push(`${name} at tile ${m.x}, ${m.y} is fed by nothing: no source's water, let go, comes into its mouth, of itself or through what carries it (another pipe, a tipper's throw); put its mouth under a tank's mouth, or at the foot of where water runs`);
     // Its spout: open the way it throws, and with room below for what comes in to stand under it.
     const [dx, dy] = TO[s.to];
     let ahead = 0;
@@ -248,8 +251,9 @@ export default {
     }
     // The pump: if every drop of the level's water comes into the mouth, the pump must be turned by
     // something besides water that has come through it. A part whose place is a box of tiles (a
-    // `zone`, or x, y, w and h) that no source's water reaches but this spout's is turned by nothing
-    // else, and a pipe whose pump is still keeps every drop.
+    // `zone`, or x, y, w and h) that no source's water reaches but by this pipe (`feeds` told to
+    // skip it) and this spout's does is turned by nothing else, and a pipe whose pump is still
+    // keeps every drop.
     if (def.pump !== undefined && def.pump !== null) {
       const holding = look.sources().filter((src) => src.holds > 0);
       const every = holding.length > 0 && holding.every((src) => fed.sources.some((f) => f.id === src.id));
@@ -261,7 +265,7 @@ export default {
           for (let cy = zone[1]; cy < zone[3]; cy++) for (let cx = zone[0]; cx < zone[2]; cx++) if (f.seen(cx, cy)) return true;
           return false;
         };
-        if (!look.feeds(zone).sources.length && reached(look.flood(spoutCells)))
+        if (!look.feeds(zone, def.id).sources.length && reached(look.flood(spoutCells)))
           said.push(`${name} at tile ${m.x}, ${m.y} takes in every drop of the level's water, and is pumped by "${def.pump}", which only water that has come through it turns: still, the pump keeps it all for good; give the pump a turner of its own, such as a lever, or a stream that does not go through the pipe`);
       }
     }
