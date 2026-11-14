@@ -63,6 +63,15 @@ Added after the user played it, and outside what was planned above:
   its drain, and the flood carries the player to the ledge. The cup, the curtain, the sunken tub
   and the corridor's gate are gone, and a wall picture shows the press. Still being trialled on the
   liquid when this was written. The level's `stages`, `proof()` and `tools/plays/three.mjs` are owed.
+  As it was left (GPU, real controls): one press from the shaft's floor carried the player to the
+  ledge 18 times in 19; the one miss was a press against the left lip that left a slow leak. From
+  the press the ledge is reached in 7.9 to 9.3 seconds, and the frost stands 25. A press from a
+  low hover was not measured on the last layout. The shaft is two tiles wide, fed by a pipe.
+- **The menus are simpler, and a touch reaches them.** On a phone no touch on a drawn button ever
+  landed: it was measured on a canvas the post pass hides, so every tap was a tap on nothing (the
+  phone's checks run dry, where nothing is hidden). Touches are measured on the frame. The title
+  is a grid of level buttons, the pause and the cleared screen are buttons (NEXT, AGAIN, MENU),
+  a touch that is on no button does nothing, and `menu()` goes back to the title.
 - **Ice and frost are redrawn** to read in sun and in cave: an inked edge from the field's cells,
   a whiter face, and frost that greys and breaks up as it thaws; `rime` and `rimeShade` in the
   palette, and a day value for the ice's light in `P.day`.

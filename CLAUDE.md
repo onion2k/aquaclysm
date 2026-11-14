@@ -132,10 +132,13 @@ nothing else running.
   and is never written. Everything read back is treated as if anyone had written it.
 - **The front of house:** `src/shell.js` (title, playing, paused, cleared; medals, splits,
   the governor that sets the post pass's quality) and `src/ghost.js` (the best run's path,
-  recorded and replayed). `src/main.js` steps the game only while playing. The title lists
-  every level in the registry with its best clock, its medal and four marks (every gem,
-  every bloom, the golden gem, a gold medal); a level is shut until the one before it has
-  been cleared once, and `?level=id` opens any of them for the tools.
+  recorded and replayed). `src/main.js` steps the game only while playing. The title shows
+  every level in the registry as a big button in a grid (its number, name, padlock, or medal
+  and best clock); a level is shut until the one before it has been cleared once, and
+  `?level=id` opens any of them for the tools. Every screen is worked by its drawn buttons
+  alone (the pause: RESUME, RESTART, SETTINGS, MENU, FULLSCREEN; the cleared screen: NEXT,
+  AGAIN, MENU): a touch or click on nothing does nothing. A touch is found on a button by the
+  frame's box (`#frame`), never the readouts' canvas, which the post pass hides.
 - **Lessons are pictures on the wall:** the `mural` kind (`src/pictures/mural.js`), which
   has no rule to speak of and no effect. Level one says nothing in words but how to
   restart; a new level teaches the same way.
@@ -168,7 +171,7 @@ nothing else running.
 `levels`, `sensors`,
 `particles`, `best`, `posted`, `log` (the last 400 events), `tuning`, `camera`, `fx`,
 `sound`, `restart()`, `teleport(x, y)`, `hold({ left, right, jet, freeze, down })`, `held`, `window`, `kept` (`take()` and `put(kept)`: the whole game and every particle, for a play begun at a stage), `passed` (what the post pass is handed), `settings`, `snapshot(withLevel)` and `water()` (the whole game and where its water lies, as text, for `tools/wander.mjs` alone); and for the front of
-house `shell`, `start()`, `pause()`, `resume()`, `again()`, `ghost`, `ghostDrawn`, `save`,
+house `shell`, `start()`, `pause()`, `resume()`, `again()`, `menu()`, `ghost`, `ghostDrawn`, `save`,
 `run`, `splits`, `quality`, `governor`. `tools/browser.mjs` opens the game for a tool,
 straight into play with the quality held at 2 unless asked for `title` or `governor`, and
 adds `waitGame(seconds)` and `waitFor(fn, seconds)`, which wait on the game's clock. Time

@@ -444,20 +444,20 @@ export const PICTURES = {
   // it the freeze as bound, pressed at the second move. One picture for each way the controls are
   // worked, as the down burn's are.
   plug: {
-    w: 40,
+    w: 32,
     h: 34,
     moves: 4,
     still: 3,
     controls: true,
     base() {},
     move(p, m, caps) {
-      cap(p, 3, 14, capOf(caps, 'freeze'), m === 1);
-      if (m === 1) p.spr(FINGER, 6, 10);
+      cap(p, 2, 14, capOf(caps, 'freeze'), m === 1);
+      if (m === 1) p.spr(FINGER, 5, 10);
       plugging(p, m);
     },
   },
   plugPad: {
-    w: 40,
+    w: 32,
     h: 34,
     moves: 4,
     still: 3,
@@ -465,23 +465,23 @@ export const PICTURES = {
     base() {},
     move(p, m, caps) {
       const face = capOf(caps, 'freeze');
-      if (m === 1) p.rect(5, 15, 5, 5, C.yellow);
-      p.spr(ROUND7, 4, 14, m === 1 ? C.yellow : C.silver);
-      p.spr(face, 5 + Math.floor((5 - face[0].length) / 2), 15, m === 1 ? C.night : C.white);
-      if (m === 1) p.spr(FINGER, 6, 10);
+      if (m === 1) p.rect(3, 15, 5, 5, C.yellow);
+      p.spr(ROUND7, 2, 14, m === 1 ? C.yellow : C.silver);
+      p.spr(face, 3 + Math.floor((5 - face[0].length) / 2), 15, m === 1 ? C.night : C.white);
+      if (m === 1) p.spr(FINGER, 4, 10);
       plugging(p, m);
     },
   },
   plugThumbs: {
-    w: 40,
+    w: 32,
     h: 34,
     moves: 4,
     still: 3,
     controls: true,
     base() {},
     move(p, m) {
-      round(p, ROUND11, 2, 12, FLAKE_CAP, m === 1);
-      if (m === 1) p.spr(THUMB, 4, 24);
+      round(p, ROUND11, 0, 12, FLAKE_CAP, m === 1);
+      if (m === 1) p.spr(THUMB, 2, 24);
       plugging(p, m);
     },
   },
@@ -494,8 +494,8 @@ export const PICTURES = {
 // figure at the ledge. The water's surface and the figure rise together, so it reads as a ride.
 function plugging(p, m) {
   const floor = 30;
-  const left = 17;
-  const right = 28;
+  const left = 13;
+  const right = 22;
   // The ledge beside the shaft's top, and the glass: two walls, the right one stopping at the ledge.
   ground(p, right + 1, 8, 8);
   p.rect(left - 1, 3, 1, floor - 2, C.silver);
@@ -505,18 +505,18 @@ function plugging(p, m) {
   const top = [floor - 2, floor - 2, 19, 10][m];
   p.rect(left, top, right - left, floor - top, C.blue);
   p.rect(left, top, right - left, 1, C.cyan);
-  // The stream coming in at the foot, from the right wall over the figure's head.
+  // The stream coming in from the right, over the figure's head.
   p.rect(right - 3, floor - 10, 3, 1, C.sky);
   p.rect(right - 4, floor - 9, 1, 2, C.sky);
   // The slot in the floor under the figure: dark while the water runs away down it, ice once frozen.
-  p.rect(21, floor, 3, 2, m === 0 ? C.night : C.cyan);
-  if (m === 0) [[22, floor + 2], [22, floor + 3]].forEach(([x, y]) => p.rect(x, y, 1, 1, C.sky));
-  else p.rect(21, floor, 3, 1, C.white);
+  p.rect(16, floor, 3, 2, m === 0 ? C.night : C.cyan);
+  if (m === 0) [[17, floor + 2], [17, floor + 3]].forEach(([x, y]) => p.rect(x, y, 1, 1, C.sky));
+  else p.rect(16, floor, 3, 1, C.white);
   // The figure, standing in the puddle, then afloat at the surface, its feet a little under it.
   const y = m < 2 ? floor - 8 : top - 6;
-  figure(p, 'stand', 19, y);
-  if (m === 1) p.spr(FLAKE, 20, floor - 4);
-  if (m === 3) p.spr(UP, 31, 1);
+  figure(p, 'stand', 14, y);
+  if (m === 1) p.spr(FLAKE, 15, floor - 4);
+  if (m === 3) p.spr(UP, 25, 1);
 }
 
 // The figure on the right of a picture of the down burn, doing it: move 0 stands on whole ice, 1

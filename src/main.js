@@ -13,7 +13,7 @@ import { createLiquid } from './liquid.js';
 import { returnTable } from './returns.js';
 import { createPost, P } from './post.js';
 import { createArt, drawBack, drawFront, DRAW } from './draw.js';
-import { drawHud, HUD } from './hud.js';
+import { drawHud } from './hud.js';
 import { createInput, CONTROLS } from './input.js';
 import { createCamera, CAM } from './camera.js';
 import { createFx, FX } from './fx.js';
@@ -267,10 +267,16 @@ function toggleFullscreen() {
 // Does what the shell said a key or a tap means.
 function act(what) {
   const chosen = () => LEVELS[shell.chosen].id;
-  if ((what === 'earlier' || what === 'later') && shell.choose(what === 'later' ? 1 : -1, true)) switchLevel(chosen());
-  else if (what === 'onward' && shell.choose(1, true)) {
+  // The highlight moved on the title: the level chosen is the one shown behind it.
+  if (what && typeof what === 'object' && Number.isInteger(what.choose) && !shell.settings) {
+    if (shell.choose(what.choose)) switchLevel(chosen());
+  } else if (what === 'onward' && shell.nextOpen && shell.choose(shell.chosen + 1)) {
     switchLevel(chosen());
     shell.again();
+  } else if (what === 'menu' && shell.menu()) {
+    // Back to the title, the level reset behind it and left chosen.
+    restart();
+    shutAt = null;
   } else if (what === 'start' && shell.start()) blend = { view: titleView(), at: shell.clock };
   else if (what === 'shut') shutAt = shell.clock;
   else if (what === 'pageOn' || what === 'pageBack') shell.page(what === 'pageOn' ? 1 : -1);
@@ -361,15 +367,19 @@ const input = createInput({
   onFirstTouch: () => sound.unlock(),
   // A pad's button freshly pressed, as the shell says it means.
   onPad: (button) => (pictureHasInput() ? pressPicture() : act(shell.pad(button))),
-  // A thumb drawn along the title's list turns it, a line for each line's height it goes.
-  onDrag: (dy, fresh) => (pictureHasInput() ? pressPicture() : shell.drag(dy / (layers.hud.getBoundingClientRect().height / layers.hud.height) / HUD.levelsGapTouch, fresh)),
+  // A thumb drawn across the screen does nothing but while the title's picture is up.
+  onDrag: () => pictureHasInput() && pressPicture(),
 });
 // Where a touch landed on the readouts, found before the input is told of it (this listens on the
-// way down, the input on the way back up), in the readouts' own pixels.
+// way down, the input on the way back up), in the readouts' own pixels. It is measured on the frame,
+// which every layer fills, and never on the readouts' own canvas: with the post pass the layers are
+// hidden and drawn onto one screen (src/post.js), and a hidden canvas has no box, so every touch was
+// found on nothing and taken for a touch on the screen.
+const frameBox = document.getElementById('frame');
 addEventListener(
   'pointerdown',
   (e) => {
-    const box = layers.hud.getBoundingClientRect();
+    const box = frameBox.getBoundingClientRect();
     const x = ((e.clientX - box.left) / box.width) * layers.hud.width;
     const y = ((e.clientY - box.top) / box.height) * layers.hud.height;
     touched = targets.find((t) => x >= t.x && x < t.x + t.w && y >= t.y && y < t.y + t.h)?.on ?? null;
@@ -526,13 +536,15 @@ function ui() {
     medals: level.medals ?? [],
     totals: { gems: gems.total, blooms: blooms.total },
     levels: LEVELS.map((l) => l.name),
-    // Every level as the title lists it: its name, its best clock and medal, its four marks, and
-    // whether it is open; the first of them listed; and when a start was last refused.
-    list: LEVELS.map((l, i) => ({ name: l.name, time: bests[i].time, medal: medalFor(bests[i].time, FACTS[i].medals), marks: marksOf(bests[i], FACTS[i].totals, FACTS[i].medals, FACTS[i].golden), open: shell.isOpen(i) })),
+    // Every level as the title shows it: its name, its best clock and medal, and whether it is
+    // open; the first of them on the page shown; and when a start was last refused.
+    list: LEVELS.map((l, i) => ({ name: l.name, time: bests[i].time, medal: medalFor(bests[i].time, FACTS[i].medals), open: shell.isOpen(i) })),
     top: shell.top,
     shutAt,
     chosen: shell.chosen,
     onward: shell.onward ? LEVELS[shell.chosen + 1].name : null,
+    // Whether the next level is open, for the cleared screen's NEXT to be shown shut or not.
+    nextOpen: shell.nextOpen,
     reach,
     split: lastSplit,
     splits: splits.times,
@@ -706,6 +718,8 @@ const testApi = {
   pause: () => act('pause'),
   resume: () => act('resume'),
   again: () => act('again'),
+  // Back to the title from the pause or the cleared screen, as the MENU button does.
+  menu: () => act('menu'),
   // The ghost being raced, or null, with `at(time)` giving where it is; whether it was drawn
   // last frame; the saved record; the run as it was at the exit, and its splits so far.
   get ghost() {

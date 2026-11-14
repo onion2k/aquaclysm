@@ -82,8 +82,8 @@ export const AT = {
   mid: { x0: 13, x1: 23, y: 22 },
   upper: { x0: 2, y0: 24, x1: 22, y1: 31, mouth: 18 },
   // The pipe from under the upper tank's mouth to the foot of the shaft: its intake's column, and
-  // the row of its spout, in the shaft's right side (see the feed).
-  feed: { x: 18, spout: 55 },
+  // the row of its spout, in the shaft's right side at a standing player's chest (see the feed).
+  feed: { x: 18, spout: 56 },
   // The ledge the shaft's water carries the player up to, which is the floor of the corridor to the
   // fork, and which runs on over the bay to the shaft's cap.
   ledge: 35,
@@ -122,9 +122,8 @@ function build() {
   // from the floor (23 tiles) and the top of the stair is out of its reach from the ledge.
   carve(2, 2, 27, a.floor - 1);
   // The glass shaft, standing on the room's floor beside the ledge: real walls, which the player
-  // cannot pass and water cannot, but for the door at its right foot, three tiles high, from the bay
-  // (a hatch, which holds the water and lets the player through: three tiles, so that a player
-  // bobbing in the puddle can still go out through it). Its left wall rises to the upper tank's
+  // cannot pass and water cannot, but for the door at its right foot, from the bay (a hatch, which
+  // holds the water and lets the player through). Its left wall rises to the upper tank's
   // floor, which is its lid; its right wall stops at the ledge's height and is capped there, so
   // that the shaft is open at its top onto the ledge, and what it holds when it is full runs over
   // the cap onto the ledge and carries the player with it.
@@ -132,7 +131,7 @@ function build() {
   fill(sh.x0 - 1, sh.top, sh.x0 - 1, a.floor - 1, GLASS);
   fill(sh.x1 + 1, a.ledge + 1, sh.x1 + 1, a.floor - 1, GLASS);
   fill(sh.x1 + 1, a.ledge, sh.x1 + 1, a.ledge, METAL);
-  fill(sh.x1 + 1, a.floor - 3, sh.x1 + 1, a.floor - 1, HATCH);
+  fill(sh.x1 + 1, a.floor - 2, sh.x1 + 1, a.floor - 1, HATCH);
   // The ledge runs on from the corridor's mouth to the shaft's cap, over a bay where the coil's
   // plinth, the wall picture and the shaft's door are; and where it meets the cap it is a drain, so
   // that what the full shaft spills over its cap goes back to its tank.
@@ -143,15 +142,14 @@ function build() {
   // player, who stands on the lips and never goes in) down to a chamber, which rises at its far end
   // into a riser drained a tile over the shaft's floor. So the slots always stand full of still,
   // dense water, whatever the shaft holds: drained level with the floor, the water in them stood a
-  // few pixels under its top and thin where the stream ran down, and one press in eight left a gap. The frost freezes no cell within four pixels of the player and none
-  // more than thirteen from the middle of their feet: in a shaft two tiles wide, every place to
-  // stand has both slots within that, and a press freezes three or four rows of both right across,
-  // standing, walking, bobbing or landing. With the slots a tile deep, the frost reached past their
-  // foot into the chamber and now and then left a gap there that leaked. Three tiles wide, a slot a tile wide in the
-  // middle drained too slowly (the puddle stood thirty pixels deep and floated the player out of the
-  // frost's reach of it), and wider openings were out of its reach from the shaft's sides; a stream
-  // falling down the shaft onto its floor drove the water through the openings as a sparse jet, which
-  // froze full in one press in two, and so the water comes in by a pipe at the foot (see the feed).
+  // few pixels under its top and thin where the stream ran down, and one press in eight left a gap.
+  // The frost freezes no cell within four pixels of the player and none more than thirteen from the
+  // middle of their feet: in a shaft two tiles wide, every place to stand has both slots within
+  // that, and a press freezes three or four rows of both right across. With the slots a tile deep,
+  // the frost reached past their foot into the chamber and now and then left a gap there. Three
+  // tiles wide, a slot a tile wide in the middle drained too slowly (the puddle stood thirty pixels
+  // deep and floated the player out of the frost's reach of it), and wider openings were out of its
+  // reach from the shaft's sides.
   const tr = a.trap;
   // Beside the shaft, rock, in which the trap's riser and the pipe are buried.
   fill(2, sh.top, sh.x0 - 2, a.floor - 1, ROCK);
@@ -167,16 +165,20 @@ function build() {
   carve(tr.riser, tr.drain + 1, tr.riser + 1, tr.y - 1);
   fill(tr.riser, tr.drain, tr.riser + 1, tr.drain, DRAINPIT);
   // The feed: the upper tank's mouth pours into a pipe's intake cut in the rock under it, and the
-  // pipe lets it out in the shaft's right side no faster than FEED, thrown left, just over the head
-  // of a player standing on the floor, so that it falls on the puddle and on them and keeps them on
-  // the floor. Let out level with their legs, it lifted them off the floor one moment in three, out
-  // of the frost's reach of the slots; let out higher, it fell into the slots as a jet and thinned
-  // the water in them; a stream falling the shaft's whole height, from the tank's mouth, drove the
-  // water through them so hard that the shaft held no puddle at all; and thrown right, from the left
-  // side, it ran down the right wall and held a player standing against that wall under the water
-  // as it rose. Thrown left, it runs down the left wall onto the lip there, which keeps the player
-  // off that wall.
+  // pipe lets it out in the shaft's right side no faster than FEED, thrown left at the height of a
+  // standing player's chest, so that it falls on the puddle and runs down the left wall onto the
+  // lip there. Every other way in was worse. A stream
+  // falling the shaft's whole height, from the tank's mouth, drove the water through the slots so
+  // hard that the shaft held no puddle and they froze full one press in two; let out a few tiles
+  // up, it fell into a slot as a jet and thinned the water there; let out along the floor, it lifted
+  // the player off it, out of the frost's reach of the slots, or held them in a corner as the water
+  // rose; let out a tile higher, over their head, it was a sheet a hopping player came down on and
+  // floated on, a tile over the floor, until they moved; and thrown right, from the left side, it ran down
+  // the right wall and held a player standing against that wall under the water as it rose. Here it
+  // lifts a player standing at the left side a few pixels off the floor now and then, which the
+  // frost's reach allows for: one press in twenty was seen to leave a slow leak from there.
   carve(a.feed.x, a.tube.top, a.feed.x, a.tube.top);
+
   // The mains: a lever that starts on, under a glass floor in the bay, wired to the two tanks that
   // run from the start. It is seen and never touched, which says that the water is on.
   carve(a.mains.x, a.floor + 1, a.mains.x + 1, a.floor + 2);
@@ -318,7 +320,20 @@ function build() {
 
   const parts = [
     { kind: 'lever', id: 'mains', x: a.mains.x, y: a.floor + 1, on: true },
-    { kind: 'pipe', id: 'feed', mouth: { x: a.feed.x, y: a.tube.top, w: 1, h: 1 }, spout: { x: a.tube.x1, y: a.feed.spout, to: 'left' }, rate: FEED, path: [{ x: a.feed.x + 0.5, y: a.tube.top + 1 }, { x: a.feed.x + 0.5, y: a.feed.spout + 0.5 }, { x: a.tube.x1 + 0.5, y: a.feed.spout + 0.5 }] },
+    // The feed to the shaft (see the feed). A pipe is among the first fifteen sources, so it comes
+    // before the tanks.
+    {
+      kind: 'pipe',
+      id: 'feed',
+      mouth: { x: a.feed.x, y: a.tube.top, w: 1, h: 1 },
+      spout: { x: a.tube.x1, y: a.feed.spout, to: 'left' },
+      rate: FEED,
+      path: [
+        { x: a.feed.x + 0.5, y: a.tube.top + 1 },
+        { x: a.feed.x + 0.5, y: a.feed.spout + 0.5 },
+        { x: a.tube.x1 + 0.5, y: a.feed.spout + 0.5 },
+      ],
+    },
     { kind: 'frost', id: 'frost', proof: proof() },
     { kind: 'upgrade', id: 'coil', x: a.plinth * TILE + 4, y: a.floor * TILE - 14, gift: 'frost' },
     gold,
@@ -346,7 +361,7 @@ function build() {
     // The lesson of the room, on the bay's wall beside the shaft's door, over the plinth: the freeze
     // pressed standing in the puddle, the slot frozen, and the water carrying the figure to the ledge.
     // It stops beckoning once the gem at the shaft's top is taken, which is the player up.
-    { kind: 'mural', id: 'mural-plug', x: (a.tube.x1 + 2) * TILE, y: a.floor * TILE - 34 - 52, show: 'plug', until: 'gem3' },
+    { kind: 'mural', id: 'mural-plug', x: (a.tube.x1 + 3) * TILE, y: a.floor * TILE - 34 - 52, show: 'plug', until: 'gem3' },
   ];
   return {
     tiles,
