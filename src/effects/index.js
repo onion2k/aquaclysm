@@ -32,6 +32,9 @@
 //                                        rises short of 1, or null
 //   hint(part, game)                     a line for the readouts while it is the thing to do, or null
 //   buzz: { [event]: pattern }           what a phone buzzes for its events
+//   unseen: { [event]: why }             its events that throw nothing up and shake nothing, and
+//                                        why; tools/sparks.mjs fails on any other event of the kit
+//                                        (`listEvents` in src/game.js) that nothing answers so
 //   knobs: { sound, sparks, camera }     its numbers, said once here and handed on inside `S`, `FX`
 //                                        and `CAM`, so the tuning panel finds them where it always
 //                                        did: `sound.sites`, `sound.grind` and `sound.shots` go into

@@ -5,7 +5,7 @@
 // `mountPanel({ knobs, stats })` is handed `knobs`, `{ game, sparks, camera, lights, lens,
 // sound, picture, rules }`, each the one object of numbers at the top of its module, live, so a change
 // made to one is felt on the next step or frame; and `stats`, `{ frames, frameMs, stepMs, steps,
-// quality }`, which main updates every frame. It gives back `{ unmount() }`, which takes the
+// quality, gpu }`, which main updates every frame (`gpu` the GPU's own time, where it can be read). It gives back `{ unmount() }`, which takes the
 // panel down again and leaves whatever was changed in force for the rest of the visit.
 //
 // Every number in the knobs, however deep, is a control, named by its path. What is changed is
@@ -51,7 +51,7 @@ export const FILES = {
 //   int    whole numbers only;  step  the slider's step
 //   min, max  the slider's range;  lo, hi  the bounds no value may pass, typed or stored
 const LOADED = 'Read once when the page loads: change it in the file and reload.';
-const SHADER = 'Written into the post pass’s shaders when the page loads: change it in src/post.js and reload.';
+const SIZED = 'The post pass’s textures are made this size when the page loads: change it in src/post.js and reload.';
 const BUILT = 'Built into the sound when it starts, on the first key or touch: change it in src/sound.js and reload.';
 export const HINTS = {
   'game.step': { fixed: 'Everything advances by it, and the clock, the ghost and the golden trace are counted in it: change it in the file.' },
@@ -84,12 +84,24 @@ export const HINTS = {
   'camera.anchorY': { min: 0, max: 1 },
 
   'lights.gathered': { fixed: 'The pool of lights is made this size when the page loads.' },
-  'lights.reach': { fixed: 'It must equal lens.reach, which is written into the post pass’s shaders at load; tools/drawn.mjs holds the two equal.' },
+  'lights.reach': { lo: 0.1, note: 'The lights are gathered as far off the screen as this; lens.reach is how far they light. Change the two together: tools/drawn.mjs holds them equal in the files.' },
   'lights.*.shadow': { min: 0, max: 1, lo: 0 },
 
-  // Nearly all of the lens is written into the shaders as they are made, so it is read-only
-  // unless it is one of the few the post pass reads each frame.
-  'lens.**': { fixed: SHADER },
+  // The lens is handed to its shaders every frame, all but the three numbers its textures are
+  // made the size of. A number the shaders divide by, or count a loop by, is kept from nought and
+  // from the size that would hang the GPU.
+  'lens.lightScale': { fixed: SIZED },
+  'lens.shadowAngles': { fixed: SIZED },
+  'lens.casters': { fixed: SIZED },
+  'lens.reach': { lo: 0.1, note: 'How far the lights light; lights.reach is how far off the screen they are gathered. Change the two together.' },
+  'lens.coreSize': { lo: 0.01 },
+  'lens.headroom': { lo: 0.01 },
+  'lens.shadowReach': { lo: 0, hi: 512, note: 'Each casting light is looked along this far, march by march: further costs the GPU more.' },
+  'lens.march': { lo: 0.5, note: 'Each casting light is looked along in steps this long: shorter costs the GPU more.' },
+  'lens.shaftWidth': { int: true, lo: 0, hi: 32, min: 0, max: 16 },
+  'lens.mistLife': { lo: 0.01 },
+  'lens.dryTime': { lo: 0.01 },
+  'lens.dryBlotchSize': { lo: 0.1 },
   'lens.follow': {},
   'lens.casterHold': {},
   'lens.fade': { lo: 0.01 },
@@ -159,6 +171,13 @@ export const HINTS = {
   'rules.heat.cool': { lo: 0.01 },
   'rules.heat.below': { lo: 0.01 },
 };
+
+// The readout's line for the GPU's own time, from `stats.gpu`: `{ post, liquid }` in milliseconds
+// where the GPU timed itself, or `{ none }` saying why it did not. Anything else says so.
+export function gpuLine(gpu) {
+  if (gpu && Number.isFinite(gpu.post) && Number.isFinite(gpu.liquid)) return `gpu ${(gpu.post + gpu.liquid).toFixed(2)} ms (post ${gpu.post.toFixed(2)}, liquid ${gpu.liquid.toFixed(2)})`;
+  return `gpu: ${typeof gpu?.none === 'string' ? gpu.none : 'not timed'}`;
+}
 
 // The hint for an id, the pattern with the most named segments winning, and then the one
 // without `**`; an id nothing names gets an empty hint.
@@ -691,10 +710,11 @@ export function mountPanel({ knobs, stats } = {}) {
     const fm = mean(frames);
     figs.replaceChildren(
       make('span', { class: fm > BUDGET_MS + 1 ? 'over' : '', text: `frame ${fm.toFixed(1)} ms` }),
-      document.createTextNode(`\nsteps ${mean(steps).toFixed(2)} ms\n${stats.steps ?? 0} a frame, tier ${stats.quality ?? '-'}`),
+      document.createTextNode(`\nsteps ${mean(steps).toFixed(2)} ms\n${stats.steps ?? 0} a frame, tier ${stats.quality ?? '-'}\n${gpuLine(stats.gpu)}`),
     );
   }
-  figs.title = 'The mean of the last 30 frames. The graph: the gap between frames in blue (orange when over a frame at 60 a second), the time the steps took in yellow, and the white line at 16.7 ms.';
+  figs.title =
+    'The mean of the last 30 frames. frame and steps are the CPU’s: the gap between frames and the time the steps took; gpu is the GPU’s own time for the post pass and the liquid, where the adapter can time itself. The graph: the gap between frames in blue (orange when over a frame at 60 a second), the time the steps took in yellow, and the white line at 16.7 ms.';
   raf = requestAnimationFrame(tick);
 
   return {

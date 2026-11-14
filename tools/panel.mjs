@@ -12,6 +12,7 @@ import { open } from './browser.mjs';
 import { T } from '../src/tuning.js';
 import { CAM } from '../src/camera.js';
 import { LIGHTS } from '../src/lights.js';
+import { gpuLine } from '../src/panel.js';
 
 // The key the panel keeps its changes under, said here rather than imported, so that a panel
 // that lost or renamed it fails here instead of passing against itself.
@@ -264,10 +265,22 @@ console.log('-- keys typed into the panel');
   check('a click on the panel over the title does not start the game', (await read(() => sluice.shell.state)) === 'title');
 }
 
+console.log("-- the GPU's time in the readout");
+{
+  check('the GPU\'s time is said beside the parts of it, and where there is none, why', gpuLine({ post: 1.234, liquid: 0.5 }) === 'gpu 1.73 ms (post 1.23, liquid 0.50)' && gpuLine({ none: 'not offered by this adapter' }) === 'gpu: not offered by this adapter');
+  check('rubbish for the GPU\'s time is said as not timed', [null, undefined, {}, { post: NaN, liquid: 1 }, { none: 7 }, 'fast'].every((g) => gpuLine(g) === 'gpu: not timed'));
+  await tool.page.waitForTimeout(300);
+  const figs = await read(() => document.querySelector('#sluice-panel .sp-figs')?.textContent ?? '');
+  check('in dry mode the readout says there is no GPU to time, beside the frame and the steps', /frame [\d.]+ ms/.test(figs) && /steps [\d.]+ ms/.test(figs) && figs.includes('gpu: no GPU in dry mode'), figs.replace(/\n/g, ' | '));
+}
+
 console.log('-- read-only knobs');
 {
   const fixed = await read(() => [...document.querySelectorAll('#sluice-panel input[type=number][data-path]:disabled')].map((el) => el.dataset.path));
-  check('game.step, the particle pools and the shaders’ numbers are shown read-only', ['game.step', 'game.playerW', 'sparks.particles', 'lights.gathered', 'lens.lightScale'].every((id) => fixed.includes(id)), `${fixed.length} read-only`);
+  check('game.step, the particle pools and the sizes of the post pass’s textures are shown read-only', ['game.step', 'game.playerW', 'sparks.particles', 'lights.gathered', 'lens.lightScale'].every((id) => fixed.includes(id)), `${fixed.length} read-only`);
+  // The lens is handed to its shaders each frame: only what sizes its textures waits for a reload.
+  const lensFixed = fixed.filter((id) => id.startsWith('lens.'));
+  check('of the lens, only the three numbers that size its textures are read-only', lensFixed.sort().join() === 'lens.casters,lens.lightScale,lens.shadowAngles', lensFixed.join(', '));
   // A disabled control cannot be typed into; a script that forces an input event through it
   // is the hardest anything on the page could push, and must still change nothing.
   await read(() => {
