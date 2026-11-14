@@ -16,6 +16,7 @@
 import * as KINDS from '../../src/parts/index.js';
 import { sheet, maskOf, TILE, W, H, ROCK } from '../../src/level.js';
 import { T } from '../../src/tuning.js';
+import { createGame } from '../../src/game.js';
 
 const HALF = W / 2;
 // Where a room may be, in tiles, in each half: inside the walls, with a tile between rooms.
@@ -55,6 +56,29 @@ export function twoOfEverything(kinds = KINDS) {
   const samples = Object.entries(kinds)
     .filter(([, k]) => k.sample)
     .map(([kind, k]) => ({ kind, sample: k.sample }));
+  // A level holds only so many sensors and sources of water, and two of every kind there is want
+  // more than one level has once the kit is large: a set of rooms that makes a level the game
+  // refuses for that is split in two, and each half laid out again, until every level is one the
+  // game will make. Anything else the game refuses is the kit's own fault, and is thrown as it is.
+  const full = (lv) => {
+    try {
+      createGame(lv, kinds);
+      return false;
+    } catch (e) {
+      if (/asks for more sensors than there are|the mask can name only the first/.test(e.message)) return true;
+      throw e;
+    }
+  };
+  const fit = (some) => {
+    const made = pagesOf(some, kinds);
+    if (some.length < 2 || !made.some(full)) return made;
+    const half = Math.ceil(some.length / 2);
+    return [...fit(some.slice(0, half)), ...fit(some.slice(half))];
+  };
+  return fit(samples).map((lv, n) => Object.defineProperty(lv, 'id', { value: `every kind ${n + 1}`, enumerable: true, writable: true }));
+}
+
+function pagesOf(samples, kinds) {
   return layout(samples).map((page, n) => {
     const { tiles, fill, tank, trough, drain } = sheet();
     fill(0, 0, W - 1, H - 1, ROCK);

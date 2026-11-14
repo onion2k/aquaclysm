@@ -542,6 +542,9 @@ check('the game runs the same with none of it there', first.state === bare.state
 // room of its own, built from what each kind says a made-up one of it looks like
 // (tools/kinds/samples.js), so that an effect that answered every part where the first of its
 // kind is would be seen to, for a kind this file has never been told of as for the rest.
+// How many sprays and sparks were tried, over every one of those levels: the kit's rooms are
+// spread over as many levels as their sensors need, so the count that matters is the whole of it.
+let triedInAll = 0;
 for (const level of twoOfEverything()) {
   // A canvas the size of the level, seen from its corner, so each rectangle drawn is at the level
   // pixel its particle is at; drawn once first, so the effects take the whole level to be on screen.
@@ -625,7 +628,8 @@ for (const level of twoOfEverything()) {
       say('ambient', game, fx, seen);
     }
   }
-  check(`${level.id}: with two of everything, each part sparks and sprays at its own place and not at its twin`, wrong.length === 0 && tried.length >= 40, wrong.join('; ') || `${tried.length} tried: ${tried.join(', ')}`);
+  check(`${level.id}: with two of everything, each part sparks and sprays at its own place and not at its twin`, wrong.length === 0 && tried.length > 0, wrong.join('; ') || `${tried.length} tried: ${tried.join(', ')}`);
+  triedInAll += tried.length;
 
   // The win names the exit that was reached, and bursts there and not at the other. It is said
   // as the game says it: the second exit is reached, in a step of the game.
@@ -646,6 +650,7 @@ for (const level of twoOfEverything()) {
     );
   }
 }
+check('over the levels of every kind, sixty and more sprays and sparks were tried', triedInAll >= 60, `${triedInAll} tried`);
 
 console.log(failed ? `${failed} failed` : 'sparks, camera and lights hold');
 process.exit(failed ? 1 : 0);

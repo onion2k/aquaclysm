@@ -89,6 +89,11 @@ its own (`plans/faster-levels.md`).
 - **The vine.** A shoot at the foot of a wall that grows while it is watered, a tile at a
   time up to its height, each tile a leaf the player can stand on. It does not shrink. It
   is the sprout made useful: the player routes water to the foot of the climb they want.
+  Landed 2026-11-14 (the kind; its level is to come). Its leaves are one-way: the player
+  rises through them and lands on them, and water falls through. On a tank's stream it
+  grows twenty tiles in fourteen seconds, and the plain pack then climbs a wall of 160
+  pixels leaf by leaf where a held burn reaches 85. It does not sway: a picture cannot yet
+  know the motion setting, and it should before anything in a picture moves for show.
 - **The float valve.** A valve worked by water, not the player: a ball in a cage that
   rises with the water in its chamber and shuts a mouth above it. It makes a tank that
   fills itself to a line and stops, and so a basin that can be drained and comes back.
@@ -151,7 +156,7 @@ time to build written here.
 - [x] Level four: Undertow (landed 2026-11-14)
 - [ ] The pipe and the pump (the kind landed 2026-11-14); level five: Pumphouse
 - [ ] The scales (the kind landed 2026-11-14); level six: Counterweight
-- [ ] The vine; level seven: Greenhouse
+- [ ] The vine (the kind landed 2026-11-14); level seven: Greenhouse
 - [ ] Level eight: Glacier
 - [ ] The float valve; level nine: Tidewater
 - [ ] The sluice board; level ten: Sluice
