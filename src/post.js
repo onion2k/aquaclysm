@@ -1243,15 +1243,15 @@ export async function createPost(liquid, layers, tiles) {
     mistViews.map((m) => bind(scene, [frameBuf, back.view, water.color, water.lens, front.view, lightView, soft, shaftView, lightBuf, w, m, liquid.mask, lookBuf])),
   );
   const stages = [
-    { pipe: shadow, to: [reachView], group: bind(shadow, [frameBuf, lightBuf, liquid.mask, seeView, lookBuf]), when: () => rows.length > 0 },
-    { pipe: edge, to: [shadowView], group: bind(edge, [reachView, lookBuf]), when: () => rows.length > 0 },
-    { pipe: light, to: [lightView, shaftView], group: bind(light, [frameBuf, lightBuf, shadowView, liquid.mask, seeView, lookBuf]) },
-    { pipe: wetPipe, to: () => [wetViews[1 - wetAt]], group: () => wetGroups[wetAt], when: () => memory && mix.damp > 0, done: () => (wetAt = 1 - wetAt) },
-    { pipe: mistPipe, to: () => [mistViews[1 - mistAt]], group: () => mistGroups[mistAt], when: () => mix.mist > 0, done: () => (mistAt = 1 - mistAt) },
-    { pipe: scene, to: [sceneView], group: () => sceneGroups[wetAt][mistAt] },
-    { pipe: bright, to: [glow[0]], group: bind(bright, [frameBuf, sceneView, soft, lookBuf]), when: glowing },
-    ...[0, 1, 2].map((i) => ({ pipe: down, to: [glow[i + 1]], group: bind(down, [glow[i], soft]), when: glowing })),
-    ...[3, 2, 1].map((i) => ({ pipe: up, to: [glow[i - 1]], group: bind(up, [glow[i], soft, lookBuf]), keep: true, when: glowing })),
+    { pass: shadow, to: [reachView], group: bind(shadow, [frameBuf, lightBuf, liquid.mask, seeView, lookBuf]), when: () => rows.length > 0 },
+    { pass: edge, to: [shadowView], group: bind(edge, [reachView, lookBuf]), when: () => rows.length > 0 },
+    { pass: light, to: [lightView, shaftView], group: bind(light, [frameBuf, lightBuf, shadowView, liquid.mask, seeView, lookBuf]) },
+    { pass: wetPipe, to: () => [wetViews[1 - wetAt]], group: () => wetGroups[wetAt], when: () => memory && mix.damp > 0, done: () => (wetAt = 1 - wetAt) },
+    { pass: mistPipe, to: () => [mistViews[1 - mistAt]], group: () => mistGroups[mistAt], when: () => mix.mist > 0, done: () => (mistAt = 1 - mistAt) },
+    { pass: scene, to: [sceneView], group: () => sceneGroups[wetAt][mistAt] },
+    { pass: bright, to: [glow[0]], group: bind(bright, [frameBuf, sceneView, soft, lookBuf]), when: glowing },
+    ...[0, 1, 2].map((i) => ({ pass: down, to: [glow[i + 1]], group: bind(down, [glow[i], soft]), when: glowing })),
+    ...[3, 2, 1].map((i) => ({ pass: up, to: [glow[i - 1]], group: bind(up, [glow[i], soft, lookBuf]), keep: true, when: glowing })),
   ];
   const finalBound = () => bind(final, [frameBuf, sceneView, glow[0], hud.view, hard, soft]);
   let finalGroup = finalBound();
@@ -1357,7 +1357,7 @@ export async function createPost(liquid, layers, tiles) {
   };
   globalThis.sluicePost = hook;
 
-  const fill = (enc, { pipe, to, group, keep, done }, timestampWrites = null) => {
+  const fill = (enc, { pass: pipe, to, group, keep, done }, timestampWrites = null) => {
     const pass = enc.beginRenderPass({
       colorAttachments: (typeof to === 'function' ? to() : to).map((view) => ({
         view,
@@ -1525,7 +1525,7 @@ export async function createPost(liquid, layers, tiles) {
     const enc = device.createCommandEncoder();
     // Each stage timed, where it can be.
     for (const stage of stages) if (!stage.when || stage.when()) fill(enc, stage, gpuTime?.pass());
-    fill(enc, { pipe: final, to: [ctx.getCurrentTexture().createView()], group: finalGroup }, gpuTime?.pass());
+    fill(enc, { pass: final, to: [ctx.getCurrentTexture().createView()], group: finalGroup }, gpuTime?.pass());
     const timed = gpuTime?.finish(enc);
     device.queue.submit([enc.finish()]);
     timed?.();

@@ -29,8 +29,10 @@ export function band(s) {
   };
 }
 
-// An entry is { x, y, w, h, vx, vy, back, hold } in level pixels and pixels a second, or null
-// for a source that takes nothing back: see `reset` in liquid.js. `kinds` is every kind there
+// An entry is { x, y, w, h, vx, vy, back, hold, rate } in level pixels and pixels a second, or null
+// for a source that takes nothing back: see `reset` in liquid.js. `rate`, if given, is the most
+// particles a second it lays back, its own and what cells of the mask that name it swallow for it
+// (LAID_BY in src/levels/grid.js); the rest wait their turn. `kinds` is every kind there
 // is unless a tool hands it others besides, as `createGame` takes them.
 export function returnTable(level, kinds = KINDS) {
   const byId = new Map(level.parts.map((p) => [p.id, p]));

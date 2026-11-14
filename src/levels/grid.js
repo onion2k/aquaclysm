@@ -20,6 +20,13 @@ export const SOLID_WATER = 1;
 export const SOLID_PLAYER = 2;
 export const DRAIN = 4;
 export const ICE = 8;
+// The four high bits say who lays again what is lost in a cell: 0 for its own source, as ever, or
+// k + 1 for source k, which takes it in that source's place (src/liquid.js). A cell that swallows
+// water for another source is written DRAIN | ((k + 1) << LAID_SHIFT). Fifteen sources can be
+// named so, the first fifteen in a level's order (`sources` in src/level.js).
+export const LAID_SHIFT = 4;
+export const LAID_BY = 0xf0;
+export const LAID_MOST = 15;
 
 export const EMPTY = 0;
 export const ROCK = 1;

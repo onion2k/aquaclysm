@@ -223,6 +223,96 @@ const inside = (p, t) => p.x >= t.x0 * 2 && p.x < t.x1 * 2 && p.y >= t.y0 * 2 &&
   );
 }
 
+// ---- Laid again by another source ------------------------------------------------------
+//
+// A cell whose mask holds k + 1 in its four high bits (LAID_BY in src/levels/grid.js), with the
+// drain bit, takes what comes into it as a drain does, and has source k lay it again, at k's inlet,
+// in place of the source it came from. The particle is still its own source's: once laid there,
+// lost again it goes home. Two blocks of tank A's water over two mouths side by side, a wall
+// between them, the first marked for source 1 (basin P), the second for source 2 (basin Q).
+const BASIN_P = { x0: 200, y0: 20, x1: 260, y1: 120 };
+const BASIN_Q = { x0: 280, y0: 20, x1: 340, y1: 120 };
+const MOUTHS = [
+  { x0: 404, x1: 440, by: 1 },
+  { x0: 444, x1: 480, by: 2 },
+];
+const LAID_AT = 4;
+const pipeScene = (sources) =>
+  read(
+    ({ TANK_A, BASIN_P, BASIN_Q, MOUTHS, LAID_AT, sources }) => {
+      const b = window.bench;
+      const parts = [];
+      const n = MOUTHS.map((m) => {
+        const before = parts.length;
+        b.lay(parts, m.x0 + 2, 140, m.x1 - 2, 190, 0);
+        return (parts.length - before) / 6;
+      });
+      b.start(parts, sources);
+      for (const t of [TANK_A, BASIN_P, BASIN_Q]) {
+        b.fill(t.x0 - 2, t.y0, t.x0, t.y1 + 2, 3);
+        b.fill(t.x1, t.y0, t.x1 + 2, t.y1 + 2, 3);
+        b.fill(t.x0, t.y1, t.x1, t.y1 + 2, 3);
+      }
+      b.fill(400, 130, 404, 208, 3);
+      b.fill(440, 130, 444, 208, 3);
+      b.fill(480, 130, 484, 208, 3);
+      for (const m of MOUTHS) b.fill(m.x0, 200, m.x1, 204, 4 | ((m.by + 1) << LAID_AT));
+      b.fill(400, 204, 484, 208, 3);
+      return n;
+    },
+    { TANK_A, BASIN_P, BASIN_Q, MOUTHS, LAID_AT, sources },
+  );
+const PIPED = [inlet(TANK_A), inlet(BASIN_P), inlet(BASIN_Q)];
+// Tank A's particles, by where they are: living in each box, waiting, gone, and living anywhere.
+const where = (list) => {
+  const mine = list.filter((p) => Math.abs(Math.abs(p.tag) - 1) < 0.25);
+  return {
+    a: mine.filter((p) => p.tag > 0 && inside(p, TANK_A)).length,
+    p: mine.filter((p) => p.tag > 0 && inside(p, BASIN_P)).length,
+    q: mine.filter((p) => p.tag > 0 && inside(p, BASIN_Q)).length,
+    waiting: mine.filter((p) => p.tag < 0).length,
+    living: mine.filter((p) => p.tag > 0).length,
+    others: list.length - mine.length,
+  };
+};
+
+{
+  const [n1, n2] = await pipeScene(PIPED);
+  await read((n) => window.bench.run(n), steps(7));
+  const t = where(await read(() => window.bench.census()));
+  check(
+    'water that comes into cells marked for another source is laid at that source\'s inlet, each mouth its own, none lost or made, and still its own source\'s',
+    t.p === n1 && t.q === n2 && t.waiting === 0 && t.living === n1 + n2 && t.others === 0,
+    `${t.p} of ${n1} in basin P, ${t.q} of ${n2} in basin Q, ${t.waiting} waiting, ${t.living} living of tank A's ${n1 + n2}`,
+  );
+  // Basin P's floor made a plain drain: what was laid there goes home to tank A, not back to P.
+  await read((B) => window.bench.fill(B.x0, B.y1 - 2, B.x1, B.y1, 4), BASIN_P);
+  await read((n) => window.bench.run(n), steps(8));
+  const home = where(await read(() => window.bench.census()));
+  check('lost again from where it was laid, it goes back to the source it came from, not to the one that laid it', home.a === n1 && home.p === 0 && home.q === n2 && home.waiting === 0, `${home.a} of ${n1} in tank A, ${home.p} in basin P, ${home.q} in basin Q, ${home.waiting} waiting`);
+}
+
+{
+  // The source that lays it again held: every drop that comes in waits. Let go with a rate, it lays
+  // no more than that many particles a second.
+  const RATE = 120;
+  const [n1] = await pipeScene([PIPED[0], { ...PIPED[1], hold: true }, PIPED[2]]);
+  await read((n) => window.bench.run(n), steps(6));
+  const held = where(await read(() => window.bench.census()));
+  check('held, every drop that came into its cells waits, and none is laid', held.p === 0 && held.waiting === n1, `${held.waiting} waiting of ${n1}, ${held.p} in basin P`);
+  await read((e) => window.bench.liquid.source(1, e), { ...PIPED[1], rate: RATE });
+  await read((n) => window.bench.run(n), steps(2));
+  const early = where(await read(() => window.bench.census())).p;
+  await read((n) => window.bench.run(n), steps(5));
+  const late = where(await read(() => window.bench.census())).p;
+  const rate = (late - early) / 5;
+  check(`let go at ${RATE} a second, it lays that many a second, to a tenth`, Math.abs(rate - RATE) <= RATE / 10 && early > 0, `${rate.toFixed(1)} a second, ${early} then ${late} in basin P`);
+  await read((e) => window.bench.liquid.source(1, e), PIPED[1]);
+  await read((n) => window.bench.run(n), steps(6));
+  const rest = where(await read(() => window.bench.census()));
+  check('and with no rate, the rest comes as fast as it waited', rest.p === n1 && rest.waiting === 0, `${rest.p} of ${n1} in basin P`);
+}
+
 // ---- Ice ----------------------------------------------------------------------------------
 //
 // A basin of still water over a tray. The water is stamped as ice and the basin's floor taken

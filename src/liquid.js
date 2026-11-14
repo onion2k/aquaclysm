@@ -18,7 +18,13 @@
 // A cell whose mask has the ice bit (8) holds whatever particles are in it: they are not
 // counted, not moved and not pushed out. Frozen is only what the mask says, so a cell that
 // stops being ice lets its water go where it lay.
-import { CELL, GW, GH } from './level.js';
+//
+// A drain cell may name another source in its four high bits (LAID_BY in src/levels/grid.js):
+// what it swallows is laid again by that source, at its inlet, in place of the source it came
+// from. The particle stays its own source's: while it waits, its velocity's x holds the source to
+// lay it (plus one, 0 for its own), and once laid, lost again it goes home. A source may say a
+// `rate`, the most particles it lays again a second; the rest wait their turn.
+import { CELL, GW, GH, LAID_SHIFT } from './level.js';
 import { PROBES } from './game.js';
 import { T } from './tuning.js';
 
@@ -33,7 +39,12 @@ const LQ = {
   waitMax: 3,
   // The side of the window of density, in cells.
   window: 64,
+  // Seconds at most that a particle whose source has laid its `rate` for this step waits before
+  // it asks again.
+  queue: 0.25,
 };
+// What a source with no `rate` may lay in a step: more than there are particles.
+const UNLIMITED = 1 << 30;
 
 // The mask bit for ice. Its name belongs in `src/level.js` beside SOLID_WATER, SOLID_PLAYER and
 // DRAIN, and is kept here only until that file can take it. An ice cell is written as 1 | 2 | 8.
@@ -144,7 +155,9 @@ fn main(@builtin(global_invocation_id) id: vec3u) {
 //
 // A source's entry is its inlet, a box in level pixels, and the velocity water is laid in it
 // with; `vel.z` says what it does with water that is lost: 0 lets it go, 1 takes it back, 2
-// takes it back and keeps it waiting until told 1 (a fountain that is off).
+// takes it back and keeps it waiting until told 1 (a fountain that is off). Its `rate`, kept
+// beside the table, is how many it may lay in a step (`budget`), every source's own and the water
+// it lays again for a cell that names it.
 const UPDATE = /* wgsl */ `${COMMON}
 struct Source { inlet: vec4f, vel: vec4f };
 const SOURCES: u32 = ${LQ.sources}u;
@@ -153,6 +166,8 @@ const SOURCES: u32 = ${LQ.sources}u;
 @group(0) @binding(2) var<storage, read> grid: array<vec4f>;
 @group(0) @binding(3) var mask: texture_2d<u32>;
 @group(0) @binding(4) var<uniform> sources: array<Source, SOURCES>;
+// How many more each source may lay again in this step, counted down as it lays.
+@group(0) @binding(5) var<storage, read_write> budget: array<atomic<i32>, SOURCES>;
 
 fn maskAt(c: vec2i) -> u32 {
   if (c.x < 0 || c.y < 0 || c.x >= i32(sim.grid.x) || c.y >= i32(sim.grid.y)) { return 1u; }
@@ -190,17 +205,19 @@ fn modeOf(s: u32) -> f32 {
   return sources[s].vel.z;
 }
 // Where water would once have been lost. It waits to go back to its source if the source takes
-// it, and is gone if not. The drying timer is free while it waits, so it is the wait.
-fn retire(p: ptr<function, Particle>, i: u32) {
+// it, and is gone if not. The drying timer is free while it waits, so it is the wait. Via is
+// the source the cell names to lay it again, plus one, or 0 for its own; it is kept in the
+// velocity, which is free too.
+fn retire(p: ptr<function, Particle>, i: u32, via: u32) {
   let s = u32(max(round((*p).alive), 1.0)) - 1u;
-  if (modeOf(s) > 0.5) {
+  if (modeOf(select(s, via - 1u, via > 0u)) > 0.5) {
     (*p).alive = -f32(s + 1u);
     (*p).dry = ${LQ.waitMin.toFixed(2)} + ${(LQ.waitMax - LQ.waitMin).toFixed(2)} * hash(i ^ 0x5bd1e995u);
   } else {
     (*p).alive = 0.0;
   }
   (*p).pos = vec2f(-64.0);
-  (*p).vel = vec2f(0.0);
+  (*p).vel = vec2f(f32(via), 0.0);
 }
 
 @compute @workgroup_size(64)
@@ -218,7 +235,9 @@ fn main(@builtin(global_invocation_id) id: vec3u) {
       if (p.dry > 0.0) { return; }
     }
     let s = u32(round(-p.alive)) - 1u;
-    let mode = modeOf(s);
+    let via = u32(round(p.vel.x));
+    let to = select(s, via - 1u, via > 0u);
+    let mode = modeOf(to);
     // A source holding its water sends each particle round another wait, so that when it lets
     // go its water comes back as a run over a few seconds and not all in one substep.
     if (mode > 1.5) {
@@ -231,7 +250,12 @@ fn main(@builtin(global_invocation_id) id: vec3u) {
       parts[i].alive = 0.0;
       return;
     }
-    let src = sources[s];
+    // A source that has laid all its rate allows in this step sends it round a short wait.
+    if (atomicSub(&budget[to], 1) <= 0) {
+      parts[i].dry = ${LQ.queue.toFixed(2)} * hash(i ^ (sim.frame * 0x165667b1u));
+      return;
+    }
+    let src = sources[to];
     let r = vec2f(hash(i ^ (sim.frame * 0x9e3779b9u)), hash(i ^ (sim.frame * 0x85ebca6bu) ^ 0xc2b2ae35u));
     p.pos = src.inlet.xy + r * src.inlet.zw;
     p.vel = src.vel.xy;
@@ -257,7 +281,7 @@ fn main(@builtin(global_invocation_id) id: vec3u) {
   }
   let lost = own.x < 0 || own.y < 0 || own.x >= i32(sim.grid.x) || own.y >= i32(sim.grid.y);
   if (lost || (m & 4u) != 0u) {
-    retire(&p, i);
+    retire(&p, i, m >> ${LAID_SHIFT}u);
     parts[i] = p;
     return;
   }
@@ -333,7 +357,7 @@ fn main(@builtin(global_invocation_id) id: vec3u) {
   }
   p.pos = pos;
   p.vel = v;
-  if (p.dry > ${T.dryAfter.toFixed(1)} * (0.7 + 0.6 * hash(i))) { retire(&p, i); }
+  if (p.dry > ${T.dryAfter.toFixed(1)} * (0.7 + 0.6 * hash(i))) { retire(&p, i, 0u); }
   parts[i] = p;
 }
 `;
@@ -542,6 +566,12 @@ export async function createLiquid(canvas, { software = false } = {}) {
   // is no entry for any, until a reset or `source` says otherwise.
   const sourceBuf = device.createBuffer({ size: LQ.sources * 32, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
   const sourceData = new Float32Array(LQ.sources * 8);
+  // Each source's rate, particles a second (0 for none), what it is owed of a particle carried
+  // from one step to the next, and what it may lay in the step being sent.
+  const budgetBuf = device.createBuffer({ size: LQ.sources * 4, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST });
+  const rates = new Float64Array(LQ.sources);
+  const owed = new Float64Array(LQ.sources);
+  const budgetData = new Int32Array(LQ.sources);
 
   // Readings are copied here to be read back. There are a few, so a slow read never holds up a step.
   const idle = [];
@@ -583,11 +613,12 @@ export async function createLiquid(canvas, { software = false } = {}) {
       entries: resources.map((r, binding) => ({ binding, resource: r instanceof GPUTextureView ? r : { buffer: r } })),
     });
 
-  // One source's entry into the table, at its slot: `{ x, y, w, h, vx, vy, back, hold }`, or
+  // One source's entry into the table, at its slot: `{ x, y, w, h, vx, vy, back, hold, rate }`, or
   // null for none. The inlet is in level pixels and the velocity in pixels a second.
   function encodeSource(i, e) {
     const o = i * 8;
     sourceData.fill(0, o, o + 8);
+    rates[i] = e?.rate > 0 ? e.rate : 0;
     if (!e) return;
     sourceData[o] = e.x;
     sourceData[o + 1] = e.y;
@@ -609,10 +640,11 @@ export async function createLiquid(canvas, { software = false } = {}) {
     if (sources.length > LQ.sources) throw new Error(`The liquid takes ${LQ.sources} sources at most, not ${sources.length}.`);
     for (let i = 0; i < LQ.sources; i++) encodeSource(i, sources[i]);
     device.queue.writeBuffer(sourceBuf, 0, sourceData);
+    owed.fill(0);
     groups = {
       splat: bind(splat, [simBuf, partBuf, accBuf, maskView]),
       smooth: bind(smooth, [simBuf, accBuf, gridBuf, maskView]),
-      update: bind(update, [simBuf, partBuf, gridBuf, maskView, sourceBuf]),
+      update: bind(update, [simBuf, partBuf, gridBuf, maskView, sourceBuf, budgetBuf]),
       probe: bind(probe, [simBuf, accBuf, rectBuf, sumBuf]),
       body: bind(body, [viewBuf, gridBuf]),
       points: bind(points, [viewBuf, partBuf, maskView]),
@@ -703,6 +735,18 @@ export async function createLiquid(canvas, { software = false } = {}) {
     simF[15] = T.viscosity;
     device.queue.writeBuffer(simBuf, 0, simData);
     device.queue.writeBuffer(rectBuf, 0, s.rects);
+    // What each source may lay again in this step's substeps: its rate's share of the step, the
+    // part of a particle left over owed to the next.
+    for (let i = 0; i < LQ.sources; i++) {
+      if (!rates[i]) {
+        budgetData[i] = UNLIMITED;
+        continue;
+      }
+      owed[i] += rates[i] * T.step;
+      budgetData[i] = Math.floor(owed[i]);
+      owed[i] -= budgetData[i];
+    }
+    device.queue.writeBuffer(budgetBuf, 0, budgetData);
 
     const enc = device.createCommandEncoder();
     const groupsOf = Math.ceil(count / 64);

@@ -69,6 +69,7 @@ export const EFFECTS = {
   fountain: (await import('./fountain.js')).default,
   crate: (await import('./crate.js')).default,
   frost: (await import('./frost.js')).default,
+  pipe: (await import('./pipe.js')).default,
 };
 
 // Every kind's numbers for one module and one place in it, gathered into one object: the very

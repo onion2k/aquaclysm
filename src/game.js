@@ -109,12 +109,18 @@ export function createGame(level, kinds = KINDS) {
   const defs = level.parts ?? [];
   const byId = {};
   const among = {};
-  const parts = defs.map((def) => {
+  // Each source's place in the table of inlets, which is the order the particles were told their
+  // source in: every part that is a source, in the level's order, as `sources(level)` counts them.
+  // A kind is told its part's place as it is made (a part that says where in the mask its water
+  // is to be laid again by it needs to know it), and the game keeps it to relay inlets by.
+  let sourceAt = 0;
+  const sourceOf = defs.map((def) => (isSource(kinds[def.kind], def) ? sourceAt++ : -1));
+  const parts = defs.map((def, i) => {
     const kind = kinds[def.kind];
     if (!kind) throw new Error(`${name}: part "${def.id}" is of kind "${def.kind}", and there is no such kind`);
     if (def.id === undefined || def.id === null) throw new Error(`${name}: a part of kind "${def.kind}" has no id`);
     if (byId[def.id]) throw new Error(`${name}: two parts are called "${def.id}"`);
-    const part = kind.create ? kind.create(def, level) : { ...def };
+    const part = kind.create ? kind.create(def, level, { source: sourceOf[i] }) : { ...def };
     part.kind = def.kind;
     part.id = def.id;
     part.from = def.from ?? null;
@@ -152,10 +158,7 @@ export function createGame(level, kinds = KINDS) {
   // a part may share with its entry (a raft's `rest`, a crate's `base`) and never writes. A copy of
   // the game (`snapshot`) keeps these as they are rather than copying them.
   wired.shared = reachable(level);
-  // Each source's place in the table of inlets, which is the order the particles were told their
-  // source in: every part that is a source, in the level's order, as `sources(level)` counts them.
-  let sourceAt = 0;
-  wired.source = parts.map((p, i) => (isSource(wired.kinds[i], defs[i]) ? sourceAt++ : -1));
+  wired.source = sourceOf;
   let slot = PLAYER_PROBES;
   parts.forEach((p, i) => {
     const boxes = wired.kinds[i].probes?.(p) ?? NONE;
