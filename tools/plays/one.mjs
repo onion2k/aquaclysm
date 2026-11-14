@@ -6,10 +6,14 @@
 // valve rather than flying there (tools/reach.mjs is what shows the flights are possible), then
 // lets the liquid do the rest and holds the real controls to swim, jet out and walk to the exit.
 // Every part is found by its id in level one, in the page as `sluice.game.byId`.
+//
+// It is a set-up and then beats, each begun at a stage of the level (tools/beats.js): a beat leans on
+// nothing an earlier one left in a variable, only on the page, so that it can be begun from what was
+// kept at its stage (`node tools/play.mjs --from "<stage>"`).
 import { TILE } from '../../src/level.js';
 import { T } from '../../src/tuning.js';
 
-export default async function play({ read, teleport, hold, waitGame, waitFor, gameTime, page, speed, check, shot, parts, byId, stage }) {
+export function setup({ read, teleport, parts, byId }) {
   const kind = (k) => parts.filter((p) => p.kind === k);
   const valves = kind('valve');
   const gems = kind('gem');
@@ -19,173 +23,199 @@ export default async function play({ read, teleport, hold, waitGame, waitFor, ga
   const sprout = (id) => read((id) => ({ ...sluice.game.byId[id], n: Math.round(sluice.sensors[sluice.game.byId[id].slot * 4]) }), id);
   const drunk = (s) => `sensor ${s.n}, drunk ${s.water.toFixed(2)}`;
   const intoValve = (i) => teleport(valves[i].x + 3, valves[i].y + 1);
+  return { kind, valves, gems, lift, pit, raft, trough, SPROUT, sprout, drunk, intoValve };
+}
 
+export async function opening({ read, waitGame, shot }) {
   console.log(`particles: ${await read(() => sluice.particles)}, post pass: ${await read(() => sluice.posted)}`);
   await waitGame(1);
   await shot('0-start');
-  await stage('start');
-
-  const gem = gems[0];
-  await teleport(gem.x - T.playerW / 2, gem.y - T.playerH / 2);
-  await waitFor(() => sluice.game.tally.gems.got > 0, 1);
-  const took = await read(() => ({ got: sluice.game.tally.gems.got, total: sluice.game.tally.gems.total, said: sluice.log.filter((e) => e.type === 'gem') }));
-  check('a gem is taken by touch, and said once', took.got === 1 && took.said.length === 1 && took.said[0].got === 1 && took.said[0].x === gem.x, `${took.got} of ${took.total}`);
-
-  await intoValve(0);
-  const gate = await waitFor(() => sluice.game.byId.gate.open >= 1, 12);
-  check('valve 1 fills the bucket and the gate opens', gate, `bucket ${Math.round(await read(() => sluice.sensors[sluice.game.byId.bucket.slot * 4]))} of ${T.bucketNeed}`);
-  await shot('1-gate');
-  const first = await waitFor(() => sluice.game.byId.sprout1.open, 15);
-  check("the bucket's overflow waters the first sprout into flower", first && (await read(() => sluice.log.filter((e) => e.type === 'bloom' && e.id === 'sprout1').length)) === 1, drunk(await sprout(SPROUT.overflow)));
-  await shot('1-bloom');
-
-  // The gem in the bucket is under water now. The player cannot dive, only fall, so a drop from the tank's floor has to carry them down to it.
-  const sunk = gems[2];
-  await teleport(sunk.x - T.playerW / 2, valves[0].y);
-  const dived = await waitFor(() => sluice.game.byId.gem3.taken, 3);
-  check('a drop into the full bucket reaches the gem in it', sunk.id === 'gem3' && dived, `feet at ${Math.round(await read(() => sluice.game.player.y + sluice.tuning.playerH))}, gem at ${sunk.y}`);
-  // The gate has been open since the first valve; said here, once its bloom and its gem are seen.
-  await stage('gate open');
-
-  await intoValve(1);
-  const charged = await waitFor(() => sluice.game.byId.lift.charge >= 1, 12);
-  check('valve 2 fills the well', charged, `well ${Math.round(await read(() => sluice.sensors[sluice.game.byId.well.slot * 4]))} of ${T.wellFull}`);
-  await shot('2-well');
-  await teleport((lift.x + lift.w / 2) * TILE - T.playerW / 2, lift.y * TILE - T.playerH);
-  const top = await waitFor(() => sluice.game.byId.lift.rise >= sluice.game.byId.lift.travel, 8);
-  const rode = await read(() => sluice.game.player.y + sluice.tuning.playerH);
-  check('the lift carries the player to the top', top && Math.abs(rode - (lift.y * TILE - lift.travel)) <= 3, `feet at ${Math.round(rode)}`);
-  await shot('3-lift');
-
-  // By now two tanks have emptied beside it, and the trough's sprout must still be dry: its water
-  // is the trough's, and only the jetpack sends that anywhere.
-  const aside = await sprout(SPROUT.trough);
-  check('nothing waters the sprout under the trough by itself', aside.water === 0 && !aside.open, drunk(aside));
-
-  // Then the player drops into the trough, at the end away from its lip, and lifts off in short
-  // burns, as someone playing in a puddle would, until the wash has thrown enough over the lip.
-  await teleport((trough.x + trough.w) * TILE - T.playerW - 1, trough.y * TILE - T.playerH - 2);
-  let hops = 0;
-  let thrown = false;
-  while (!thrown && hops < 16) {
-    await hold({ jet: false });
-    await waitGame(0.5);
-    await hold({ jet: true });
-    thrown = await waitFor(() => sluice.game.byId.sprout2.open, 0.35);
-    hops++;
-    if (hops === 3) await shot('3-trough');
-  }
-  await hold({ jet: false });
-  if (!thrown) thrown = await waitFor(() => sluice.game.byId.sprout2.open, 3);
-  check("the jetpack's wash throws the trough's water onto its sprout", thrown, `${hops} burns, ${drunk(await sprout(SPROUT.trough))}`);
-  // The well has been full since the second valve; said here, once the lift and the trough are seen.
-  await stage('well full');
-
-  await intoValve(2);
-  const door = await waitFor(() => sluice.game.byId.door.open >= 1, 12);
-  check('valve 3 turns the wheel and the door opens', door, `wheel ${(await read(() => sluice.game.byId.wheel.progress)).toFixed(2)}`);
-  await shot('4-wheel');
-  await stage('door open, pit dry');
-  await waitGame(10);
-  const flood = await read(() => sluice.sensors[sluice.game.byId.pit.slot * 4]);
-  check('the pit floods', flood > 4200, `${Math.round(flood)} particles`);
-  const under = await waitFor(() => sluice.game.byId.sprout4.open, 4);
-  check('the culvert carries water over the sprout under the grate', under, drunk(await sprout(SPROUT.culvert)));
-  await stage('pit flooded, shaft dry');
-
-  await intoValve(3);
-  const last = await waitFor(() => sluice.game.byId.sprout3.open, 12);
-  check('the little tank on the far bank waters the sprout by the exit', last, drunk(await sprout(SPROUT.bank)));
-  await shot('4-bank');
-
-  // The secret shaft: its valve is a short burn over the raft, so the player comes down aboard,
-  // and stands there while the shaft floods. The ride is watched the whole way up: the raft must
-  // rise, the player must stay on its deck, and nothing may put them inside a wall.
-  // The cache is the gems over the shelf, which runs from the shaft's brim out over the pit.
-  const brim = raft.y - raft.travel + T.playerH;
-  const cache = gems.filter((m) => m.y < brim && m.x < raft.x && m.x > raft.x - 8 * TILE).map((m) => m.id);
-  const gold = gems.find((m) => m.gold).id;
-  await intoValve(valves.length - 1);
-  const ride = { samples: 0, aboard: 0, worst: 0, back: 0, filling: false };
-  let deck = raft.y;
-  const until = (await gameTime()) + 25;
-  while ((await gameTime()) < until) {
-    const s = await read(() => {
-      const g = sluice.game;
-      const r = g.byId.raft;
-      const p = g.player;
-      return { y: r.y, rise: r.rise, feet: p.y + sluice.tuning.playerH, on: p.onGround, x: p.x };
-    });
-    // From the first look at them standing on the deck, they are counted as aboard while their
-    // feet are on it. A teleport leaves `onGround` as it was, so the fall onto it is not counted.
-    const aboard = s.on && Math.abs(s.feet - s.y) < 1 && s.x + T.playerW > raft.x && s.x < raft.x + raft.w;
-    if (aboard || ride.samples) {
-      ride.samples++;
-      if (aboard) ride.aboard++;
-      ride.worst = Math.max(ride.worst, Math.abs(s.feet - s.y));
-    }
-    if (s.y > deck) ride.back++;
-    deck = s.y;
-    if (!ride.filling && s.rise > raft.travel / 2) {
-      ride.filling = true;
-      await shot('5-shaft-filling');
-    }
-    if (s.rise >= raft.travel) break;
-    await page.waitForTimeout(150 / speed);
-  }
-  // Each part's sensors are where the game handed them out, from its `slot`: the raft's is all of its shaft.
-  const atTop = await read(() => {
-    const r = sluice.game.byId.raft;
-    return { rise: r.rise, y: r.y, feet: sluice.game.player.y + sluice.tuning.playerH, n: Math.round(sluice.sensors[r.slot * 4]) };
-  });
-  check('the secret valve floods the shaft and the raft rises to the top', atTop.rise >= raft.travel, `rise ${atTop.rise.toFixed(1)} of ${raft.travel}, shaft ${atTop.n} of ${T.raftFull}`);
-  check('carrying the player on its deck the whole way, never stepping back', atTop.feet === atTop.y && ride.samples >= 5 && ride.aboard >= ride.samples * 0.95 && ride.worst <= 2 * 2 && ride.back === 0, `${ride.aboard} of ${ride.samples} looks aboard, feet off the deck by ${ride.worst.toFixed(1)}px at most, ${ride.back} steps down`);
-  await shot('5-shaft-top');
-  await waitGame(3);
-  const held = await read(() => ({ y: sluice.game.byId.raft.y, n: Math.round(sluice.sensors[sluice.game.byId.raft.slot * 4]) }));
-  check('the shaft holds its water and the raft stays up', held.y === atTop.y && held.n > T.raftFull, `deck at ${held.y}, shaft ${held.n}`);
-
-  // The cache is on the shelf beside the brim: walk off the raft onto it and along it.
-  const before = await read(() => sluice.log.filter((e) => e.type === 'gem').length);
-  const cacheTaken = (list) => read((list) => list.every((id) => sluice.game.byId[id].taken), list);
-  await hold({ left: true });
-  const walkEnd = (await gameTime()) + 4;
-  while (!(await cacheTaken(cache)) && (await gameTime()) < walkEnd) await page.waitForTimeout(150 / speed);
-  await hold({ left: false });
-  const took2 = await read(([list, before]) => ({ taken: list.map((id) => sluice.game.byId[id].taken), said: sluice.log.filter((e) => e.type === 'gem').slice(before) }), [cache, before]);
-  check(
-    'walking onto the shelf takes the cache and the golden gem, each once',
-    cache.length === 4 && cache.includes(gold) && took2.taken.every(Boolean) && took2.said.length === 4,
-    `${took2.taken.filter(Boolean).length} of ${cache.length} taken, ${took2.said.length} said`,
-  );
-  await shot('5-shelf');
-  // The shaft has been flooded since the raft reached the top; said here, once its cache is taken.
-  await stage('shaft flooded');
-  // The level's last three stages are never come to by this play, and are not said: the shelf with
-  // the shaft dry (the shelf is got to only on the raft, and the water does not leave the shaft),
-  // under the raft at the top, and beside the raft in the dry shaft (the player comes down onto the
-  // raft from the secret valve, and is never beside it or under it).
-
-  await teleport((pit.x + 10) * TILE, pit.y * TILE - 24);
-  await waitGame(4);
-  const floating = await read(() => ({ y: sluice.game.player.y, wet: sluice.game.player.wet }));
-  const surface = pit.y * TILE;
-  check('the player floats at the surface', floating.wet > 0.2 && Math.abs(floating.y + T.playerH - surface) < 20, `feet at ${Math.round(floating.y + T.playerH)}, surface near ${surface}`);
-  await shot('5-float');
-
-  await hold({ right: true });
-  await waitGame(2);
-  await hold({ right: true, jet: true });
-  await waitGame(1.2);
-  await hold({ right: true, jet: false });
-  const won = await waitFor(() => sluice.game.won, 6);
-  await hold({ right: false });
-  check('swimming across and jetting out reaches the exit', won);
-  // The win is said by the exit that was reached, where it is.
-  const win = await read(() => sluice.log.filter((e) => e.type === 'win'));
-  check('and the win names that exit, at its middle', win.length === 1 && win[0].id === 'exit' && win[0].x === byId.exit.x + byId.exit.w / 2 && win[0].y === byId.exit.y + byId.exit.h / 2, JSON.stringify(win));
-  await waitGame(0.3);
-  await shot('6-exit');
-  const end = await read(() => ({ best: sluice.best, at: sluice.game.wonAt, gems: sluice.game.tally.gems.got, blooms: sluice.game.tally.blooms.got }));
-  check('the run is kept as the best', end.best.time !== null && end.best.time <= end.at && end.best.gems >= end.gems && end.best.blooms >= end.blooms && end.blooms >= 3, `${end.at.toFixed(1)}s, ${end.gems} gems, ${end.blooms} blooms; best ${JSON.stringify(end.best)}`);
 }
+
+export const beats = [
+  {
+    stage: 'start',
+    async run({ read, teleport, waitFor, check, shot, valves, gems, SPROUT, sprout, drunk, intoValve }) {
+      const gem = gems[0];
+      await teleport(gem.x - T.playerW / 2, gem.y - T.playerH / 2);
+      await waitFor(() => sluice.game.tally.gems.got > 0, 1);
+      const took = await read(() => ({ got: sluice.game.tally.gems.got, total: sluice.game.tally.gems.total, said: sluice.log.filter((e) => e.type === 'gem') }));
+      check('a gem is taken by touch, and said once', took.got === 1 && took.said.length === 1 && took.said[0].got === 1 && took.said[0].x === gem.x, `${took.got} of ${took.total}`);
+
+      await intoValve(0);
+      const gate = await waitFor(() => sluice.game.byId.gate.open >= 1, 12);
+      check('valve 1 fills the bucket and the gate opens', gate, `bucket ${Math.round(await read(() => sluice.sensors[sluice.game.byId.bucket.slot * 4]))} of ${T.bucketNeed}`);
+      await shot('1-gate');
+      const first = await waitFor(() => sluice.game.byId.sprout1.open, 15);
+      check("the bucket's overflow waters the first sprout into flower", first && (await read(() => sluice.log.filter((e) => e.type === 'bloom' && e.id === 'sprout1').length)) === 1, drunk(await sprout(SPROUT.overflow)));
+      await shot('1-bloom');
+
+      // The gem in the bucket is under water now. The player cannot dive, only fall, so a drop from the tank's floor has to carry them down to it.
+      const sunk = gems[2];
+      await teleport(sunk.x - T.playerW / 2, valves[0].y);
+      const dived = await waitFor(() => sluice.game.byId.gem3.taken, 3);
+      check('a drop into the full bucket reaches the gem in it', sunk.id === 'gem3' && dived, `feet at ${Math.round(await read(() => sluice.game.player.y + sluice.tuning.playerH))}, gem at ${sunk.y}`);
+      // The gate has been open since the first valve; said here, once its bloom and its gem are seen.
+    },
+  },
+  {
+    stage: 'gate open',
+    async run({ read, teleport, hold, waitGame, waitFor, check, shot, lift, trough, SPROUT, sprout, drunk, intoValve }) {
+      await intoValve(1);
+      const charged = await waitFor(() => sluice.game.byId.lift.charge >= 1, 12);
+      check('valve 2 fills the well', charged, `well ${Math.round(await read(() => sluice.sensors[sluice.game.byId.well.slot * 4]))} of ${T.wellFull}`);
+      await shot('2-well');
+      await teleport((lift.x + lift.w / 2) * TILE - T.playerW / 2, lift.y * TILE - T.playerH);
+      const top = await waitFor(() => sluice.game.byId.lift.rise >= sluice.game.byId.lift.travel, 8);
+      const rode = await read(() => sluice.game.player.y + sluice.tuning.playerH);
+      check('the lift carries the player to the top', top && Math.abs(rode - (lift.y * TILE - lift.travel)) <= 3, `feet at ${Math.round(rode)}`);
+      await shot('3-lift');
+
+      // By now two tanks have emptied beside it, and the trough's sprout must still be dry: its water
+      // is the trough's, and only the jetpack sends that anywhere.
+      const aside = await sprout(SPROUT.trough);
+      check('nothing waters the sprout under the trough by itself', aside.water === 0 && !aside.open, drunk(aside));
+
+      // Then the player drops into the trough, at the end away from its lip, and lifts off in short
+      // burns, as someone playing in a puddle would, until the wash has thrown enough over the lip.
+      await teleport((trough.x + trough.w) * TILE - T.playerW - 1, trough.y * TILE - T.playerH - 2);
+      let hops = 0;
+      let thrown = false;
+      while (!thrown && hops < 16) {
+        await hold({ jet: false });
+        await waitGame(0.5);
+        await hold({ jet: true });
+        thrown = await waitFor(() => sluice.game.byId.sprout2.open, 0.35);
+        hops++;
+        if (hops === 3) await shot('3-trough');
+      }
+      await hold({ jet: false });
+      if (!thrown) thrown = await waitFor(() => sluice.game.byId.sprout2.open, 3);
+      check("the jetpack's wash throws the trough's water onto its sprout", thrown, `${hops} burns, ${drunk(await sprout(SPROUT.trough))}`);
+      // The well has been full since the second valve; said here, once the lift and the trough are seen.
+    },
+  },
+  {
+    stage: 'well full',
+    async run({ read, waitFor, check, shot, intoValve }) {
+      await intoValve(2);
+      const door = await waitFor(() => sluice.game.byId.door.open >= 1, 12);
+      check('valve 3 turns the wheel and the door opens', door, `wheel ${(await read(() => sluice.game.byId.wheel.progress)).toFixed(2)}`);
+      await shot('4-wheel');
+    },
+  },
+  {
+    stage: 'door open, pit dry',
+    async run({ read, waitGame, waitFor, check, pit, SPROUT, sprout, drunk }) {
+      await waitGame(10);
+      const flood = await read(() => sluice.sensors[sluice.game.byId.pit.slot * 4]);
+      check('the pit floods', flood > 4200, `${Math.round(flood)} particles`);
+      const under = await waitFor(() => sluice.game.byId.sprout4.open, 4);
+      check('the culvert carries water over the sprout under the grate', under, drunk(await sprout(SPROUT.culvert)));
+    },
+  },
+  {
+    stage: 'pit flooded, shaft dry',
+    async run({ read, teleport, hold, waitGame, waitFor, gameTime, page, speed, check, shot, valves, gems, pit, raft, SPROUT, sprout, drunk, intoValve }) {
+      await intoValve(3);
+      const last = await waitFor(() => sluice.game.byId.sprout3.open, 12);
+      check('the little tank on the far bank waters the sprout by the exit', last, drunk(await sprout(SPROUT.bank)));
+      await shot('4-bank');
+
+      // The secret shaft: its valve is a short burn over the raft, so the player comes down aboard,
+      // and stands there while the shaft floods. The ride is watched the whole way up: the raft must
+      // rise, the player must stay on its deck, and nothing may put them inside a wall.
+      // The cache is the gems over the shelf, which runs from the shaft's brim out over the pit.
+      const brim = raft.y - raft.travel + T.playerH;
+      const cache = gems.filter((m) => m.y < brim && m.x < raft.x && m.x > raft.x - 8 * TILE).map((m) => m.id);
+      const gold = gems.find((m) => m.gold).id;
+      await intoValve(valves.length - 1);
+      const ride = { samples: 0, aboard: 0, worst: 0, back: 0, filling: false };
+      let deck = raft.y;
+      const until = (await gameTime()) + 25;
+      while ((await gameTime()) < until) {
+        const s = await read(() => {
+          const g = sluice.game;
+          const r = g.byId.raft;
+          const p = g.player;
+          return { y: r.y, rise: r.rise, feet: p.y + sluice.tuning.playerH, on: p.onGround, x: p.x };
+        });
+        // From the first look at them standing on the deck, they are counted as aboard while their
+        // feet are on it. A teleport leaves `onGround` as it was, so the fall onto it is not counted.
+        const aboard = s.on && Math.abs(s.feet - s.y) < 1 && s.x + T.playerW > raft.x && s.x < raft.x + raft.w;
+        if (aboard || ride.samples) {
+          ride.samples++;
+          if (aboard) ride.aboard++;
+          ride.worst = Math.max(ride.worst, Math.abs(s.feet - s.y));
+        }
+        if (s.y > deck) ride.back++;
+        deck = s.y;
+        if (!ride.filling && s.rise > raft.travel / 2) {
+          ride.filling = true;
+          await shot('5-shaft-filling');
+        }
+        if (s.rise >= raft.travel) break;
+        await page.waitForTimeout(150 / speed);
+      }
+      // Each part's sensors are where the game handed them out, from its `slot`: the raft's is all of its shaft.
+      const atTop = await read(() => {
+        const r = sluice.game.byId.raft;
+        return { rise: r.rise, y: r.y, feet: sluice.game.player.y + sluice.tuning.playerH, n: Math.round(sluice.sensors[r.slot * 4]) };
+      });
+      check('the secret valve floods the shaft and the raft rises to the top', atTop.rise >= raft.travel, `rise ${atTop.rise.toFixed(1)} of ${raft.travel}, shaft ${atTop.n} of ${T.raftFull}`);
+      check('carrying the player on its deck the whole way, never stepping back', atTop.feet === atTop.y && ride.samples >= 5 && ride.aboard >= ride.samples * 0.95 && ride.worst <= 2 * 2 && ride.back === 0, `${ride.aboard} of ${ride.samples} looks aboard, feet off the deck by ${ride.worst.toFixed(1)}px at most, ${ride.back} steps down`);
+      await shot('5-shaft-top');
+      await waitGame(3);
+      const held = await read(() => ({ y: sluice.game.byId.raft.y, n: Math.round(sluice.sensors[sluice.game.byId.raft.slot * 4]) }));
+      check('the shaft holds its water and the raft stays up', held.y === atTop.y && held.n > T.raftFull, `deck at ${held.y}, shaft ${held.n}`);
+
+      // The cache is on the shelf beside the brim: walk off the raft onto it and along it.
+      const before = await read(() => sluice.log.filter((e) => e.type === 'gem').length);
+      const cacheTaken = (list) => read((list) => list.every((id) => sluice.game.byId[id].taken), list);
+      await hold({ left: true });
+      const walkEnd = (await gameTime()) + 4;
+      while (!(await cacheTaken(cache)) && (await gameTime()) < walkEnd) await page.waitForTimeout(150 / speed);
+      await hold({ left: false });
+      const took2 = await read(([list, before]) => ({ taken: list.map((id) => sluice.game.byId[id].taken), said: sluice.log.filter((e) => e.type === 'gem').slice(before) }), [cache, before]);
+      check(
+        'walking onto the shelf takes the cache and the golden gem, each once',
+        cache.length === 4 && cache.includes(gold) && took2.taken.every(Boolean) && took2.said.length === 4,
+        `${took2.taken.filter(Boolean).length} of ${cache.length} taken, ${took2.said.length} said`,
+      );
+      await shot('5-shelf');
+      // The shaft has been flooded since the raft reached the top; said here, once its cache is taken.
+    },
+  },
+  {
+    stage: 'shaft flooded',
+    async run({ read, teleport, hold, waitGame, waitFor, check, shot, byId, gems, pit, raft }) {
+      // The level's last three stages are never come to by this play, and are not said: the shelf with
+      // the shaft dry (the shelf is got to only on the raft, and the water does not leave the shaft),
+      // under the raft at the top, and beside the raft in the dry shaft (the player comes down onto the
+      // raft from the secret valve, and is never beside it or under it).
+
+      await teleport((pit.x + 10) * TILE, pit.y * TILE - 24);
+      await waitGame(4);
+      const floating = await read(() => ({ y: sluice.game.player.y, wet: sluice.game.player.wet }));
+      const surface = pit.y * TILE;
+      check('the player floats at the surface', floating.wet > 0.2 && Math.abs(floating.y + T.playerH - surface) < 20, `feet at ${Math.round(floating.y + T.playerH)}, surface near ${surface}`);
+      await shot('5-float');
+
+      await hold({ right: true });
+      await waitGame(2);
+      await hold({ right: true, jet: true });
+      await waitGame(1.2);
+      await hold({ right: true, jet: false });
+      const won = await waitFor(() => sluice.game.won, 6);
+      await hold({ right: false });
+      check('swimming across and jetting out reaches the exit', won);
+      // The win is said by the exit that was reached, where it is.
+      const win = await read(() => sluice.log.filter((e) => e.type === 'win'));
+      check('and the win names that exit, at its middle', win.length === 1 && win[0].id === 'exit' && win[0].x === byId.exit.x + byId.exit.w / 2 && win[0].y === byId.exit.y + byId.exit.h / 2, JSON.stringify(win));
+      await waitGame(0.3);
+      await shot('6-exit');
+      const end = await read(() => ({ best: sluice.best, at: sluice.game.wonAt, gems: sluice.game.tally.gems.got, blooms: sluice.game.tally.blooms.got }));
+      check('the run is kept as the best', end.best.time !== null && end.best.time <= end.at && end.best.gems >= end.gems && end.best.blooms >= end.blooms && end.blooms >= 3, `${end.at.toFixed(1)}s, ${end.gems} gems, ${end.blooms} blooms; best ${JSON.stringify(end.best)}`);
+    },
+  },
+];

@@ -62,8 +62,8 @@
 // The carry comes to a stage only by setting the player down on goals, so a stage come to by melting
 // ice, or one holding a gift, or one that sets the player down somewhere of its own (`from`), it
 // cannot come to. The level's play-through can: it brings the real game to every stage with the real
-// water and the real controls, and says where (`await stage(name)` in tools/plays/<id>.mjs, a name
-// from the level's `stages`; a name the level does not list is refused). There the play is stopped,
+// water and the real controls, and says where (each of its beats begins at a stage, a name from the
+// level's `stages`, tools/beats.js; a name the level does not list is refused). There the play is stopped,
 // the water waited for as a carry waits for it, the stage swept as above from the proof's resting
 // places at that stage, the player put back where they were with the controls they held, and the
 // play let go on. Nothing wanders unless `--minutes` asks, and then only once the play has ended.
@@ -130,6 +130,7 @@ import { carryPlan, coverage, squareOf, uncarried } from './wander/carry.js';
 import { askedAt, nameOf, openFrom, predictSettle, sayChanges, stageIndex, stateChanges, touchState, watchedStages } from './wander/along.js';
 import { sweepPlaces, sweepOrder, sweepStage, moving, STILL } from './wander/sweep.js';
 import { wanderer } from './wander/player.js';
+import { loadPlay, kitFor, runBeats } from './beats.js';
 
 const arg = (name, fallback = null) => {
   const i = process.argv.indexOf(name);
@@ -710,7 +711,11 @@ async function wander() {
   const playChecks = [];
   let playError = null;
   if (along) {
-    const play = (await import(playFile.href)).default;
+    const play = await loadPlay(playId);
+    if (play.refused) {
+      console.log(`FAIL ${play.refused}`);
+      process.exit(1);
+    }
     const parts = await read(() => sluice.game.level.parts);
     const byId = Object.fromEntries(parts.map((p) => [p.id, p]));
     const check = (name, ok, detail = '') => {
@@ -719,7 +724,7 @@ async function wander() {
     };
     const playBegan = Date.now();
     try {
-      await play({ ...tool, check, shot: async () => {}, parts, byId, stage: stageHook });
+      await runBeats(play, kitFor(play, { ...tool, check, shot: async () => {}, parts, byId }), { hook: stageHook });
     } catch (e) {
       playError = e.message;
       console.log(`the play stopped: ${e.message}`);
