@@ -288,7 +288,9 @@ const SPLITS = [
 // wheel winds in sixteen seconds or so, so the clock no longer waits on chance), gold a little
 // under that, silver half as long again and bronze twice. That run is moved between the beats
 // rather than flown, and also waits on its checks and takes in the golden gem, the long way round
-// and the route for the quick: no person has played against these.
+// and the route for the quick: no person has played against these. Since slivers of ice crumble
+// (2026-11-14) the fall burns through in under four seconds and the same run takes 68: the medals
+// are set from that.
 const MEDALS = [
   { name: 'gold', time: 65 },
   { name: 'silver', time: 100 },
