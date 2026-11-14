@@ -1,5 +1,6 @@
 // Holds the settings and the still screen: the record, the motion the camera and the post pass
-// are given, the settings screen and the way to it, and the readouts' blinks. The plain logic is
+// are given, the settings screen and the way to it, the readouts' blinks, and the keys: given to a
+// control, swapped, refused, two to a control, put back, read back damaged, and answered in play. The plain logic is
 // driven in Node with made-up stores and a made-up player; the rest in a real page in mode `dry`,
 // which needs no GPU, so the post pass is not there and what it would have been passed is read
 // from `sluice.passed`, which is worked out without it.
@@ -14,14 +15,20 @@ import './steady.mjs';
 import { createHash } from 'node:crypto';
 import { readFileSync, readdirSync } from 'node:fs';
 import { open } from './browser.mjs';
+import { mkdirSync } from 'node:fs';
+
+// `--shots <folder>` keeps pictures of the list of controls.
+const shotsAt = process.argv.indexOf('--shots');
+const shots = shotsAt < 0 ? null : process.argv[shotsAt + 1];
+if (shots) mkdirSync(shots, { recursive: true });
 import { T } from '../src/tuning.js';
 import { createCamera, CAM } from '../src/camera.js';
 import { createFx } from '../src/fx.js';
 import { createGame } from '../src/game.js';
 import { buildLevel } from '../src/level.js';
 import { createShell } from '../src/shell.js';
-import { SETTINGS, CHOICES, start, loadSettings, saveSettings, putBack, nextChoice, withChoice, motionOf, pictureOf, cleanSettings } from '../src/settings.js';
-import { LINES, screenKey, screenTouch, openScreen } from '../src/settings-screen.js';
+import { SETTINGS, CHOICES, KEYS, KEPT, start, loadSettings, saveSettings, putBack, nextChoice, withChoice, withKey, cleanKeys, motionOf, pictureOf, cleanSettings } from '../src/settings.js';
+import { LINES, linesOf, screenKey, screenTouch, openScreen } from '../src/settings-screen.js';
 
 let failed = 0;
 const check = (name, ok, detail = '') => {
@@ -47,8 +54,11 @@ const fakeStore = (entries = {}) => {
   };
 };
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
-const FULL = { motion: 'full', picture: 'auto', sound: 'on' };
-const STILL = { motion: 'still', picture: 'auto', sound: 'on' };
+const FULL = { motion: 'full', picture: 'auto', sound: 'on', keys: KEYS };
+const STILL = { motion: 'still', picture: 'auto', sound: 'on', keys: KEYS };
+// The three choices alone, as the page's checks read them.
+const FULL3 = { motion: 'full', picture: 'auto', sound: 'on' };
+const three = (s) => ({ motion: s.motion, picture: s.picture, sound: s.sound });
 
 console.log('-- the record, from made-up stores');
 {
@@ -56,7 +66,7 @@ console.log('-- the record, from made-up stores');
   check('a browser that asks for reduced motion starts still', same(start({ reducedMotion: true }), STILL) && same(loadSettings(fakeStore(), { reducedMotion: true }), STILL));
   const store = fakeStore();
   const kept = saveSettings({ motion: 'less', picture: 'high', sound: 'off' }, store);
-  check('what is saved is read back', same(loadSettings(store), kept) && same(kept, { motion: 'less', picture: 'high', sound: 'off' }), store.data.get(SETTINGS.key));
+  check('what is saved is read back', same(loadSettings(store), kept) && same(kept, { motion: 'less', picture: 'high', sound: 'off', keys: KEYS }), store.data.get(SETTINGS.key));
   saveSettings({ motion: 'full', picture: 'auto', sound: 'on' }, store);
   check('a player who chose full keeps it on a browser that asks for reduced motion', loadSettings(store, { reducedMotion: true }).motion === 'full');
   const damaged = ['{not json', '[]', 'null', '7', '"full"', JSON.stringify({ v: 2, motion: 'less' }), JSON.stringify({ motion: 'less' }), JSON.stringify({ v: 1, motion: 'less', pad: 'x'.repeat(SETTINGS.most) })];
@@ -64,9 +74,9 @@ console.log('-- the record, from made-up stores');
   check('a damaged record gives every default', bad.length === 0, bad.join(' | '));
   const broken = fakeStore({ [SETTINGS.key]: JSON.stringify({ v: 1, motion: 'less' }) });
   broken.broken = true;
-  check('a store that cannot be read gives the defaults, and one that cannot be written keeps them for the visit', same(loadSettings(broken, { reducedMotion: true }), STILL) && same(saveSettings({ motion: 'less', picture: 'low', sound: 'on' }, broken), { motion: 'less', picture: 'low', sound: 'on' }));
+  check('a store that cannot be read gives the defaults, and one that cannot be written keeps them for the visit', same(loadSettings(broken, { reducedMotion: true }), STILL) && same(saveSettings({ motion: 'less', picture: 'low', sound: 'on' }, broken), { motion: 'less', picture: 'low', sound: 'on', keys: KEYS }));
   const mixed = loadSettings(fakeStore({ [SETTINGS.key]: JSON.stringify({ v: 1, motion: 'wobbly', picture: 'high', sound: 7, extra: 'x' }) }), { reducedMotion: true });
-  check('a field that is not one of its choices is its default, field by field', same(mixed, { motion: 'still', picture: 'high', sound: 'on' }), JSON.stringify(mixed));
+  check('a field that is not one of its choices is its default, field by field', same(mixed, { motion: 'still', picture: 'high', sound: 'on', keys: KEYS }), JSON.stringify(mixed));
   check('a field from the prototype chain or a number is no choice', cleanSettings({ v: 1, motion: 'constructor', picture: 0, sound: 'toString' }).motion === 'full' && cleanSettings({ v: 1, picture: 0 }).picture === 'auto');
   const back = fakeStore({ [SETTINGS.key]: JSON.stringify({ v: 1, motion: 'less', picture: 'low', sound: 'off' }) });
   const given = putBack(back);
@@ -74,7 +84,80 @@ console.log('-- the record, from made-up stores');
   check('a setting goes round its choices either way', nextChoice(FULL, 'motion') === 'less' && nextChoice({ motion: 'still' }, 'motion') === 'full' && nextChoice(FULL, 'motion', -1) === 'still' && nextChoice(FULL, 'sound') === 'off' && nextChoice(FULL, 'picture', -1) === 'high');
   check('a choice that is not one changes nothing', withChoice(FULL, 'motion', 'wobbly') === FULL && withChoice(FULL, 'nothing', 'on') === FULL && withChoice(FULL, 'motion', 'still').motion === 'still');
   check('motion is 1, a half and 0; the picture is the governor or a tier', motionOf(FULL) === 1 && motionOf({ motion: 'less' }) === 0.5 && motionOf(STILL) === 0 && pictureOf(FULL) === null && pictureOf({ picture: 'low' }) === 0 && pictureOf({ picture: 'middle' }) === 1 && pictureOf({ picture: 'high' }) === 2);
-  check("the screen's lines are the settings in their order, then put back, and no dead controls line", same(LINES.map((l) => l.id), [...Object.keys(CHOICES), 'putBack']) && !LINES.some((l) => /control/i.test(l.id + l.say)));
+  check("the screen's lines are the settings in their order, then the controls, then put back", same(LINES.map((l) => l.id), [...Object.keys(CHOICES), 'controls', 'putBack']));
+}
+
+console.log('-- the keys, from made-up settings');
+{
+  const base = start();
+  const keysOf = (r) => JSON.stringify(r.settings.keys);
+  check('the keys at first, as they always were: arrows or A and D to walk, up, W or space for the jet, X or Shift to freeze', same(base.keys, { left: ['ArrowLeft', 'KeyA'], right: ['ArrowRight', 'KeyD'], jet: ['ArrowUp', 'KeyW', 'Space'], freeze: ['KeyX', 'ShiftLeft'] }));
+  const bound = withKey(base, 'jet', 1, 'KeyK');
+  check('a key is given to a control and a slot', !bound.refused && same(bound.settings.keys.jet, ['ArrowUp', 'KeyK', 'Space']) && same(base.keys, KEYS), keysOf(bound));
+  const swap = withKey(base, 'jet', 0, 'KeyA');
+  check("a key already another control's swaps with it: that control gets this slot's key", !swap.refused && same(swap.settings.keys.jet, ['KeyA', 'KeyW', 'Space']) && same(swap.settings.keys.left, ['ArrowLeft', 'ArrowUp']), keysOf(swap));
+  const within = withKey(base, 'jet', 0, 'Space');
+  check("a control's own other key given to a slot swaps the two", same(within.settings.keys.jet, ['Space', 'KeyW', 'ArrowUp']), keysOf(within));
+  const two = withKey(withKey(base, 'freeze', 0, 'KeyQ').settings, 'freeze', 1, 'KeyE');
+  check('two keys of the player\'s to one control', same(two.settings.keys.freeze, ['KeyQ', 'KeyE']) && cleanKeys(two.settings.keys) !== null, keysOf(two));
+  const three = withKey(two.settings, 'freeze', 2, 'KeyZ');
+  const past = withKey(two.settings, 'freeze', 3, 'KeyZ');
+  check('an empty third slot takes a key, and there is no fourth', same(three.settings.keys.freeze, ['KeyQ', 'KeyE', 'KeyZ']) && cleanKeys(three.settings.keys) !== null && past.refused === 'unknown', `${keysOf(three)}; ${past.refused}`);
+  const refused = ['Escape', 'Backquote', 'KeyO', 'KeyP', 'KeyR', 'KeyM', 'KeyF', 'KeyN', 'Enter', 'NumpadEnter'].map((code) => [code, withKey(base, 'left', 0, code)]);
+  check('Escape, the backtick, O and the keys the shell uses are each refused, and nothing changes', refused.every(([code, r]) => r.refused === code && r.settings === base) && Object.keys(KEPT).length === refused.length, refused.map(([c, r]) => `${c} ${r.refused}`).join(', '));
+  const unknown = ['Tab', 'F5', 'MetaLeft', 'Backspace', 'CapsLock', 7, null].map((code) => withKey(base, 'left', 0, code));
+  check('a key no control may have is refused', unknown.every((r) => r.refused === 'unknown' && r.settings === base));
+  const shift = withKey(base, 'jet', 1, 'ShiftRight');
+  check('either Shift is the one Shift: given, it is the same key the freeze had, and swaps', same(shift.settings.keys.jet, ['ArrowUp', 'ShiftLeft', 'Space']) && same(shift.settings.keys.freeze, ['KeyX', 'KeyW']), keysOf(shift));
+  const one = { ...base, keys: { ...KEYS, jet: ['KeyJ'], freeze: ['KeyX'] } };
+  const last = withKey(one, 'freeze', 1, 'KeyJ');
+  const into = withKey({ ...base, keys: { ...KEYS, right: ['KeyL'] } }, 'right', 1, 'KeyK');
+  check("a control's last key is not taken from it, and a second slot left empty takes one", last.refused === 'last' && into.settings.keys.right.join() === 'KeyL,KeyK', `${last.refused}; ${keysOf(into)}`);
+  const store = fakeStore();
+  saveSettings(two.settings, store);
+  check('the keys are kept and read back', same(loadSettings(store).keys, two.settings.keys), store.data.get(SETTINGS.key));
+  const back = fakeStore();
+  saveSettings(swap.settings, back);
+  check('put back puts the keys back too', same(putBack(back).keys, KEYS) && !back.data.has(SETTINGS.key));
+  const damaged = [
+    'not a map',
+    [],
+    { left: ['KeyA'], right: ['KeyD'], jet: ['KeyW'] },
+    { left: ['KeyA'], right: ['KeyD'], jet: ['KeyW'], freeze: ['KeyX'], fly: ['KeyF'] },
+    { ...KEYS, jet: [] },
+    { ...KEYS, jet: ['KeyW', 'KeyE', 'KeyQ', 'KeyZ'] },
+    { ...KEYS, jet: ['KeyW', 'Nonsense'] },
+    { ...KEYS, jet: ['KeyP'] },
+    { ...KEYS, jet: ['Escape'] },
+    { ...KEYS, jet: ['ArrowLeft'] },
+    { ...KEYS, jet: ['KeyW', 'KeyW'] },
+    { ...KEYS, jet: 'KeyW' },
+    { ...KEYS, jet: [7] },
+    { ...KEYS, jet: ['ShiftRight'] },
+  ];
+  const kept = damaged.filter((keys) => !same(loadSettings(fakeStore({ [SETTINGS.key]: JSON.stringify({ v: 1, motion: 'less', keys }) })), { ...FULL, motion: 'less' }));
+  check('a damaged map of keys is the default map, and the rest of the record is still read', kept.length === 0, kept.map((k) => JSON.stringify(k)).join(' | '));
+  check('a record with no keys at all has the default map', same(loadSettings(fakeStore({ [SETTINGS.key]: JSON.stringify({ v: 1, motion: 'less', picture: 'auto', sound: 'on' }) })).keys, KEYS));
+
+  // The screen: the controls line, the list, a slot chosen and a key given.
+  const desk = openScreen('title');
+  const phone = openScreen('title', false);
+  check('the controls line is shown where keys can be pressed, and not on a phone only touched', linesOf(desk).some((l) => l.id === 'controls') && !linesOf(phone).some((l) => l.id === 'controls') && screenTouch(phone, { settings: 'controls' }) === null);
+  const at = linesOf(desk).findIndex((l) => l.id === 'controls');
+  const opened = screenKey({ ...desk, line: at }, 'Enter');
+  check('Enter on the controls line opens the list, and a tap on it does', same(opened, { screen: { controls: { row: 0, slot: 0, waiting: false, said: null } } }) && same(screenTouch(desk, { settings: 'controls' }), opened));
+  const list = { ...desk, controls: { row: 0, slot: 0, waiting: false, said: 'KeyP' } };
+  check('down and right choose a control and its next slot, to the third and no further, and clear what was said', screenKey(list, 'ArrowDown').screen.controls.row === 1 && screenKey(list, 'ArrowRight').screen.controls.slot === 1 && screenKey({ ...list, controls: { ...list.controls, slot: 1 } }, 'ArrowRight').screen.controls.slot === 2 && screenKey({ ...list, controls: { ...list.controls, slot: 2 } }, 'ArrowRight') === null && screenKey({ ...list, controls: { ...list.controls, slot: 2 } }, 'ArrowLeft').screen.controls.slot === 1 && screenKey(list, 'ArrowDown').screen.controls.said === null && screenKey(list, 'ArrowUp') === null && screenKey(list, 'ArrowLeft') === null);
+  const waiting = screenKey({ ...list, controls: { ...list.controls, row: 2, slot: 1 } }, 'Enter').screen.controls;
+  check('Enter waits for a key, and the next key, a kept one too, is the one given', waiting.waiting && same(screenKey({ ...list, controls: waiting }, 'KeyK'), { bind: { control: 'jet', slot: 1, code: 'KeyK' } }) && same(screenKey({ ...list, controls: waiting }, 'Escape'), { bind: { control: 'jet', slot: 1, code: 'Escape' } }));
+  check('a tap on a slot waits for a key for it; back leaves the list', same(screenTouch(list, { settings: { control: 'freeze', slot: 1 } }), { screen: { controls: { row: 3, slot: 1, waiting: true, said: null } } }) && same(screenTouch(list, { settings: 'controlsBack' }), { screen: { controls: null } }) && same(screenKey(list, 'Escape'), { screen: { controls: null } }));
+  const sh = createShell('title', 2, 0, null, true);
+  sh.screen();
+  const hidden = linesOf(sh.settings).some((l) => l.id === 'controls');
+  sh.key('ArrowDown');
+  check('on a coarse pointer the line is hidden until a key is pressed, then shown', !hidden && linesOf(sh.settings).some((l) => l.id === 'controls'));
+  sh.settings.controls = { row: 0, slot: 0, waiting: true, said: null };
+  check('a Shift waited for is given, as the shell passes every key while a control waits', same(sh.key('ShiftRight'), { bind: { control: 'left', slot: 0, code: 'ShiftRight' } }) && same(sh.pad('b'), { screen: { controls: { row: 0, slot: 0, waiting: false, said: null } } }) && sh.pad('a') === null);
 }
 
 console.log('-- the camera, with a made-up player');
@@ -210,6 +293,7 @@ console.log('-- the shell and the screen, stepped by hand');
   check('down and up choose a line, and stop at the ends', same(screenKey(sc, 'ArrowDown'), { line: 1 }) && screenKey(sc, 'ArrowUp') === null && screenKey({ ...sc, line: LINES.length - 1 }, 'ArrowDown') === null);
   check('right, Enter or Space move a setting on, left back', same(screenKey(sc, 'ArrowRight'), { change: 'motion', by: 1 }) && same(screenKey(sc, 'Enter'), { change: 'motion', by: 1 }) && same(screenKey(sc, 'ArrowLeft'), { change: 'motion', by: -1 }) && same(screenKey({ ...sc, line: 2 }, 'KeyD'), { change: 'sound', by: 1 }));
   check('Enter on put back puts back', screenKey({ ...sc, line: LINES.length - 1 }, 'Enter') === 'putBack' && screenKey({ ...sc, line: LINES.length - 1 }, 'ArrowRight') === null);
+  check('and on a phone only touched, put back is the line after sound', screenKey({ ...openScreen('title', false), line: LINES.length - 2 }, 'Enter') === 'putBack');
   check('rubbish touched is nothing', screenTouch(sc, { settings: { name: 7 } }) === null && screenTouch(sc, null) === null && screenTouch(sc, { settings: 'open' }) === null);
 }
 
@@ -354,20 +438,21 @@ const reload = async (tool) => {
   const f0 = await read(() => sluice.governor.frames);
   await page.waitForTimeout(500);
   check('and the governor counts frames again', (await read(() => sluice.governor.frames)) > f0);
-  check('a tap on put back puts every setting back', (await tap(tool, (t) => t.on.settings === 'putBack')) && same(await read(() => ({ motion: sluice.settings.motion, picture: sluice.settings.picture, sound: sluice.settings.sound })), FULL) && (await read(() => localStorage.getItem('sluice.settings.v1'))) === null);
+  check('a tap on put back puts every setting back', (await tap(tool, (t) => t.on.settings === 'putBack')) && same(await read(() => ({ motion: sluice.settings.motion, picture: sluice.settings.picture, sound: sluice.settings.sound })), FULL3) && (await read(() => localStorage.getItem('sluice.settings.v1'))) === null);
   await page.keyboard.press('ArrowDown');
   await page.keyboard.press('ArrowDown');
   await page.keyboard.press('ArrowRight');
   await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('ArrowDown');
   check('the line chosen goes down to put back, and Enter on it puts back', (await st()).sound === 'off' && (await page.keyboard.press('Enter'), (await st()).sound === 'on'));
   await page.keyboard.press('Escape');
   await reload(tool);
-  check('put back holds across a reload', same(await read(() => ({ motion: sluice.settings.motion, picture: sluice.settings.picture, sound: sluice.settings.sound })), FULL));
+  check('put back holds across a reload', same(await read(() => ({ motion: sluice.settings.motion, picture: sluice.settings.picture, sound: sluice.settings.sound })), FULL3));
 
   // A damaged record in the page.
   await read(() => localStorage.setItem('sluice.settings.v1', '{"v":1,"motion":"spin","picture":{"x":1},"sound":"loud"'));
   await reload(tool);
-  check('a damaged record in the page gives the defaults', same(await read(() => ({ motion: sluice.settings.motion, picture: sluice.settings.picture, sound: sluice.settings.sound })), FULL));
+  check('a damaged record in the page gives the defaults', same(await read(() => ({ motion: sluice.settings.motion, picture: sluice.settings.picture, sound: sluice.settings.sound })), FULL3));
   await read(() => localStorage.clear());
 
   // Reached and left from the pause, by key and by tap.
@@ -478,6 +563,85 @@ const reload = async (tool) => {
 }
 
 {
+  // The keys, on a desk: given on the settings screen, answered in play, refused and said so.
+  const tool = await open({ mode: 'dry', title: true });
+  const { page, read } = tool;
+  await read(() => localStorage.clear());
+  await reload(tool);
+  const st = () => read(() => sluice.settings);
+  const press = async (...codes) => {
+    for (const c of codes) await page.keyboard.press(c);
+  };
+  await press('KeyO', 'ArrowDown', 'ArrowDown', 'ArrowDown', 'Enter');
+  let s = await st();
+  check('Enter on the controls line opens the list of controls', s.controls && s.controls.row === 0 && !s.controls.waiting, JSON.stringify(s.controls));
+  const listHash = await hudHash(read);
+  await press('ArrowDown', 'ArrowDown', 'ArrowRight', 'Enter');
+  s = await st();
+  check('the jet\'s second slot chosen, Enter waits for a key', s.controls.row === 2 && s.controls.slot === 1 && s.controls.waiting);
+  await press('KeyK');
+  s = await st();
+  check('the key pressed is given to it, in place of W, and kept', same(s.keys.jet, ['ArrowUp', 'KeyK', 'Space']) && !s.controls.waiting && JSON.parse(await read(() => localStorage.getItem('sluice.settings.v1'))).keys.jet.join() === 'ArrowUp,KeyK,Space', JSON.stringify(s.keys));
+  const refusedSaid = [];
+  for (const code of ['Escape', 'Backquote', 'KeyO', 'KeyP', 'KeyR', 'KeyM', 'KeyF', 'KeyN', 'Enter']) {
+    await press('Enter');
+    const before = await hudHash(read);
+    await press(code);
+    s = await st();
+    const after = await hudHash(read);
+    refusedSaid.push({ code, ok: s.controls?.said === code && !s.controls.waiting && same(s.keys.jet, ['ArrowUp', 'KeyK', 'Space']) && s.open && before !== after && (await read(() => sluice.shell.state)) === 'title' });
+  }
+  const panelShown = await read(() => !!document.querySelector('[data-panel], #panel, .panel'));
+  check('each kept key is refused there, the list says so, and none does its own work', refusedSaid.every((r) => r.ok) && !panelShown && (await st()).sound === 'on', refusedSaid.filter((r) => !r.ok).map((r) => r.code).join(', ') || 'all nine');
+  if (shots) await tool.shot(`${shots}/controls-refused-960.png`);
+  await press('ArrowUp', 'ArrowLeft', 'Enter', 'KeyK');
+  s = await st();
+  check('a key given to another control swaps with it', same(s.keys.right, ['KeyK', 'KeyD']) && same(s.keys.jet, ['ArrowUp', 'ArrowRight', 'Space']), JSON.stringify(s.keys));
+  await press('ArrowDown', 'ArrowDown', 'Enter', 'KeyQ', 'ArrowRight', 'Enter', 'KeyE');
+  s = await st();
+  check('two keys of the player\'s to one control', same(s.keys.freeze, ['KeyQ', 'KeyE']), JSON.stringify(s.keys.freeze));
+  await press('ArrowRight', 'Enter', 'KeyZ');
+  s = await st();
+  check('and the empty third slot given a third', same(s.keys.freeze, ['KeyQ', 'KeyE', 'KeyZ']), JSON.stringify(s.keys.freeze));
+  if (shots) await tool.shot(`${shots}/controls-960.png`);
+  check('the list was drawn, and changed as keys were given', listHash !== (await hudHash(read)));
+  await press('Escape');
+  check('Escape leaves the list for the settings, still open', (await st()).open && !(await st()).controls);
+  await press('Escape', 'Space');
+  // In play: the new keys answer, the old ones do not.
+  const holds = async (code) => {
+    await page.keyboard.down(code);
+    await page.waitForTimeout(60);
+    const h = await read(() => sluice.held);
+    await page.keyboard.up(code);
+    await page.waitForTimeout(60);
+    return Object.keys(h).filter((k) => h[k]).join('+') || 'nothing';
+  };
+  const answers = { KeyK: await holds('KeyK'), ArrowRight: await holds('ArrowRight'), KeyQ: await holds('KeyQ'), KeyE: await holds('KeyE'), KeyZ: await holds('KeyZ'), KeyX: await holds('KeyX'), ShiftLeft: await holds('ShiftLeft'), KeyW: await holds('KeyW'), Space: await holds('Space'), ArrowUp: await holds('ArrowUp') };
+  check('in play the game answers the new keys and no longer the old', answers.KeyK === 'right' && answers.ArrowRight === 'jet' && answers.KeyQ === 'freeze' && answers.KeyE === 'freeze' && answers.KeyZ === 'freeze' && answers.KeyX === 'nothing' && answers.ShiftLeft === 'nothing' && answers.KeyW === 'nothing' && answers.Space === 'jet' && answers.ArrowUp === 'jet', JSON.stringify(answers));
+  await page.keyboard.down('KeyQ');
+  await page.keyboard.down('KeyE');
+  await page.keyboard.up('KeyQ');
+  await page.waitForTimeout(60);
+  const oneOfTwo = (await read(() => sluice.held)).freeze;
+  await page.keyboard.up('KeyE');
+  check("both of a control's keys held, one let go leaves it held", oneOfTwo === true && (await read(() => sluice.held)).freeze === false);
+  await reload(tool);
+  check('the keys are kept across a reload', same((await st()).keys.freeze, ['KeyQ', 'KeyE', 'KeyZ']) && (await holds('KeyQ')) === 'freeze');
+  // That key started the game from the title: the settings are opened from the pause.
+  await press('KeyP', 'KeyO');
+  check('a tap on put back puts the keys back too', (await tap(tool, (t) => t.on.settings === 'putBack')) && same((await st()).keys, KEYS));
+  await press('Escape', 'Space');
+  check('and the old keys answer again, W among them', (await holds('Space')) === 'jet' && (await holds('KeyW')) === 'jet' && (await holds('KeyK')) === 'nothing' && (await holds('ShiftRight')) === 'freeze');
+  await read(() => localStorage.setItem('sluice.settings.v1', JSON.stringify({ v: 1, motion: 'less', keys: { left: ['KeyA'], right: ['KeyA'], jet: ['KeyW'], freeze: ['KeyX'] } })));
+  await reload(tool);
+  s = await st();
+  check('a damaged map in the page is the default map, the rest still read', same(s.keys, KEYS) && s.motion === 'less', JSON.stringify(s.keys));
+  check('no errors with the keys', tool.errors.length === 0, tool.errors.join(' | '));
+  await tool.close();
+}
+
+{
   // On a phone, by touch, from the title and from the pause.
   const tool = await open({ mode: 'dry', title: true, viewport: { width: 844, height: 390 }, context: { hasTouch: true, isMobile: true, deviceScaleFactor: 2 } });
   const { page, read } = tool;
@@ -485,6 +649,7 @@ const reload = async (tool) => {
   await reload(tool);
   const st = () => read(() => sluice.settings);
   check('on a phone, a tap on the title\'s entry opens the settings', (await tap(tool, (t) => t.on.settings === 'open', true)) && (await st()).open && (await read(() => sluice.shell.state)) === 'title');
+  check('on a phone only touched, there is no controls line', !(await targetOf(tool, (t) => t.on.settings === 'controls')) && (await st()).shown === false);
   check('on a phone, a tap on a choice sets it', (await tap(tool, (t) => t.on.settings?.name === 'motion' && t.on.settings.to === 'less', true)) && (await st()).motion === 'less');
   check('on a phone, a tap on back goes back to the title', (await tap(tool, (t) => t.on.settings === 'back', true)) && !(await st()).open && (await read(() => sluice.shell.state)) === 'title');
   await page.touchscreen.tap(422, 150);
@@ -496,6 +661,12 @@ const reload = async (tool) => {
   check('on a phone, a tap on back goes back to the pause', (await tap(tool, (t) => t.on.settings === 'back', true)) && !(await st()).open && (await read(() => sluice.shell.state)) === 'paused');
   await reload(tool);
   check('on a phone, the setting is kept across a reload', (await st()).motion === 'less');
+  await page.keyboard.press('KeyO');
+  check('on a phone with a key pressed, the controls line is shown, and a tap opens the list', !!(await targetOf(tool, (t) => t.on.settings === 'controls')) && (await tap(tool, (t) => t.on.settings === 'controls', true)) && !!(await st()).controls);
+  check('and a tap on a slot waits for a key', (await tap(tool, (t) => t.on.settings?.control === 'jet' && t.on.settings.slot === 0, true)) && (await st()).controls.waiting);
+  await page.keyboard.press('KeyJ');
+  check('which is given to it', same((await st()).keys.jet, ['KeyJ', 'KeyW', 'Space']));
+  if (shots) await tool.shot(`${shots}/controls-844x390.png`);
   check('no errors on a phone', tool.errors.length === 0, tool.errors.join(' | '));
   await tool.close();
 }

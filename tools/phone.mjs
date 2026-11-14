@@ -19,8 +19,12 @@
 //     readouts inside the safe area; no button over the player where they stand at the start of
 //     each level; and the share of the picture the buttons cover, said, not judged
 //   - left, right, jet and freeze held at once by four touches, each let go on its own
-//   - the title's list, pause and the cleared screen, worked by taps alone; the height of the
-//     title's lines is said, not judged (they are the readouts', and under 48)
+//   - the title's list, pause and the cleared screen, worked by taps alone; and every thing drawn
+//     to be touched on the title, the settings screen (from the title and from the pause, and
+//     with its controls line and list once a key is pressed), the pause and the cleared screen, measured as its target: 48 pixels each way at the least, and
+//     none over another
+//   - ten made-up levels on the title: two lines at once, turned by a thumb drawn up and down the
+//     list and by its arrows, and a stroke starting nothing
 //   - turned upright: the card, the game paused behind it with its clock stood still, and on
 //     turning back the game going on from where it was; a pause by hand stays a pause
 //   - the governor starting a tier lower on a phone, raised by quick frames, and held by ?quality
@@ -117,6 +121,44 @@ const readouts = (page) =>
 const toScreen = (frame, k, b) => ({ x: frame.x + b.x * k, y: frame.y + b.y * k, width: b.w * k, height: b.h * k });
 
 const tapAt = (page, b) => page.touchscreen.tap(...middle(b));
+
+// The readouts' layer on screen: its box in CSS pixels, and CSS pixels to one of its own.
+const frameOf = (page) =>
+  page.evaluate(() => {
+    const c = document.getElementById('hud');
+    const r = c.getBoundingClientRect();
+    return { frame: { x: r.x, y: r.y, width: r.width, height: r.height }, k: r.width / c.width };
+  });
+// What the readouts drew to be touched, after a frame or two, in their own pixels.
+const drawnTargets = (read) => read(async () => (await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))), sluice.title.targets));
+const nameOf = (on) => (typeof on === 'string' ? on : JSON.stringify(on));
+// Two boxes that share more than an edge (a hundredth of a pixel is an edge).
+const over = (a, b) => a.x < b.x + b.width - 0.01 && b.x < a.x + a.width - 0.01 && a.y < b.y + b.height - 0.01 && b.y < a.y + a.height - 0.01;
+// Holds that every thing drawn to be touched on this screen is a thumb's target: 48 CSS pixels each
+// way at the least, measured as its target, and over no other; and that there are at least `want`
+// of them. Gives back the targets, in CSS pixels, and keeps the smallest for the table.
+const thumbTable = [];
+async function thumbs(where, screen, tool, want) {
+  const { frame, k } = await frameOf(tool.page);
+  const list = (await drawnTargets(tool.read)).map((t) => ({ on: t.on, ...toScreen(frame, k, t) }));
+  const small = list.filter((b) => b.width < SMALLEST || b.height < SMALLEST);
+  const both = [];
+  for (let i = 0; i < list.length; i++) for (let j = i + 1; j < list.length; j++) if (over(list[i], list[j])) both.push(`${nameOf(list[i].on)} and ${nameOf(list[j].on)}`);
+  const w = Math.min(...list.map((b) => b.width));
+  const h = Math.min(...list.map((b) => b.height));
+  thumbTable.push(`${where.padEnd(8)} ${screen.padEnd(26)} ${String(list.length).padStart(2)} targets, the narrowest ${r1(w)} and the shortest ${r1(h)}`);
+  check(
+    `${where}: on ${screen}, every thing to be touched is ${SMALLEST} pixels each way at the least, and none is over another`,
+    list.length >= want && small.length === 0 && both.length === 0,
+    `${list.length} of ${want} or more; narrowest ${r1(w)}, shortest ${r1(h)}${small.length ? '; small: ' + small.map((b) => `${nameOf(b.on)} ${boxText(b)}`).join('; ') : ''}${both.length ? '; over each other: ' + both.join('; ') : ''}`,
+  );
+  return list;
+}
+const targetBox = async (tool, test) => {
+  const { frame, k } = await frameOf(tool.page);
+  const t = (await drawnTargets(tool.read)).find(test);
+  return t && toScreen(frame, k, t);
+};
 
 console.log('-- every button, at both sizes, with a notch on either side or none');
 const table = [];
@@ -253,8 +295,29 @@ for (const size of SIZES) {
   const targets = await read(() => sluice.title.targets);
   const line = (i) => toScreen(hud.frame, hud.k, targets.find((t) => t.on?.level === i));
   const lines = LEVELS.map((l, i) => line(i));
-  say(`${where}: the title's lines are ${lines.map((b, i) => `${LEVELS[i].id} ${r1(b.height)} high`).join(', ')}: under ${SMALLEST}, drawn by the readouts (src/hud.js), reported and not judged here`);
+  await thumbs(where, 'the title', tool, LEVELS.length + 1);
   if (shots) await tool.shot(`${shots}/title-${where}.png`);
+  // The settings screen from the title, every choice, put back and back.
+  await tapAt(page, await targetBox(tool, (t) => t.on?.settings === 'open'));
+  await frames(page);
+  check(`${where}: a tap on the title's entry opens the settings`, (await read(() => sluice.settings.open)) === true);
+  await thumbs(where, 'the settings screen', tool, 11);
+  if (shots) await tool.shot(`${shots}/settings-${where}.png`);
+  await tapAt(page, await targetBox(tool, (t) => t.on?.settings === 'back'));
+  await frames(page);
+  check(`${where}: a tap on back leaves it for the title`, (await read(() => sluice.settings.open)) === false && (await state()).shell === 'title');
+  // A key pressed (a keyboard on the phone): the settings show the controls line, and its list.
+  await page.keyboard.press('KeyO');
+  await frames(page);
+  await thumbs(where, 'the settings, a key pressed', tool, 12);
+  await tapAt(page, await targetBox(tool, (t) => t.on?.settings === 'controls'));
+  await frames(page);
+  check(`${where}: with a key pressed, a tap on the controls line opens the list of controls`, !!(await read(() => sluice.settings.controls)));
+  await thumbs(where, 'the list of controls', tool, 13);
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Escape');
+  await frames(page);
+  check(`${where}: Escape twice leaves the list and the settings`, (await read(() => sluice.settings.open)) === false && (await state()).shell === 'title');
   if (LEVELS.length > 1) {
     await tapAt(page, lines[1]);
     await frames(page);
@@ -279,6 +342,13 @@ for (const size of SIZES) {
   if (shots) await tool.shot(`${shots}/pause-${where}.png`);
   const shown = (await buttons(page)).map((b) => b.id).sort().join(',');
   check(`${where}: paused, the restart, sound and fullscreen buttons are there, the steering is not`, shown === 'again,full,mute', shown);
+  await thumbs(where, 'the pause', tool, 1);
+  await tapAt(page, await targetBox(tool, (t) => t.on?.settings === 'open'));
+  await frames(page);
+  await thumbs(where, 'the settings from the pause', tool, 11);
+  await tapAt(page, await targetBox(tool, (t) => t.on?.settings === 'back'));
+  await frames(page);
+  check(`${where}: the settings opened from the pause go back to it`, (await read(() => sluice.settings.open)) === false && (await state()).shell === 'paused');
   await page.touchscreen.tap(hud.frame.x + hud.frame.width / 2, hud.frame.y + hud.frame.height / 2);
   await frames(page);
   s = await state();
@@ -310,9 +380,9 @@ for (const size of SIZES) {
   if (LEVELS.length > 1) {
     await tool.waitGame(0.3);
     await clear();
-    const onward = (await read(() => sluice.title.targets)).find((t) => t.on === 'onward');
-    const box = onward && toScreen(hud.frame, hud.k, onward);
-    say(`${where}: the cleared screen's line to the next level is ${box ? r1(box.height) : '?'} high: drawn by the readouts, reported and not judged here`);
+    await thumbs(where, 'the cleared screen', tool, 1);
+    if (shots) await tool.shot(`${shots}/cleared-${where}.png`);
+    const box = await targetBox(tool, (t) => t.on === 'onward');
     if (box) await tapAt(page, box);
     await frames(page);
     s = await state();
@@ -329,6 +399,74 @@ for (const size of SIZES) {
   }
   check(`${where}: no errors`, tool.errors.length === 0, tool.errors.join(' | '));
   await tool.close();
+}
+
+console.log('\n     the smallest target on each screen, CSS pixels');
+for (const line of thumbTable) say(line);
+
+console.log('\n-- ten levels, made up for the check, turned by thumb');
+{
+  // Level one under ten names: the registry served with them in place of its own list.
+  const REGISTRY = readFileSync(new URL('../src/levels/index.js', import.meta.url), 'utf8');
+  const ids = Array.from({ length: 9 }, (_, i) => `m${i + 2}`);
+  const served = REGISTRY.replace(/^import (?!one\b)\w+ from '\.\/\w+\.js';\n/gm, '').replace(
+    /export const LEVELS = \[[^\]]*\];/,
+    `${ids.map((id, i) => `const ${id} = { id: '${id}', name: 'Level ${i + 2}', build: () => one.build() };`).join('\n')}\nexport const LEVELS = [one, ${ids.join(', ')}];`,
+  );
+  for (const size of SIZES) {
+    const where = `${size.width}x${size.height}`;
+    const tool = await phone(size, { title: true });
+    const { page, read } = tool;
+    await page.route('**/src/levels/index.js', (route) => route.fulfill({ contentType: 'text/javascript', body: served }));
+    await read(() => localStorage.clear());
+    await page.reload();
+    await page.waitForFunction(() => window.sluice, null, { timeout: 60000 });
+    await page.waitForTimeout(400);
+    const title = () => read(() => ({ top: sluice.title.top, chosen: sluice.title.chosen, state: sluice.shell.state, levels: sluice.levels.length }));
+    const listed = async () => (await drawnTargets(read)).filter((t) => Number.isInteger(t.on?.level)).map((t) => t.on.level);
+    let t = await title();
+    const first = await listed();
+    check(`${where}: ten levels, two listed at once`, t.levels === 10 && first.join() === '0,1', `${t.levels} levels, listed ${first.join()}`);
+    await thumbs(where, 'the title with ten levels', tool, 4);
+    // A thumb drawn up the list by this many lines' height, in small steps, from the middle of the
+    // first line listed: Chromium makes pointer events of the touches.
+    const cdp = await page.context().newCDPSession(page);
+    const stroke = async (lines) => {
+      const { k } = await frameOf(page);
+      const top = (await title()).top;
+      const [x, y] = middle(await targetBox(tool, (t) => t.on?.level === top));
+      const step = (HUD.levelsGapTouch * k * lines) / 8;
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y, id: 1 }] });
+      for (let i = 1; i <= 8; i++) {
+        await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x, y: y - step * i, id: 1 }] });
+        await frames(page, 1);
+      }
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+      await frames(page);
+    };
+    await stroke(2.4);
+    t = await title();
+    const after = await listed();
+    check(`${where}: a thumb drawn up the list two lines and a bit turns it two, and starts and chooses nothing`, t.top === 2 && t.chosen === 0 && t.state === 'title' && after.join() === '2,3', JSON.stringify({ ...t, listed: after }));
+    await stroke(-1.2);
+    t = await title();
+    check(`${where}: drawn down a line and a bit, it turns back one`, t.top === 1 && t.chosen === 0 && t.state === 'title', JSON.stringify(t));
+    await stroke(30);
+    t = await title();
+    check(`${where}: drawn up a long way, it stops at the last two`, t.top === 8 && (await listed()).join() === '8,9' && t.state === 'title', JSON.stringify(t));
+    if (shots) await tool.shot(`${shots}/title-ten-end-${where}.png`);
+    await tapAt(page, await targetBox(tool, (t) => t.on?.page === -1));
+    await frames(page);
+    t = await title();
+    check(`${where}: a tap on the arrow up turns it back two`, t.top === 6 && t.chosen === 0 && t.state === 'title', JSON.stringify(t));
+    await tapAt(page, await targetBox(tool, (t) => t.on?.level === 7));
+    await frames(page);
+    t = await title();
+    check(`${where}: a tap on a shut level turned into view chooses it and does not start it`, t.chosen === 7 && t.state === 'title' && t.top === 6, JSON.stringify(t));
+    await cdp.detach();
+    check(`${where}: no errors with ten levels`, tool.errors.length === 0, tool.errors.join(' | '));
+    await tool.close();
+  }
 }
 
 console.log('\n-- held upright');

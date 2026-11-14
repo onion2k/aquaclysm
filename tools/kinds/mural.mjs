@@ -1,7 +1,8 @@
 // The mural's own check, in Node with no page: a picture on the wall that does nothing in the
 // game, is painted at its own place in whole pixels of the palette with no letter in it, plays
 // its moves while its lesson matters and rests once it is learnt, shows the controls as keys on a
-// desk and as round buttons on a touched screen, and lights itself only while it matters. And
+// desk and as round buttons on a touched screen, or as it is handed them (the keys as bound, a pad's
+// buttons, the round ones) and naming no key itself, and lights itself only while it matters. And
 // level one's opening, which the murals teach: they are on the first screen, the first burn from
 // the start carries the player into the first valve, and no word on the readouts says what they show.
 //
@@ -15,6 +16,8 @@ import * as ALL from '../../src/pictures/index.js';
 import { EFFECTS, effectsOf } from '../../src/effects/index.js';
 import picture, { PICTURES } from '../../src/pictures/mural.js';
 import { drawHud } from '../../src/hud.js';
+import { controlsShown, keyCap } from '../../src/settings-screen.js';
+import { KEYS } from '../../src/settings.js';
 import { C } from '../../src/palette.js';
 import { T } from '../../src/tuning.js';
 import { check, done, play } from './routing/kit.mjs';
@@ -41,11 +44,11 @@ function room(murals, start = { x: 4 * TILE, y: 56 * TILE - T.playerH }) {
   const level = buildLevel();
   return { ...level, start, parts: [{ kind: 'valve', id: 'v', x: 30 * TILE, y: 52 * TILE, w: 16, h: 16 }, ...murals] };
 }
-const view = (clock, own = {}) => ({ x: 0, y: 0, w: 1440, h: 512, own, clock, place: {} });
+const view = (clock, own = {}, controls = null) => ({ x: 0, y: 0, w: 1440, h: 512, own, clock, place: {}, controls });
 // What a mural draws each frame at this clock, as a string of its rectangles.
-const drawnAt = (m, g, clock, own) => {
+const drawnAt = (m, g, clock, own, controls = null) => {
   const r = recorder();
-  picture.back(r.ctx, m, g, view(clock, own));
+  picture.back(r.ctx, m, g, view(clock, own, controls));
   return { key: JSON.stringify(r.out.rects), ...r.out };
 };
 const touchy = (on, fn) => {
@@ -134,6 +137,36 @@ console.log('-- the pictures');
     return drawnAt(g.byId.c, g, 0, { touch }).rects.filter(([, , , , c]) => c === C.yellow).length;
   };
   check('at rest, the controls show the key or button that flies, pressed', fly(false) > 0 && fly(true) > 0);
+
+  // As the drawing hands them: the keys as bound, a pad's buttons, or the round ones. At rest the
+  // jet's key or button is pressed, its face yellow and what it carries drawn in night over it.
+  const handed = (controls, touch = false) => {
+    const g = createGame(room([{ ...m, until: 'v' }]));
+    g.byId.v.out = 1;
+    return drawnAt(g.byId.c, g, 0, { touch }, controls);
+  };
+  // The pixels drawn in a colour, as a set of "x,y" from the plaque's corner.
+  const lit = (d, colour) => {
+    const out = new Set();
+    for (const [x, y, w, h, c] of d.rects) if (c === colour) for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) out.add(`${x - m.x + i},${y - m.y + j}`);
+    return out;
+  };
+  const glyph = (rows, ox, oy) => new Set(rows.flatMap((r, j) => [...r].flatMap((c, i) => (c === 'X' ? [`${ox + i},${oy + j}`] : []))));
+  const sameSet = (a, b) => a.size === b.size && [...a].every((k) => b.has(k));
+  const bound = { ...KEYS, jet: ['KeyK', 'Space'], left: ['KeyJ', 'KeyA'] };
+  const keysNow = controlsShown('keys', bound);
+  const asBound = handed(keysNow);
+  // The jet's cap is at 10,6 and carries its face from 12,7, a three-wide letter one further in.
+  check('handed the keys as bound, the picture is the keys, the jet\'s cap carrying its key (K here)', sameSet(lit(asBound, C.night), glyph(keyCap('KeyK'), 13, 7)) && asBound.key !== handed(controlsShown('keys', KEYS)).key, `${lit(asBound, C.night).size} pixels of night on the pressed cap`);
+  const padNow = controlsShown('pad', bound);
+  const asPad = handed(padNow);
+  check("handed a pad, the picture is a pad's buttons, its A pressed and carrying what it was handed", padNow.show === 'pad' && sameSet(lit(asPad, C.night).size ? new Set([...lit(asPad, C.night)].filter((k) => +k.split(',')[1] >= 15 && +k.split(',')[1] < 20 && +k.split(',')[0] >= 18 && +k.split(',')[0] < 23)) : new Set(), glyph(keyCap('KeyA'), 19, 15)) && asPad.key !== asBound.key && asPad.wrong.length === 0, asPad.wrong.join('; '));
+  const thumbsNow = controlsShown('touch', bound);
+  check('handed the touch, the picture is the round buttons, whatever the pointer', thumbsNow.show === 'thumbs' && handed(thumbsNow, false).key === handed(null, true).key);
+  check('the three pictures of the controls are one size, so one plaque holds whichever is shown', ['keys', 'pad', 'thumbs'].every((k) => PICTURES[k].w === PICTURES.keys.w && PICTURES[k].h === PICTURES.keys.h));
+  check('the labels follow the keys: the first of each control, and nothing for a key not bound', controlsShown('keys', KEYS).caps.jet === keyCap('ArrowUp') && keysNow.caps.left.join() === keyCap('KeyJ').join() && JSON.stringify(controlsShown('keys', bound)) === JSON.stringify(keysNow) && controlsShown('keys', bound) === controlsShown('keys', bound));
+  check('handed a cap that is not a picture, the key carries its arrow', handed({ show: 'keys', caps: { jet: 'nonsense', left: [[1]], right: null } }).key === handed(null).key);
+  check('the picture names no key: it is handed what the keys carry', !/\b(?:Key[A-Z]|Digit\d|Arrow(?:Up|Down|Left|Right)|Space|Shift(?:Left|Right))\b/.test(source));
 
   // Its rim brightens while it matters, and it takes none of the post pass's lights.
   const lv = room([{ kind: 'mural', id: 'm', x: 100, y: 200, show: 'valve', until: 'v' }]);
@@ -224,6 +257,8 @@ console.log("-- level one's opening");
     .filter(Boolean);
   check('no word on the readouts at the start, nor by a thirsty sprout', foot(fresh) === 0 && foot(bySprout) === 0 && said.length === 0, `${foot(fresh)} and ${foot(bySprout)} rectangles along the foot; ${said.join(', ')}`);
   check('no effect gives a line for the readouts any more', Object.entries(EFFECTS).every(([, e]) => !e.hint), Object.keys(EFFECTS).filter((k) => EFFECTS[k].hint).join());
+  const readouts = readFileSync(new URL('../../src/hud.js', import.meta.url), 'utf8').replace(/\/\/.*$/gm, '');
+  check('and the readouts ask no effect for one: no hint is looked for', !/hint|effectsOf/.test(readouts));
 }
 
 done('the mural holds');

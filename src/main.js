@@ -13,7 +13,7 @@ import { createLiquid } from './liquid.js';
 import { returnTable } from './returns.js';
 import { createPost, P } from './post.js';
 import { createArt, drawBack, drawFront, DRAW } from './draw.js';
-import { drawHud } from './hud.js';
+import { drawHud, HUD } from './hud.js';
 import { createInput, CONTROLS } from './input.js';
 import { createCamera, CAM } from './camera.js';
 import { createFx, FX } from './fx.js';
@@ -22,7 +22,8 @@ import { collectLights, MAX_LIGHTS, LIGHT_FLOATS, LIGHTS } from './lights.js';
 import { loadSave, saveRun, loadFound, noteFound } from './save.js';
 import { createShell, createGovernor, createSplits, splitDelta, medalFor, nextMedal, buzzFor, progress, marksOf, marksAdded } from './shell.js';
 import { createRecorder, createGhost, drawGhost } from './ghost.js';
-import { loadSettings, saveSettings, putBack, nextChoice, withChoice, motionOf, pictureOf, asksReducedMotion } from './settings.js';
+import { controlsShown } from './settings-screen.js';
+import { loadSettings, saveSettings, putBack, nextChoice, withChoice, withKey, motionOf, pictureOf, asksReducedMotion } from './settings.js';
 import { T } from './tuning.js';
 
 const SEED = 1;
@@ -136,7 +137,7 @@ let bests = LEVELS.map((l) => loadSave(l.id).best);
 const named = new URLSearchParams(location.search).get('level');
 const openNow = () => progress(bests).map((p, i) => p.open || LEVELS[i].id === named);
 // The session around the game, and what the run being played is judged against.
-const shell = createShell(query.has('play') ? 'playing' : 'title', LEVELS.length, LEVELS.findIndex((l) => l.id === askedFor), openNow());
+const shell = createShell(query.has('play') ? 'playing' : 'title', LEVELS.length, LEVELS.findIndex((l) => l.id === askedFor), openNow(), matchMedia('(pointer: coarse)').matches);
 // When a start was last asked of a level that is shut, by the shell's clock, for the title to
 // say what opens it.
 let shutAt = null;
@@ -177,6 +178,7 @@ quieten();
 // then said to be on: a level's line on the title, or the next level on the cleared screen.
 let targets = [];
 let touched = null;
+let pressedOn = '';
 
 // Plays another level from the registry: everything made of a level is made again, its record
 // is read, and the run begins again on it.
@@ -215,6 +217,8 @@ const buzz = (e) => {
       // A browser that refuses a buzz loses the buzz and nothing else.
     }
   }
+  // A pad rumbles for the same, as strongly as motion allows: not at all with motion still.
+  if (pattern) input.rumble(pattern, motion);
 };
 
 const canFull = !!(document.fullscreenEnabled || document.webkitFullscreenEnabled);
@@ -258,6 +262,13 @@ function act(what) {
   else if (what && typeof what === 'object' && shell.settings) {
     // What the settings screen asked for: a line chosen, a setting moved on or set.
     if (Number.isInteger(what.line)) shell.settings.line = what.line;
+    else if (what.screen) Object.assign(shell.settings, what.screen);
+    else if (what.bind) {
+      // A key given to a control, kept, or refused and said so.
+      const given = withKey(settings, what.bind.control, what.bind.slot, what.bind.code);
+      shell.settings.controls = { ...shell.settings.controls, waiting: false, said: given.refused ?? null };
+      useSettings(given.settings);
+    }
     else if (what.change) useSettings(withChoice(settings, what.change, nextChoice(settings, what.change, what.by)));
     else if (what.set) useSettings(withChoice(settings, what.set, what.to));
   }
@@ -297,17 +308,25 @@ async function togglePanel() {
 if (query.has('panel')) togglePanel();
 
 const input = createInput({
-  // The backtick is the panel's alone: on the title it does not start the game as other keys do.
-  onKey: (code) => (code === 'Backquote' ? togglePanel() : act(shell.key(code))),
+  // The backtick is the panel's alone: on the title it does not start the game as other keys do;
+  // only a control waiting for a key is told of it, to refuse it.
+  onKey: (code) => (code === 'Backquote' && !shell.settings?.controls?.waiting ? togglePanel() : act(shell.key(code))),
+  keysOf: () => settings.keys,
   onTap: (on) => {
     // A touch on something the readouts drew is on that thing. A level touched on the title is
     // chosen before the touch starts it.
     const target = on === 'screen' ? touched : null;
     touched = null;
+    // A touch lifted on a screen other than the one it went down on is not a tap on it.
+    if (on === 'screen' && pressedOn !== `${shell.state}${!!shell.settings}`) return;
     if (target && Number.isInteger(target.level) && shell.state === 'title' && shell.choose(target.level)) switchLevel(LEVELS[shell.chosen].id);
     act(shell.touch(target ?? on));
   },
   onFirstTouch: () => sound.unlock(),
+  // A pad's button freshly pressed, as the shell says it means.
+  onPad: (button) => act(shell.pad(button)),
+  // A thumb drawn along the title's list turns it, a line for each line's height it goes.
+  onDrag: (dy, fresh) => shell.drag(dy / (layers.hud.getBoundingClientRect().height / layers.hud.height) / HUD.levelsGapTouch, fresh),
 });
 // Where a touch landed on the readouts, found before the input is told of it (this listens on the
 // way down, the input on the way back up), in the readouts' own pixels.
@@ -318,6 +337,7 @@ addEventListener(
     const x = ((e.clientX - box.left) / box.width) * layers.hud.width;
     const y = ((e.clientY - box.top) / box.height) * layers.hud.height;
     touched = targets.find((t) => x >= t.x && x < t.x + t.w && y >= t.y && y < t.y + t.h)?.on ?? null;
+    pressedOn = `${shell.state}${!!shell.settings}`;
   },
   { capture: true },
 );
@@ -486,7 +506,7 @@ function ui() {
     // How much of the screen's motion is shown: with none, the readouts blink nothing.
     motion,
     // The settings screen, when it is open: the line chosen, the settings, the tier the post pass is at.
-    settings: shell.settings && { line: shell.settings.line, from: shell.settings.from, values: settings, quality },
+    settings: shell.settings && { ...shell.settings, values: settings, quality },
   };
 }
 
@@ -496,6 +516,7 @@ const passed = { shake: 0, flash: 1, wet: 0, motion: 1 };
 let last = performance.now();
 let owed = 0;
 function frame(now) {
+  input.poll();
   const ms = now - last;
   last = now;
   // The governor is the one thing that reads the wall clock, and it only ever sets the quality.
@@ -521,7 +542,9 @@ function frame(now) {
   // A control beyond the three has its button only while the game wants it.
   input.show('freeze', game.wants.freeze);
   // The picture is handed its clock with the view, so that what flickers in it runs on the title.
-  const cam = { ...view(), clock: shown };
+  // And what the wall picture of the controls is to show: the keys as they are bound, a pad's
+  // buttons when a pad was the last thing used, or the on-screen buttons on a phone.
+  const cam = { ...view(), clock: shown, controls: controlsShown(input.last, settings.keys) };
   drawBack(backCtx, art, game, cam);
   fx.drawBack(backCtx, cam);
   drawFront(frontCtx, art, game, cam);
@@ -642,7 +665,7 @@ window.sluice = {
   // sound, open, line, from, motionShown }`. And what the post pass was last passed of the shake and
   // the flashes, how far under, and the motion the wobble and colour split under water are given (`{ shake, flash, wet, motion }`, worked out with no post pass too).
   get settings() {
-    return { ...settings, open: !!shell.settings, line: shell.settings?.line ?? null, from: shell.settings?.from ?? null, motionShown: camera.motion };
+    return { ...settings, open: !!shell.settings, line: shell.settings?.line ?? null, from: shell.settings?.from ?? null, controls: shell.settings?.controls ?? null, shown: shell.settings?.keys ?? null, motionShown: camera.motion };
   },
   get passed() {
     return { ...passed };
