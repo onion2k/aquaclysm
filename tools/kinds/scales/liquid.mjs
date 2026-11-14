@@ -19,6 +19,14 @@
 //   --speed N                                       the game that many times real time
 //   --only pour|leak                                one of the two
 //   --shots dir                                     a picture at each moment worth seeing, at 960x540
+//   --debug                                         the scales and the player through the ride and
+//                                                   the leak, and where water thrown out lies, by tile
+//
+// What the pans do to their water: lowered, nothing. Raised, each cell a floor rises into water puts
+// that row of water a cell higher at once (the liquid's rule for a solid that moves onto a
+// particle, in src/liquid.js), and the jolt throws water up; lifted a cell at a time, slowly, much of
+// it goes over the rim. So a pan holding water is lifted only in strides, at T.scalesSpeed, which is
+// what threw out least here, and the swings below say how much at a quarter, a half and twice it.
 //
 // It is not in `npm run check`, which is Node only; `npm run full` runs it.
 import '../../steady.mjs';
@@ -168,12 +176,14 @@ async function watch(t, boxes, until, most) {
   return { solid, looks, last, done: await t.read(until) };
 }
 
-// The most particles a look may find in a solid cell while a pan moves: a row of a pan's floor's
-// worth, half as dense again as water at rest. As a floor rises a cell into water, the game's mask
-// has the floor in that row before the liquid's next substep puts the water in it a cell higher (the
-// liquid's own rule for a solid that moves onto a particle), and a look between the two finds that
-// row's water in the floor; it is never found there at the next look, and never once the pans stop.
-const rowOf = (pan) => pan.w * 4 * 2 * 1.5;
+// The most particles a look may find in a solid cell while a pan moves. As a floor rises a cell
+// into water, the game's mask has the floor in that row before the liquid's next substep puts the
+// water in it a cell higher (the liquid's own rule for a solid that moves onto a particle), and a
+// look between the two finds that row's water in the floor. The liquid runs up to twelve steps
+// behind the game on the CPU adapter, in which a pan at 40 pixels a second rises four cells: so
+// five rows of a pan's floor's worth, each half as dense again as water at rest. It is never found
+// there once the pans stop, which is held at every still look.
+const rowOf = (pan) => 5 * pan.w * 4 * 2 * 1.5;
 
 // What a pan's tilt should be for the water counted in each pan, as the rule has it.
 const tiltFor = (l, r, need) => Math.max(0, Math.min(1, 0.5 - (l - r) / (2 * need)));
@@ -184,7 +194,8 @@ async function pour() {
   const t = await stage('scales-pour');
   const S = POUR.scales;
   const travel = S.travel * TILE;
-  const tank = (a) => [(a[0] + 1) * TILE, (a[1] + 1) * TILE, a[2] * TILE, a[3] * TILE];
+  // A tank's inside, and two tiles over it, where water laid denser than at rest stands at first.
+  const tank = (a) => [(a[0] + 1) * TILE, (a[1] - 1) * TILE, a[2] * TILE, a[3] * TILE];
   const boxes = { tankL: tank(POUR.tankL), tankR: tank(POUR.tankR) };
   await t.waitGame(2);
   const at0 = await t.tally(boxes);
@@ -338,7 +349,8 @@ async function leak() {
   const t = await stage('scales-leak');
   const S = LEAK.scales;
   const travel = S.travel * TILE;
-  const tank = (a) => [(a[0] + 1) * TILE, (a[1] + 1) * TILE, a[2] * TILE, a[3] * TILE];
+  // A tank's inside, and two tiles over it, where water laid denser than at rest stands at first.
+  const tank = (a) => [(a[0] + 1) * TILE, (a[1] - 1) * TILE, a[2] * TILE, a[3] * TILE];
   const boxes = { tank: tank(LEAK.tank) };
   await t.waitGame(2);
   const at0 = await t.tally(boxes);
