@@ -84,7 +84,10 @@ export function askedAt(level, i, snap, proof, kinds = KINDS) {
   const worked = (id) => index.has(id) && snap.parts[index.get(id)].out !== outs[index.get(id)];
   const seen = new Set();
   const asked = [];
-  for (const s of (level.stages ?? []).slice(i)) {
+  // What an aside stage after this one reaches (a golden gem's shaft, a route for the quick) is not
+  // where the level goes on from, and is not asked for.
+  for (const [k, s] of (level.stages ?? []).slice(i).entries()) {
+    if (k > 0 && isAside(s)) continue;
     for (const t of s.reach) {
       const name = nameOf(t);
       if (seen.has(name) || !askable(level, t, kinds)) continue;
@@ -95,6 +98,34 @@ export function askedAt(level, i, snap, proof, kinds = KINDS) {
     }
   }
   return { asked, by: asked.length ? 'on' : 'nothing', met: done };
+}
+
+// A stage that says `aside: true` proves something off the main line (src/levels/index.js).
+export const isAside = (s) => s?.aside === true;
+
+// Whose question is asked at the level's stage `i`: its own, unless it is aside; then the main
+// line's, the last stage before it that is not aside. Before it in the play's order where the play
+// has said which stages it came to (`cameFrom`, their indices in the order it came to them, this one
+// left out): level three's play comes to "the well full" after "past the gate, the gate shut, no
+// frost", though the list has "the door wound" between, and asking at the well for the door wound's
+// door would ask for a door the play has not yet wound. With nothing come to, the last before it in
+// the level's list; with none there either, its own.
+export function questionOf(level, i, cameFrom = []) {
+  const stages = level.stages ?? [];
+  if (!isAside(stages[i])) return i;
+  const played = cameFrom.filter((k) => k !== i && !isAside(stages[k]));
+  if (played.length) return played.at(-1);
+  for (let k = i - 1; k >= 0; k--) if (!isAside(stages[k])) return k;
+  return i;
+}
+
+// What is asked at stage `i` along a play, `proofs` each stage's proof in the level's order: what
+// `askedAt` asks at the stage whose question it is (`questionOf`), gated by that stage's proof, and
+// `question`, that stage's index. The places swept are still stage `i`'s, with the water as the play
+// left it there: a player who went for the aside's prize can still go on, or is stuck.
+export function askedAlong(level, i, snap, proofs, cameFrom = [], kinds = KINDS) {
+  const j = questionOf(level, i, cameFrom);
+  return { ...askedAt(level, j, snap, proofs?.[j], kinds), question: j };
 }
 
 // What a sweep must not change: of every part the player works by being there (a goal, a part with

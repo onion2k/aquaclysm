@@ -76,7 +76,9 @@ export function workedIn(level, snap, kinds = KINDS) {
 // Which goals are due: those not yet met that the level's own stages say can be got to at the stage
 // the game has come to. The stage the game has come to is the one every part of whose `worked` is
 // worked in the game as it is (`workedIn`), goal or not, with the most of them; a stage that sets
-// the player down somewhere of its own (`from`) is about that place and is left out. A stage worked
+// the player down somewhere of its own (`from`) is about that place and is left out, and so is one
+// that says it is aside (`aside: true`, off the main line): with its parts worked, the game has come
+// to the main line's stage under it, whose goals are what a player must still get to. A stage worked
 // by a part with no honest reading (see `workedIn`) is not come to by this guess, so what it reaches
 // is not asked for here; along a play the play says where it is (`askedAt` in tools/wander/along.js).
 // The goals after the due ones wait on water that has yet to move, which the stages' own proof
@@ -87,7 +89,7 @@ export function dueGoals(level, snap, kinds = KINDS) {
   const goals = level.parts.filter((p) => kinds[p.kind]?.goal).map((p) => p.id);
   const ids = new Set(goals);
   const met = new Set(goals.filter((id) => worked.has(id)));
-  const stages = (level.stages ?? []).filter((s) => !s.from);
+  const stages = (level.stages ?? []).filter((s) => !s.from && s.aside !== true);
   if (!stages.length) return { met: [...met], due: goals.filter((id) => !met.has(id)), stages: [] };
   const open = stages.filter((s) => s.worked.every((id) => worked.has(id)));
   const most = Math.max(...open.map((s) => s.worked.length));

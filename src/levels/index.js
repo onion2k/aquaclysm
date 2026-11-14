@@ -10,6 +10,12 @@
 //   parts    the list of parts, in the order the game steps them, stamps them and hands out their
 //            sensors: each `{ kind, id, ... }`, its kind one of `src/parts/index.js`
 //   stages   what tools/reach.mjs proves of the level, stage by stage: see `stages` in one.js
+//            for `worked`, `from`, `reach`, `not` and `holds`. A stage may also say `aside: true`
+//            (true, or left out): it proves something off the main line, a golden gem, a route for
+//            the quick, a secret, which a player may leave alone and still finish. tools/reach.mjs
+//            proves it as any other; the stuck hunt (tools/wander.mjs) asks at it what the main
+//            line's stage before it asks, since a player who cannot get back to an aside's prize
+//            is not stuck, and one who cannot go on with the level is
 //   medals   [{ name, time }, ...], best first, each the clock a run has to beat for it; [] for none
 //   splits   [{ event, id, say }, ...], where a run is split, in the order the level meets them:
 //            the event, the id of the part it must come from, and the short name the readouts
@@ -75,6 +81,9 @@ export function checkLevel(entry, most = Infinity) {
   });
   const same = built.splits.filter((s, i) => built.splits.findIndex((t) => t.event === s.event && t.id === s.id) !== i);
   if (same.length) wrong.push(`${name}: two splits are the same event from the same part`);
+  built.stages.forEach((s, i) => {
+    if (s && s.aside !== undefined && s.aside !== true) wrong.push(`${name}: stage ${i + 1} ("${s.name}") says \`aside: ${JSON.stringify(s.aside) ?? String(s.aside)}\`, and a stage is aside with \`true\` or says nothing`);
+  });
   if (wrong.length) return wrong;
   return lintLevel({ id: entry.id, name: entry.name, ...built });
 }
