@@ -42,6 +42,12 @@ Said on 2026-11-13:
   they would use (the float valve, the sluice board). The scales and the vine are built
   and stay.
 
+- **The look is not to be tuned for now** (said 2026-11-14): the user means to change the
+  graphics style, so the water's bloom in level four (very bright when water fills the
+  screen) is left as it is, and so is any other polish of the picture's look, until that
+  plan is made. What a picture must say (a state told by shape, a button clear of the
+  player) still holds.
+
 ## The passes
 
 Each is a set of parts that can be built side by side, then merged, played and pushed.
