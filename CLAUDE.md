@@ -196,6 +196,11 @@ Every path a new thing can reach:
   passes only while the part it names turns. It costs one of the sixteen sources, and must
   be among the first fifteen in the level's order, and one sensor. Water it has carried
   that later finds a drain goes home to its own tank, not back into the pipe.
+- **Deep water stands lower than it is laid.** The liquid is pressed denser by its own weight
+  (two particles a cell at the top, three or four twenty tiles down): water laid 27 tiles deep
+  stood 9 tiles low. A level sets a deep pool's line from where the real water stands, measured
+  on the GPU, not from where it was laid. And the proof feels no pool: a body of water the
+  player must float or dive in has a `pit` over it for the proof to stand water in.
 - **A lift waits for a player under it.** Coming down, it stops a tile over the player's
   head, so they can walk or jet out of its seat, and goes on down when the way is clear
   (`tools/kinds/lift.mjs`).
@@ -261,8 +266,8 @@ Every path a new thing can reach:
   does and the tank does not come back while it is held. With the jet it is the jet. The
   proof dives where the game wants the button (`game.wants.down`) and carries a dive's real
   fuel, so a place only a dive reaches must have a way out a float or a held burn makes;
-  `tools/down.mjs` and `tools/jet.mjs` hold the rule. Not yet: the burn's flame gives no
-  light and the ghost does not show it.
+  `tools/down.mjs` and `tools/jet.mjs` hold the rule. Its flame gives light as the jet's does and the ghost
+  shows it. With the twin burner a dive goes about 94 pixels on one tank (the plain pack, about 50).
 - **Five controls.** The fourth, `freeze` (X or either Shift), has a touch button shown
   only while something in the game wants it (`game.wants.freeze`).
 - **What the player holds.** `game.kit` (gifts) and `game.pack` (the jetpack's numbers as
