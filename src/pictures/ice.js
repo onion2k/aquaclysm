@@ -1,11 +1,11 @@
-// What is seen of ice: a block you can see into, lit along its top and its left and shadowed along
-// its right and its foot, paler where it is dry and a deep blue where water is frozen in it, with
-// a glint cut here and there across it and bubbles caught in the wet; and where the flame is on
-// it, a sheen of water, a warm glow, and cracks. All of it is drawn from the field's own cells, so
+// What is seen of ice: a pale block with a dark line round it, a hard white along its top and its
+// left and shadowed along its right and its foot, a pale rime where it is dry and a deep blue
+// where water is frozen in it, with a glint cut here and there across it and bubbles caught in
+// the wet; and where the flame is on it, a sheen of water, a warm glow, and cracks. All of it is drawn from the field's own cells, so
 // a hole melted in it is a hole in the picture. Its rule is in `src/parts/ice.js`.
 import { CELL } from '../level.js';
 import { C } from '../palette.js';
-import { hash, seen } from './common.js';
+import { hash, seen, runs, outline } from './common.js';
 import rule from '../parts/ice.js';
 
 // Its lights, kept here and lent to `LIGHTS` in src/lights.js, where the tuning panel finds them:
@@ -20,25 +20,30 @@ const LIGHTS = {
 // seen into: the wall behind it, and its own depth.
 const see = (hex, a) => `rgba(${parseInt(hex.slice(1, 3), 16)},${parseInt(hex.slice(3, 5), 16)},${parseInt(hex.slice(5, 7), 16)},${a})`;
 // What each pixel of the ice is, by how far it is under the ice's open top, and its edges:
-//   1, 2   the top face: its lit lip, and the clear band under it
+//   1, 2   the top face: its hard white lip, and the band under it
 //   3      the first cell under the face, and the frozen ripples in wet ice
 //   4, 5   the body, and deeper down
-//   6, 7   the left side, its rim and the light just inside it
-//   8, 9   the right side, its rim and the shade just inside it
+//   6, 7   the left side, its lit rim and the light just inside it
+//   8, 9   the right side, its rim in shade and the shade just inside it
 //   10     the foot
 //   11     the fractures that split it into blocks
-// It is rimmed in the dark all round but for its lit top, which water never is, so that it reads
-// as a solid thing and not as a pool. Dry ice is seen through, to the wall behind it. Wet ice is
-// not, though it could be now: the liquid draws no particle held in ice (`POINTS` in
-// src/liquid.js), so nothing of the water would show through it as noise. It is kept a deep, full
-// blue because that is how a player tells ice with water in it, which runs when it is melted, from
-// ice with none, which does not: seen through, the two would look alike.
-const DRY = [null, see(C.white, 0.9), see(C.cyan, 0.7), see(C.cyan, 0.45), see(C.silver, 0.3), see(C.sky, 0.3), see(C.navy, 0.8), see(C.cyan, 0.55), see(C.navy, 0.8), see(C.navy, 0.35), see(C.navy, 0.8), see(C.white, 0.45)];
-const WET = [null, C.white, C.cyan, C.cyan, C.sky, C.blue, C.navy, C.cyan, C.navy, C.blue, C.navy, C.cyan];
-// What is laid over the body: a glint, a bubble, and, where the flame is on it, a sheen of water
-// that grows as it warms, and cracks. The warmth itself is the light (`iceMelt`), which the post
-// pass lays over the ice: a warm colour drawn on the ice's blues would only muddy them.
-const GLINT = see(C.white, 0.55);
+//   12     the cool shade over the foot
+// It has the dark line round it that every solid thing in front of the water has (`outline` in
+// common.js), and its face is whiter and fuller than any water, a hard white along its top and a
+// cool shade at its foot, so that it reads as a block cut from something solid and not as a pool,
+// in the sun beside bright water as in the cave. Dry ice is a pale rime, a little of the wall
+// behind seen through it. Wet ice is not: the liquid draws no particle held in ice (`POINTS` in
+// src/liquid.js), and it is kept a deep, full blue under the same white face, darker than the
+// water at its top, with pale frozen ripples running through it, because that is how a player
+// tells ice with water in it, which runs when it is melted, from ice with none, which does not.
+const DRY = [null, C.white, see(C.rime, 0.95), see(C.rime, 0.9), see(C.rime, 0.82), see(C.rimeShade, 0.85), C.white, see(C.rime, 0.95), C.rimeShade, see(C.rimeShade, 0.85), C.steel, see(C.rimeShade, 0.95), see(C.rimeShade, 0.9)];
+const WET = [null, C.white, C.rime, C.cyan, C.blue, C.blue, C.white, C.cyan, C.navy, C.blue, C.navy, C.sky, C.navy];
+// What is laid over the body: a glint cut across it, white with a shade under it so it reads as a
+// cut in a hard face, a bubble, and, where the flame is on it, a sheen of water that grows as it
+// warms, and cracks. The warmth itself is the light (`iceMelt`), which the post pass lays over the
+// ice: a warm colour drawn on the ice's blues would only muddy them.
+const GLINT = C.white;
+const CUT = { dry: C.rimeShade, wet: C.navy };
 const BUBBLE = see(C.white, 0.7);
 const SHEEN = see(C.white, 0.2);
 const WARM = see(C.white, 0.35);
@@ -46,8 +51,8 @@ const HOT = see(C.white, 0.5);
 const CRACK = see(C.navy, 0.85);
 
 // Worked out again only when the field's cells change: the body as rectangles, each run of one
-// tone in a row of pixels merged with the same run in the rows under it, and the glints and
-// bubbles over it. Kept for each field, by its stamp.
+// tone in a row of pixels merged with the same run in the rows under it, the glints and bubbles
+// over it, and the dark line round it. Kept for each field, by its stamp.
 const DRAWN = new WeakMap();
 
 // Whether a pixel of the level lies on a fracture: in some of the columns of sixteen pixels a
@@ -83,6 +88,7 @@ function body(f, wet) {
       if (!ice(i, j + 1) && top) t = 10;
       else if (!ice(i - 1, j)) t = px & 1 ? 7 : 6;
       else if (!ice(i + 1, j)) t = px & 1 ? 8 : 9;
+      else if (!ice(i, j + 1)) t = 12;
       else if (d === 0) t = top ? 2 : 1;
       else if (d === 1) t = 3;
       else if (crack(lx, ly)) t = 11;
@@ -91,26 +97,7 @@ function body(f, wet) {
       tone[py * pw + px] = t;
     }
   }
-  const rects = [];
-  // Runs still open from the row above, by where they start and end and their tone.
-  let open = new Map();
-  for (let py = 0; py <= ph; py++) {
-    const now = new Map();
-    for (let px = 0; py < ph && px < pw; ) {
-      const t = tone[py * pw + px];
-      let e = px + 1;
-      while (e < pw && tone[py * pw + e] === t) e++;
-      if (t) {
-        const key = px * 65536 + e * 16 + t;
-        const r = open.get(key);
-        if (r) r[3]++, open.delete(key);
-        now.set(key, r ?? [x0 + px, y0 + py, e - px, 1, (wet ? WET : DRY)[t]]);
-      }
-      px = e;
-    }
-    for (const r of open.values()) rects.push(r);
-    open = now;
-  }
+  const rects = runs(tone, pw, ph, x0, y0, wet ? WET : DRY);
   // A glint, a short stroke slanting up to the right, in some of the squares of sixteen pixels,
   // where the stroke is all in the body; and in wet ice a bubble in some others. Placed by the
   // level's pixels, so that ice melting around one does not move it.
@@ -125,6 +112,8 @@ function body(f, wet) {
       const gx = sx + 3 + (h % 8) - x0;
       const gy = sy + 4 + ((h >> 3) % 8) - y0;
       if (h % 3 !== 2 && [0, 1, 2, 3].every((k) => inBody(gx + k, gy - k))) {
+        const cut = wet ? CUT.wet : CUT.dry;
+        over.push([x0 + gx, y0 + gy + 1, 2, 1, cut], [x0 + gx + 2, y0 + gy, 1, 1, cut], [x0 + gx + 3, y0 + gy - 1, 1, 1, cut]);
         over.push([x0 + gx, y0 + gy, 2, 1, GLINT], [x0 + gx + 2, y0 + gy - 1, 1, 1, GLINT], [x0 + gx + 3, y0 + gy - 2, 1, 1, GLINT]);
       } else if (wet && h % 3 === 2 && inBody(gx, gy) && inBody(gx + 1, gy + 1)) {
         over.push([x0 + gx, y0 + gy, 1, 1, BUBBLE]);
@@ -132,7 +121,7 @@ function body(f, wet) {
       }
     }
   }
-  const out = { stamp: f.stamp, rects, over };
+  const out = { stamp: f.stamp, rects, over, ink: outline(f) };
   DRAWN.set(f, out);
   return out;
 }
@@ -199,9 +188,12 @@ export default {
     },
   ],
   front(ctx, p, game, view) {
+    // Its dark line is its own (`outline`), drawn under it, and not the ink pass's.
+    if (view.inking) return;
     const f = p.f;
-    if (!f.left || !seen(view, f.x * CELL, f.y * CELL, f.w * CELL, f.h * CELL)) return;
+    if (!f.left || !seen(view, f.x * CELL - 1, f.y * CELL - 1, f.w * CELL + 2, f.h * CELL + 2)) return;
     const b = body(f, !!p.wet);
+    draw(ctx, b.ink);
     draw(ctx, b.rects);
     draw(ctx, b.over);
     // Heat is drawn until it has drained, which goes on after the flame has gone: so it is looked

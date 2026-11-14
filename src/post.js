@@ -378,6 +378,11 @@ export const P = {
     sheenGlint: 0.6,
     threshold: 1.05,
     vignette: 0.08,
+    // Ice in the sun is lit as the day is, never darker than this: under the day's wet ambient a
+    // slab of it went the grey-blue of the water round it. And the flame's warmth may lift it a
+    // little further than in the cave, so ice being melted in the sun still warms over that floor.
+    iceLit: [0.92, 0.95, 1.0],
+    iceMost: [1.2, 1.08, 1.05],
   },
 };
 
@@ -527,6 +532,8 @@ const LOOK = [
   ['dayDarken', 'f', ofDay('darken')],
   ['dayDarkenBack', 'f', ofDay('darkenBack')],
   ['daySheenGlint', 'f', ofDay('sheenGlint')],
+  ['dayIceLit', 'v3', ofDay('iceLit')],
+  ['dayIceMost', 'v3', ofDay('iceMost')],
 ].map(([name, type, get = () => P[name]]) => ({ name, type, get }));
 // Where each lies in the uniform, in floats, as WGSL lays out a struct: a colour on a boundary of
 // four, a number wherever the last ended.
@@ -1011,7 +1018,7 @@ fn fs(in: V) -> @location(0) vec4f {
   // Ice is lit as ice, at every tier: never darker than its own light, and never wet rock.
   var glowOn = 1.0;
   if ((m & ${ICE}u) != 0u) {
-    litFront = front.rgb * clamp(light, look.iceLit, look.iceMost);
+    litFront = front.rgb * clamp(light, mix(look.iceLit, look.dayIceLit, day), mix(look.iceMost, look.dayIceMost, day));
     glowOn = mix(1.0, look.iceGlow, front.a);
   }
   // Wet solids: darker, and glossy where the light is on them. A floor's face, a solid cell with

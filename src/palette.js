@@ -58,4 +58,8 @@ export const C = {
   rust: '#f28a2e',
   rustDark: '#c4621f',
   ink: '#2b2d4a',
+  // The face of frozen water, ice and frost, in sun and in the cave: a white with the cold in it,
+  // paler than any water, and its cool shade, so a block of it reads as cut and not poured.
+  rime: '#cfe7f3',
+  rimeShade: '#9dbfd6',
 };

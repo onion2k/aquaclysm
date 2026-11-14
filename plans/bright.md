@@ -55,6 +55,18 @@ since. What is built, each seen running on the GPU and in pictures and no more t
   colours. The outline adds about 500 rectangles a frame and passes `DRAW.rectsAFrame`, left at 700.
 - Not built: part 5 (colours said once), every new check, the docs, the passes.
 
+Added after the user played it, and outside what was planned above:
+
+- **Floodgate's first room is rebuilt.** The user found it impossible, unclear and no fun, and asked
+  why the tub's walls swung: its cup and curtain were hatches used as walls. It now teaches one
+  thing, plugging a leak: a glass shaft with a door at its foot holds a puddle, one press freezes
+  its drain, and the flood carries the player to the ledge. The cup, the curtain, the sunken tub
+  and the corridor's gate are gone, and a wall picture shows the press. Still being trialled on the
+  liquid when this was written. The level's `stages`, `proof()` and `tools/plays/three.mjs` are owed.
+- **Ice and frost are redrawn** to read in sun and in cave: an inked edge from the field's cells,
+  a whiter face, and frost that greys and breaks up as it thaws; `rime` and `rimeShade` in the
+  palette, and a day value for the ice's light in `P.day`.
+
 ## Part 1: the loading picture
 
 **What.** `art/title.webp` (the user's file, as given) fills the frame from the first paint. It

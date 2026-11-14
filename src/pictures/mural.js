@@ -87,7 +87,9 @@ function cap(p, x, y, face, down = false) {
   p.spr(face, x + 2 + Math.floor((5 - face[0].length) / 2), y + 1, down ? C.night : C.white);
 }
 // What the caps carry when the drawing is handed nothing: arrows.
-const ARROWS = { left: ARROW_LEFT, right: ARROW_RIGHT, jet: ARROW_UP, down: ARROW_DOWN };
+// The freeze's cap, handed nothing: the frost's flake, as the touch button carries it.
+const FLAKE_CAP = ['X.X.X', '.XXX.', 'XXXXX', '.XXX.', 'X.X.X'];
+const ARROWS = { left: ARROW_LEFT, right: ARROW_RIGHT, jet: ARROW_UP, down: ARROW_DOWN, freeze: FLAKE_CAP };
 // The rows a cap is to carry: what was handed, if it is a picture that fits, or the arrow.
 const capOf = (caps, k) => {
   const r = caps?.[k];
@@ -437,7 +439,85 @@ export const PICTURES = {
       burning(p, m);
     },
   },
+  // The leak plugged: the freeze pressed standing in the puddle at the foot of a glass shaft, the slot
+  // in its floor frozen, and the water rising with the figure on it to the ledge at the top; beside
+  // it the freeze as bound, pressed at the second move. One picture for each way the controls are
+  // worked, as the down burn's are.
+  plug: {
+    w: 40,
+    h: 34,
+    moves: 4,
+    still: 3,
+    controls: true,
+    base() {},
+    move(p, m, caps) {
+      cap(p, 3, 14, capOf(caps, 'freeze'), m === 1);
+      if (m === 1) p.spr(FINGER, 6, 10);
+      plugging(p, m);
+    },
+  },
+  plugPad: {
+    w: 40,
+    h: 34,
+    moves: 4,
+    still: 3,
+    controls: true,
+    base() {},
+    move(p, m, caps) {
+      const face = capOf(caps, 'freeze');
+      if (m === 1) p.rect(5, 15, 5, 5, C.yellow);
+      p.spr(ROUND7, 4, 14, m === 1 ? C.yellow : C.silver);
+      p.spr(face, 5 + Math.floor((5 - face[0].length) / 2), 15, m === 1 ? C.night : C.white);
+      if (m === 1) p.spr(FINGER, 6, 10);
+      plugging(p, m);
+    },
+  },
+  plugThumbs: {
+    w: 40,
+    h: 34,
+    moves: 4,
+    still: 3,
+    controls: true,
+    base() {},
+    move(p, m) {
+      round(p, ROUND11, 2, 12, FLAKE_CAP, m === 1);
+      if (m === 1) p.spr(THUMB, 4, 24);
+      plugging(p, m);
+    },
+  },
 };
+
+// The figure on the right of a picture of the leak plugged, doing it: a glass shaft with a puddle in
+// it and a stream running in near its foot, a slot in its floor that the water runs away down, and a
+// ledge beside its top. Move 0 stands in the puddle; 1 is the press, the flake at the feet and the
+// slot frozen; 2 is the water half way up, the figure afloat on it; 3 is the water at the top, the
+// figure at the ledge. The water's surface and the figure rise together, so it reads as a ride.
+function plugging(p, m) {
+  const floor = 30;
+  const left = 17;
+  const right = 28;
+  // The ledge beside the shaft's top, and the glass: two walls, the right one stopping at the ledge.
+  ground(p, right + 1, 8, 8);
+  p.rect(left - 1, 3, 1, floor - 2, C.silver);
+  p.rect(right, 8, 1, floor - 7, C.silver);
+  p.rect(left - 1, floor, right - left + 2, 2, C.steel);
+  // The water: a puddle, then risen.
+  const top = [floor - 2, floor - 2, 19, 10][m];
+  p.rect(left, top, right - left, floor - top, C.blue);
+  p.rect(left, top, right - left, 1, C.cyan);
+  // The stream coming in at the foot, from the right wall over the figure's head.
+  p.rect(right - 3, floor - 10, 3, 1, C.sky);
+  p.rect(right - 4, floor - 9, 1, 2, C.sky);
+  // The slot in the floor under the figure: dark while the water runs away down it, ice once frozen.
+  p.rect(21, floor, 3, 2, m === 0 ? C.night : C.cyan);
+  if (m === 0) [[22, floor + 2], [22, floor + 3]].forEach(([x, y]) => p.rect(x, y, 1, 1, C.sky));
+  else p.rect(21, floor, 3, 1, C.white);
+  // The figure, standing in the puddle, then afloat at the surface, its feet a little under it.
+  const y = m < 2 ? floor - 8 : top - 6;
+  figure(p, 'stand', 19, y);
+  if (m === 1) p.spr(FLAKE, 20, floor - 4);
+  if (m === 3) p.spr(UP, 31, 1);
+}
 
 // The figure on the right of a picture of the down burn, doing it: move 0 stands on whole ice, 1
 // lights the flame and the ice under its feet begins to go, 2 is down into it, 3 is through.
@@ -467,6 +547,7 @@ const touched = () => globalThis.matchMedia?.('(pointer: coarse)')?.matches === 
 const WAYS = {
   controls: { keys: 'keys', pad: 'pad', thumbs: 'thumbs' },
   down: { keys: 'down', pad: 'downPad', thumbs: 'downThumbs' },
+  plug: { keys: 'plug', pad: 'plugPad', thumbs: 'plugThumbs' },
 };
 const pictureOf = (m, touch, shown) => {
   const ways = WAYS[m.show];
