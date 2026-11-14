@@ -30,13 +30,14 @@
 // tools/lint.mjs breaks each rule on a made-up level and puts it right again.
 import one from './one.js';
 import two from './two.js';
+import three from './three.js';
 import * as KINDS from '../parts/index.js';
 import { createGame, step, PROBE, PROBES, PACK } from '../game.js';
 import { isSource } from '../level.js';
 import { sheet, maskOf, TILE, CELL, CPT, W, H, GW, GH, ROCK, SOLID_WATER, SOLID_PLAYER, DRAIN } from './grid.js';
 import { T } from '../tuning.js';
 
-export const LEVELS = [one, two];
+export const LEVELS = [one, two, three];
 
 // What every level's `build()` must give back.
 export const LEVEL_HAS = ['tiles', 'base', 'start', 'parts', 'stages', 'medals', 'splits'];
