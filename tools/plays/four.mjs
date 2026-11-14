@@ -128,7 +128,9 @@ export const beats = [
       const landed = await drive('arg.most = Math.max(arg.most, g.player.y + 14); return {};', 'g.player.wet > 0.4 && g.player.vy < 0', 4, { most: 0 });
       await waitGame(1.5);
       const afloat = await where();
-      check('they drop into deep water, which takes the fall: the feet stop short of the floor', landed.met && landed.arg.most < (await read(() => sluice.game.byId.cistern.y + sluice.game.byId.cistern.h)) * TILE - 2 && afloat.wet > 0.4, `feet as low as ${landed.arg.most.toFixed(1)}, the floor at ${(await read(() => sluice.game.byId.cistern.y + sluice.game.byId.cistern.h)) * TILE}`);
+      // A floating player rides with 0.45 of them under and bobs about that: afloat is held to 0.25,
+      // well clear of the bob and of standing dry.
+      check('they drop into deep water, which takes the fall: the feet stop short of the floor', landed.met && landed.arg.most < (await read(() => sluice.game.byId.cistern.y + sluice.game.byId.cistern.h)) * TILE - 2 && afloat.wet > 0.25, `rising in the water ${landed.met}, afloat ${afloat.wet.toFixed(2)} under; feet as low as ${landed.arg.most.toFixed(1)}, the floor at ${(await read(() => sluice.game.byId.cistern.y + sluice.game.byId.cistern.h)) * TILE}`);
       check('and float at the surface', Math.abs(afloat.feet - line.cistern) < 24, `feet ${afloat.feet.toFixed(1)}, the surface laid at ${line.cistern}`);
       check('the bait is still on the floor once they float', await read(() => !sluice.game.byId.gem2.taken));
       await shot('1-afloat');
