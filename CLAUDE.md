@@ -208,6 +208,18 @@ Every path a new thing can reach:
   some out (the liquid's doing; nothing is lost from the level). The proof sees the pans only
   at rest at either end: a place reached by riding a pan up wants a stage that sets the player
   down on it.
+- **A vine grows where it is watered.** `{ kind: 'vine', x, y, height, lean, need }`: a tile at a
+  time while water runs at its foot, a leaf at each tile that stops the player from above and
+  nothing else, never shrinking. It costs one sensor. Its foot wants a drain under all three
+  tiles its sensor reads, or water left standing there grows it on after the tap is shut.
+- **Fresh frost holds, and bridges the flame's hole.** A pulse of the freeze tool takes no heat
+  for `FROST.fresh` (0.6 s), and one made with the jet or the down burn lit, or lit within
+  `FROST.lit` (0.3 s) before, also freezes the air the flame has blown in the water, between
+  frozen water on both sides: so a press from a hover is stood on. A bridge inside a vessel
+  weighs as a little more water than there is, until it thaws.
+- **The made-up levels of every kind are as many as the sensors need.** `twoOfEverything` in
+  `tools/kinds/samples.js` splits its rooms over more levels when one would ask for more
+  sensors or sources than a level has: a new kind needs nothing done for it.
 - **A lift waits for a player under it.** Coming down, it stops a tile over the player's
   head, so they can walk or jet out of its seat, and goes on down when the way is clear
   (`tools/kinds/lift.mjs`).
