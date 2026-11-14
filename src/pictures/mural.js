@@ -391,6 +391,56 @@ export const PICTURES = {
   // and the ice melting away under its feet, a tile wider than it on each side, until it drops
   // through; beside it the control for down as bound, pressed while it burns. One picture for each
   // way the controls are worked, as the controls' own are, and one size with them.
+  // A pump is turned by a wheel, and water falling on the wheel turns it: a stream comes down onto
+  // the wheel, the wheel turns, and the pump on the pipe beside it sends water up the pipe and out
+  // of its spout at the top, into a well that lifts a platform. Without the stream it is all still.
+  pump: {
+    w: 46,
+    h: 34,
+    moves: 4,
+    still: 3,
+    base(p) {
+      ground(p, 2, 30, 42);
+      // The pipe from the floor up the middle and over to the right, its spout pointing down.
+      p.rect(22, 6, 3, 24, C.slate);
+      p.rect(22, 6, 16, 3, C.slate);
+      p.rect(36, 9, 3, 2, C.steel);
+      // The pump's house on the pipe, low down.
+      p.rect(20, 20, 7, 6, C.steel);
+      p.rect(21, 21, 5, 4, C.night);
+      // The well under the spout, and the platform beside it.
+      p.rect(33, 18, 1, 12, C.steel);
+      p.rect(42, 18, 1, 12, C.steel);
+      // The stream's gate, up on the left.
+      p.rect(4, 3, 8, 2, C.steel);
+    },
+    move(p, m) {
+      const on = m > 0;
+      // The stream from the gate onto the wheel, and on down.
+      if (on) {
+        p.rect(7, 5, 2, m === 1 ? 6 : 24, C.sky);
+        p.rect(8, 5, 1, m === 1 ? 6 : 24, C.cyan);
+      }
+      // The wheel: its rim, and spokes turned a step with each move while water falls on it.
+      p.spr(ROUND9, 4, 14, C.red);
+      const turn = on ? m : 0;
+      const spokes = [[[8, 15, 1, 7], [5, 18, 7, 1]], [[6, 16, 1, 1], [7, 17, 1, 1], [8, 18, 1, 1], [9, 19, 1, 1], [10, 20, 1, 1], [10, 16, 1, 1], [9, 17, 1, 1], [7, 19, 1, 1], [6, 20, 1, 1]]][turn % 2];
+      for (const [x, y, w, h] of spokes) p.rect(x, y, w, h, C.orange);
+      // A belt from the wheel to the pump, and the pump's window lit while it turns.
+      p.rect(12, 18, 9, 1, C.silver);
+      if (m >= 2) p.rect(22, 22, 3, 2, C.yellow);
+      // Water up the pipe, along it, and out of the spout into the well, which rises.
+      if (m >= 2) {
+        p.rect(23, 9, 1, 20, C.sky);
+        p.rect(24, 7, 13, 1, C.sky);
+      }
+      const well = [0, 0, 3, 9][m];
+      if (m >= 3) p.rect(37, 11, 1, 18 - well, C.sky);
+      if (well) p.rect(34, 30 - well, 8, well, C.blue);
+      // The platform, as far up as the well is full.
+      p.rect(44, 28 - well, 1, 2, C.yellow);
+    },
+  },
   down: {
     w: 46,
     h: 34,

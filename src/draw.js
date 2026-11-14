@@ -43,8 +43,10 @@ export const DRAW = {
   mid: 0.55,
   // The most rectangles one frame may draw, back and front together, effects apart. A phone's
   // 2D canvas fills a few thousand small rectangles a frame without trouble; this keeps the
-  // drawing well under that, and tools/drawn.mjs holds every state to it.
-  rectsAFrame: 700,
+  // drawing well under that, and tools/drawn.mjs holds every state to it. Raised from 700 with
+  // level five, whose busiest frame swept over the level draws 904 (the cascade under the far
+  // floor, every part worked and the pipes running); this is that and a tenth.
+  rectsAFrame: 995,
   // A landing squashes the player for this long, by a pixel, or two from a fall this fast.
   squash: 0.14,
   squashFrom: 90,

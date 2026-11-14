@@ -67,7 +67,9 @@ function spout(x, pl, v) {
   x.fillStyle = C.steel;
   x.fillRect(x0 - 1, y + 1, 1, 3);
   x.fillRect(x1, y + 1, 1, 3);
-  if (!v) return;
+  // Only a driver that says its box in level pixels gets a rod (a valve does); one placed in tiles
+  // with no width (a lever) has none, rather than a rod drawn to a place that is not a number.
+  if (!v || !Number.isFinite(v.x) || !Number.isFinite(v.w)) return;
   const sx = v.x + v.w / 2;
   const near = sx < x0 ? x0 - 3 : x1 + 3;
   const a = Math.min(sx, near);
