@@ -11,7 +11,7 @@ import { createGame, restore, step, probeRects, hits, PROBES } from '../../src/g
 import { CELL, GW, GH, ICE, SOLID_PLAYER } from '../../src/level.js';
 import { T } from '../../src/tuning.js';
 import { met } from '../reach.mjs';
-import { dueGoals } from './ask.js';
+import { workedIn } from './ask.js';
 
 // A target as tools/reach.mjs says it: a part by its id, a place by its `say`.
 export const nameOf = (t) => (typeof t === 'string' ? t : (t.say ?? JSON.stringify(t)));
@@ -59,20 +59,28 @@ const outsAtFirst = (level, kinds) => {
 // proof's own search found at that stage (`proof`, as tools/reach.mjs's `explore` gives it, having
 // watched what `watchedStages` says).
 //
-// First, as everywhere: the goals the stages say are due (`dueGoals` in tools/wander/ask.js). Where
-// they give nothing, the question is whether the player can get to where the level goes on from:
-// every target askable in the `reach` of this stage and of each stage after it in the level's list,
-// a part not yet worked and a place, as far as the proof's search at this stage got to it at all,
-// so that nothing the proof says cannot yet be got to is asked for. If that is nothing too, there
-// is nothing to ask, which is said so and is not the same as having found nothing.
+// The play says which stage it has come to, and that is believed: what is due is the goals in this
+// stage's own `reach` not yet met that its proof got to, and not what `dueGoals` in
+// tools/wander/ask.js would guess from the game as it is (a stage worked by frost standing has no
+// reading it could be come to by, and the guess once took such a stage as come to from the first
+// step). Where they give nothing, the
+// question is whether the player can get to where the level goes on from: every target askable in
+// the `reach` of this stage and of each stage after it in the level's list, a part not yet worked
+// and a place, as far as the proof's search at this stage got to it at all, so that nothing the
+// proof says cannot yet be got to is asked for. If that is nothing too, there is nothing to ask,
+// which is said so and is not the same as having found nothing.
 //
-// Gives back `asked`, the targets, and `by`: 'due' for the stages' goals, 'on' for where the level
-// goes on from, 'nothing' for nothing to ask.
+// Gives back `asked`, the targets, and `by`: 'due' for the stage's goals, 'on' for where the level
+// goes on from, 'nothing' for nothing to ask; and `met`, the goals met.
 export function askedAt(level, i, snap, proof, kinds = KINDS) {
-  const d = dueGoals(level, snap, kinds);
-  if (d.due.length) return { asked: d.due, by: 'due', met: d.met };
+  const parts = level.parts ?? [];
+  const now = workedIn(level, snap, kinds);
+  const isGoal = (t) => typeof t === 'string' && !!kinds[parts.find((p) => p.id === t)?.kind]?.goal;
+  const done = parts.filter((p) => isGoal(p.id) && now.has(p.id)).map((p) => p.id);
+  const due = ((level.stages ?? [])[i]?.reach ?? []).filter((t) => isGoal(t) && !done.includes(t) && (!proof || met(t, proof)));
+  if (due.length) return { asked: due, by: 'due', met: done };
   const outs = outsAtFirst(level, kinds);
-  const index = new Map((level.parts ?? []).map((p, k) => [p.id, k]));
+  const index = new Map(parts.map((p, k) => [p.id, k]));
   const worked = (id) => index.has(id) && snap.parts[index.get(id)].out !== outs[index.get(id)];
   const seen = new Set();
   const asked = [];
@@ -86,7 +94,7 @@ export function askedAt(level, i, snap, proof, kinds = KINDS) {
       asked.push(t);
     }
   }
-  return { asked, by: asked.length ? 'on' : 'nothing', met: d.met };
+  return { asked, by: asked.length ? 'on' : 'nothing', met: done };
 }
 
 // What a sweep must not change: of every part the player works by being there (a goal, a part with

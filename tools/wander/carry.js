@@ -7,6 +7,7 @@
 // wanderer stood in or passed through while it wandered that stage. It is not a check, which is why
 // it is not an .mjs.
 import * as KINDS from '../../src/parts/index.js';
+import { readingsOf } from './ask.js';
 
 // The size of the squares a wander's ground is counted in, as the wanderer counts it.
 export const SQUARE = 32;
@@ -38,7 +39,9 @@ export function carryPlan(level, kinds = KINDS) {
 
 // The stages the plain carry cannot come to, each with why: one without a place of its own whose
 // worked parts are all the water's or the flame's to work (ice melted, a bucket filled by it), with
-// no goal to set the player down on to set them going; and one with a place of its own whose
+// no goal to set the player down on to set them going; one worked by a part that has no reading
+// the carry's wait could see (`readingsOf` in tools/wander/ask.js: frost, which the player makes
+// and which never stands as the proof stands it); and one with a place of its own whose
 // worked parts and gifts held are not those of a stage the carry does come to, so that it is not
 // that stage's water seen from another place (level one's shelf with the shaft dry is; level two's
 // stages holding the twin burner are not). A level with none of these is carried, and one with any
@@ -46,11 +49,14 @@ export function carryPlan(level, kinds = KINDS) {
 export function uncarried(level, kinds = KINDS) {
   const plan = carryPlan(level, kinds);
   const stages = level.stages ?? [];
-  const carried = stages.filter((s) => !s.from && (!s.worked.length || plan.find((c) => c.name === s.name).setDown.length));
+  const how = readingsOf(level, kinds);
+  const unread = (s) => s.worked.filter((id) => how.get(id) === 'field' || how.get(id) === 'none');
+  const carried = stages.filter((s) => !s.from && !unread(s).length && (!s.worked.length || plan.find((c) => c.name === s.name).setDown.length));
   const out = [];
   for (const s of stages) {
     if (!s.from) {
-      if (!carried.includes(s)) out.push({ stage: s.name, why: `its worked parts (${s.worked.join(', ')}) are no goal and nothing sets them going` });
+      if (unread(s).length) out.push({ stage: s.name, why: `it works ${unread(s).join(', ')}, which the player alone makes, and which no wait for the water sees stand as the proof stands it` });
+      else if (!carried.includes(s)) out.push({ stage: s.name, why: `its worked parts (${s.worked.join(', ')}) are no goal and nothing sets them going` });
       continue;
     }
     const within = (a, b) => a.every((x) => b.includes(x));

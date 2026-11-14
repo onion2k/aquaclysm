@@ -14,7 +14,8 @@ import { createGame, step, snapshot, PROBES } from '../../src/game.js';
 import { explore, exploreFrom } from '../reach.mjs';
 import { T } from '../../src/tuning.js';
 import { toPlain, parsePlain, relink } from './plain.js';
-import { dueGoals } from './ask.js';
+import { createPool, dueGoals } from './ask.js';
+import * as KINDS from '../../src/parts/index.js';
 import { leak, sound, nograte } from './levels.mjs';
 import { carryPlan, coverage, squareOf, uncarried } from './carry.js';
 import { askedAt, nameOf, openFrom, predictSettle, stageIndex, watchedStages } from './along.js';
@@ -106,10 +107,66 @@ const at = (level, x, y) => {
   const brim = exploreFrom(level, s, { cells: fill(1) }, { wanted: ['valve2'], trials: 12 });
   check('a bucket half full is taken as half full: the gate stays shut and the second valve is out of reach', halfway.lost.includes('valve2'), `${halfway.rests} resting places`);
   check('and full, as full: the gate opens and the second valve is got to', !brim.lost.length, `${brim.rests} resting places, ${brim.steps} steps`);
+  // The second valve's stage works the bucket as well as the first valve: with the valve open and
+  // the bucket not yet sunk, the game has not come to it, and nothing is due; sunk, it has.
   const due = dueGoals(level, s);
-  check("the goals due with the first valve open are the second valve's stage's", due.due.join() === 'valve2' && due.met.join() === 'valve1', `${due.stages.join(', ')}: ${due.due.join(', ')}`);
+  check('with the first valve open and the bucket not yet full, the second valve is not due: its stage works the bucket too', !due.due.length && due.met.join() === 'valve1' && due.stages.join() === 'start', `${due.stages.join(', ')}: ${due.due.join(', ') || 'nothing due'}`);
+  const sunk = structuredClone(s);
+  Object.assign(sunk.parts[g.parts.findIndex((p) => p.id === 'bucket')], { full: true, dy: bucket.drop, out: 1 });
+  const then = dueGoals(level, relink(level, parsePlain(toPlain({ snapshot: sunk })).snapshot));
+  check("and with the bucket sunk, the goals due are the second valve's stage's", then.due.join() === 'valve2' && then.stages.join() === 'gate open', `${then.stages.join(', ')}: ${then.due.join(', ')}`);
   const none = dueGoals(level, snapshot(createGame(level)));
   check('and at the start, the first valve', none.due.join() === 'valve1', none.due.join(', '));
+}
+
+{
+  // Level three's "frost stood" works the frost, which is no goal: a stage is come to only when its
+  // frost stands where the stage's proof stands it, which the frost's own field says. At the start
+  // nothing is due, and the first lever, which only frost standing lets the player get to, is not.
+  const level = buildLevel('three');
+  const g = createGame(level);
+  const fresh = snapshot(g);
+  const start = dueGoals(level, fresh);
+  check('level three at its start: the first lever is not due, since "frost stood" is not come to by a guess', !start.due.includes('lever1') && !start.stages.includes('frost stood'), `${start.stages.join(', ')}: ${start.due.join(', ') || 'nothing due'}`);
+  const k = g.parts.findIndex((p) => p.id === 'frost');
+  const worked = structuredClone(fresh);
+  KINDS[g.parts[k].kind].work(worked.parts[k]);
+  const stood = dueGoals(level, worked);
+  check('with the frost standing where the proof stands it, "frost stood" is come to and the first lever is due', stood.due.includes('lever1') && stood.stages.includes('frost stood'), `${stood.stages.join(', ')}: ${stood.due.join(', ')}`);
+  const some = structuredClone(worked);
+  const f = some.parts[k].f;
+  f.cells = f.cells.map((c, i) => (i % 2 ? 0 : c));
+  const part = dueGoals(level, some);
+  check("and with half of it gone, as a player's frost would stand, it is not", !part.due.includes('lever1') && !part.stages.includes('frost stood'), `${part.stages.join(', ')}: ${part.due.join(', ') || 'nothing due'}`);
+}
+
+{
+  // Along a play, what is asked at a stage is from the stage the play names, and those after it as
+  // far as its proof got: level three told it is at its start asks for the coil, and never the first
+  // lever, which the start's proof does not get to; told it is at "frost stood", with the game as
+  // fresh as at the start, it believes the play and asks for the first lever.
+  const level = buildLevel('three');
+  const fresh = snapshot(createGame(level));
+  const say = (a) => `${a.by}: ${a.asked.map(nameOf).join(', ') || '-'}`;
+  const a0 = askedAt(level, stageIndex(level, 'start'), fresh, { reached: new Set(['coil']), rested: [], maxX: 0 });
+  check("along the play at level three's start, the coil is asked for, and not the first lever", say(a0) === 'on: coil', say(a0));
+  const a2 = askedAt(level, stageIndex(level, 'frost stood'), fresh, { reached: new Set(['lever1']), rested: [], maxX: 0 });
+  check('and told it is at "frost stood", the first lever is due, though the frost reads as not stood', say(a2) === 'due: lever1', say(a2));
+}
+
+{
+  // The pool of workers: an asking handed over while every worker is busy waits for one, where it was
+  // refused with "no worker is free to ask" (the plain carry on level three: the wander's asking was
+  // handed over after its capture, by which time the three stronger searches of a long loss held
+  // three of the four threads and the last was still answering).
+  const level = buildLevel('one');
+  const workers = createPool(toPlain(level), 1);
+  const snap = toPlain({ snapshot: snapshot(createGame(level)) });
+  const dry = new Uint8Array(GW * GH);
+  let refused = null;
+  const both = await Promise.all([0, 1].map((n) => Promise.resolve().then(() => workers.ask(snap, dry, { wanted: ['valve1'], seed: n, trials: 2 })).catch((e) => ((refused = e.message), null))));
+  await workers.close();
+  check('two askings handed to one worker at once are both answered, the second when the first is done', !refused && both.every((r) => r && Array.isArray(r.lost)), refused ?? both.map((r) => `lost ${r.lost.join(', ') || 'nothing'}`).join('; '));
 }
 
 {
@@ -235,6 +292,11 @@ const at = (level, x, y) => {
   const one = uncarried(buildLevel('one')).map((c) => c.stage);
   const two = uncarried(buildLevel('two')).map((c) => c.stage);
   check('the plain carry comes to all of level one, and to nothing of level two after its start', !one.length && two.join() === 'gate open,the twin burner held,the magnet held,the fall melted, the door open,the route for the quick', `one: ${one.join(', ') || 'none'}; two: ${two.join(', ')}`);
+  // Level three's "frost stood" is worked by frost, which only the player makes and which no wait for
+  // the water can see stand as the proof stands it: the plain carry cannot come to it, nor to what
+  // follows it, and the level is swept along its play.
+  const three = uncarried(buildLevel('three'));
+  check('the plain carry cannot come to level three\'s "frost stood", worked by frost the player alone makes', three.some((c) => c.stage === 'frost stood'), three.map((c) => `${c.stage}: ${c.why}`).join('; ') || 'none');
 }
 
 {

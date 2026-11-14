@@ -20,7 +20,8 @@
 //                                                 fifth as fast and so covers a fifth of the ground
 //   node tools/wander.mjs --speed N               the game N times as fast as real time (`?speed=N`): on
 //                                                 the GPU it is SPEED in tools/browser.mjs unless told, on
-//                                                 the CPU adapter 1; it says at the start what it runs at
+//                                                 the CPU adapter 1, and along a play that says its own
+//                                                 `speed`, that; it says at the start what it runs at
 //   node tools/wander.mjs --load <folder>         a finding asked again in Node from its saved files alone
 //
 // and --every <s> (seconds of the game between askings, 5), --hold <s> (how long a goal must stay
@@ -67,7 +68,8 @@
 // the water waited for as a carry waits for it, the stage swept as above from the proof's resting
 // places at that stage, the player put back where they were with the controls they held, and the
 // play let go on. Nothing wanders unless `--minutes` asks, and then only once the play has ended.
-// What is asked at a stage is what the stages say is due, and where they give nothing, whether the
+// What is asked at a stage is the goals the stage the play names says are due, the play believed
+// and not the game's state guessed at, and where they give nothing, whether the
 // player can still get to where the level goes on from (`askedAt` in tools/wander/along.js): the
 // parts to be worked and the places named in the reach of this stage and of those after it, as far
 // as the proof's own search got to them at this stage. The sweep must not undo the play: a place
@@ -138,6 +140,14 @@ const arg = (name, fallback = null) => {
 };
 const num = (name, fallback) => Number(arg(name, fallback));
 
+// The speed a level's play says it is played at, or null if it says none or there is no play.
+async function playSpeed(playId) {
+  const file = playId ? new URL(`./plays/${playId}.mjs`, import.meta.url) : null;
+  if (!file || !existsSync(file)) return null;
+  const s = (await import(file.href)).speed;
+  return Number.isInteger(s) && s >= 1 ? s : null;
+}
+
 if (arg('--load')) await load(arg('--load'));
 else await wander();
 
@@ -177,7 +187,11 @@ async function wander() {
   const trials = num('--trials', 20);
   const workers = num('--workers', 4);
   const mode = process.argv.includes('--cpu') ? 'soft' : 'gpu';
-  const speed = num('--speed', mode === 'gpu' ? SPEED : 1);
+  // A play that says the speed it is played at (`speed` in tools/plays/<id>.mjs) is played at it
+  // when the wander may go along it, unless told a speed: level three's pilot steers once a frame.
+  const playAt = await playSpeed(lab ? (labEntry?.play ?? null) : id);
+  const mayGoAlong = process.argv.includes('--along') || !['--carry', '--no-carry', '--no-sweep'].some((f) => process.argv.includes(f));
+  const speed = num('--speed', mayGoAlong && playAt ? playAt : mode === 'gpu' ? SPEED : 1);
   if (!Number.isInteger(speed) || speed < 1) {
     console.log(`FAIL --speed is a whole number of 1 or more, not "${arg('--speed')}"`);
     process.exit(1);

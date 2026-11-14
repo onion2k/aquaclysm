@@ -10,8 +10,16 @@
 // flown, and nothing is teleported. The freeze is pressed as a player presses it, for a step, while
 // the pilot holds the player where it is to be thrown. What the pilot cannot show is that a person
 // can fly as steadily; tools/reach.mjs is what shows each flight is within the jetpack's reach.
+//
+// It is played at real time, `--speed 1`, and fails at four times: the pilot steers once a frame, so
+// at four steps a frame a press timed to a landing loses its aim. `npm run plays` plays it at 1, and
+// so does tools/wander.mjs along it unless told otherwise, by `speed` below.
 import { TILE } from '../../src/level.js';
 import { AT } from '../../src/levels/three.js';
+
+// The speed this play is played at, for a tool that would otherwise play it at its own (SPEED in
+// tools/browser.mjs): the pilot is steered once a frame.
+export const speed = 1;
 
 const H = 14;
 const W = 10;
