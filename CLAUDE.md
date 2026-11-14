@@ -186,8 +186,8 @@ Every path a new thing can reach:
   the most a player can climb, and it is what `tools/reach.mjs` and a level's walls are
   built on. A new pack, or a change to thrust, climbing speed or the tank, is put through
   `tools/jet.mjs`: `letGo` must stay under the share a held climb is of the best tapped one.
-- **Ice the flame has touched crumbles where it is left thin.** A run of one or two cells
-  with nothing holding it at either end goes within half a second (`ICE` in
+- **Ice the flame has touched crumbles where it is left thin.** A run thinner than a tile
+  (one to three cells) with nothing holding it at either end goes within half a second (`ICE` in
   `src/parts/ice.js`). Ice never touched stands however thin, so a level may lay a pane on
   purpose, and the freeze tool's ice is not touched by it. State kept on a field of ice is
   made in `iceField`, never added later: a field whose shape changes slows the proof sevenfold.
