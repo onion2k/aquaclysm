@@ -5,6 +5,7 @@
 import { TILE, H, EMPTY } from '../level.js';
 import { C } from '../palette.js';
 import { sprite, seen, fract, line, canvasOf, inTiles, LANTERN, LANTERN_KEY } from './common.js';
+import { inked } from '../ink.js';
 
 // Its light, kept here and lent to `LIGHTS` in src/lights.js, where the tuning panel finds it:
 // a work lamp on the waterwheel's housing that brightens as the wheel gets going.
@@ -78,11 +79,11 @@ export default {
   },
   under(ctx, wl, game, view) {
     const { atlas, R, S, n } = view.own.frames;
-    if (!seen(view, wl.cx - R, wl.cy - R, S, S)) return;
+    if (!seen(view, wl.cx - R - 1, wl.cy - R - 1, S + 2, S + 2)) return;
     // The water falls on the side away from the housing and carries it down, so the wheel is
     // drawn turning that way: the game's angle, read backwards.
     const f = Math.floor(fract(-wl.angle / (Math.PI / 4)) * n) % n;
-    ctx.drawImage(atlas, f * S, 0, S, S, wl.cx - R, wl.cy - R, S, S);
+    ctx.drawImage(atlas, f * (S + 2), 0, S + 2, S + 2, wl.cx - R - 1, wl.cy - R - 1, S + 2, S + 2);
   },
   // The cap on its axle fills from its foot as the wheel winds what it winds, a row at a time, as a
   // sight glass does: how far it has wound is read on the wheel itself, and not only far off at
@@ -132,16 +133,17 @@ function shaft(ctx, wl, door, view) {
 }
 
 // The waterwheel turned through an eighth of a turn, a frame at a time: its eight spokes and
-// paddles look the same every eighth, so this is every way it can look.
+// paddles look the same every eighth, so this is every way it can look. Each frame has a pixel of
+// margin all round for its ink, which is painted first and then the wheel over it.
 function paintFrames(wl) {
   const R = wl.r + 4;
   const S = R * 2 + 1;
   const n = DRAW.wheelFrames;
-  const atlas = canvasOf(S * n, S);
-  const x = atlas.getContext('2d');
-  for (let f = 0; f < n; f++) {
-    const ox = f * S + R;
-    const oy = R;
+  const atlas = canvasOf((S + 2) * n, S + 2);
+  const real = atlas.getContext('2d');
+  for (const x of [inked(real), real]) for (let f = 0; f < n; f++) {
+    const ox = f * (S + 2) + R + 1;
+    const oy = R + 1;
     const dot = (px, py, c) => {
       x.fillStyle = c;
       x.fillRect(Math.round(ox + px), Math.round(oy + py), 1, 1);

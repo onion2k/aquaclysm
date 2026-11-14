@@ -89,7 +89,8 @@ export async function softSlot({ dir = SLOT_DIR, slots = SOFT_SLOTS, say = (m) =
 // `level` is the id of the level to open, from src/levels/index.js, or the first if none is
 // named. `query` is anything more for the address, such as 'flat'.
 //
-// A tool is put straight into play (`?play`), past the title, unless it asks for `title`. And
+// A tool is put straight into play (`?play`), past the title, unless it asks for `title`. The
+// title's picture is held no time (`?hold=0`) unless it asks for `loading`, to see the picture. And
 // the post pass's quality is pinned at 2 (`?quality=2`) unless the tool asks for the
 // `governor` or names a quality in `query`: a governor that read this machine's frame times
 // would give each run of a tool a different picture.
@@ -105,7 +106,7 @@ export const SPEED = 4;
 // liquid, and its readings come back later counted in steps, as on the CPU adapter. `waitGame` and
 // `waitFor` look at the game's clock N times as often, so they wait as finely in the game's time as
 // at 1; and the tool it gives back says the speed it asked for. 1 is the page as it is.
-export async function open({ mode = 'soft', level = null, query = '', viewport = { width: 960, height: 540 }, context = {}, title = false, governor = false, speed = 1 } = {}) {
+export async function open({ mode = 'soft', level = null, query = '', viewport = { width: 960, height: 540 }, context = {}, title = false, governor = false, speed = 1, loading = false } = {}) {
   const slot = mode === 'soft' ? await softSlot() : () => {};
   const server = await serve(0);
   const args = ['--autoplay-policy=no-user-gesture-required'];
@@ -118,7 +119,7 @@ export async function open({ mode = 'soft', level = null, query = '', viewport =
   page.on('console', (m) => m.type() === 'error' && !m.text().includes('404') && errors.push(m.text()));
   page.on('pageerror', (e) => errors.push(e.message));
   const pin = governor || /(^|&)quality=/.test(query) ? '' : 'quality=2';
-  const flags = [mode === 'gpu' ? '' : mode, title ? '' : 'play', pin, level === null ? '' : `level=${encodeURIComponent(level)}`, speed > 1 ? `speed=${speed}` : '', query].filter(Boolean).join('&');
+  const flags = [mode === 'gpu' ? '' : mode, title ? '' : 'play', loading ? '' : 'hold=0', pin, level === null ? '' : `level=${encodeURIComponent(level)}`, speed > 1 ? `speed=${speed}` : '', query].filter(Boolean).join('&');
   await page.goto(`http://localhost:${server.address().port}/?${flags}`);
   await page.waitForFunction(() => window.sluice, null, { timeout: 60000 });
 

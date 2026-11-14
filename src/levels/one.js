@@ -157,7 +157,10 @@ function build() {
   // The player starts at the right end of the second ledge, under the first tank, facing the
   // first valve: a burn up and to the right from here carries them into it, so the first thing
   // the jetpack does is open it, and the first tank pours before they have had to find anything.
-  return { tiles, base: maskOf(tiles), start: { x: 196, y: 44 * TILE - T.playerH }, parts, stages: stages({ gems, well, gate, door, raft }), medals: MEDALS, splits: SPLITS };
+  // The whole of the works stands under the sky: one box, its shell's inside and the ground
+  // under its floor, so the stone the player stands on is lit to its foot (`src/places.js`).
+  const sky = [{ x: 2, y: 2, w: W - 4, h: H - 2 }];
+  return { tiles, base: maskOf(tiles), start: { x: 196, y: 44 * TILE - T.playerH }, parts, stages: stages({ gems, well, gate, door, raft }), medals: MEDALS, splits: SPLITS, sky };
 }
 
 // The pictures on the walls that teach the first room without a word, each where the eye already

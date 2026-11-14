@@ -267,6 +267,12 @@ function build() {
     stages: stages(gems),
     medals: MEDALS,
     splits: SPLITS,
+    // Open to the sky (`src/places.js`): the start room, and the reservoir over the hall's far
+    // end. The store, the chimney and the hall between them are the cave, lit by their lamps.
+    sky: [
+      { x: 3, y: 9, w: 28, h: 13 },
+      { x: 132, y: 4, w: 35, h: 14 },
+    ],
   };
 }
 

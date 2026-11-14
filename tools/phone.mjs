@@ -595,6 +595,20 @@ console.log('\n-- the governor');
   }
 }
 
+console.log('\n-- the loading picture, at both sizes');
+for (const size of SIZES) {
+  // The hold is long, so that the picture is still up when it is measured.
+  const tool = await phone(size, { title: true, loading: true, query: 'hold=8' });
+  await tool.page.waitForFunction(() => sluice.shell.clock > 0.3, null, { timeout: 20000 });
+  const box = await tool.read(() => {
+    const [img, frame] = ['loading', 'frame'].map((id) => document.getElementById(id));
+    const [a, f] = [img.getBoundingClientRect(), frame.getBoundingClientRect()];
+    return { img: [a.x, a.y, a.width, a.height], frame: [f.x, f.y, f.width, f.height], state: sluice.loading.state };
+  });
+  check(`${size.width}x${size.height}: the picture's box is the frame's box to the pixel, and it is up`, box.state === 'up' && box.img.every((v, i) => Math.abs(v - box.frame[i]) < 0.01), `${box.img.map((v) => r1(v))} and ${box.frame.map((v) => r1(v))}`);
+  await tool.close();
+}
+
 console.log('\n-- from a sub-path, and from the home screen');
 {
   const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
@@ -647,7 +661,7 @@ console.log('\n-- from a sub-path, and from the home screen');
   await browser.close();
 
   const m = found.m;
-  check('the manifest names the game, stands fullscreen and on its side, in the game\'s colours, and starts where it is', m.name === 'Sluice' && m.short_name === 'Sluice' && m.display === 'fullscreen' && m.orientation === 'landscape' && m.background_color === '#0b0c14' && m.theme_color === '#0b0c14' && m.start_url === './' && m.scope === './', JSON.stringify({ name: m.name, display: m.display, orientation: m.orientation, start: m.start_url }));
+  check('the manifest names the game, stands fullscreen and on its side, in the game\'s colours, and starts where it is', m.name === 'Aquaclysm' && m.short_name === 'Aquaclysm' && m.display === 'fullscreen' && m.orientation === 'landscape' && m.background_color === '#0b0c14' && m.theme_color === '#0b0c14' && m.start_url === './' && m.scope === './', JSON.stringify({ name: m.name, display: m.display, orientation: m.orientation, start: m.start_url }));
   // The pixel icon as index.html draws it: sixteen by sixteen cells.
   const svg = decodeURIComponent(html.match(/rel="icon" href="data:image\/svg\+xml,([^"]+)"/)[1]);
   const grid = Array.from({ length: 16 }, () => Array(16).fill(null));

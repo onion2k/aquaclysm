@@ -17,10 +17,10 @@ import { drawScreen, drawEntry } from './settings-screen.js';
 export const HUD = {
   // The name on the title: the size of one cell of the 3x5 font, where it sits, how long the
   // water takes to rise in its letters and how high it comes.
-  nameCell: 8,
+  nameCell: 7,
   nameY: 30,
   fillTime: 2.4,
-  fillTo: 0.58,
+  fillTo: 0.78,
   // The cleared screen's panel slides up this far as it comes in, over this long, and its
   // clock counts up to the run's over this long.
   slide: 18,
@@ -238,7 +238,7 @@ const tallies = (g) => ({ gems: g.tally?.gems ?? NONE, blooms: g.tally?.blooms ?
 // and settling to a slow swell, read from the shell's clock.
 function drawName(ctx, ui) {
   const s = HUD.nameCell;
-  const word = 'SLUICE';
+  const word = 'AQUACLYSM';
   const w = textWidth(word) * s;
   const x0 = Math.round((ctx.canvas.width - w) / 2);
   const y0 = HUD.nameY;
@@ -247,7 +247,9 @@ function drawName(ctx, ui) {
   const t = ui.motion === 0 ? HUD.fillTime : ui.clock;
   const fill = HUD.fillTo * ease(t / HUD.fillTime) + 0.03 * Math.sin(t * 1.7) * ease(t / HUD.fillTime);
   const cells = [];
-  eachCell(word, (c, r) => cells.push([x0 + c * s, y0 + r * s]));
+  // The name is two words run together, as on the title picture: AQUA holds water, and CLYSM,
+  // from its fifth letter (a letter is four cells across), holds it lit orange.
+  eachCell(word, (c, r) => cells.push([x0 + c * s, y0 + r * s, c >= 16]));
 
   // The name hangs on a sign: a dark riveted plate over a pipe that runs off both sides, with
   // a drip falling from the pipe's seam now and then, so the name belongs to the place.
@@ -289,7 +291,7 @@ function drawName(ctx, ui) {
   ctx.fillStyle = C.pitch;
   for (const [x, y] of cells) ctx.fillRect(x - 1, y - 1, s + 2, s + 2);
 
-  for (const [x, y] of cells) {
+  for (const [x, y, warm] of cells) {
     for (let px = 0; px < s; px++) {
       const gx = x + px;
       // The surface, as a line across the whole name, swelling by the clock.
@@ -304,13 +306,13 @@ function drawName(ctx, ui) {
         ctx.fillRect(gx, top, 1, dry - top);
       }
       if (bottom > dry) {
-        ctx.fillStyle = C.blue;
+        ctx.fillStyle = warm ? C.orange : C.sky;
         ctx.fillRect(gx, dry, 1, bottom - dry);
         if (surface >= top && surface < bottom) {
-          ctx.fillStyle = C.cyan;
+          ctx.fillStyle = C.white;
           ctx.fillRect(gx, surface, 1, 1);
           if (surface + 1 < bottom) {
-            ctx.fillStyle = C.sky;
+            ctx.fillStyle = warm ? C.yellow : C.cyan;
             ctx.fillRect(gx, surface + 1, 1, 1);
           }
         }

@@ -282,6 +282,9 @@ function build() {
     stages: stages(gems),
     medals: MEDALS,
     splits: SPLITS,
+    // Open to the sky (`src/places.js`): only the last room, so the way out of the flooded
+    // works is the way out into daylight.
+    sky: [{ x: 99, y: 42, w: 15, h: 6 }],
   };
 }
 

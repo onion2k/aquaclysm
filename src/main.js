@@ -25,8 +25,32 @@ import { createRecorder, createGhost, drawGhost } from './ghost.js';
 import { controlsShown } from './settings-screen.js';
 import { loadSettings, saveSettings, putBack, nextChoice, withChoice, withKey, motionOf, pictureOf, asksReducedMotion } from './settings.js';
 import { T } from './tuning.js';
+import { LOAD, createLoading, holdFrom } from './loading.js';
+import { skyOf, daylightIn } from './places.js';
 
 const SEED = 1;
+
+// The title's picture over the frame while the game loads. What it does and when is the rule's
+// (`src/loading.js`); this tells it what the page sees, and draws what it says. It is told the
+// frame's own clock, in seconds, never the game's. `?hold=N` is how long it is held, for the tools.
+const picture = document.getElementById('loading');
+const loading = createLoading({ hold: holdFrom(new URLSearchParams(location.search)), fade: LOAD.fade });
+let pic = loading.at(0, 1);
+// The picture taken off for good: a failure, a message over where it was, or a page with no title to fade into.
+const dropPicture = () => {
+  loading.fail();
+  picture?.remove();
+  pic = loading.at(0, 1);
+};
+// Whether a key, tap, pad button or drag is the picture's now, and a press of it for the rule.
+const pictureHasInput = () => loading.at(performance.now() / 1000, motion).input;
+const pressPicture = () => loading.press(performance.now() / 1000);
+if (!picture || new URLSearchParams(location.search).has('play')) dropPicture();
+else if (picture.complete) {
+  if (picture.naturalWidth > 0) loading.seen(performance.now() / 1000);
+  else dropPicture();
+} else picture.addEventListener('load', () => loading.seen(performance.now() / 1000));
+picture?.addEventListener('error', dropPicture);
 const layers = Object.fromEntries(['back', 'water', 'front', 'hud', 'screen'].map((id) => [id, document.getElementById(id)]));
 const backCtx = layers.back.getContext('2d');
 const frontCtx = layers.front.getContext('2d');
@@ -35,6 +59,7 @@ const hudCtx = layers.hud.getContext('2d');
 // `?level=id` plays that level, and one that is not in the registry is refused by name.
 const askedFor = new URLSearchParams(location.search).get('level') ?? LEVELS[0].id;
 if (!LEVELS.some((l) => l.id === askedFor)) {
+  dropPicture();
   const msg = document.getElementById('msg');
   msg.textContent = `There is no level "${askedFor}". The levels are ${LEVELS.map((l) => l.id).join(', ')}.`;
   msg.hidden = false;
@@ -68,6 +93,7 @@ try {
   if (!dry) liquid = await createLiquid(layers.water, { software: query.has('soft') });
   liquid.reset(particles, returns);
 } catch (err) {
+  dropPicture();
   const msg = document.getElementById('msg');
   msg.textContent = `${err.message} This game's liquid needs WebGPU: try a current Chrome, Edge or Safari, on localhost or HTTPS.`;
   msg.hidden = false;
@@ -310,9 +336,19 @@ if (query.has('panel')) togglePanel();
 const input = createInput({
   // The backtick is the panel's alone: on the title it does not start the game as other keys do;
   // only a control waiting for a key is told of it, to refuse it.
-  onKey: (code) => (code === 'Backquote' && !shell.settings?.controls?.waiting ? togglePanel() : act(shell.key(code))),
+  onKey: (code) => {
+    if (code === 'Backquote' && !shell.settings?.controls?.waiting) togglePanel();
+    else if (pictureHasInput()) pressPicture();
+    else act(shell.key(code));
+  },
   keysOf: () => settings.keys,
   onTap: (on) => {
+    // While the title's picture is up, a touch is only a press of it.
+    if (pictureHasInput()) {
+      touched = null;
+      pressPicture();
+      return;
+    }
     // A touch on something the readouts drew is on that thing. A level touched on the title is
     // chosen before the touch starts it.
     const target = on === 'screen' ? touched : null;
@@ -324,9 +360,9 @@ const input = createInput({
   },
   onFirstTouch: () => sound.unlock(),
   // A pad's button freshly pressed, as the shell says it means.
-  onPad: (button) => act(shell.pad(button)),
+  onPad: (button) => (pictureHasInput() ? pressPicture() : act(shell.pad(button))),
   // A thumb drawn along the title's list turns it, a line for each line's height it goes.
-  onDrag: (dy, fresh) => shell.drag(dy / (layers.hud.getBoundingClientRect().height / layers.hud.height) / HUD.levelsGapTouch, fresh),
+  onDrag: (dy, fresh) => (pictureHasInput() ? pressPicture() : shell.drag(dy / (layers.hud.getBoundingClientRect().height / layers.hud.height) / HUD.levelsGapTouch, fresh)),
 });
 // Where a touch landed on the readouts, found before the input is told of it (this listens on the
 // way down, the input on the way back up), in the readouts' own pixels.
@@ -512,9 +548,12 @@ function ui() {
 
 // What the post pass was last passed of the shake and the flashes (see `frame`).
 const passed = { shake: 0, flash: 1, wet: 0, motion: 1 };
+// What the post pass was last handed of the daylight: the level's sky boxes and the share of the view in day.
+const daylight = { boxes: [], share: 0 };
 
 let last = performance.now();
 let owed = 0;
+let pictureReady = false;
 // `?speed=N`, for the tools: N steps are owed for each one, and as many as 3N run in a frame.
 const speed = Math.max(1, Math.floor(Number(query.get('speed'))) || 1);
 function frame(now) {
@@ -565,10 +604,28 @@ function frame(now) {
   passed.motion = motion;
   if (post) {
     const lightCount = collectLights(game, litFx, lights);
-    post.draw({ cam, time: shown, lights, lightCount, shake: passed.shake, wet: passed.wet, motion: passed.motion, quality });
+    // Where the level is open to the sky, and how much of the view is in daylight: read each
+    // frame, as the level can change and a box's light is a live number.
+    daylight.boxes = skyOf(level);
+    daylight.share = daylightIn(level, cam.x, cam.y, 480, 270);
+    post.draw({ cam, time: shown, lights, lightCount, shake: passed.shake, wet: passed.wet, motion: passed.motion, quality, sky: daylight.boxes, day: daylight.share });
   } else {
     liquid.draw(cam.x, cam.y, shown);
   }
+  // The game is ready once it has drawn a frame; the picture then fades by the frame's own clock.
+  if (pic.state !== 'gone') {
+    if (!pictureReady) {
+      pictureReady = true;
+      loading.ready(now / 1000);
+    }
+    pic = loading.at(now / 1000, motion);
+    if (pic.state === 'gone') picture.remove();
+    else picture.style.opacity = String(pic.opacity);
+  }
+  // The test API is published here, after the first frame is drawn and the picture told, and not
+  // at the foot of the module: the sign every tool waits for then means "a frame has been drawn",
+  // so that a key or a tap a tool sends at once is not taken by the title's picture as a press.
+  window.sluice ??= testApi;
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
@@ -583,7 +640,7 @@ liquid.source = (i, e) => ((inlets[i] = e), inlet(i, e));
 // The test API, and the same thing for poking at the game from the console: read the state,
 // move the player, hold a control ({ left, right, jet, down, freeze }), see what has happened, and
 // drive the shell.
-window.sluice = {
+const testApi = {
   get game() {
     return game;
   },
@@ -609,6 +666,11 @@ window.sluice = {
   },
   get posted() {
     return !!post;
+  },
+  // The title's picture as the last frame left it: its state ('waiting', 'up', 'going' or 'gone'),
+  // its opacity, and the hold and the fade it runs on, in seconds.
+  get loading() {
+    return { state: pic.state, opacity: pic.opacity, hold: holdFrom(new URLSearchParams(location.search)), fade: LOAD.fade };
   },
   log,
   tuning: T,
@@ -679,6 +741,11 @@ window.sluice = {
   },
   get passed() {
     return { ...passed };
+  },
+  // The daylight the post pass was last handed: the level's sky boxes in level pixels, and the
+  // share of the view in day, from 0 to 1 (`src/places.js`).
+  get daylight() {
+    return { boxes: daylight.boxes.map((b) => ({ ...b })), share: daylight.share };
   },
   // The title's list as it stands: the chosen level's place, the first listed, which levels are
   // open and which cleared, and what the readouts last drew to be touched, each `{ on, x, y, w,

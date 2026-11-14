@@ -72,7 +72,8 @@ export default {
     const y = Math.round(u.y) - 3 + Math.round(Math.sin((t * DRAW.giftBobRate + u.index * 0.3) * Math.PI * 2) * DRAW.giftBob);
     if (!seen(view, x - 6, y - 6, 19, 19)) return;
     sprite(ctx, GIFT[u.gift].rows, x, y, false, KEY);
-    // A glint going round it, and a cap of light on the plinth under it.
+    // A glint going round it, and a cap of light on the plinth under it: light, with no ink.
+    if (view.inking) return;
     const a = t * 2.4 + u.index;
     ctx.fillStyle = C.white;
     ctx.fillRect(x + 3 + Math.round(Math.cos(a) * 6), y + 3 + Math.round(Math.sin(a) * 4), 1, 1);

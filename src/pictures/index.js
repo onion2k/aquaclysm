@@ -17,7 +17,11 @@
 //                        back is kept for the part in that art, and handed back as `view.own`.
 //   under(ctx, part, game, view)     each frame, in front of the liquid and behind the tiles.
 //   back(ctx, part, game, view)      each frame, behind the liquid.
-//   front(ctx, part, game, view)     each frame, in front of the liquid and the tiles.
+//   front(ctx, part, game, view)     each frame, in front of the liquid and the tiles. It is
+//                        called twice a frame: first with `view.inking` set and a stand-in for
+//                        `ctx` that draws only the dark line round each opaque rectangle
+//                        (src/ink.js), then for real. What is light rather than stuff (a glint, a
+//                        spark, a flame) returns early or is left out while `view.inking` is set.
 //   lights(part, game, put, place)   the light it gives this frame, each put(x, y, light, scale,
 //                        rgb): `light` is one of its own `knobs.lights`, as `LIGHTS` in
 //                        src/lights.js has them, { radius, strength, rgb, shadow }, its strength

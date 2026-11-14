@@ -342,6 +342,9 @@ function build() {
     stages: stages(),
     medals: MEDALS,
     splits: SPLITS,
+    // Open to the sky (`src/places.js`): the coil room the player starts in. Everything past
+    // its doorway is the cave.
+    sky: [{ x: 2, y: 2, w: 26, h: 56 }],
   };
 }
 

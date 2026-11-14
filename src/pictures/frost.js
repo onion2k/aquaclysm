@@ -218,6 +218,8 @@ export default {
     { name: 'no charge and a press for none', a: (p, g) => charged(p, g, [0, 0, 0]), b: (p, g) => charged(p, g, [0, 0, 0], true) },
   ],
   front(ctx, p, game, view) {
+    // The cold is light and haze, not stuff, and has no ink round it.
+    if (view.inking) return;
     for (const u of p.pulses ?? []) {
       const f = u.f;
       if (!f.left || !seen(view, f.x * CELL, f.y * CELL, f.w * CELL, f.h * CELL)) continue;

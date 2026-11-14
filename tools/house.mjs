@@ -549,6 +549,215 @@ const desk = await open({ mode: 'dry', title: true, governor: true });
 }
 await desk.close();
 
+console.log('-- the loading picture');
+{
+  // The picture's own state, written down in the page each frame from the page's first moment (an
+  // init script, so a reload is watched from its start): what the rule says, whether the element is
+  // on the page, the opacity it was given, and the shell's state, at the frame's wall time.
+  const SAMPLER = () => {
+    window.__log = [];
+    let first = true;
+    const tick = () => {
+      const l = window.sluice?.loading;
+      // At the first moment window.sluice is there: how much the readouts have drawn.
+      let lit = null;
+      if (l && first) {
+        first = false;
+        const d = document.getElementById('hud').getContext('2d').getImageData(0, 0, 480, 270).data;
+        lit = 0;
+        for (let i = 3; i < d.length; i += 4) lit += d[i] > 0 ? 1 : 0;
+      }
+      const el = document.getElementById('loading');
+      window.__log.push({ lit, t: performance.now(), state: l?.state ?? null, opacity: l?.opacity ?? null, there: !!el, css: el ? el.style.opacity : null, shell: window.sluice?.shell.state ?? null });
+      if (l?.state !== 'gone') requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  };
+  const motionIs = (word) => ({ content: `localStorage.setItem('sluice.settings.v1', ${JSON.stringify(JSON.stringify({ v: 1, motion: word }))})` });
+  // Waits on the shell's own clock, which runs on the game's fixed steps in every state.
+  const waitShell = async (tool, seconds) => {
+    const until = (await tool.read(() => sluice.shell.clock)) + seconds;
+    while ((await tool.read(() => sluice.shell.clock)) < until) await tool.page.waitForTimeout(50);
+  };
+  // The page opened again with the sampler running from its start (and `before`, run first), then
+  // watched until the picture is gone, paced on the shell's clock. Gives back the log.
+  const watched = async (tool, before, from = null) => {
+    if (before) await tool.page.addInitScript(before);
+    await tool.page.addInitScript(SAMPLER);
+    if (from) await tool.page.goto(from);
+    else await tool.page.reload();
+    await tool.page.waitForFunction(() => window.sluice, null, { timeout: 60000 });
+    for (let i = 0; i < 80 && (await tool.read(() => window.__log.at(-1)?.state)) !== 'gone'; i++) await waitShell(tool, 0.1);
+    return tool.read(() => window.__log);
+  };
+  const named = (log, state) => log.filter((e) => e.state === state);
+  const span = (log) => {
+    const [first] = named(log, 'going');
+    const [end] = named(log, 'gone');
+    return first && end ? end.t - first.t : null;
+  };
+  const frameBox = () => {
+    const [img, frame] = ['loading', 'frame'].map((id) => document.getElementById(id));
+    const [a, f] = [img.getBoundingClientRect(), frame.getBoundingClientRect()];
+    return { img: [a.x, a.y, a.width, a.height], frame: [f.x, f.y, f.width, f.height] };
+  };
+  const same = (b) => b.img.every((v, i) => Math.abs(v - b.frame[i]) < 0.01);
+
+  // Criterion 1, with the hold long so that there is time to look: the picture is the frame's, to
+  // the pixel, 1672 wide as the file is, served as image/webp, kept smooth, and under a message.
+  const a = await open({ mode: 'dry', title: true, governor: true, loading: true, query: 'hold=8' });
+  {
+    const { page, read } = a;
+    await waitShell(a, 0.5);
+    const box = await read(frameBox);
+    check("the picture's box is the frame's box to the pixel at 960 by 540", same(box), `${box.img.map((v) => v.toFixed(2))} and ${box.frame.map((v) => v.toFixed(2))}`);
+    const img = await read(() => {
+      const el = document.getElementById('loading');
+      return { w: el.naturalWidth, h: el.naturalHeight, src: el.getAttribute('src'), alt: el.getAttribute('alt'), fit: getComputedStyle(el).objectFit, rendering: getComputedStyle(el).imageRendering, events: getComputedStyle(el).pointerEvents, before: el.previousElementSibling?.id, after: el.nextElementSibling?.id, parent: el.parentElement.id };
+    });
+    check('it is the user\'s file as it is, 1672 by 941, at a relative address, covering the frame', img.w === 1672 && img.h === 941 && img.src === 'art/title.webp' && img.alt === '' && img.fit === 'cover' && img.events === 'none', JSON.stringify(img));
+    check('it is not drawn pixelated, as the game\'s canvases are', img.rendering !== 'pixelated' && img.rendering !== 'crisp-edges', img.rendering);
+    check('it sits in the frame after the screen and before the message', img.parent === 'frame' && img.before === 'screen' && img.after === 'msg', `${img.before}, loading, ${img.after}`);
+    const type = await read(async () => (await fetch('art/title.webp')).headers.get('content-type'));
+    check('it is served as image/webp', type === 'image/webp', type);
+    const over = await read(() => {
+      const msg = document.getElementById('msg');
+      msg.hidden = false;
+      const r = document.getElementById('frame').getBoundingClientRect();
+      const top = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)?.id;
+      msg.hidden = true;
+      return top;
+    });
+    check('a message shown in the frame is over it', over === 'msg', over);
+    const now = await read(() => ({ ...sluice.loading, shell: sluice.shell.state, css: document.getElementById('loading').style.opacity }));
+    check('with the title drawn behind it, it is up at full opacity and the title is not started', now.state === 'up' && now.opacity === 1 && now.shell === 'title' && now.hold === 8 && now.fade === 0.4, JSON.stringify(now));
+    // Criterion 3: a real key, while it is up and the game is ready, reaches nothing but the picture,
+    // which begins to go at once.
+    await page.keyboard.press('Space');
+    await page.waitForFunction(() => sluice.loading.state !== 'up', null, { timeout: 5000 }).catch(() => {});
+    const after = await read(() => ({ shell: sluice.shell.state, time: sluice.game.time, state: sluice.loading.state }));
+    check('a key while it is up does not reach the shell, and begins the fade at once', after.shell === 'title' && after.time === 0 && after.state !== 'up', JSON.stringify(after));
+    await page.waitForFunction(() => sluice.loading.state === 'gone', null, { timeout: 10000 });
+    check('and the picture is gone from the page after it', (await read(() => document.getElementById('loading'))) === null);
+    await page.keyboard.press('Space');
+    check('a key after that starts the level as before', (await read(() => sluice.shell.state)) === 'playing');
+    check('no errors', a.errors.length === 0, a.errors.join(' | '));
+  }
+  await a.close();
+
+  // Criterion 3 again, with a click, which a level's line on the title would take as a start.
+  {
+    const c = await open({ mode: 'dry', title: true, governor: true, loading: true, query: 'hold=8' });
+    await waitShell(c, 0.5);
+    const frame = await c.read(() => { const r = document.getElementById('frame').getBoundingClientRect(); return { x: r.x, y: r.y, w: r.width, h: r.height }; });
+    const targets = await c.read(() => sluice.title.targets.filter((t) => Number.isInteger(t.on?.level)));
+    const level = targets[0];
+    await c.page.mouse.click(frame.x + ((level.x + level.w / 2) / 480) * frame.w, frame.y + ((level.y + level.h / 2) / 270) * frame.h);
+    await c.page.waitForFunction(() => sluice.loading.state !== 'up', null, { timeout: 5000 }).catch(() => {});
+    const after = await c.read(() => ({ shell: sluice.shell.state, state: sluice.loading.state }));
+    check("a click on the title's first level while it is up does not start it, and begins the fade", after.shell === 'title' && after.state !== 'up', JSON.stringify(after));
+    await c.close();
+  }
+
+  // Criterion 2, in its own time: the page opened again so that its first moments are watched.
+  const full = await open({ mode: 'dry', title: true, governor: true, loading: true });
+  {
+    const log = await watched(full);
+    const up = named(log, 'up');
+    const going = named(log, 'going');
+    const gone = named(log, 'gone');
+    const first = going[0];
+    const born = log.find((e) => e.state !== null);
+    check('window.sluice is there only once a frame has been drawn: the picture is up by then, not waiting, and the readouts are drawn', born && born.state === 'up' && born.lit > 2000, `${born?.state}, ${born?.lit} lit pixels`);
+    check('it is up, there and whole, until it begins to go', up.length > 5 && up.every((e) => e.there && e.opacity === 1), `${up.length} frames up`);
+    check('it begins to go no sooner than the hold after the page began (1.2 s of the frame\'s clock)', first && first.t >= 1200, `at ${first?.t.toFixed(0)} ms`);
+    const fall = going.map((e) => e.opacity);
+    check('it fades with an opacity between 1 and 0 that only falls, on the element too', going.length >= 2 && fall.every((o, i) => o > 0 && o < 1 && (i === 0 || o <= fall[i - 1])) && going.every((e) => e.there), `${going.length} frames, ${fall.map((o) => o.toFixed(2)).join(' ')}`);
+    const took = span(log);
+    check('the fade takes about 0.4 s', took !== null && took > 250 && took < 800, `${took?.toFixed(0)} ms`);
+    check('and it is gone from the page after, with the title standing and the game not started', gone.length === 1 && !gone[0].there && log.every((e) => e.shell === null || e.shell === 'title') && (await full.read(() => document.getElementById('loading') === null && sluice.game.time === 0)));
+    const own = await full.read(() => ({ hold: sluice.loading.hold, fade: sluice.loading.fade, search: location.search }));
+    check('opened with loading: true the hold is left at its own, 1.2 s, and the fade at 0.4', own.hold === 1.2 && own.fade === 0.4 && !/hold=/.test(own.search), JSON.stringify(own));
+    full.fullTime = took;
+    await full.page.keyboard.press('Space');
+    check('a press after that starts the level as before', (await full.read(() => sluice.shell.state)) === 'playing');
+  }
+  const fullTook = full.fullTime;
+  await full.close();
+
+  // Criterion 6: motion less halves the fade, motion still cuts it.
+  for (const [word, test] of [
+    ['less', (log, took) => took > 40 && took < fullTook * 0.8 && named(log, 'going').every((e) => e.opacity > 0 && e.opacity < 1)],
+    ['still', (log) => named(log, 'going').length === 0 && log.every((e) => e.opacity === null || e.opacity === 0 || e.opacity === 1) && named(log, 'gone').length === 1],
+  ]) {
+    const m = await open({ mode: 'dry', title: true, governor: true, loading: true });
+    const log = await watched(m, motionIs(word));
+    const took = span(log);
+    const set = await m.read(() => sluice.settings.motion);
+    check(`with motion ${word} the fade is ${word === 'less' ? 'half as long' : 'a cut, never an opacity between 0 and 1'}`, set === word && test(log, took), `${set}: ${named(log, 'going').length} frames going, ${took?.toFixed(0) ?? 'none'} ms against ${fullTook?.toFixed(0)} ms`);
+    await m.close();
+  }
+
+  // Criterion 4: the game never waits for the picture. One refused is never shown and leaves no
+  // broken mark; one that has not come when the game is ready is never shown either.
+  {
+    const r = await open({ mode: 'dry', title: true, governor: true, loading: true });
+    await r.page.route('**/art/title.webp', (route) => route.abort());
+    const log = await watched(r);
+    const shown = log.filter((e) => e.state === 'up' || e.state === 'going');
+    const left = await r.read(() => ({ img: document.getElementById('loading'), shell: sluice.shell.state, clock: sluice.shell.clock }));
+    check('an image that is refused is never shown, and nothing of it is left on the page', shown.length === 0 && left.img === null && left.shell === 'title', `${shown.length} frames shown`);
+    await waitShell(r, 0.3);
+    check('and the game ran meanwhile, not waiting for it', (await r.read(() => sluice.shell.clock)) > left.clock);
+    await r.close();
+    const slow = await open({ mode: 'dry', title: true, governor: true, loading: true });
+    await slow.page.route('**/art/title.webp', async (route) => {
+      await new Promise((done) => setTimeout(done, 3000));
+      await route.continue().catch(() => {});
+    });
+    const late = await watched(slow);
+    const frames = late.filter((e) => e.state === 'up' || e.state === 'going');
+    const first = late.find((e) => e.state === 'gone');
+    check('an image that has not come when the game is ready is never shown: gone at once, with the title standing', frames.length === 0 && first && !first.there && first.shell === 'title', `${late.length} frames, first gone at ${first?.t.toFixed(0)} ms`);
+    await slow.page.waitForTimeout(3600);
+    check('and when it comes at last nothing is shown', (await slow.read(() => document.getElementById('loading'))) === null && (await slow.read(() => sluice.loading.state)) === 'gone');
+    check('no errors from either', [...r.errors, ...slow.errors].filter((e) => !e.includes('ERR_FAILED')).length === 0, [...r.errors, ...slow.errors].join(' | '));
+    await slow.close();
+  }
+
+  // Criterion 5: a message is never under it. The page never gets window.sluice in either case, so
+  // it is opened with the page directly.
+  {
+    const base = await open({ mode: 'dry', title: true, governor: true, loading: true });
+    const { page } = base;
+    const origin = new URL(page.url()).origin;
+    const msgOver = async (query) => {
+      await page.goto(`${origin}/?${query}`);
+      await page.waitForFunction(() => !document.getElementById('msg').hidden, null, { timeout: 30000 });
+      await page.waitForTimeout(300);
+      return page.evaluate(() => {
+        const r = document.getElementById('frame').getBoundingClientRect();
+        return { text: document.getElementById('msg').textContent, img: document.getElementById('loading'), top: document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)?.id };
+      });
+    };
+    const level = await msgOver('dry&level=nope');
+    check('an unknown level\'s message is shown with the picture gone from the page, not under it', /no level "nope"/i.test(level.text) && level.img === null && level.top === 'msg', JSON.stringify(level));
+    // No WebGPU: this browser has no GPU at all, and the game is asked for its liquid.
+    const gpu = await msgOver('quality=2');
+    check("the no-WebGPU message is shown with the picture gone from the page, not under it", /WebGPU/.test(gpu.text) && gpu.img === null && gpu.top === 'msg', JSON.stringify(gpu));
+    await base.close();
+  }
+
+  // Criterion 6, the other half: ?play has no picture, and the tools' default opens past it.
+  {
+    const p = await open({ mode: 'dry' });
+    const r = await p.read(() => ({ img: document.getElementById('loading'), loading: { ...sluice.loading }, search: location.search }));
+    check('with ?play there is no picture on the page, and the rule says gone', r.img === null && r.loading.state === 'gone' && /(^|[?&])play(&|$)/.test(r.search), JSON.stringify(r.loading));
+    check("a tool's open() holds the picture no time (?hold=0), and loading: true leaves the hold alone", r.loading.hold === 0 && /hold=0/.test(r.search));
+    await p.close();
+  }
+}
+
 console.log('-- the tools still open straight into play');
 {
   const tool = await open({ mode: 'dry' });
@@ -634,7 +843,8 @@ console.log('-- two levels, with a made-up second one in the registry');
   await page.route('**/src/levels/index.js', (route) => route.fulfill({ contentType: 'text/javascript', body: served }));
   const fresh = async (search) => {
     const url = new URL(page.url());
-    url.search = search;
+    // The title's picture is held no time, as open() holds it: it would take the first key.
+    url.search = `${search}&hold=0`;
     await page.goto(url.href);
     await page.waitForFunction(() => window.sluice, null, { timeout: 20000 });
   };
@@ -783,7 +993,7 @@ console.log('-- the title with one, three and eight levels, made up for the chec
     await page.route('**/src/levels/index.js', (route) => route.fulfill({ contentType: 'text/javascript', body: served }));
     const fresh = async (search = '?dry&quality=2') => {
       const url = new URL(page.url());
-      url.search = search;
+      url.search = `${search}&hold=0`;
       await page.goto(url.href);
       await page.waitForFunction(() => window.sluice, null, { timeout: 20000 });
       await page.waitForTimeout(300);
@@ -956,7 +1166,8 @@ console.log('-- what has been found, kept and shown on the title');
   await page.route('**/src/levels/index.js', (route) => route.fulfill({ contentType: 'text/javascript', body: served }));
   const fresh = async (search) => {
     const url = new URL(page.url());
-    url.search = search;
+    // The title's picture is held no time, as open() holds it: it would take the first key.
+    url.search = `${search}&hold=0`;
     await page.goto(url.href);
     await page.waitForFunction(() => window.sluice, null, { timeout: 20000 });
     await page.waitForTimeout(400);
