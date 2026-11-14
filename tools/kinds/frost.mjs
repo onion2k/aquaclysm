@@ -10,14 +10,18 @@
 // is; charges run down and come back each eight seconds after it was spent; a press with none, or
 // with no liquid, or with a window that never lands, says noCharge and spends nothing; frost
 // thaws from its edges inward from twenty-five seconds to twenty-eight, and not before; the flame
-// melts it step for step as it melts ice made by the same helper; at the bound the oldest pulse
+// melts it step for step as it melts ice made by the same helper, once it is no longer newly made;
+// newly made it is hard, and a pulse thrown from a hover stands its first FROST.fresh seconds under
+// the flame and then melts as it did, one thrown with no flame is what it was all its life, the
+// level's ice takes heat from its first step, and a game kept mid-hardness and put back is the
+// same game; at the bound the oldest pulse
 // gives way; the restamps are bounded; every rule that weighs water weighs the ice in its box, and
 // the sprout and the wheel do not; a level with the coil and no frost part is refused by name; a
 // worked proof stands in for the frost in tools/reach.mjs; and the picture is whole pixels in the
 // palette, shows the frost's age and the charges, and never writes the game.
 import '../steady.mjs';
 import { TILE, CELL, CPT, GW, GH, ICE, SOLID_WATER, SOLID_PLAYER, sheet, maskOf, W, H, ROCK, EMPTY } from '../../src/level.js';
-import { createGame, step, listEvents, PROBES } from '../../src/game.js';
+import { createGame, step, listEvents, PROBES, snapshot, restore } from '../../src/game.js';
 import * as KINDS from '../../src/parts/index.js';
 import { iceField, thaw, HEAT } from '../../src/parts/icefield.js';
 import { FROST } from '../../src/parts/frost.js';
@@ -331,6 +335,8 @@ console.log('-- how frost goes');
   t.tick({ freeze: true });
   Object.assign(t.g.player, { x: 20 * TILE, y: FLOOR * TILE - T.playerH });
   while (!t.coil.pulses.length) t.tick({});
+  // Once it is no longer newly made, and hard (FROST.fresh, below).
+  while (t.g.time - t.coil.pulses[0].born < FROST.fresh - 1e-9) t.tick({});
   const f = t.coil.pulses[0].f;
   const copy = f.cells.slice();
   const helper = {
@@ -366,6 +372,126 @@ console.log('-- how frost goes');
   }
   const melted = f.total - f.left;
   check('the flame melts frost step for step as it melts ice of the same helper, and says so as ice does', differ < 0 && melted > 30 && melts > 5, differ < 0 ? `${melted} cells melted alike over ten seconds, melt said ${melts} times` : `they part at step ${differ}`);
+}
+{
+  // Frost newly made is hard: for its first FROST.fresh seconds the flame does not heat it, so a
+  // pulse thrown from a hover, the jet lit over the water, stands. Each run here is a game of the
+  // room with water from row `sea` down, the player held six pixels over it every step, and a
+  // press in the first; `fresh` is put in FROST for the run, 0 being the tool as it was before.
+  const S = 30 * TILE;
+  const wet = (lv) => (cx, cy) => (cy * CELL >= S && !lv.base[cy * GW + cx] ? T.rest : 0);
+  const at = { x: 60 * TILE, y: S - 6 - T.playerH };
+  const aside = { x: 20 * TILE, y: FLOOR * TILE - T.playerH };
+  // `plan(i, age)` says, for step i and the pulse's age then (null before it forms), where the
+  // player is held and whether the jet is lit. Gives back the game, the step each cell of the first
+  // pulse melted at counted from the step it formed, the mask and the events of every step.
+  const hovered = (fresh, plan, steps) => {
+    const was = FROST.fresh;
+    FROST.fresh = fresh;
+    try {
+      const lv = room();
+      const t = play(lv, liquid(wet(lv), 3));
+      let u = null;
+      let born = -1;
+      let gone = null;
+      const masks = [];
+      const said = [];
+      const lefts = [];
+      for (let i = 0; i < steps; i++) {
+        const age = u ? t.g.time - u.born : null;
+        const { where, jet } = plan(i, age);
+        Object.assign(t.g.player, where, { vx: 0, vy: 0, fuel: 1 });
+        const e = t.tick({ jet, freeze: i === 0 });
+        said.push(JSON.stringify(e));
+        if (!u && t.coil.pulses.length) {
+          u = t.coil.pulses[0];
+          born = i;
+          gone = new Int32Array(u.f.cells.length).fill(-1);
+        }
+        if (u) {
+          for (let k = 0; k < gone.length; k++) if (gone[k] < 0 && u.depth[k] && !u.f.cells[k]) gone[k] = i - born;
+          lefts.push({ age: t.g.time - u.born, left: u.f.left, total: u.f.total });
+        }
+        masks.push(t.g.mask.join());
+      }
+      return { t, u, gone, masks, said, lefts };
+    } finally {
+      FROST.fresh = was;
+    }
+  };
+  const lit = () => ({ where: at, jet: true });
+  const grace = Math.round(FROST.fresh / dt);
+  const now = hovered(FROST.fresh, lit, 360);
+  const before = hovered(0, lit, 360 - grace);
+  const early = now.lefts.filter((l) => l.age < FROST.fresh - 1e-9);
+  const broke = early.filter((l) => l.left !== l.total).length;
+  const meltedThen = before.lefts.filter((l) => l.age < FROST.fresh - 1e-9).at(-1);
+  // Every cell melts `grace` steps later than it did, and no other way: the same cells, in the
+  // same order, at the same steps apart.
+  const shifted = [...now.gone].every((s, k) => (before.gone[k] < 0 ? s < 0 : s === before.gone[k] + grace));
+  const melted = [...before.gone].filter((s) => s >= 0).length;
+  check(
+    `a pulse thrown from a hover, the jet lit over it, stands whole for its first ${FROST.fresh}s`,
+    now.u && early.length >= grace - 1 && broke === 0 && meltedThen.left < meltedThen.total,
+    `${now.u?.f.total} cells, whole for ${early.length - broke} of its first ${early.length} steps; as it was, ${meltedThen.total - meltedThen.left} of them had melted by then`,
+  );
+  check(
+    'and then the flame melts it as it did, cell for cell, only that much later',
+    shifted && melted >= 10 && now.u.f.total === before.u.f.total,
+    `${melted} cells melted in ${f2((360 - grace) * dt)}s, each ${grace} steps later than it did${shifted ? '' : ': they differ'}`,
+  );
+
+  // A pulse thrown with no flame is what it was through the whole of its life: left, burnt over
+  // two seconds on for three, and left to thaw, step for step and cell for cell.
+  const life = (i, age) => (age === null || age < 2 ? { where: at, jet: false } : age < 5 ? { where: at, jet: true } : { where: aside, jet: false });
+  const steps = Math.ceil((FROST.lasts + FROST.thaws + 1) / dt);
+  const a = hovered(FROST.fresh, life, steps);
+  const b = hovered(0, life, steps);
+  const parts = a.masks.findIndex((m, i) => m !== b.masks[i] || a.said[i] !== b.said[i]);
+  const burnt = [...b.gone].filter((s) => s >= 0 && s * dt < 5.5).length;
+  check(
+    'a pulse thrown with no flame is what it was, cell for cell and step for step, through its whole life',
+    parts < 0 && a.u && burnt >= 10 && a.t.coil.pulses.length === 0,
+    parts < 0 ? `${a.u.f.total} cells over ${f2(steps * dt)}s, ${burnt} of them burnt off from two seconds on, the rest thawed` : `they part at step ${parts}`,
+  );
+
+  // The level's own ice takes heat from its first step, as it did: a slab of it with the player
+  // hovering over it from the start.
+  const lv = room({ assumes: [], parts: [{ kind: 'ice', id: 'slab', x: 58, y: 30, w: 6, h: 2 }] });
+  const g = play(lv);
+  // The parts are stepped before the player, so the flame is lit here as the step before left it.
+  Object.assign(g.g.player, { x: 60 * TILE, y: 30 * TILE - 4 - T.playerH, vx: 0, vy: 0, fuel: 1, thrusting: true });
+  g.tick({ jet: true });
+  const slab = g.g.byId.slab.f;
+  const warm = slab.heat.reduce((n, h) => n + (h > 0 ? 1 : 0), 0);
+  check('the level\'s own ice takes heat from the first step the flame is on it', slab.fresh === 0 && warm > 0, `${warm} cells warm after one step`);
+  const shape = (f) => Object.keys(f).join();
+  check('and a field of frost has the one shape a field of ice has', shape(now.u.f) === shape(slab) && shape(now.u.f) === shape(iceField({ x: 0, y: 0, w: 1, h: 1 })));
+
+  // A game kept and put back while its frost is still hard is the same game: kept a third of a
+  // second after the pulse formed, played on two seconds, put back and played on again.
+  const klv = room();
+  const k = play(klv, liquid(wet(klv), 3));
+  const on = () => {
+    Object.assign(k.g.player, at, { vx: 0, vy: 0, fuel: 1 });
+    return k.tick({ jet: true });
+  };
+  Object.assign(k.g.player, at, { vx: 0, vy: 0, fuel: 1 });
+  k.tick({ jet: true, freeze: true });
+  for (let i = 0; i < 60 && !k.coil.pulses.length; i++) on();
+  while (k.coil.pulses.length && k.g.time - k.coil.pulses[0].born < FROST.fresh / 2 - 1e-9) on();
+  const s = snapshot(k.g);
+  const onFor = (n) => {
+    const out = [];
+    for (let i = 0; i < n; i++) out.push(JSON.stringify(on()) + k.g.mask.join() + k.coil.pulses.map((u) => u.f.left).join());
+    return out;
+  };
+  const first = onFor(120);
+  const lost = k.coil.pulses[0]?.f.total - k.coil.pulses[0]?.f.left;
+  restore(k.g, s);
+  const again = onFor(120);
+  const differs = again.findIndex((v, i) => v !== first[i]);
+  check('a game kept while its frost is hard and put back is the same game', k.coil.pulses.length && differs < 0 && lost > 0, differs < 0 ? `the same over two seconds, ${lost} cells melting in them once the frost was no longer hard` : `they part at step ${differs}`);
 }
 {
   // At the bound the oldest pulse gives way to the newest, all of it at once, and says so.

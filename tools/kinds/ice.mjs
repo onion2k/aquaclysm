@@ -646,6 +646,8 @@ const slabbed = (parts) => {
   tick({ freeze: true });
   Object.assign(g.player, { x: 20 * TILE, y: 40 * TILE - T.playerH });
   for (let i = 0; i < 30 && !g.byId.coil.pulses.length; i++) tick({});
+  // Frost newly made is hard (FROST.fresh): it is burnt as ice is once it is no longer.
+  for (let i = 0; i < 60 && g.byId.coil.pulses.length && g.time - g.byId.coil.pulses[0].born < FROST.fresh - 1e-9; i++) tick({});
   const pulse = g.byId.coil.pulses[0];
   const f = pulse?.f;
   if (!f) check("the freeze tool's ice is burnt as ice is", false, 'no pulse was frozen');

@@ -3,7 +3,8 @@
 // goes down, not every step it is held) throws a pulse of cold about the player's feet. The pulse
 // asks the liquid where its water is, and when a window of the density lands that covers it, every
 // cell in the pulse that holds water becomes ice: frost, which the flame melts exactly as it melts
-// any ice, since it is a field of the same helper (`src/parts/icefield.js`). Frost does not last:
+// any ice, since it is a field of the same helper (`src/parts/icefield.js`), once it is no longer
+// newly made (`FROST.fresh`: a pulse thrown over a lit jet stands). Frost does not last:
 // it thaws from its edges inward, and so the player is never kept behind their own ice for long,
 // nor can freeze away for good the water that something needs.
 //
@@ -39,6 +40,10 @@ export const FROST = {
   // How long frost stands whole, and how long it then takes to thaw from its edges to its middle.
   lasts: 25,
   thaws: 3,
+  // Frost newly made is hard: for this long the flame does not heat it at all, and after it melts
+  // the frost as it melts any ice. A player presses from a hover, the jet lit over the water, and
+  // without it the flame melted half of what a pulse froze in the steps after it formed.
+  fresh: 0.6,
   // How many pulses of frost may stand at once. Three charges each back in eight seconds, and frost
   // that lasts twenty-eight, would let six stand; past four the oldest goes at once, all of it, and
   // says its thaw, so that the mask is never asked to hold more than four fields of frost.
@@ -167,6 +172,8 @@ function form(p, ctx, w) {
     return w.cells[(cy - w.y0) * w.w + (cx - w.x0)] >= wet;
   };
   const f = iceField(pulseBox(x, y), keep, p.base);
+  // Frost newly made is hard: the flame does not heat it until its clock is past this.
+  f.fresh = FROST.fresh;
   if (f.total) {
     // At the bound, the oldest pulse gives way to the new one: all of it at once.
     while (p.pulses.length >= FROST.most) gone(p, ctx, p.pulses.shift(), true);
@@ -269,7 +276,7 @@ export default {
       } else ctx.look(x, y);
     }
 
-    // The frost standing: melted by the flame as any ice is, and thawed from its edges once it has
+    // The frost standing: melted by the flame as any ice is once it is not newly made, and thawed from its edges once it has
     // lasted. A cell melted by the flame is gone from its ring already; the thaw passes over it.
     let changed = false;
     let said = null;
