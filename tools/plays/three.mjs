@@ -289,7 +289,8 @@ export const beats = [
 
       // ---- Beat one: the coil, and the cup under the stream frozen into a block.
       console.log('-- beat one: the frost coil and the cup');
-      const took = await walk({ right: true }, () => sluice.game.kit.has('frost'), 6);
+      // Out of the alcove the player starts in, to the left, onto the plinth just outside it.
+      const took = await walk({ left: true }, () => sluice.game.kit.has('frost'), 6);
       await waitGame(0.1);
       check('walked to the plinth, the coil is taken and the freeze is wanted', took && (await read(() => sluice.game.wants.freeze)), JSON.stringify(await said('upgrade')));
       await shot('1-coil');
@@ -397,9 +398,11 @@ export const beats = [
       }, [slowT, PASS]);
       // The tub is brim-full two or three seconds after the press, and its top row sloshes for a few
       // seconds after: from four seconds on it was seen as low as 0.89 open, and from six as low as 0.87
-      // once in some forty presses. From eight seconds it stands.
+      // once in some forty presses, and from eight once at 0.88. So the gate is held to eight tenths
+      // from eight seconds: well clear of the 0.58 the player passes at, and of the twitch while the tub
+      // leaks, held above to 0.40 (0.19 to 0.32 seen), so that only a tub that stands full meets it.
       const held = await read((t0) => Math.min(...window.__rec.filter((s) => s[0] >= t0 + 8 && s[0] <= t0 + 20).map((s) => s[1])), slowT);
-      check('frozen, the tub stands full and the gate stands open, nine tenths or more, from eight seconds after the press to twenty', held >= 0.9, `at least ${f2(held)} open`);
+      check('frozen, the tub stands full and the gate stands open, eight tenths or more, from eight seconds after the press to twenty', held >= 0.8, `at least ${f2(held)} open, against 0.80; the player passes at ${f2(PASS)}`);
       const after = await player();
       check('too slow: the frost thaws, the tub leaks and the gate shuts, with the player on the near side', shut && after.x < gateX, `passable from ${f2(slow.open)}s to ${f2(slow.shut)}s after the freeze; the player at ${f2(after.x)}`);
       await waitCharges(2);
@@ -435,6 +438,7 @@ export const beats = [
         `one press in the tub, ${dashTub.cells} cells; through ${f2(dashTook)}s after the freeze; the gate passable from ${f2(win.open)}s to ${f2(win.shut)}s, so ${f2(win.shut - dashTook)}s to spare`,
       );
       check('and the gate shuts behind the player', shutBehind && (await player()).x > gateX, `the player at ${f2((await player()).x)}`);
+      console.log(`     PRESSES: the tub ${slowTub.cells} cells (the slow try) and ${dashTub.cells} (the dash); the cup ${cup1.block.n} and ${again ? again.block.n : "none"} in it`);
       console.log(`     TIMED: freeze to through ${f2(dashTook)}s; passable ${f2(win.open)}s to ${f2(win.shut)}s after the freeze (the slow try: ${f2(slow.open)}s to ${f2(slow.shut)}s)`);
       await shot('3-shut-behind');
       // The play stands frost as stage 2 does only in passing: the tub and the cup are frozen together
@@ -498,8 +502,9 @@ export const beats = [
       await shot('5-fountain');
       // Read a moment after the landing: the ledge is grate in the column's spray, and once the feet were
       // read two pixels over it as they came to rest.
+      console.log(`     RIDE: up the fountain on walk-in ${tries.length} of 3 ${JSON.stringify(tries)}`);
       const stepped = (await offColumn()) && (await waitGame(0.3), true) && Math.abs((await read(() => sluice.game.player.y + 14)) - head) <= 1;
-      check('walked into the wall beside the nozzle, the fountain carries the player up to its head, and they step off onto the ledge', carried && stepped, `carried from x ${f2(rode.x)} up to feet ${f2(rode.top)}; now feet at ${f2((await player()).feet)}, the ledge at ${head}`);
+      check('walked into the wall beside the nozzle, within three walk-ins the fountain carries the player up to its head, and they step off onto the ledge', carried && stepped, `carried from x ${f2(rode.x)} up to feet ${f2(rode.top)} on walk-in ${tries.length} of 3; now feet at ${f2((await player()).feet)}, the ledge at ${head}`);
       const sprays = await waitFor(() => sluice.game.byId.sprout1.open && sluice.game.byId.sprout2.open, 15);
       check("the fountain's spray waters the sprout at its head, and its spill the one on the low floor", sprays, await read(() => ['sprout1', 'sprout2'].map((id) => `${id} ${sluice.game.byId[id].water.toFixed(2)}`).join(', ')));
       // Stage 3 has frost stood as well: the play's has thawed long since. The fountain runs, and the
@@ -549,8 +554,9 @@ export const beats = [
       // Back along the low floor, over the wall beside the nozzle, and up the fountain again.
       await fly('back over the wall beside the nozzle', [{ x: AT.nozzle.x * TILE + 24, feet: low - 14, tol: 6 }, { x: (AT.nozzle.x - 3) * TILE, feet: low - 14, tol: 6 }, { x: (AT.nozzle.x - 3) * TILE, land: true, tol: 6 }], 14);
       const rideBack = await ride();
+      console.log(`     RIDE: up the fountain again on walk-in ${tries.length} of 3 ${JSON.stringify(tries)}`);
       const offAgain = rideBack && (await offColumn());
-      check('fallen through, the player walks back along the low floor and the fountain carries them up again', offAgain, `the player at ${await read(() => `${sluice.game.player.x.toFixed(1)},${(sluice.game.player.y + 14).toFixed(1)}`)}; the tries ${JSON.stringify(tries)}`);
+      check('fallen through, the player walks back along the low floor and, within three walk-ins, the fountain carries them up again', offAgain, `the player at ${await read(() => `${sluice.game.player.x.toFixed(1)},${(sluice.game.player.y + 14).toFixed(1)}`)}; the tries ${JSON.stringify(tries)}`);
       // ---- The second lever, on the near bank: it sends the stream on to the tipper.
       const throw2 = await walk({ right: true }, () => sluice.game.byId.lever2.on, 3);
       // When it was thrown, by the game's clock, from the step record: the step it last came on.
@@ -569,6 +575,8 @@ export const beats = [
       const { a1, a2, first, second } = crossing;
       // Standing on the frost is feet within six pixels of the surface: the ice forms with the feet a
       // pixel or two over the water, from four pixels under them, so the player stands a little under it.
+      const shallowsSaid = (await said('freeze', 'frost')).slice(-2).map((e) => e.cells);
+      console.log(`     PRESSES: the shallows ${shallowsSaid.join(' and ')} cells said, ${crossing.presses.map((p) => p.n).join(' and ')} under the feet`);
       await shot('8-shallows-frozen');
       const a3 = await fly('onto the far bank', [{ x: farBank + 20, feet: surface - 10, tol: 6 }, { x: farBank + 20, land: true, tol: 6 }], 8);
       const across = await player();

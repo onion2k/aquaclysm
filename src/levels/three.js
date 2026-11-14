@@ -9,11 +9,14 @@
 //
 // The beats, in the order the player meets them, and why each is laid out as it is:
 //
-//   1. The coil room. The coil's plinth stands on the floor a few tiles from a stream that falls
-//      from the upper tank into the tub; the ledge on the right is twenty-three tiles up, which the
-//      twin burner cannot reach. Nothing else is in the room's lower half to stand on, so the only
-//      thing to try is the new button, beside the stream, where a pulse leaves a pillar three to
-//      four tiles under the tank's mouth (the stream is thick there; lower it breaks into drops).
+//   1. The coil room. The player starts in a low alcove under the ledge, at the room's right end,
+//      and the coil's plinth stands on the floor just outside it, between the start and the tub's
+//      leak end, so that walking out of the alcove takes it before anything else (see the start);
+//      the stream falls from the upper tank, by way of the cup, into the tub; the ledge overhead is
+//      twenty-three tiles up, which the twin burner cannot reach. Nothing else is in the room's
+//      lower half to stand on, so the only thing to try is the new button, beside the stream, where
+//      a pulse leaves a pillar three to four tiles under the tank's mouth (the stream is thick there;
+//      lower it breaks into drops).
 //   2. The tub and the gate, in the same room. The tub is sunk in the floor (its rim is no step)
 //      and leaks at its right end, through a sump under its floor, as fast as the stream fills it (a
 //      hatch beside it catches what the cup spills into it), so the gate on the ledge, which reads its
@@ -58,7 +61,10 @@ import { T } from '../tuning.js';
 export const AT = {
   // The coil room: its floor, the frost coil's plinth and the tub sunk in the floor.
   floor: 58,
-  plinth: 14,
+  // The start, in the alcove under the ledge, and the coil's plinth just outside it (see the start).
+  start: 29,
+  alcove: { x0: 28, x1: 30, y: 53 },
+  plinth: 27,
   tub: { x: 17, y: 58, w: 9, h: 4 },
   leak: { x: 25, w: 1 },
   // The sump at the tub's leak end: a slot a tile wide and two deep under the tub's floor, in the
@@ -131,10 +137,13 @@ function build() {
   carve(s0.x + 1, s0.y, s0.x + 4, s0.foot);
   carve(s0.x + 2, s0.y - 1, s0.x + 4, s0.y - 1);
   fill(s0.x + 2, s0.y - 2, s0.x + 4, s0.y - 2, DRAINPIT);
-  // The mains: a lever that starts on, under a glass floor beside the start, wired to the two
+  // The mains: a lever that starts on, under a glass floor at the room's far left, wired to the two
   // tanks that run from the start. It is seen and never touched, which says that the water is on.
   carve(4, 59, 5, 60);
   fill(3, a.floor, 6, a.floor, GLASS);
+  // The start's alcove, cut into the rock under the ledge at the room's floor: the ledge's rock is
+  // eighteen tiles thick over it, so nothing the alcove does reaches the ledge.
+  carve(a.alcove.x0, a.alcove.y, a.alcove.x1, a.floor - 1);
 
   // The cascade, from the roof down: the gold tank pours into the high trough, that over its left
   // lip into the middle one, that into the beat-one tank, and that into the tub. A falling stream is
@@ -318,9 +327,16 @@ function build() {
   return {
     tiles,
     base: maskOf(tiles),
-    // Nine tiles in, so that on a phone (844x390) the player does not start under the touch buttons
-    // at the screen's left, where the view, held at the level's edge, put them two tiles in.
-    start: { x: 9 * TILE + 2, y: a.floor * TILE - T.playerH },
+    // In the alcove, twenty-nine tiles in, so that on a phone the player does not start under the
+    // touch buttons at the screen's left. The view is held at the level's left edge there, so the
+    // player stands as far across the screen as they are into the level, and the walk-right button
+    // reaches 168.6 CSS pixels at 667x375 with the notch on the right, where a level pixel is 1.29:
+    // tile 17 is the nearest that clears it, by 9.3, and 18 with a tile to spare. But the tub is sunk
+    // from tile 17, and the cup over it from 18 holds the stream the upper tank pours at 19 and 20,
+    // so a start there has no floor for a plinth between it and them. Beyond the tub's leak end the
+    // view is still held at the edge, the player stands 296 pixels across at the least, 127 clear of
+    // every button at the nearest (tools/phone.mjs), and the plinth stands between the start and the tub.
+    start: { x: a.start * TILE + 2, y: a.floor * TILE - T.playerH },
     parts,
     assumes: ['twin', 'magnet'],
     stages: stages(),
@@ -396,8 +412,8 @@ function lamps() {
 // The gems, in level pixels, each with the first of the stages at which it is meant to be
 // reachable (an index into `stages`), and the golden one marked.
 const GEMS = [
-  // The coil room: one by the plinth, beyond the magnet's reach from the start, one over the tub,
-  // one up by the ledge.
+  // The coil room: two on the far side of the tub from the start, out of the magnet's reach from it,
+  // and one up by the ledge.
   [124, 436, 0],
   [110, 400, 0],
   [250, 236, 2],
