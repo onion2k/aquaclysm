@@ -36,6 +36,12 @@ Said on 2026-11-13:
   committed and pushed, and then more levels are made; new mechanics, tools and effects
   may be invented for them without asking. Merging `juice` into `main` is still asked.
 
+- **No new levels after level five** (said 2026-11-14): level five is finished and landed,
+  and then the building of levels stops until the user says to go on. Levels six to ten
+  stay planned in `plans/more-levels.md` and are not started; nor are the kinds that only
+  they would use (the float valve, the sluice board). The scales and the vine are built
+  and stay.
+
 ## The passes
 
 Each is a set of parts that can be built side by side, then merged, played and pushed.

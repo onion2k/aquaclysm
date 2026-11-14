@@ -1,6 +1,8 @@
 # More levels: four to ten, and what they are made of
 
-State: planned, 2026-11-13, on branch `juice`. The user wants at least ten levels and, while
+State: paused after level five, by the user's word of 2026-11-14. Levels four and five and
+the kinds for five, six and seven are built or building; levels six to ten and the kinds
+only they use are not to be started until the user says. Planned 2026-11-13, on branch `juice`. The user wants at least ten levels and, while
 away, gave leave to invent mechanics, tools and effects for them. This is the plan they
 come back to: every invention here is written so it can be said no to. It follows
 `plans/faster-levels.md`, whose tools and rooms each level here is built with.
