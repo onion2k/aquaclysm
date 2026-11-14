@@ -16,7 +16,7 @@ is being grown; _What is not held_ is long.
     node serve.mjs            the game at http://localhost:5190 (or $PORT)
     npm run check             the quick check: every module parses, then steady, rules, lint, golden, jet, down, slots, sparks, drawn, shapes, reach of every level (its
                               stages on worker threads), the wander's Node check, and every kind's Node check, tools/kinds/<k>.mjs (~75 s)
-    npm run full              the full check: the quick check, then house, settings, phone, pad, kept, panel, hear, liquid, lens, every kind's
+    npm run full              the full check: the quick check, then house, settings, phone, pad, pilot, kept, panel, hear, liquid, lens, every kind's
                               check on the real liquid (tools/kinds/<k>/liquid.mjs) and play (~16 min on the CPU adapter)
     node tools/play.mjs --gpu the same play on the machine's GPU, at four times speed (~15 s); --speed 1 is real time;
                               --keep saves the game and its water at each stage, --from "<stage>" begins there (seconds)
@@ -58,6 +58,7 @@ is being grown; _What is not held_ is long.
     node tools/lens.mjs       the post pass: its map of what lets light through is the level's being played, a held
                               moment is the same picture twice, and every number of the lens is live (all 122 with --gpu;
                               --against <commit> holds the picture to what it was there, to the pixel; ~5 min on the CPU adapter)
+    node tools/pilot.mjs      the plays' pilot, in dry mode: steered once a step at speed 1 and at 4, a press made on its step
     node tools/pad.mjs        a gamepad, with a stand-in for the browser's, in dry mode: every button, the stick's
                               dead middle, each screen worked by pad, rumble scaled by the motion
     node tools/kept/check.mjs a game kept and put back is the same game; kept/dry.mjs the same in a page
@@ -233,8 +234,8 @@ Every path a new thing can reach:
 - **A sweep leaves the game as it found it.** The stuck hunt keeps the whole game at the start
   of a stage's sweep and puts it back after it, and after any set-down that changes what the
   play depends on (a lever turns each time it is walked into, met or not). A stage the play's
-  own check failed before is not swept. A play may export `speed` (level three's says 1: its
-  pilot is steered once a frame and loses its aim at four times speed).
+  own check failed before is not swept. A stale kept state
+  stops a play begun from it and names what moved (`--stale` begins from it all the same).
 - **A lesson learned on the liquid becomes a rule.** A kind's rule may say `lint(part, level,
   look)`: sentences about a level that would not work (a tank in uncarved rock, water that
   would lie still and never come back, a wheel that needs more than its feed gives).
@@ -247,6 +248,16 @@ Every path a new thing can reach:
   controls as bound (`cam.controls`). A new control is added in all four places: the keys,
   the pad, a button on a phone, the list on the settings screen. A touch on the screen acts
   when the finger lifts, so a thumb can scroll; a touch on a button acts as it lands.
+- **A play flies with the pilot.** In `setup`, `const steer = pilotFor(kit)` from
+  `tools/plays/pilot.js`, and every control is taken from it, never `hold` and a wait. It
+  decides the controls once every step of the game, in the page (`sluice.steer`, for tools
+  alone), so a play passes at `--speed 4` as at 1. `steer.fly(points)` (`{x, feet}` to
+  hover, `land`, `drop` with the flame off, `coast`; `freeze: true` presses there),
+  `steer.drive(body, until, most)`, `holdUntil`, `walkTo`, `burn`, `wait`,
+  `steer.press(control, when)` on the step a thing first holds, `steer.chain(...)` with no
+  step lost between. The liquid answers a frame or two late at any speed, so a press timed to
+  the water is paced for you, and a play whose checks hang on the water under the player
+  asks for `pilotFor(kit, { paced: true })`. A result carries `at`, the game's clock.
 - **A level's play is beats.** `tools/plays/<id>.mjs` exports `setup(kit)` (pure: helpers made
   from the level's parts), an optional `opening`, and `beats`, one `{ stage, run(kit) }` for
   each stage of the level in order. A beat uses nothing an earlier beat left in a variable,

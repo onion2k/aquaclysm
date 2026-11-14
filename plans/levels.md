@@ -173,8 +173,8 @@ can come to neither.
   after any set-down that changes something, and a stage whose play check failed is not
   swept. Being built.
 - [x] Level three's play says its stages, and the level is swept along it. Its stage "the
-  door wound" is not truly swept yet: the forecast takes the tipper's own swing for a change
-  the set-down made, and leaves every place there alone. (Swept
+  door wound" is swept since the forecast learnt to tell the tipper's own swing from what a
+  set-down does: 51 of its 85 places asked from, the rest inside rock or sealed off. (Swept
   2026-11-14: 13 findings at its first two stages, all the tool's mistake: a stage worked
   only by frost standing was taken as reached from the first step, since frost is no goal.
   Being put right, with the plain carry's crash on the same level.)
