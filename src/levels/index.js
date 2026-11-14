@@ -231,10 +231,16 @@ export function floats(kinds = KINDS) {
 //                      gives, from }: the particles it lays, the width in tiles of the plug in its
 //                      floor if it has one (`plug: { w }`), what that mouth gives in thirty seconds
 //                      (POUR; null with no mouth), and the places its water is laid
-//   feeds(box)         the sources whose water, let go where it is laid, comes into a box of cells
+//   carries()          what the level's parts carry, each part's kind asked (`carries` on its rule,
+//                      src/parts/index.js): a list of { id, takes, lets, of }, in the level's order
+//   feeds(box, skip?)  the sources whose water, let go where it is laid, comes into a box of cells
 //                      [x0, y0, x1, y1], the far edges not in it: { sources, holds, gives }, what
 //                      they lay between them, and what they give in thirty seconds, or null if any
-//                      of them has no mouth to say it by
+//                      of them has no mouth to say it by. Water is followed through what carries
+//                      it: a flood that comes into the box a part takes water in goes on from
+//                      where that part lets it go, and so on down any chain. `skip` is the id of
+//                      a part whose carrying is not followed, for a rule that asks what comes
+//                      without it
 //   climb(gifts)       how high a held burn lifts a player holding these gifts, in pixels
 //   floats()           how deep still water lifts a player standing in it, in pixels
 export function makeLook(level, kinds = KINDS) {
@@ -342,16 +348,51 @@ export function makeLook(level, kinds = KINDS) {
     }
     return laid;
   }
-  const floods = new Map();
-  function feeds([x0, y0, x1, y1]) {
-    const into = sources().filter((s) => {
-      if (!floods.has(s.id)) floods.set(s.id, flood(s.from));
-      const f = floods.get(s.id);
-      for (let cy = y0; cy < y1; cy++) for (let cx = x0; cx < x1; cx++) if (f.seen(cx, cy)) return true;
-      return false;
-    });
-    return { sources: into, holds: into.reduce((n, s) => n + s.holds, 0), gives: into.every((s) => s.gives !== null) ? into.reduce((n, s) => n + s.gives, 0) : null };
+  // What every part carries, asked of its kind once: the look is handed on, so a kind may ask the
+  // level where to take and let go. A kind that says nothing carries nothing.
+  let carried = null;
+  function carries() {
+    if (carried) return carried;
+    carried = [];
+    for (const def of level.parts) {
+      const kind = kinds[def.kind];
+      if (!kind?.carries) continue;
+      for (const c of kind.carries(def, level, look) ?? []) carried.push({ id: def.id, takes: c.takes, lets: c.lets, of: c.of ?? null });
+    }
+    return carried;
+  }
+  const into = (f, [x0, y0, x1, y1]) => {
+    for (let cy = y0; cy < y1; cy++) for (let cx = x0; cx < x1; cx++) if (f.seen(cx, cy)) return true;
+    return false;
+  };
+  // Where a source's water runs, followed through every part that carries it: each flood that comes
+  // into a box a part takes water in goes on from where it lets it go, once a part, until no new
+  // carrier is come to. A carrier that says `of` carries only that source's water.
+  const follows = new Map();
+  function follow(s, skip = null) {
+    const key = `${s.id}\u0000${skip ?? ''}`;
+    if (follows.has(key)) return follows.get(key);
+    const went = [flood(s.from)];
+    const done = new Set();
+    for (let grew = true; grew; ) {
+      grew = false;
+      for (const c of carries()) {
+        if (done.has(c) || c.id === skip || (c.of !== null && c.of !== s.id)) continue;
+        if (!went.some((f) => into(f, c.takes))) continue;
+        done.add(c);
+        went.push(flood(c.lets));
+        grew = true;
+      }
+    }
+    const f = { seen: (cx, cy) => went.some((w) => w.seen(cx, cy)), through: [...done].map((c) => c.id) };
+    follows.set(key, f);
+    return f;
+  }
+  function feeds(box, skip = null) {
+    const fed = sources().filter((s) => into(follow(s, skip), box));
+    return { sources: fed, holds: fed.reduce((n, s) => n + s.holds, 0), gives: fed.every((s) => s.gives !== null) ? fed.reduce((n, s) => n + s.gives, 0) : null };
   }
 
-  return { tile, mask, open, flood, stands, sources, feeds, climb: (gifts) => climb(gifts, kinds), floats: () => floats(kinds) };
+  const look = { tile, mask, open, flood, stands, sources, carries, feeds, climb: (gifts) => climb(gifts, kinds), floats: () => floats(kinds) };
+  return look;
 }

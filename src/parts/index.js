@@ -101,6 +101,16 @@
 //                        set of gifts and the depth that floats a player. It only reads: nothing of
 //                        the level, the entry or the look is written. tools/lint.mjs breaks each
 //                        kind's rules on a made-up level and puts them right again.
+//   carries(def, level, look)  for a part that takes water in at one place and lets it go at
+//                        another (a pipe, a tipper's throw, a fountain's column): a list of
+//                        { takes, lets, of? }, `takes` a box of cells [x0, y0, x1, y1], the far
+//                        edges not in it, where water that comes is taken, `lets` a list of cells
+//                        [cx, cy] where the part lets it go, and `of` the id of the one source
+//                        whose water alone it carries, if it carries no other's. The look's
+//                        `feeds` follows water through it: a flood from a source that comes into
+//                        `takes` goes on from `lets`, so what a wheel or a bucket is fed by is
+//                        whatever any chain of carriers brings it. Asked of the entry, as `lint`
+//                        is, with the same look, and it only reads; the flood knows no kind.
 //   events: { name: 'shape' }  every event it emits, each with a line saying its shape: its
 //                        fields in braces, then what it means, as '{x, y, got} a gem was picked
 //                        up'. Every event of a part carries `id: part.id` and, said or not, an
