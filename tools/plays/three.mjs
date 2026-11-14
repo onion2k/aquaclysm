@@ -5,21 +5,16 @@
 // player up; the shallows waded into (and fallen through) and then crossed on frost; the tipper
 // winding the wheel and the last door; the exit; and the run kept as level three's best.
 //
-// Flights are flown with the real controls, held by a pilot that runs in the page every frame and
-// steers to a list of points as a player would (see `pilot` below): every flight in the run is
-// flown, and nothing is teleported. The freeze is pressed as a player presses it, for a step, while
-// the pilot holds the player where it is to be thrown. What the pilot cannot show is that a person
-// can fly as steadily; tools/reach.mjs is what shows each flight is within the jetpack's reach.
-//
-// It is played at real time, `--speed 1`, and fails at four times: the pilot steers once a frame, so
-// at four steps a frame a press timed to a landing loses its aim. `npm run plays` plays it at 1, and
-// so does tools/wander.mjs along it unless told otherwise, by `speed` below.
+// Flights are flown with the real controls, held by the plays' pilot (tools/plays/pilot.js), which
+// runs in the page and decides the controls once every step of the game, steering to a list of points
+// as a player would: every flight in the run is flown, and nothing is teleported. The freeze is
+// pressed as a player presses it, for a step, while the pilot holds the player where it is to be
+// thrown. What the pilot cannot show is that a person can fly as steadily; tools/reach.mjs is what
+// shows each flight is within the jetpack's reach. Steered once a step, it flies the same at any
+// speed: the tools play it at theirs, and `npm run plays` at 1.
 import { TILE } from '../../src/level.js';
 import { AT } from '../../src/levels/three.js';
-
-// The speed this play is played at, for a tool that would otherwise play it at its own (SPEED in
-// tools/browser.mjs): the pilot is steered once a frame.
-export const speed = 1;
+import { pilotFor } from './pilot.js';
 
 const H = 14;
 const W = 10;
@@ -65,12 +60,13 @@ export const TUB = {
 // the ice forms a step or two later with the feet a pixel or two over the surface: 15 to 25 cells
 // in forty presses from fresh games, and twenty crossings in twenty.
 export const SHALLOWS = { hops: [AT.shallows.x0 * TILE + 112, AT.shallows.x0 * TILE + 220], hover: 12, press: 5 };
-export async function crossShallows({ fly, frostIn, player, onFrost }) {
+export async function crossShallows({ read, fly, frostIn, player, onFrost }) {
   const surface = AT.shallows.y * TILE;
   const presses = [];
   const hop = async (name, x) => {
     const ok = await fly(name, [{ x, feet: surface - SHALLOWS.hover, tol: 2 }, { x, feet: surface - SHALLOWS.press, drop: true, freeze: true }, { x, land: true, tol: 3 }], 8);
-    presses.push({ x, n: (await frostIn([x - 14, surface - 4, x + 14, surface + 10])).n });
+    const ring = await read(() => sluice.game.byId.frost.ring);
+    presses.push({ x, n: (await frostIn([x - 14, surface - 4, x + 14, surface + 10])).n, late: ring ? Math.round((ring.at - ring.asked) * 60) : null });
     return ok;
   };
   const a1 = await hop('out over the shallows, frozen on the way down, and onto it', SHALLOWS.hops[0]);
@@ -84,104 +80,16 @@ export async function crossShallows({ fly, frostIn, player, onFrost }) {
 // The helpers the beats share, made from the level and the kit: nothing here touches the page until a
 // beat calls it. `ensure` puts the play's record and its pilot in the page if they are not there, as
 // at the start of every beat, so that a beat begun from a kept state has them too.
-export function setup({ read, hold, waitFor, gameTime }) {
+export function setup({ read, waitFor, gameTime }) {
   const f2 = (v) => (typeof v === 'number' ? v.toFixed(2) : String(v));
-  const ensure = async () => {
-    if (await read(() => !!window.__rec && !!window.__pilot)) return;
-
-    // Every step of the game, what the timed beat and the tipper need, kept in the page: a record of
-    // the gate, the tub and the player, and the frames on which the tipper changed state.
-    await read(() => {
-      const rec = (window.__rec = []);
-      let last = -1;
-      const keep = () => {
-        const g = sluice.game;
-        if (g.time !== last) {
-          last = g.time;
-          const p = g.player;
-          rec.push([g.time, g.byId.gate.open, p.x, p.y + 14, g.byId.tipper.state, g.byId.door.open, g.byId.wheel.omega, g.byId.lever2.on]);
-          if (rec.length > 40000) rec.splice(0, 10000);
-        }
-        requestAnimationFrame(keep);
-      };
-      keep();
-    });
-
-    // The pilot: in the page, every step of the game, it holds left, right and the jet to bring the
-    // player to each point of a flight in turn, as a player steering would, and presses the freeze
-    // for a step where a point asks for it. A point is { x, feet } (the middle of the feet, in level
-    // pixels) to hover at, { x, land: true } to come down at, or { x, feet, drop: true } to let fall
-    // past, the jet off; `freeze` presses there once the player is steady (or, dropping, as the feet
-    // pass, or the player is as wet as `wet`), and waits for the pulse to be said; `tol` is how near
-    // is near enough, and `pass` takes a point as soon as it is near enough, without settling there;
-    // { x, coast: true } is a move across with the jet off, swimming or walking.
-    await read(() => {
-      window.__pilot = (points, limit) =>
-        new Promise((done) => {
-          const g = sluice.game;
-          const t0 = g.time;
-          let i = 0;
-          let last = -1;
-          let steady = 0;
-          let pressed = null;
-          const said = () => sluice.log.filter((e) => (e.type === 'freeze' || e.type === 'noCharge') && e.id === 'frost').length;
-          const finish = (ok, why) => {
-            sluice.hold({ left: false, right: false, jet: false, freeze: false });
-            done({ ok, why, i, x: g.player.x, feet: g.player.y + 14, t: g.time - t0 });
-          };
-          const tick = () => {
-            if (g.time === last) return requestAnimationFrame(tick);
-            last = g.time;
-            if (g.time - t0 > limit) return finish(false, 'out of time');
-            const pt = points[i];
-            const p = g.player;
-            const cx = p.x + 5;
-            const feet = p.y + 14;
-            const tol = pt.tol ?? 3;
-            const dx = pt.x - cx;
-            const input = { left: false, right: false, jet: false, freeze: false };
-            // Across: towards a speed that falls off as the point nears, holding the other way to brake.
-            const want = Math.max(-85, Math.min(85, dx * 5));
-            if (p.vx < want - 6) input.right = true;
-            else if (p.vx > want + 6) input.left = true;
-            let there;
-            // Coming down: held at `feet`, if it is given, until over the point, and then let fall.
-            const falling = pt.land && (pt.feet === undefined || Math.abs(dx) <= tol);
-            if (pt.coast) {
-              // Coasting: the jet off, steered across only, until over the point.
-              there = Math.abs(dx) <= tol;
-            } else if (pt.drop) {
-              // Dropping: the jet off and the flame with it, steered across, until the feet fall past `feet`.
-              there = feet >= pt.feet || (pt.wet !== undefined && p.wet >= pt.wet);
-            } else if (falling) {
-              // Landed, and the tank full again before setting off, as a player waits a moment.
-              there = p.onGround && Math.abs(dx) <= tol + 2 && p.fuel >= 0.99;
-            } else {
-              // Up and down: towards a speed that falls off as the height nears; the jet when slower than that.
-              const wantVy = Math.max(-115, Math.min(140, (feet - pt.feet) * -5));
-              input.jet = p.vy > wantVy && p.fuel > 0;
-              steady = Math.abs(dx) <= tol && Math.abs(feet - pt.feet) <= tol && Math.abs(p.vy) < 40 ? steady + 1 : 0;
-              there = !pt.land && (steady >= 3 || (pt.pass && Math.abs(dx) <= tol && Math.abs(feet - pt.feet) <= tol));
-            }
-            if (there && pt.freeze && pressed === null) {
-              pressed = { at: g.time, n: said() };
-              input.freeze = true;
-            } else if (pressed !== null) {
-              input.freeze = false;
-              if (said() > pressed.n || g.time - pressed.at > 1) {
-                pressed = null;
-                i++;
-              }
-            } else if (there) i++;
-            sluice.hold(input);
-            if (i >= points.length) return finish(true, 'arrived');
-            requestAnimationFrame(tick);
-          };
-          tick();
-        });
-    });
-  };
-  const pilot = (points, limit = 12) => read(([points, limit]) => window.__pilot(points, limit), [points, limit]);
+  const steer = pilotFor({ read });
+  // Every step of the game, what the timed beat and the tipper need, kept in the page by the pilot: a
+  // record of the gate, the tub and the player, the tipper, the door, the wheel and the second lever.
+  // Put in place at the start of every beat if it is not there, so that a beat begun from a kept
+  // state has it too.
+  const ensure = () => steer.record('__rec', '(g) => [g.time, g.byId.gate.open, g.player.x, g.player.y + 14, g.byId.tipper.state, g.byId.door.open, g.byId.wheel.omega, g.byId.lever2.on]', 40000);
+  // A flight through points (tools/plays/pilot.js says what a point is).
+  const pilot = (points, limit = 12) => steer.fly(points, limit);
   const fly = async (name, points, limit) => {
     const r = await pilot(points, limit);
     if (!r.ok) console.log(`     the pilot did not finish "${name}": point ${r.i + 1} of ${points.length}, at ${f2(r.x)},${f2(r.feet)} after ${f2(r.t)}s (${r.why})`);
@@ -199,13 +107,9 @@ export function setup({ read, hold, waitFor, gameTime }) {
       for (let cx = Math.floor(p.x / 2); cx <= Math.floor((p.x + 9.999) / 2); cx++) if (g.mask[cy * 720 + cx] & 8) return true;
       return false;
     });
-  // Walks with a control held until a condition in the page holds, or the game's clock runs out.
-  const walk = async (controls, until, seconds) => {
-    await hold(controls);
-    const ok = await waitFor(until, seconds);
-    await hold({ left: false, right: false, jet: false });
-    return ok;
-  };
+  // Walks with a control held until a condition in the page holds, or the game's clock runs out:
+  // held and let go on the step it first holds.
+  const walk = async (controls, until, seconds) => (await steer.holdUntil(controls, until, seconds)).met;
   const said = (type, id) => read(([type, id]) => sluice.log.filter((e) => e.type === type && (!id || e.id === id)).map((e) => ({ ...e })), [type, id]);
 
   // Where things are, in level pixels.
@@ -264,7 +168,7 @@ export function setup({ read, hold, waitFor, gameTime }) {
   // The doorway is three tiles high, and the bars rise from its foot as far as the gate is open:
   // the player, fourteen pixels tall, is through only at seven twelfths open or more.
   const PASS = 7 / 12;
-  return { f2, ensure, pilot, fly, player, charges, waitCharges, onFrost, walk, said, stream, ledge, tubFloor, gateX, surface, nearBank, farBank, head, low, toLedge, frostIn, ride, tries, offColumn, PASS };
+  return { f2, ensure, steer, pilot, fly, player, charges, waitCharges, onFrost, walk, said, stream, ledge, tubFloor, gateX, surface, nearBank, farBank, head, low, toLedge, frostIn, ride, tries, offColumn, PASS };
 }
 
 export async function opening({ read, waitGame, shot }) {
@@ -283,7 +187,7 @@ export const beats = [
   {
     stage: 'start',
     async run(kit) {
-      const { read, hold, waitGame, waitFor, gameTime, check, shot, byId, f2, ensure, pilot, fly, player, charges, waitCharges, onFrost, walk, said, stream, ledge, tubFloor, gateX, surface, nearBank, farBank, head, low, toLedge, frostIn, ride, tries, offColumn, PASS } = kit;
+      const { read, hold, waitGame, waitFor, gameTime, check, shot, byId, f2, ensure, steer, pilot, fly, player, charges, waitCharges, onFrost, walk, said, stream, ledge, tubFloor, gateX, surface, nearBank, farBank, head, low, toLedge, frostIn, ride, tries, offColumn, PASS } = kit;
       await ensure();
       check('the coil is on its plinth and the freeze is not wanted yet', !(await read(() => sluice.game.kit.has('frost'))) && !(await read(() => sluice.game.wants.freeze)));
 
@@ -299,7 +203,7 @@ export const beats = [
   {
     stage: 'the coil held, no frost',
     async run(kit) {
-      const { read, hold, waitGame, waitFor, gameTime, check, shot, byId, f2, ensure, pilot, fly, player, charges, waitCharges, onFrost, walk, said, stream, ledge, tubFloor, gateX, surface, nearBank, farBank, head, low, toLedge, frostIn, ride, tries, offColumn, PASS } = kit;
+      const { read, hold, waitGame, waitFor, gameTime, check, shot, byId, f2, ensure, steer, pilot, fly, player, charges, waitCharges, onFrost, walk, said, stream, ledge, tubFloor, gateX, surface, nearBank, farBank, head, low, toLedge, frostIn, ride, tries, offColumn, PASS } = kit;
       await ensure();
       // The cup under the stream: a hover six pixels over its water, over its right end and clear of the
       // stream; one press; then up and over onto the block the frost makes, at its left end, away from
@@ -450,7 +354,7 @@ export const beats = [
   {
     stage: 'past the gate, the gate shut, no frost',
     async run(kit) {
-      const { read, hold, waitGame, waitFor, gameTime, check, shot, byId, f2, ensure, pilot, fly, player, charges, waitCharges, onFrost, walk, said, stream, ledge, tubFloor, gateX, surface, nearBank, farBank, head, low, toLedge, frostIn, ride, tries, offColumn, PASS } = kit;
+      const { read, hold, waitGame, waitFor, gameTime, check, shot, byId, f2, ensure, steer, pilot, fly, player, charges, waitCharges, onFrost, walk, said, stream, ledge, tubFloor, gateX, surface, nearBank, farBank, head, low, toLedge, frostIn, ride, tries, offColumn, PASS } = kit;
       await ensure();
 
       // ---- Beat three: the fork. The stream fills the well while the first lever is off.
@@ -470,7 +374,7 @@ export const beats = [
   {
     stage: 'the well full',
     async run(kit) {
-      const { read, hold, waitGame, waitFor, gameTime, check, shot, byId, f2, ensure, pilot, fly, player, charges, waitCharges, onFrost, walk, said, stream, ledge, tubFloor, gateX, surface, nearBank, farBank, head, low, toLedge, frostIn, ride, tries, offColumn, PASS } = kit;
+      const { read, hold, waitGame, waitFor, gameTime, check, shot, byId, f2, ensure, steer, pilot, fly, player, charges, waitCharges, onFrost, walk, said, stream, ledge, tubFloor, gateX, surface, nearBank, farBank, head, low, toLedge, frostIn, ride, tries, offColumn, PASS } = kit;
       await ensure();
       // A held burn up the shaft's side and in over the alcove's floor as soon as the feet clear it.
       const alcove = await fly('into the gems\' alcove', [{ x: 296, feet: 96, tol: 8 }, { x: 260, land: true, tol: 8 }], 8);
@@ -514,7 +418,7 @@ export const beats = [
   {
     stage: 'the fountain running',
     async run(kit) {
-      const { read, hold, waitGame, waitFor, gameTime, check, shot, byId, f2, ensure, pilot, fly, player, charges, waitCharges, onFrost, walk, said, stream, ledge, tubFloor, gateX, surface, nearBank, farBank, head, low, toLedge, frostIn, ride, tries, offColumn, PASS } = kit;
+      const { read, hold, waitGame, waitFor, gameTime, check, shot, byId, f2, ensure, steer, pilot, fly, player, charges, waitCharges, onFrost, walk, said, stream, ledge, tubFloor, gateX, surface, nearBank, farBank, head, low, toLedge, frostIn, ride, tries, offColumn, PASS } = kit;
       await ensure();
 
       // ---- Beat four: the shallows. Walked into, they are too shallow to float in and the player
@@ -532,7 +436,8 @@ export const beats = [
       });
       // Over the second lever, not into it (it is thrown below, on the way across): straight up off the
       // ledge, clear of the lever, into the notch in the roof over it, along the notch to its far end,
-      // between the lever and the crate, and there let fall into the water.
+      // between the lever and the crate, and there let fall into the water: at real time's pace, since
+      // how far under the player is is read from the liquid, which at speed 4 once read them afloat.
       const notch = (AT.roof - 2) * TILE;
       const wading = await fly(
         'over the second lever and into the shallows',
@@ -540,7 +445,7 @@ export const beats = [
           { x: nearBank - 40, feet: notch + 18, tol: 4 },
           { x: nearBank - 8, feet: notch + 18, tol: 3 },
           { x: nearBank + 10, feet: notch + 18, tol: 2 },
-          { x: nearBank + 10, land: true, tol: 2 },
+          { x: nearBank + 10, land: true, tol: 2, paced: true },
         ],
         14,
       );
@@ -571,12 +476,12 @@ export const beats = [
       // Across on frost: out over the water, a drop with the flame off and a press on the way down,
       // onto the ice; again; and onto the far bank (see `crossShallows`).
       await waitCharges(3);
-      const crossing = await crossShallows({ fly, frostIn, player, onFrost });
+      const crossing = await crossShallows({ read, fly, frostIn, player, onFrost });
       const { a1, a2, first, second } = crossing;
       // Standing on the frost is feet within six pixels of the surface: the ice forms with the feet a
       // pixel or two over the water, from four pixels under them, so the player stands a little under it.
       const shallowsSaid = (await said('freeze', 'frost')).slice(-2).map((e) => e.cells);
-      console.log(`     PRESSES: the shallows ${shallowsSaid.join(' and ')} cells said, ${crossing.presses.map((p) => p.n).join(' and ')} under the feet`);
+      console.log(`     PRESSES: the shallows ${shallowsSaid.join(' and ')} cells said, ${crossing.presses.map((p) => p.n).join(" and ")} under the feet, formed ${crossing.presses.map((p) => p.late).join(" and ")} steps after the press`);
       await shot('8-shallows-frozen');
       const a3 = await fly('onto the far bank', [{ x: farBank + 20, feet: surface - 10, tol: 6 }, { x: farBank + 20, land: true, tol: 6 }], 8);
       const across = await player();
@@ -600,29 +505,14 @@ export const beats = [
       await fly('to the far bank\'s edge', [{ x: (AT.tipper.x - 1) * TILE, land: true, tol: 3 }], 4);
       // The gap is taken from its first step, watched for every step in the page: the tipper fills again
       // in a second and a half or so, and a gap seen a quarter of a second late, as a look every quarter
-      // second sees it, was once too short to walk under the arc in.
-      const gap = await read(
-        () =>
-          new Promise((done) => {
-            const g = sluice.game;
-            const t0 = g.time;
-            let open = false;
-            let gaps = 0;
-            const w = () => {
-              const s = g.byId.tipper.state;
-              if (s === 'open') open = true;
-              if (open && s === 'back') {
-                open = false;
-                if (++gaps === 2) return done(true);
-              }
-              if (g.time - t0 > 25) return done(false);
-              requestAnimationFrame(w);
-            };
-            w();
-          }),
-      );
-      const crossT = await gameTime();
-      const down = await fly('down past the tipper to the hall floor', [{ x: tipX + 14, feet: 270, tol: 10 }, { x: tipX + 50, land: true, tol: 12 }], 8);
+      // second sees it, was once too short to walk under the arc in. And the flight down begins on the
+      // step the gap is seen, with no step lost between them.
+      const gapSeen = `(() => { const s = g.byId.tipper.state; if (s === 'open') arg.open = true; if (arg.open && s === 'back') { arg.open = false; arg.gaps++; } return arg.gaps === 2; })()`;
+      const [gapAt, downAt] = await steer.chain(steer.spec.drive({}, gapSeen, 25, { open: false, gaps: 0 }), steer.spec.fly([{ x: tipX + 14, feet: 270, tol: 10 }, { x: tipX + 50, land: true, tol: 12 }], 8));
+      const gap = gapAt.met;
+      const crossT = gapAt.at;
+      if (!downAt.ok) console.log(`     the pilot did not finish "down past the tipper to the hall floor": point ${downAt.i + 1} of 2, at ${f2(downAt.x)},${f2(downAt.feet)} after ${f2(downAt.t)}s (${downAt.why})`);
+      const down = downAt.ok;
       await shot('9-hall');
       const doorX = AT.door.x * TILE - W - 2;
       await walk({ right: true }, new Function(`return sluice.game.player.x >= ${doorX} || sluice.game.byId.door.open >= 1 && sluice.game.player.x > ${doorX - 40};`), 6);
@@ -671,7 +561,7 @@ export const beats = [
   {
     stage: 'the door wound',
     async run(kit) {
-      const { read, hold, waitGame, waitFor, gameTime, check, shot, byId, f2, ensure, pilot, fly, player, charges, waitCharges, onFrost, walk, said, stream, ledge, tubFloor, gateX, surface, nearBank, farBank, head, low, toLedge, frostIn, ride, tries, offColumn, PASS } = kit;
+      const { read, hold, waitGame, waitFor, gameTime, check, shot, byId, f2, ensure, steer, pilot, fly, player, charges, waitCharges, onFrost, walk, said, stream, ledge, tubFloor, gateX, surface, nearBank, farBank, head, low, toLedge, frostIn, ride, tries, offColumn, PASS } = kit;
       await ensure();
       const won = await walk({ right: true }, () => sluice.game.won, 6);
       const win2 = await said('win');

@@ -14,6 +14,7 @@
 //   node tools/play.mjs --from "<stage>"   begin at the beat that begins at that stage, from what was
 //                                      kept there, and play it and every beat after it
 //   node tools/play.mjs --kept <dir>   where the kept states are, if not tmp/kept
+//   node tools/play.mjs --stale        begin --from a kept state all the same when the level has changed since
 //
 // A play is a list of beats, each beginning at a stage of the level, with a small set-up before
 // them: tools/beats.js says what a play exports and what its beats are handed. Before each beat the
@@ -24,8 +25,9 @@
 // Begun `--from` a stage, the kept state is put back (`sluice.kept.put`): the game restored, the
 // liquid laid from the particles kept, camera and effects reset as a restart resets them. That the
 // game and the particles are then what was kept is checked first. A kept state whose level has
-// changed since is said to be stale and is begun from all the same. At the end of each beat the wall
-// time since the command began is said, and the game's clock.
+// changed since is stale: the tool stops before a page is opened and says what differs (which parts,
+// by id, moved, changed, gone or new; how many tiles), and begins from it only with `--stale`. At the
+// end of each beat the wall time since the command began is said, and the game's clock.
 import './steady.mjs';
 import { mkdirSync } from 'node:fs';
 import { open, SPEED } from './browser.mjs';
@@ -59,7 +61,7 @@ const keeping = process.argv.includes('--keep');
 const dir = arg('--kept') ?? KEPT_DIR;
 const digest = digestOf(level);
 // Begun at a stage: refused before any browser is opened if there is no such beat or nothing kept.
-const from = arg('--from') === null ? null : planFrom({ id, from: arg('--from'), stages: play.stages, dir, digest });
+const from = arg('--from') === null ? null : planFrom({ id, from: arg('--from'), stages: play.stages, dir, digest, level, stale: process.argv.includes('--stale') });
 if (from?.refused) {
   console.log(`FAIL ${from.refused}`);
   process.exit(1);
@@ -94,7 +96,7 @@ await runBeats(play, kit, {
   from: from?.at ?? 0,
   before: async (i, beat) => {
     if (!keeping) return;
-    const k = await keep(game, { id, stage: beat.stage, beat: i, digest, dir, mode, speed });
+    const k = await keep(game, { id, stage: beat.stage, beat: i, digest, dir, mode, speed, level });
     console.log(`  kept "${beat.stage}" at ${k.at.toFixed(1)}s of the game: ${k.file}, ${(k.bytes / 1024).toFixed(0)} KB, ${k.count} particles`);
   },
   after: async (i, beat) => console.log(`-- the beat begun at "${beat.stage}" is done: ${wall()}, ${(await game.gameTime()).toFixed(1)}s of the game`),

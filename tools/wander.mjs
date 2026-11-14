@@ -24,7 +24,8 @@
 //                                                 `speed`, that; it says at the start what it runs at
 //   node tools/wander.mjs --load <folder>         a finding asked again in Node from its saved files alone
 //
-// and --every <s> (seconds of the game between askings, 5), --hold <s> (how long a goal must stay
+// and --trace (every place of a sweep and every asking said as it goes, for a sweep slow to end),
+// --every <s> (seconds of the game between askings, 5), --hold <s> (how long a goal must stay
 // lost before it is a finding, and the longest the water is waited for to lie still before a stage
 // is swept, 45), --trials <n> (flights from each resting place in an asking, 20),
 // --workers <n> (threads the askings run on, 4), --out <folder> (tmp/wander/<level>-s<seed>-<time>).
@@ -74,12 +75,18 @@
 // and not the game's state guessed at, and where they give nothing, whether the
 // player can still get to where the level goes on from (`askedAt` in tools/wander/along.js): the
 // parts to be worked and the places named in the reach of this stage and of those after it, as far
-// as the proof's own search got to them at this stage. The sweep must not undo the play: a place
-// where being set down would change what the play depends on (a valve opened, a gem taken, a gift
-// picked up, the way out come to; tried first in Node with the water as it lies) or that is inside
-// something solid now is left unasked and said so; what each place did change is compared after
-// it, and the place left unasked; and the stage's state is compared before and after the sweep. The
-// play's own checks are printed as the play prints them.
+// as the proof's own search got to them at this stage. The sweep must not undo the play, and since
+// it keeps the game and puts it back after any real change, a place is left unasked only where no
+// player can be (inside something solid now, or sealed off from where the play is) or where the
+// set-down would take what putting the game back cannot give back (`leaveAlone` in
+// tools/wander/along.js: nothing is in that class now). What a set-down would change (a valve
+// opened, a gem taken, a gift picked up) is forecast first in Node with the water as it lies, against
+// the same span with the player left where they were, so that a machine moving by itself is not taken
+// for the set-down's doing, and the table says how many were forecast so; what each place did change
+// is compared after it is captured, the kept game put back, and the place asked as it was captured. A
+// set-down that reaches the way out is put back too, and counted as asked: the way out is reached
+// from there. The stage's state is compared before and after the sweep. The play's own checks are
+// printed as the play prints them.
 //
 // What it still cannot see, with every place asked from:
 //   - water that moves: an asking takes the water as still, so a current that would carry the
@@ -131,7 +138,7 @@ import { createGame } from '../src/game.js';
 import { createPool, dueGoals, askOnce, readFinding } from './wander/ask.js';
 import { parsePlain, relink, toPlain, waterOf, waterText } from './wander/plain.js';
 import { carryPlan, coverage, squareOf, uncarried } from './wander/carry.js';
-import { alongGuard, askedAt, failedSince, nameOf, openFrom, predictSettle, sayChanges, stageIndex, stateChanges, sweepAlong, touchState, watchedStages } from './wander/along.js';
+import { alongGuard, askedAt, failedSince, leaveAlone, nameOf, openFrom, predictSettle, sayChanges, stageIndex, stateChanges, sweepAlong, touchState, visitAlong, watchedStages } from './wander/along.js';
 import { sweepPlaces, sweepOrder, sweepStage, moving, STILL } from './wander/sweep.js';
 import { wanderer } from './wander/player.js';
 import { loadPlay, kitFor, runBeats } from './beats.js';
@@ -557,8 +564,8 @@ async function wander() {
   // `guard`, along a play: `before(place)`, why a place is to be left alone (or null), tried before
   // the player is set down there; `after(cap)`, what being set down there changed of what the play
   // depends on, the game kept at the start of the sweep put back before it says so. A place that
-  // changed anything is left unasked. And the way out reached there ends
-  // the sweep, since along a play the game cannot be begun again; carried, it is begun again.
+  // changed anything is put back and asked as it was captured, and the way out reached there is put
+  // back and counted as asked (`visitAlong` in tools/wander/along.js); carried, it is begun again.
   const sweepAt = async ({ name, list, wait = null, guard = null, recome = null }) => {
     const began = Date.now();
     const from = await read(() => ({ x: sluice.game.player.x, y: sluice.game.player.y }));
@@ -574,6 +581,30 @@ async function wander() {
       if (ended) {
         record.push({ ...here, came: null, asked: false, again: again > 1, why: 'the way out had been reached in this sweep' });
         return null;
+      }
+      // Along a play: left alone only where no player can be; the way out reached is put back and
+      // counted asked; any other change is put back and the place asked as it was captured.
+      if (guard) {
+        const r = await visitAlong(place, {
+          guard,
+          setDown: async (p) => {
+            await read(([x, y]) => sluice.teleport(x, y), [p.x, p.y]);
+            const at = await read(settleThere, speed);
+            return { state: at.state, came: { x: Math.round(at.x), y: Math.round(at.y), square: squareOf(at.x + 5, at.y + 7), rested: at.rested } };
+          },
+          capture: () => capture(again > 1),
+        });
+        const forecast = forecasts.get(place.square);
+        const row = { ...here, ...r.row, again: again > 1, ...(forecast?.length ? { forecast: sayChanges(forecast) } : {}) };
+        if (r.cap && !r.cap.due.length) Object.assign(row, { asked: false, why: row.why ? `${row.why}; nothing to ask` : 'nothing to ask' });
+        record.push(row);
+        trace(`set down at ${place.x},${place.y}: ${row.asked ? 'to be asked' : 'not asked'}${row.why ? ` (${row.why})` : ''}`);
+        if (!r.cap || !r.cap.due.length) return null;
+        r.cap.place = place;
+        r.cap.came = row.came;
+        Object.assign(row, { due: r.cap.due.map(nameOf), by: r.cap.by });
+        r.cap.row = row;
+        return r.cap;
       }
       const why = guard?.before(place);
       if (why) {
@@ -612,14 +643,19 @@ async function wander() {
       cap.row = row;
       return cap;
     };
+    // `--trace`: every place and every asking said as it goes, for a sweep that is slow to end.
+    const trace = process.argv.includes('--trace') ? (m) => console.log(`    [${name}] ${m}`) : () => {};
     const ask = async (cap) => {
       const r = await askFree(cap, { wanted: cap.due, seed: cap.seed, trials });
+      trace(`asked from ${cap.x},${cap.y} for ${cap.due.map(nameOf).join(', ')}: ${r.lost?.length ? `lost ${r.lost.join(', ')}` : 'nothing lost'}${r.unsettled ? ', unsettled' : ''} in ${r.ms} ms`);
       cap.lostThen = r.lost;
       Object.assign(cap.row, { lost: r.lost, unsettled: r.unsettled, ms: r.ms, rests: r.rests });
       return r;
     };
     const strong = async (cap, goals) => {
+      trace(`the stronger searches from ${cap.x},${cap.y} for ${goals.join(', ')}`);
       const answers = await Promise.all([7, 8, 9].map((sd) => askFree(cap, { wanted: named(cap, goals), seed: sd, trials: 50 })));
+      trace(`the stronger searches from ${cap.x},${cap.y}: ${answers.map((a) => `${a.lost.length ? 'lost' : 'found'} in ${a.ms} ms`).join(', ')}`);
       cap.strongAnswers = answers.map((a, k) => ({ seed: 7 + k, lost: a.lost, rests: a.rests, steps: a.steps, ms: a.ms }));
       return goals.filter((g) => answers.every((a) => a.lost.includes(g)));
     };
@@ -629,8 +665,13 @@ async function wander() {
     const elsewhere = firsts.filter((x) => x.asked && x.came.square !== x.square);
     const unasked = firsts.filter((x) => !x.asked);
     const keptOut = unasked.filter((x) => x.kept);
-    const nothing = unasked.filter((x) => x.why === 'nothing to ask' || x.why === 'nothing due');
-    const askedFor = [...new Set(firsts.filter((x) => x.asked).flatMap((x) => x.due))];
+    const nothing = unasked.filter((x) => /nothing (to ask|due)$/.test(x.why ?? ''));
+    // Along a play: the places put back after their set-down changed something, the way out reached
+    // among them, and those the forecast in Node said would change something.
+    const putBack = firsts.filter((x) => x.putBack);
+    const won = firsts.filter((x) => x.won);
+    const forecast = firsts.filter((x) => x.forecast);
+    const askedFor = [...new Set(firsts.filter((x) => x.asked).flatMap((x) => x.due ?? []))];
     const seconds = Math.round((Date.now() - began) / 1000);
     const said = (c) => ({ x: c.x, y: c.y, t: c.t, place: c.place, came: c.came, lost: c.lostThen, strong: c.strongAnswers });
     for (const f of r.findings) {
@@ -639,11 +680,11 @@ async function wander() {
         console.log(`FINDING ${n}: ${goal} cannot be got to from x ${f.second.cap.x}, y ${f.second.cap.y}, set down at ${f.place.x},${f.place.y} in the sweep of "${name}" (lost at ${f.first.cap.t.toFixed(1)}s and again at ${f.second.cap.t.toFixed(1)}s, and by 3 of 3 stronger searches both times)\n  ${finding.command}`);
       }
     }
-    const entry = { run, stage: name, seconds, wait, places: places.length, inSquare, elsewhere: elsewhere.length, unasked: unasked.length, keptOut: keptOut.length, nothing: nothing.length, askedFor, keptOnce: r.kept.length, findings: r.findings.length, ended, record };
+    const entry = { run, stage: name, seconds, wait, places: places.length, inSquare, elsewhere: elsewhere.length, unasked: unasked.length, keptOut: keptOut.length, nothing: nothing.length, askedFor, keptOnce: r.kept.length, findings: r.findings.length, putBack: putBack.length, won: won.length, forecast: forecast.length, ended, record };
     journal.sweeps.push(entry);
     const whys = (list) => [...new Set(list.map((x) => x.why.replace(/ \(.*$/, '').replace(/:.*$/, '')))].slice(0, 8).join('; ');
     console.log(
-      `  swept "${name}" in ${seconds}s: ${places.length} places, asked from ${inSquare} in their square${elsewhere.length ? `, ${elsewhere.length} where the player came to rest elsewhere (${elsewhere.slice(0, 4).map((x) => `${Math.round(x.place.x)},${Math.round(x.place.y)} to ${x.came.x},${x.came.y}`).join('; ')})` : ''}${unasked.length ? `, ${unasked.length} not asked (${whys(unasked)})` : ''}; asked for ${askedFor.join(', ') || 'nothing: nothing to ask'}; ${r.kept.length} lost once and gone back to, ${r.findings.length} findings`,
+      `  swept "${name}" in ${seconds}s: ${places.length} places, asked from ${inSquare} in their square${elsewhere.length ? `, ${elsewhere.length} where the player came to rest elsewhere (${elsewhere.slice(0, 4).map((x) => `${Math.round(x.place.x)},${Math.round(x.place.y)} to ${x.came.x},${x.came.y}`).join('; ')})` : ''}${unasked.length ? `, ${unasked.length} not asked (${whys(unasked)})` : ''}; asked for ${askedFor.join(', ') || 'nothing: nothing to ask'}; ${r.kept.length} lost once and gone back to, ${r.findings.length} findings${guard ? `; the kept game put back after ${putBack.length} (the way out reached from ${won.length}), ${forecast.length} forecast to change something` : ''}`,
     );
     await read(() => {
       if (!window.__wander) return;
@@ -658,6 +699,9 @@ async function wander() {
     return entry;
   };
   const swept = plan.map(() => null);
+  // What the forecast in Node said each place's set-down would change, by its square, for the stage
+  // being swept along a play.
+  const forecasts = new Map();
 
   // The play's own checks, as it makes them (see below).
   const playChecks = [];
@@ -685,19 +729,28 @@ async function wander() {
       read(async () => {
         const k = await sluice.kept.take();
         window.__sweepKept = { text: await sluice.snapshot(), ...k, log: JSON.parse(JSON.stringify(sluice.log)), rec: Array.isArray(window.__rec) ? window.__rec.length : null };
-        return true;
+        return window.__sweepKept.text;
       }),
-    );
+    ).then((text) => (keptState = touchState(level, relink(level, parsePlain(text).snapshot))));
+  // What the play depends on in the game as the sweep kept it: what each place, and the end of the
+  // sweep, is compared with.
+  let keptState = null;
   const putGame = () =>
     pausedFor(() =>
       read(async () => {
         const { parseSnapshot } = await import('/tools/kept/page.js');
         const { relink } = await import('/tools/wander/plain.js');
         const k = window.__sweepKept;
+        // The way out reached by a set-down has cleared the run: begun again first, then put back.
+        if (sluice.shell.state === 'cleared') sluice.again();
         await sluice.kept.put({ snapshot: relink(sluice.game.level, parseSnapshot(k.text).snapshot), particles: k.particles.slice(), sources: k.sources, sensors: k.sensors, seen: k.seen, splits: k.splits, log: JSON.parse(JSON.stringify(k.log)) });
         if (k.rec !== null && Array.isArray(window.__rec) && window.__rec.length > k.rec) window.__rec.length = k.rec;
+        return sluice.snapshot();
       }),
-    );
+    ).then((text) => (putLast = text));
+  // The game as it was put back, read before a step is taken: what the end of a sweep is compared by,
+  // since a machine that moves by itself (a tipper swinging) has moved again a few steps later.
+  let putLast = null;
   const stageHook = async (name) => {
     const i = stageIndex(level, name);
     const row = alongRows[i];
@@ -725,6 +778,8 @@ async function wander() {
     const state0 = touchState(level, snap0);
     const g = createGame(level);
     const open = openFrom(g, snap0);
+    forecasts.clear();
+    keptState = null;
     dueNow = (snap) => {
       const a = askedAt(level, i, snap, proofsAll[i]);
       return { due: a.asked, by: a.by, met: a.met, stages: [name] };
@@ -740,15 +795,16 @@ async function wander() {
             list: toSweepAll[i],
             wait: stilled,
             guard: alongGuard({
+              // The forecast in Node, against the same span with the player left where they were:
+              // what it says the set-down would change is kept for the table, and leaves the place
+              // alone only if putting the game back could not give it back (`leaveAlone`).
               before(place) {
                 const r = predictSettle(level, g, snap0, water0.cells, place, undefined, undefined, open);
-                if (r.solid) return 'inside something solid now (ice not melted, a gate shut)';
-                if (r.sealed) return 'sealed off from where the play is (by ice not melted, a gate shut)';
-                if (r.changes.length) return `being set down there would change ${sayChanges(r.changes)}`;
-                return null;
+                forecasts.set(place.square, r.changes);
+                return leaveAlone(r);
               },
               stateOf: (cap) => touchState(level, cap.snap),
-              start: state0,
+              start: keptState ?? state0,
               undo,
             }),
           }),
@@ -759,9 +815,10 @@ async function wander() {
     // The controls the play held, held again: the game is the one the play left, the water stilled.
     await read((h) => sluice.hold(h), back.held);
     const entry = done.entry;
-    // What differs from the game the play left, once the kept game is back: nothing, if it was put back.
-    const snap1 = relink(level, parsePlain(await read(() => sluice.snapshot())).snapshot);
-    const changes = stateChanges(state0, touchState(level, snap1));
+    // What differs from the game the play left, once the kept game is back, as it was put back:
+    // nothing, if it was put back.
+    const snap1 = relink(level, parsePlain(putLast ?? (await read(() => sluice.snapshot()))).snapshot);
+    const changes = stateChanges(keptState ?? state0, touchState(level, snap1));
     const p1 = snap1.player;
     const putBacks = done.puts - 1;
     Object.assign(row, { come: 'along', entry, changes, at, putBacks });
@@ -769,7 +826,6 @@ async function wander() {
     console.log(
       `  along the play to "${name}" at ${at.toFixed(1)}s: ${stilled.seconds}s for the water to lie still (${stilled.still ? 'it did' : 'it never did, and the limit was the rule'}); the kept game put back ${putBacks ? `after ${putBacks} place${putBacks > 1 ? 's' : ''} that changed what the play depends on, and ` : ''}at the end, the player at ${Math.round(p1.x)},${Math.round(p1.y)}; ${changes.length ? `and still it differs: ${sayChanges(changes)}` : 'nothing the play depends on differs'}`,
     );
-    if (entry.ended) throw new Error(`the sweep of "${name}" reached the way out when set down at ${entry.ended.place.x},${entry.ended.place.y}, and the play cannot go on from a game that is over`);
   };
 
   // The play itself, with the kit tools/play.mjs hands it, its checks printed as it prints them.
@@ -977,7 +1033,7 @@ async function wander() {
         `  ${l.stage.padEnd(30)} ${l.come.padEnd(7)} ${`${Math.round(w.wait?.seconds ?? 0)}s`.padStart(5)} ${(w.wait ? (w.wait.still ? 'still' : 'limit') : '-').padStart(5)} ${`${((w.wait?.moving ?? 0) * 100).toFixed(1)}%`.padStart(6)} ${`${w.seconds}s`.padStart(5)} ${String(w.places).padStart(7)} ${String(askedFrom).padStart(5)} ${`${Math.round((w.places ? w.inSquare / w.places : 0) * 100)}%`.padStart(5)} ${String(w.elsewhere).padStart(9)} ${String(w.places - askedFrom).padStart(7)} ${String(w.keptOut).padStart(4)} ${String(w.keptOnce).padStart(4)} ${String(w.findings).padStart(8)} ${(l.changes === null ? '-' : l.changes.length ? String(l.changes.length) : 'none').padStart(7)}  ${askedFor}`,
       );
     }
-    console.log(`  (asked: places asked from, wherever the player came to rest; share: of the squares, asked from in their own square; left: places left alone so as not to undo the play; kept: lost once and gone back to; changed: what the play depends on that differed after the sweep, the kept game put back)`);
+    console.log(`  (asked: places asked from, wherever the player came to rest; share: of the squares, asked from in their own square; left: places left alone, where no player can be; kept: lost once and gone back to; changed: what the play depends on that differed after the sweep, the kept game put back)`);
     for (const l of table) {
       const left = (l.w?.record ?? []).filter((x) => x.kept && !x.again);
       if (left.length) {
