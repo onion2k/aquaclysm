@@ -3,8 +3,9 @@
 // pans go; and the two pans, iron vessels riveted at their corners, each hung on a chain from a
 // hanger bar. The water in them is the liquid's own, seen against a dark back plate.
 //
-// It is drawn sparingly: a level beam is two rectangles, a leaning one no more than 24, and a pan
-// about twenty, so that it stays inside the drawing's ceiling of rectangles a frame.
+// It is drawn sparingly: a level beam is two rectangles, a leaning one a rectangle for each pixel it
+// falls (no more than 96), and a pan about twenty, so that it stays inside the drawing's ceiling of
+// rectangles a frame.
 import { TILE, CELL, EMPTY } from '../level.js';
 import { C } from '../palette.js';
 import { seen } from './common.js';
@@ -12,7 +13,7 @@ import { HANG } from '../parts/scales.js';
 
 // How the picture is drawn: the beam's thickness, how far over the rims the hanger bar is, the
 // radius of the pointer and of the notched arc, and how many pieces a leaning beam is drawn in at most.
-const LOOK = { beam: 3, hanger: 6, pointer: 8, arc: 11, pieces: 24 };
+const LOOK = { beam: 3, hanger: 6, pointer: 8, arc: 11, pieces: 96 };
 
 // The pans' places, in level pixels: each pan's outside { x, y, w, h } where it is now (or at a
 // drop `dy` of the left pan), and its middle, from which its chain hangs. Worked out from the
@@ -96,8 +97,9 @@ export default {
     const bottom = Math.max(l.y + l.h, r.y + r.h);
     if (!seen(view, l.x, top, r.x + r.w - l.x, bottom - top)) return;
     // The beam, from the middle of one pan to the middle of the other: level, a bar lit along its
-    // top; leaning, a line of pieces, each a pixel lower than the last (or a few, for a steep beam,
-    // so that it is drawn in no more than `pieces`), each tall enough to meet the next.
+    // top; leaning, a line drawn a pixel at a time along its slope, each piece a pixel lower than
+    // the last and as tall as the beam is thick (two pixels at a time for a beam so steep that it
+    // would take more than `pieces`), so it reads as one beam at any tilt.
     const fall = ry - ly;
     const step = Math.max(1, Math.ceil(Math.abs(fall) / LOOK.pieces));
     const n = Math.max(1, Math.round(Math.abs(fall) / step));
