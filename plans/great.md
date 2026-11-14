@@ -48,6 +48,10 @@ Said on 2026-11-13:
   plan is made. What a picture must say (a state told by shape, a button clear of the
   player) still holds.
 
+- **The `juice` branch goes** (agreed 2026-11-14): once the stuck hunt's last fix has landed,
+  `juice` is deleted here and on the remote, and each piece of work from then on is built
+  on a short branch of its own and merged into `main` when the user approves it.
+
 ## The passes
 
 Each is a set of parts that can be built side by side, then merged, played and pushed.
