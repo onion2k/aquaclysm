@@ -41,6 +41,7 @@ const FLOWER = ['..RRR..', '.RYYYR.', '.RYWYR.', '.RYYYR.', '..RRR..', '...G...'
 const ARROW_UP = ['..X..', '.XXX.', 'XXXXX', '..X..', '..X..'];
 const ARROW_LEFT = ['..X..', '.XX..', 'XXXXX', '.XX..', '..X..'];
 const ARROW_RIGHT = ARROW_LEFT.map((r) => [...r].reverse().join(''));
+const ARROW_DOWN = [...ARROW_UP].reverse();
 // A fingertip pressing from above, and a thumb pressing from below.
 const FINGER = ['SWS', 'SWS', 'SWS', '.S.'];
 const THUMB = ['..SS..', '.SWWS.', 'SWWWWS', 'SWWWWS', 'SWWWWS'];
@@ -51,6 +52,9 @@ const ROUND11 = ['...XXXXX...', '.XX.....XX.', '.X.......X.', 'X.........X', 'X.
 const TRI_UP = ['..X..', '.XXX.', 'XXXXX'];
 const TRI_LEFT = ['..X', '.XX', 'XXX', '.XX', '..X'];
 const TRI_RIGHT = TRI_LEFT.map((r) => [...r].reverse().join(''));
+const TRI_DOWN = [...TRI_UP].reverse();
+// The jetpack's flame turned over, rising from the pack, as the down burn draws it.
+const FLAME_UP = [...FLAME].reverse();
 
 // A pen for one picture: everything it draws is at whole pixels from the plaque's corner.
 function pen(ctx, ox, oy) {
@@ -83,7 +87,7 @@ function cap(p, x, y, face, down = false) {
   p.spr(face, x + 2 + Math.floor((5 - face[0].length) / 2), y + 1, down ? C.night : C.white);
 }
 // What the caps carry when the drawing is handed nothing: arrows.
-const ARROWS = { left: ARROW_LEFT, right: ARROW_RIGHT, jet: ARROW_UP };
+const ARROWS = { left: ARROW_LEFT, right: ARROW_RIGHT, jet: ARROW_UP, down: ARROW_DOWN };
 // The rows a cap is to carry: what was handed, if it is a picture that fits, or the arrow.
 const capOf = (caps, k) => {
   const r = caps?.[k];
@@ -383,15 +387,91 @@ export const PICTURES = {
       p.rect(7, y, 1, 1, C.white);
     },
   },
+  // The down burn: the figure standing on a slab of ice with the pack turned over, its flame rising,
+  // and the ice melting away under its feet, a tile wider than it on each side, until it drops
+  // through; beside it the control for down as bound, pressed while it burns. One picture for each
+  // way the controls are worked, as the controls' own are, and one size with them.
+  down: {
+    w: 46,
+    h: 34,
+    moves: 4,
+    still: 2,
+    controls: true,
+    base() {},
+    move(p, m, caps) {
+      cap(p, 6, 14, capOf(caps, 'down'), m > 0);
+      if (m > 0) p.spr(FINGER, 9, 10);
+      burning(p, m);
+    },
+  },
+  downPad: {
+    w: 46,
+    h: 34,
+    moves: 4,
+    still: 2,
+    controls: true,
+    base() {},
+    move(p, m, caps) {
+      // The pad's body, and its d-pad with the down arm lit while it is pressed, carrying what it
+      // was handed under it.
+      p.rect(2, 7, 18, 20, C.slate);
+      p.rect(2, 7, 18, 1, C.steel);
+      p.rect(9, 9, 3, 13, C.night);
+      p.rect(5, 13, 11, 3, C.night);
+      p.rect(9, 18, 3, 4, m > 0 ? C.yellow : C.night);
+      p.spr(capOf(caps, 'down'), 8, 23, m > 0 ? C.yellow : C.silver);
+      if (m > 0) p.spr(FINGER, 9, 14);
+      burning(p, m);
+    },
+  },
+  downThumbs: {
+    w: 46,
+    h: 34,
+    moves: 4,
+    still: 2,
+    controls: true,
+    base() {},
+    move(p, m) {
+      round(p, ROUND11, 4, 10, TRI_DOWN, m > 0);
+      if (m > 0) p.spr(THUMB, 6, 22);
+      burning(p, m);
+    },
+  },
 };
+
+// The figure on the right of a picture of the down burn, doing it: move 0 stands on whole ice, 1
+// lights the flame and the ice under its feet begins to go, 2 is down into it, 3 is through.
+function burning(p, m) {
+  const top = 20;
+  // The slab, and the hole the burn has made in it, a tile wider than the figure each side.
+  p.rect(22, top, 22, 12, C.blue);
+  p.rect(23, top + 1, 20, 10, C.cyan);
+  p.rect(23, top, 20, 1, C.white);
+  p.rect(41, top + 2, 1, 7, C.sky);
+  const deep = [0, 2, 6, 12][m];
+  if (deep) p.rect(28, top, 11, deep, C.night);
+  const y = [12, 14, 18, 23][m];
+  figure(p, 'stand', 30, y);
+  if (m > 0) p.spr(FLAME_UP, 30, y - 2, KEY);
+  // Meltwater dripping from the hole.
+  if (m >= 2) p.rect(29, top + deep - 1, 1, 1, C.sky);
+  if (m === 3) [[30, 33], [35, 33], [37, 32]].forEach(([x, dy]) => p.rect(x, dy, 1, 1, C.sky));
+}
 
 // Which picture a mural shows. The controls are shown as the player works them: as the drawing is
 // handed (`view.controls.show`), or, handed nothing, the round buttons on a screen that is touched
 // and the keys otherwise. Whether the screen is touched is asked as `src/input.js` asks it, of the
 // pointer, so that the picture and the buttons agree.
 const touched = () => globalThis.matchMedia?.('(pointer: coarse)')?.matches === true;
-const SHOWN = new Set(['keys', 'pad', 'thumbs']);
-const pictureOf = (m, touch, shown) => PICTURES[m.show === 'controls' ? (SHOWN.has(shown) ? shown : touch ? 'thumbs' : 'keys') : m.show] ?? null;
+// A lesson that shows a control is drawn three ways, one for each way of working the controls.
+const WAYS = {
+  controls: { keys: 'keys', pad: 'pad', thumbs: 'thumbs' },
+  down: { keys: 'down', pad: 'downPad', thumbs: 'downThumbs' },
+};
+const pictureOf = (m, touch, shown) => {
+  const ways = WAYS[m.show];
+  return PICTURES[ways ? (ways[shown] ?? (touch ? ways.thumbs : ways.keys)) : m.show] ?? null;
+};
 
 // Whether a mural's lesson still matters: until the part it names has worked, or always.
 const matters = (m, game) => !m.until || !(game.byId?.[m.until]?.out > 0);

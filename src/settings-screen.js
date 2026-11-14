@@ -390,12 +390,12 @@ export function keyCap(code) {
   if (one) eachCell(one, (c, r) => (rows[r][c] = 'X'));
   return rows.map((r) => r.join(''));
 }
-const PAD_CAPS = { left: CAP.ArrowLeft, right: CAP.ArrowRight, jet: keyCap('KeyA') };
+const PAD_CAPS = { left: CAP.ArrowLeft, right: CAP.ArrowRight, jet: keyCap('KeyA'), down: CAP.ArrowDown };
 let shownBefore = null;
 export function controlsShown(last, keys) {
   if (shownBefore && shownBefore.last === last && shownBefore.keys === keys) return shownBefore.out;
   const show = last === 'pad' ? 'pad' : last === 'touch' ? 'thumbs' : 'keys';
-  const caps = show === 'pad' ? PAD_CAPS : Object.fromEntries(['left', 'right', 'jet'].map((k) => [k, keyCap(keys?.[k]?.[0])]));
+  const caps = show === 'pad' ? PAD_CAPS : Object.fromEntries(['left', 'right', 'jet', 'down'].map((k) => [k, keyCap(keys?.[k]?.[0])]));
   shownBefore = { last, keys, out: { show, caps } };
   return shownBefore.out;
 }

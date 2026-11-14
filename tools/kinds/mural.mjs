@@ -23,7 +23,7 @@ import { T } from '../../src/tuning.js';
 import { check, done, play } from './routing/kit.mjs';
 
 const PALETTE = new Set(Object.values(C).map((s) => s.toLowerCase()));
-const SHOWS = ['controls', 'fly', 'valve', 'refuel', 'melt', 'freeze', 'lever', 'fountain', 'bloom'];
+const SHOWS = ['controls', 'fly', 'valve', 'refuel', 'melt', 'freeze', 'lever', 'fountain', 'bloom', 'down'];
 
 // A canvas that records rectangles and refuses anything else, as tools/drawn.mjs does.
 function recorder() {
@@ -168,6 +168,32 @@ console.log('-- the pictures');
   check('handed a cap that is not a picture, the key carries its arrow', handed({ show: 'keys', caps: { jet: 'nonsense', left: [[1]], right: null } }).key === handed(null).key);
   check('the picture names no key: it is handed what the keys carry', !/\b(?:Key[A-Z]|Digit\d|Arrow(?:Up|Down|Left|Right)|Space|Shift(?:Left|Right))\b/.test(source));
 
+  // The down burn, drawn as the controls are: as the drawing hands them, the keys as bound, a pad's
+  // d-pad, or the round button. At rest the control is pressed, its face yellow and what it carries
+  // drawn over it, and the figure is down in the ice it has burnt.
+  const d = { kind: 'mural', id: 'd', x: 100, y: 200, show: 'down', until: 'v' };
+  const downDrawn = (controls, touch = false) => {
+    const g = createGame(room([d]));
+    g.byId.v.out = 1;
+    return drawnAt(g.byId.d, g, 0, { touch }, controls);
+  };
+  const leftOf = (set, x1) => new Set([...set].filter((k) => +k.split(',')[0] < x1));
+  const litD = (dd, colour) => {
+    const out = new Set();
+    for (const [x, y, w, h, c] of dd.rects) if (c === colour) for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) out.add(`${x - d.x + i},${y - d.y + j}`);
+    return out;
+  };
+  check('the down burn is drawn three ways, one size with the controls, so one plaque holds whichever is shown', ['down', 'downPad', 'downThumbs'].every((k) => PICTURES[k].w === PICTURES.keys.w && PICTURES[k].h === PICTURES.keys.h));
+  const downBound = { ...KEYS, down: ['KeyN', 'ArrowDown'] };
+  const downKeys = downDrawn(controlsShown('keys', downBound));
+  // The cap is at 6,14 and carries its face from 8,15, a three-wide letter one further in.
+  check("handed the keys as bound, the down burn's cap carries the first key bound to down (N here), pressed", sameSet(leftOf(litD(downKeys, C.night), 20), glyph(keyCap('KeyN'), 9, 15)) && downKeys.key !== downDrawn(controlsShown('keys', KEYS)).key, `${leftOf(litD(downKeys, C.night), 20).size} pixels of night on the pressed cap`);
+  check('handed nothing, its cap carries the arrow down', sameSet(leftOf(litD(downDrawn(null), C.night), 20), glyph([...['..X..', '.XXX.', 'XXXXX', '..X..', '..X..']].reverse(), 8, 15)));
+  const downPad = downDrawn(controlsShown('pad', downBound));
+  check("handed a pad, its d-pad's down arm is lit and carries the pad's arrow down", [...litD(downPad, C.yellow)].filter((k) => +k.split(',')[0] < 20).length >= 12 && downPad.key !== downKeys.key && downPad.wrong.length === 0, downPad.wrong.join('; '));
+  check('handed the touch, it is the round button with its triangle down, whatever the pointer', downDrawn(controlsShown('touch', downBound)).key === downDrawn(null, true).key && downDrawn(null, true).key !== downKeys.key);
+  check('the labels follow the keys for down too: the first bound to it', controlsShown('keys', KEYS).caps.down.join() === keyCap('ArrowDown').join() && controlsShown('keys', downBound).caps.down.join() === keyCap('KeyN').join());
+
   // Its rim brightens while it matters, and it takes none of the post pass's lights.
   const lv = room([{ kind: 'mural', id: 'm', x: 100, y: 200, show: 'valve', until: 'v' }]);
   const g = createGame(lv);
@@ -190,6 +216,17 @@ console.log('-- the pictures');
   // It keeps the chains and the mushrooms off itself.
   const keep = picture.keep({ x: 100, y: 200, show: 'valve' });
   check('no chain hangs over it and no mushroom grows in front of it', keep.chains[0].x <= 100 && keep.chains[0].x + keep.chains[0].w >= 100 + PICTURES.valve.w && keep.mushrooms.length === 2);
+}
+
+console.log("-- level four's step down");
+{
+  const level = buildLevel('four');
+  const m = level.parts.find((p) => p.kind === 'mural' && p.show === 'down');
+  const slab = level.parts.find((p) => p.id === m?.until);
+  const pic = PICTURES.down;
+  const over = m && slab && m.x <= (slab.x + slab.w / 2) * TILE && m.x + pic.w >= (slab.x + slab.w / 2) * TILE && m.y + pic.h <= slab.y * TILE;
+  const near = m && Math.abs(m.x + pic.w / 2 - (level.start.x + T.playerW / 2)) < 240 && Math.abs(m.y + pic.h / 2 - (level.start.y + T.playerH / 2)) < 135;
+  check('the down burn is on the wall over the slab of ice it teaches, on the first screen, beckoning until the slab is burnt into', !!over && !!near && slab.kind === 'ice', m ? `at ${m.x},${m.y}` : 'none');
 }
 
 console.log("-- level one's opening");
