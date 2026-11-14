@@ -17,10 +17,13 @@
 //   held       the controls held as the beat began
 //
 // and, to say what it is: the level's id, the stage and the beat's place in the play, the game's
-// clock, the speed and the machine it was kept at, when, and `digest`, a digest of the level as built
-// (its tiles and its parts). Begun from a state whose digest is not the level's as it is now, the tool
-// says so and goes on: a builder changing a later room wants exactly that, and the whole play is run
-// once before the level lands.
+// clock, the speed and the machine it was kept at, when, `digest`, a digest of the level as built
+// (its tiles and its parts), and `built`, those tiles and parts themselves. Begun from a state whose
+// digest is not the level's as it is now, the tool stops and says what differs, part by part and in
+// tiles: put back, the game would be the level as it was kept (a valve moved since stands where it
+// stood), which cost level four's builder ten minutes when it was said in a line nobody saw. `--stale`
+// begins from it all the same, saying the same: a builder changing a later room may want exactly that,
+// and the whole play is run once before the level lands.
 //
 // Not kept, and why: the ghost being recorded (its record is shut in a closure of src/ghost.js, which
 // has no way to be handed one back), so a run begun from a stage that reaches the exit saves a ghost
@@ -30,7 +33,8 @@
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { toPlain } from '../wander/plain.js';
+import { parsePlain, toPlain } from '../wander/plain.js';
+import { W } from '../../src/levels/grid.js';
 
 export const KEPT_DIR = join('tmp', 'kept');
 
@@ -39,10 +43,79 @@ export const digestOf = (level) => createHash('sha256').update(toPlain({ tiles: 
 
 export const fileName = (stage) => `${stage.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')}.json`;
 
+// The level as a kept state has it: its tiles and its parts as they were built when it was kept
+// (`built`, written beside the game since 2026-11-14), or else as the game's snapshot carried them.
+export function keptLevel(kept) {
+  if (typeof kept.built === 'string') return parsePlain(kept.built);
+  if (typeof kept.snapshot === 'string') {
+    const l = parsePlain(kept.snapshot).level;
+    if (l) return { tiles: l.tiles, parts: l.parts };
+  }
+  return null;
+}
+
+// What differs between the level a state was kept from (`was`) and the level now (`now`), each its
+// `tiles` and `parts`: the parts by id, each moved (only where it stands changed), changed (a number
+// or anything else of it; and where it stands, if that too), gone or new, with what changed; the order
+// of the parts if that alone changed; and how many tiles differ, and the box of tiles they are in.
+const PLACE = new Set(['x', 'y']);
+export function levelChanges(was, now) {
+  const text = (v) => toPlain(v ?? null);
+  const parts = [];
+  const before = new Map((was.parts ?? []).map((p) => [p.id, p]));
+  const after = new Map((now.parts ?? []).map((p) => [p.id, p]));
+  for (const [id, a] of before) {
+    const b = after.get(id);
+    if (!b) {
+      parts.push({ id, how: 'gone', kind: a.kind });
+      continue;
+    }
+    const keys = [...new Set([...Object.keys(a), ...Object.keys(b)])].filter((k) => text(a[k]) !== text(b[k]));
+    if (!keys.length) continue;
+    const fields = keys.map((k) => ({ key: k, was: a[k], now: b[k] }));
+    parts.push({ id, how: keys.every((k) => PLACE.has(k)) ? 'moved' : 'changed', kind: b.kind, fields });
+  }
+  for (const [id, b] of after) if (!before.has(id)) parts.push({ id, how: 'new', kind: b.kind });
+  const order = !parts.length && text((was.parts ?? []).map((p) => p.id)) !== text((now.parts ?? []).map((p) => p.id));
+  let tiles = 0;
+  const box = { x0: Infinity, y0: Infinity, x1: -Infinity, y1: -Infinity };
+  const ta = was.tiles ?? [];
+  const tb = now.tiles ?? [];
+  for (let i = 0; i < Math.max(ta.length, tb.length); i++) {
+    if (ta[i] === tb[i]) continue;
+    tiles++;
+    const x = i % W;
+    const y = Math.floor(i / W);
+    Object.assign(box, { x0: Math.min(box.x0, x), y0: Math.min(box.y0, y), x1: Math.max(box.x1, x), y1: Math.max(box.y1, y) });
+  }
+  return { parts, order, tiles, box: tiles ? box : null };
+}
+
+// The changes said in a line: which parts, how, and how many tiles.
+const shown = (v) => (typeof v === 'number' ? String(+v.toFixed(3)) : v === undefined ? 'nothing' : typeof v === 'string' ? `"${v}"` : JSON.stringify(v).slice(0, 40));
+export function sayLevelChanges(c) {
+  const said = c.parts.map((p) => {
+    const kind = p.kind ? `the ${p.kind} "${p.id}"` : `"${p.id}"`;
+    if (p.how === 'gone') return `${kind} is gone`;
+    if (p.how === 'new') return `${kind} is new`;
+    const at = (f) => f.filter((x) => PLACE.has(x.key));
+    const rest = p.fields.filter((x) => !PLACE.has(x.key));
+    const place = at(p.fields);
+    const from = place.length ? ` moved (${place.map((x) => `${x.key} ${shown(x.was)} to ${shown(x.now)}`).join(', ')})` : '';
+    if (p.how === 'moved') return `${kind}${from}`;
+    return `${kind} changed (${rest.map((x) => `${x.key} ${shown(x.was)} to ${shown(x.now)}`).join(', ')})${from ? ` and${from}` : ''}`;
+  });
+  if (c.order) said.push('the parts are in another order');
+  if (c.tiles) said.push(`${c.tiles} tile${c.tiles > 1 ? 's' : ''} changed, between tiles ${c.box.x0},${c.box.y0} and ${c.box.x1},${c.box.y1}`);
+  return said.join('; ') || 'nothing in its tiles or parts that can be said, though its digest differs';
+}
+
 // What a beat begun at `from` is, or why it cannot be begun: a stage the play does not begin a beat
 // at is refused by name, with the stages it does; one with nothing kept says how to keep it. A kept
-// state whose digest is not the level's now is begun from all the same, and `say` says so plainly.
-export function planFrom({ id, from, stages, dir = KEPT_DIR, digest }) {
+// state whose digest is not the level's now is stale, and is refused, saying what differs (`level` is
+// the level as built now): begun from, the game put back would be the level as it was kept, every
+// part where it stood then. With `stale` it is begun from all the same, and `say` says what differs.
+export function planFrom({ id, from, stages, dir = KEPT_DIR, digest, level = null, stale = false }) {
   const at = stages.indexOf(from);
   if (at < 0) return { refused: `level "${id}" has no beat that begins at "${from}": its play begins one at ${stages.map((s) => `"${s}"`).join(', ')}` };
   const file = join(dir, id, fileName(from));
@@ -56,11 +129,17 @@ export function planFrom({ id, from, stages, dir = KEPT_DIR, digest }) {
   }
   if (kept.level !== id || kept.stage !== from) return { refused: `${file} is not level "${id}" at "${from}" but level "${kept.level}" at "${kept.stage}": keep it again with \`${how}\`` };
   const say = [];
-  if (kept.digest !== digest)
-    say.push(
-      `STALE what is kept at "${from}" was kept from level "${id}" as it was built ${kept.keptAt} (digest ${kept.digest}), and the level is not that now (digest ${digest}): its tiles or its parts have changed since. Begun from it all the same; keep it again with \`${how}\`, and play the whole level once before it lands`,
-    );
-  return { at, file, kept, say, bytes: statSync(file).size };
+  if (kept.digest !== digest) {
+    const was = keptLevel(kept);
+    const changes = was && level ? levelChanges(was, level) : null;
+    const what = changes ? sayLevelChanges(changes) : 'what changed cannot be said: the state kept holds no level to compare';
+    const head = `STALE what is kept at "${from}" was kept ${kept.keptAt} from level "${id}" as it was then (digest ${kept.digest}), and the level has changed since (digest ${digest}): ${what}.`;
+    const put = ' Begun from it, the game put back is the level as it was kept, every part where it stood then.';
+    if (!stale) return { refused: `${head}${put} Keep it again with \`${how}\`, or begin from it all the same with --stale`, changes };
+    say.push(`${head}${put} Begun from it all the same (--stale); keep it again with \`${how}\`, and play the whole level once before it lands`);
+    return { at, file, kept, say, changes, bytes: statSync(file).size };
+  }
+  return { at, file, kept, say, changes: null, bytes: statSync(file).size };
 }
 
 // Pauses the game, so that the game, its particles and the page's own state are read as one moment,
@@ -77,7 +156,7 @@ const paused = async (tool, work) => {
 
 // Keeps the page as it stands, at the start of the beat `beat` (its index in the play) begun at
 // `stage`. Gives back the file and its size.
-export async function keep(tool, { id, stage, beat, digest, dir = KEPT_DIR, mode, speed }) {
+export async function keep(tool, { id, stage, beat, digest, dir = KEPT_DIR, mode, speed, level = null }) {
   const state = await paused(tool, () =>
     tool.read(async () => {
       const { toBase64 } = await import('/tools/kept/page.js');
@@ -87,7 +166,7 @@ export async function keep(tool, { id, stage, beat, digest, dir = KEPT_DIR, mode
     }),
   );
   const at = JSON.parse(state.snapshot).snapshot.time;
-  const out = { level: id, stage, beat, at, digest, keptAt: new Date().toISOString(), mode, speed, count: state.count, ...state };
+  const out = { level: id, stage, beat, at, digest, built: level ? toPlain({ tiles: level.tiles, parts: level.parts }) : undefined, keptAt: new Date().toISOString(), mode, speed, count: state.count, ...state };
   mkdirSync(join(dir, id), { recursive: true });
   const file = join(dir, id, fileName(stage));
   writeFileSync(file, JSON.stringify(out));

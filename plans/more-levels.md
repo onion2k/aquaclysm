@@ -1,6 +1,8 @@
 # More levels: four to ten, and what they are made of
 
-State: planned, 2026-11-13, on branch `juice`. The user wants at least ten levels and, while
+State: paused after level five, by the user's word of 2026-11-14. Levels four and five and
+the kinds for five, six and seven are built or building; levels six to ten and the kinds
+only they use are not to be started until the user says. Planned 2026-11-13, on branch `juice`. The user wants at least ten levels and, while
 away, gave leave to invent mechanics, tools and effects for them. This is the plan they
 come back to: every invention here is written so it can be said no to. It follows
 `plans/faster-levels.md`, whose tools and rooms each level here is built with.
@@ -57,6 +59,10 @@ with air or water at both ends, crumbles within half a second. The frost's pilla
 touched by it. At level two's frozen fall a burn three pixels off centre left a strip of 58
 cells holding the reservoir back; it leaves none, and the fall burns through in 3.7
 seconds where it took ten.
+
+Widened the same day from "one or two cells" to "thinner than a tile": on the CPU adapter an
+off-centre burn of the fall once left a strip three cells wide, which stood and held the
+reservoir back, the very thing the rule is for.
 
 ## New kinds, each with the level that teaches it
 
@@ -154,7 +160,7 @@ time to build written here.
 
 - [x] The down burn, and levels one and two proved with it (three when it lands)
 - [x] Level four: Undertow (landed 2026-11-14)
-- [ ] The pipe and the pump (the kind landed 2026-11-14); level five: Pumphouse
+- [x] The pipe and the pump (the kind landed 2026-11-14); level five: Pumphouse (landed 2026-11-14, with two things owed: a route for the quick, and its stuck hunt finished)
 - [ ] The scales (the kind landed 2026-11-14); level six: Counterweight
 - [ ] The vine (the kind landed 2026-11-14); level seven: Greenhouse
 - [ ] Level eight: Glacier
@@ -175,4 +181,14 @@ hours and 364 tool calls; level three about fourteen hours over four builders.
   the stuck hunt and the three real-time runs, simply waited on (12 minutes). Asked for: a
   tool that says where each body of water really stands and how deep a dive goes; a stale
   kept state said when a part moves, not only a tile; pools the proof can feel.
+
+- **Level five, Pumphouse: 3 hours 55 minutes, 367 tool calls** (2026-11-14). Not the hour
+  hoped for. An hour of it went on making the pump turn and stop on the real liquid: a
+  wheel's `out` is how far it has wound and never comes down, so a wheel cannot turn a pump
+  that must stop or go faster, and the turner had to be found by trial (it is a small well
+  the streams fall through; the wheel is for the eye). Forty minutes on laying the level
+  out three times, once it was found that the rules' flood only falls and runs and cannot
+  see a basin that fills and runs over. Forty-five on the stuck hunt stalling twice at one
+  stage. What would have saved most: a turner whose `out` follows the water passing it.
+  Not built: a route for the quick. Not finished: the stuck hunt, past its third stage.
 

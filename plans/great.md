@@ -1,6 +1,6 @@
 # Great: the road from a good level to a great game
 
-State: building, on branch `juice`. Passes 1, 2 and 3 landed by 2026-11-13; pass 4 is building.
+State: building, on branch `juice`; `main` was brought up to it on 2026-11-14 at the user's word ("commit and push everything to main now"), at the commit the full check had passed (1,939 checks). Passes 1, 2 and 3 landed by 2026-11-13; pass 4 is building.
 
 The user asked for all of it: the sixteen things listed on 2026-11-12 that would take the
 game from good to great, and three more of their own: improvements to collect (a better
@@ -35,6 +35,23 @@ Said on 2026-11-13:
   is to a standing word on it): when the planned work runs out, what is complete is
   committed and pushed, and then more levels are made; new mechanics, tools and effects
   may be invented for them without asking. Merging `juice` into `main` is still asked.
+
+- **No new levels after level five** (said 2026-11-14): level five is finished and landed,
+  and then the building of levels stops until the user says to go on. Levels six to ten
+  stay planned in `plans/more-levels.md` and are not started; nor are the kinds that only
+  they would use (the float valve, the sluice board). The scales and the vine are built
+  and stay.
+
+- **The look is not to be tuned for now** (said 2026-11-14): the user means to change the
+  graphics style, so the water's bloom in level four (very bright when water fills the
+  screen) is left as it is, and so is any other polish of the picture's look, until that
+  plan is made. What a picture must say (a state told by shape, a button clear of the
+  player) still holds.
+
+- **The `juice` branch is gone** (agreed and done 2026-11-14): the stuck hunt's last fix
+  landed, `main` was brought up to it at the user's word, and `juice` was deleted here and
+  on the remote. Each piece of work is now built on a short branch of its own and merged
+  into `main` when the user approves it.
 
 ## The passes
 

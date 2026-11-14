@@ -363,7 +363,7 @@ function stages(gems) {
     { name: 'the shaft flooded', worked: FLOODED, from: foot, reach: [ledge, chamber, highCorridor, deepRoom, 'lid2', ...at(4)], not: [pastDoor2, 'exit', ...later(4)] },
     // The route for the quick: from on the ice in the high corridor's floor, the deep is reached (a
     // burn down through it drops straight in; the walk round goes on to the corridor's end and back).
-    { name: 'the route for the quick', worked: FLOODED, from: onIce, reach: [deepRoom], not: [pastDoor2] },
+    { name: 'the route for the quick', aside: true, worked: FLOODED, from: onIce, reach: [deepRoom], not: [pastDoor2] },
     // Beat 5, the deep, searched from afloat on it, full: under the overhangs and the lid burnt, the
     // golden gem got; and never past the last door. Nowhere in it, under an overhang or in the sunken
     // chamber, is anywhere to be stuck.

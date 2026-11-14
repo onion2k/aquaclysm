@@ -84,7 +84,10 @@ export function askedAt(level, i, snap, proof, kinds = KINDS) {
   const worked = (id) => index.has(id) && snap.parts[index.get(id)].out !== outs[index.get(id)];
   const seen = new Set();
   const asked = [];
-  for (const s of (level.stages ?? []).slice(i)) {
+  // What an aside stage after this one reaches (a golden gem's shaft, a route for the quick) is not
+  // where the level goes on from, and is not asked for.
+  for (const [k, s] of (level.stages ?? []).slice(i).entries()) {
+    if (k > 0 && isAside(s)) continue;
     for (const t of s.reach) {
       const name = nameOf(t);
       if (seen.has(name) || !askable(level, t, kinds)) continue;
@@ -95,6 +98,34 @@ export function askedAt(level, i, snap, proof, kinds = KINDS) {
     }
   }
   return { asked, by: asked.length ? 'on' : 'nothing', met: done };
+}
+
+// A stage that says `aside: true` proves something off the main line (src/levels/index.js).
+export const isAside = (s) => s?.aside === true;
+
+// Whose question is asked at the level's stage `i`: its own, unless it is aside; then the main
+// line's, the last stage before it that is not aside. Before it in the play's order where the play
+// has said which stages it came to (`cameFrom`, their indices in the order it came to them, this one
+// left out): level three's play comes to "the well full" after "past the gate, the gate shut, no
+// frost", though the list has "the door wound" between, and asking at the well for the door wound's
+// door would ask for a door the play has not yet wound. With nothing come to, the last before it in
+// the level's list; with none there either, its own.
+export function questionOf(level, i, cameFrom = []) {
+  const stages = level.stages ?? [];
+  if (!isAside(stages[i])) return i;
+  const played = cameFrom.filter((k) => k !== i && !isAside(stages[k]));
+  if (played.length) return played.at(-1);
+  for (let k = i - 1; k >= 0; k--) if (!isAside(stages[k])) return k;
+  return i;
+}
+
+// What is asked at stage `i` along a play, `proofs` each stage's proof in the level's order: what
+// `askedAt` asks at the stage whose question it is (`questionOf`), gated by that stage's proof, and
+// `question`, that stage's index. The places swept are still stage `i`'s, with the water as the play
+// left it there: a player who went for the aside's prize can still go on, or is stuck.
+export function askedAlong(level, i, snap, proofs, cameFrom = [], kinds = KINDS) {
+  const j = questionOf(level, i, cameFrom);
+  return { ...askedAt(level, j, snap, proofs?.[j], kinds), question: j };
 }
 
 // What a sweep must not change: of every part the player works by being there (a goal, a part with
@@ -159,11 +190,15 @@ export const openAt = (open, place) => !!open[Math.floor((place.y + T.playerH / 
 // Whether setting the player down at a place would change anything the play depends on: the game
 // as the snapshot had it, put in Node, the player set down there and left alone for as long as the
 // page gives a place to come to rest (two seconds, and a little more), with the water as it lies
-// read by every sensor as tools/reach.mjs reads it. Gives back `solid` (the player's box at the
-// place is inside something solid now: ice the play has not melted, a shut gate), `sealed` (given
-// `open`, what `openFrom` gives, the place is sealed off from where the player is) and `changes`
-// (what `touchState` says moved: a valve opened, a gem taken, a gift picked up, the way out come
-// to). `game` is a game of the level to do it in, made once and put back each time.
+// read by every sensor as tools/reach.mjs reads it; and beside it the same span of the same game
+// with the player left where the play left them (`settleSpan`). Only what differs between the two
+// is the set-down's doing: a machine that moves by itself (a tipper swinging as it throws, frost
+// thawing) moves in both, and was once taken for the player's doing at all 49 places of a stage.
+// Gives back `solid` (the player's box at the place is inside something solid now: ice the play has
+// not melted, a shut gate), `sealed` (given `open`, what `openFrom` gives, the place is sealed off
+// from where the player is) and `changes` (what `touchState` says the set-down moved: a valve
+// opened, a gem taken, a gift picked up, the way out come to). `game` is a game of the level to do
+// it in, made once and put back each time; the span with the player left is run once a snapshot.
 export function predictSettle(level, game, snap, cells, place, kinds = KINDS, steps = 150, open = null) {
   restore(game, snap);
   game.won = snap.won;
@@ -171,7 +206,31 @@ export function predictSettle(level, game, snap, cells, place, kinds = KINDS, st
   Object.assign(p, { x: place.x, y: place.y, vx: 0, vy: 0 });
   if (hits(game, p.x, p.y)) return { solid: true, sealed: false, changes: [] };
   if (open && !openAt(open, place)) return { solid: false, sealed: true, changes: [] };
-  const was = touchState(level, snap, kinds);
+  const left = settleSpan(level, game, snap, cells, kinds, steps);
+  restore(game, snap);
+  game.won = snap.won;
+  Object.assign(p, { x: place.x, y: place.y, vx: 0, vy: 0 });
+  const now = runSpan(level, game, cells, kinds, steps);
+  return { solid: false, sealed: false, changes: stateChanges(left, now), at: { x: Math.round(p.x), y: Math.round(p.y) } };
+}
+
+// The span of the game from the snapshot with the player left where they are: what `touchState` says
+// at its end. Kept for each snapshot, the water and the span, since every place of a stage is put
+// against the same one.
+const spans = new WeakMap();
+export function settleSpan(level, game, snap, cells, kinds = KINDS, steps = 150) {
+  const had = spans.get(snap);
+  if (had && had.cells === cells && had.steps === steps && had.kinds === kinds) return had.state;
+  restore(game, snap);
+  game.won = snap.won;
+  const state = runSpan(level, game, cells, kinds, steps);
+  spans.set(snap, { cells, steps, kinds, state });
+  return state;
+}
+
+// Steps the game as it stands, nothing held, with the water as it lies read by every sensor; what
+// `touchState` says at the end.
+function runSpan(level, game, cells, kinds, steps) {
   const sensors = new Float32Array(PROBES * 4);
   const seen = new Float32Array(PROBES * 4);
   const rects = new Float32Array(PROBES * 4);
@@ -191,8 +250,7 @@ export function predictSettle(level, game, snap, cells, place, kinds = KINDS, st
     seen.set(rects);
     step(game, {}, sensors, seen, T.step);
   }
-  const now = touchState(level, { ...snapOf(game), parts: game.parts }, kinds);
-  return { solid: false, sealed: false, changes: stateChanges(was, now), at: { x: Math.round(p.x), y: Math.round(p.y) } };
+  return touchState(level, { ...snapOf(game), parts: game.parts }, kinds);
 }
 const snapOf = (g) => ({ kit: g.kit, tally: g.tally, won: g.won });
 
@@ -234,7 +292,8 @@ export async function sweepAlong({ failed = null, keep, put, sweep }) {
 // What the sweep of a stage along a play is guarded by: `before(place)`, why a place is to be left
 // alone before the player is set down there (or null), and `after(cap)`, what being set down there
 // changed of what the play depends on (`stateOf(cap)` against the game as it was kept, `start`),
-// with the kept game put back (`undo`) before it says so whenever anything did.
+// with the kept game put back (`undo`) before it says so whenever anything did; and `back()`, the
+// kept game put back whatever changed (the way out reached).
 export function alongGuard({ before, stateOf, start, undo }) {
   let last = start;
   return {
@@ -248,7 +307,48 @@ export function alongGuard({ before, stateOf, start, undo }) {
       } else last = now;
       return changed;
     },
+    async back() {
+      await undo();
+      last = start;
+    },
   };
+}
+
+// Since a sweep keeps the game and puts it back after any real change, a place whose set-down the
+// forecast says would change something is asked from and put back, not left alone. A place is left
+// alone only where no player can be (inside something solid now, sealed off from where the play is)
+// or where the set-down would take what putting the game back cannot give back. `kept.put` puts back
+// the whole game, every particle, the inlets, the readings, the splits and the log, so nothing a
+// set-down changes in the game is in that class: `BEYOND` names none. What the put back leaves is the
+// page's own record outside the game (a best time and a ghost the way out writes to the save, a gift
+// added to the gifts ever found), which no play's check reads but as at least what its own run gives.
+export const BEYOND = [];
+export function leaveAlone(forecast) {
+  if (forecast.solid) return 'inside something solid now (ice not melted, a gate shut)';
+  if (forecast.sealed) return 'sealed off from where the play is (by ice not melted, a gate shut)';
+  const lost = (forecast.changes ?? []).filter((c) => BEYOND.some((beyond) => beyond(c)));
+  if (lost.length) return `being set down there would change ${sayChanges(lost)}, which putting the game back does not give back`;
+  return null;
+}
+
+// One place of a sweep along a play, given what the page does: `setDown(place)` sets the player down
+// and lets them come to rest, giving back { came, state } (the shell's state after); `capture()` takes
+// all that an asking needs. A place left alone (`guard.before`) is not set down at. A set-down that
+// reaches the way out is put back like any other change and counted as asked: the way out is reached
+// from there, so it is no place to be stuck. Any other set-down is captured and then compared, the
+// kept game put back if it changed anything, and asked from all the same, as it was when captured.
+// Gives back `{ row, cap }`: the row for the table, and the capture to ask, or null.
+export async function visitAlong(place, { guard, setDown, capture }) {
+  const why = guard.before(place);
+  if (why) return { row: { came: null, asked: false, kept: true, why }, cap: null };
+  const at = await setDown(place);
+  if (at.state !== 'playing') {
+    await guard.back();
+    return { row: { came: at.came, asked: true, won: true, putBack: true, why: 'the way out is reached from here' }, cap: null };
+  }
+  const cap = await capture();
+  const changed = await guard.after(cap);
+  return { row: { came: at.came, asked: true, putBack: changed.length > 0, ...(changed.length ? { changes: changed, why: `set down there, it changed ${sayChanges(changed)}, and the kept game was put back` } : {}) }, cap };
 }
 
 // The first of the play's checks (`{ name, ok }`, in the order it made them) to fail since the

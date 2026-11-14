@@ -18,7 +18,7 @@ import { createGame, step, snapshot, restore, PROBES } from '../../src/game.js';
 import { T } from '../../src/tuning.js';
 import { toPlain } from '../wander/plain.js';
 import { readKept, toBase64, fromBase64 } from './page.js';
-import { digestOf, fileName, planFrom } from './keep.js';
+import { digestOf, fileName, levelChanges, planFrom, sayLevelChanges } from './keep.js';
 import { loadPlay } from '../beats.js';
 
 let failed = 0;
@@ -116,6 +116,7 @@ try {
     check(`level ${id}'s play is beats, each at a stage of the level`, !play.refused && play.beats.length > 1 && play.stages[0] === 'start', play.refused ?? play.stages.map((s) => `"${s}"`).join(', '));
   }
   const level = buildLevel('two');
+  const run = (...args) => spawnSync(process.execPath, ['tools/play.mjs', '--level', 'two', '--kept', dir, ...args], { cwd: root, encoding: 'utf8', timeout: 60000 });
   const stages = plays.two.stages;
   const digest = digestOf(level);
   const unknown = planFrom({ id: 'two', from: 'the moon', stages, dir, digest });
@@ -123,17 +124,43 @@ try {
   const none = planFrom({ id: 'two', from: 'gate open', stages, dir, digest });
   check('--from a stage with nothing kept says how to keep it', /nothing is kept/.test(none.refused ?? '') && none.refused.includes('--keep'), none.refused);
   mkdirSync(join(dir, 'two'), { recursive: true });
-  const write = (stage, digest) => writeFileSync(join(dir, 'two', fileName(stage)), JSON.stringify({ level: 'two', stage, beat: stages.indexOf(stage), at: 40, digest, keptAt: '2026-11-13T00:00:00.000Z' }));
-  write('gate open', 'not-this-level');
-  const stale = planFrom({ id: 'two', from: 'gate open', stages, dir, digest });
-  check('a kept state from the level as it was is said to be stale, and is begun from all the same', !stale.refused && stale.at === 1 && stale.say.length === 1 && /^STALE/.test(stale.say[0]) && stale.say[0].includes(digest), stale.say?.[0] ?? stale.refused);
-  write('gate open', digest);
-  const fresh = planFrom({ id: 'two', from: 'gate open', stages, dir, digest });
-  check('and one from the level as it is now is not', !fresh.refused && fresh.say.length === 0);
+  const write = (stage, digest, built = null) =>
+    writeFileSync(join(dir, 'two', fileName(stage)), JSON.stringify({ level: 'two', stage, beat: stages.indexOf(stage), at: 40, digest, built: built ? toPlain({ tiles: built.tiles, parts: built.parts }) : undefined, keptAt: '2026-11-13T00:00:00.000Z' }));
+  // Kept from the level as it was before a builder moved its valve, changed its bucket's need, took a
+  // gem away and laid three tiles: the level now is level two as it is.
+  const then = buildLevel('two');
+  const valve = then.parts.findIndex((p) => p.kind === 'valve');
+  const bucket = then.parts.findIndex((p) => p.kind === 'bucket');
+  then.parts = then.parts.map((p, i) => (i === valve ? { ...p, x: p.x - 3 } : i === bucket ? { ...p, need: 1234 } : p));
+  then.parts.push({ kind: 'gem', id: 'gemGoneSince', x: 100, y: 100 });
+  then.tiles = then.tiles.slice();
+  for (const k of [3000, 3001, 3180]) then.tiles[k] ^= 1;
+  write('gate open', digestOf(then), then);
+  const vid = level.parts[valve].id;
+  const bid = level.parts[bucket].id;
+  const stale = planFrom({ id: 'two', from: 'gate open', stages, dir, digest, level });
+  const said = stale.refused ?? '';
+  check('a kept state from the level as it was is stale, and refused', !!stale.refused && /^STALE/.test(said) && said.includes('--stale'), said);
+  check('and says which part moved, by id, and where from and to', said.includes(`"${vid}" moved (x ${level.parts[valve].x - 3} to ${level.parts[valve].x})`));
+  check("and which part's number changed, and from what to what", said.includes(`"${bid}" changed (need 1234 to `));
+  check('and which part is gone, and how many tiles changed', said.includes('"gemGoneSince" is gone') && said.includes('3 tiles changed, between tiles 120,16 and 121,17'));
+  const named = stale.changes;
+  check('and nothing else: the other parts are the same', named?.parts.length === 3 && !named.order && named.tiles === 3, JSON.stringify(named?.parts.map((p) => `${p.id} ${p.how}`)));
+  const begun = planFrom({ id: 'two', from: 'gate open', stages, dir, digest, level, stale: true });
+  check('with --stale it is begun from all the same, saying the same', !begun.refused && begun.at === 1 && begun.say.length === 1 && /^STALE/.test(begun.say[0]) && begun.say[0].includes(`"${vid}" moved`), begun.refused);
+  const added = buildLevel('two');
+  added.parts = [...added.parts, { kind: 'gem', id: 'gemNew', x: 9, y: 9 }];
+  const more = levelChanges(level, added);
+  check('a part in the level now that was not kept is new', sayLevelChanges(more) === 'the gem "gemNew" is new', sayLevelChanges(more));
+  // The tool itself, which stops before a page is opened.
+  const stopped = run('--from', 'gate open');
+  check('node tools/play.mjs --from a stale state stops before a page is opened, and says what moved', stopped.status === 1 && stopped.stdout.includes('STALE') && stopped.stdout.includes(`"${vid}" moved`) && !stopped.stdout.includes('the page opened'), stopped.stdout.trim().split('\n').at(-1).slice(0, 300));
+  write('gate open', digest, level);
+  const fresh = planFrom({ id: 'two', from: 'gate open', stages, dir, digest, level });
+  check('and one from the level as it is now is not stale', !fresh.refused && fresh.say.length === 0);
   // And the tool itself, which refuses both before it opens a browser.
-  const run = (...args) => spawnSync(process.execPath, ['tools/play.mjs', '--level', 'two', '--kept', dir, ...args], { cwd: root, encoding: 'utf8', timeout: 60000 });
-  const said = run('--from', 'the moon');
-  check('node tools/play.mjs --from "the moon" is refused, by name, before a page is opened', said.status === 1 && said.stdout.includes('"the moon"') && said.stdout.includes('"the twin burner held"') && !said.stdout.includes('the page opened'), said.stdout.trim().split('\n').at(-1));
+  const moon = run('--from', 'the moon');
+  check('node tools/play.mjs --from "the moon" is refused, by name, before a page is opened', moon.status === 1 && moon.stdout.includes('"the moon"') && moon.stdout.includes('"the twin burner held"') && !moon.stdout.includes('the page opened'), moon.stdout.trim().split('\n').at(-1));
   const empty = run('--from', 'the magnet held');
   check('and --from a stage with nothing kept says how to keep', empty.status === 1 && empty.stdout.includes('--keep') && !empty.stdout.includes('the page opened'), empty.stdout.trim().split('\n').at(-1));
 } finally {

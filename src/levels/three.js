@@ -551,7 +551,7 @@ function stages() {
     // 4. The second lever thrown and the wheel wound by the tipper: the last door open.
     { name: 'the door wound', holds: COIL, worked: [...UP, 'lever2', 'wheel'], reach: [pastDoor, 'exit', ...upTo(0, 2, 3, 4)], not: due(5) },
     // 5. The first lever left as it starts: the stream fills the well and the lift rises to its gems.
-    { name: 'the well full', holds: COIL, worked: [...FROST, 'well'], reach: [...due(5)], not: [head] },
+    { name: 'the well full', aside: true, holds: COIL, worked: [...FROST, 'well'], reach: [...due(5)], not: [head] },
     // Along the corridor with no frost anywhere but the shaft's. The fountain, the second lever and
     // the shallows' near bank are still to be had, and the far bank is not, without frost. The
     // shaft's water is stood for the search (`column`, and not the frost, which would stand the
