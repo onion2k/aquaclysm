@@ -117,6 +117,15 @@ and is the user's to say no to.
 Levels four and five get the same look after that. They were landed, as three was, on a
 script's word alone.
 
+## A check that is too tight, found on the way
+
+2026-11-14, in the full check on the CPU adapter with the machine at load 15: "pressed from a
+hover six pixels up with the jet lit, each press freezes 12 cells or more ... ten in ten"
+gave 26, 27, 28, 27, 25, 26, **9**, 26, 28, 29, and failed. Run again by itself it gave 25,
+17, 18, 27, 26, 26, 27, 26, 27, 37. The bar is a press to the step from a hover to the
+pixel, which is the very thing this plan says a person cannot do: part A's wider pulse
+should leave it far over its bar, and its builder is to say what it gives then.
+
 ## Out of scope
 
 The picture's style (paused by the user). New levels (paused). Sound, but for the one new

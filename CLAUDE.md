@@ -7,7 +7,7 @@ The README says what the game is and how to play it; this file says how it is ch
 The house rules in `~/.claude/CLAUDE.md` apply too, and through them
 `~/projects/guardrails/GUARDRAILS.md`: this project has no `guardrails/` folder.
 
-Written 2026-11-12 on branch `juice`, from what the code does, and brought up to date the
+Written 2026-11-12 on the branch `juice` (since merged into `main` and deleted), from what the code does, and brought up to date the
 same day once the four parts of `plans/juice.md` were merged. It began as a throwaway and
 is being grown; _What is not held_ is long.
 
@@ -380,12 +380,18 @@ baseline or a tolerance. Each was seen to fail with a bug put back.
 
 ## How a change lands
 
-Merge commits. An agent commits on its own branch. `origin` is `github.com/onion2k/water`,
+Merge commits. Each piece of work is built on a short branch of its own, cut from `main`:
+an agent's worktree branch, or one named for the work. It is merged into `main` when it is
+finished and `npm run full` is green on it, and the branch is then deleted. There is no
+long-lived branch beside `main`: `juice`, where the game was grown, was deleted on
+2026-11-14 once everything on it was in `main`. `origin` is `github.com/onion2k/water`,
 private; `main` is not protected.
 
-**Pushing is granted when a feature is completed.** Given by the user on 2026-11-12. It
-allows pushing the branch a feature was built on to `origin`, once the feature is merged
-into that branch and `npm run full` is green on it. It allows nothing else: work in
-progress is not pushed, and merging to `main`, tagging, and opening or merging a pull
-request are still asked for each time. A builder agent in a worktree never pushes; whoever
-merges its part does.
+**Taking `main` forward is asked for each time.** The user says when a finished piece goes
+to `main`; a go-ahead given for one piece does not cover the next. Work in progress is not
+pushed. Tagging, and opening or merging a pull request, are asked for each time too. A
+builder agent in a worktree never pushes; whoever merges its part does.
+
+**A full check that fails once and passes when run again is said, not hidden.** The check
+that failed is named in the report and in the plan it belongs to, with its numbers, and the
+push waits on the user if the failing check is in what the change touched.
