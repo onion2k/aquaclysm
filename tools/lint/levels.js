@@ -10,6 +10,7 @@ import { sheet, maskOf, TILE, W, H, ROCK, METAL, GRATE, EMPTY } from '../../src/
 import { T } from '../../src/tuning.js';
 import { PIPE_CASES } from './pipe.js';
 import { CARRY_CASES } from './carry.js';
+import { SCALES_CASES } from './scales.js';
 
 // A level of rock with one room cut out of it, x 2 to 60 and rows 2 to 55, its floor the top of row
 // 56; `paint` lays the rest. The player stands at its left.
@@ -171,4 +172,5 @@ export const CASES = [
   { rule: 'thirty-two sensors at most', holder: 'the level', broke: 'thirty wells', says: /asks for 33 sensors, three of them the player's, and the liquid counts in 32/, make: (b) => wells('budget-sensors', b ? 30 : 29) },
   ...PIPE_CASES,
   ...CARRY_CASES,
+  ...SCALES_CASES,
 ];

@@ -93,6 +93,17 @@ Off the main line: a golden gem in a tank that can only be reached by freezing a
 three pillars out of one falling stream before the first thaws; four sprouts, one of them
 watered only by a thrown bucketful.
 
+Built and committed 2026-11-14 (its fourth builder: about fourteen hours of builders' time in
+all, which is why `plans/faster-levels.md` exists). Its play passes three runs in a row on
+the GPU, 141 to 176 seconds; the last door opens 14 seconds after the second lever and the
+player never waits at it. The tub's leak is a trap (a slot a tile wide and two deep, with a
+riser that drains over its top), and the freeze plugs it twenty times in twenty; the
+shallows are crossed twenty times in twenty by a press made dropping with the flame off.
+Not landed until two tools are put right: the rules could not follow water a tipper
+throws, and the stuck hunt, above. Two things it found in the game, both being built: a
+freeze pressed over a lit jet makes almost no ice (the flame melts it as it forms), and a
+play's pilot loses its aim at four times speed.
+
 ## Level one, taught without words
 
 Landed 2026-11-13: four murals in the first room, and no hint in words but how to restart.
@@ -152,7 +163,10 @@ can come to neither.
   play in seven minutes, all six stages: nothing. Level one along its play, 684 places:
   nothing. A dry well planted in level two's second half is found at every stage after
   the twin burner. A place behind ice not yet melted is left for the stage that melts it.
-- [ ] Level three's play says its stages, and the level is swept along it.
+- [ ] Level three's play says its stages, and the level is swept along it. (Swept
+  2026-11-14: 13 findings at its first two stages, all the tool's mistake: a stage worked
+  only by frost standing was taken as reached from the first step, since frost is no goal.
+  Being put right, with the plain carry's crash on the same level.)
 
 What it cannot see: a trap made by moving water (it asks with the water standing still),
 or one shorter than the 45 seconds a goal must stay lost before it counts.

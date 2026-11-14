@@ -3,9 +3,11 @@
 // the game's own fixed steps, so the same record always walks the same path.
 //
 // A record is `{ every, data }`: one sample every `every` steps, each sample four characters
-// of `data` holding 24 bits: x in whole level pixels (12 bits), y (10 bits), which way the
-// player faced and whether the jet was lit. At ten samples a second that is 2,400 characters
-// for a minute of run, as it is written to the store.
+// of `data` holding 24 bits: whether the down burn was lit (the top bit), x in whole level pixels
+// (11 bits), y (10 bits), which way the player faced and whether the jet was lit. At ten samples a
+// second that is 2,400 characters for a minute of run, as it is written to the store. The down
+// burn's bit was the top bit of x before there was a down burn, and a level is never more than
+// 2,047 pixels wide, so a record saved before it reads as it always did, the burn never lit.
 import { PX_W, PX_H } from './level.js';
 import { T } from './tuning.js';
 import { C } from './palette.js';
@@ -25,7 +27,7 @@ export const GHOST = {
   near: 5,
 };
 
-const MAX_X = 4095;
+const MAX_X = 2047;
 const MAX_Y = 1023;
 const ABC = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
 const VALUE = new Map([...ABC].map((ch, i) => [ch, i]));
@@ -47,7 +49,7 @@ export function createRecorder() {
       const p = game.player;
       const x = clamp(Math.round(p.x), 0, MAX_X);
       const y = clamp(Math.round(p.y), 0, MAX_Y);
-      const bits = (x << 12) | (y << 2) | (p.facing < 0 ? 2 : 0) | (p.thrusting ? 1 : 0);
+      const bits = (p.burning && !p.thrusting ? 1 << 23 : 0) | (x << 12) | (y << 2) | (p.facing < 0 ? 2 : 0) | (p.thrusting ? 1 : 0);
       parts.push(ABC[(bits >> 18) & 63] + ABC[(bits >> 12) & 63] + ABC[(bits >> 6) & 63] + ABC[bits & 63]);
       count++;
     },
@@ -71,7 +73,7 @@ export function cleanGhost(raw) {
     const d = VALUE.get(data[i + 3]);
     if (a === undefined || b === undefined || c === undefined || d === undefined) return null;
     const bits = (a << 18) | (b << 12) | (c << 6) | d;
-    if (bits >> 12 > PX_W || ((bits >> 2) & 1023) > PX_H) return null;
+    if (((bits >> 12) & MAX_X) > PX_W || ((bits >> 2) & 1023) > PX_H) return null;
   }
   return { every, data };
 }
@@ -81,7 +83,7 @@ export function cleanGhost(raw) {
 export const ghostLength = (record, step = T.step) => ((record.data.length / 4 - 1) * record.every + 1) * step;
 
 // Plays a record back. `at(time)` gives where the ghost is at that reading of the game's
-// clock as { x, y, facing, thrusting }, or null once its run is over. A record that does
+// clock as { x, y, facing, thrusting, burning }, or null once its run is over. A record that does
 // not pass `cleanGhost` gives no ghost at all.
 export function createGhost(raw, step = T.step) {
   const record = cleanGhost(raw);
@@ -93,11 +95,11 @@ export function createGhost(raw, step = T.step) {
   for (let i = 0; i < n; i++) {
     const at = (k) => VALUE.get(record.data[i * 4 + k]);
     const bits = (at(0) << 18) | (at(1) << 12) | (at(2) << 6) | at(3);
-    xs[i] = bits >> 12;
+    xs[i] = (bits >> 12) & MAX_X;
     ys[i] = (bits >> 2) & 1023;
-    flags[i] = bits & 3;
+    flags[i] = (bits & 3) | ((bits >> 21) & 4);
   }
-  const out = { x: 0, y: 0, facing: 1, thrusting: false };
+  const out = { x: 0, y: 0, facing: 1, thrusting: false, burning: false };
   return {
     record,
     samples: n,
@@ -117,6 +119,7 @@ export function createGhost(raw, step = T.step) {
       out.y = ys[i] + (ys[j] - ys[i]) * k;
       out.facing = flags[i] & 2 ? -1 : 1;
       out.thrusting = !!(flags[i] & 1);
+      out.burning = !!(flags[i] & 4);
       return out;
     },
   };
@@ -173,6 +176,11 @@ export function drawGhost(ctx, ghost, time, cam, player) {
   if (at.thrusting) {
     ctx.fillStyle = C.white;
     ctx.fillRect(sx + (at.facing < 0 ? 8 : 0), sy + 10, 2, 2 + (Math.floor(time * 30) % 3));
+  } else if (at.burning) {
+    // The down burn's flame, the jet's turned over: up the pack from its root, as the player's is.
+    const len = 2 + (Math.floor(time * 30) % 3);
+    ctx.fillStyle = C.white;
+    ctx.fillRect(sx + (at.facing < 0 ? 8 : 0), sy + 9 - len, 2, len);
   }
   ctx.restore();
   return true;

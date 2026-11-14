@@ -24,6 +24,9 @@ export const LIGHTS = {
   player: { radius: 40, strength: 0.3, rgb: [1, 0.95, 0.85] },
   // The jetpack's flame, which flutters by `flicker` either way, many times a second.
   flame: { radius: 60, strength: 1.2, flicker: 0.2, shadow: 1, rgb: [1, 0.6, 0.25] },
+  // The down burn's flame, the jet's turned over and rising from the pack: the same light, a little
+  // lower in strength and wider, since it plays on the ice or the water about the feet.
+  burn: { radius: 72, strength: 1, flicker: 0.2, shadow: 1, rgb: [1, 0.6, 0.25] },
   // Glowing mushrooms on the cave floor, each breathing slowly to its own time.
   mushroom: { radius: 20, strength: 0.8, pulse: 0.3, rgb: [0.35, 1, 0.9] },
   // How many times its radius a light really reaches: the post pass fades each light to nothing
@@ -106,6 +109,11 @@ export function collectLights(game, fx, out) {
     const f = LIGHTS.flame;
     const flutter = 1 + (f.flicker * (Math.sin(t * 50) + Math.sin(t * 131 + 1))) / 2;
     gather(p.x + (p.facing < 0 ? 9 : 1), p.y + T.playerH + 4, f.radius, f.strength * flutter, f.rgb[0], f.rgb[1], f.rgb[2], 10, f.shadow ?? 0);
+  } else if (p.burning) {
+    // Where the turned-over flame is drawn, up the pack from its root (`drawBurn` in src/draw.js).
+    const f = LIGHTS.burn;
+    const flutter = 1 + (f.flicker * (Math.sin(t * 50) + Math.sin(t * 131 + 1))) / 2;
+    gather(p.x + (p.facing < 0 ? 9 : 1), p.y + 4, f.radius, f.strength * flutter, f.rgb[0], f.rgb[1], f.rgb[2], 10, f.shadow ?? 0);
   }
 
   // Every part's own light, from its picture, in the level's order.
