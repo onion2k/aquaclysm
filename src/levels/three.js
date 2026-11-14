@@ -501,7 +501,7 @@ function stages() {
     // 4. The second lever thrown and the wheel wound by the tipper: the last door open.
     { name: 'the door wound', holds: COIL, worked: [...UP, 'lever2', 'wheel'], reach: [pastDoor, 'exit', ...upTo(0, 2, 3, 4)], not: due(5) },
     // 5. The first lever left as it starts: the stream fills the well and the lift rises to its gems.
-    { name: 'the well full', aside: true,holds: COIL, worked: [...FROST, 'well'], reach: [...due(5)], not: [head] },
+    { name: 'the well full', aside: true, holds: COIL, worked: [...FROST, 'well'], reach: [...due(5)], not: [head] },
     // The gate is open only until the frost thaws, so these say where a player can be when it shuts.
     // Slow: on the ledge with the gate shut and no frost left. Nothing is lost, and nothing is
     // stuck: the tub and the stream are there to be frozen again.
@@ -517,7 +517,7 @@ function stages() {
     // The route for the quick: from the plinth, the tub frozen and then the cup, in one trip, and up
     // off the cup's block and through the gate without first standing on the ledge. The frost is the
     // same frost stage 2 stands; what this says is that it is enough from the coil, in one go.
-    { name: 'the quick: the tub and the cup in one trip', aside: true,holds: COIL, worked: FROST, from: { x: a.plinth * TILE, y: a.floor * TILE - T.playerH }, reach: [pastGate], not: [head] },
+    { name: 'the quick: the tub and the cup in one trip', aside: true, holds: COIL, worked: FROST, from: { x: a.plinth * TILE, y: a.floor * TILE - T.playerH }, reach: [pastGate], not: [head] },
     { name: 'the far bank, the door wound', holds: COIL, worked: [...UP, 'lever2', 'wheel'], from: { x: 113 * TILE, y: a.shallows.y * TILE - T.playerH }, reach: ['exit', 'lever2', 'lever1'], not: [] },
   ];
 }

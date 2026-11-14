@@ -232,7 +232,7 @@ function stages({ gems, well, gate, door, raft }) {
     { name: 'well full', worked: WELL, reach: ['valve3', nearDoor, ...due(2)], not: [pastDoor, ...later(2)] },
     { name: 'door open, pit dry', worked: DOOR, reach: [pastDoor, ...due(3)], not: ['exit', 'valve4', 'valve5', ...later(3)] },
     { name: 'pit flooded, shaft dry', worked: FLOOD, reach: ['exit', 'valve4', 'valve5', ...due(4)], not: [top, ...later(4)] },
-    { name: 'shaft flooded', aside: true,worked: SHAFT, reach: [top, 'exit', ...due(5)], not: [] },
+    { name: 'shaft flooded', aside: true, worked: SHAFT, reach: [top, 'exit', ...due(5)], not: [] },
     // The water cannot go once it is in, but if it did, the shelf would still have a way down.
     { name: 'the shelf with the shaft dry', worked: FLOOD, from: { x: shaft.x0 - 40, y: shelf - T.playerH }, reach: ['exit'], not: [] },
     { name: 'under the raft at the top', worked: SHAFT, from: { x: raft.x + 4, y: deck + raft.h }, reach: ['exit'], not: [] },

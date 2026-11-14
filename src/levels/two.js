@@ -331,7 +331,7 @@ function stages(gems) {
     // The route for the quick: from the middle ledge of the fall its top is reached, and nothing
     // the door keeps is. The search cannot tell one flight from two, so that the top ledge is not
     // needed on the way is shown by tools/plays/two.mjs, which flies it in one.
-    { name: 'the route for the quick', aside: true,worked: GATE, holds: ['twin', 'magnet'], from: ledge, reach: [top], not: [pastDoor] },
+    { name: 'the route for the quick', aside: true, worked: GATE, holds: ['twin', 'magnet'], from: ledge, reach: [top], not: [pastDoor] },
   ];
 }
 

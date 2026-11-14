@@ -468,7 +468,7 @@ function stages(gems) {
     { name: 'the pump turned', worked: PUMPED, from: byLever, reach: [upper, 'lever2', ...at(2)], not: [farFloor, goldShaft, ...later(2)] },
     // Off the main line, in beat 3: the loop closed with the small stream still on, the pump turned by both streams, the golden shaft full, floated up from
     // its hatch on the upper floor.
-    { name: 'the golden shaft', aside: true,worked: [...PUMPED, 'goldWater'], from: byShaft, reach: [goldShaft, ...at(7)], not: [farFloor] },
+    { name: 'the golden shaft', aside: true, worked: [...PUMPED, 'goldWater'], from: byShaft, reach: [goldShaft, ...at(7)], not: [farFloor] },
     // Beat 3: the trough full, searched from the lift's top: across it to the far floor.
     { name: 'the loop closed', worked: FLOATED, from: liftTop, reach: [farFloor, 'lever3', ...at(3)], not: [pastDoor, goldShaft, ...later(3)] },
     // Beat 4: the water sent on, the wheel wound and the door open: down the drop to the gate.
