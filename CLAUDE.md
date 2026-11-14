@@ -201,6 +201,13 @@ Every path a new thing can reach:
   stood 9 tiles low. A level sets a deep pool's line from where the real water stands, measured
   on the GPU, not from where it was laid. And the proof feels no pool: a body of water the
   player must float or dive in has a `pit` over it for the proof to stand water in.
+- **Scales answer the water in them all the time.** `{ kind: 'scales', x, y, arm, pan, travel,
+  need, leak, heavy }`: two pans on a beam, the tilt going with the difference in their water
+  (ice in a pan weighs too). They cost two sensors. A pan with water in it is lifted in strides
+  and loses a few hundredths of that water a swing, because a floor rising into water throws
+  some out (the liquid's doing; nothing is lost from the level). The proof sees the pans only
+  at rest at either end: a place reached by riding a pan up wants a stage that sets the player
+  down on it.
 - **A lift waits for a player under it.** Coming down, it stops a tile over the player's
   head, so they can walk or jet out of its seat, and goes on down when the way is clear
   (`tools/kinds/lift.mjs`).
