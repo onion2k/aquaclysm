@@ -451,12 +451,13 @@ function drawLevels(ctx, ui, targets) {
     const tw = HUD.plateTouch + 2 * HUD.reachTouch;
     const sx = ax + Math.floor((tw - ARROW[0].length) / 2);
     const sy = (r) => top + r * gap + Math.floor((gap - ARROW.length) / 2);
+    // Lit as the chosen things are, so they read in their large targets.
     if (first > 0) {
-      sprite(ctx, ARROW, sx, sy(0), false, C.silver);
+      sprite(ctx, ARROW, sx, sy(0), false, C.yellow);
       targets.push({ on: { page: -1 }, x: ax, y: top, w: tw, h: gap });
     }
     if (first + rows < list.length) {
-      sprite(ctx, [...ARROW].reverse(), sx, sy(rows - 1), false, C.silver);
+      sprite(ctx, [...ARROW].reverse(), sx, sy(rows - 1), false, C.yellow);
       targets.push({ on: { page: 1 }, x: ax, y: top + (rows - 1) * gap, w: tw, h: gap });
     }
     return;

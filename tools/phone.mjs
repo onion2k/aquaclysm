@@ -313,7 +313,7 @@ for (const size of SIZES) {
   await tapAt(page, await targetBox(tool, (t) => t.on?.settings === 'controls'));
   await frames(page);
   check(`${where}: with a key pressed, a tap on the controls line opens the list of controls`, !!(await read(() => sluice.settings.controls)));
-  await thumbs(where, 'the list of controls', tool, 9);
+  await thumbs(where, 'the list of controls', tool, 13);
   await page.keyboard.press('Escape');
   await page.keyboard.press('Escape');
   await frames(page);

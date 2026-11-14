@@ -3,13 +3,13 @@
 // never in them (`src/save.js` is not touched by it):
 //
 //   { v: 1, motion: 'full' | 'less' | 'still', picture: 'auto' | 'low' | 'middle' | 'high', sound: 'on' | 'off',
-//     keys: { left: [code, code?], right: [...], jet: [...], freeze: [...] } }
+//     keys: { left: [code, code?, code?], right: [...], jet: [...], freeze: [...] } }
 //
 // Every setting but the keys is one of a few choices, said in `CHOICES` in the order the settings
 // screen lists them (`src/settings-screen.js`). A new setting is a new entry there and in `start`,
-// and the screen finds it. The keys are each control's one or two keys, by the browser's key codes
+// and the screen finds it. The keys are each control's one to three keys, by the browser's key codes
 // (`KeyA`, `ArrowUp`, `Space`), as `src/input.js` reads them; a map that is not the four controls
-// with one or two known keys each, no key given twice and none the shell keeps, is the default map.
+// with one to three known keys each, no key given twice and none the shell keeps, is the default map.
 //
 // It is the picture's and the sound's, never the game's: the game, the ghost and the proof do not
 // read it, so nothing here can change a run.
@@ -40,9 +40,9 @@ export const PICTURE = { auto: null, low: 0, middle: 1, high: 2 };
 
 // The controls, in the order the settings screen lists them, and the keys each has at first.
 export const CONTROLS = ['left', 'right', 'jet', 'freeze'];
-export const KEYS = { left: ['ArrowLeft', 'KeyA'], right: ['ArrowRight', 'KeyD'], jet: ['ArrowUp', 'Space'], freeze: ['KeyX', 'ShiftLeft'] };
+export const KEYS = { left: ['ArrowLeft', 'KeyA'], right: ['ArrowRight', 'KeyD'], jet: ['ArrowUp', 'KeyW', 'Space'], freeze: ['KeyX', 'ShiftLeft'] };
 // How many keys a control may have.
-export const MOST_KEYS = 2;
+export const MOST_KEYS = 3;
 // Keys that are kept for something else, and so never given to a control, each with what it is for.
 export const KEPT = { Escape: 'back', Backquote: 'panel', KeyO: 'settings', KeyP: 'pause', KeyR: 'restart', KeyM: 'sound', KeyF: 'fullscreen', KeyN: 'onward', Enter: 'choose', NumpadEnter: 'choose' };
 // The keys a control may have: letters, digits, the arrows, the space bar, a Shift, a Control or an
@@ -58,7 +58,7 @@ const copyKeys = (keys) => Object.fromEntries(CONTROLS.map((c) => [c, [...keys[c
 const isRecord = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
 
 // A map of keys as written, or null if it is not one: the four controls and nothing else, each with
-// one or two keys that are known and not kept, and no key given twice.
+// one to three keys that are known and not kept, and no key given twice.
 export function cleanKeys(raw) {
   if (!isRecord(raw)) return null;
   const names = Object.keys(raw);
@@ -75,13 +75,13 @@ export function cleanKeys(raw) {
   return copyKeys(raw);
 }
 
-// The settings with `code` given to a control's slot (0 or 1), and why not if it is refused:
-// `{ settings, refused }`, `refused` the code that was refused or 'unknown' for a key no control may
+// The settings with `code` given to a control's slot (0, 1 or 2), and why not if it is refused:
+// `{ settings, refused }` (a slot past a control's last key is its next), `refused` the code that was refused or 'unknown' for a key no control may
 // have, or 'last' when it would leave another control with no key at all. A key already another
 // control's swaps with it: that control has, in that slot, the key this slot had.
 export function withKey(settings, control, slot, code) {
   code = sameKey(code);
-  if (!CONTROLS.includes(control) || !(slot === 0 || slot === 1)) return { settings, refused: 'unknown' };
+  if (!CONTROLS.includes(control) || !(Number.isInteger(slot) && slot >= 0 && slot < MOST_KEYS)) return { settings, refused: 'unknown' };
   if (typeof code !== 'string' || Object.hasOwn(KEPT, code)) return { settings, refused: typeof code === 'string' ? code : 'unknown' };
   if (!KNOWN.has(code)) return { settings, refused: 'unknown' };
   const keys = copyKeys(cleanKeys(settings?.keys) ?? KEYS);

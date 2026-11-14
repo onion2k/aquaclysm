@@ -16,7 +16,7 @@
 //   { bind: { control, slot, code } }  that key given to that control's slot (`withKey` in
 //                             src/settings.js), which may refuse it; the screen then says why
 //
-// The controls line opens a list of the four controls, each with up to two keys: a slot is chosen
+// The controls line opens a list of the four controls, each with up to three keys: a slot is chosen
 // and the next key pressed is given to it. It is shown where keys can be pressed: on a fine pointer,
 // or once a key has been (`screen.keys`), and not on a phone that has only been touched.
 import { C } from './palette.js';
@@ -121,6 +121,7 @@ export const SCREEN_TOUCH = {
 
 // How wide a key's slot is in the list of controls, and where the slots start across the panel.
 const SLOT_W = 64;
+const SLOTS_X = 104;
 
 // What the screen is while it is open: the place it was opened from, the line chosen, whether keys
 // can be pressed (and the controls line is shown), and the list of controls if it is open:
@@ -150,8 +151,8 @@ export function screenKey(screen, code) {
     if (code === 'KeyF') return 'fullscreen';
     if (UP.has(code)) return c.row > 0 ? move({ row: c.row - 1 }) : null;
     if (DOWN.has(code)) return c.row < CONTROLS.length - 1 ? move({ row: c.row + 1 }) : null;
-    if (LEFT.has(code)) return c.slot > 0 ? move({ slot: 0 }) : null;
-    if (RIGHT.has(code)) return c.slot < MOST_KEYS - 1 ? move({ slot: 1 }) : null;
+    if (LEFT.has(code)) return c.slot > 0 ? move({ slot: c.slot - 1 }) : null;
+    if (RIGHT.has(code)) return c.slot < MOST_KEYS - 1 ? move({ slot: c.slot + 1 }) : null;
     if (CHOOSE.has(code)) return move({ waiting: true });
     return null;
   }
@@ -176,7 +177,7 @@ export function screenTouch(screen, on) {
   if (screen.controls) {
     if (s === 'controlsBack') return { screen: { controls: null } };
     const row = CONTROLS.indexOf(s?.control);
-    if (row >= 0 && (s.slot === 0 || s.slot === 1)) return { screen: { controls: { row, slot: s.slot, waiting: true, said: null } } };
+    if (row >= 0 && Number.isInteger(s.slot) && s.slot >= 0 && s.slot < MOST_KEYS) return { screen: { controls: { row, slot: s.slot, waiting: true, said: null } } };
   } else {
     if (s === 'back') return 'back';
     if (s === 'putBack') return 'putBack';
@@ -338,10 +339,12 @@ function drawControls(ctx, ui, targets, L, px, py, lx) {
     }
     drawText(ctx, CONTROL_NAMES[k], lx, top + text, chosen ? C.yellow : C.white);
     for (let slot = 0; slot < MOST_KEYS; slot++) {
-      const x = px + L.choicesX + slot * (SLOT_W + L.choiceGap);
+      const x = px + SLOTS_X + slot * (SLOT_W + L.choiceGap);
       const here = chosen && slot === c.slot;
       const waiting = here && c.waiting;
-      const say = waiting ? 'PRESS A KEY' : keyName(values.keys?.[k]?.[slot]);
+      // An empty slot is drawn empty, and may be given a key like any other.
+      const key = values.keys?.[k]?.[slot];
+      const say = waiting ? 'PRESS A KEY' : key ? keyName(key) : '';
       button(ctx, x, top, SLOT_W, ph, here);
       drawText(ctx, say, x + Math.floor((SLOT_W - textWidth(say)) / 2), top + text, waiting ? C.yellow : here ? C.white : C.silver);
       targets.push(target({ settings: { control: k, slot } }, x, top, SLOT_W, ph, L));
