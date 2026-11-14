@@ -15,13 +15,16 @@
 //
 // The figures are the gap between frames (median, 95th percentile and worst), the wall time the
 // steps took (the game and the liquid's dispatch, not the GPU's work), and game seconds per
-// wall second. It exits non-zero when a scene is over the budget. Nothing is written without
+// wall second, and the GPU's own time for the post pass and the liquid where the adapter can time
+// itself (timestamp queries, read as src/gputime.js reads them; not budgeted). It exits non-zero
+// when a scene is over the budget. Nothing is written without
 // `--update`, and a baseline is only worth writing on a quiet machine: another program on the
 // GPU moves every figure.
 //
 // The figures come from the `stats` main keeps for the tuning panel: a small recorder is served
 // in place of src/panel.js and mounted with `?panel`, so the real panel's own drawing is not
 // in what is measured.
+import './steady.mjs';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { open } from './browser.mjs';
 import { TILE } from '../src/level.js';
@@ -54,7 +57,7 @@ const RECORDER = `export function mountPanel({ stats }) {
     raf = requestAnimationFrame(tick);
     if (stats.frames === last) return;
     last = stats.frames;
-    if (rec.scene) rec.samples.push([rec.scene, performance.now(), stats.frameMs, stats.stepMs, stats.steps, stats.quality, window.sluice ? sluice.game.time : 0]);
+    if (rec.scene) rec.samples.push([rec.scene, performance.now(), stats.frameMs, stats.stepMs, stats.steps, stats.quality, window.sluice ? sluice.game.time : 0, stats.gpu?.now?.post ?? null, stats.gpu?.now?.liquid ?? null]);
   };
   raf = requestAnimationFrame(tick);
   return { unmount() { cancelAnimationFrame(raf); } };
@@ -65,6 +68,10 @@ function figures(samples) {
   const gaps = samples.map((s) => s[2]).sort((a, b) => a - b);
   const steps = samples.map((s) => s[3]).sort((a, b) => a - b);
   const wall = (samples.at(-1)[1] - samples[0][1]) / 1000;
+  // The GPU's own time, where the adapter can time itself: the post pass and the liquid's steps of
+  // the last frame read back when each sample was taken.
+  const timed = samples.filter((s) => s[7] !== null && s[8] !== null);
+  const gpuOf = (pick) => timed.map(pick).sort((a, b) => a - b);
   const game = samples.at(-1)[6] - samples[0][6];
   return {
     frames: samples.length,
@@ -75,6 +82,9 @@ function figures(samples) {
     stepP95: quantile(steps, 0.95),
     speed: wall > 0 ? game / wall : NaN,
     tiers: [...new Set(samples.map((s) => s[5]))].join('/'),
+    gpuPost: timed.length ? quantile(gpuOf((s) => s[7]), 0.5) : null,
+    gpuLiquid: timed.length ? quantile(gpuOf((s) => s[8]), 0.5) : null,
+    gpuP95: timed.length ? quantile(gpuOf((s) => s[7] + s[8]), 0.95) : null,
   };
 }
 const over = (f) =>
@@ -163,13 +173,13 @@ for (const tier of tiers) {
   offers = run.offers;
   measured[tier] = run.scenes;
   console.log(`\n-- tier ${tier}  (post pass ${run.offers.posted ? 'on' : 'OFF'}, ${run.offers.particles} particles)`);
-  console.log('scene      frames   gap ms: median   p95  worst   steps ms: median   p95   game s/wall s   baseline p95 gap');
+  console.log('scene      frames   gap ms: median   p95  worst   steps ms: median   p95   gpu ms: post liquid  p95   game s/wall s   baseline p95 gap');
   for (const [name, f] of Object.entries(run.scenes)) {
     const bad = over(f);
     if (bad.length) failed++;
     const was = kept.baseline?.tiers?.[tier]?.[name]?.gapP95;
     console.log(
-      `${name.padEnd(9)} ${pad(f.frames, 7, 0)}   ${pad(f.gapMedian, 14)} ${pad(f.gapP95, 5)} ${pad(f.gapWorst, 6)}   ${pad(f.stepMedian, 16, 2)} ${pad(f.stepP95, 5, 2)}   ${pad(f.speed, 13, 2)}   ${pad(was ?? '-', 16)}   ${bad.length ? 'OVER: ' + bad.join(', ') : 'ok'}${f.tiers !== String(tier) ? `  (tier seen ${f.tiers})` : ''}`,
+      `${name.padEnd(9)} ${pad(f.frames, 7, 0)}   ${pad(f.gapMedian, 14)} ${pad(f.gapP95, 5)} ${pad(f.gapWorst, 6)}   ${pad(f.stepMedian, 16, 2)} ${pad(f.stepP95, 5, 2)}   ${pad(f.gpuPost ?? '-', 12, 2)} ${pad(f.gpuLiquid ?? '-', 6, 2)} ${pad(f.gpuP95 ?? '-', 5, 2)}   ${pad(f.speed, 13, 2)}   ${pad(was ?? '-', 16)}   ${bad.length ? 'OVER: ' + bad.join(', ') : 'ok'}${f.tiers !== String(tier) ? `  (tier seen ${f.tiers})` : ''}`,
     );
   }
   if (run.errors.length) {
@@ -184,9 +194,10 @@ What these figures say, and what they do not:
   fits in a sixtieth of a second, not how much of it is left. A frame with room to spare and
   one that only just fits look the same here.
 - "steps" is the wall time main spent stepping the game and handing the liquid its work. The
-  GPU does that work later, and its own time is not measured: that needs 'timestamp-query',
-  which must be asked for where the device is made (src/liquid.js). This browser's adapter
-  ${offers?.timestamps ? 'does offer' : 'does not offer'} it.
+  GPU does that work later. "gpu" is the GPU's own time for it and for the post pass, read with
+  timestamp queries (src/gputime.js): the median of each and the 95th percentile of the two
+  together. This browser's adapter ${offers?.timestamps ? 'offers them, and they were read' : 'does not offer them, and the GPU went untimed (-)'}.
+  Chromium rounds each timestamp to a tenth of a millisecond, so a figure is good to about that.
 - Another program using the GPU moves every figure: a baseline is for a quiet machine.`);
 
 if (update) {

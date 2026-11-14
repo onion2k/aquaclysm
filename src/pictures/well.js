@@ -24,6 +24,11 @@ function ease(own, level, time) {
 export default {
   knobs: { picture: DRAW },
   depth: 60,
+  // The states a player must tell apart, for tools/shapes.mjs: how full it is.
+  pairs: [
+    { name: 'empty and half full', a: (w) => void (w.out = 0), b: (w) => void (w.out = 0.5) },
+    { name: 'half full and full', a: (w) => void (w.out = 0.5), b: (w) => void (w.out = 1) },
+  ],
   front(ctx, wl, game, view) {
     const full = wl.out;
     ease(view.own, full, game.time);

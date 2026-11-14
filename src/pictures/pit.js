@@ -4,8 +4,21 @@ import { TILE } from '../level.js';
 import { C } from '../palette.js';
 import { inTiles } from './common.js';
 
+// A pit flooded this far, and where its water stands.
+function flood(p, k) {
+  p.out = k;
+  const h = Math.round(p.h * TILE * k);
+  return { water: h ? [{ x: p.x * TILE, y: (p.y + p.h) * TILE - h, w: p.w * TILE, h }] : [] };
+}
+
 export default {
   depth: 74,
+  // The states a player must tell apart, for tools/shapes.mjs: how deep it is flooded, which is
+  // told by the liquid itself against the staff, so each state says where the water stands.
+  pairs: [
+    { name: 'dry and half flooded', a: (p) => flood(p, 0), b: (p) => flood(p, 0.5) },
+    { name: 'half flooded and full', a: (p) => flood(p, 0.5), b: (p) => flood(p, 1) },
+  ],
   paint({ back: x }, pit) {
     const px = pit.x * TILE + 4;
     const top = pit.y * TILE;

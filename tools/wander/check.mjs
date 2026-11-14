@@ -8,6 +8,7 @@
 // to; and an asking for a part that is no goal and for a place. Run by hand beside the wander:
 //
 //   node tools/wander/check.mjs
+import '../steady.mjs';
 import { buildLevel, seedParticles, CELL, GW, GH, TILE } from '../../src/level.js';
 import { createGame, step, snapshot, PROBES } from '../../src/game.js';
 import { explore, exploreFrom } from '../reach.mjs';

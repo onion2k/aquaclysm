@@ -5,6 +5,7 @@
 // `src/main.js` does what it says. The medals are the level's, and what a part's event buzzes
 // for is said by its kind's effect, in `src/effects/`.
 import { EFFECTS } from './effects/index.js';
+import { openScreen, screenKey, screenTouch } from './settings-screen.js';
 
 export const SHELL = {
   // How long the cleared screen stands before a key or a touch is taken as "again", in
@@ -23,8 +24,10 @@ export const SHELL = {
   // A landing buzzes only when it was hard, by the speed the game gives with it.
   hardLanding: 200,
   // How many levels the title lists at once: more than this and the list is paged, so that eight
-  // levels fit the screen as well as three do.
+  // levels fit the screen as well as three do. On a coarse pointer the lines are as tall as a thumb
+  // and fewer are listed, the list turned by its arrows or by a thumb drawn up or down it.
   rows: 4,
+  rowsTouch: 2,
 };
 
 const isTime = (t) => typeof t === 'number' && Number.isFinite(t) && t > 0;
@@ -122,6 +125,9 @@ const QUIET = /^(Shift|Control|Alt|Meta|OS|Tab|CapsLock|F\d+|Audio|Media|Launch|
 const EARLIER = new Set(['ArrowUp', 'ArrowLeft', 'KeyW', 'KeyA']);
 const LATER = new Set(['ArrowDown', 'ArrowRight', 'KeyS', 'KeyD']);
 const ONWARD = new Set(['KeyN', 'Enter', 'NumpadEnter']);
+// A pad's d-pad as the arrow keys, and A as Enter, where a screen is worked as keys work it.
+const PAD_MOVES = { up: 'ArrowUp', down: 'ArrowDown', left: 'ArrowLeft', right: 'ArrowRight' };
+const PAD_KEYS = { ...PAD_MOVES, a: 'Enter' };
 
 // The state of the session. `clock` counts the fixed steps the shell has been told of, in
 // seconds, whatever the state, and `since` the same since the state last changed: the
@@ -129,19 +135,41 @@ const ONWARD = new Set(['KeyN', 'Enter', 'NumpadEnter']);
 // there are, and `chosen` the place of the one being played, or to be, in their order.
 // `open` says which levels may be started from the title, one true or false for each level in
 // their order (all of them if not said); `top` is the first of the levels the title lists, when
-// there are more than it lists at once.
-export function createShell(state = 'title', levels = 1, chosen = 0, open = null) {
+// there are more than it lists at once. `coarse` says the pointer is a thumb: the title then lists
+// `SHELL.rowsTouch` at once, not `SHELL.rows`, and the settings screen shows no controls until a key
+// has been pressed.
+export function createShell(state = 'title', levels = 1, chosen = 0, open = null, coarse = false) {
   const to = (next) => {
     s.state = next;
     s.since = 0;
+    s.settings = null;
     return true;
   };
-  const most = () => Math.max(0, s.levels - SHELL.rows);
+  const most = () => Math.max(0, s.levels - s.rows);
   // Keeps the chosen level among those the title lists.
   const follow = () => {
     if (s.chosen < s.top) s.top = s.chosen;
-    else if (s.chosen >= s.top + SHELL.rows) s.top = s.chosen - SHELL.rows + 1;
+    else if (s.chosen >= s.top + s.rows) s.top = s.chosen - s.rows + 1;
     s.top = Math.max(0, Math.min(most(), s.top));
+  };
+  // How many lines the thumb drawing the list has turned it by so far.
+  let drawn = 0;
+  // What a key asks for. The settings screen is told of every key, a Shift too, since one may be
+  // given to a control.
+  const answer = (code) => {
+    if (s.settings) return screenKey(s.settings, code);
+    if (QUIET.test(code)) return null;
+    if (code === 'KeyO' && (s.state === 'title' || s.state === 'paused')) return 'settings';
+    if (code === 'KeyM') return 'mute';
+    if (code === 'KeyF') return 'fullscreen';
+    if (s.state === 'title' && s.levels > 1 && EARLIER.has(code)) return 'earlier';
+    if (s.state === 'title' && s.levels > 1 && LATER.has(code)) return 'later';
+    if (s.state === 'title') return s.isOpen(s.chosen) ? 'start' : 'shut';
+    if (s.state === 'paused') return code === 'KeyR' ? 'restart' : 'resume';
+    if (s.state === 'cleared' && s.ready && s.onward && ONWARD.has(code)) return 'onward';
+    if (s.state === 'cleared') return s.ready ? 'again' : null;
+    if (code === 'Escape' || code === 'KeyP') return 'pause';
+    return code === 'KeyR' ? 'restart' : null;
   };
   const s = {
     state,
@@ -151,6 +179,10 @@ export function createShell(state = 'title', levels = 1, chosen = 0, open = null
     chosen,
     open: Array.isArray(open) ? [...open] : null,
     top: 0,
+    rows: coarse ? SHELL.rowsTouch : SHELL.rows,
+    // Whether a key has been pressed this visit: a phone that has only been touched is not shown
+    // what only keys can do (the settings screen's controls).
+    keyed: false,
     // Whether the level at this place may be started. With nothing said of which are open, all are.
     isOpen: (i) => !s.open || s.open[i] === true,
     // Whether there is a level after the one chosen, for the cleared screen to offer.
@@ -170,10 +202,28 @@ export function createShell(state = 'title', levels = 1, chosen = 0, open = null
     // Turns the title's list a page on (1) or back (-1), leaving the chosen level as it is. Says
     // whether it changed anything.
     page(by) {
-      const top = Math.max(0, Math.min(most(), s.top + Math.sign(by) * SHELL.rows));
+      return s.scroll(Math.sign(by) * s.rows);
+    },
+    // Turns the title's list this many lines on (or back, if negative), leaving the chosen level as
+    // it is, and stopping at its ends. Says whether it changed anything.
+    scroll(by) {
+      const top = Math.max(0, Math.min(most(), s.top + Math.trunc(by)));
       if (top === s.top) return false;
       s.top = top;
       return true;
+    },
+    // A thumb drawn up or down the title's list, `lines` the distance it has gone since it went
+    // down, in lines of the list, down the screen positive; `fresh` for the first word of a new
+    // stroke. Drawn up a line, the list shows the next level; down, the one before. Says whether it
+    // turned the list.
+    drag(lines, fresh = false) {
+      if (fresh) drawn = 0;
+      if (s.state !== 'title' || s.settings || !Number.isFinite(lines)) return false;
+      const want = -Math.trunc(lines);
+      const before = s.top;
+      if (want !== drawn) s.scroll(want - drawn);
+      drawn = want;
+      return s.top !== before;
     },
     tick(dt) {
       s.clock += dt;
@@ -187,6 +237,12 @@ export function createShell(state = 'title', levels = 1, chosen = 0, open = null
     clear: () => s.state === 'playing' && to('cleared'),
     // A new run from anywhere but the title, which only `start` leaves.
     again: () => s.state !== 'title' && to('playing'),
+    // The settings screen, open over the title or the pause, or null. While it is open the state
+    // stays what it was, so the game stays paused behind it and the title stays alive, and leaving
+    // it is going back to that. `screen` opens it and `unscreen` leaves it.
+    settings: null,
+    screen: () => (s.state === 'title' || s.state === 'paused') && !s.settings && !!(s.settings = openScreen(s.state, s.keyed || !coarse)),
+    unscreen: () => !!s.settings && !(s.settings = null),
     // Whether the cleared screen has stood long enough to be dismissed.
     get ready() {
       return s.state !== 'cleared' || s.since >= SHELL.clearedHold;
@@ -194,19 +250,36 @@ export function createShell(state = 'title', levels = 1, chosen = 0, open = null
     // What a freshly pressed key asks for: 'start', 'shut' (a start asked of a level that is
     // shut, which the title answers by saying what opens it), 'pause', 'resume', 'restart',
     // 'again', 'onward', 'earlier' or 'later' (the level before or after the chosen one),
-    // 'mute', 'fullscreen' or null. It changes nothing: the caller does what is asked.
+    // 'settings' (the settings screen opened, by O on the title or the pause), 'mute',
+    // 'fullscreen' or null; and while the settings screen is open, what it says a key means
+    // (`screenKey` in src/settings-screen.js). It changes nothing: the caller does what is asked.
     key(code) {
-      if (typeof code !== 'string' || QUIET.test(code)) return null;
-      if (code === 'KeyM') return 'mute';
-      if (code === 'KeyF') return 'fullscreen';
-      if (s.state === 'title' && s.levels > 1 && EARLIER.has(code)) return 'earlier';
-      if (s.state === 'title' && s.levels > 1 && LATER.has(code)) return 'later';
-      if (s.state === 'title') return s.isOpen(s.chosen) ? 'start' : 'shut';
-      if (s.state === 'paused') return code === 'KeyR' ? 'restart' : 'resume';
-      if (s.state === 'cleared' && s.ready && s.onward && ONWARD.has(code)) return 'onward';
-      if (s.state === 'cleared') return s.ready ? 'again' : null;
-      if (code === 'Escape' || code === 'KeyP') return 'pause';
-      return code === 'KeyR' ? 'restart' : null;
+      if (typeof code !== 'string') return null;
+      s.keyed = true;
+      if (s.settings) s.settings.keys = true;
+      return answer(code);
+    },
+    // The same for a fresh press of a gamepad's button, by its name as src/input.js gives it: 'up',
+    // 'down', 'left' and 'right' (the d-pad, or the left stick pushed past its dead middle), 'a',
+    // 'b', 'x', 'y', 'start' and 'select'. Start pauses and goes on. On the title, the settings
+    // screen and the cleared screen the d-pad chooses, A chooses or goes on, and B goes back: off
+    // the settings, on from the pause, and on the cleared screen to the start of the level again.
+    // Select opens the settings where O would. In play the other buttons are controls, not the shell's.
+    pad(button) {
+      if (s.settings) {
+        // While a control waits for a key, B or Start stops it waiting and nothing else does anything:
+        // a pad's button is not a key to give it.
+        const c = s.settings.controls;
+        if (c?.waiting) return button === 'b' || button === 'start' ? { screen: { controls: { ...c, waiting: false } } } : null;
+        const code = PAD_KEYS[button] ?? (button === 'b' || button === 'start' || button === 'select' ? 'Escape' : null);
+        return code ? answer(code) : null;
+      }
+      if (button === 'select') return s.state === 'title' || s.state === 'paused' ? 'settings' : null;
+      if (s.state === 'playing') return button === 'start' ? 'pause' : null;
+      if (s.state === 'paused') return button === 'a' || button === 'b' || button === 'start' ? 'resume' : null;
+      if (s.state === 'title') return button === 'a' || button === 'start' || Object.hasOwn(PAD_MOVES, button) ? answer(PAD_KEYS[button] ?? 'Enter') : null;
+      if (s.state === 'cleared') return button === 'a' || button === 'start' ? answer('Enter') : button === 'b' ? answer('Space') : null;
+      return null;
     },
     // The same for a touch or a click: on a button ('pause', 'restart', 'mute', 'full'), on
     // something the readouts drew to be touched (`{ level: i }`, a level on the title;
@@ -214,8 +287,12 @@ export function createShell(state = 'title', levels = 1, chosen = 0, open = null
     // 'pageOn' and 'pageBack'; or 'onward', the next level on the cleared screen), or anywhere
     // else ('screen'). A level touched on the title is chosen and started, or, if it is shut,
     // chosen and answered with 'shut'; the caller chooses it first, with `choose`, so the answer
-    // is for the level touched.
+    // is for the level touched. The entry the title and the pause draw for the settings screen,
+    // `{ settings: 'open' }`, asks for 'settings'; while the screen is open, a touch means what it
+    // says (`screenTouch`).
     touch(on) {
+      if (s.settings) return screenTouch(s.settings, on);
+      if (on && typeof on === 'object' && on.settings === 'open') return s.state === 'title' || s.state === 'paused' ? 'settings' : s.touch('screen');
       if (on && typeof on === 'object' && Number.isInteger(on.level)) return s.state === 'title' ? (s.isOpen(on.level) ? 'start' : 'shut') : s.touch('screen');
       if (on && typeof on === 'object' && (on.page === 1 || on.page === -1)) return s.state === 'title' ? (on.page > 0 ? 'pageOn' : 'pageBack') : s.touch('screen');
       if (on === 'onward') return s.state === 'cleared' && s.ready && s.onward ? 'onward' : s.touch('screen');

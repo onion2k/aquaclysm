@@ -9,7 +9,7 @@
 import { CELL } from '../level.js';
 import { C } from '../palette.js';
 import { hash, seen, sprite } from './common.js';
-import { FROST } from '../parts/frost.js';
+import rule, { FROST } from '../parts/frost.js';
 
 // Its lights, kept here and lent to `LIGHTS` in src/lights.js, where the tuning panel finds them: a
 // pale cold glow in each pulse's frost, as strong as there is frost left; a flash of cold where a
@@ -167,8 +167,9 @@ function ring(ctx, r, time) {
   if (out > 5) dots(out - 3, see(C.cyan, Math.round(fade * 5) / 10), 3);
 }
 
-// The charges on the readouts: the coil's flake, and a mark for each charge beside it, bright when
-// it is there and filling from the foot as it comes back; all three red for a moment when a press
+// The charges on the readouts: the coil's flake, and a mark for each charge beside it, three
+// pixels wide and six tall, bright when it is there and filling from the foot as it comes back,
+// big enough that a charge half back is seen to have risen; all three red for a moment when a press
 // came to nothing.
 const KEY = { W: C.white, C: C.cyan, K: C.sky, B: C.blue, M: C.slate, R: C.red };
 const FLAKE = ['...W...', '.K.C.K.', '..CWC..', 'WCWWWCW', '..CWC..', '.K.C.K.', '...W...'];
@@ -178,12 +179,12 @@ function marks(p, game) {
   for (let c = 0; c < FROST.charges; c++) {
     // The charges spent come back in the order they were spent, so the last marks are the empty ones.
     const spent = c - (FROST.charges - p.spent.length);
-    const fill = spent < 0 ? 5 : Math.floor(Math.min(1, (game.time - p.spent[spent]) / FROST.back) * 5);
+    const fill = spent < 0 ? 6 : Math.floor(Math.min(1, (game.time - p.spent[spent]) / FROST.back) * 6);
     for (let r = 0; r < 7; r++) {
-      let m = '..';
-      if (r >= 1 && r <= 5) {
-        const lit = 5 - (r - 1) <= fill;
-        m = denied ? 'RR' : spent < 0 ? (r === 1 ? 'WW' : 'CC') : lit ? 'BB' : 'MM';
+      let m = '...';
+      if (r >= 1) {
+        const lit = 6 - (r - 1) <= fill;
+        m = denied ? 'RRR' : spent < 0 ? (r === 1 ? 'WWW' : 'CCC') : lit ? 'BBB' : 'MMM';
       }
       rows[r] += (c ? '.' : '') + m;
     }
@@ -191,10 +192,31 @@ function marks(p, game) {
   return rows;
 }
 
+// For tools/shapes.mjs: the frost the rule's proof stands, thrown `age` seconds ago; and the coil
+// held with charges spent so many seconds ago, and a press just now that found none.
+function aged(p, game, age) {
+  rule.work(p);
+  for (const u of p.pulses) Object.assign(u, { stays: false, born: game.time - age });
+}
+function charged(p, game, ago, denied = false) {
+  game.kit.add('frost');
+  p.spent = ago.map((s) => game.time - s);
+  p.denied = denied ? game.time : null;
+}
+
 export default {
   knobs: { lights: LIGHTS, picture: DRAW },
   // In front of the liquid and the tiles, over the water frozen in it, as the ice is.
   depth: 20,
+  // The states a player must tell apart, for tools/shapes.mjs: frost fresh and frost about to
+  // thaw; and on the readouts, how many charges the coil has, one coming back, and a press that
+  // came to nothing.
+  pairs: [
+    { name: 'frost standing and about to thaw', a: (p, g) => aged(p, g, 0), b: (p, g) => aged(p, g, FROST.lasts - 0.25) },
+    { name: 'three charges and two', a: (p, g) => charged(p, g, []), b: (p, g) => charged(p, g, [0]) },
+    { name: 'a charge spent and one coming back', a: (p, g) => charged(p, g, [0]), b: (p, g) => charged(p, g, [FROST.back / 2]) },
+    { name: 'no charge and a press for none', a: (p, g) => charged(p, g, [0, 0, 0]), b: (p, g) => charged(p, g, [0, 0, 0], true) },
+  ],
   front(ctx, p, game, view) {
     for (const u of p.pulses ?? []) {
       const f = u.f;

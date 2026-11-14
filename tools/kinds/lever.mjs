@@ -4,6 +4,7 @@
 // way, where it swings a flap across one of two doorways.
 //
 //   node tools/kinds/lever.mjs
+import '../steady.mjs';
 import { sheet, maskOf, TILE, W, H, ROCK } from '../../src/level.js';
 import { listEvents } from '../../src/game.js';
 import * as KINDS from '../../src/parts/index.js';

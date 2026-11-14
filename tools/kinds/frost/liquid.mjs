@@ -22,6 +22,7 @@
 //   --size 844x390 --phone                           the window, and a touch device
 //
 // It is not in `npm run check`, which is Node only; `npm run full` runs it.
+import '../../steady.mjs';
 import { mkdirSync } from 'node:fs';
 import { openLab } from '../lab.js';
 import { readPng } from '../png.js';
@@ -126,11 +127,11 @@ async function freezeAt(at) {
   });
   // What the vessel's sensor weighs now beside what is in it, water and ice, from the gauge over
   // the same box, read in the same step.
-  const weighed = await read(() => {
+  const weighed = await read((cells) => {
     const g = sluice.game;
     const v = g.byId.vessel;
-    return { out: g.byId.leak.out, count: v.count, ice: v.ice, full: 32 * 16 * sluice.tuning.rest };
-  });
+    return { out: g.byId.leak.out, count: v.count, ice: v.ice, full: cells * sluice.tuning.rest };
+  }, AT.vessel.w * AT.vessel.h * (TILE / 2) ** 2);
   return { e, steps, close, weighed };
 }
 // The frost's cells in a box of level pixels, from the game's mask, and the topmost of them.
@@ -309,16 +310,18 @@ console.log('-- the thaw');
 const pulses = await read(() => sluice.game.byId.coil.pulses.map((u) => ({ born: u.born, cells: u.f.total })));
 check('three pulses of frost stand at once', pulses.length === 3, pulses.map((u) => u.cells).join(', '));
 // When the first charge came back. When it was spent is the game's own record of it, the time it
-// put in the coil's list of charges spent; and it is back when the game takes that time off the
-// list. It is waited for by the game's clock: on the CPU adapter the check came here 7.98 seconds of
-// the game after the first press (9.3 on the GPU), before it was due, and a record that looked for
-// it then found it never came. The page's record, kept every frame, then says between which two
-// frames it went, which by the game's rule of three steps a frame at most are no more than three
-// steps apart.
-const spentAt = await read(() => sluice.game.byId.coil.spent[0] ?? null);
+// put in the coil's list of charges spent, which is when its pulse was born; and it is back when the
+// game takes that time off the list. It is waited for by the game's clock: on the CPU adapter the
+// check came here 7.98 seconds of the game after the first press, before it was due, and a record
+// that looked for it then found it never came. On the GPU it comes here 9.3 seconds on, after it is
+// back, and once with the machine loaded 12 seconds on, after all three were back, so it is not read
+// off the list as it is now (which then held none) but from the page's record. That record, kept
+// every frame, says between which two frames it went, which by the game's rule of three steps a
+// frame at most are no more than three steps apart.
+const spentAt = firstAt;
 const looked = (await now()) - spentAt;
 await read((t) => (window.__frost.spentAt = t), spentAt);
-await waitFor(() => sluice.game.byId.coil.spent[0] !== window.__frost.spentAt, 10);
+await waitFor(() => !sluice.game.byId.coil.spent.includes(window.__frost.spentAt), 10);
 const backAt = await read((t) => {
   const r = window.__frost.rec;
   const back = r.findIndex((s, i) => i > 0 && r[i - 1].first === t && s.first !== t);
@@ -367,17 +370,20 @@ await waitFor(() => sluice.game.byId.coil.pulses.length < 2, 6);
 const thawAt = await now();
 const born = pulses[1].born;
 const held = await gate(born + 6, born + LASTS);
-// Open is three fifths open or more, a gap of over three and a half tiles under six, twice the
-// player's height, and a quarter wider than it ever twitched while it leaked. How well a pulse
-// plugs the grate depends on where the water is over it at that moment, so the gate is open from
-// 0.84 to 1 from one run to the next, frozen in 18 to 25 cells. Not always: once in five runs on the
-// CPU adapter, 13 cells were frozen and the gate stood 0.46 to 0.55 open, and pressed as the
-// vessel's reading was at its fullest, four runs in five on the GPU froze 9 or 10 cells and stood
-// 0.50 to 0.60. When in the vessel's fill and leak a press plugs its grate is not yet known, and
-// this check fails when the press lands at the wrong moment.
+// Open is nine tenths open or more, a gap of over five tiles of the gate's six, and a quarter wider
+// than it ever twitched while it leaked: the leak plugged, not slowed. Whether a pulse plugs the
+// grate was never the moment of the press but whether water stood over the whole grate in the
+// cells it can freeze (see the vessel in scenes.mjs): over the old grate, two tiles wide, it did
+// in two windows of five, and the gate stood 0.84 to 1 open when it did and 0.46 to 0.66 when it
+// did not (13 cells frozen, once in five runs on the CPU adapter). Over a grate a tile wide it
+// stands in 99 windows of a hundred, and the gate stood 0.99 to 1.00 open from 6s to the thaw in
+// every one of twenty runs on the GPU and ten on the CPU adapter, frozen in 22 to 27 cells. The bar
+// was three fifths, which a half-plugged leak could pass: with no frost let form over a grate, the
+// ice beside it and the slower leak still held the gate 0.41 to 0.59 open (five runs on the GPU),
+// and with none let form against the floor, a bridge over a channel, 0.82 to 0.92.
 check(
   'frozen, the vessel holds its weight and the gate stays open until the frost thaws',
-  held.covers >= LASTS - 6 - 0.2 && held.min >= 0.6 && held.min > twitch.max + 0.25,
+  held.covers >= LASTS - 6 - 0.2 && held.min >= 0.9 && held.min > twitch.max + 0.25,
   `open ${f2(held.min)} to ${f2(held.max)} from 6s to ${LASTS}s after it froze, against ${f2(twitch.max)} at most while it leaked`,
 );
 await waitGame(8);

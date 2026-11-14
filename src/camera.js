@@ -1,6 +1,8 @@
 // Where the screen looks. It follows the player, a little ahead of where they are going, and
 // is the one place a shake or a lurch is added, so the picture and anything fixed to it never
 // disagree about where the level is. It only reads the game: nothing the game does depends on it.
+// How much of the shake and the lurch is shown is the player's (`motion`, handed in by
+// `src/main.js` from the settings); the follow is not motion in that sense and is always shown.
 // It knows no kind of part: how hard each part's events shake it, and which parts tremble it
 // while they move, are said by the kind's effect, in `src/effects/`.
 import { PX_W, PX_H } from './level.js';
@@ -51,8 +53,12 @@ export function createCamera(viewW, viewH) {
   let leadX = 0;
   let leadY = 0;
   let lurch = 0;
+  // Where the shake and the lurch put the view this step, at full motion: kept apart, and scaled
+  // by `motion` only when the view is asked for, so a change of motion is seen at the next frame
+  // even while nothing steps (on the pause).
   let offX = 0;
   let offY = 0;
+  let lurchY = 0;
   // The camera's own clock, counted in steps, which the shake's wobble is read from.
   let clock = 0;
   // How far along each part that trembles the screen was a step ago, by its id.
@@ -67,11 +73,14 @@ export function createCamera(viewW, viewH) {
     y: 0,
     // How hard the screen is shaking, from 0 to 1. The post pass reads it too.
     shake: 0,
+    // How much of the shake and the lurch is shown, from 0 to 1: all of both at 1, half the shake
+    // and no lurch at a half, neither at 0. The shake itself is counted the same whatever it is.
+    motion: 1,
     placed: false,
     reset() {
       c.placed = false;
       c.shake = 0;
-      leadX = leadY = lurch = offX = offY = 0;
+      leadX = leadY = lurch = offX = offY = lurchY = 0;
       clock = 0;
     },
     // Told of everything that happens in the game, to shake or lurch at what deserves it.
@@ -121,14 +130,24 @@ export function createCamera(viewW, viewH) {
       // the same steps shake the same way and no chance is drawn for it.
       const reach = Math.pow(c.shake, CAM.shakeCurve) * CAM.shakePixels;
       offX = reach * (Math.sin(clock * 83) * 0.6 + Math.sin(clock * 47 + 1.3) * 0.4);
-      offY = reach * (Math.sin(clock * 71 + 0.7) * 0.6 + Math.sin(clock * 113 + 2.1) * 0.4) + lurch;
+      offY = reach * (Math.sin(clock * 71 + 0.7) * 0.6 + Math.sin(clock * 113 + 2.1) * 0.4);
+      lurchY = lurch;
       lurch = lurch < 0.05 ? 0 : lurch * (1 - Math.min(1, CAM.lurchEase * dt));
       c.shake = Math.max(0, c.shake - (CAM.shakeFade + c.shake * CAM.shakeFadeShare) * dt);
+    },
+    // How far the shake and the lurch move the view from where it follows, in level pixels, at
+    // the motion asked for, before it is cut to whole pixels and to the level. The lurch is shown
+    // only above half motion, all of it at full.
+    offset() {
+      const m = Number.isFinite(c.motion) ? clamp(c.motion, 0, 1) : 1;
+      const l = Math.max(0, 2 * m - 1);
+      return { x: offX * m, y: offY * m + lurchY * l };
     },
     // The top-left corner of what is on screen, in whole level pixels, never outside the
     // level: a shake at the edge of the level is cut short rather than showing what is not there.
     view() {
-      return { x: clamp(Math.round(c.x + offX), 0, maxX), y: clamp(Math.round(c.y + offY), 0, maxY) };
+      const off = c.offset();
+      return { x: clamp(Math.round(c.x + off.x), 0, maxX), y: clamp(Math.round(c.y + off.y), 0, maxY) };
     },
   };
   return c;

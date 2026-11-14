@@ -42,6 +42,14 @@
 //                        shown so: a level that assumes a gift and has no plinth still shows it.
 //   found(names)         what the title shows of the kind for the gifts ever found, given their
 //                        names: { icon, key, text }, as `readout` gives, or null for none it knows.
+//   pairs                the states of it a player must tell apart, for tools/shapes.mjs, which draws
+//                        each pair as the game does and holds that the two differ by more than their
+//                        colour: [{ name, a(part, game), b(part, game) }], `name` saying the pair
+//                        ('shut and open') and `a` and `b` each putting a made-up part (the first of
+//                        its kind in its sample's room, on a fresh game) in one of the two states.
+//                        Either may give back { water: [{ x, y, w, h }] }, boxes in level pixels where
+//                        the liquid stands in that state, for a state the water itself tells; the
+//                        tool lays still water there. A kind with none is listed as saying no states.
 //   knobs: { lights, picture }       its numbers, said once in its own file and read there: each
 //                        member of `lights` is lent to `LIGHTS` in src/lights.js and each of
 //                        `picture` to `DRAW` in src/draw.js, under the same name, so the tuning

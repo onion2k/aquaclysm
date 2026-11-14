@@ -9,6 +9,7 @@
 //
 //   node tools/jet.mjs                 the check
 //   node tools/jet.mjs --letgo 0.6     the same with T.letGo set to this, to see where it breaks
+import './steady.mjs';
 import { sheet, maskOf, TILE, W, H, ROCK, mulberry32 } from '../src/level.js';
 import { createGame, step, PROBES, PACK } from '../src/game.js';
 import * as KINDS from '../src/parts/index.js';

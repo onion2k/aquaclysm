@@ -3,9 +3,11 @@
 // are simply stacked, which is what `createPost` returning null means.
 //
 // `layers` is { back, water, front, hud, screen }, the page's canvases. `draw` is given
-// { cam, time, lights, lightCount, shake, wet, quality }: the camera's view, the game's clock,
-// the lights from lights.js, the camera's shake from 0 to 1, how far under the player is, and
-// how much of the pass to do, from 2 (everything) to 0 (the least that still reads as lit).
+// { cam, time, lights, lightCount, shake, wet, motion, quality }: the camera's view, the game's
+// clock, the lights from lights.js, the camera's shake from 0 to 1, how far under the player is
+// (the tint), how much of the screen's motion the player allows from 0 to 1 (the wobble and the
+// colour split under water are multiplied by it; 1 if not given), and how much of the pass to do,
+// from 2 (everything) to 0 (the least that still reads as lit).
 //
 // The picture is made in these stages, each as small as it can be and still look right:
 //
@@ -82,6 +84,7 @@
 import { MAX_LIGHTS, LIGHT_FLOATS } from './lights.js';
 import { GLASS, GRATE, ICE, CELL, CPT, GW, GH, W as TILES_W, H as TILES_H } from './level.js';
 import { T } from './tuning.js';
+import { createGpuTime } from './gputime.js';
 
 // What each kind of tile does to light, where it would otherwise stop it: glass lets it all by
 // (1) and a grate some of it (2). Every other solid tile stops it.
@@ -335,7 +338,135 @@ export const P = {
 };
 
 const f = (n) => (Number.isInteger(n) ? n.toFixed(1) : String(n));
-const v3 = (c) => `vec3f(${c.map(f).join(', ')})`;
+
+// The numbers of P the shaders read, handed to them every frame as one uniform, `look`, so that
+// the tuning panel changes the picture at the next frame. Each is a name in the shaders' `Look`,
+// its type (`f` a number, `v3` a colour, `u` a count) and, where it is not P's own number of that
+// name, how it is worked out from P. A number the shaders want worked out from two of P's is
+// worked out here, as it was before it was a uniform, so the picture is the same to the bit.
+//
+// Three of P's numbers are not here, and stay as they are written in the file: `lightScale`,
+// `shadowAngles` and `casters` size the textures the pass is made with.
+const LOOK = [
+  ['ambient', 'v3'],
+  ['ambientWet', 'v3'],
+  ['iceLit', 'v3'],
+  ['iceMost', 'v3'],
+  ['shallow', 'v3'],
+  ['deep', 'v3'],
+  ['caustic', 'v3'],
+  ['waterGlow', 'v3'],
+  ['cool', 'v3'],
+  ['mistTint', 'v3'],
+  ['reach', 'f'],
+  ['lightGain', 'f'],
+  ['coreGain', 'f'],
+  ['coreSize', 'f'],
+  ['headroom', 'f'],
+  ['haze', 'f'],
+  ['shadowReach', 'f'],
+  ['march', 'f'],
+  ['halfMarch', 'f', () => P.march / 2],
+  ['steps', 'u', () => Math.ceil(P.shadowReach / P.march)],
+  ['escape', 'f'],
+  ['sink', 'f'],
+  ['edge', 'f'],
+  ['shadowDepth', 'f'],
+  ['grate', 'f'],
+  ['iceLight', 'f'],
+  ['iceGlow', 'f'],
+  ['shaft', 'f'],
+  ['shaftAir', 'f'],
+  ['shaftWidth', 'u'],
+  ['shaftWidth2', 'f', () => P.shaftWidth * P.shaftWidth],
+  ['shaftTaper', 'f'],
+  ['shaftStart', 'f'],
+  ['shaftGap0', 'f', () => P.shaftGap[0]],
+  ['shaftGap1', 'f', () => P.shaftGap[1]],
+  ['streak', 'f'],
+  ['streakRate', 'f'],
+  ['shimmer', 'f'],
+  ['shimmerRate', 'f'],
+  ['drag', 'f'],
+  ['disperse', 'f'],
+  ['bodyTop', 'f'],
+  ['bodyDeep', 'f'],
+  ['foam', 'f'],
+  ['crest', 'f'],
+  ['spray', 'f'],
+  ['causticSize', 'f'],
+  ['causticRate', 'f'],
+  ['causticStill', 'f'],
+  ['causticFrom', 'f', () => P.causticStill * 0.3],
+  ['crestShine', 'f'],
+  ['foamShine', 'f', () => 0.5 + P.crestShine / 2],
+  ['threshold', 'f'],
+  ['thresholdTop', 'f', () => P.threshold + P.knee],
+  ['bloom', 'f'],
+  ['bloomSpread', 'f'],
+  ['hold', 'f'],
+  ['jolt', 'f'],
+  ['fringe', 'f'],
+  ['wobble', 'f'],
+  ['fringeWet', 'f'],
+  ['soften', 'f'],
+  ['softenFeed', 'f'],
+  ['vignette', 'f'],
+  ['vignetteWet', 'f'],
+  ['glint', 'f'],
+  ['glintReach', 'f'],
+  ['glintWidth', 'f'],
+  ['glintSpread', 'f'],
+  ['glintBroken0', 'f', () => P.glintBroken[0]],
+  ['glintBroken1', 'f', () => P.glintBroken[1]],
+  ['glintFrom0', 'f', () => P.glintFrom[0]],
+  ['glintFrom1', 'f', () => P.glintFrom[1]],
+  ['glintFoam', 'f'],
+  ['glintSpray', 'f'],
+  ['glintColumn', 'f'],
+  ['glintDeep', 'f'],
+  ['glintTint', 'f'],
+  ['twinkleOver', 'f', () => 1 - P.twinkle],
+  ['twinkleRate', 'f'],
+  ['glintRough', 'f'],
+  ['glintShade0', 'f', () => P.glintShade[0]],
+  ['glintShade1', 'f', () => P.glintShade[1]],
+  ['mistTap', 'f'],
+  ['mistShear0', 'f', () => P.mistShear[0]],
+  ['mistShear1', 'f', () => P.mistShear[1]],
+  ['mistRate', 'f'],
+  ['mistLife', 'f'],
+  ['mistCap', 'f'],
+  ['mistRise', 'f'],
+  ['mistDrift', 'f'],
+  ['mist', 'f'],
+  ['mistGlow', 'f'],
+  ['mistBehind', 'f'],
+  ['mistOnWater', 'f'],
+  ['wetFrom', 'f'],
+  ['wetFull', 'f'],
+  ['wetSoak', 'f'],
+  ['wetSoak2', 'f', () => P.wetSoak * P.wetSoak],
+  ['dryTime', 'f'],
+  ['dryEdge', 'f'],
+  ['dryBlotch', 'f'],
+  ['dryBlotchSize', 'f'],
+  ['darken', 'f'],
+  ['darkenBack', 'f'],
+  ['sheen', 'f'],
+  ['sheenGlint', 'f'],
+  ['sheenSide', 'f'],
+].map(([name, type, get = () => P[name]]) => ({ name, type, get }));
+// Where each lies in the uniform, in floats, as WGSL lays out a struct: a colour on a boundary of
+// four, a number wherever the last ended.
+let lookFloats = 0;
+for (const l of LOOK) {
+  if (l.type === 'v3') lookFloats = Math.ceil(lookFloats / 4) * 4;
+  l.at = lookFloats;
+  lookFloats += l.type === 'v3' ? 3 : 1;
+}
+const LOOK_BYTES = Math.ceil(lookFloats / 4) * 16;
+const WGSL_TYPE = { f: 'f32', v3: 'vec3f', u: 'u32' };
 
 const COMMON = /* wgsl */ `
 // \`origin\` and \`lightRes\` are where the light texture lies in the level and how much of
@@ -352,6 +483,10 @@ struct Frame {
   reflect: f32, mist: f32, damp: f32, dt: f32,
   shift: vec2f, keepMist: f32, keepWet: f32,
   parity: f32,
+};
+// The numbers of P, as LOOK lists them.
+struct Look {
+${LOOK.map((l) => `  ${l.name}: ${WGSL_TYPE[l.type]},`).join('\n')}
 };
 struct Light { pos: vec2f, radius: f32, strength: f32, color: vec3f, shadow: f32 };
 struct V { @builtin(position) pos: vec4f, @location(0) uv: vec2f };
@@ -384,6 +519,7 @@ const SHADOW = /* wgsl */ `${COMMON}
 @group(0) @binding(1) var<uniform> lights: array<Light, ${MAX_LIGHTS}>;
 @group(0) @binding(2) var mask: texture_2d<u32>;
 @group(0) @binding(3) var seeTex: texture_2d<u32>;
+@group(0) @binding(4) var<uniform> look: Look;
 ${STOPS}
 @fragment
 fn fs(in: V) -> @location(0) vec4f {
@@ -393,22 +529,22 @@ fn fs(in: V) -> @location(0) vec4f {
   let a = in.pos.x / ${f(P.shadowAngles)} * 6.2831853;
   let dir = vec2f(cos(a), sin(a));
   // Nothing is looked for past where the light ends, which for the flame is well short of the lamps.
-  let far = min(l.radius * ${f(P.reach)}, ${f(P.shadowReach)});
+  let far = min(l.radius * look.reach, look.shadowReach);
   var grate = 10000.0;
   // Until the light has been in the open it is inside whatever holds it, and is let out.
   var out = false;
-  for (var k = 0; k < ${Math.ceil(P.shadowReach / P.march)}; k++) {
-    let r = (f32(k) + 0.5) * ${f(P.march)};
+  for (var k = 0u; k < look.steps; k++) {
+    let r = (f32(k) + 0.5) * look.march;
     if (r > far) { break; }
     let s = stops(l.pos + dir * r);
     if (!out) {
-      if (s != 2u) { out = true; } else if (r > ${f(P.escape)}) { return vec4f(${f(P.escape)}, grate, 0.0, 1.0); }
+      if (s != 2u) { out = true; } else if (r > look.escape) { return vec4f(look.escape, grate, 0.0, 1.0); }
     }
     if (out) {
-      if (s == 2u) { return vec4f(r - ${f(P.march / 2)}, grate, 0.0, 1.0); }
-      if (s == 1u && grate > 9999.0) { grate = r - ${f(P.march / 2)}; }
+      if (s == 2u) { return vec4f(r - look.halfMarch, grate, 0.0, 1.0); }
+      if (s == 1u && grate > 9999.0) { grate = r - look.halfMarch; }
       // Ice is kept where a grate is, as a distance below nought, so the light knows which it passed.
-      if (s == 3u && grate > 9999.0) { grate = -(r - ${f(P.march / 2)}); }
+      if (s == 3u && grate > 9999.0) { grate = -(r - look.halfMarch); }
     }
   }
   return vec4f(10000.0, grate, 0.0, 1.0);
@@ -421,14 +557,15 @@ fn fs(in: V) -> @location(0) vec4f {
 // neighbours, and that air is where a shaft is seen. Done once a direction, not once a pixel.
 const EDGE = /* wgsl */ `${COMMON}
 @group(0) @binding(0) var raw: texture_2d<f32>;
+@group(0) @binding(1) var<uniform> look: Look;
 @fragment
 fn fs(in: V) -> @location(0) vec4f {
   let c = vec2i(in.pos.xy);
   let n = ${P.shadowAngles};
   let own = textureLoad(raw, c, 0);
   var low = own.r;
-  for (var j = 1; j <= ${P.shaftWidth}; j++) {
-    let taper = ${f(P.shaftTaper)} * f32(j * j) / ${f(P.shaftWidth * P.shaftWidth)};
+  for (var j = 1; j <= i32(look.shaftWidth); j++) {
+    let taper = look.shaftTaper * f32(j * j) / look.shaftWidth2;
     let a = textureLoad(raw, vec2i((c.x + j) % n, c.y), 0).r;
     let b = textureLoad(raw, vec2i((c.x - j + n) % n, c.y), 0).r;
     low = min(low, min(a, b) + taper);
@@ -448,6 +585,7 @@ const LIGHT = /* wgsl */ `${COMMON}
 @group(0) @binding(2) var shadowTex: texture_2d<f32>;
 @group(0) @binding(3) var mask: texture_2d<u32>;
 @group(0) @binding(4) var seeTex: texture_2d<u32>;
+@group(0) @binding(5) var<uniform> look: Look;
 ${STOPS}
 // How much of a light arrives this far away, going by its reach in one direction: all of it
 // short of where it is stopped, then nothing over \`end\`, and less past a grate. And beside
@@ -456,9 +594,9 @@ ${STOPS}
 fn reached(slot: u32, column: i32, d: f32, end: f32) -> vec2f {
   let n = ${P.shadowAngles};
   let h = textureLoad(shadowTex, vec2i(((column % n) + n) % n, i32(slot)), 0).rgb;
-  let dim = select(${f(P.grate)}, ${f(P.iceLight)}, h.y < 0.0);
-  let vis = (1.0 - smoothstep(h.x, h.x + end, d)) * mix(1.0, dim, smoothstep(abs(h.y), abs(h.y) + ${f(P.edge)}, d));
-  let past = smoothstep(h.z, h.z + ${f(P.shaftStart)}, d) * smoothstep(${f(P.shaftGap[0])}, ${f(P.shaftGap[1])}, h.x - h.z);
+  let dim = select(look.grate, look.iceLight, h.y < 0.0);
+  let vis = (1.0 - smoothstep(h.x, h.x + end, d)) * mix(1.0, dim, smoothstep(abs(h.y), abs(h.y) + look.edge, d));
+  let past = smoothstep(h.z, h.z + look.shaftStart, d) * smoothstep(look.shaftGap0, look.shaftGap1, h.x - h.z);
   return vec2f(vis, vis * past);
 }
 
@@ -489,35 +627,35 @@ struct Lit { @location(0) light: vec4f, @location(1) shaft: vec4f };
 @fragment
 fn fs(in: V) -> Lit {
   let wp = frame.origin + in.pos.xy * ${f(P.lightScale)};
-  var sum = mix(${v3(P.ambient)}, ${v3(P.ambientWet)}, frame.wet);
+  var sum = mix(look.ambient, look.ambientWet, frame.wet);
   var shaft = vec3f(0.0);
   // Inside what blocks it, light fades over a depth; in the air it simply ends. There is no
   // air to put a shaft in inside a wall.
   let solid = frame.casters > 0u && stops(wp) == 2u;
-  let end = select(${f(P.edge)}, ${f(P.sink)}, solid);
+  let end = select(look.edge, look.sink, solid);
   for (var i = 0u; i < frame.lightCount; i++) {
     let l = lights[i];
     let v = wp - l.pos;
-    let d = length(v) / (l.radius * ${f(P.reach)});
+    let d = length(v) / (l.radius * look.reach);
     if (d >= 1.0) { continue; }
     let wide = 1.0 - d * d;
-    let core = max(0.0, 1.0 - d / ${f(P.coreSize)});
+    let core = max(0.0, 1.0 - d / look.coreSize);
     var lit = l.color * l.strength;
     if (i < frame.casters) {
       let vis = seen(i, v, length(v), end);
       let full = lit;
-      lit *= 1.0 - l.shadow * ${f(P.shadowDepth)} * (1.0 - vis.x);
+      lit *= 1.0 - l.shadow * look.shadowDepth * (1.0 - vis.x);
       if (frame.shaft > 0.0 && !solid) {
         // Dust: brighter and dimmer by direction, each light to its own pattern, drifting slowly.
         let a = atan2(v.y, v.x);
-        let drift = frame.time * ${f(P.streakRate)} + f32(i) * 2.4;
-        let dust = 1.0 + ${f(P.streak)} * sin(a * 9.0 + drift + 1.7 * sin(a * 4.0 - drift * 0.6)) * sin(a * 23.0 - drift * 1.3);
-        shaft += full * (${f(P.shaftAir)} * vis.x + vis.y) * wide * wide * dust * l.shadow * frame.shaft;
+        let drift = frame.time * look.streakRate + f32(i) * 2.4;
+        let dust = 1.0 + look.streak * sin(a * 9.0 + drift + 1.7 * sin(a * 4.0 - drift * 0.6)) * sin(a * 23.0 - drift * 1.3);
+        shaft += full * (look.shaftAir * vis.x + vis.y) * wide * wide * dust * l.shadow * frame.shaft;
       }
     }
-    sum += lit * (${f(P.lightGain)} * wide * wide + ${f(P.coreGain)} * core * core);
+    sum += lit * (look.lightGain * wide * wide + look.coreGain * core * core);
   }
-  sum = min(sum, vec3f(1.0)) + ${f(P.headroom)} * (1.0 - exp(-max(sum - 1.0, vec3f(0.0)) / ${f(P.headroom)}));
+  sum = min(sum, vec3f(1.0)) + look.headroom * (1.0 - exp(-max(sum - 1.0, vec3f(0.0)) / look.headroom));
   return Lit(vec4f(sum, 1.0), vec4f(shaft, 1.0));
 }
 `;
@@ -532,6 +670,7 @@ const WET = /* wgsl */ `${COMMON}
 @group(0) @binding(1) var<storage, read> grid: array<vec4f>;
 @group(0) @binding(2) var prev: texture_2d<f32>;
 @group(0) @binding(3) var soft: sampler;
+@group(0) @binding(4) var<uniform> look: Look;
 
 fn cellAt(c: vec2i) -> vec4f {
   let cc = clamp(c, vec2i(0), vec2i(${GW - 1}, ${GH - 1}));
@@ -542,7 +681,7 @@ fn hash(c: vec2f) -> f32 {
 }
 // Smooth noise in patches, fixed to the level, so that some places stay wet longer than others.
 fn blotch(c: vec2f) -> f32 {
-  let p = c / ${f(P.dryBlotchSize)};
+  let p = c / look.dryBlotchSize;
   let i = floor(p);
   let t = p - i;
   let s = t * t * (3.0 - 2.0 * t);
@@ -555,12 +694,12 @@ fn blotch(c: vec2f) -> f32 {
 fn fs(in: V) -> @location(0) vec4f {
   let c = vec2i(in.pos.xy);
   let here = cellAt(c);
-  var now = smoothstep(${f(P.wetFrom)}, ${f(P.wetFull)}, here.x / ${f(T.rest)});
+  var now = smoothstep(look.wetFrom, look.wetFull, here.x / ${f(T.rest)});
   // A solid cell holds no water, but the grid's blur reaches one cell into it; the one under
   // that soaks up what is above it, so a floor is wet a little way down.
   if ((u32(here.w) & 3u) != 0u) {
     let up = vec2f(cellAt(c - vec2i(0, 1)).x, cellAt(c - vec2i(0, 2)).x) / ${f(T.rest)};
-    let soaked = smoothstep(vec2f(${f(P.wetFrom)}), vec2f(${f(P.wetFull)}), up) * vec2f(${f(P.wetSoak)}, ${f(P.wetSoak * P.wetSoak)});
+    let soaked = smoothstep(vec2f(look.wetFrom), vec2f(look.wetFull), up) * vec2f(look.wetSoak, look.wetSoak2);
     now = max(now, max(soaked.x, soaked.y));
   }
   if (frame.keepWet < 0.5) { return vec4f(now, 0.0, 0.0, 1.0); }
@@ -569,7 +708,7 @@ fn fs(in: V) -> @location(0) vec4f {
   let side = select(-0.5, 0.5, frame.parity > 0.5);
   let pair = textureSampleLevel(prev, soft, (vec2f(c) + vec2f(0.5 + side, 0.5)) / vec2f(${GW}.0, ${GH}.0), 0.0).r;
   let edge = max(0.0, was - pair) * 2.0;
-  let rate = (1.0 + ${f(P.dryBlotch)} * blotch(vec2f(c))) / ${f(P.dryTime)} + ${f(P.dryEdge)} * edge;
+  let rate = (1.0 + look.dryBlotch * blotch(vec2f(c))) / look.dryTime + look.dryEdge * edge;
   return vec4f(max(now, was - frame.dt * rate), 0.0, 0.0, 1.0);
 }
 `;
@@ -583,6 +722,7 @@ const MIST = /* wgsl */ `${COMMON}
 @group(0) @binding(1) var lensTex: texture_2d<f32>;
 @group(0) @binding(2) var prev: texture_2d<f32>;
 @group(0) @binding(3) var soft: sampler;
+@group(0) @binding(4) var<uniform> look: Look;
 
 @fragment
 fn fs(in: V) -> @location(0) vec4f {
@@ -594,7 +734,7 @@ fn fs(in: V) -> @location(0) vec4f {
   var water = false;
   var open = false;
   for (var i = 0; i < 4; i++) {
-    let o = vec2f(f32(i & 1) * 2.0 - 1.0, f32(i >> 1u) * 2.0 - 1.0) * ${f(P.mistTap)};
+    let o = vec2f(f32(i & 1) * 2.0 - 1.0, f32(i >> 1u) * 2.0 - 1.0) * look.mistTap;
     let l = textureLoad(lensTex, clamp(vec2i(floor(wp + o - frame.cam)), vec2i(0), top), 0);
     if (l.a < 0.1) { open = true; continue; }
     // Spray and the surface line are where the water meets the air. A droplet carries no
@@ -608,16 +748,16 @@ fn fs(in: V) -> @location(0) vec4f {
     water = true;
   }
   var source = 0.0;
-  if (water && open) { source = smoothstep(${f(P.mistShear[0])}, ${f(P.mistShear[1])}, length(hi - lo)); }
+  if (water && open) { source = smoothstep(look.mistShear0, look.mistShear1, length(hi - lo)); }
   var was = 0.0;
   if (frame.keepMist > 0.5) {
     // What is here now was a little below last frame, and to one side by a drift that varies
     // with height and time, so the veil curls as it rises.
-    let drift = vec2f(sin(wp.y * 0.07 + frame.time * 0.8) * ${f(P.mistDrift)}, ${f(P.mistRise)}) * frame.dt / ${f(P.lightScale)};
+    let drift = vec2f(sin(wp.y * 0.07 + frame.time * 0.8) * look.mistDrift, look.mistRise) * frame.dt / ${f(P.lightScale)};
     let q = in.pos.xy + frame.shift + drift;
     if (all(q >= vec2f(0.0)) && all(q <= size)) { was = textureSampleLevel(prev, soft, q / size, 0.0).r; }
   }
-  let m = min(${f(P.mistCap)}, was * exp(-frame.dt / ${f(P.mistLife)}) + source * ${f(P.mistRate)} * frame.dt);
+  let m = min(look.mistCap, was * exp(-frame.dt / look.mistLife) + source * look.mistRate * frame.dt);
   return vec4f(m, 0.0, 0.0, 1.0);
 }
 `;
@@ -639,6 +779,7 @@ const SCENE = /* wgsl */ `${COMMON}
 @group(0) @binding(9) var wetTex: texture_2d<f32>;
 @group(0) @binding(10) var mistTex: texture_2d<f32>;
 @group(0) @binding(11) var mask: texture_2d<u32>;
+@group(0) @binding(12) var<uniform> look: Look;
 
 // The lights as the water throws them back at a place: \`mirror\` as a still surface does, each
 // light's image straight under it and wider the higher it hangs, and \`rough\` as broken water
@@ -649,12 +790,12 @@ fn glints(wp: vec2f) -> Glint {
   for (var i = 0u; i < frame.lightCount; i++) {
     let l = lights[i];
     let v = wp - l.pos;
-    let r = l.radius * ${f(P.glintReach)};
+    let r = l.radius * look.glintReach;
     let d2 = dot(v, v);
     if (d2 >= r * r) { continue; }
     let fall = 1.0 - d2 / (r * r);
-    let c = l.color * l.strength * smoothstep(${f(P.glintFrom[0])}, ${f(P.glintFrom[1])}, l.strength) * fall * fall;
-    let w = ${f(P.glintWidth)} + ${f(P.glintSpread)} * abs(v.y);
+    let c = l.color * l.strength * smoothstep(look.glintFrom0, look.glintFrom1, l.strength) * fall * fall;
+    let w = look.glintWidth + look.glintSpread * abs(v.y);
     g.mirror += c * exp(-v.x * v.x / (w * w)) * smoothstep(-6.0, 4.0, v.y);
     g.rough += c;
   }
@@ -667,7 +808,7 @@ fn hash(p: vec2f) -> f32 {
 // Two bent wave trains crossed: where their product passes through nothing there is a thin
 // bright line, and the lines wander as the trains slide past each other.
 fn caustic(wp: vec2f, t: f32) -> f32 {
-  let p = wp * ${f(P.causticSize)};
+  let p = wp * look.causticSize;
   let a = sin(p.x + 1.9 * sin(p.y * 0.61 + t * 1.1) + t * 0.7);
   let b = sin(p.y * 1.13 + 1.9 * sin(p.x * 0.53 - t * 0.9) - t * 0.5);
   return step(abs(a * b), 0.11);
@@ -682,10 +823,10 @@ fn fs(in: V) -> @location(0) vec4f {
   let luv = (wp + 0.5 - frame.origin) / frame.lightRes;
   let light = textureSampleLevel(lightTex, soft, luv, 0.0).rgb;
   let lens = textureLoad(lensTex, p, 0);
-  let ambient = mix(${v3(P.ambient)}, ${v3(P.ambientWet)}, frame.wet);
+  let ambient = mix(look.ambient, look.ambientWet, frame.wet);
   // How much more than the cave's own dark this place is lit: what a glint or a sheen needs.
   let over = max(light - ambient, vec3f(0.0));
-  let shown = smoothstep(${f(P.glintShade[0])}, ${f(P.glintShade[1])}, max(over.r, max(over.g, over.b)));
+  let shown = smoothstep(look.glintShade0, look.glintShade1, max(over.r, max(over.g, over.b)));
   // The memory of wetness, sampled smoothly: it shades whole pixels as light does.
   var damp = 0.0;
   if (frame.damp > 0.0) {
@@ -693,34 +834,34 @@ fn fs(in: V) -> @location(0) vec4f {
   }
   var under: vec3f;
   if (lens.a < 0.1) {
-    under = textureLoad(backTex, p, 0).rgb * light * (1.0 - ${f(P.darkenBack)} * damp);
+    under = textureLoad(backTex, p, 0).rgb * light * (1.0 - look.darkenBack * damp);
   } else {
     let vel = (lens.rg - 0.5) * 800.0;
     let depth = lens.b;
-    let t = frame.time * ${f(P.shimmerRate)};
+    let t = frame.time * look.shimmerRate;
     // The shimmer is tied to the level, not the screen, so it does not slide as the camera moves.
     let wave = vec2f(
       sin(wp.y * 0.21 + t * 2.3) + 0.6 * sin(wp.y * 0.083 - t * 1.3 + wp.x * 0.05),
       0.7 * sin(wp.x * 0.17 + t * 1.9)
     );
-    let bend = (wave * ${f(P.shimmer)} + vel * ${f(P.drag)}) * frame.bend;
+    let bend = (wave * look.shimmer + vel * look.drag) * frame.bend;
     let q = clamp(p + vec2i(round(bend)), vec2i(0), top);
     var wall = textureLoad(backTex, q, 0).rgb;
     if (frame.disperse > 0.0) {
-      let qr = clamp(p + vec2i(round(bend * mix(1.0, ${f(P.disperse)}, frame.disperse))), vec2i(0), top);
+      let qr = clamp(p + vec2i(round(bend * mix(1.0, look.disperse, frame.disperse))), vec2i(0), top);
       wall.r = textureLoad(backTex, qr, 0).r;
     }
-    wall *= mix(${v3(P.shallow)}, ${v3(P.deep)}, depth);
-    let lit = light + ${v3(P.waterGlow)};
-    let still = 1.0 - smoothstep(${f(P.causticStill * 0.3)}, ${f(P.causticStill)}, length(vel));
-    let lines = caustic(wp + bend, frame.time * ${f(P.causticRate)}) * (1.0 - 0.75 * depth) * still * frame.bend;
-    wall = (wall + ${v3(P.caustic)} * lines) * lit;
+    wall *= mix(look.shallow, look.deep, depth);
+    let lit = light + look.waterGlow;
+    let still = 1.0 - smoothstep(look.causticFrom, look.causticStill, length(vel));
+    let lines = caustic(wp + bend, frame.time * look.causticRate) * (1.0 - 0.75 * depth) * still * frame.bend;
+    wall = (wall + look.caustic * lines) * lit;
 
-    var cover = mix(${f(P.bodyTop)}, ${f(P.bodyDeep)}, depth);
+    var cover = mix(look.bodyTop, look.bodyDeep, depth);
     var shine = 1.0;
-    if (lens.a < 0.4) { cover = ${f(P.spray)}; shine = ${f(P.crestShine)}; }
-    else if (lens.a > 0.9) { cover = ${f(P.crest)}; shine = ${f(P.crestShine)}; }
-    else if (lens.a > 0.6) { cover = ${f(P.foam)}; shine = ${f(0.5 + P.crestShine / 2)}; }
+    if (lens.a < 0.4) { cover = look.spray; shine = look.crestShine; }
+    else if (lens.a > 0.9) { cover = look.crest; shine = look.crestShine; }
+    else if (lens.a > 0.6) { cover = look.foam; shine = look.foamShine; }
     let water = textureLoad(waterTex, p, 0).rgb * lit * shine;
     under = mix(wall, water, cover);
 
@@ -731,16 +872,16 @@ fn fs(in: V) -> @location(0) vec4f {
     // camera moves.
     if (frame.glint > 0.0 && shown > 0.0) {
       let t = frame.time;
-      let rough = smoothstep(${f(P.glintBroken[0])}, ${f(P.glintBroken[1])}, length(vel));
+      let rough = smoothstep(look.glintBroken0, look.glintBroken1, length(vel));
       // How much of a mirror's glint and of a rough one this pixel takes. A fast body takes
       // neither: it is the line, the pale band and the droplets of broken water that sparkle,
       // and a whole stream lit up would wash out its drawing.
       var mirror = 0.0;
       var scatter = 0.0;
       if (lens.a > 0.9) { mirror = 1.0 - rough; scatter = rough; }
-      else if (lens.a > 0.6) { mirror = ${f(P.glintFoam)} * (1.0 - rough); scatter = ${f(P.glintFoam)} * rough; }
-      else if (lens.a < 0.4) { scatter = ${f(P.glintSpray)}; }
-      else { mirror = ${f(P.glintColumn)} * (1.0 - smoothstep(0.0, ${f(P.glintDeep)}, depth)) * (1.0 - rough) * frame.reflect; }
+      else if (lens.a > 0.6) { mirror = look.glintFoam * (1.0 - rough); scatter = look.glintFoam * rough; }
+      else if (lens.a < 0.4) { scatter = look.glintSpray; }
+      else { mirror = look.glintColumn * (1.0 - smoothstep(0.0, look.glintDeep, depth)) * (1.0 - rough) * frame.reflect; }
       if (mirror + scatter > 0.0) {
         let g = glints(wp);
         // The line glitters in dashes that run along it; the reflection under it is shorter
@@ -752,12 +893,12 @@ fn fs(in: V) -> @location(0) vec4f {
           run = smoothstep(0.35, 0.85, sin(wp.x * 0.45 + wp.y * 2.3 + t * 1.6 + 1.5 * sin(wp.y * 0.7 - t * 1.1)));
         }
         // Broken water flashes, a few pixels at a time, each for a moment.
-        let flash = step(${f(1 - P.twinkle)}, hash(wp + floor(t * ${f(P.twinkleRate)}) * vec2f(17.3, 5.1)));
-        let gl = (g.mirror * run * mirror + g.rough * flash * scatter * ${f(P.glintRough)}) * shown * ${f(P.glint)} * frame.glint;
+        let flash = step(look.twinkleOver, hash(wp + floor(t * look.twinkleRate) * vec2f(17.3, 5.1)));
+        let gl = (g.mirror * run * mirror + g.rough * flash * scatter * look.glintRough) * shown * look.glint * frame.glint;
         // A glint is the light's colour, so the water's own colour gives way to it a little: on
         // the white line, adding alone would only make it whiter.
         let strong = min(1.0, max(gl.r, max(gl.g, gl.b)));
-        under = under * (1.0 - ${f(P.glintTint)} * strong) + gl;
+        under = under * (1.0 - look.glintTint * strong) + gl;
       }
     }
   }
@@ -770,8 +911,8 @@ fn fs(in: V) -> @location(0) vec4f {
   // Ice is lit as ice, at every tier: never darker than its own light, and never wet rock.
   var glowOn = 1.0;
   if ((m & ${ICE}u) != 0u) {
-    litFront = front.rgb * clamp(light, ${v3(P.iceLit)}, ${v3(P.iceMost)});
-    glowOn = mix(1.0, ${f(P.iceGlow)}, front.a);
+    litFront = front.rgb * clamp(light, look.iceLit, look.iceMost);
+    glowOn = mix(1.0, look.iceGlow, front.a);
   }
   // Wet solids: darker, and glossy where the light is on them. A floor's face, a solid cell with
   // open air over it, takes the lights' glints as still water would; the solid under the face
@@ -780,21 +921,21 @@ fn fs(in: V) -> @location(0) vec4f {
   else if (damp > 0.01 && front.a > 0.0) {
     if ((m & 3u) != 0u) {
       let face = (textureLoad(mask, clamp(cell - vec2i(0, 1), vec2i(0), vec2i(${GW - 1}, ${GH - 1})), 0).r & 3u) == 0u;
-      var gloss = over * ${f(P.sheen)};
-      if (face && frame.glint > 0.0) { gloss += glints(wp).mirror * shown * ${f(P.sheenGlint)}; }
-      if (!face) { gloss *= ${f(P.sheenSide)}; }
-      litFront = litFront * (1.0 - ${f(P.darken)} * damp) + gloss * damp * front.a;
+      var gloss = over * look.sheen;
+      if (face && frame.glint > 0.0) { gloss += glints(wp).mirror * shown * look.sheenGlint; }
+      if (!face) { gloss *= look.sheenSide; }
+      litFront = litFront * (1.0 - look.darken * damp) + gloss * damp * front.a;
     }
   }
-  var air = over * ${f(P.haze)};
-  if (frame.shaft > 0.0) { air += textureSampleLevel(shaftTex, soft, luv, 0.0).rgb * ${f(P.shaft)}; }
+  var air = over * look.haze;
+  if (frame.shaft > 0.0) { air += textureSampleLevel(shaftTex, soft, luv, 0.0).rgb * look.shaft; }
   var col = litFront + under * (1.0 - front.a) + air;
   // Mist veils what is behind it with its own pale colour, lit as the air is, less over what is
   // drawn in front and over the water it rises from.
   if (frame.mist > 0.0) {
     let m = min(1.0, textureSampleLevel(mistTex, soft, luv, 0.0).r);
-    let veil = m * ${f(P.mist)} * frame.mist * (1.0 - ${f(P.mistBehind)} * front.a) * select(1.0, ${f(P.mistOnWater)}, lens.a >= 0.1);
-    col = col * (1.0 - 0.5 * veil) + ${v3(P.mistTint)} * (light + ${f(P.mistGlow)}) * veil;
+    let veil = m * look.mist * frame.mist * (1.0 - look.mistBehind * front.a) * select(1.0, look.mistOnWater, lens.a >= 0.1);
+    col = col * (1.0 - 0.5 * veil) + look.mistTint * (light + look.mistGlow) * veil;
   }
   // The alpha says how much of the glow the last pass lays here: all of it but on ice.
   return vec4f(col, glowOn);
@@ -807,6 +948,7 @@ const BRIGHT = /* wgsl */ `${COMMON}
 @group(0) @binding(0) var<uniform> frame: Frame;
 @group(0) @binding(1) var src: texture_2d<f32>;
 @group(0) @binding(2) var soft: sampler;
+@group(0) @binding(3) var<uniform> look: Look;
 
 @fragment
 fn fs(in: V) -> @location(0) vec4f {
@@ -817,18 +959,19 @@ fn fs(in: V) -> @location(0) vec4f {
   }
   c *= 0.25;
   let peak = max(c.r, max(c.g, c.b));
-  let keep = max(smoothstep(${f(P.threshold)}, ${f(P.threshold + P.knee)}, peak), frame.wet * ${f(P.softenFeed)});
+  let keep = max(smoothstep(look.threshold, look.thresholdTop, peak), frame.wet * look.softenFeed);
   return vec4f(c * keep, 1.0);
 }
 `;
 
 // Four smooth taps around the pixel. Going down a size they are a texel out and average
-// sixteen texels; coming back up they are half a texel out, and are added to what is there.
-const BLUR = /* wgsl */ `${COMMON}
+// sixteen texels; coming back up they are half a texel out, are added to what is there, and
+// count for `bloomSpread` of it.
+const blur = (up) => /* wgsl */ `${COMMON}
 override SPREAD: f32 = 1.0;
-override GAIN: f32 = 1.0;
 @group(0) @binding(0) var src: texture_2d<f32>;
 @group(0) @binding(1) var soft: sampler;
+${up ? '@group(0) @binding(2) var<uniform> look: Look;' : ''}
 
 @fragment
 fn fs(in: V) -> @location(0) vec4f {
@@ -837,13 +980,36 @@ fn fs(in: V) -> @location(0) vec4f {
   for (var i = 0; i < 4; i++) {
     c += textureSampleLevel(src, soft, in.uv + d * vec2f(f32(i & 1) * 2.0 - 1.0, f32(i >> 1u) * 2.0 - 1.0), 0.0).rgb;
   }
-  return vec4f(c * 0.25 * GAIN, 1.0);
+  return vec4f(c * 0.25${up ? ' * look.bloomSpread' : ''}, 1.0);
 }
 `;
 
 // The picture as it goes to the screen. The scene is read unfiltered, so a jolt or a wobble
 // moves whole pixels and blurs none; only the glow and the vignette are smooth.
+//
+// Its numbers of P are not in `look` but are the pipeline's own constants, and the pipeline is
+// made again, at the next frame, when one of them is changed. Handed in as a uniform they gave a
+// picture a step of colour off in one pixel in a few hundred thousand under water: as constants
+// the GPU's compiler folds them into its sums, which a uniform it cannot, and rounds otherwise.
+const FINAL_KNOBS = {
+  wobble: () => P.wobble,
+  jolt: () => P.jolt,
+  fringe: () => P.fringe,
+  fringeWet: () => P.fringeWet,
+  hold: () => P.hold,
+  soften: () => P.soften,
+  bloom: () => P.bloom,
+  coolR: () => P.cool[0],
+  coolG: () => P.cool[1],
+  coolB: () => P.cool[2],
+  vignette: () => P.vignette,
+  vignetteWet: () => P.vignetteWet,
+};
+// Beside them, how much of the screen's motion the player allows (`motion` in `draw`): it is
+// changed seldom, on the settings screen, and as a constant it multiplies out at 1, so the picture
+// at full motion is the picture as it was before it was asked.
 const FINAL = /* wgsl */ `${COMMON}
+${[...Object.keys(FINAL_KNOBS), 'motion'].map((k) => `override ${k}: f32;`).join('\n')}
 @group(0) @binding(0) var<uniform> frame: Frame;
 @group(0) @binding(1) var sceneTex: texture_2d<f32>;
 @group(0) @binding(2) var glowTex: texture_2d<f32>;
@@ -855,29 +1021,31 @@ const FINAL = /* wgsl */ `${COMMON}
 fn fs(in: V) -> @location(0) vec4f {
   let centre = in.uv - 0.5;
   var px = in.uv * frame.res;
-  px += frame.wet * ${f(P.wobble)} * vec2f(sin(px.y * 0.09 + frame.time * 2.1), cos(px.x * 0.07 + frame.time * 1.7));
+  // Under water the picture wobbles and its colour splits, as much as the screen's motion allows;
+  // the tint below is how the player knows they are under, and is the same at every motion.
+  px += frame.wet * motion * wobble * vec2f(sin(px.y * 0.09 + frame.time * 2.1), cos(px.x * 0.07 + frame.time * 1.7));
   // The jolt changes direction every frame, which is what makes it a shake and not a slide.
-  px += frame.shake * ${f(P.jolt)} * vec2f(sin(frame.time * 113.0), cos(frame.time * 157.0));
+  px += frame.shake * jolt * vec2f(sin(frame.time * 113.0), cos(frame.time * 157.0));
   let uv = px / frame.res;
 
   let scene = textureSampleLevel(sceneTex, hard, uv, 0.0);
   var col = scene.rgb;
-  let part = (frame.shake * ${f(P.fringe)} + frame.wet * ${f(P.fringeWet)}) * frame.fringe;
+  let part = (frame.shake * fringe + frame.wet * motion * fringeWet) * frame.fringe;
   if (part > 0.01) {
     // Red and blue part ways from the middle outwards, as they do at the edge of a cheap lens.
     let off = centre * 2.0 * part / frame.res;
     col.r = textureSampleLevel(sceneTex, hard, uv + off, 0.0).r;
     col.b = textureSampleLevel(sceneTex, hard, uv - off, 0.0).b;
   }
-  col /= mix(1.0, max(1.0, max(col.r, max(col.g, col.b))), ${f(P.hold)});
+  col /= mix(1.0, max(1.0, max(col.r, max(col.g, col.b))), hold);
   if (frame.bloom > 0.0) {
     let glow = textureSampleLevel(glowTex, soft, uv, 0.0).rgb;
-    col = col * (1.0 - ${f(P.soften)} * frame.wet * frame.bloom) + glow * ${f(P.bloom)} * frame.bloom * scene.a;
+    col = col * (1.0 - soften * frame.wet * frame.bloom) + glow * bloom * frame.bloom * scene.a;
   }
-  col *= mix(vec3f(1.0), ${v3(P.cool)}, frame.wet);
+  col *= mix(vec3f(1.0), vec3f(coolR, coolG, coolB), frame.wet);
 
   let edge = smoothstep(0.35, 1.0, length(centre * vec2f(1.0, 0.8)) * 1.6);
-  col *= 1.0 - (${f(P.vignette)} + ${f(P.vignetteWet)} * frame.wet) * edge;
+  col *= 1.0 - (vignette + vignetteWet * frame.wet) * edge;
   // A grain of noise under one step of the screen's colour, to break the bands a slow
   // gradient of light would otherwise show in the dark.
   let n = fract(sin(dot(in.pos.xy, vec2f(12.9898, 78.233))) * 43758.5453);
@@ -917,20 +1085,23 @@ export async function createPost(liquid, layers, tiles) {
     });
     return m;
   };
-  const pipeline = (code, label, formats, { blend, constants } = {}) => {
-    const m = module(code, label);
-    return device.createRenderPipelineAsync({
-      label,
-      layout: 'auto',
-      vertex: { module: m, entryPoint: 'vs' },
-      fragment: { module: m, entryPoint: 'fs', constants, targets: formats.map((format) => ({ format, blend })) },
-      primitive: { topology: 'triangle-list' },
-    });
-  };
+  const described = (m, label, formats, { blend, constants } = {}) => ({
+    label,
+    layout: 'auto',
+    vertex: { module: m, entryPoint: 'vs' },
+    fragment: { module: m, entryPoint: 'fs', constants, targets: formats.map((format) => ({ format, blend })) },
+    primitive: { topology: 'triangle-list' },
+  });
+  const pipeline = (code, label, formats, options) => device.createRenderPipelineAsync(described(module(code, label), label, formats, options));
+  // The last pass's numbers of P as its constants, and the same as text, to see when one has changed.
+  let motionNow = 1;
+  const finalConstants = () => ({ ...Object.fromEntries(Object.entries(FINAL_KNOBS).map(([k, get]) => [k, get()])), motion: motionNow });
+  const finalModule = module(FINAL, 'post final');
+  let finalSaid = JSON.stringify(finalConstants());
   const adding = { color: { srcFactor: 'one', dstFactor: 'one' }, alpha: { srcFactor: 'one', dstFactor: 'one' } };
   // The memory of wetness and the mist are one number a texel, each kept between frames.
   const ONE = 'r16float';
-  const [shadow, edge, light, wetPipe, mistPipe, scene, bright, down, up, final] = await Promise.all([
+  let [shadow, edge, light, wetPipe, mistPipe, scene, bright, down, up, final] = await Promise.all([
     pipeline(SHADOW, 'post shadow', [HDR]),
     pipeline(EDGE, 'post edge', [HDR]),
     pipeline(LIGHT, 'post light', [HDR, HDR]),
@@ -938,9 +1109,9 @@ export async function createPost(liquid, layers, tiles) {
     pipeline(MIST, 'post mist', [ONE]),
     pipeline(SCENE, 'post scene', [HDR]),
     pipeline(BRIGHT, 'post bright', [HDR]),
-    pipeline(BLUR, 'post down', [HDR], { constants: { SPREAD: 1, GAIN: 1 } }),
-    pipeline(BLUR, 'post up', [HDR], { blend: adding, constants: { SPREAD: 0.5, GAIN: P.bloomSpread } }),
-    pipeline(FINAL, 'post final', [screenFormat]),
+    pipeline(blur(false), 'post down', [HDR], { constants: { SPREAD: 1 } }),
+    pipeline(blur(true), 'post up', [HDR], { blend: adding, constants: { SPREAD: 0.5 } }),
+    device.createRenderPipelineAsync(described(finalModule, 'post final', [screenFormat], { constants: JSON.parse(finalSaid) })),
   ]);
 
   const texture = (w, h, format, usage = GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING) =>
@@ -987,6 +1158,20 @@ export async function createPost(liquid, layers, tiles) {
   const frameU = new Uint32Array(frameData);
   const frameBuf = device.createBuffer({ size: 128, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
   const lightBuf = device.createBuffer({ size: MAX_LIGHTS * LIGHT_FLOATS * 4, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
+  // The numbers of P, written every frame, so that what the panel changes is seen at the next one.
+  const lookData = new ArrayBuffer(LOOK_BYTES);
+  const lookF = new Float32Array(lookData);
+  const lookU = new Uint32Array(lookData);
+  const lookBuf = device.createBuffer({ size: LOOK_BYTES, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
+  const writeLook = () => {
+    for (const { type, at, get } of LOOK) {
+      const v = get();
+      if (type === 'v3') lookF.set(v, at);
+      else if (type === 'u') lookU[at] = Math.max(0, Math.round(v)) || 0;
+      else lookF[at] = v;
+    }
+    device.queue.writeBuffer(lookBuf, 0, lookData);
+  };
   // The lights as the shaders want them: the ones that cast a shadow first, a row each, then the rest.
   const ordered = new Float32Array(MAX_LIGHTS * LIGHT_FLOATS);
 
@@ -1033,6 +1218,10 @@ export async function createPost(liquid, layers, tiles) {
       return resetLiquid.apply(this, args);
     };
   }
+  // The GPU's own time for this pass and for the liquid's steps, where the device can time itself:
+  // the liquid's compute passes are timed by wrapping its own call to step, as its reset is above.
+  const gpuTime = createGpuTime(device);
+  if (gpuTime && typeof liquid.step === 'function') liquid.step = gpuTime.around(liquid.step);
   // The lights that have a row of the shadow texture, in row order: where each was last frame,
   // how much of its shadow it casts now (eased, so that it never pops), and its place in this
   // frame's list. And where every casting light was last frame, to tell one that has just
@@ -1048,23 +1237,24 @@ export async function createPost(liquid, layers, tiles) {
   const glowing = () => mix.bloom > 0;
   // The pairs' stages read from the one that holds the latest, so each has a group for either,
   // and the scene one for each way the two pairs can stand.
-  const wetGroups = memory ? wetViews.map((v) => bind(wetPipe, [frameBuf, liquid.gridBuffer, v, soft])) : [];
-  const mistGroups = mistViews.map((v) => bind(mistPipe, [frameBuf, water.lens, v, soft]));
+  const wetGroups = memory ? wetViews.map((v) => bind(wetPipe, [frameBuf, liquid.gridBuffer, v, soft, lookBuf])) : [];
+  const mistGroups = mistViews.map((v) => bind(mistPipe, [frameBuf, water.lens, v, soft, lookBuf]));
   const sceneGroups = wetViews.map((w) =>
-    mistViews.map((m) => bind(scene, [frameBuf, back.view, water.color, water.lens, front.view, lightView, soft, shaftView, lightBuf, w, m, liquid.mask])),
+    mistViews.map((m) => bind(scene, [frameBuf, back.view, water.color, water.lens, front.view, lightView, soft, shaftView, lightBuf, w, m, liquid.mask, lookBuf])),
   );
   const stages = [
-    { pipe: shadow, to: [reachView], group: bind(shadow, [frameBuf, lightBuf, liquid.mask, seeView]), when: () => rows.length > 0 },
-    { pipe: edge, to: [shadowView], group: bind(edge, [reachView]), when: () => rows.length > 0 },
-    { pipe: light, to: [lightView, shaftView], group: bind(light, [frameBuf, lightBuf, shadowView, liquid.mask, seeView]) },
+    { pipe: shadow, to: [reachView], group: bind(shadow, [frameBuf, lightBuf, liquid.mask, seeView, lookBuf]), when: () => rows.length > 0 },
+    { pipe: edge, to: [shadowView], group: bind(edge, [reachView, lookBuf]), when: () => rows.length > 0 },
+    { pipe: light, to: [lightView, shaftView], group: bind(light, [frameBuf, lightBuf, shadowView, liquid.mask, seeView, lookBuf]) },
     { pipe: wetPipe, to: () => [wetViews[1 - wetAt]], group: () => wetGroups[wetAt], when: () => memory && mix.damp > 0, done: () => (wetAt = 1 - wetAt) },
     { pipe: mistPipe, to: () => [mistViews[1 - mistAt]], group: () => mistGroups[mistAt], when: () => mix.mist > 0, done: () => (mistAt = 1 - mistAt) },
     { pipe: scene, to: [sceneView], group: () => sceneGroups[wetAt][mistAt] },
-    { pipe: bright, to: [glow[0]], group: bind(bright, [frameBuf, sceneView, soft]), when: glowing },
+    { pipe: bright, to: [glow[0]], group: bind(bright, [frameBuf, sceneView, soft, lookBuf]), when: glowing },
     ...[0, 1, 2].map((i) => ({ pipe: down, to: [glow[i + 1]], group: bind(down, [glow[i], soft]), when: glowing })),
-    ...[3, 2, 1].map((i) => ({ pipe: up, to: [glow[i - 1]], group: bind(up, [glow[i], soft]), keep: true, when: glowing })),
+    ...[3, 2, 1].map((i) => ({ pipe: up, to: [glow[i - 1]], group: bind(up, [glow[i], soft, lookBuf]), keep: true, when: glowing })),
   ];
-  const finalGroup = bind(final, [frameBuf, sceneView, glow[0], hud.view, hard, soft]);
+  const finalBound = () => bind(final, [frameBuf, sceneView, glow[0], hud.view, hard, soft]);
+  let finalGroup = finalBound();
 
   ctx.configure({ device, format: screenFormat, alphaMode: 'opaque' });
   const wrong = await device.popErrorScope();
@@ -1167,7 +1357,7 @@ export async function createPost(liquid, layers, tiles) {
   };
   globalThis.sluicePost = hook;
 
-  const fill = (enc, { pipe, to, group, keep, done }) => {
+  const fill = (enc, { pipe, to, group, keep, done }, timestampWrites = null) => {
     const pass = enc.beginRenderPass({
       colorAttachments: (typeof to === 'function' ? to() : to).map((view) => ({
         view,
@@ -1175,6 +1365,7 @@ export async function createPost(liquid, layers, tiles) {
         loadOp: keep ? 'load' : 'clear',
         storeOp: 'store',
       })),
+      ...(timestampWrites ? { timestampWrites } : {}),
     });
     pass.setPipeline(pipe);
     pass.setBindGroup(0, typeof group === 'function' ? group() : group);
@@ -1242,7 +1433,8 @@ export async function createPost(liquid, layers, tiles) {
     before = order.map((i) => [lights[i * LIGHT_FLOATS], lights[i * LIGHT_FLOATS + 1]]);
   }
 
-  function draw({ cam, time, lights, lightCount, shake, wet, quality = 2 }) {
+  function draw({ cam, time, lights, lightCount, shake, wet, motion = 1, quality = 2 }) {
+    motionNow = Math.max(0, Math.min(1, Number.isFinite(motion) ? motion : 1));
     for (const layer of [back, front, hud]) {
       device.queue.copyExternalImageToTexture({ source: layer.canvas }, { texture: layer.tex, premultipliedAlpha: true }, [W, H]);
     }
@@ -1320,12 +1512,23 @@ export async function createPost(liquid, layers, tiles) {
     frameF[28] = frames++ & 1;
     device.queue.writeBuffer(frameBuf, 0, frameData);
     device.queue.writeBuffer(lightBuf, 0, ordered);
+    writeLook();
+    // A number of the last pass's changed (in the tuning panel) makes its pipeline again, now.
+    const said = JSON.stringify(finalConstants());
+    if (said !== finalSaid) {
+      finalSaid = said;
+      final = device.createRenderPipeline(described(finalModule, 'post final', [screenFormat], { constants: finalConstants() }));
+      finalGroup = finalBound();
+    }
     water.draw(cam.x, cam.y, time);
 
     const enc = device.createCommandEncoder();
-    for (const stage of stages) if (!stage.when || stage.when()) fill(enc, stage);
-    fill(enc, { pipe: final, to: [ctx.getCurrentTexture().createView()], group: finalGroup });
+    // Each stage timed, where it can be.
+    for (const stage of stages) if (!stage.when || stage.when()) fill(enc, stage, gpuTime?.pass());
+    fill(enc, { pipe: final, to: [ctx.getCurrentTexture().createView()], group: finalGroup }, gpuTime?.pass());
+    const timed = gpuTime?.finish(enc);
     device.queue.submit([enc.finish()]);
+    timed?.();
     // After a restart the grid still holds the old water until the liquid has stepped, so both
     // keep starting from nothing until the picture's clock has moved.
     if (settling && dt > 0) settling = false;
@@ -1339,7 +1542,10 @@ export async function createPost(liquid, layers, tiles) {
 
   // `reset` starts the mist and the memory of wetness again, for a caller that knows the level
   // has restarted; wrapping the liquid's reset above does the same for today's caller.
-  return { draw, reset: forget, useLevel };
+  // `gpu()` is the GPU's time, `{ post, liquid, now }` in milliseconds as src/gputime.js reads it,
+  // or `{ none }` saying why there is none.
+  const gpu = () => (gpuTime ? (gpuTime.read() ?? { none: 'waiting for the first reading' }) : { none: 'not offered by this adapter' });
+  return { draw, reset: forget, useLevel, gpu };
 }
 
 // Which cells of a level's tiles let light through, a byte a cell of the liquid's grid: 1 for

@@ -105,6 +105,10 @@ second in Node, before any liquid runs. Each names the place and says what to do
 | the sweep, along the play, at speed | nowhere to be stuck with the water as it lies | a few minutes |
 | the full check, once, after merging | nothing else broke | 35 minutes, the planner's |
 
+What part A came to, measured 2026-11-14 on the GPU: level one's play in 15 seconds where
+it took 55, level two's in 20 where it took 78, and level two's last room alone, begun
+from its kept state, in 1.3.
+
 ## What it should come to
 
 A level made of rooms there already are: under an hour of a builder's time. A level with
@@ -113,14 +117,14 @@ this way and timed, and the plan is put right from what they show.
 
 ## Parts
 
-- [ ] A. The tools at speed, and a play that begins at a stage. (`src/main.js` for the
+- [x] A. The tools at speed, and a play that begins at a stage. (landed 2026-11-14) (`src/main.js` for the
   clock's flag and a way to put a whole game and its particles back; `tools/play.mjs`,
   `tools/browser.mjs`, `tools/wander.mjs`.) The plays of levels one to three pass at speed
   4 as at 1, three runs each.
 - [ ] B. Rooms: the interface, the first fifteen lifted from the levels, each with its
   check, and a made-up level of three rooms put together and played.
 - [ ] C. The pilot, shared.
-- [ ] D. The kit's lessons as rules in `checkLevel`, each seen to fail on a made-up level
+- [x] D. (Landed 2026-11-13: 27 rules, a level checked in about 50 ms.) The kit's lessons as rules in `checkLevel`, each seen to fail on a made-up level
   built to break it, and all three levels passing them as they stand.
 - [ ] Level four, made of rooms, timed.
 - [ ] Level five, the same, with what four showed put right.

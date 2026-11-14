@@ -29,6 +29,12 @@ const DROP_KEY = { S: C.sky, W: C.white };
 export default {
   knobs: { lights: LIGHTS },
   depth: 20,
+  // The states a player must tell apart, for tools/shapes.mjs: dry, watered, and in flower.
+  pairs: [
+    { name: 'dry and watered', a: (s) => Object.assign(s, { water: 0, open: false, out: 0 }), b: (s) => Object.assign(s, { water: 0.6, open: false, out: 0 }) },
+    { name: 'watered and in bloom', a: (s) => Object.assign(s, { water: 0.6, open: false, out: 0 }), b: (s) => Object.assign(s, { water: 1, open: true, out: 1 }) },
+    { name: 'dry and in bloom', a: (s) => Object.assign(s, { water: 0, open: false, out: 0 }), b: (s) => Object.assign(s, { water: 1, open: true, out: 1 }) },
+  ],
   front(ctx, s, game, view) {
     const time = game.time;
     const foot = Math.round(s.y + T.sproutH / 2);

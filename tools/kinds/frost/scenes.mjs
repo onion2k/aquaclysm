@@ -5,8 +5,8 @@
 //
 //   fall    a stream falling across a gap, from a tank that never empties: its water drains at
 //           the foot of the gap and comes back to the tank. Frozen, it is a pillar to land on.
-//   bucket  a leaking vessel on a gate: a stream pours in at one end and leaks out of a grate at
-//           the other, so it never holds enough to open the gate. A sensor reads its inside (a
+//   bucket  a leaking vessel on a gate: a stream pours in at one end and leaks out of a grate a
+//           tile wide at the other, so it never holds enough to open the gate. A sensor reads its inside (a
 //           pit, whose `out` is how full its box is, which the gate is wired to). Frozen while
 //           water is in it, it holds its weight, and the frost over its grate stops the leak, so
 //           it fills: the gate stays open until the frost thaws.
@@ -29,12 +29,21 @@ export const AT = {
   mouth: 14,
   mouthW: 1,
   gap: { x0: 11, x1: 18 },
-  // The bucket: a deep tank over it, its inside, the grate it leaks through at its right end, the
-  // box its sensor reads (all of its inside), and the gate in the wall beyond it.
-  tankB: { x0: 54, y0: 1, x1: 62, y1: 12 },
-  vessel: { x: 57, y: 36, w: 8, h: 4 },
-  leak: { x: 57, y: 36, w: 8, h: 4 },
-  grate: { x: 63, w: 2 },
+  // The bucket: a tank over it, its inside, the grate it leaks through at its right end, the box
+  // its sensor reads (all of its inside), and the gate in the wall beyond it. The frost plugs the
+  // grate only if water stands over the whole of it, in the few cells between the pulse's rim and
+  // the margin it keeps from the player's feet: the bottom three rows over the grate. Over a grate
+  // two tiles wide, fed from a tank eleven tiles deep, the water ran over it as a broken sheet and
+  // poured through, and a window of the density showed those rows wet over every column of the
+  // grate in two of five windows (40%, the player held over it): a press then froze 9 to 29 cells
+  // and the leak was plugged in part, or whole, by chance. Over a grate one tile wide, so that what
+  // pours in stands over it, it was 99%, freezing 25 to 27. A narrower leak drains less, so the
+  // tank is shallower (seven tiles, which pours less) and the vessel a tile deeper (which reads a
+  // fuller vessel as less full), and leaking it reads 0.23 to 0.38, as low as the old one did.
+  tankB: { x0: 54, y0: 4, x1: 62, y1: 12 },
+  vessel: { x: 57, y: 35, w: 8, h: 5 },
+  leak: { x: 57, y: 35, w: 8, h: 5 },
+  grate: { x: 64, w: 1 },
   gate: { x: 90, y: 38, w: 1, h: 6 },
   floorB: 44,
   // The pool: a basin a tile deep sunk into the floor.

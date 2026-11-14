@@ -10,6 +10,7 @@
 // another `src/levels/index.js`: nothing of it is kept.
 //
 // It exits non-zero when anything fails.
+import './steady.mjs';
 import { mkdirSync, readFileSync } from 'node:fs';
 import * as shellModule from '../src/shell.js';
 import { open } from './browser.mjs';
@@ -158,6 +159,11 @@ console.log('-- the shell, stepped by hand');
   for (let i = 0; i < 8; i++) tops.push(eight.choose(1, true) && eight.top);
   check(`eight levels: the list follows the chosen one, ${SHELL.rows} at a time`, tops.join() === '0,0,0,1,2,3,4,0', tops.join());
   check('and is turned a page by the arrows, which do not choose, and stops at its ends', eight.touch({ page: 1 }) === 'pageOn' && eight.touch({ page: -1 }) === 'pageBack' && !eight.page(-1) && eight.page(1) && eight.top === 4 && !eight.page(1) && eight.chosen === 0 && eight.page(-1) && eight.top === 0);
+  const ten = createShell('title', 10, 0, null, true);
+  const drawn = [ten.rows, ten.drag(-0.6, true), ten.drag(-1.1), ten.top, ten.drag(-3.9), ten.top, ten.drag(-1.2), ten.top, ten.drag(-40, true), ten.top, ten.chosen];
+  check(`ten levels on a coarse pointer: ${SHELL.rowsTouch} listed, a thumb drawn along turns the list a line for each line it goes, and stops at the ends`, drawn.join() === `${SHELL.rowsTouch},false,true,1,true,3,true,1,true,8,0`, drawn.join());
+  ten.start();
+  check('and a thumb drawn anywhere but on the title turns nothing', !ten.drag(-3, true) && ten.top === 8);
   check('a level chosen at the start is listed', ((s) => s.top <= 6 && s.top + SHELL.rows > 6)(createShell('title', 8, 6)) && createShell('title', 3, 2).top === 0);
   // The four marks, and what a run added.
   const L1 = { totals: { gems: 16, blooms: 4 }, medals: MEDALS, golden: true };
@@ -729,8 +735,9 @@ console.log('-- the title with one, three and eight levels, made up for the chec
       [box, colours],
     );
   const lineBoxes = (read) => read(async () => (await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))), sluice.title.targets).filter((t) => Number.isInteger(t.on.level)));
-  // Each listed line drawn on the screen, clear of the record under it and the call to start.
-  const onScreen = (lines) => lines.every((t) => t.x >= 0 && t.y >= 90 && t.x + t.w <= 480 && t.y + t.h <= 176);
+  // Each listed line drawn on the screen, clear of the record under it and the call to start (on a
+  // coarse pointer the record sits lower, under the taller lines).
+  const onScreen = (lines, touchy = false) => lines.every((t) => t.x >= 0 && t.y >= 90 && t.x + t.w <= 480 && t.y + t.h <= (touchy ? HUD.recordYTouch - 9 : 176));
 
   for (const [n, touchy] of [
     [1, false],
@@ -768,10 +775,10 @@ console.log('-- the title with one, three and eight levels, made up for the chec
     };
     let t = await title();
     const lines = await lineBoxes(read);
-    const shown = Math.min(n, SHELL.rows);
-    check(`${where}: the title lists ${shown === n ? 'every one' : `${shown} at a time`}, each on the screen and clear of the record`, lines.length === shown && onScreen(lines) && t.level === 'one', JSON.stringify(lines.map((l) => [l.x, l.y, l.w, l.h])));
+    const shown = Math.min(n, touchy ? SHELL.rowsTouch : SHELL.rows);
+    check(`${where}: the title lists ${shown === n ? 'every one' : `${shown} at a time`}, each on the screen and clear of the record`, lines.length === shown && onScreen(lines, touchy) && t.level === 'one', JSON.stringify(lines.map((l) => [l.x, l.y, l.w, l.h])));
     // With no record, only the first is open, and none is cleared: its marks are all still to get.
-    const marks = await pixels(read, [HUD.levelsX + HUD.levelsW - 46, lines[0].y, 44, HUD.levelsLine], ['steel', 'cyan', 'yellow', 'lime']);
+    const marks = await pixels(read, [HUD.levelsX + HUD.levelsW - 46, lines[0].y, 44, touchy ? HUD.levelsGapTouch : HUD.levelsLine], ['steel', 'cyan', 'yellow', 'lime']);
     check(`${where}: with no record only the first is open, and its four marks are all still to get`, t.open.join() === [true, ...new Array(n - 1).fill(false)].join() && marks.steel > 30 && marks.cyan === 0 && marks.yellow === 0 && marks.lime === 0, `${t.open.join()}; ${JSON.stringify(marks)}`);
     if (shots) await tool.shot(`${shots}/title-${n}${touchy ? '-phone' : '-960'}.png`);
 
@@ -790,9 +797,9 @@ console.log('-- the title with one, three and eight levels, made up for the chec
       });
       const under = lines.filter((l) => buttons.some((b) => hud.x + l.x * hud.k < b.x + b.w && hud.x + (l.x + l.w) * hud.k > b.x && hud.y + l.y * hud.k < b.y + b.h && hud.y + (l.y + l.h) * hud.k > b.y));
       check(`${where}: no line is under a button`, under.length === 0 && buttons.length > 0, `${buttons.length} buttons shown; ${under.length} lines under one; lines ${Math.round(lines[0].h * hud.k)}px tall`);
-      await tap(lines[2]);
+      await tap(lines[1]);
       t = await title();
-      check(`${where}: a tap on a shut level chooses it, and the title stays and says what opens it`, t.chosen === 2 && t.state === 'title' && t.level === 'm3', JSON.stringify({ chosen: t.chosen, state: t.state }));
+      check(`${where}: a tap on a shut level chooses it, and the title stays and says what opens it`, t.chosen === 1 && t.state === 'title' && t.level === 'm2', JSON.stringify({ chosen: t.chosen, state: t.state }));
       if (shots) await tool.shot(`${shots}/title-shut-phone.png`);
       await tap(lines[0]);
       t = await title();

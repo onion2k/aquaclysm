@@ -11,9 +11,10 @@
 //
 //   node tools/sparks.mjs            every check, pass or fail
 //   node tools/sparks.mjs --steps N  a longer or shorter storm (the default is two minutes of game)
+import './steady.mjs';
 import { buildLevel, mulberry32, PX_W, PX_H, TILE, W, H, EMPTY } from '../src/level.js';
 import { EFFECTS } from '../src/effects/index.js';
-import { createGame, step, PROBE, PROBES } from '../src/game.js';
+import { createGame, step, PROBE, PROBES, listEvents } from '../src/game.js';
 import { twoOfEverything, move } from './kinds/samples.js';
 import * as KINDS from '../src/parts/index.js';
 import { T } from '../src/tuning.js';
@@ -95,37 +96,63 @@ const still = (game) => {
   return game;
 };
 
-// Every event the game had when this list was written (`listEvents` in src/game.js has them all), with made-up particulars, and one nobody has heard of.
-function madeUpEvent(i, game, rnd) {
+// Every event the kit says it can raise (`listEvents` in src/game.js: each kind's `events` and the
+// game's own), with made-up particulars, and one nobody has heard of. An event of a kind names a
+// part of that kind in the game, the i-th of them round, as the game's own do; one of a kind the
+// game has none of is left out. Its fields are made up by name: a field the part has is the
+// part's (an upgrade's gift), `index` is the part's place among its kind, `got` a count of gems,
+// `speed` a fall, and anything else a number up to a hundred. Every event has an `x` and `y`.
+const SAID = listEvents();
+const eventsFor = (game, said = SAID) => [...said.filter((ev) => ev.from.includes('game') || game.parts.some((p) => ev.from.includes(p.kind))), null];
+function madeUpEvent(i, game, rnd, list = eventsFor(game)) {
+  const ev = list[i % list.length];
+  if (!ev) return { type: 'neverHeardOfIt' };
   const p = game.player;
-  const x = p.x + T.playerW / 2;
-  const y = p.y + T.playerH;
-  const valves = all(game, 'valve');
-  const v = valves[i % valves.length];
-  const gems = all(game, 'gem');
-  const sprouts = all(game, 'sprout');
-  // A part's event names its part, as the game's own do.
-  const id = (p) => ({ id: p.id });
-  const every = [
-    { type: 'valve', ...id(v), index: i % valves.length, x: v.x + v.w / 2, y: v.y + v.h / 2 },
-    { type: 'bucketFull', ...id(one(game, 'bucket')) },
-    { type: 'gateOpen', ...id(one(game, 'bars', 'gate')) },
-    { type: 'doorOpen', ...id(one(game, 'bars', 'door')) },
-    { type: 'liftTop', ...id(one(game, 'lift')) },
-    { type: 'jetOn' },
-    { type: 'jetOff' },
-    { type: 'fuelOut' },
-    { type: 'land', speed: 40 + rnd() * 240 },
-    { type: 'splash', speed: rnd() * 280, x, y },
-    { type: 'surface', x, y },
-    { type: 'win' },
-    { type: 'gem', ...id(gems[i % gems.length]), x: x + 20, y: y - 20, got: 1 + (i % 12) },
-    { type: 'bloom', ...id(sprouts[i % 4]), x: x - 20, y, index: i % 4 },
-    { type: 'neverHeardOfIt' },
-  ];
-  return every[i % every.length];
+  const mine = ev.from.includes('game') ? [] : game.parts.filter((q) => ev.from.includes(q.kind));
+  const part = mine.length ? mine[i % mine.length] : null;
+  const e = { type: ev.name, ...(part ? { id: part.id } : {}), x: p.x + T.playerW / 2 + ((i % 5) - 2) * 10, y: p.y + T.playerH - (i % 3) * 10 };
+  for (const f of ev.fields) {
+    if (f in e) continue;
+    if (part && part[f] !== undefined) e[f] = part[f];
+    else if (f === 'index') e[f] = part ? mine.indexOf(part) : i % 4;
+    else if (f === 'got') e[f] = 1 + (i % 12);
+    else if (f === 'speed') e[f] = 40 + rnd() * 240;
+    else e[f] = Math.round(rnd() * 100);
+  }
+  return e;
 }
-const EVENT_KINDS = 15;
+
+// What an event is answered with on the screen, alone, on fresh effects and a fresh camera: the
+// particles it throws up (counted after a step) and the shake it gives.
+function answered(e, game) {
+  const sensors = new Float32Array(PROBES * 4);
+  const fx = createFx();
+  const camera = createCamera(VIEW_W, VIEW_H);
+  fx.update(game, sensors, dt);
+  const before = fx.count;
+  fx.event(e, game);
+  camera.event(e, game);
+  fx.update(game, sensors, dt);
+  return { particles: fx.count - before, shake: camera.shake };
+}
+// Every event the kit lists that nothing answers on the screen and that the kit does not say wants
+// nothing (`unseen` on its kind's effect, in src/effects/), each made up once in a game that has a
+// part of its kind: level one and the levels with two of everything.
+function unanswered(said, games, effects = EFFECTS) {
+  const out = [];
+  for (const ev of said) {
+    if (ev.from.some((k) => effects[k]?.unseen?.[ev.name])) continue;
+    const game = games.find((g) => ev.from.includes('game') || g.parts.some((p) => ev.from.includes(p.kind)));
+    if (!game) {
+      out.push(`${ev.name} (no game has a ${ev.from.join(' or ')})`);
+      continue;
+    }
+    const list = eventsFor(game, said);
+    const { particles, shake } = answered(madeUpEvent(list.indexOf(ev), game, mulberry32(3), list), game);
+    if (!(particles > 0 || shake > 0)) out.push(ev.name);
+  }
+  return out;
+}
 
 // What the game is, as text, to compare a run with the picture against a run without it.
 function snapshot(game) {
@@ -153,6 +180,8 @@ function storm(seed, attach, again = false) {
   const out = new Float32Array((MAX_LIGHTS + 1) * LIGHT_FLOATS).fill(-777);
   const input = { left: false, right: false, jet: false };
   const full = (T.playerW / 2) * (T.playerH / 2) * T.rest;
+  // The events the kit can raise in this game, and one nobody has heard of.
+  const kinds = eventsFor(game);
   const r = {
     maxCount: 0,
     maxRects: 0,
@@ -207,8 +236,8 @@ function storm(seed, attach, again = false) {
 
     step(game, input, sensors, seen, dt);
     const events = [...game.events];
-    if (n % 7 === 0) events.push(madeUpEvent(Math.floor(rnd() * EVENT_KINDS), game, rnd));
-    if (n % 600 === 300) for (let k = 0; k < EVENT_KINDS * 6; k++) events.push(madeUpEvent(k, game, rnd));
+    if (n % 7 === 0) events.push(madeUpEvent(Math.floor(rnd() * kinds.length), game, rnd, kinds));
+    if (n % 600 === 300) for (let k = 0; k < kinds.length * 6; k++) events.push(madeUpEvent(k, game, rnd, kinds));
     r.events += events.length;
     if (!attach) continue;
 
@@ -386,29 +415,28 @@ check('the game runs the same with none of it there', first.state === bare.state
   check('after a reset the view is on the player at once', Math.abs(v.x + VIEW_W / 2 - 1005) < 80 && camera.shake === 0, `view ${v.x},${v.y}`);
 }
 
-// Every event the game can say makes something to see, and a reset clears it.
+// Every event the kit can raise makes something to see, or the kit says it wants nothing; and a
+// reset clears it.
 {
   const game = createGame(madeUpLevel());
+  const games = [game, ...twoOfEverything().map((l) => createGame(l))];
+  const quiet = unanswered(SAID, games);
+  const unseen = SAID.filter((ev) => ev.from.some((k) => EFFECTS[k]?.unseen?.[ev.name])).map((ev) => ev.name);
+  check(`every event the kit can raise (${SAID.length}) throws up particles or shakes the screen, but those its effect says want nothing`, quiet.length === 0 && SAID.length > 20, `${quiet.length ? 'nothing answers ' + quiet.join(', ') + '; ' : ''}wanting nothing: ${unseen.join(', ') || 'none'}`);
+  // The same check, handed a kit with an event made up on a kind and nothing to answer it, finds it.
+  const made = { ...KINDS, valve: { ...KINDS.valve, events: { ...KINDS.valve.events, valveHum: '{x, y} made up here, and answered by nothing' } } };
+  const caught = unanswered(listEvents(made), games);
+  check('an event made up on a kind, with nothing to answer it, is caught', caught.join() === 'valveHum', caught.join(', '));
   const sensors = new Float32Array(PROBES * 4);
-  const rnd = mulberry32(3);
-  const quiet = [];
-  let fx = createFx();
-  for (let i = 0; i < EVENT_KINDS - 1; i++) {
-    fx = createFx();
-    fx.update(game, sensors, dt);
-    const before = fx.count;
-    const e = madeUpEvent(i, game, rnd);
-    fx.event(e, game);
-    fx.update(game, sensors, dt);
-    if (!(fx.count > before)) quiet.push(e.type);
-  }
-  check('every event in the game makes particles', quiet.length === 0, quiet.join(', '));
+  const fx = createFx();
+  fx.update(game, sensors, dt);
   const before = fx.count;
   fx.event({ type: 'neverHeardOfIt' }, game);
   fx.event({ type: 'gem' }, game);
   fx.event({}, game);
   check('an event nobody knows, or one with nothing in it, is ignored', fx.count === before);
   for (let i = 0; i < 30; i++) fx.event({ type: 'win' }, game);
+  fx.update(game, sensors, dt);
   const busy = fx.count;
   fx.reset();
   check('a reset clears the particles', busy > fx.count && fx.count <= 64, `${busy} before, ${fx.count} after`);

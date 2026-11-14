@@ -6,6 +6,7 @@
 import { CELL } from '../level.js';
 import { C } from '../palette.js';
 import { hash, seen } from './common.js';
+import rule from '../parts/ice.js';
 
 // Its lights, kept here and lent to `LIGHTS` in src/lights.js, where the tuning panel finds them:
 // a cool glow in the ice, so that a block in the dark is seen to be clear, and a warm one where the
@@ -182,6 +183,21 @@ export default {
   // In front of the liquid and the tiles, over the water frozen in it, which the liquid does not
   // draw while it is held; and under the player and the gems, which may be seen through it.
   depth: 20,
+  // The states a player must tell apart, for tools/shapes.mjs: ice with no water in it and ice
+  // with water frozen in it, which runs when it is melted; and ice, and the water it melts to.
+  pairs: [
+    { name: 'dry and with water frozen in it', a: (p) => void (p.wet = false), b: (p) => void (p.wet = true) },
+    {
+      name: 'ice and the water it melts to',
+      a: (p) => void (p.wet = true),
+      b: (p) => {
+        p.wet = true;
+        const { x, y, w, h } = p.f;
+        rule.work(p);
+        return { water: [{ x: x * CELL, y: y * CELL, w: w * CELL, h: h * CELL }] };
+      },
+    },
+  ],
   front(ctx, p, game, view) {
     const f = p.f;
     if (!f.left || !seen(view, f.x * CELL, f.y * CELL, f.w * CELL, f.h * CELL)) return;

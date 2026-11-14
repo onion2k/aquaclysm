@@ -22,10 +22,20 @@
 //            what holding them does. Left out, the player holds nothing. A stage in `stages` may
 //            say `holds`, the gifts held while tools/reach.mjs searches it.
 //
-// `checkLevel` says what is wrong with one, and tools/rules.mjs runs it over the registry.
+// `checkLevel` says what is wrong with one, and tools/rules.mjs runs it over the registry: what a
+// level must give back, and then what the levels' builders learnt by experiment on the real
+// liquid, as rules answered in Node before any liquid runs. A rule about a kind of part is that
+// kind's (`lint` on its rule, src/parts/index.js), asked of every part of the kind with the `look`
+// made here; what belongs to the level and to no kind (the liquid's budgets) is checkLevel's own.
+// tools/lint.mjs breaks each rule on a made-up level and puts it right again.
 import one from './one.js';
 import two from './two.js';
 import three from './three.js';
+import * as KINDS from '../parts/index.js';
+import { createGame, step, PROBE, PROBES, PACK } from '../game.js';
+import { isSource } from '../level.js';
+import { sheet, maskOf, TILE, CELL, CPT, W, H, GW, GH, ROCK, SOLID_WATER, SOLID_PLAYER, DRAIN } from './grid.js';
+import { T } from '../tuning.js';
 
 export const LEVELS = [one, two, three];
 
@@ -63,5 +73,285 @@ export function checkLevel(entry, most = Infinity) {
   });
   const same = built.splits.filter((s, i) => built.splits.findIndex((t) => t.event === s.event && t.id === s.id) !== i);
   if (same.length) wrong.push(`${name}: two splits are the same event from the same part`);
+  if (wrong.length) return wrong;
+  return lintLevel({ id: entry.id, name: entry.name, ...built });
+}
+
+// What the liquid can bear, which is the level's and no kind's: sixteen sources (the table of
+// inlets, src/returns.js, and a particle's tag), thirty-two sensors (`PROBES` in src/game.js, three
+// of them the player's), and particles: level one's 18,890 are the most that have been seen to hold
+// a frame (every scene of it read 16.7 ms headless on the GPU, CLAUDE.md), and a level is held to
+// 20,000, that and a little.
+export const BUDGET = { sources: 16, particles: 20000 };
+
+// What the levels' builders learnt, asked of a built level: the liquid's budgets, then every part's
+// kind's `lint`. Each sentence names the level; a kind's names its part and the place in tiles.
+export function lintLevel(level, kinds = KINDS) {
+  const name = `level "${level.id ?? 'unnamed'}"`;
+  const look = makeLook(level, kinds);
+  const wrong = [];
+  const sources = look.sources();
+  if (sources.length > BUDGET.sources) wrong.push(`${name} has ${sources.length} sources of water, and the liquid takes ${BUDGET.sources}: let one tank feed two things, or make an ice dry`);
+  const particles = sources.reduce((n, s) => n + s.holds, 0);
+  if (particles > BUDGET.particles) wrong.push(`${name} lays ${particles} particles, and a level is held to ${BUDGET.particles}, about what level one has been seen to hold a frame with: make a tank smaller or shallower`);
+  let sensors = 3;
+  for (const def of level.parts) {
+    const kind = kinds[def.kind];
+    if (!kind?.probes) continue;
+    try {
+      sensors += kind.probes(kind.create ? kind.create(def, level) : { ...def }).length;
+    } catch {
+      // A part its kind refuses is refused by name when the game is made; it asks for nothing here.
+    }
+  }
+  if (sensors > PROBES) wrong.push(`${name} asks for ${sensors} sensors, three of them the player's, and the liquid counts in ${PROBES}: take out a part that reads the water, or one of two wells`);
+  for (const def of level.parts) {
+    const lint = kinds[def.kind]?.lint;
+    if (!lint) continue;
+    try {
+      for (const said of lint(def, level, look) ?? []) wrong.push(`${name}: ${said}`);
+    } catch (e) {
+      wrong.push(`${name}: the ${def.kind} "${def.id}" could not be looked at: ${e.message}`);
+    }
+  }
   return wrong;
+}
+
+// How a tank's mouth pours, measured on the real liquid on the GPU by tools/pour.mjs on 2026-11-13,
+// twice: four tanks of level one's first tank's inside (twelve tiles across, ten deep, laid as a
+// tank lays its water), mouths one to four tiles wide, opened together with `?noreturn`. `first` is
+// what each had poured in its first second, the lower of the two runs, with the full ten tiles of
+// water over the mouth; every one of them was empty but for a film on its floor in ten seconds, and
+// `keeps` is the most of a tank that film was (93 of 3744, through a mouth one tile wide). A
+// shallower tank pours slower than this, so what is said of it here is generous. A mouth wider than
+// four is taken to pour as four does for each tile of its width.
+export const POUR = { first: [674, 1313, 1867, 2362], keeps: 0.025, seconds: 30 };
+const pours = (mouth) => (mouth <= 4 ? POUR.first[mouth - 1] : (POUR.first[3] * mouth) / 4);
+
+// Water let go runs along a flat floor this far, in cells, and no further: past it, it is taken to
+// lie there as a film. Twenty tiles, past the longest run to a drain the levels have (twelve).
+const RUN = 20 * CPT;
+
+// A room of floor and walls with nothing in it, the player on its floor: where the jetpack's climb
+// and a float are measured, as tools/jet.mjs measures them.
+let room = null;
+const ROOM = () => {
+  if (room) return room;
+  const { tiles, fill } = sheet();
+  fill(0, 0, W - 1, 1, ROCK);
+  fill(0, 56, W - 1, H - 1, ROCK);
+  fill(0, 0, 1, H - 1, ROCK);
+  fill(W - 2, 0, W - 1, H - 1, ROCK);
+  return (room = { id: 'look', tiles, base: maskOf(tiles), start: { x: 20 * TILE, y: 56 * TILE - T.playerH }, parts: [] });
+};
+
+// How high a held burn from standing lifts the player holding these gifts, in pixels: the game
+// stepped with the jet held until they land, as tools/jet.mjs flies it, with the pack the kit's own
+// rule gives for the gifts (the kind that lends `gifts` to the panel).
+const climbs = new Map();
+export function climb(gifts = [], kinds = KINDS) {
+  const key = [...new Set(gifts)].sort().join('+');
+  if (climbs.has(key)) return climbs.get(key);
+  const pack = { ...PACK };
+  Object.values(kinds).find((k) => k?.knobs?.gifts)?.begin?.({ kit: new Set(gifts), pack, parts: [] });
+  const g = createGame(ROOM(), kinds);
+  Object.assign(g.pack, pack);
+  const sensors = new Float32Array(PROBES * 4);
+  const seen = new Float32Array(PROBES * 4);
+  for (let i = 0; i < 10; i++) step(g, {}, sensors, seen, T.step);
+  const p = g.player;
+  const y0 = p.y;
+  let top = y0;
+  for (let i = 0; i < 900; i++) {
+    step(g, { jet: true }, sensors, seen, T.step);
+    top = Math.min(top, p.y);
+    if (p.onGround && i > 2) break;
+  }
+  climbs.set(key, y0 - top);
+  return y0 - top;
+}
+
+// How deep still water must stand over a floor to lift a player standing on it, in pixels: the game
+// stepped with its sensors reading still water at resting density, as tools/reach.mjs reads it to
+// them, deeper and shallower until the depth is found to a twentieth of a pixel.
+let floating = null;
+export function floats(kinds = KINDS) {
+  if (floating !== null) return floating;
+  const full = (T.playerW / CELL) * (T.playerH / CELL) * T.rest;
+  const lifted = (d) => {
+    const g = createGame(ROOM(), kinds);
+    const sensors = new Float32Array(PROBES * 4);
+    const seen = new Float32Array(PROBES * 4);
+    const p = g.player;
+    const y0 = p.y;
+    const surface = y0 + T.playerH - d;
+    const under = (y) => Math.max(0, Math.min(1, (y + T.playerH - surface) / T.playerH)) * full;
+    let high = y0;
+    for (let i = 0; i < 120; i++) {
+      const top = Math.floor(p.y / CELL) * CELL;
+      seen[PROBE.PLAYER * 4 + 1] = top / CELL;
+      sensors[PROBE.ABOVE * 4] = under(top - T.playerH);
+      sensors[PROBE.PLAYER * 4] = under(top);
+      sensors[PROBE.BELOW * 4] = under(top + T.playerH);
+      step(g, {}, sensors, seen, T.step);
+      high = Math.min(high, p.y);
+    }
+    return y0 - high > 0.25;
+  };
+  let lo = 0;
+  let hi = T.playerH;
+  while (hi - lo > 0.05) {
+    const mid = (lo + hi) / 2;
+    if (lifted(mid)) hi = mid;
+    else lo = mid;
+  }
+  return (floating = hi);
+}
+
+// What a kind's `lint` is given to ask the level with, made once a level. Places are in cells
+// unless said; a list of places to let water go from is a list of [cx, cy]; `solid(cx, cy)`, where
+// a member takes it, is more that stops the water beside the level's own mask (the ice a part lays,
+// which the mask the tiles make has none of). Nothing here writes the level.
+//
+//   tile(tx, ty)       the tile there, ROCK off the level
+//   mask(cx, cy)       the mask bits there (src/levels/grid.js), solid off the grid
+//   open(cx, cy, solid?)  whether water passes there
+//   flood(from, solid?)  where water let go there runs, as the liquid runs it at its slowest: it
+//                      falls; where it is held it spreads both ways along what holds it, at most
+//                      RUN cells along one floor; it never climbs; a drain swallows it. Gives back
+//                      { seen(cx, cy), drain, rest }: whether it came to a cell, the first drain it
+//                      found as a tile { x, y } or null, and the lowest place it came to be held,
+//                      as a tile, where it lies if it finds no drain
+//   stands(from, particles, solid?)  that much water let go there, filled up from where it comes
+//                      to rest to the line it stands at: { spills, surface, depth(cx) }, `spills`
+//                      if it finds a drain first or brims over into one, `surface` the line in
+//                      level pixels, and `depth(cx)` how deep it stands over the floor of a column,
+//                      in pixels, 0 where it does not
+//   sources()          the level's sources, in its order, each { id, kind, def, holds, mouth,
+//                      gives, from }: the particles it lays, the width in tiles of the plug in its
+//                      floor if it has one (`plug: { w }`), what that mouth gives in thirty seconds
+//                      (POUR; null with no mouth), and the places its water is laid
+//   feeds(box)         the sources whose water, let go where it is laid, comes into a box of cells
+//                      [x0, y0, x1, y1], the far edges not in it: { sources, holds, gives }, what
+//                      they lay between them, and what they give in thirty seconds, or null if any
+//                      of them has no mouth to say it by
+//   climb(gifts)       how high a held burn lifts a player holding these gifts, in pixels
+//   floats()           how deep still water lifts a player standing in it, in pixels
+export function makeLook(level, kinds = KINDS) {
+  const base = level.base;
+  const tile = (tx, ty) => (tx < 0 || ty < 0 || tx >= W || ty >= H ? ROCK : level.tiles[ty * W + tx]);
+  const mask = (cx, cy) => (cx < 0 || cy < 0 || cx >= GW || cy >= GH ? SOLID_WATER | SOLID_PLAYER : base[cy * GW + cx]);
+  const open = (cx, cy, solid) => !(mask(cx, cy) & SOLID_WATER) && !solid?.(cx, cy);
+  const at = (i) => ({ x: Math.floor((i % GW) / CPT), y: Math.floor(Math.floor(i / GW) / CPT) });
+
+  function flood(from, solid = null) {
+    const run = new Int16Array(GW * GH).fill(-1);
+    const queue = [];
+    const put = (cx, cy, r) => {
+      if (r > RUN || !open(cx, cy, solid)) return;
+      const i = cy * GW + cx;
+      if (run[i] >= 0 && run[i] <= r) return;
+      run[i] = r;
+      queue.push(i);
+    };
+    for (const [cx, cy] of from) put(cx, cy, 0);
+    let drain = null;
+    let rest = -1;
+    for (let q = 0; q < queue.length; q++) {
+      const i = queue[q];
+      const cx = i % GW;
+      const cy = (i - cx) / GW;
+      if (base[i] & DRAIN) {
+        drain ??= i;
+        continue;
+      }
+      if (open(cx, cy + 1, solid)) put(cx, cy + 1, 0);
+      else {
+        if (rest < 0 || cy > Math.floor(rest / GW)) rest = i;
+        put(cx - 1, cy, run[i] + 1);
+        put(cx + 1, cy, run[i] + 1);
+      }
+    }
+    return { seen: (cx, cy) => cx >= 0 && cy >= 0 && cx < GW && cy < GH && run[cy * GW + cx] >= 0, drain: drain === null ? null : at(drain), rest: rest < 0 ? null : at(rest), restCell: rest };
+  }
+
+  function stands(from, particles, solid = null) {
+    const f = flood(from, solid);
+    const none = { spills: true, surface: null, depth: () => 0 };
+    if (f.drain || f.restCell < 0) return none;
+    const cells = particles / T.rest;
+    const sx = f.restCell % GW;
+    const sy = (f.restCell - sx) / GW;
+    // The cells joined to where the water rests with nothing over the line, and whether a drain is
+    // among them.
+    const region = (line) => {
+      const mark = new Uint8Array(GW * GH);
+      const list = [sy * GW + sx];
+      mark[list[0]] = 1;
+      let drained = false;
+      for (let q = 0; q < list.length && list.length < 40000; q++) {
+        const i = list[q];
+        if (base[i] & DRAIN) drained = true;
+        const cx = i % GW;
+        const cy = (i - cx) / GW;
+        for (const [x, y] of [[cx - 1, cy], [cx + 1, cy], [cx, cy - 1], [cx, cy + 1]]) {
+          if (y < line || !open(x, y, solid) || mark[y * GW + x]) continue;
+          mark[y * GW + x] = 1;
+          list.push(y * GW + x);
+        }
+      }
+      return { mark, count: list.length, drained: drained || list.length >= 40000 };
+    };
+    let below = { mark: new Uint8Array(GW * GH), count: 0 };
+    for (let line = sy; line >= Math.max(0, sy - 128); line--) {
+      const r = region(line);
+      if (r.drained) return { ...none, surface: (line + 1) * CELL, depth: depthIn(below.mark, line + 1) };
+      if (r.count >= cells) {
+        const surface = line + 1 - (cells - below.count) / Math.max(1, r.count - below.count);
+        return { spills: false, surface: surface * CELL, depth: depthIn(r.mark, surface) };
+      }
+      below = r;
+    }
+    return none;
+  }
+  // How deep water standing to a line (in cells) is over each column of a region.
+  const depthIn = (mark, line) => (cx) => {
+    let cy = Math.max(0, Math.floor(line));
+    while (cy < GH && !mark[cy * GW + cx]) cy++;
+    if (cy >= GH) return 0;
+    while (cy < GH && mark[cy * GW + cx]) cy++;
+    return Math.max(0, (cy - line) * CELL);
+  };
+
+  let laid = null;
+  function sources() {
+    if (laid) return laid;
+    laid = [];
+    for (const def of level.parts) {
+      const kind = kinds[def.kind];
+      if (!isSource(kind, def)) continue;
+      const cells = new Set();
+      let holds = 0;
+      kind.lay?.(def, () => 0.5, (x, y) => {
+        holds++;
+        cells.add(Math.floor(y / CELL) * GW + Math.floor(x / CELL));
+      });
+      const mouth = Number.isInteger(def.plug?.w) && def.plug.w > 0 ? def.plug.w : null;
+      const gives = mouth ? Math.min(Math.round(holds * (1 - POUR.keeps)), Math.round(pours(mouth) * POUR.seconds)) : null;
+      laid.push({ id: def.id, kind: def.kind, def, holds, mouth, gives, from: [...cells].map((i) => [i % GW, Math.floor(i / GW)]) });
+    }
+    return laid;
+  }
+  const floods = new Map();
+  function feeds([x0, y0, x1, y1]) {
+    const into = sources().filter((s) => {
+      if (!floods.has(s.id)) floods.set(s.id, flood(s.from));
+      const f = floods.get(s.id);
+      for (let cy = y0; cy < y1; cy++) for (let cx = x0; cx < x1; cx++) if (f.seen(cx, cy)) return true;
+      return false;
+    });
+    return { sources: into, holds: into.reduce((n, s) => n + s.holds, 0), gives: into.every((s) => s.gives !== null) ? into.reduce((n, s) => n + s.gives, 0) : null };
+  }
+
+  return { tile, mask, open, flood, stands, sources, feeds, climb: (gifts) => climb(gifts, kinds), floats: () => floats(kinds) };
 }

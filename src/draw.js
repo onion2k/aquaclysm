@@ -481,7 +481,7 @@ function findChains(at, keep) {
 // What is on screen this frame, in level pixels, for anything to ask before it draws, and what
 // each picture is handed as `view`: with the level's `place`, the part's `own`, set for each, and
 // the picture's clock.
-const view = { x: 0, y: 0, w: 0, h: 0, place: null, own: null, clock: 0 };
+const view = { x: 0, y: 0, w: 0, h: 0, place: null, own: null, clock: 0, controls: null };
 const seen = (x, y, w, h) => onScreen(view, x, y, w, h);
 const ownOf = (art, part) => (art.own[part.id] ??= {});
 
@@ -512,7 +512,7 @@ export function drawBack(ctx, art, g, cam) {
   const cy = Math.round(cam.y);
   const vw = ctx.canvas.width;
   const vh = ctx.canvas.height;
-  Object.assign(view, { x: cx, y: cy, w: vw, h: vh, place: art.place, clock: cam.clock ?? g.time });
+  Object.assign(view, { x: cx, y: cy, w: vw, h: vh, place: art.place, clock: cam.clock ?? g.time, controls: cam.controls ?? null });
   remember(art.memory, g);
 
   if (vw > art.far.width || vh > art.far.height) {
@@ -590,7 +590,7 @@ export function drawFront(ctx, art, g, cam) {
   const cy = Math.round(cam.y);
   const vw = ctx.canvas.width;
   const vh = ctx.canvas.height;
-  Object.assign(view, { x: cx, y: cy, w: vw, h: vh, place: art.place, clock: cam.clock ?? g.time });
+  Object.assign(view, { x: cx, y: cy, w: vw, h: vh, place: art.place, clock: cam.clock ?? g.time, controls: cam.controls ?? null });
   remember(art.memory, g);
   ctx.clearRect(0, 0, vw, vh);
   ctx.save();

@@ -1,6 +1,6 @@
 # Finish: comfort, access, and a phone
 
-State: building, 2026-11-13, on branch `juice`. The user set the order the same day: this
+State: landed, 2026-11-14, on branch `juice`, but for a speed baseline to be recorded on a quiet machine and what only a phone in the user's hand can say. The user set the order the same day: this
 pass first, then `plans/faster-levels.md`. Parts A, B and D are being built side by side
 while level three is finished; C follows A, and E comes last. Pass 5 of `plans/great.md`.
 
@@ -129,21 +129,34 @@ Files: `index.html`, `manifest.json`, icon files, `tools/phone.mjs` (new), `src/
   written by hand.
 - The unused `hint` machinery in `src/hud.js` goes.
 - The speed baseline (`tools/perf.json`) recorded again with the machine quiet.
+- With motion still, going under still wobbles and fringes the picture: the post pass's `wet` carries the wobble, the fringe and the tint together, so part A passes it whole. Split them in the shader, so still has no wobble or fringe and keeps the tint.
 
 Files: `src/post.js`, `src/panel.js` (`HINTS`), `tools/sparks.mjs`, `tools/perf.mjs`,
 `src/hud.js` (the hint only). Not built beside B, which draws in `src/hud.js` too, unless
 their functions are seen not to meet.
+
+## Found while building, to be put right in a later part
+
+- The title's level lines are about 23 CSS pixels tall on a phone, under the 48 the buttons
+  keep: with ten levels the list wants taller lines on a coarse pointer and a list that
+  scrolls. For whoever is next in `src/hud.js` and `src/shell.js` after part A (part C).
+- On a phone the settings screen's choices are about 18 CSS pixels tall and its entry on
+  the title is as small: the same fault as the title's lines, for the same part.
+- The title's line of words under the name runs across the first room's wall picture
+  behind it and the two are hard to read together.
+- The frost-plug lesson, for every level with a leaking vessel: the frost cannot freeze a
+  grate, only the three rows of cells over it, so the water must stand over the leak.
 
 ## Order
 
 A first, then C on top of it. B and D beside A (their files do not meet A's but for a line
 in `src/hud.js` and `src/main.js`). E last, or beside C.
 
-- [ ] A. Settings, and a still screen
-- [ ] B. Told by shape as well as colour
-- [ ] C. A gamepad, and keys that can be changed
-- [ ] D. A phone, as far as one can be built for without one
-- [ ] E. Loose ends
+- [x] A. Settings, and a still screen (landed 2026-11-13)
+- [x] B. Told by shape as well as colour (landed 2026-11-13)
+- [x] C. A gamepad, and keys that can be changed (landed 2026-11-14)
+- [x] D. A phone, as far as one can be built for without one (landed 2026-11-13)
+- [x] E. Loose ends (landed 2026-11-14)
 
 ## For the user, with a phone in hand
 
@@ -155,8 +168,49 @@ Written here so it is not lost; none of it can be checked without them.
   `https` address (Tailscale's `serve`, or Cloudflare's tunnel); or the repository's pages
   on GitHub, which for a private repository needs a paid plan or the repository made
   public.
-- **What to try:** does it start (WebGPU on iOS wants a recent Safari); do the thumbs find
-  the buttons without looking; can the jet and the freeze be worked together; does the
-  buzz feel right or is it too much; does it hold its frames in level one's wettest room,
-  and what tier does the governor settle on; does the phone get hot in ten minutes; does
-  the sound start on the first touch.
+- **What part D could not say.** `tools/phone.mjs` holds the boxes, the touches, the screens,
+  the turn, the governor's start and the sub-path on an emulated phone (667 by 375 and 844 by
+  390, the notch on either side). It cannot say how any of it feels, whether a real notch
+  reports the insets it emulates, or how fast the liquid runs on a phone's GPU: it runs dry.
+- **A known small target.** The title's level lines are about 22 to 23 CSS pixels high on a
+  phone, and the cleared screen's line to the next level about 24: under the 48 every button
+  is held to. They are drawn by the readouts (`src/hud.js`), and a later part puts them
+  right; `tools/phone.mjs` prints their heights and does not fail on them.
+- **What to try, in order, and what each is looking for:**
+  1. **It starts.** Open the address in Safari (iOS 26 or later has WebGPU) or Chrome on
+     Android. Looking for: the title with the water rising in the name, not the message
+     that WebGPU is missing. If it is missing, say which phone and browser.
+  2. **Upright first.** Hold the phone upright as it loads. Looking for: the card that says
+     to turn it, in the game's lettering, and nothing of the game showing round it.
+  3. **On its side.** Looking for: the picture clear of the notch on both sides (turn it
+     both ways round), the readouts along the top left all readable and not under the notch
+     or a rounded corner, and the four round buttons top right clear of the corner.
+  4. **The title by thumb.** Tap level one's line. Looking for: whether the line is easy to
+     hit at its 23 pixels, or whether a tap lands on the wrong line.
+  5. **The thumbs on the buttons.** Walk with the left thumb, jet with the right, without
+     looking down. Looking for: whether either thumb drifts off its button, and whether a
+     thumb resting at the bottom corner presses anything by accident (the home bar on an
+     iPhone sits under the bottom edge).
+  6. **Jet and freeze together.** In the room with the ice (the freeze button shows when the
+     game wants it), hold the jet and roll the right thumb left onto the freeze, about 80
+     pixels from the jet's middle, a little lower than it was. Looking for: reaching it
+     without lifting off the jet, and the jet not let go when the freeze is pressed. Then
+     all four at once: left or right, jet and freeze.
+  7. **Turn it mid-run.** While playing, turn the phone upright, wait, turn it back. Looking
+     for: the card, then the run going on from exactly where it was, the clock not having
+     run on. Then pause by hand, turn it and back: it should still be paused.
+  8. **Pause and restart by thumb.** The pause button top right, a tap to go on; pause again
+     and the restart arrow. Looking for: no tap that lands on the wrong button.
+  9. **Sound.** Looking for: no sound until the first touch, then sound at once; the sound
+     button turns it off and on.
+  10. **The buzz.** A hard landing, the fuel running out, the exit. Looking for: whether it
+      is felt, and whether it is too much.
+  11. **The frames.** Play level one into its wettest room, where the tank empties. Looking
+      for: whether it stays smooth, and what tier the governor settles on (the backtick
+      panel is not to hand on a phone: `?panel` on the address shows it). The governor
+      starts a phone at tier 1 and raises it after twenty quick seconds.
+  12. **Ten minutes.** Looking for: whether the phone gets hot, and whether the frames fall
+      as it does.
+  13. **From the home screen.** Add it to the home screen. Looking for: the pixel icon,
+      sharp, named Sluice; started from there, it fills the screen with no browser bar and
+      stands on its side.

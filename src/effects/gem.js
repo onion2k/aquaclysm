@@ -10,6 +10,8 @@ export default {
     sparks: { gemGlint: 0.035, driftGlint: 0.6 },
   },
   buzz: { gem: [8] },
+  // The drift's start throws nothing up: the gem sheds its glints for as long as it drifts (`moving`).
+  unseen: { drift: 'the drifting gem sheds glints of its own while it moves' },
   sounds: {
     // A small bell with a grace note over it, one step up the scale for each gem held.
     gem(say, e) {

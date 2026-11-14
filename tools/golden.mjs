@@ -15,6 +15,7 @@
 // they sit in: the trace holds however the next pass lays out its sensors, as long as each box
 // is the same box. Readings arrive 2 to 12 steps late, with the boxes they were read in, as the
 // real liquid's do. Where the script puts the player somewhere, it does what `teleport` does.
+import './steady.mjs';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { buildLevel, CELL } from '../src/level.js';
 import { createGame, step, probeRects, PROBES } from '../src/game.js';

@@ -13,7 +13,7 @@ import { createLiquid } from './liquid.js';
 import { returnTable } from './returns.js';
 import { createPost, P } from './post.js';
 import { createArt, drawBack, drawFront, DRAW } from './draw.js';
-import { drawHud } from './hud.js';
+import { drawHud, HUD } from './hud.js';
 import { createInput, CONTROLS } from './input.js';
 import { createCamera, CAM } from './camera.js';
 import { createFx, FX } from './fx.js';
@@ -22,6 +22,8 @@ import { collectLights, MAX_LIGHTS, LIGHT_FLOATS, LIGHTS } from './lights.js';
 import { loadSave, saveRun, loadFound, noteFound } from './save.js';
 import { createShell, createGovernor, createSplits, splitDelta, medalFor, nextMedal, buzzFor, progress, marksOf, marksAdded } from './shell.js';
 import { createRecorder, createGhost, drawGhost } from './ghost.js';
+import { controlsShown } from './settings-screen.js';
+import { loadSettings, saveSettings, putBack, nextChoice, withChoice, withKey, motionOf, pictureOf, asksReducedMotion } from './settings.js';
 import { T } from './tuning.js';
 
 const SEED = 1;
@@ -84,6 +86,8 @@ if (!dry && !query.has('flat')) {
 
 const camera = createCamera(layers.front.width, layers.front.height);
 const fx = createFx();
+// The effects as the lights are gathered from them: their flashes as strong as motion allows.
+const litFx = { view: fx.view, lights: (put) => fx.lights(put, motion) };
 const sound = createSound();
 const lights = new Float32Array(MAX_LIGHTS * LIGHT_FLOATS);
 // The last few hundred events, kept for a test to read.
@@ -95,8 +99,25 @@ const log = [];
 const pinnedAt = Number(query.get('quality'));
 const pinned = query.has('quality') && [0, 1, 2].includes(pinnedAt) ? pinnedAt : null;
 const governor = createGovernor();
-governor.pinned = pinned !== null;
-let quality = pinned ?? 2;
+
+// What the player chose of how the game is shown and heard (`src/settings.js`): how much the
+// screen moves, the post pass held at a tier or left to the governor, and the sound. The game
+// never reads them. A tier the address pins comes before the player's, for the tools.
+let settings = loadSettings(globalThis.localStorage, { reducedMotion: asksReducedMotion() });
+// How much of the screen's motion is shown, from 0 to 1: handed to the camera, and multiplied
+// into the shake and the flashes the post pass is passed.
+let motion = 1;
+const held = () => pinned ?? pictureOf(settings);
+let quality = held() ?? 2;
+function useSettings(next, keep = true) {
+  settings = keep ? saveSettings(next) : next;
+  motion = motionOf(settings);
+  camera.motion = motion;
+  muted = settings.sound === 'off';
+  governor.pinned = held() !== null;
+  // A tier held is held at once; the governor given back starts from where it had got to.
+  quality = held() ?? governor.quality;
+}
 
 // What the title shows of every level, worked out once: how many gems and blooms it has, which
 // is counted as the game counts them (each kind's `tally`), its medals, and whether it has a
@@ -116,7 +137,7 @@ let bests = LEVELS.map((l) => loadSave(l.id).best);
 const named = new URLSearchParams(location.search).get('level');
 const openNow = () => progress(bests).map((p, i) => p.open || LEVELS[i].id === named);
 // The session around the game, and what the run being played is judged against.
-const shell = createShell(query.has('play') ? 'playing' : 'title', LEVELS.length, LEVELS.findIndex((l) => l.id === askedFor), openNow());
+const shell = createShell(query.has('play') ? 'playing' : 'title', LEVELS.length, LEVELS.findIndex((l) => l.id === askedFor), openNow(), matchMedia('(pointer: coarse)').matches);
 // When a start was last asked of a level that is shut, by the shell's clock, for the title to
 // say what opens it.
 let shutAt = null;
@@ -135,7 +156,8 @@ let lastSplit = null;
 // The run as it stood at the exit, for the cleared screen: the game goes on stepping behind
 // it, and what is found after the exit is not the run's.
 let run = null;
-// Whether the player turned the sound off; a pause quietens it too without forgetting that.
+// Whether the player turned the sound off (the settings' sound, which M works too); a pause
+// quietens it too without forgetting that.
 let muted = false;
 // A picture clock: the game's own while playing, and the title's and the cleared screen's
 // steps too, so what shimmers in the picture never stops but on the pause.
@@ -148,11 +170,15 @@ const BLEND = 1.1;
 const LET_GO = Object.fromEntries(CONTROLS.map((k) => [k, false]));
 
 const quieten = () => sound.setMuted(muted || shell.state === 'paused');
+// The settings as they were left, put to use: the camera's motion, the tier, the sound.
+useSettings(settings, false);
+quieten();
 
 // What the readouts last drew to be touched, and the one a touch landed on, which the touch is
 // then said to be on: a level's line on the title, or the next level on the cleared screen.
 let targets = [];
 let touched = null;
+let pressedOn = '';
 
 // Plays another level from the registry: everything made of a level is made again, its record
 // is read, and the run begins again on it.
@@ -191,6 +217,8 @@ const buzz = (e) => {
       // A browser that refuses a buzz loses the buzz and nothing else.
     }
   }
+  // A pad rumbles for the same, as strongly as motion allows: not at all with motion still.
+  if (pattern) input.rumble(pattern, motion);
 };
 
 const canFull = !!(document.fullscreenEnabled || document.webkitFullscreenEnabled);
@@ -226,18 +254,36 @@ function act(what) {
     restart();
     if (shell.state === 'title') shell.start();
     else shell.again();
-  } else if (what === 'mute') muted = !muted;
+  } else if (what === 'mute') useSettings(withChoice(settings, 'sound', muted ? 'on' : 'off'));
   else if (what === 'fullscreen') toggleFullscreen();
+  else if (what === 'settings') shell.screen();
+  else if (what === 'back') shell.unscreen();
+  else if (what === 'putBack') useSettings(putBack(globalThis.localStorage, { reducedMotion: asksReducedMotion() }), false);
+  else if (what && typeof what === 'object' && shell.settings) {
+    // What the settings screen asked for: a line chosen, a setting moved on or set.
+    if (Number.isInteger(what.line)) shell.settings.line = what.line;
+    else if (what.screen) Object.assign(shell.settings, what.screen);
+    else if (what.bind) {
+      // A key given to a control, kept, or refused and said so.
+      const given = withKey(settings, what.bind.control, what.bind.slot, what.bind.code);
+      shell.settings.controls = { ...shell.settings.controls, waiting: false, said: given.refused ?? null };
+      useSettings(given.settings);
+    }
+    else if (what.change) useSettings(withChoice(settings, what.change, nextChoice(settings, what.change, what.by)));
+    else if (what.set) useSettings(withChoice(settings, what.set, what.to));
+  }
   quieten();
   document.body.dataset.shell = shell.state;
+  document.body.dataset.settings = shell.settings ? 'open' : '';
 }
 
 // The tuning panel, another part's, mounted on `?panel` or the backtick and taken down by the
 // backtick again. It is fetched only when asked for, so a game that never asks runs as it did.
 // It is handed each module's knobs, the one object of numbers at the top of each, and `stats`,
 // which the frame keeps up to date: the wall time since the last frame, the wall time this one
-// spent stepping the game and the liquid, how many steps that was, and the post pass's quality.
-const stats = { frames: 0, frameMs: 0, stepMs: 0, steps: 0, quality };
+// spent stepping the game and the liquid, how many steps that was, the post pass's quality, and the
+// GPU's own time for the post pass and the liquid (`{ post, liquid, now }` in ms, or `{ none }` saying why not).
+const stats = { frames: 0, frameMs: 0, stepMs: 0, steps: 0, quality, gpu: null };
 const knobs = { game: T, sparks: FX, camera: CAM, lights: LIGHTS, lens: P, sound: S, picture: DRAW, rules: ruleKnobs() };
 let panel = null;
 let panelAsked = false;
@@ -262,17 +308,25 @@ async function togglePanel() {
 if (query.has('panel')) togglePanel();
 
 const input = createInput({
-  // The backtick is the panel's alone: on the title it does not start the game as other keys do.
-  onKey: (code) => (code === 'Backquote' ? togglePanel() : act(shell.key(code))),
+  // The backtick is the panel's alone: on the title it does not start the game as other keys do;
+  // only a control waiting for a key is told of it, to refuse it.
+  onKey: (code) => (code === 'Backquote' && !shell.settings?.controls?.waiting ? togglePanel() : act(shell.key(code))),
+  keysOf: () => settings.keys,
   onTap: (on) => {
     // A touch on something the readouts drew is on that thing. A level touched on the title is
     // chosen before the touch starts it.
     const target = on === 'screen' ? touched : null;
     touched = null;
+    // A touch lifted on a screen other than the one it went down on is not a tap on it.
+    if (on === 'screen' && pressedOn !== `${shell.state}${!!shell.settings}`) return;
     if (target && Number.isInteger(target.level) && shell.state === 'title' && shell.choose(target.level)) switchLevel(LEVELS[shell.chosen].id);
     act(shell.touch(target ?? on));
   },
   onFirstTouch: () => sound.unlock(),
+  // A pad's button freshly pressed, as the shell says it means.
+  onPad: (button) => act(shell.pad(button)),
+  // A thumb drawn along the title's list turns it, a line for each line's height it goes.
+  onDrag: (dy, fresh) => shell.drag(dy / (layers.hud.getBoundingClientRect().height / layers.hud.height) / HUD.levelsGapTouch, fresh),
 });
 // Where a touch landed on the readouts, found before the input is told of it (this listens on the
 // way down, the input on the way back up), in the readouts' own pixels.
@@ -283,12 +337,34 @@ addEventListener(
     const x = ((e.clientX - box.left) / box.width) * layers.hud.width;
     const y = ((e.clientY - box.top) / box.height) * layers.hud.height;
     touched = targets.find((t) => x >= t.x && x < t.x + t.w && y >= t.y && y < t.y + t.h)?.on ?? null;
+    pressedOn = `${shell.state}${!!shell.settings}`;
   },
   { capture: true },
 );
 // A hidden tab is paused, and stays paused when it comes back, for the player to go on.
 document.addEventListener('visibilitychange', () => document.hidden && act('pause'));
 document.body.dataset.shell = shell.state;
+
+// A phone. Its picture starts a tier lower than a desk's, and the governor raises it if the
+// frames let it; `?quality=N` still holds. Held upright, the card in index.html asks for it to
+// be turned, and a game being played is paused behind it, then goes on when it is turned back,
+// as it was: only a pause the turn made is undone by turning back, and a touch on the card is
+// not a touch on the game.
+if (matchMedia('(pointer: coarse)').matches && pinned === null) quality = governor.quality = 1;
+const upright = matchMedia('(pointer: coarse) and (orientation: portrait)');
+let turnedAway = false;
+const turned = () => {
+  if (upright.matches && shell.state === 'playing') {
+    act('pause');
+    turnedAway = true;
+  } else if (!upright.matches && turnedAway) {
+    turnedAway = false;
+    if (shell.state === 'paused') act('resume');
+  }
+};
+upright.addEventListener('change', turned);
+turned();
+for (const type of ['pointerdown', 'pointerup']) document.getElementById('rotate').addEventListener(type, (e) => e.stopPropagation());
 
 // The two counts a run is saved with, as so many of so many: none of none for a level without them.
 const NONE = { got: 0, total: 0, at: null };
@@ -376,11 +452,12 @@ function tick() {
 // and back, read from the shell's clock, in whole pixels like every other view.
 const VIEW_W = layers.front.width;
 const VIEW_H = layers.front.height;
+// With motion still, the drift stands and the view stays where the player stands.
 function titleView() {
   const home = camera.view();
   const maxX = Math.max(0, PX_W - VIEW_W);
   const maxY = Math.max(0, PX_H - VIEW_H);
-  const k = 0.5 - 0.5 * Math.cos((shell.clock * Math.PI * 2) / 90);
+  const k = motion > 0 ? 0.5 - 0.5 * Math.cos((shell.clock * Math.PI * 2) / 90) : 0;
   return { x: Math.round(home.x + (maxX * 0.62 - home.x) * k), y: Math.round(home.y + (maxY * 0.35 - home.y) * k) };
 }
 function view() {
@@ -426,55 +503,81 @@ function ui() {
     against,
     run,
     found,
+    // How much of the screen's motion is shown: with none, the readouts blink nothing.
+    motion,
+    // The settings screen, when it is open: the line chosen, the settings, the tier the post pass is at.
+    settings: shell.settings && { ...shell.settings, values: settings, quality },
   };
 }
 
+// What the post pass was last passed of the shake and the flashes (see `frame`).
+const passed = { shake: 0, flash: 1, wet: 0, motion: 1 };
+
 let last = performance.now();
 let owed = 0;
+// `?speed=N`, for the tools: N steps are owed for each one, and as many as 3N run in a frame.
+const speed = Math.max(1, Math.floor(Number(query.get('speed'))) || 1);
 function frame(now) {
+  input.poll();
   const ms = now - last;
   last = now;
   // The governor is the one thing that reads the wall clock, and it only ever sets the quality.
-  if (pinned === null && !document.hidden) quality = governor.feed(ms);
-  owed += Math.min(0.1, ms / 1000);
+  if (held() === null && !document.hidden) quality = governor.feed(ms);
+  owed += speed * Math.min(0.1, ms / 1000);
   // A slow frame is caught up three steps at most; beyond that the game slows rather than spirals.
   const stepping = performance.now();
   let n = 0;
-  while (owed >= T.step && n < 3) {
+  while (owed >= T.step && n < 3 * speed) {
     tick();
     owed -= T.step;
     n++;
   }
-  if (n === 3) owed = 0;
+  if (n === 3 * speed) owed = 0;
   // Counted, so that whoever reads the stats can tell a new frame from a quiet one whose times happen to match.
   stats.frames++;
   stats.frameMs = ms;
   stats.stepMs = performance.now() - stepping;
   stats.steps = n;
   stats.quality = quality;
+  stats.gpu = post ? post.gpu() : { none: dry ? 'no GPU in dry mode' : 'no post pass' };
 
   // A control beyond the three has its button only while the game wants it.
   input.show('freeze', game.wants.freeze);
   // The picture is handed its clock with the view, so that what flickers in it runs on the title.
-  const cam = { ...view(), clock: shown };
+  // And what the wall picture of the controls is to show: the keys as they are bound, a pad's
+  // buttons when a pad was the last thing used, or the on-screen buttons on a phone.
+  const cam = { ...view(), clock: shown, controls: controlsShown(input.last, settings.keys) };
   drawBack(backCtx, art, game, cam);
   fx.drawBack(backCtx, cam);
   drawFront(frontCtx, art, game, cam);
   ghostDrawn = (shell.state === 'playing' || shell.state === 'paused') && drawGhost(frontCtx, ghost, game.time, cam, game.player);
   fx.drawFront(frontCtx, cam);
   targets = drawHud(hudCtx, game, ui()) ?? [];
+  // What the post pass is passed of the shake and the flashes is as much as motion allows; it is
+  // worked out with no post pass too, for a tool to read (`sluice.passed`).
+  passed.shake = camera.shake * motion;
+  passed.flash = motion;
+  // A player floating with their head out is mostly wet, and the lens should not be: it goes
+  // under only over the last quarter, as the head does. Under, the picture is tinted whatever the
+  // motion, and wobbles and splits its colour as much as motion allows.
+  passed.wet = Math.max(0, (game.player.wet - 0.75) * 4);
+  passed.motion = motion;
   if (post) {
-    const lightCount = collectLights(game, fx, lights);
-    // A player floating with their head out is mostly wet, and the lens should not be: it goes
-    // under only over the last quarter, as the head does.
-    const under = Math.max(0, (game.player.wet - 0.75) * 4);
-    post.draw({ cam, time: shown, lights, lightCount, shake: camera.shake, wet: under, quality });
+    const lightCount = collectLights(game, litFx, lights);
+    post.draw({ cam, time: shown, lights, lightCount, shake: passed.shake, wet: passed.wet, motion: passed.motion, quality });
   } else {
     liquid.draw(cam.x, cam.y, shown);
   }
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
+
+// The inlets as the liquid has them now, for `kept` in the test API: the table it was last laid with,
+// and every change the game has relayed since.
+let inlets = [...(returns ?? [])];
+const [lay, inlet] = [liquid.reset, liquid.source];
+liquid.reset = (p, s = []) => (inlets = [...s], lay(p, s));
+liquid.source = (i, e) => ((inlets[i] = e), inlet(i, e));
 
 // The test API, and the same thing for poking at the game from the console: read the state,
 // move the player, hold a control ({ left, right, jet, freeze }), see what has happened, and
@@ -567,6 +670,15 @@ window.sluice = {
     return quality;
   },
   governor,
+  // The player's settings as they stand, and the settings screen, if it is open: `{ motion, picture,
+  // sound, open, line, from, motionShown }`. And what the post pass was last passed of the shake and
+  // the flashes, how far under, and the motion the wobble and colour split under water are given (`{ shake, flash, wet, motion }`, worked out with no post pass too).
+  get settings() {
+    return { ...settings, open: !!shell.settings, line: shell.settings?.line ?? null, from: shell.settings?.from ?? null, controls: shell.settings?.controls ?? null, shown: shell.settings?.keys ?? null, motionShown: camera.motion };
+  },
+  get passed() {
+    return { ...passed };
+  },
   // The title's list as it stands: the chosen level's place, the first listed, which levels are
   // open and which cleared, and what the readouts last drew to be touched, each `{ on, x, y, w,
   // h }` in the readouts' pixels.
@@ -624,5 +736,27 @@ window.sluice = {
     let s = '';
     for (let i = 0; i < cells.length; i += 0x8000) s += String.fromCharCode.apply(null, cells.subarray(i, i + 0x8000));
     return { w: GW, h: GH, time: game.time, particles, cells: btoa(s) };
+  },
+  // For tools/kept/keep.js alone, which keeps a play at the start of each beat and begins it again
+  // there (`node tools/play.mjs --keep`, `--from`): `take()` gives what the page holds of the run
+  // beside the game's snapshot (every particle as the liquid has it, the inlets as they are now, the
+  // last readings and their boxes, the splits); `put(kept)` begins the run there, as a restart does
+  // and then with the game restored, the liquid laid from the particles and given back its readings,
+  // the splits and the log as they were. The game never calls either.
+  kept: {
+    async take() {
+      return { particles: liquid.readParticles ? await liquid.readParticles() : new Float32Array(0), sources: inlets.slice(), sensors: liquid.sensors.slice(), seen: liquid.seen.slice(), splits: [...splits.times] };
+    },
+    async put(k) {
+      const { restore } = await import('./game.js');
+      restart();
+      restore(game, k.snapshot);
+      liquid.reset(k.particles, k.sources);
+      liquid.sensors.set(k.sensors);
+      liquid.seen.set(k.seen);
+      splits.times.splice(0, splits.times.length, ...k.splits);
+      log.splice(0, log.length, ...k.log);
+      camera.reset();
+    },
   },
 };

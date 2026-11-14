@@ -14,7 +14,7 @@
 // needs (see FOUNTAIN).
 //
 //   { kind: 'fountain', id, from, x, y, rise, water }
-import { TILE, CELL, CPT, DRAIN, SOLID_WATER, GW } from '../levels/grid.js';
+import { TILE, CELL, CPT, DRAIN, SOLID_WATER, SOLID_PLAYER, GW } from '../levels/grid.js';
 import { T } from '../tuning.js';
 
 // What the column was measured to do with the real liquid, on the GPU and the CPU adapter alike,
@@ -34,6 +34,10 @@ export const FOUNTAIN = {
   short: 10,
   perSpeed: 6,
   fastest: 570,
+  // What its lint holds a level to, from the same measurements: the column takes a player up with
+  // their middle within `foot` pixels of the nozzle's, and its shaft is `shaft` tiles wide or more.
+  foot: 4,
+  shaft: 9,
 };
 
 // The inlet is a sliver just over the grate, a pixel in from each side of the nozzle, so that
@@ -62,6 +66,69 @@ export default {
     },
   },
   source: true,
+  // What its builders learnt (and FOUNTAIN says): a drain under the nozzle, which `create` refuses a
+  // fountain without; a wall against one side of the nozzle, which stops a player walked into it
+  // with their middle within FOUNTAIN.foot pixels of the nozzle's, where the column takes them up; a
+  // shaft nine tiles wide or more where it holds them, or its water falls back on them; a ledge to
+  // step off onto, its top a tile under where it holds their feet; and a floor that leads what it
+  // throws to a drain, from wherever it falls about its head.
+  lint(def, level, look) {
+    const said = [];
+    const where = `the fountain "${def.id}" at tile ${def.x}, ${def.y}`;
+    const x0 = Math.round(def.x * CPT);
+    const floor = def.y * CPT;
+    const mid = (def.x + 0.5) * TILE;
+    let drained = Number.isInteger(def.y) && Number.isInteger(def.x * 2);
+    for (let cx = x0; drained && cx < x0 + CPT; cx++) drained = !!(look.mask(cx, floor + CPT + 1) & DRAIN) && !(look.mask(cx, floor) & SOLID_WATER);
+    if (!drained) said.push(`${where} stands on no drain: lay a grate over a drain's pit under its nozzle (\`drain(x0, x1, y)\`), a whole or a half tile across`);
+    // The nearest wall on each side at the player's feet, within a tile of the nozzle.
+    const walled = [-1, 1].some((side) => {
+      for (let k = 0; k < CPT * 2; k++) {
+        const cx = side < 0 ? x0 - 1 - k : x0 + CPT + k;
+        if (!(look.mask(cx, floor - 1) & SOLID_PLAYER)) continue;
+        const middle = side < 0 ? (cx + 1) * CELL + T.playerW / 2 : cx * CELL - T.playerW / 2;
+        return Math.abs(middle - mid) <= FOUNTAIN.foot;
+      }
+      return false;
+    });
+    if (!walled) said.push(`${where} has no wall against a side of its nozzle: the column takes a player up only with their middle within ${FOUNTAIN.foot} pixels of the nozzle's, so stand a wall flush with one side for them to walk into`);
+    // The shaft, over the two tiles where the player is held and the tile over them.
+    const held = def.y - def.rise;
+    for (let ty = held - 3; ty < held; ty++) {
+      const cy = ty * CPT + CPT / 2;
+      if (!look.open(x0 + 1, cy)) continue;
+      let a = x0 + 1;
+      let b = x0 + 1;
+      while (a > 0 && look.open(a - 1, cy)) a--;
+      while (b < GW - 1 && look.open(b + 1, cy)) b++;
+      const wide = (b - a + 1) / CPT;
+      if (wide < FOUNTAIN.shaft) {
+        said.push(`${where} rises in a shaft ${wide} tiles wide at row ${ty}, where it holds the player: its water falls back on them in a shaft under ${FOUNTAIN.shaft} tiles, and lets them down; widen it`);
+        break;
+      }
+    }
+    // A ledge beside the column, its top a tile under the feet it holds, with air over it.
+    const nx = Math.floor(def.x);
+    let ledge = false;
+    for (let dx = 1; dx <= 5 && !ledge; dx++)
+      for (const tx of [nx - dx, Math.ceil(def.x) + dx]) {
+        const top = (held + 1) * CPT;
+        if (look.mask(tx * CPT + 1, top) & SOLID_PLAYER && !(look.mask(tx * CPT + 1, top - 1) & SOLID_PLAYER)) ledge = true;
+      }
+    if (!ledge) said.push(`${where} holds the player's feet at row ${held} and has no ledge to step off onto: lay one beside the column with its top at row ${held + 1}, a tile under the feet, since they bob by a few pixels there; grate, so the spray falls through it`);
+    // Where its water falls: about its head, across the shaft, let go and followed down.
+    const head = Math.max(0, Math.round((def.y * TILE - def.rise * TILE - FOUNTAIN.short) / CELL));
+    for (let dx = -4; dx <= 4; dx++) {
+      const cx = x0 + 1 + dx * CPT;
+      if (!look.open(cx, head)) continue;
+      const f = look.flood([[cx, head]]);
+      if (!f.drain) {
+        said.push(`${where} throws water that falls about tile ${Math.floor(cx / CPT)}, ${Math.floor(head / CPT)} and comes to lie still${f.rest ? ` at tile ${f.rest.x}, ${f.rest.y}` : ''}, where it never comes back to the nozzle: give the floor there a fall to a drain, or make it grate`);
+        break;
+      }
+    }
+    return said;
+  },
   // A fountain the liquid cannot throw, or one with no drain under it to keep its water in, is
   // refused here, by name, and not left to misbehave on the page.
   create(def, level) {

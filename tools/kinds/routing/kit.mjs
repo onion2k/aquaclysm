@@ -2,6 +2,7 @@
 // with readings that come late, the mask read as the liquid reads it, and a canvas that records
 // what a picture draws and holds it to what tools/drawn.mjs holds every picture to (rectangles
 // and copies of canvases the drawing made, at whole pixels, in the palette).
+import '../../steady.mjs';
 import { createGame, step, hits, PROBES } from '../../../src/game.js';
 import { GW, GH, SOLID_WATER, DRAIN } from '../../../src/levels/grid.js';
 import { C } from '../../../src/palette.js';

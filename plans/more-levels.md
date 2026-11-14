@@ -1,0 +1,139 @@
+# More levels: four to ten, and what they are made of
+
+State: planned, 2026-11-13, on branch `juice`. The user wants at least ten levels and, while
+away, gave leave to invent mechanics, tools and effects for them. This is the plan they
+come back to: every invention here is written so it can be said no to. It follows
+`plans/faster-levels.md`, whose tools and rooms each level here is built with.
+
+What holds for every level is in `plans/levels.md`: never stuck, nothing hurts, a thing is
+shown working before it must be worked, first use safe and alone, taught without words.
+
+## Two changes to what there is, both the user's own
+
+### The down burn
+
+The user, after playing: melting ice is hard because the jet must be feathered just above
+it, harder under water, and a burn off centre leaves the hole too narrow. Their idea was
+a control that fires the jetpack without flying, burning wider than the player.
+
+One new control, **down**, turns the jetpack over: it thrusts the player downward.
+
+- **Standing,** it cannot push them through the floor, so it only burns: the flame plays on
+  what is under their feet, a tile wider than the player on each side, and melts ice there
+  at the rate a hovering flame does at its best. The player stands still and melts down
+  through what they stand on. This is the "burn in place".
+- **In water,** it drives them down against their float: a dive. Let go, and they rise.
+  Ice at the bottom of a pool is dived onto and burnt. Gems under water are dived for.
+- **In the air,** it speeds the fall to the fastest fall and no faster.
+- It burns fuel as the jet does. Fuel comes back standing and floating as now, so a dive
+  is as long as a tank, and a player who runs dry under water floats up: never stuck.
+- It is the down arrow and S on a keyboard, the d-pad or stick down on a pad, and on a
+  phone a fifth button shown only where it has a use (over ice, in water), as the freeze
+  button is shown only when the tool is held.
+- The jet and the down burn held together are the jet: up wins.
+
+What it changes that is already proved: nothing, where it is not pressed. The proof
+(`tools/reach.mjs`) learns to press it, since a dive reaches places a float does not, and
+levels one to three are proved again with it: a place only a dive reaches must have a way
+out that a float or a held burn makes.
+
+- [ ] The rule in `src/game.js`, its numbers in the tuning, the control in `src/input.js`
+  (keys, pad, the phone's button, the settings' list of controls), the flame drawn
+  turned over, its sound the jet's. After pass 5's part C, which is in those files now.
+- [ ] The proof presses it; levels one to three proved and played again.
+- [ ] A wall picture for it where it is first of use.
+
+### Slivers of ice melt away
+
+Being built (2026-11-13): ice the flame has touched that is left one or two cells thin,
+with air or water at both ends, crumbles within half a second. The frost's pillars are not
+touched by it.
+
+## New kinds, each with the level that teaches it
+
+Each is three files in the kit and its checks, as every kind is, and comes with rooms of
+its own (`plans/faster-levels.md`).
+
+- **The pipe.** A mouth that takes water in and a spout somewhere else that lets it out:
+  water that goes down the mouth is laid at the spout, by the same means that water lost
+  down a drain is laid back in its tank. A pipe may have a **pump** on it that passes water
+  only while something turns it (a wheel's `out`, a lever). It is how water goes uphill,
+  and how one room's waste is the next room's supply. Drawn as the pipes already on the
+  backdrop, lit where water is in them.
+- **The scales.** Two pans on a beam. Water in a pan weighs it down and the other rises,
+  by as much as the difference: unlike the bucket it does not latch, so it is a platform
+  the player raises by filling the far pan and lowers by draining it. Frozen, a pan keeps
+  its weight when its water would have run out.
+- **The vine.** A shoot at the foot of a wall that grows while it is watered, a tile at a
+  time up to its height, each tile a leaf the player can stand on. It does not shrink. It
+  is the sprout made useful: the player routes water to the foot of the climb they want.
+- **The float valve.** A valve worked by water, not the player: a ball in a cage that
+  rises with the water in its chamber and shuts a mouth above it. It makes a tank that
+  fills itself to a line and stops, and so a basin that can be drained and comes back.
+  With it a level can have a **tide**: water that rises and falls by itself on a rhythm
+  the player learns.
+- **The sluice board.** A board across a channel that the player lifts by standing on a
+  treadle beside it and lets fall by stepping off: water runs only while they stand
+  there, or while something heavy does (a crate, a frozen block). The first thing in the
+  game held open by weight the player places.
+
+## The levels
+
+Seven more, to make ten. Each is one idea, met alone, then asked for, then combined; each
+has a golden gem off the main line and a route for the quick. The names are the user's to
+change.
+
+4. **Undertow.** The down burn. A flooded works: dive for the first gem; a gate's valve
+   under a lid of ice at the bottom of a tank, dived onto and burnt; thick ice in a floor
+   that only a standing burn goes through in time; a shaft climbed by flooding it and
+   floating, then crossed by diving under a wall. Assumes the twin burner and the magnet.
+5. **Pumphouse.** The pipe and the pump. Water lifted from the bottom of the level to a
+   tank at the top by a pump the player must first get turning; the same water then used
+   three times on its way back down. The first level where the player plans a loop.
+6. **Counterweight.** The scales. Platforms raised by filling the far pan; a pan frozen to
+   hold a platform up while the player rides it; two scales in a row where draining the
+   first to come down raises the second.
+7. **Greenhouse.** The vine, and ice as irrigation. Meltwater sent down one gutter or the
+   other chooses which vine grows; a vine grown too soon blocks a way that must be taken
+   first, and the level is built so that it can always still be finished the long way.
+8. **Glacier.** A level that is mostly ice, laid wet. There is no route but the one the
+   player cuts: down by the down burn, sideways by melting from above and letting
+   slivers go, with meltwater pooling where they have been and floating them back up.
+   The freeze tool builds what was cut away. The one level with nearly no machinery.
+9. **Tidewater.** The float valve and the tide. The level's lower half floods and drains
+   every forty seconds. Low tide opens the floor; high tide carries crates and the raft
+   to the upper ledges; the freeze tool holds a moment of the tide in place.
+10. **Sluice.** The last: the board and the treadle, and everything before it. One long
+    channel from the top of the level to the exit, in pieces, that the player joins up
+    room by room with every tool they have, and then opens from the top and rides down.
+
+## Effects that come with them
+
+- Water in a pipe seen through a glass length of it, and heard.
+- The down burn's flame turned over, with steam where it meets water and a ring of
+  bubbles driven down in a dive.
+- Under water, light that falls in shafts from the surface and a dimming with depth, so a
+  dive reads as going down. (The lens already bends and lights the water: this is its
+  numbers, with depth.)
+- Leaves that catch the light and sway (still, with motion still).
+- A tide line on the walls: wet stone below, dry above, which the wetness map already keeps.
+
+## Order
+
+The down burn first (it is the user's, and level four is made of it), then the pipe with
+level five, and on down the list, each kind landing with the level that teaches it. After
+each level: the play, the proof, the sweep along the play, a full check, a push, and its
+time to build written here.
+
+- [ ] The down burn, and levels one to three proved with it
+- [ ] Level four: Undertow
+- [ ] The pipe and the pump; level five: Pumphouse
+- [ ] The scales; level six: Counterweight
+- [ ] The vine; level seven: Greenhouse
+- [ ] Level eight: Glacier
+- [ ] The float valve; level nine: Tidewater
+- [ ] The sluice board; level ten: Sluice
+
+## What each level took
+
+(Filled in as they land: the builder's time, the tool calls, what slowed it.)

@@ -8,6 +8,7 @@
 // real liquid is tools/kinds/fountain/liquid.mjs.
 //
 //   node tools/kinds/fountain.mjs
+import '../steady.mjs';
 import { createGame, step, relay, PROBES } from '../../src/game.js';
 import { seedParticles, TILE, CELL, GW, DRAIN } from '../../src/level.js';
 import { returnTable } from '../../src/returns.js';

@@ -6,6 +6,7 @@
 // of ice that thaws a cell a step while the freeze is let go, says so, and is a gift as well.
 //
 //   node tools/kinds/sockets.mjs
+import '../steady.mjs';
 import { sheet, maskOf, TILE, W, H, GW, ROCK, ICE, SOLID_WATER, SOLID_PLAYER } from '../../src/level.js';
 import { createGame, step, listEvents, PROBES } from '../../src/game.js';
 import * as KINDS from '../../src/parts/index.js';

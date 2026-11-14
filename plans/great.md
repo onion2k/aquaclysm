@@ -27,6 +27,15 @@ Changed on 2026-11-12, by asking for the list below:
 - **A fourth control.** Left, right and jetpack were the only controls in play. The freeze
   tool is a button of its own, on the keyboard and on the touch screen.
 
+Said on 2026-11-13:
+
+- **Holding the jet is the best way up** (the rule is in `plans/levels.md`).
+- **The order:** pass 5, then faster levels, then more levels. At least ten levels in the end.
+- **While they are away** (said for some hours of 2026-11-13, and the nearest thing there
+  is to a standing word on it): when the planned work runs out, what is complete is
+  committed and pushed, and then more levels are made; new mechanics, tools and effects
+  may be invented for them without asking. Merging `juice` into `main` is still asked.
+
 ## The passes
 
 Each is a set of parts that can be built side by side, then merged, played and pushed.
@@ -81,7 +90,14 @@ rule lives in one file. This pass makes room.
   that begins at a stage, rooms made once and used again, one pilot, the kit's lessons as
   rules. The user's order (2026-11-13): after pass 5. Levels four and five are built with it and timed.
 
-### Pass 5: finish (`plans/finish.md`, building)
+### More levels (`plans/more-levels.md`, planned)
+
+- [ ] Levels four to ten, each with the new thing it teaches: the down burn (the user's
+  "burn in place", made one control that also dives), the pipe and pump, the scales, the
+  vine, a level cut out of ice, the float valve and a tide, the sluice board. Invented
+  while the user was away, with their leave, and written so each can be said no to.
+
+### Pass 5: finish (`plans/finish.md`, landed 2026-11-14)
 
 - [ ] Comfort and access: reduced motion, states told by shape as well as colour, a
   gamepad, keys that can be changed. (14)
@@ -90,20 +106,9 @@ rule lives in one file. This pass makes room.
 
 ## For later, from the user
 
-- **Melting ice is hard** (said 2026-11-13, after playing): the jet has to be feathered just
-  above the ice, and under water that is harder still. Their idea: a key or button that
-  fires the jetpack where the player stands, without flying. To be designed, not built yet.
-  What to weigh: a burn that gives flame and no lift (so the player stands on the ice and
-  melts through it); whether it wants a fourth button on a phone or can be the down key
-  and a hold; what it does under water; what it costs in fuel; and that since holding
-  became the best way up (the same day) a tapped hover sits lower and melts slower (level
-  two's ice went from about 2 seconds to about 3), which made this worse.
-- **The burn should be wider than the player, or slivers should go** (the same day): at
-  the frozen fall at the end of level two, a burn that is not dead centre leaves a column
-  of ice a pixel wide standing. Their two ideas: the burn in place melts wider than the
-  player; or a very thin column of ice melts away quickly. Both are worth having: the
-  second is a rule of the ice itself (ice too thin to stand, a cell or two wide with
-  nothing beside it, goes in a moment), and would tidy every melt, flown or standing.
+Both of the user's notes of 2026-11-13 on melting ice are now planned and partly built:
+the burn that does not fly is the down burn in `plans/more-levels.md`, wider than the
+player as they asked, and slivers of ice melt away by a rule of the ice itself.
 
 ## What only the user can do
 

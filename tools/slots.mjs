@@ -5,6 +5,7 @@
 // its lock behind, and the slot is taken by the next to ask.
 //
 //   node tools/slots.mjs
+import './steady.mjs';
 import { spawn } from 'node:child_process';
 import { mkdtempSync, readdirSync, readFileSync, existsSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';

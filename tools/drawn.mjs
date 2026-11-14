@@ -12,6 +12,7 @@
 //
 //   node tools/drawn.mjs            every check, pass or fail
 //   node tools/drawn.mjs --verbose  the busiest frames, by what was on the screen
+import './steady.mjs';
 import { readFileSync } from 'node:fs';
 import { buildLevel, TILE, W, H, PX_W, PX_H, HATCH, EMPTY, ROCK, sheet, maskOf } from '../src/level.js';
 import { createGame, step, raftTop, PROBES } from '../src/game.js';

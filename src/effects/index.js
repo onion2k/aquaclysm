@@ -1,5 +1,5 @@
 // Every kind of part that is heard or answered, one line each: what its events sound like and
-// throw up, the water it is heard as, what it sprays, how it grinds, shakes, buzzes and hints.
+// throw up, the water it is heard as, what it sprays, how it grinds, shakes and buzzes.
 // A new kind's effect is a new file in this folder and one line here. `src/sound.js`, `src/fx.js`,
 // `src/camera.js`, `src/shell.js` and `src/hud.js` keep the machinery and know no kind: they ask
 // these. A kind that is neither heard nor answered (a tank, a pool, a raft) has no file.
@@ -30,8 +30,10 @@
 //   ambient(part, game, fx)              what it gives off for as long as it is there
 //   rumble(part)                         a progress from 0 to 1 that trembles the screen while it
 //                                        rises short of 1, or null
-//   hint(part, game)                     a line for the readouts while it is the thing to do, or null
 //   buzz: { [event]: pattern }           what a phone buzzes for its events
+//   unseen: { [event]: why }             its events that throw nothing up and shake nothing, and
+//                                        why; tools/sparks.mjs fails on any other event of the kit
+//                                        (`listEvents` in src/game.js) that nothing answers so
 //   knobs: { sound, sparks, camera }     its numbers, said once here and handed on inside `S`, `FX`
 //                                        and `CAM`, so the tuning panel finds them where it always
 //                                        did: `sound.sites`, `sound.grind` and `sound.shots` go into

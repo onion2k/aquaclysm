@@ -12,6 +12,7 @@
 // through an ice floor, by melting it as it flies, and not without the flame; and the picture is
 // drawn in whole pixels and the palette's colours, in rectangles; and the ice is counted in four
 // reads, so that the search over a level with a large field of it is as quick as over one without.
+import '../steady.mjs';
 import { TILE, CELL, CPT, GW, GH, ICE, seedParticles, sheet, maskOf, mulberry32, ROCK, EMPTY, W, H } from '../../src/level.js';
 import { createGame, step, listEvents, PROBES } from '../../src/game.js';
 import * as KINDS from '../../src/parts/index.js';

@@ -489,7 +489,9 @@ export async function createLiquid(canvas, { software = false } = {}) {
   const adapter = await navigator.gpu.requestAdapter(software ? { forceFallbackAdapter: true } : {});
   if (!adapter) throw new Error('WebGPU found no graphics adapter.');
   if (software && !adapter.info.isFallbackAdapter) throw new Error('No software WebGPU adapter was offered.');
-  const device = await adapter.requestDevice();
+  // Where the adapter can time its own work, the device is asked for that, for the frame's GPU time
+  // (src/gputime.js); nothing else is asked for.
+  const device = await adapter.requestDevice(adapter.features.has('timestamp-query') ? { requiredFeatures: ['timestamp-query'] } : {});
   device.addEventListener('uncapturederror', (e) => console.error('WebGPU:', e.error.message));
 
   const ctx = canvas.getContext('webgpu');

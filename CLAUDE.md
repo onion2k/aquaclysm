@@ -14,12 +14,16 @@ is being grown; _What is not held_ is long.
 ## Commands
 
     node serve.mjs            the game at http://localhost:5190 (or $PORT)
-    npm run check             the quick check: every module parses, then rules, golden, jet, slots, sparks, drawn, reach of every level (its
+    npm run check             the quick check: every module parses, then steady, rules, lint, golden, jet, slots, sparks, drawn, shapes, reach of every level (its
                               stages on worker threads), the wander's Node check, and every kind's Node check, tools/kinds/<k>.mjs (~75 s)
-    npm run full              the full check: the quick check, then house, panel, hear, liquid, lens, every kind's
+    npm run full              the full check: the quick check, then house, settings, phone, pad, kept, panel, hear, liquid, lens, every kind's
                               check on the real liquid (tools/kinds/<k>/liquid.mjs) and play (~16 min on the CPU adapter)
-    node tools/play.mjs --gpu the same play on the machine's GPU, in real time (~45 s)
+    node tools/play.mjs --gpu the same play on the machine's GPU, at four times speed (~15 s); --speed 1 is real time;
+                              --keep saves the game and its water at each stage, --from "<stage>" begins there (seconds)
     node tools/rules.mjs      gems and sprouts, in Node, with made-up sensor readings
+    node tools/lint.mjs       the kit's lessons as rules, in Node: each made-up level breaks one rule and is silent put
+                              right. A real level meets the same rules through `checkLevel`, in about a twentieth of a second
+    node tools/pour.mjs       what a tank's mouth pours, measured on the GPU; by hand, when the liquid's numbers change
     node tools/golden.mjs     a recorded trace of level one, in Node; --check fails at the first step that differs
     node tools/jet.mjs        the jetpack, in Node: for every pack a gift can make, no way of tapping climbs higher
                               than holding, and a caught fall and a hover are what they were
@@ -28,6 +32,13 @@ is being grown; _What is not held_ is long.
     node tools/drawn.mjs      the drawing, in Node: whole pixels, the palette, a ceiling of rectangles, never writing the game
     node tools/reach.mjs      the level against the jetpack, in Node: finishable, not skippable, every gem at its stage, nowhere to be stuck
     node tools/house.mjs      the front of house, in dry mode: title, pause, ghost, save, medals, the governor (~1 min)
+    node tools/settings.mjs   the settings screen and the still screen, in Node and dry mode: every choice kept, read
+                              back as if anyone wrote it, and no shake, flash or blink with motion still
+    node tools/phone.mjs      an emulated phone with touch, in dry mode: every button's size and place at two sizes and
+                              both notch sides, four touches at once, every screen by thumb, upright and back
+    node tools/shapes.mjs     every pair of states a picture says must be told apart, drawn in Node: they differ in
+                              lightness, plainly and through three kinds of colour-blindness
+    node tools/steady.mjs     every tool turns Node's background compiler off first (a tool could hang in exit otherwise)
     node tools/panel.mjs      the tuning panel, in dry mode: every knob listed, changed, kept, reset, refused when rubbish
     node tools/perf.mjs       a fixed minute on the GPU against the budget in tools/perf.json; --update records a baseline
     node tools/liquid.mjs     the liquid alone, on a page of its own: water returns, ice holds, the window agrees (~1 min)
@@ -39,10 +50,15 @@ is being grown; _What is not held_ is long.
                               player is set down at every resting place the proof knows and the question asked from
                               there with the water as it lies (the sweep), then a player that knows nothing wanders
                               (--minutes). A level whose stages are not all come to by goals is swept along its play,
-                              which says `await stage(name)` as it reaches each. --level, --lab <name>, --along,
+                              a beat for each stage (see "A level's play" below). --level, --lab <name>, --along, --speed,
                               --carry, --no-sweep, --seed; --load <folder> asks a finding again in Node. Level one
                               takes about 15 minutes and level two 7. Read its table before trusting "found nothing"
-    node tools/lens.mjs       the post pass's map of what lets light through is the level's being played
+    node tools/lens.mjs       the post pass: its map of what lets light through is the level's being played, a held
+                              moment is the same picture twice, and every number of the lens is live (all 122 with --gpu;
+                              --against <commit> holds the picture to what it was there, to the pixel; ~5 min on the CPU adapter)
+    node tools/pad.mjs        a gamepad, with a stand-in for the browser's, in dry mode: every button, the stick's
+                              dead middle, each screen worked by pad, rumble scaled by the motion
+    node tools/kept/check.mjs a game kept and put back is the same game; kept/dry.mjs the same in a page
 
 There is no pre-commit hook, no formatter and no linter installed. The tools drive a
 headless Chromium through Playwright borrowed from `~/projects/artshape-game-template`
@@ -124,8 +140,11 @@ nothing else running.
 - **The tuning panel:** `src/panel.js`, fetched only when asked for (the backtick, or
   `?panel`). It lists every number in each module's knobs, changes them live, and keeps
   what was changed under `sluice.panel.v1`, applied only when the panel is opened. A knob
-  that is read once at load or written into a shader is shown read-only: `HINTS` there
-  says which, and a new knob wants an entry if it is one of those.
+  that is read once at load, or sizes a texture, is shown read-only: `HINTS` there says
+  which, and a new knob wants an entry if it is one of those. The lens's numbers reach its
+  shaders as a uniform (`LOOK` in `src/post.js`) or, in the last pass, as `override`
+  constants whose pipeline is rebuilt when one changes: a new number of the post pass
+  goes the same way and is live.
 - **Plans:** `plans/`.
 
 ## Model features
@@ -146,7 +165,7 @@ nothing else running.
 `game.byId[id]`, the counts are `game.tally.gems` and `game.tally.blooms`), `level` and
 `levels`, `sensors`,
 `particles`, `best`, `posted`, `log` (the last 400 events), `tuning`, `camera`, `fx`,
-`sound`, `restart()`, `teleport(x, y)`, `hold({ left, right, jet, freeze })`, `held`, `window`, `snapshot(withLevel)` and `water()` (the whole game and where its water lies, as text, for `tools/wander.mjs` alone); and for the front of
+`sound`, `restart()`, `teleport(x, y)`, `hold({ left, right, jet, freeze })`, `held`, `window`, `kept` (`take()` and `put(kept)`: the whole game and every particle, for a play begun at a stage), `passed` (what the post pass is handed), `settings`, `snapshot(withLevel)` and `water()` (the whole game and where its water lies, as text, for `tools/wander.mjs` alone); and for the front of
 house `shell`, `start()`, `pause()`, `resume()`, `again()`, `ghost`, `ghostDrawn`, `save`,
 `run`, `splits`, `quality`, `governor`. `tools/browser.mjs` opens the game for a tool,
 straight into play with the quality held at 2 unless asked for `title` or `governor`, and
@@ -170,6 +189,36 @@ Every path a new thing can reach:
 - **A bucket and a wheel may each say their own `need`** on the level's entry, in place of
   `T.bucketNeed` and `T.wheelNeed`: a hole's worth of meltwater or a tipper's throws are
   far less than a tank's whole stream.
+- **A lesson learned on the liquid becomes a rule.** A kind's rule may say `lint(part, level,
+  look)`: sentences about a level that would not work (a tank in uncarved rock, water that
+  would lie still and never come back, a wheel that needs more than its feed gives).
+  `checkLevel` gathers them. When a level's builder finds a new limit of the kit by
+  experiment, it is written as a rule with a made-up level that breaks it (`tools/lint/`),
+  not as a paragraph.
+- **The controls are the player's.** Left, right, jet and freeze each keep up to three keys
+  in the settings (`settings.keys`; the defaults are the arrows, A and D, W and Space, X and
+  Shift), a pad is a third source beside keys and thumbs, and the wall pictures show the
+  controls as bound (`cam.controls`). A new control is added in all four places: the keys,
+  the pad, a button on a phone, the list on the settings screen. A touch on the screen acts
+  when the finger lifts, so a thumb can scroll; a touch on a button acts as it lands.
+- **A level's play is beats.** `tools/plays/<id>.mjs` exports `setup(kit)` (pure: helpers made
+  from the level's parts), an optional `opening`, and `beats`, one `{ stage, run(kit) }` for
+  each stage of the level in order. A beat uses nothing an earlier beat left in a variable,
+  and waits in the game's clock (`waitGame`, `waitFor`; a raw wait is divided by
+  `kit.speed`). So a beat can be begun alone from its kept state: `--keep` once, then
+  `--from "<stage>"` while a room is being made, and the whole play at `--speed 1` before
+  it lands. `?speed=N` is the page's flag for it, for tools only.
+- **A state is told by shape as well as colour.** A picture that draws a state a player must
+  read says the pair in its `pairs` (the readouts in `PAIRS` in `src/hud.js`), and
+  `tools/shapes.mjs` holds that the two differ in lightness alone. A new state wants a pair.
+- **Motion is the picture's, and may be still.** `src/settings.js` keeps motion, picture and
+  sound under `sluice.settings.v1`. A new shake, flash or blink is multiplied by the motion
+  number where `src/main.js` hands it on, and is checked still in `tools/settings.mjs`. The
+  game's rules, the ghost and the proof never read a setting.
+- **A phone:** every on-screen button is 48 CSS pixels or more and inside the safe area; a
+  new button or readout is put through `tools/phone.mjs`. Upright, the game is paused under a card.
+- **A tool begins with `import './steady.mjs'`** (by its own path): Node 23.4 can hang for
+  ever in `process.exit()` while its background compiler is busy, and that import turns it off.
 - **Three ways to run:** `?dry` (sensors all zero), `?soft`, and the GPU. And `?flat`.
 - **Two clocks.** `game.time` stands still on the title and while paused; the picture's
   clock (`view.clock` in a picture) runs whenever the picture is alive. What should move on
@@ -239,8 +288,9 @@ baseline or a tolerance. Each was seen to fail with a bug put back.
   checks a played minute against, and no baseline: one is to be recorded by the user on a
   quiet machine (`--update`). Headless Chromium is held to the screen's pace, so every
   scene at every tier reads 16.7 ms on this machine (an M4 Pro): a frame fits, and how
-  much room is left is not known until the GPU's own time is read (`timestamp-query`, not
-  yet asked for). Nothing is known of any phone. No load or size budget.
+  much room is left is the GPU's own time, which the panel's readout and `tools/perf.mjs`
+  now give where the adapter offers `timestamp-query` (about 2 ms a frame here, post and
+  liquid together). Nothing is known of any phone. No load or size budget.
 - **The same seed does not give the same run.** The game reads the liquid back when the
   GPU delivers it. Nothing is hashed, nothing can be replayed.
 - **No fuzzer, no invariants, no mutation check, no picture tests, no leak check.**

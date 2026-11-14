@@ -5,8 +5,21 @@ import { TILE, EMPTY, H } from '../level.js';
 import { C } from '../palette.js';
 import { plate, seen, fract, inTiles } from './common.js';
 
+// For tools/shapes.mjs: the tank and what opens it, turned this far.
+function letGo(t, game, k) {
+  Object.assign(game.byId[t.from], { open: k > 0, spin: k, out: k > 0 ? 1 : 0 });
+  Object.assign(t, { open: k > 0, out: k > 0 ? 1 : 0 });
+}
+
 export default {
   depth: 10,
+  // The states a player must tell apart, for tools/shapes.mjs: what its dial says, held, let go as
+  // far as its valve has turned, and let go.
+  pairs: [
+    { name: 'held and half let go', a: (t, g) => letGo(t, g, 0), b: (t, g) => letGo(t, g, 0.5) },
+    { name: 'half let go and let go', a: (t, g) => letGo(t, g, 0.5), b: (t, g) => letGo(t, g, 1) },
+    { name: 'held and let go', a: (t, g) => letGo(t, g, 0), b: (t, g) => letGo(t, g, 1) },
+  ],
   paint({ back, front }, t, level, place) {
     plate(back, t);
     // Struts up to whatever is above, so a tank hangs from something.
@@ -101,7 +114,7 @@ function drawPlug(ctx, t, time, view) {
 // A dial on the tank's wall. The game does not know how full a tank is, only whether it has
 // been let go, so that is what the needle says: up while it holds, swung over as it empties, as
 // far as what opened it has turned (`spin`, a valve's), or all the way for a driver that does
-// not turn. A tank wired to nothing has no dial.
+// not turn, and then the lower part of its face is shaded. A tank wired to nothing has no dial.
 function drawGauge(ctx, t, v, view) {
   const x = (t.x + t.w) * TILE + 1;
   const y = t.y * TILE + 2;
@@ -112,6 +125,12 @@ function drawGauge(ctx, t, v, view) {
   ctx.fillStyle = C.white;
   ctx.fillRect(x + 1, y + 1, 5, 5);
   const s = t.open ? (v.spin ?? 1) : 0;
+  // Once it is let go all the way, the face under the needle is shaded, as a gauge reads empty, so
+  // the end of its swing is seen by more than the needle's colour.
+  if (s >= 1) {
+    ctx.fillStyle = C.steel;
+    ctx.fillRect(x + 1, y + 4, 5, 2);
+  }
   ctx.fillStyle = s >= 1 ? C.red : C.green;
   if (s < 0.34) ctx.fillRect(x + 3, y + 1, 1, 3);
   else if (s < 0.67) {

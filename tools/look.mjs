@@ -15,6 +15,7 @@
 //   --wait seconds        let this much of the game's own clock pass before the picture
 //   --hold left,right,jet controls held while waiting
 //   --size 960x540        the browser window; add --phone for a touch device
+import './steady.mjs';
 import { pathToFileURL } from 'node:url';
 import { resolve } from 'node:path';
 import { open } from './browser.mjs';

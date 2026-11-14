@@ -5,6 +5,7 @@
 // before the lift was taught to wait); and the proof still stands it in by playing, with no `work`.
 //
 //   node tools/kinds/lift.mjs
+import '../steady.mjs';
 import { createHash } from 'node:crypto';
 import { sheet, maskOf, TILE, W, H, ROCK, EMPTY } from '../../src/level.js';
 import * as KINDS from '../../src/parts/index.js';

@@ -11,6 +11,7 @@
 //   --size 844x390 --phone                             the window, and a touch device, for the pictures
 //
 // It is not in `npm run check`, which is Node only: it opens a browser and runs the liquid.
+import '../../steady.mjs';
 import { mkdirSync } from 'node:fs';
 import { openLab } from '../lab.js';
 import { AT } from './level.js';
