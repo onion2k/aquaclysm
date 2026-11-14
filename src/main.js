@@ -515,22 +515,24 @@ const passed = { shake: 0, flash: 1, wet: 0, motion: 1 };
 
 let last = performance.now();
 let owed = 0;
+// `?speed=N`, for the tools: N steps are owed for each one, and as many as 3N run in a frame.
+const speed = Math.max(1, Math.floor(Number(query.get('speed'))) || 1);
 function frame(now) {
   input.poll();
   const ms = now - last;
   last = now;
   // The governor is the one thing that reads the wall clock, and it only ever sets the quality.
   if (held() === null && !document.hidden) quality = governor.feed(ms);
-  owed += Math.min(0.1, ms / 1000);
+  owed += speed * Math.min(0.1, ms / 1000);
   // A slow frame is caught up three steps at most; beyond that the game slows rather than spirals.
   const stepping = performance.now();
   let n = 0;
-  while (owed >= T.step && n < 3) {
+  while (owed >= T.step && n < 3 * speed) {
     tick();
     owed -= T.step;
     n++;
   }
-  if (n === 3) owed = 0;
+  if (n === 3 * speed) owed = 0;
   // Counted, so that whoever reads the stats can tell a new frame from a quiet one whose times happen to match.
   stats.frames++;
   stats.frameMs = ms;
@@ -569,6 +571,13 @@ function frame(now) {
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
+
+// The inlets as the liquid has them now, for `kept` in the test API: the table it was last laid with,
+// and every change the game has relayed since.
+let inlets = [...(returns ?? [])];
+const [lay, inlet] = [liquid.reset, liquid.source];
+liquid.reset = (p, s = []) => (inlets = [...s], lay(p, s));
+liquid.source = (i, e) => ((inlets[i] = e), inlet(i, e));
 
 // The test API, and the same thing for poking at the game from the console: read the state,
 // move the player, hold a control ({ left, right, jet, freeze }), see what has happened, and
@@ -727,5 +736,27 @@ window.sluice = {
     let s = '';
     for (let i = 0; i < cells.length; i += 0x8000) s += String.fromCharCode.apply(null, cells.subarray(i, i + 0x8000));
     return { w: GW, h: GH, time: game.time, particles, cells: btoa(s) };
+  },
+  // For tools/kept/keep.js alone, which keeps a play at the start of each beat and begins it again
+  // there (`node tools/play.mjs --keep`, `--from`): `take()` gives what the page holds of the run
+  // beside the game's snapshot (every particle as the liquid has it, the inlets as they are now, the
+  // last readings and their boxes, the splits); `put(kept)` begins the run there, as a restart does
+  // and then with the game restored, the liquid laid from the particles and given back its readings,
+  // the splits and the log as they were. The game never calls either.
+  kept: {
+    async take() {
+      return { particles: liquid.readParticles ? await liquid.readParticles() : new Float32Array(0), sources: inlets.slice(), sensors: liquid.sensors.slice(), seen: liquid.seen.slice(), splits: [...splits.times] };
+    },
+    async put(k) {
+      const { restore } = await import('./game.js');
+      restart();
+      restore(game, k.snapshot);
+      liquid.reset(k.particles, k.sources);
+      liquid.sensors.set(k.sensors);
+      liquid.seen.set(k.seen);
+      splits.times.splice(0, splits.times.length, ...k.splits);
+      log.splice(0, log.length, ...k.log);
+      camera.reset();
+    },
   },
 };
