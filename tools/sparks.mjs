@@ -470,6 +470,30 @@ check('the game runs the same with none of it there', first.state === bare.state
   check('the lights that win are ones the screen can see', offScreen === 0, `${offScreen} out of sight`);
   check("the player's own light is among them", lightAt(out, n, p.x + T.playerW / 2, p.y + T.playerH / 2) >= 0);
 
+  // The jet's flame gives light under the feet, and the down burn's, the jet's turned over, up the
+  // pack: a little dimmer and wider. Neither lights while nothing burns.
+  {
+    const g = createGame(madeUpLevel());
+    const q = g.player;
+    const flameAt = (thrusting, burning) => {
+      Object.assign(q, { thrusting, burning, facing: 1 });
+      const m = collectLights(g, {}, out);
+      for (let i = 0; i < m; i++) {
+        const [x, y, radius, strength] = out.subarray(i * LIGHT_FLOATS, i * LIGHT_FLOATS + 4);
+        if (Math.abs(x - (q.x + 1)) < 0.5 && (Math.abs(y - (q.y + T.playerH + 4)) < 0.5 || Math.abs(y - (q.y + 4)) < 0.5)) return { y, radius, strength };
+      }
+      return null;
+    };
+    const none = flameAt(false, false);
+    const jet = flameAt(true, false);
+    const burn = flameAt(false, true);
+    check(
+      "the down burn's flame gives light, up the pack where it is drawn, wider than the jet's and a little dimmer; with nothing burning, none",
+      !none && jet && burn && burn.y < jet.y && burn.radius > jet.radius && burn.strength < jet.strength * 1.25 && burn.strength > jet.strength * 0.5,
+      jet && burn ? `jet ${jet.radius}px at ${jet.strength.toFixed(2)}, burn ${burn.radius}px at ${burn.strength.toFixed(2)}` : `jet ${!!jet}, burn ${!!burn}`,
+    );
+  }
+
   // With one gem left there is room for it, and it is lit until it is taken.
   const far = createGame(madeUpLevel(80));
   const farGems = all(far, 'gem');

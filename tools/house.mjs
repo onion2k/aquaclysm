@@ -297,6 +297,37 @@ console.log('-- the ghost, recorded and replayed in Node');
   check("the ghost lasts to the run's very last step, after its last sample", (steps - 1) % GHOST.every !== 0 && !!ghost.at(path.at(-1).t));
   check('the same record walks the same path twice', JSON.stringify(createGhost(record).at(17.3)) === JSON.stringify(createGhost(record).at(17.3)));
   check('a record that is not one is no ghost', [null, 5, { every: 0, data: 'AAAA' }, { every: 6, data: 'AAA' }, { every: 6, data: 'AA!A' }, { every: 6, data: '////' }].every((r) => cleanGhost(r) === null && createGhost(r) === null));
+
+  // The down burn is recorded and shown as the jet is: lit where it was lit, at the far right of the
+  // widest level too. And a record saved before there was a down burn loads as it did, never lit.
+  const burner = createRecorder();
+  const b = { player: { x: 1440, y: 300, facing: -1, thrusting: false, burning: false } };
+  const lit = [];
+  for (let i = 1; i <= 600; i++) {
+    b.player.burning = Math.floor(i / 90) % 2 === 1;
+    b.player.thrusting = Math.floor(i / 140) % 3 === 2;
+    b.player.y = 300 + (i % 50);
+    burner.sample(b);
+    if ((i - 1) % GHOST.every === 0) lit.push({ t: i * T.step, burning: b.player.burning && !b.player.thrusting, thrusting: b.player.thrusting, y: b.player.y });
+  }
+  const burnt = createGhost(burner.finish());
+  const wrongBurn = lit.filter((s) => burnt?.at(s.t)?.burning !== s.burning || burnt.at(s.t).thrusting !== s.thrusting || Math.abs(burnt.at(s.t).x - 1440) > 0.5);
+  check('the down burn is recorded and replayed where it was lit, apart from the jet, at the far edge of the level', !!burnt && lit.some((s) => s.burning) && wrongBurn.length === 0, `${lit.filter((s) => s.burning).length} of ${lit.length} samples burning, ${wrongBurn.length} wrong`);
+  const ABC = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
+  // As a sample was written before there was a down burn: x in the twelve bits over y, the facing
+  // and the jet, and nothing more.
+  const before = (x, y, left, jet) => {
+    const bits = (x << 12) | (y << 2) | (left ? 2 : 0) | (jet ? 1 : 0);
+    return ABC[(bits >> 18) & 63] + ABC[(bits >> 12) & 63] + ABC[(bits >> 6) & 63] + ABC[bits & 63];
+  };
+  const old = { every: 6, data: before(40, 300, false, true) + before(700, 120, true, false) + before(1440, 498, false, true) };
+  const back = createGhost(old);
+  const read = [T.step, 7 * T.step, 13 * T.step].map((t) => back?.at(t) && { ...back.at(t) });
+  check(
+    'a ghost saved before there was a down burn loads, every place and jet as it was, the burn never lit',
+    !!back && read.every((a) => a && !a.burning) && read.map((a) => `${Math.round(a.x)},${Math.round(a.y)},${a.facing},${a.thrusting}`).join(' ') === '40,300,1,true 700,120,-1,false 1440,498,1,true',
+    read.map((a) => a && `${Math.round(a.x)},${Math.round(a.y)},${a.facing},${a.thrusting},${a.burning}`).join(' '),
+  );
 }
 
 console.log('-- the governor, handed frame times');
