@@ -67,6 +67,12 @@ export const FX = {
   smokeChance: 0.75,
   washReach: 28,
   washChance: 0.7,
+  // The down burn: bubbles a step driven down from the feet in a dive, across this far either side
+  // of the middle of the player (the burn's width), and the chance a step of a spark from under the
+  // feet where it plays on what they stand on.
+  burnBubbles: 2,
+  burnRing: 12,
+  burnSparks: 0.6,
   // Landing dust, from the softest landing the game reports to the hardest fall.
   landFew: 5,
   landMany: 24,
@@ -379,6 +385,17 @@ export function createFx() {
     } else if (e.type === 'jetOff') {
       const nx = p.x + (p.facing < 0 ? 9 : 1);
       spill(p.wet > FX.bubbleFrom ? K.bubble : K.smoke, nx - 2, nx + 2, feetY + 1, 3, 8, 0, 20, 0.5, 1);
+    } else if (e.type === 'burnOn') {
+      // The pack lit turned over: under water a ring of bubbles driven down from the feet; in the
+      // air embers thrown up from the top of the pack, a puff of smoke, and a flash there.
+      const nx = p.x + (p.facing < 0 ? 9 : 1);
+      if (p.wet > FX.bubbleFrom) return void spill(K.bubble, feetX - FX.burnRing, feetX + FX.burnRing, feetY, 8, 20, 60, 140, 0.3, 0.6);
+      spill(K.ember, nx - 1, nx + 1, p.y + 4, 6, 45, -150, -40, 0.25, 0.55);
+      spill(K.smoke, nx - 2, nx + 2, p.y + 2, 2, 10, -25, -5, 0.5, 0.9);
+      flash(nx, p.y + 3, 34, 0.9, WARM, 0.15);
+    } else if (e.type === 'burnOff') {
+      const nx = p.x + (p.facing < 0 ? 9 : 1);
+      spill(p.wet > FX.bubbleFrom ? K.bubble : K.smoke, nx - 2, nx + 2, p.y + 3, 3, 8, -20, 0, 0.5, 1);
     } else if (e.type === 'fuelOut') {
       // The pack coughs: a clot of smoke and the last embers falling out of it.
       const nx = p.x + (p.facing < 0 ? 9 : 1);
@@ -477,6 +494,20 @@ export function createFx() {
             emit(K.dust, nx + range(-3, 4), ny + d - 1, either() * range(25, 85), -range(4, 26), range(0.25, 0.5));
           break;
         }
+      }
+
+      // The down burn: the jet turned over. Under water a trail of bubbles driven down from the
+      // feet across the burn's width, which the water then lifts; in the air flame rising from the
+      // top of the pack, embers and smoke, and where the feet are on something, sparks thrown out
+      // along it from under them, where the burn plays.
+      if (p.burning && p.wet > FX.bubbleFrom) {
+        for (let i = 0; i < FX.burnBubbles; i++) emit(K.bubble, feetX + range(-FX.burnRing, FX.burnRing), feetY + range(0, 2), range(-20, 20), range(60, 150), range(0.3, 0.7));
+      } else if (p.burning) {
+        const ty = p.y + 4;
+        for (let i = 0; i < FX.flame; i++) emit(K.flame, nx + range(-0.5, 1.5), ty - rnd() * 2, p.vx * 0.3 + range(-22, 22), -range(70, 160) + Math.min(0, -p.vy * 0.4), range(0.08, 0.22));
+        if (rnd() < FX.emberChance) emit(K.ember, nx + rnd(), ty - 3, p.vx * 0.5 + range(-50, 50), -range(60, 170), range(0.35, 0.8));
+        if (rnd() < FX.smokeChance) emit(K.smoke, nx + range(-2, 3), ty - range(4, 10), p.vx * 0.2 + range(-10, 10), -range(5, 25), range(0.7, 1.4));
+        if (p.onGround && rnd() < FX.burnSparks) emit(K.ember, feetX + range(-FX.burnRing, FX.burnRing), feetY - 1, either() * range(30, 90), -range(10, 50), range(0.2, 0.45));
       }
 
       // A puff from the heel at every stride.

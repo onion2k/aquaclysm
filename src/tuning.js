@@ -30,6 +30,10 @@ export const T = {
   // than holding: 0.5 already does. tools/jet.mjs searches for a way.
   letGo: 0.4,
   maxFall: 280,
+  // The down burn (the jetpack turned over, held with `down`) pushes down by this share of the
+  // jet's thrust: in full water it drives the player down against their float, a dive. Let go,
+  // the float takes them back up. It never speeds a fall past `maxFall`.
+  downThrust: 0.6,
   maxRun: 85,
   accelGround: 900,
   accelAir: 520,
