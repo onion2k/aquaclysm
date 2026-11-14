@@ -97,7 +97,7 @@ rule lives in one file. This pass makes room.
   vine, a level cut out of ice, the float valve and a tide, the sluice board. Invented
   while the user was away, with their leave, and written so each can be said no to.
 
-### Pass 5: finish (`plans/finish.md`, building)
+### Pass 5: finish (`plans/finish.md`, landed 2026-11-14)
 
 - [ ] Comfort and access: reduced motion, states told by shape as well as colour, a
   gamepad, keys that can be changed. (14)

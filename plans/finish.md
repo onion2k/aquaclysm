@@ -1,6 +1,6 @@
 # Finish: comfort, access, and a phone
 
-State: building, 2026-11-13, on branch `juice`. The user set the order the same day: this
+State: landed, 2026-11-14, on branch `juice`, but for a speed baseline to be recorded on a quiet machine and what only a phone in the user's hand can say. The user set the order the same day: this
 pass first, then `plans/faster-levels.md`. Parts A, B and D are being built side by side
 while level three is finished; C follows A, and E comes last. Pass 5 of `plans/great.md`.
 
@@ -154,9 +154,9 @@ in `src/hud.js` and `src/main.js`). E last, or beside C.
 
 - [x] A. Settings, and a still screen (landed 2026-11-13)
 - [x] B. Told by shape as well as colour (landed 2026-11-13)
-- [ ] C. A gamepad, and keys that can be changed
+- [x] C. A gamepad, and keys that can be changed (landed 2026-11-14)
 - [x] D. A phone, as far as one can be built for without one (landed 2026-11-13)
-- [ ] E. Loose ends
+- [x] E. Loose ends (landed 2026-11-14)
 
 ## For the user, with a phone in hand
 

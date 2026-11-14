@@ -344,7 +344,13 @@ if (!narrow) {
   // the most of what it was and what it is shown now: what a change made wetter or thinner is kept
   // when the number is put back. These are changed last, and not looked for back.
   const KEPT = ['lens.wetFrom', 'lens.wetFull', 'lens.wetSoak', 'lens.mistCap'];
-  const order = [...knobs.filter((k) => !k.fixed && !KEPT.includes(k.id)), ...knobs.filter((k) => KEPT.includes(k.id))];
+  // These are seen in this scene whatever else is: a shader each, and each kind of number.
+  const MUST = ['lens.ambient.2', 'lens.reach', 'lens.shadowDepth', 'lens.march', 'lens.shaftTaper', 'lens.wetFull', 'lens.mist', 'lens.shimmer', 'lens.bodyTop', 'lens.threshold', 'lens.bloomSpread', 'lens.vignette', 'lens.hold'];
+  // On the GPU every number is tried. The CPU adapter takes a second and more a picture, and
+  // whether a number is live is the code's doing, not the adapter's: there, one of each stage.
+  const all = [...knobs.filter((k) => !k.fixed && !KEPT.includes(k.id)), ...knobs.filter((k) => KEPT.includes(k.id))];
+  const order = gpu ? all : all.filter((k) => MUST.includes(k.id) || KEPT.includes(k.id));
+  console.log(`     trying ${order.length} of them${gpu ? '' : ' (every one with --gpu)'}`);
   for (const k of order) {
     const base = await t.picture();
     let to = k.value === 0 ? 0.5 : k.value / 2;
@@ -365,8 +371,6 @@ if (!narrow) {
     if (back.pixels > 0 && !KEPT.includes(k.id)) notBack.push(`${k.id} (${back.pixels})`);
   }
   console.log(`     ${changed} changed the picture at the next frame; ${unmoved.length} did not, in this scene: ${unmoved.join(', ') || 'none'}`);
-  // These are seen in this scene whatever else is: a shader each, and each kind of number.
-  const MUST = ['lens.ambient.2', 'lens.reach', 'lens.shadowDepth', 'lens.march', 'lens.shaftTaper', 'lens.wetFull', 'lens.mist', 'lens.shimmer', 'lens.bodyTop', 'lens.threshold', 'lens.bloomSpread', 'lens.vignette', 'lens.hold'];
   const missed = MUST.filter((id) => fixed.includes(id) || unmoved.includes(id));
   check('the lens is read-only only where a number sizes a texture', fixed.every((id) => ['lens.lightScale', 'lens.shadowAngles', 'lens.casters'].includes(id)), fixed.join(', '));
   check('a number of each of the lens\'s stages, changed in the panel, changes the picture at the next frame', missed.length === 0, missed.length ? `not: ${missed.join(', ')}` : `${MUST.length} of them`);
