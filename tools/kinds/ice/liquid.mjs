@@ -286,7 +286,9 @@ await tool.close();
   check('and the pool drains through it', after.pool < dive.pool0 * 0.25, `${dive.pool0} particles in the pool before, ${after.pool} after`);
   check(
     'every time they let go they rise, and once the pool drains they are out of the water: never held under',
-    early.length >= 4 && early.every((r) => r.rose >= 4) && late.length >= 1 && late.every((r) => r.wetLow < 0.3) && after.wet < 0.3,
+    // Three dives let go of before the lid gives: it gave on the fifth dive while ice left thinner than
+    // three cells stood, and gives on the fourth now that ice thinner than a tile crumbles.
+    early.length >= 3 && early.every((r) => r.rose >= 4) && late.length >= 1 && late.every((r) => r.wetLow < 0.3) && after.wet < 0.3,
     dive.releases.map((r) => `${r.drained ? 'drained' : `let go after ${r.after}s ${r.dived}px down`}: up ${r.rose}px, wet ${r.wet} to ${r.wetLow}`).join('; '),
   );
   console.log(`     the dive: sinking at up to ${f2(dive.sank)} px/s, let go and rising ${early.map((r) => r.rose).join(', ')} px in a second and a half`);

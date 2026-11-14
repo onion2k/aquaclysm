@@ -8,7 +8,7 @@
 // so a store burnt open over the wrong chute can be burnt again; `back: null` lets it go. Its
 // `out` is how much of it has melted, from 0 to 1. How it melts is `src/parts/icefield.js`.
 //
-// Once the flame has cut into it, a sliver of it too thin to stand (a strip a cell or two wide with
+// Once the flame has cut into it, a sliver of it too thin to stand (a strip thinner than a tile, with
 // air or water both sides, or a skin as thin over a hole) crumbles away by itself, from the ends of
 // the strip inward, and lets go of its water as any melted cell does: a fall burnt off centre leaves
 // nothing standing to hold the water back (`crumble` in src/parts/icefield.js). Ice the flame has
@@ -22,9 +22,11 @@ import { iceField, thaw, crumble, meltAll, HEAT } from './icefield.js';
 // What is too thin to stand, and how fast it goes.
 export const ICE = {
   // A run of ice along a row or a column fewer than this many cells long (a cell is two pixels),
-  // with air or water at both ends, is a sliver. Three cells is six pixels: a strip of that stands.
-  sliver: 3,
-  // How many cells a second a run of slivers goes by, from each of its ends: a strip of one or two
+  // with air or water at both ends, is a sliver. Four cells is a tile: a strip of that stands. It was three at first, and a
+  // burn three pixels off the middle of a fall two tiles wide then left a strip three cells wide
+  // standing one run in several, holding the whole reservoir back: thinner than a tile goes.
+  sliver: 4,
+  // How many cells a second a run of slivers goes by, from each of its ends: a strip of up to three
   // cells is gone a cell every two steps from its top and its foot, so a fall's strip forty cells
   // tall is gone in under half a second, crumbling, and what the flame leaves of a strip as it
   // burns down goes as it is left.

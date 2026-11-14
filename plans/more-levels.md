@@ -60,6 +60,10 @@ touched by it. At level two's frozen fall a burn three pixels off centre left a 
 cells holding the reservoir back; it leaves none, and the fall burns through in 3.7
 seconds where it took ten.
 
+Widened the same day from "one or two cells" to "thinner than a tile": on the CPU adapter an
+off-centre burn of the fall once left a strip three cells wide, which stood and held the
+reservoir back, the very thing the rule is for.
+
 ## New kinds, each with the level that teaches it
 
 Each is three files in the kit and its checks, as every kind is, and comes with rooms of

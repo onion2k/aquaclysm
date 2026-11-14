@@ -330,8 +330,8 @@ const takes = (dy) => HEAT.near + ((HEAT.far - HEAT.near) * Math.max(0, dy)) / H
 }
 
 console.log('-- what is too thin to stand');
-// A room of its own, made up here: three columns of ice two tiles wide standing on the floor, to be
-// burnt down from the top so that one, two and three cells of each are left; a slab over a drop
+// A room of its own, made up here: four columns of ice two tiles wide standing on the floor, to be
+// burnt down from the top so that one, two, three and four cells of each are left; a slab over a drop
 // between two ledges, burnt so that a skin is left over the hole; a column against a wall, burnt
 // so that a cell is left against the wall; a slab on the floor, burnt so that two rows are left on
 // the floor; and a pane a cell thick, laid as a level might lay one, that the flame never touches.
@@ -346,6 +346,7 @@ const SLIVERS = (() => {
     { kind: 'ice', id: 'one', x: 10, y: 51, w: 2, h: 6, wet: true },
     { kind: 'ice', id: 'two', x: 30, y: 51, w: 2, h: 6, wet: true },
     { kind: 'ice', id: 'three', x: 50, y: 51, w: 2, h: 6, wet: true },
+    { kind: 'ice', id: 'four', x: 58, y: 51, w: 2, h: 6, wet: true },
     { kind: 'ice', id: 'skin', x: 70, y: 30, w: 8, h: 2, wet: true },
     { kind: 'ice', id: 'wall', x: 94, y: 51, w: 2, h: 6, wet: true },
     { kind: 'ice', id: 'floor', x: 110, y: 55, w: 6, h: 2, wet: true },
@@ -403,7 +404,7 @@ const SIX = HEAT.below - 2 * 5 - 2;
 {
   // A column of one cell and one of two, left standing by a burn down a column two tiles wide with
   // the flame off its middle, go within half a second of the burn ending, crumbling from their
-  // ends one cell after another; and a column three cells wide stands. And as each cell goes, its
+  // ends one cell after another, and one of three the same; and a column four cells wide stands. And as each cell goes, its
   // place in the mask is open (no ice, nothing solid) the step it goes from the field, and nothing
   // else in the mask moves: the water frozen in it is let go, and none is held in a cell that is
   // solid without being ice, which is how water would be lost.
@@ -412,7 +413,7 @@ const SIX = HEAT.below - 2 * 5 - 2;
   let wrong = 0;
   let freed = 0;
   let was = g.mask.slice();
-  const fields = ['one', 'two', 'three'].map((id) => g.byId[id].f);
+  const fields = ['one', 'two', 'three', 'four'].map((id) => g.byId[id].f);
   let had = fields.map((f) => f.cells.slice());
   const watch = (gm) => {
     for (const [n, f] of fields.entries()) {
@@ -429,7 +430,7 @@ const SIX = HEAT.below - 2 * 5 - 2;
     was = gm.mask.slice();
   };
   const left = {};
-  for (const [id, off] of [['one', 9], ['two', 11], ['three', 13]]) {
+  for (const [id, off] of [['one', 9], ['two', 11], ['three', 13], ['four', 15]]) {
     const f = g.byId[id].f;
     const mid = f.x * CELL + off;
     const keep = [...Array(f.w).keys()].filter((i) => !coneCols(f, mid).includes(i));
@@ -444,7 +445,8 @@ const SIX = HEAT.below - 2 * 5 - 2;
   const say = (a) => `${a.keep} left by the flame, ${a.end} of their cells standing as it ended, ${a.then} two seconds later${a.last >= 0 ? `, the last gone ${f2(a.last)}s after` : ''}`;
   check(`a column one cell wide left standing by a burn is gone within ${WITHIN}s of the burn, and the part's out is 1`, left.one.keep === 1 && left.one.then === 0 && left.one.last <= WITHIN && left.one.out === 1, say(left.one));
   check(`and one two cells wide, the same`, left.two.keep === 2 && left.two.then === 0 && left.two.last <= WITHIN && left.two.out === 1, say(left.two));
-  check('a column three cells wide stands', left.three.keep === 3 && left.three.end === 3 * 6 * CPT && left.three.then === left.three.end && g.byId.three.out < 1, say(left.three));
+  check(`and one three cells wide, the same: thinner than a tile goes`, left.three.keep === 3 && left.three.then === 0 && left.three.last <= WITHIN && left.three.out === 1, say(left.three));
+  check('a column four cells wide, a tile, stands', left.four.keep === 4 && left.four.end === 4 * 6 * CPT && left.four.then === left.four.end && g.byId.four.out < 1, say(left.four));
   check("each cell that goes is open in the mask the step it goes, and nothing else in it moves: its water is let go, and none is held in rock", wrong === 0 && freed > 3 * 2 * 6 * CPT, `${freed} cells gone, ${wrong} wrong`);
 }
 {
