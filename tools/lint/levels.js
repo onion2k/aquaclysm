@@ -9,6 +9,7 @@
 import { sheet, maskOf, TILE, W, H, ROCK, METAL, GRATE, EMPTY } from '../../src/levels/grid.js';
 import { T } from '../../src/tuning.js';
 import { PIPE_CASES } from './pipe.js';
+import { SCALES_CASES } from './scales.js';
 
 // A level of rock with one room cut out of it, x 2 to 60 and rows 2 to 55, its floor the top of row
 // 56; `paint` lays the rest. The player stands at its left.
@@ -169,4 +170,5 @@ export const CASES = [
   { rule: 'particles near what has held a frame', holder: 'the level', broke: 'sixteen pools five tiles deep', says: /lays \d+ particles, and a level is held to 20000/, make: (b) => pools('budget-particles', 16, b ? 5 : 4) },
   { rule: 'thirty-two sensors at most', holder: 'the level', broke: 'thirty wells', says: /asks for 33 sensors, three of them the player's, and the liquid counts in 32/, make: (b) => wells('budget-sensors', b ? 30 : 29) },
   ...PIPE_CASES,
+  ...SCALES_CASES,
 ];

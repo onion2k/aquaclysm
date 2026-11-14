@@ -180,3 +180,4 @@ export { default as crate } from './crate.js';
 export { default as frost } from './frost.js';
 export { default as mural } from './mural.js';
 export { default as pipe } from './pipe.js';
+export { default as scales } from './scales.js';

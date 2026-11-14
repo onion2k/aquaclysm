@@ -67,6 +67,26 @@ export const T = {
   raftDown: 30,
   raftSmooth: 0.4,
   raftSlack: 1,
+  // The scales are at full tilt when one pan holds `scalesNeed` particles more than the other,
+  // unless their entry says its own `need`. They go after the tilt the weights say, smoothed over
+  // `scalesSmooth` seconds, at `scalesSpeed` pixels a second of a pan's travel, and stay put while
+  // within `scalesSlack` pixels of it. But a pan holding more than `scalesDry` rows of its floor's
+  // cells of water at rest is lifted only in strides of `scalesStride` pixels or more, at full
+  // speed: lifted a cell at a time, its water is thrown out of it (tools/kinds/scales/liquid.mjs
+  // found 20 to 48 pixels a second threw out least). The player standing on a pan weighs
+  // `scalesPlayer` particles, the water their box holds at rest (70) over the float that bears
+  // them up (1.4), so stepping onto a level pan of four tiles' travel settles it by a cell. A
+  // leaking pan's grate is `scalesGrate` cells wide in the middle of its floor. The beam creaks
+  // every `scalesCreak` pixels a pan moves.
+  scalesNeed: 1200,
+  scalesSpeed: 40,
+  scalesSmooth: 0.4,
+  scalesSlack: 1,
+  scalesStride: 16,
+  scalesDry: 4,
+  scalesPlayer: 50,
+  scalesGrate: 1,
+  scalesCreak: 16,
 
   // Things to do. A gem is taken when the player's box comes within this many pixels of its middle.
   gemReach: 5,
