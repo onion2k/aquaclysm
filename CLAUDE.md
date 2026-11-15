@@ -15,9 +15,15 @@ is being grown; _What is not held_ is long.
 
     node serve.mjs            the game at http://localhost:5190 (or $PORT)
     npm run check             the quick check: every module parses, then steady, rules, lint, golden, jet, down, slots, sparks, drawn, shapes, reach of every level (its
-                              stages on worker threads), the wander's Node check, and every kind's Node check, tools/kinds/<k>.mjs (~75 s)
+                              stages on worker threads), the wander's Node check, the check of the map below, and every kind's Node check, tools/kinds/<k>.mjs
+                              (156 s on 2026-11-15, with five levels)
+    npm run land              what a change waits for before it lands: the quick check, then the checks that hold the files it touched
+                              since origin/main (tools/touched.js says which), the liquid ones on the GPU, with the time each took.
+                              --list says what would run and why and runs nothing; --all runs every one (26 min on 2026-11-15);
+                              a file named is asked about as if it had changed. Words alone: the quick check. A level: about 8 min.
     npm run full              the full check: the quick check, then house, settings, phone, pad, pilot, kept, panel, hear, liquid, lens, every kind's
-                              check on the real liquid (tools/kinds/<k>/liquid.mjs) and play (~16 min on the CPU adapter)
+                              check on the real liquid (tools/kinds/<k>/liquid.mjs) and level one's play, on the CPU adapter: run behind a change, after
+                              the push (about 100 min on 2026-11-15, run in two pieces; this file said 16 before, and what grew is not measured)
     node tools/play.mjs --gpu the same play on the machine's GPU, at four times speed (~15 s); --speed 1 is real time;
                               --keep saves the game and its water at each stage, --from "<stage>" begins there (seconds)
     node tools/rules.mjs      gems and sprouts, in Node, with made-up sensor readings
@@ -359,7 +365,7 @@ baseline or a tolerance. Each was seen to fail with a bug put back.
 1. Criteria first, as checks in `tools/reach.mjs`, `tools/play.mjs` or a Node tool beside
    them, seen failing.
 2. The edge cases above gone through.
-3. `npm run full` green.
+3. `npm run land` green before it lands, and `npm run full` green behind it ("How a change lands").
 4. `tools/play.mjs` exercises the change through `window.sluice`, holding the real
    controls where it can.
 5. No fuzzer. Nothing stands in.
@@ -416,7 +422,7 @@ baseline or a tolerance. Each was seen to fail with a bug put back.
 
 Merge commits. Each piece of work is built on a short branch of its own, cut from `main`:
 an agent's worktree branch, or one named for the work. It is merged into `main` when it is
-finished and `npm run full` is green on it, and the branch is then deleted. There is no
+finished and `npm run land` is green on it, and the branch is then deleted. There is no
 long-lived branch beside `main`: `juice`, where the game was grown, was deleted on
 2026-11-14 once everything on it was in `main`. `origin` is `github.com/onion2k/water`,
 private; `main` is not protected.
@@ -424,9 +430,24 @@ private; `main` is not protected.
 **Finished work is pushed to `main` without asking, and no pull request is ever opened.**
 Given by the user on 2026-11-14 ("Push to main after work is completed. Never open prs in this
 projects."), in place of the rule that taking `main` forward was asked for each time. It allows
-merging a finished piece into `main` and pushing `main`. Finished is what it was: merged up to
-date with `main`, and `npm run full` green on it. It allows nothing else: work in progress is not pushed to `main`, and tagging is
+merging a finished piece into `main` and pushing `main`. Finished is: merged up to
+date with `main`, and `npm run land` green on it. It allows nothing else: work in progress is not pushed to `main`, and tagging is
 still asked for each time. A builder agent in a worktree never pushes; whoever merges its part does.
+
+**A change lands on `npm run land`, and the full check runs behind it.** Given by the user on
+2026-11-15 ("Building anything takes multiple hours at the moment. That's unacceptable for small
+changes."), in place of `npm run full` being green before every merge: the full check had come to
+about 100 minutes on the CPU adapter, and a line of a comment waited as long as a new kind.
+`npm run land` is the quick check and then the checks that hold the files the change touched,
+the ones with the real liquid on the GPU. `tools/touched.js` says which file asks for which
+check, and a file it does not know is held by every one, so the map can make a change slow and
+cannot let one through. A line is added there to make a kind of change quicker, never to get one
+change past a check. Once pushed, whoever pushed starts `npm run full` on `main`, on the CPU
+adapter, in the background with nothing else on that adapter; one run may stand for several
+changes pushed since the last. A full check that comes back red is the next thing mended, before
+anything else lands, and is said to the user with the check's name and its numbers. What this
+gives up: for as long as a full check takes, `main` may hold a change the CPU adapter would have
+refused, and a session that ends before its full check does leaves it unrun, which the report says.
 
 **A full check that fails once and passes when run again is said, not hidden.** The check
 that failed is named in the report and in the plan it belongs to, with its numbers, and the

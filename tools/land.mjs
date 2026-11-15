@@ -1,0 +1,125 @@
+// What a change waits for before it lands: the quick check, and then the checks that hold the
+// files it touched (tools/touched.js says which), the ones with the real liquid on the GPU. It
+// says how long each took. The full check, on the CPU adapter, is run behind it after the push.
+//
+//   node tools/land.mjs               what has changed since origin/main, committed or not, checked
+//   node tools/land.mjs --list        says what would run and which file asked for it, and runs nothing
+//   node tools/land.mjs --against ref what has changed since that commit, not origin/main
+//   node tools/land.mjs --all         every check, whatever has changed
+//   node tools/land.mjs file ...      as if those files had changed
+//   node tools/land.mjs --check       checks the map itself, in Node: the quick check runs this
+//
+// It exits non-zero when anything fails. A quick check that fails stops it there; after that
+// every check asked for is run, so one run says everything that is wrong.
+import './steady.mjs';
+import { execFileSync, spawnSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { SOFT, catalogue, liquidKinds, needs } from './touched.js';
+import { LEVELS } from '../src/levels/index.js';
+
+const root = fileURLToPath(new URL('..', import.meta.url));
+const argv = process.argv.slice(2);
+const flag = (name) => argv.includes(name);
+const value = (name) => (argv.includes(name) ? argv[argv.indexOf(name) + 1] : undefined);
+const FLAGS = ['--list', '--all', '--check', '--against'];
+const named = argv.filter((a, i) => !FLAGS.includes(a) && argv[i - 1] !== '--against');
+
+if (flag('--check')) process.exit(checkMap());
+
+const git = (...args) => execFileSync('git', args, { cwd: root, encoding: 'utf8' }).trim();
+const lines = (s) => s.split('\n').filter(Boolean);
+
+// What has changed: everything that differs from where this work left `against`, committed,
+// staged or not, and every new file git has not been told to ignore.
+function changed(against) {
+  const base = git('merge-base', 'HEAD', against);
+  return { base, files: [...new Set([...lines(git('diff', '--name-only', '--no-renames', base)), ...lines(git('ls-files', '--others', '--exclude-standard'))])].sort() };
+}
+
+const all = catalogue();
+let files = named;
+let from = 'the files named';
+if (flag('--all')) from = 'every check asked for';
+else if (!named.length) {
+  const against = value('--against') ?? 'origin/main';
+  const c = changed(against);
+  files = c.files;
+  from = `${files.length} file${files.length === 1 ? '' : 's'} changed since ${against} (${c.base.slice(0, 7)})`;
+}
+const asked = flag('--all') ? { runs: Object.keys(all), why: new Map(), rule: new Map(), unknown: [] } : needs(files);
+
+console.log(`-- ${from}`);
+for (const f of files) console.log(`   ${f}   (${asked.rule.get(f)})`);
+if (asked.unknown.length) console.log(`   NOT KNOWN to tools/touched.js, so every check is run: ${asked.unknown.join(', ')}`);
+console.log(`-- what runs: the quick check${asked.runs.length ? `, then ${asked.runs.join(', ')}` : ', and nothing more'}`);
+for (const n of asked.runs) {
+  const by = asked.why.get(n);
+  console.log(`   ${n}   node ${all[n].file} ${all[n].args.join(' ')}${by ? `   (for ${by.slice(0, 3).join(', ')}${by.length > 3 ? ` and ${by.length - 3} more` : ''})` : ''}`);
+}
+if (flag('--list')) process.exit(0);
+
+const took = [];
+const run = (name, cmd, args) => {
+  console.log(`\n== ${name}`);
+  const t = Date.now();
+  const r = spawnSync(cmd, args, { cwd: root, stdio: 'inherit' });
+  const ok = r.status === 0;
+  took.push({ name, ok, s: (Date.now() - t) / 1000 });
+  return ok;
+};
+const span = (s) => (s < 90 ? `${Math.round(s)} s` : `${Math.floor(s / 60)} min ${Math.round(s % 60)} s`);
+
+if (run('the quick check', 'npm', ['run', '-s', 'check'])) for (const n of asked.runs) run(n, process.execPath, [all[n].file, ...all[n].args]);
+
+console.log('\n-- what it took');
+for (const t of took) console.log(`   ${t.ok ? 'ok  ' : 'FAIL'} ${span(t.s).padStart(12)}   ${t.name}`);
+const bad = took.filter((t) => !t.ok);
+const left = took[0].ok ? 0 : asked.runs.length;
+console.log(`   ${span(took.reduce((a, t) => a + t.s, 0))} in all`);
+console.log(bad.length ? `\nFAILED: ${bad.map((t) => t.name).join(', ')}${left ? `; ${left} not run` : ''}` : '\nall held: this may land. The full check runs behind it, after the push.');
+process.exit(bad.length ? 1 : 0);
+
+// The map, checked with made-up changes and made-up levels, and against the full check's own
+// list: a tool the full check runs that the map could never ask for would be a check small
+// changes never meet.
+function checkMap() {
+  let failed = 0;
+  const check = (name, ok, detail = '') => {
+    if (!ok) failed++;
+    console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}${detail ? '   (' + detail + ')' : ''}`);
+  };
+  const made = { kinds: ['frost', 'ice', 'routing'], levels: ['one', 'two', 'three'], has: { frost: new Set(['two']), flap: new Set(['three']), gem: new Set(['one', 'three']) } };
+  const runs = (...f) => needs(f, made).runs;
+  const same = (a, b) => a.length === b.length && a.every((x, i) => x === b[i]);
+  const every = Object.keys(catalogue(made));
+
+  console.log('-- what a change asks for');
+  check('words ask for nothing beyond the quick check', same(runs('README.md', 'CLAUDE.md', 'plans/great.md'), []));
+  check("a level asks for its own play and no other level's", runs('src/levels/three.js').includes('play:three') && !runs('src/levels/three.js').some((n) => n.startsWith('play:') && n !== 'play:three'), runs('src/levels/three.js').join(' '));
+  check('a play asks for itself alone', same(runs('tools/plays/two.mjs'), ['play:two']), runs('tools/plays/two.mjs').join(' '));
+  check('a kind asks for its check on the liquid and the play of each level that has one', same(runs('src/parts/frost.js'), ['kind:frost', 'play:two']), runs('src/parts/frost.js').join(' '));
+  check("a kind checked at another's rig asks for that one", same(runs('src/pictures/flap.js'), ['kind:routing', 'play:three']), runs('src/pictures/flap.js').join(' '));
+  check('a kind with no check on the liquid asks for the plays that have it', same(runs('src/effects/gem.js'), ['play:one', 'play:three']), runs('src/effects/gem.js').join(' '));
+  check('the light asks for the lighting check and for no play', runs('src/post.js').includes('lens') && !runs('src/post.js').some((n) => n.startsWith('play:')), runs('src/post.js').join(' '));
+  check('a menu asks for every page tool', ['house', 'settings', 'phone', 'pad', 'kept', 'pilot', 'panel', 'hear'].every((n) => runs('src/shell.js').includes(n)), runs('src/shell.js').join(' '));
+  check('the heart of the game asks for everything', same(runs('src/game.js'), every) && same(runs('src/liquid.js'), every) && same(runs('tools/browser.mjs'), every));
+  const stray = needs(['src/never-heard-of.js', 'README.md'], made);
+  check('a file the map does not know asks for everything, and is named', same(stray.runs, every) && same(stray.unknown, ['src/never-heard-of.js']), stray.unknown.join(' '));
+  check('what several files ask for is asked once, in the order of the list', same(runs('tools/plays/two.mjs', 'src/parts/frost.js', 'tools/plays/two.mjs'), ['kind:frost', 'play:two']));
+
+  console.log('-- the list of checks');
+  const real = catalogue();
+  const full = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')).scripts.full;
+  const inFull = [...full.matchAll(/node (tools\/[\w/]+\.mjs)/g)].map((m) => m[1]);
+  const files = new Set(Object.values(real).map((c) => c.file));
+  const missing = inFull.filter((f) => !files.has(f));
+  check('every tool the full check runs can be asked for here', inFull.length >= 10 && missing.length === 0, missing.join(' ') || `${inFull.length} tools`);
+  check("and every kind's check on the liquid, as the full check runs them", full.includes('tools/kinds/*/liquid.mjs') && liquidKinds().length >= 8 && liquidKinds().every((k) => real[`kind:${k}`]), liquidKinds().join(' '));
+  check('every level in the registry has a play that can be asked for', LEVELS.every((l) => real[`play:${l.id}`]), LEVELS.map((l) => l.id).join(' '));
+  const onGpu = (n) => Boolean(real[n]?.args.includes('--gpu'));
+  check('the liquid checks run on the GPU, but for the ones not steady there', ['liquid', 'lens', ...LEVELS.map((l) => `play:${l.id}`), ...liquidKinds().filter((k) => !SOFT.includes(k)).map((k) => `kind:${k}`)].every(onGpu) && SOFT.every((k) => real[`kind:${k}`] && !onGpu(`kind:${k}`)), `on the CPU adapter: ${SOFT.join(', ')}`);
+
+  console.log(failed ? `\n${failed} FAILED` : '\nall held');
+  return failed ? 1 : 0;
+}
