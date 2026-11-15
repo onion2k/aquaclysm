@@ -117,6 +117,8 @@ function checkMap() {
   check('the heart of the game asks for everything', same(runs('src/game.js'), every) && same(runs('src/liquid.js'), every) && same(runs('tools/browser.mjs'), every));
   const stray = needs(['src/never-heard-of.js', 'README.md'], made);
   check('a file the map does not know asks for everything, and is named', same(stray.runs, every) && same(stray.unknown, ['src/never-heard-of.js']), stray.unknown.join(' '));
+  check('the recorder asks for every page tool and one play, and its checks in Node for nothing more', same(runs('src/record.js'), ['house', 'settings', 'phone', 'pad', 'kept', 'watch', 'pilot', 'panel', 'hear', 'play:one']) && same(runs('tools/watch.mjs', 'tools/watch/find.js', 'tools/watch/check.mjs', 'tools/watch/corpus/v1.json'), []), runs('src/record.js').join(' '));
+  check("the recording's check in a page asks for itself alone", same(runs('tools/watch/dry.mjs'), ['watch']), runs('tools/watch/dry.mjs').join(' '));
   check('what several files ask for is asked once, in the order of the list', same(runs('tools/plays/two.mjs', 'src/parts/frost.js', 'tools/plays/two.mjs'), ['kind:frost', 'play:two']));
 
   console.log('-- the list of checks');

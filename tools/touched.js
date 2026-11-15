@@ -24,7 +24,7 @@ export const SOFT = ['ice', 'pipe'];
 const LIQUID_OF = { flap: 'routing', tipper: 'routing', icefield: 'ice' };
 
 // The tools that open a page with no liquid in it. They hold the menus, the settings, a phone, a
-// pad, the sound, the tuning panel, the plays' pilot and a game kept and put back. Each is a file
+// pad, the sound, the tuning panel, the plays' pilot, a game kept and put back, and a session recorded and posted. Each is a file
 // under tools/, named from there: a path written whole after a key is how tools/steady.mjs knows a
 // file handed to the page, which these are not.
 const PAGE = {
@@ -33,6 +33,7 @@ const PAGE = {
   phone: 'phone.mjs',
   pad: 'pad.mjs',
   kept: 'kept/dry.mjs',
+  watch: 'watch/dry.mjs',
   pilot: 'pilot.mjs',
   panel: 'panel.mjs',
   hear: 'hear.mjs',
@@ -102,10 +103,16 @@ const RULES = [
   // no check runs, ask for nothing more.
   [/^tools\/(house|settings|phone|pad|pilot|panel|hear|liquid|lens)\.mjs$/, (m) => [m[1]], 'a check, which is run'],
   [/^tools\/kept\/dry\.mjs$/, () => ['kept'], 'a check, which is run'],
+  [/^tools\/watch\/dry\.mjs$/, () => ['watch'], 'a check, which is run'],
   [/^tools\/kept\/(?:keep|page)\.js$/, () => ['kept', 'plays'], 'keeping a game, which the plays do'],
   [/^tools\/play\.mjs$/, () => ['plays'], 'the tool every play runs in'],
-  [/^tools\/(?:steady|loading|rules|lint|golden|jet|down|slots|sparks|drawn|shapes|levels|reach|touched|land)\.m?js$|^tools\/golden\.json$|^tools\/kept\/check\.mjs$|^tools\/wander\//, () => [], 'a check in Node, which the quick check runs'],
+  [/^tools\/(?:steady|loading|rules|lint|golden|jet|down|slots|sparks|drawn|shapes|levels|reach|touched|land)\.m?js$|^tools\/golden\.json$|^tools\/kept\/check\.mjs$|^tools\/wander\/|^tools\/watch\.mjs$|^tools\/watch\//, () => [], 'a check in Node, which the quick check runs'],
   [/^tools\/(?:look|perf|pour|wander)\.mjs$|^tools\/perf\.json$/, () => [], 'a tool no check runs'],
+
+  // The recorder (plans/watch.md) is told what the game did on every live step and writes nothing
+  // of it, which the quick check holds in Node; what is left to see is the page with it in: every
+  // page tool, and one play on the real liquid. It knows no kind, no level and nothing of the liquid.
+  [/^src\/record\.js$/, () => ['page', 'play:one'], 'the recorder'],
 
   // Everything else that is known is the heart of it: the game's rules, the level's shape, the
   // liquid, the frame, the input, the save, and what every tool opens a page with.

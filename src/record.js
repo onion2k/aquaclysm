@@ -1,0 +1,340 @@
+// The recording: what happened in a play session, kept as plain data so that someone can read it
+// afterwards and say where the player struggled. The game cannot be replayed from its controls,
+// because it reads the liquid back when the GPU delivers it, so this keeps what happened (where the
+// player was ten times a second, which controls were held when, every event, how far each part
+// had worked) and not what would make it happen again. Without it, "this level is hard" is a
+// feeling that costs hours of guessing at what was meant; with it the session is the report.
+//
+// The recorder only reads the game: it is called after a step and never writes the game, its
+// player, its events, a part or the controls, so playing with it and without it is the same
+// game. It reads no clock and no chance; the wall clock is handed in by the page that has one.
+// A recording is bounded, so a tab left open all night cannot grow without end, and `cleanRecording`
+// checks one as if anyone had written it, since the server keeps what a browser posts to it and
+// the report is read from what the server kept.
+import { PX_W, PX_H } from './level.js';
+import { T } from './tuning.js';
+
+export const RECORD = {
+  // Steps between samples: six is ten a second, as the ghost's, which a jetpack's arcs survive being
+  // joined by straight lines.
+  every: 6,
+  // The most samples kept in a session, an hour of play at ten a second: past it the session stops.
+  samples: 36000,
+  // The most events kept: a stage's worth of a hard level is hundreds, an hour of struggling a few thousand.
+  events: 20000,
+  // The most changes of the controls kept: a player changes them a few times a second at most.
+  held: 10000,
+  // The most changes of a part's `out` kept: a part moves only while it works, and then in a few dozen steps.
+  outs: 10000,
+  // The most marks the page made kept: a pause, a resume or a hidden tab is a person's doing, a few a minute.
+  marks: 2000,
+  // The most runs kept: a run is a game made, and nobody makes two hundred in a sitting.
+  runs: 200,
+  // How far a part's `out` may move from what was last written before it is written again, a
+  // thirty-second: coarse enough that a part still easing open is a dozen entries and not a
+  // hundred. Where it comes to rest is written whatever it has moved, so a part at rest is exact.
+  outStep: 1 / 32,
+};
+
+// The controls, in the order of their bits: bit 0 is `left`. tools/watch/check.mjs holds that this is
+// the same set as the controls the settings know.
+export const HELD = ['left', 'right', 'jet', 'down', 'freeze'];
+
+const ABC = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
+const VALUE = new Map([...ABC].map((ch, i) => [ch, i]));
+const SAMPLE = 7;
+const SHORT = 24;
+const MAX_X = 2047;
+const MAX_Y = 1023;
+const ENDS = ['win', 'restart', 'menu', 'level', 'full'];
+const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v);
+const round3 = (v) => Math.round(v * 1000) / 1000;
+
+// The five controls as bits, and back.
+export function bitsOf(controls) {
+  let bits = 0;
+  for (let i = 0; i < HELD.length; i++) if (controls[HELD[i]]) bits |= 1 << i;
+  return bits;
+}
+export function heldAt(bits) {
+  const held = {};
+  for (let i = 0; i < HELD.length; i++) held[HELD[i]] = (bits & (1 << i)) !== 0;
+  return held;
+}
+
+// An FNV-1a sum of the level's mask and its parts' ids, so that a report can say a level has
+// changed since it was recorded and not draw a path through a wall.
+function shapeOf(game) {
+  let h = 2166136261;
+  const base = game.level.base;
+  for (let i = 0; i < base.length; i++) h = Math.imul(h ^ base[i], 16777619);
+  const ids = game.parts.map((p) => p.id).join(',');
+  for (let i = 0; i < ids.length; i++) h = Math.imul(h ^ ids.charCodeAt(i), 16777619);
+  return h >>> 0;
+}
+
+// An event's fields as they are kept: numbers to whole numbers, short strings and booleans as they
+// are, and anything else (an object, a long string, a number that is not one) left out.
+function fieldsOf(event) {
+  const fields = {};
+  for (const key of Object.keys(event)) {
+    if (key === 'type' || key === '__proto__' || key.length > SHORT) continue;
+    const v = event[key];
+    if (typeof v === 'number') {
+      if (Number.isFinite(v)) fields[key] = Math.round(v);
+    } else if (typeof v === 'string') {
+      if (v.length <= SHORT) fields[key] = v;
+    } else if (typeof v === 'boolean') fields[key] = v;
+  }
+  return fields;
+}
+
+// Seven characters, 42 bits, high bits first: x, y, which way the player faces, on the ground and
+// the jet lit; then the burn, swimming, fuel in 32 parts, wet in 16, and the controls held.
+function sampleOf(p, controls) {
+  const x = clamp(Math.round(p.x) || 0, 0, MAX_X);
+  const y = clamp(Math.round(p.y) || 0, 0, MAX_Y);
+  const a = (x << 13) | (y << 3) | (p.facing < 0 ? 4 : 0) | (p.onGround ? 2 : 0) | (p.thrusting ? 1 : 0);
+  const fuel = Math.round(clamp(p.fuel, 0, 1) * 31) || 0;
+  const wet = Math.round(clamp(p.wet, 0, 1) * 15) || 0;
+  const b = (p.burning ? 1 << 17 : 0) | (p.swimming ? 1 << 16 : 0) | (fuel << 11) | (wet << 7) | (controls << 2);
+  return ABC[(a >> 18) & 63] + ABC[(a >> 12) & 63] + ABC[(a >> 6) & 63] + ABC[a & 63] + ABC[(b >> 12) & 63] + ABC[(b >> 6) & 63] + ABC[b & 63];
+}
+
+// The recorder for one session. `id` and `began` are handed in with the facts the page knows; the
+// wall clock is handed to `begin`, `mark` and `end`, since this reads no clock of its own.
+export function createRecording({ id, began, facts, step = T.step, limits = RECORD }) {
+  const L = { ...RECORD, ...limits };
+  const used = { samples: 0, events: 0, held: 0, outs: 0, marks: 0 };
+  const runs = [];
+  let open = null;
+  let full = false;
+  let wall = began;
+
+  // Takes room for one more of a kind, or says the session is full.
+  const take = (kind) => {
+    if (used[kind] >= L[kind]) {
+      full = true;
+      return false;
+    }
+    used[kind]++;
+    return true;
+  };
+  const close = (by, at) => {
+    const run = open;
+    open = null;
+    if (!run || run.n === 0) return;
+    run.end = { step: run.n, wall: at, by };
+    runs.push(run);
+  };
+  // A limit was met: the open run is ended, and nothing more is kept.
+  const stop = () => {
+    full = true;
+    close('full', wall);
+  };
+
+  return {
+    get full() {
+      return full;
+    },
+    begin(game, at) {
+      if (open) close('restart', at);
+      wall = at;
+      if (full) return;
+      if (runs.length >= L.runs) return void stop();
+      const last = [];
+      // Each part's `out` as it was on the step before, to tell one that has come to rest.
+      const prev = game.parts.map((part) => part.out);
+      open = { level: game.level.id, shape: shapeOf(game), at, n: 0, chunks: [], held: [], events: [], outs: [], marks: [], bits: 0, last, prev };
+      game.parts.forEach((part, i) => {
+        if (full || typeof part.out !== 'number' || part.out === 0 || typeof part.id !== 'string') return;
+        if (!take('outs')) return;
+        last[i] = round3(part.out);
+        open.outs.push([0, part.id, last[i]]);
+      });
+      if (full) stop();
+    },
+    sample(game, controls) {
+      const run = open;
+      if (!run || full) return;
+      const n = ++run.n;
+      const p = game.player;
+      const px = Math.round(p.x);
+      const py = Math.round(p.y);
+      for (const e of game.events) {
+        if (!take('events')) return void stop();
+        run.events.push([n, px, py, String(e.type).slice(0, SHORT), fieldsOf(e)]);
+      }
+      const bits = bitsOf(controls);
+      if (bits !== run.bits) {
+        if (!take('held')) return void stop();
+        run.held.push([n, bits]);
+        run.bits = bits;
+      }
+      const parts = game.parts;
+      for (let i = 0; i < parts.length; i++) {
+        const out = parts[i].out;
+        if (typeof out !== 'number' || typeof parts[i].id !== 'string') continue;
+        // A part is written when it has moved a step from what was last written, and once more
+        // when it comes to rest anywhere else: a well that eases to 0.99 and stops is read as full
+        // by where it stopped, not by the last step it happened to cross.
+        const rested = out === run.prev[i] && round3(out) !== (run.last[i] ?? 0);
+        run.prev[i] = out;
+        if (Math.abs(out - (run.last[i] ?? 0)) < L.outStep && !rested) continue;
+        if (!take('outs')) return void stop();
+        run.last[i] = round3(out);
+        run.outs.push([n, parts[i].id, run.last[i]]);
+      }
+      if ((n - 1) % L.every === 0) {
+        if (!take('samples')) return void stop();
+        run.chunks.push(sampleOf(p, bits));
+      }
+    },
+    mark(what, at) {
+      wall = at;
+      if (!open || full) return;
+      if (!take('marks')) return void stop();
+      open.marks.push([open.n, at, String(what).slice(0, SHORT)]);
+    },
+    end(by, at) {
+      wall = at;
+      close(by, at);
+    },
+    // The recording so far, as plain data that can be stringified. Everything in it is a copy, so
+    // a later step does not change what an earlier call gave.
+    finish() {
+      const copy = (run) => {
+        const out = { level: run.level, shape: run.shape, at: run.at, samples: run.chunks.join(''), held: run.held.slice(), events: run.events.slice(), outs: run.outs.slice(), marks: run.marks.slice() };
+        if (run.end) out.end = { ...run.end };
+        return out;
+      };
+      const all = runs.map(copy);
+      if (open && open.n > 0) all.push(copy(open));
+      return { v: 1, id, began, step, facts, runs: all, full };
+    },
+  };
+}
+
+const finite = (v) => typeof v === 'number' && Number.isFinite(v);
+const whole = (v, lo = 0, hi = Infinity) => Number.isInteger(v) && v >= lo && v <= hi;
+const short = (v, lo = 0) => typeof v === 'string' && v.length >= lo && v.length <= SHORT;
+const plain = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
+
+// What is wrong with one run, as a sentence, or null. `left` is what the session still has room for.
+function whatsWrongWith(r, left) {
+  if (!plain(r)) return 'it is not an object';
+  if (typeof r.level !== 'string' || !/^[a-z0-9-]{1,24}$/.test(r.level)) return 'its level is not a level id';
+  if (!whole(r.shape, 0, 4294967295)) return 'its shape is not a whole number';
+  if (!finite(r.at)) return 'its at is not a number';
+  if (typeof r.samples !== 'string') return 'its samples are not a string';
+  if (r.samples.length % SAMPLE !== 0) return `its samples are ${r.samples.length} characters long, which is not whole samples of ${SAMPLE}`;
+  if (r.samples.length / SAMPLE > left.samples) return 'its samples are over the limit for a session';
+  for (let i = 0; i < r.samples.length; i += SAMPLE) {
+    const v = [];
+    for (let k = 0; k < SAMPLE; k++) {
+      const c = VALUE.get(r.samples[i + k]);
+      if (c === undefined) return `sample ${i / SAMPLE} has a character outside the alphabet`;
+      v.push(c);
+    }
+    const a = (v[0] << 18) | (v[1] << 12) | (v[2] << 6) | v[3];
+    if (((a >> 13) & MAX_X) > PX_W || ((a >> 3) & MAX_Y) > PX_H) return `sample ${i / SAMPLE} is outside the level`;
+  }
+  for (const key of ['held', 'events', 'outs', 'marks']) {
+    if (!Array.isArray(r[key])) return `its ${key} are not a list`;
+    if (r[key].length > left[key]) return `its ${key} are over the limit for a session`;
+  }
+  for (const h of r.held) if (!Array.isArray(h) || h.length !== 2 || !whole(h[0]) || !whole(h[1], 0, 31)) return 'a held entry is not [step, bits]';
+  for (const e of r.events) {
+    if (!Array.isArray(e) || e.length !== 5 || !whole(e[0]) || !whole(e[1]) || !whole(e[2])) return 'an event is not [step, x, y, type, fields]';
+    if (!short(e[3], 1)) return 'an event has a type that is not a short string';
+    if (!plain(e[4])) return 'an event has fields that are not an object';
+    const keys = Object.keys(e[4]);
+    if (keys.length > 16) return 'an event has too many fields';
+    for (const k of keys) {
+      const v = e[4][k];
+      if (k === '__proto__' || k.length > SHORT) return 'an event has a field with a bad name';
+      if (!(finite(v) || short(v) || typeof v === 'boolean')) return `an event's field ${k} is not a number, a short string or a boolean`;
+    }
+  }
+  for (const o of r.outs) {
+    if (!Array.isArray(o) || o.length !== 3 || !whole(o[0]) || !(typeof o[1] === 'string' && o[1].length >= 1 && o[1].length <= 40) || !finite(o[2])) return 'an out is not [step, id, value]';
+  }
+  for (const m of r.marks) if (!Array.isArray(m) || m.length !== 3 || !whole(m[0]) || !finite(m[1]) || !short(m[2], 1)) return 'a mark is not [step, wall, what]';
+  if (r.end !== undefined) {
+    const e = r.end;
+    if (!plain(e) || !whole(e.step) || !finite(e.wall) || !ENDS.includes(e.by)) return `its end is not { step, wall, by } with a by of ${ENDS.join(', ')}`;
+  }
+  return null;
+}
+
+// Checks a recording as if anyone had written it, and gives back `{ recording }`, a clean copy of
+// only the known fields, or `{ refused }`, a sentence that names what was wrong.
+export function cleanRecording(raw) {
+  const refuse = (refused) => ({ refused });
+  if (!plain(raw)) return refuse('the recording is not an object');
+  if (raw.v !== 1) return refuse(`the recording is version ${JSON.stringify(raw.v)}, and only version 1 is known`);
+  if (typeof raw.id !== 'string' || !/^\d{4}-\d\d-\d\dT\d\d-\d\d-\d\d-[a-z0-9]{4}$/.test(raw.id)) return refuse('the recording has an id that is not a session id');
+  if (!finite(raw.began)) return refuse('the recording has a began that is not a number');
+  if (!finite(raw.step) || !(raw.step > 0 && raw.step <= 1)) return refuse('the recording has a step that is not a number above 0 and at most 1');
+  const f = raw.facts;
+  if (!plain(f)) return refuse('the recording has facts that are not an object');
+  if (!['keys', 'touch', 'pad'].includes(f.input)) return refuse('the facts have an input that is not keys, touch or pad');
+  if (!['gpu', 'soft', 'dry'].includes(f.liquid)) return refuse('the facts have a liquid that is not gpu, soft or dry');
+  if (!Array.isArray(f.view) || f.view.length !== 2 || !whole(f.view[0], 1, 20000) || !whole(f.view[1], 1, 20000)) return refuse('the facts have a view that is not two whole numbers from 1 to 20000');
+  if (![0, 1, 2].includes(f.quality)) return refuse('the facts have a quality that is not 0, 1 or 2');
+  if (!Array.isArray(raw.runs)) return refuse('the recording has runs that are not a list');
+  if (raw.runs.length > RECORD.runs) return refuse(`the recording has ${raw.runs.length} runs, over the limit of ${RECORD.runs}`);
+  if (typeof raw.full !== 'boolean') return refuse('the recording has a full that is not true or false');
+  const left = { samples: RECORD.samples, events: RECORD.events, held: RECORD.held, outs: RECORD.outs, marks: RECORD.marks };
+  const runs = [];
+  for (let i = 0; i < raw.runs.length; i++) {
+    const r = raw.runs[i];
+    const wrong = whatsWrongWith(r, left);
+    if (wrong) return refuse(`run ${i + 1}: ${wrong}`);
+    left.samples -= r.samples.length / SAMPLE;
+    for (const key of ['events', 'held', 'outs', 'marks']) left[key] -= r[key].length;
+    const run = {
+      level: r.level,
+      shape: r.shape,
+      at: r.at,
+      samples: r.samples,
+      held: r.held.map(([s, b]) => [s, b]),
+      events: r.events.map(([s, x, y, type, fields]) => [s, x, y, type, { ...fields }]),
+      outs: r.outs.map(([s, o, v]) => [s, o, v]),
+      marks: r.marks.map(([s, w, what]) => [s, w, what]),
+    };
+    if (r.end !== undefined) run.end = { step: r.end.step, wall: r.end.wall, by: r.end.by };
+    runs.push(run);
+  }
+  return {
+    recording: { v: 1, id: raw.id, began: raw.began, step: raw.step, facts: { input: f.input, view: [f.view[0], f.view[1]], liquid: f.liquid, quality: f.quality }, runs, full: raw.full },
+  };
+}
+
+// A clean run's samples read back: one for each, with the step it was taken after (the first step
+// is the first sample), the player's place, which way they faced and what they were doing, fuel
+// and wet back in 0..1 (in thirty-seconds and sixteenths, so only as near as that), and the
+// controls held as booleans.
+export function readSamples(run, every = RECORD.every) {
+  const out = [];
+  const s = run.samples;
+  for (let i = 0, k = 0; i < s.length; i += SAMPLE, k++) {
+    const v = (j) => VALUE.get(s[i + j]);
+    const a = (v(0) << 18) | (v(1) << 12) | (v(2) << 6) | v(3);
+    const b = (v(4) << 12) | (v(5) << 6) | v(6);
+    out.push({
+      step: k * every + 1,
+      x: (a >> 13) & MAX_X,
+      y: (a >> 3) & MAX_Y,
+      facing: a & 4 ? -1 : 1,
+      ground: (a & 2) !== 0,
+      jet: (a & 1) !== 0,
+      burn: (b & (1 << 17)) !== 0,
+      swim: (b & (1 << 16)) !== 0,
+      fuel: ((b >> 11) & 31) / 31,
+      wet: ((b >> 7) & 15) / 15,
+      held: heldAt((b >> 2) & 31),
+    });
+  }
+  return out;
+}
