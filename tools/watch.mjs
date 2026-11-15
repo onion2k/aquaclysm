@@ -11,11 +11,12 @@
 //
 // To make a recording: `node serve.mjs`, play, and the page sends it by itself.
 import './steady.mjs';
-import { existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
+import { appendFileSync, existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { loadRecording, analyse } from './watch/read.js';
 import { say } from './watch/say.js';
+import { writePicture } from './watch/picture.js';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const RECORDINGS = join(ROOT, 'recordings');
@@ -83,16 +84,10 @@ const out = value('--out') ?? join(ROOT, 'tmp', 'watch', recording.id);
 mkdirSync(out, { recursive: true });
 const wrote = join(out, 'report.txt');
 writeFileSync(wrote, report);
-// Part 4 of plans/watch.md draws a picture of each level played here: it is called with the level,
-// its runs as read (each `{ n, read, stages, found }`) and the folder, and says where it wrote.
-await pictures(perLevel, out);
+// A picture of each level played, in `out`, and where each was written; named after the report's
+// path, on the screen and at the foot of report.txt.
+const pictures = perLevel.filter((entry) => entry.known).map((entry) => writePicture(entry.level, entry.runs, out));
+if (pictures.length) appendFileSync(wrote, `${report.endsWith('\n') ? '' : '\n'}${pictures.map((p) => `The picture: ${p}\n`).join('')}`);
 console.log(report);
 console.log(`The report: ${wrote}`);
-
-// The place for the picture, which is not made yet: one for each level played, in `out`.
-async function pictures(levels, dir) {
-  for (const entry of levels) if (entry.known) await picture(entry.level, entry.runs, dir);
-}
-async function picture(level, runs, dir) {
-  return null;
-}
+for (const p of pictures) console.log(`The picture: ${p}`);

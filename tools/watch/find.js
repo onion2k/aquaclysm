@@ -61,7 +61,7 @@ function partsOf(level) {
 }
 // Every part the player may be asked to work or go to (`askable`), with its box in level pixels.
 const boxes = new WeakMap();
-function boxesOf(level) {
+export function boxesOf(level) {
   if (boxes.has(level)) return boxes.get(level);
   const list = [];
   for (const p of partsOf(level)) {

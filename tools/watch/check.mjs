@@ -24,7 +24,10 @@ import { RECORD, HELD, createRecording, cleanRecording, readSamples, heldAt, bit
 import { LEVELS } from '../../src/levels/index.js';
 import { made, SESSION } from './made.js';
 import { loadRecording, lineOf, readRun, outsAt, stagesOf, shapeNow, analyse, levelFor } from './read.js';
-import { WATCH, findings, placeOf, across } from './find.js';
+import { WATCH, findings, placeOf, across, boxesOf } from './find.js';
+import { drawLevel, encodePng, PICTURE } from './picture.js';
+import { readPng } from '../kinds/png.js';
+import { PX_W, PX_H, TILE, W as GRID_W, H as GRID_H, ROCK, EMPTY } from '../../src/levels/grid.js';
 import { say } from './say.js';
 
 let failed = 0;
@@ -709,6 +712,133 @@ const within = (v, to, by) => Math.abs(v - to) <= by;
   check('the corpus reads through readRun and the report without throwing, and says the session', threw === null && /^Session \d{4}-\d\d-\d\d \d\d:\d\d, /.test(text) && /LEVEL ONE/.test(text), threw?.stack ?? text);
 }
 
+// The picture: a level's map, its heat, its paths, its parts and its marks, drawn from made-up
+// recordings and read back through the PNG encoder and an independent decoder (tools/kinds/png.js).
+{
+  const S = PICTURE.scale;
+  const lv = levelFor('one');
+  const boxes = boxesOf(lv).map((b) => b.box);
+  const clear = (x, y, w, h, pad) => boxes.every((b) => x + w + pad < b.x || x - pad > b.x + b.w || y + h + pad < b.y || y - pad > b.y + b.h);
+  // Not the corner the title and key take (the key is about 80 by 70 level pixels).
+  const offKey = (x, y) => x >= 120 || y >= 100;
+  // A block of tw by th tiles that are all one kind, clear of every part, off the key, and not
+  // within 100 level pixels of any place in `taken`; its top left in level pixels.
+  const blockOf = (kind, tw, th, taken = []) => {
+    for (let ty = GRID_H - th - 2; ty > 2; ty--) {
+      for (let tx = 2; tx < GRID_W - tw - 2; tx++) {
+        let all = true;
+        for (let j = -1; j <= th && all; j++) for (let i = -1; i <= tw && all; i++) if (lv.tiles[(ty + j) * GRID_W + tx + i] !== kind) all = false;
+        const [x, y] = [tx * TILE, ty * TILE];
+        if (all && offKey(x, y) && clear(x, y, tw * TILE, th * TILE, 24) && taken.every((t) => Math.hypot(t.x - x, t.y - y) > 140)) return { x, y };
+      }
+    }
+    throw new Error('no such block in level one');
+  };
+  const air = blockOf(EMPTY, 15, 5);
+  const air2 = blockOf(EMPTY, 15, 5, [air]);
+  const rock = blockOf(ROCK, 5, 5, [air, air2]);
+  const rgba = (p, x, y) => [...p.rgba.subarray((y * S * p.width + x * S) * 4, (y * S * p.width + x * S) * 4 + 3)];
+  const is = (c, to) => c[0] === to[0] && c[1] === to[1] && c[2] === to[2];
+  const draw = async (m) => {
+    const r = await rep(m);
+    return { r, p: drawLevel(r.per[0].level, r.per[0].runs) };
+  };
+  const centre = (x, y) => [Math.round(x + T.playerW / 2), Math.round(y + T.playerH / 2)];
+  const cellOf = (cx, cy) => [Math.floor(cx / PICTURE.cell) * PICTURE.cell, Math.floor(cy / PICTURE.cell) * PICTURE.cell];
+
+  // One run: stand 20 s, then walk 96 pixels right in 6 s, and a restart there.
+  const ax = air.x + 8;
+  const ay = air.y + 12;
+  const one = await draw(made('one').at(ax, ay).stand(20).walkTo(ax + 96, ay, 6).end('restart'));
+  const p = one.p;
+  check('picture: PX_W * scale by PX_H * scale, and encodePng read back by an independent decoder gives the same size and bytes', p.width === PX_W * S && p.height === PX_H * S && (() => {
+    const back = readPng(encodePng(p));
+    return back.width === p.width && back.height === p.height && Buffer.compare(Buffer.from(back.rgba), Buffer.from(p.rgba)) === 0;
+  })());
+  const rockPx = rgba(p, rock.x + 2 * TILE, rock.y + 2 * TILE);
+  const airPx = rgba(p, air2.x + 7 * TILE, air2.y + 2 * TILE);
+  check('picture: a pixel in solid rock away from everything is the rock\'s colour, and in open air the background\'s', is(rockPx, PICTURE.tiles[ROCK]) && is(airPx, PICTURE.background), J({ rockPx, airPx }));
+  const [hx, hy] = centre(ax, ay);
+  const [hox, hoy] = cellOf(hx, hy);
+  const hot = rgba(p, hox + 1, hoy + (hy - hoy < 8 ? 14 : 1));
+  const [wx, wy] = centre(ax + 48, ay);
+  const [wox, woy] = cellOf(wx, wy);
+  const walked = rgba(p, wox + 1, woy + (wy - woy < 8 ? 14 : 1));
+  check('picture: the cell stood in for 20 s is redder (lower green, by 40 or more) than a cell only walked through', wox !== hox && hot[0] > 150 && hot[1] + 40 <= walked[1], J({ hot, walked }));
+  check('picture: the cell only walked through is tinted against the bare background', walked[0] >= PICTURE.background[0] + 20 && !is(walked, PICTURE.background), J(walked));
+  check('picture: a pixel on the path between two samples of a walk, in a cell the heat has tinted, is the path\'s colour exactly', is(rgba(p, hx + 48, hy), PICTURE.path), J(rgba(p, hx + 48, hy)));
+
+  // A jump: two samples more than WATCH.jump apart draw no line between them.
+  const jx = air2.x + 4;
+  const jy = air2.y + 12;
+  const gap = WATCH.jump + 40;
+  const jumped = await draw(made('one').at(jx, jy).stand(1).at(jx + gap, jy).stand(1).end('restart'));
+  const [jcx, jcy] = centre(jx, jy);
+  const mid = rgba(jumped.p, jcx + gap / 2, jcy);
+  check('picture: two samples more than WATCH.jump apart have no line between them: the midpoint is not the path\'s colour, the first end is', !is(mid, PICTURE.path) && is(rgba(jumped.p, jcx, jcy), PICTURE.path), J(mid));
+
+  // The marks: a dry tank, a press made again and again, and the run's end, a leg of 40 pixels apart.
+  const m3 = made('one').at(air.x + 4, air.y + 12).say({ type: 'fuelOut' }, 4).walkTo(air.x + 52, air.y + 12, 2).press('down', 4).walkTo(air.x + 100, air.y + 12, 2).end('restart');
+  const marks = await draw(m3);
+  const fd = kind(marks.r, 'dry')[0];
+  const fp = kind(marks.r, 'pressed')[0];
+  const fe = kind(marks.r, 'ended')[0];
+  check('picture: the made-up run finds a dry tank, a press again and again, and an end, apart from each other', !!fd && !!fp && !!fe && Math.hypot(fd.x - fp.x, fd.y - fp.y) > 30 && Math.hypot(fp.x - fe.x, fp.y - fe.y) > 30, J([fd, fp, fe]));
+  if (fd && fp && fe) {
+    const [ex, ey] = centre(fe.x, fe.y);
+    const X = PICTURE.ended.color;
+    const arm = (PICTURE.ended.size - 1) / 2;
+    const diag = [[3, 3], [-3, 3], [3, -3], [-3, -3], [arm, arm], [-arm, -arm], [arm, -arm], [-arm, arm]];
+    check('picture: a run\'s end is an X: both diagonals are the mark\'s colour and the pixel straight above at the arm\'s length is not', diag.every(([dx, dy]) => is(rgba(marks.p, ex + dx, ey + dy), X)) && !is(rgba(marks.p, ex, ey - arm), X) && PICTURE.ended.size === 9, J(rgba(marks.p, ex, ey - arm)));
+    const [dx0, dy0] = centre(fd.x, fd.y);
+    const ring = Math.round((PICTURE.dry.size - 1) / 2);
+    check('picture: a dry tank is an open ring: the ring\'s pixel is the mark\'s colour and its centre is not', is(rgba(marks.p, dx0 + ring, dy0), PICTURE.dry.color) && is(rgba(marks.p, dx0, dy0 - ring), PICTURE.dry.color) && !is(rgba(marks.p, dx0, dy0), PICTURE.dry.color));
+    const [px0, py0] = centre(fp.x, fp.y);
+    check('picture: a press again and again is a filled diamond: its centre and its tip are the mark\'s colour', is(rgba(marks.p, px0, py0), PICTURE.pressed.color) && is(rgba(marks.p, px0 + 2, py0 + 2), PICTURE.pressed.color) && !is(rgba(marks.p, px0 + 5, py0 + 5), PICTURE.pressed.color));
+  }
+
+  // Two runs: the later one's path is the brighter.
+  const bx = air2.x + 4;
+  const by = air2.y + 4;
+  const two = await draw(made('one').at(bx, by).walkTo(bx + 96, by, 4).end('restart').again().at(bx, by + 20).walkTo(bx + 96, by + 20, 4).end('restart'));
+  const [t1x, t1y] = centre(bx + 48, by);
+  const first = rgba(two.p, t1x, t1y);
+  const later = rgba(two.p, t1x, t1y + 20);
+  const bright = (c) => c[0] + c[1] + c[2];
+  check('picture: with two runs the later one\'s path is brighter than the earlier\'s, and exact', bright(later) > bright(first) && is(later, PICTURE.path) && !is(first, PICTURE.path) && !is(first, PICTURE.background), J({ first, later }));
+
+  // The valve.
+  const v = boxesOf(lv).find((b) => b.id === 'valve2').box;
+  const [vx, vy, vw, vh] = [Math.round(v.x), Math.round(v.y), Math.round(v.w), Math.round(v.h)];
+  check('picture: a valve is outlined: the pixel on its box\'s edge is white and the pixel in its middle is not', is(rgba(p, vx, vy + (vh >> 1)), PICTURE.outline) && is(rgba(p, vx + vw - 1, vy + (vh >> 1)), PICTURE.outline) && !is(rgba(p, vx + (vw >> 1), vy + (vh >> 1)), PICTURE.outline), J([v, rgba(p, vx + (vw >> 1), vy + (vh >> 1))]));
+
+  // The title.
+  let ink = 0;
+  for (let y = 2; y < 8; y++) for (let x = 2; x < 120; x++) if (is(rgba(p, x, y), PICTURE.ink)) ink++;
+  check('picture: the title has its dark box and its letters at the top left, not the rock', is(rgba(p, 0, 0), PICTURE.box) && !is(rgba(p, 0, 0), PICTURE.tiles[ROCK]) && ink > 20, `ink ${ink}`);
+
+  // The tool.
+  const dir = mkdtempSync(join(tmpdir(), 'watch-picture-'));
+  const run = (...args) => spawnSync(process.execPath, [fileURLToPath(new URL('../watch.mjs', import.meta.url)), ...args], { encoding: 'utf8' });
+  const file = join(dir, 'one.json');
+  writeFileSync(file, made('one').at(ax, ay).stand(3).end('restart').json());
+  const o1 = run(file, '--out', dir);
+  const png = join(dir, 'one.png');
+  let back = null;
+  try {
+    back = readPng(readFileSync(png));
+  } catch {}
+  check('watch.mjs: a recording writes <level>.png in --out, a PNG of the right size, and the printed report ends with its path', o1.status === 0 && back && back.width === PX_W * S && back.height === PX_H * S && o1.stdout.trimEnd().endsWith(`The picture: ${png}`) && readFileSync(join(dir, 'report.txt'), 'utf8').includes(`The picture: ${png}`), o1.stderr + o1.stdout.slice(-200));
+  const a = made('one').at(ax, ay).stand(3).end('restart').recording();
+  const b = made('four').stand(3).end('restart').recording();
+  writeFileSync(join(dir, 'two.json'), JSON.stringify({ ...a, runs: [...a.runs, ...b.runs] }));
+  const sub = join(dir, 'two');
+  const o2 = run(join(dir, 'two.json'), '--out', sub);
+  const lines = o2.stdout.trimEnd().split('\n');
+  check('watch.mjs: a session of two levels writes two pictures and names both at the end', o2.status === 0 && existsSync(join(sub, 'one.png')) && existsSync(join(sub, 'four.png')) && lines.at(-2) === `The picture: ${join(sub, 'one.png')}` && lines.at(-1) === `The picture: ${join(sub, 'four.png')}`, o2.stderr + lines.slice(-3).join('|'));
+  rmSync(dir, { recursive: true, force: true });
+}
+
 // The tool: a path, --level, --out, and a refusal.
 {
   const dir = mkdtempSync(join(tmpdir(), 'watch-'));
@@ -726,6 +856,6 @@ const within = (v, to, by) => Math.abs(v - to) <= by;
   rmSync(dir, { recursive: true, force: true });
 }
 
-if (ran < 165) check(`doing nothing is a failure: ${ran} checks ran, and 165 are the least`, false);
+if (ran < 185) check(`doing nothing is a failure: ${ran} checks ran, and 185 are the least`, false);
 console.log(failed ? '\n' + failed + ' FAILED' : '\nall held');
 process.exit(failed ? 1 : 0);
