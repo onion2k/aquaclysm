@@ -9,7 +9,7 @@
 // The way through, in the order the plan gives its five beats (plans/more-levels.md):
 //
 //   1. the pipe       the start room: a tank over a grated mouth in the floor, and a valve in the
-//                     way; let out, its water goes down the mouth, up a pipe with a length of glass
+//                     way, at the foot of the pipe, a step towards the gate; let out, its water goes down the mouth, up a pipe with a length of glass
 //                     in it on the back wall, out of a spout high on the far side into a bucket,
 //                     and the bucket opens the gate out of the room. No pump
 //   2. the pump       a sump in the floor whose tank let itself out when the level began, so the
@@ -101,6 +101,9 @@ export const AT = {
   top: { x0: 158, x1: 170, y0: 20, floor: 27 },
 };
 
+// Where the mains lever is shut away: see where it is cut.
+const MAINS = { x: 1, y: 1 };
+
 function build() {
   const { tiles, fill, tank, drain } = sheet();
   const cut = (x0, y0, x1, y1) => fill(x0, y0, x1, y1, EMPTY);
@@ -108,9 +111,12 @@ function build() {
   const F = AT.floor;
 
   // Beat 1, the pipe. The start room, closed but for the gate on its right; the tank over the
-  // grated mouth in its floor, the player at the foot of the pipe and the valve on the floor a step
-  // to their left, by the mouth (the start is clear of a phone's buttons), the pipe up
-  // the back wall to its spout, and the bucket under the spout. What the bucket cannot hold runs
+  // grated mouth in its floor, the player beside the foot of the pipe (the start is clear of a
+  // phone's buttons) and the valve on the floor at the pipe's foot, a step to their right: in the
+  // way to the gate, so the first step towards it opens the tank, and the valve's wall picture is
+  // under the tank beside them. It stood a step to their left, behind them and unlit, and was not
+  // found (the user, 2026-11-15: "the switch at the start isn't obvious at all"). The pipe goes up
+  // the back wall to its spout, and the bucket is under the spout. What the bucket cannot hold runs
   // over its rim onto a grate under it, and goes home to the tank, which is open for good: so
   // the pipe runs for as long as the level does, and the first sprout drinks at its foot.
   const r = AT.room;
@@ -123,8 +129,11 @@ function build() {
   drain(b1.x - 1, b1.x + b1.w, F);
   const g1 = AT.gate1;
   cut(g1.x, g1.y, g1.x + g1.w - 1, g1.y + g1.h - 1);
-  // A shelf in the room's far left corner for the mains lever, out of the way of the walk.
-  fill(3, 43, 5, 43, ROCK);
+  // The mains lever, which starts on and lets the two tanks of the pump room out from the first
+  // step, is in a pocket of its own in the rock of the level's top left corner, where no view comes:
+  // it is how a tank runs from the start, and not a thing to be thrown. It stood on a shelf in the
+  // start room, the brightest switch in sight, and thrown off it stopped the pump room's water.
+  cut(MAINS.x, MAINS.y, MAINS.x + 1, MAINS.y + 1);
   // The corridor on, long enough that the pump room is off the screen while the start room is on it.
   const c = AT.corridor;
   cut(c.x0, c.y0, c.x1, F - 1);
@@ -360,8 +369,8 @@ function build() {
     [151 * TILE, dr.floor * TILE],
   ].map(([x, ground], i) => ({ kind: 'sprout', id: `sprout${i + 1}`, x, y: ground - T.sproutH / 2 }));
 
-  const valve1 = { kind: 'valve', id: 'valve1', x: 19 * TILE, y: F * TILE - 16, w: 16, h: 16 };
-  const mains = { kind: 'lever', id: 'mains', x: 3, y: 41, on: true };
+  const valve1 = { kind: 'valve', id: 'valve1', x: AT.riser1 * TILE, y: F * TILE - 16, w: 16, h: 16 };
+  const mains = { kind: 'lever', id: 'mains', ...MAINS, on: true };
   const parts = [
     pipe1,
     lifter,
@@ -398,6 +407,8 @@ function build() {
     exit,
     // The wall picture of the pump and its wheel, on the pump room's wall between the riser and the
     // wheel, beckoning until the pump first passes.
+    // And the valve's, under the first tank beside the start, until the valve is opened.
+    { kind: 'mural', id: 'mural-valve', x: 13 * TILE, y: 50 * TILE, show: 'valve', until: 'valve1' },
     { kind: 'mural', id: 'mural-pump', x: (AT.riser2 + 1) * TILE + 2, y: 41 * TILE, show: 'pump', until: 'lifter' },
   ];
   return {
