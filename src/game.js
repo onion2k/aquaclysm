@@ -613,7 +613,10 @@ function stepPlayer(g, input, sensors, seen, dt) {
   if (p.burning) {
     g.moved = true;
     p.vy += T.thrust * pack.thrust * T.downThrust * dt;
-    p.fuel = Math.max(0, p.fuel - dt / (T.fuelSeconds * pack.fuelSeconds));
+    // Under water a dive spends the tank at a share of the rate, as much less as the player is wet:
+    // wholly under it lasts `T.diveLasts` times as long, and in the air (wet 0) the share is exactly one.
+    const share = 1 - clamp(p.wet, 0, 1) * (1 - 1 / T.diveLasts);
+    p.fuel = Math.max(0, p.fuel - (dt / (T.fuelSeconds * pack.fuelSeconds)) * share);
   }
   if (p.thrusting !== wasThrusting) g.events.push({ type: p.thrusting ? 'jetOn' : 'jetOff' });
   if (p.burning !== wasBurning) g.events.push({ type: p.burning ? 'burnOn' : 'burnOff' });
