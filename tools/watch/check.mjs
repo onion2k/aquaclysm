@@ -218,6 +218,21 @@ check('the valve rose, and is in outs on the step it rose', !!rose && !!run && r
   r.sample(g, {});
   check('begin writes every part whose out is not 0 as [0, id, out]', same(r.finish().runs[0].outs.filter((o) => o[1] === v.id), [[0, v.id, 0.5]]) && r.finish().runs[0].outs.every((o) => o[0] === 0 && o[2] !== 0));
 }
+{
+  // A made-up part that eases to 0.99 a hundredth a step and stops there: where it rests is written.
+  const level = buildLevel('one');
+  const part = { id: 'easing', out: 0 };
+  const g = { level, parts: [part], player: { x: 10, y: 10, fuel: 1, wet: 0, facing: 1 }, events: [] };
+  const r = createRecording({ id: ID, began: 0, facts: FACTS });
+  r.begin(g, 0);
+  for (let n = 0; n < 140; n++) {
+    part.out = Math.min(0.99, part.out + 0.01);
+    r.sample(g, {});
+  }
+  const outs = r.finish().runs[0].outs;
+  check('a part that eases to rest between two steps of outStep is written where it rests', outs.at(-1)?.[2] === 0.99 && outs.at(-1)?.[0] === 100, JSON.stringify(outs.at(-1)));
+  check('and is written no more once it is at rest', outs.length <= 34, `${outs.length} entries`);
+}
 
 // Bounded: each limit stops it, says full, ends the open run by full, and nothing grows after.
 {

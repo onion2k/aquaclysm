@@ -31,8 +31,8 @@ export const RECORD = {
   // The most runs kept: a run is a game made, and nobody makes two hundred in a sitting.
   runs: 200,
   // How far a part's `out` may move from what was last written before it is written again, a
-  // thirty-second: fine enough to say which stage the game had come to, coarse enough that a part
-  // still easing open is a dozen entries and not a hundred.
+  // thirty-second: coarse enough that a part still easing open is a dozen entries and not a
+  // hundred. Where it comes to rest is written whatever it has moved, so a part at rest is exact.
   outStep: 1 / 32,
 };
 
@@ -143,7 +143,9 @@ export function createRecording({ id, began, facts, step = T.step, limits = RECO
       if (full) return;
       if (runs.length >= L.runs) return void stop();
       const last = [];
-      open = { level: game.level.id, shape: shapeOf(game), at, n: 0, chunks: [], held: [], events: [], outs: [], marks: [], bits: 0, last };
+      // Each part's `out` as it was on the step before, to tell one that has come to rest.
+      const prev = game.parts.map((part) => part.out);
+      open = { level: game.level.id, shape: shapeOf(game), at, n: 0, chunks: [], held: [], events: [], outs: [], marks: [], bits: 0, last, prev };
       game.parts.forEach((part, i) => {
         if (full || typeof part.out !== 'number' || part.out === 0 || typeof part.id !== 'string') return;
         if (!take('outs')) return;
@@ -173,7 +175,12 @@ export function createRecording({ id, began, facts, step = T.step, limits = RECO
       for (let i = 0; i < parts.length; i++) {
         const out = parts[i].out;
         if (typeof out !== 'number' || typeof parts[i].id !== 'string') continue;
-        if (Math.abs(out - (run.last[i] ?? 0)) < L.outStep) continue;
+        // A part is written when it has moved a step from what was last written, and once more
+        // when it comes to rest anywhere else: a well that eases to 0.99 and stops is read as full
+        // by where it stopped, not by the last step it happened to cross.
+        const rested = out === run.prev[i] && round3(out) !== (run.last[i] ?? 0);
+        run.prev[i] = out;
+        if (Math.abs(out - (run.last[i] ?? 0)) < L.outStep && !rested) continue;
         if (!take('outs')) return void stop();
         run.last[i] = round3(out);
         run.outs.push([n, parts[i].id, run.last[i]]);
