@@ -1,4 +1,4 @@
-// The recorder in Node, with no page and no server: level one stepped with scripted controls and no
+// The recorder and the report in Node, with no page and no server. The recorder first: level one stepped with scripted controls and no
 // liquid is recorded, and what the recording says is held against a truth kept beside it; the
 // recorder is held never to write the game, to end and drop runs as it says, to stop at each of its
 // limits, and to refuse rubbish by name; and the first recording is kept as a corpus that every
@@ -6,13 +6,26 @@
 //
 //   node tools/watch/check.mjs                  the check
 //   node tools/watch/check.mjs --write-corpus   write tools/watch/corpus/v1.json from the played recording, once
+//
+// The report after it: each thing the report says a player was stuck on is held to a made-up
+// recording (tools/watch/made.js, played into the real recorder) by its kind, its place, its stage
+// and its count, and the words that say it are held to name the same.
 import '../steady.mjs';
-import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
+import { readFileSync, writeFileSync, mkdirSync, mkdtempSync, rmSync, existsSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { spawnSync } from 'node:child_process';
 import { buildLevel } from '../../src/level.js';
 import { createGame, step, snapshot, PROBES } from '../../src/game.js';
 import { T } from '../../src/tuning.js';
 import { CONTROLS } from '../../src/settings.js';
 import { RECORD, HELD, createRecording, cleanRecording, readSamples, heldAt, bitsOf } from '../../src/record.js';
+import { LEVELS } from '../../src/levels/index.js';
+import { made, SESSION } from './made.js';
+import { loadRecording, lineOf, readRun, outsAt, stagesOf, shapeNow, analyse, levelFor } from './read.js';
+import { WATCH, findings, placeOf, across } from './find.js';
+import { say } from './say.js';
 
 let failed = 0;
 let ran = 0;
@@ -384,6 +397,335 @@ if (process.argv.includes('--write-corpus')) {
   console.log(`     a played minute (${n} steps, ${r.finish().runs.length} runs): ${JSON.stringify(r.finish()).length} bytes a minute`);
 }
 
-if (ran < 30) check(`doing nothing is a failure: ${ran} checks ran, and 30 are the least`, false);
+// The report: each thing a player can be stuck on, made up and held to by name, place, stage and count.
+const part = (level, id) => level.parts.find((p) => p.id === id);
+const L1 = levelFor('one');
+const V2 = part(L1, 'valve2');
+// A made-up recording as the server would have read it, analysed, and said.
+const rep = async (m, opts) => {
+  const got = loadRecording(m.json());
+  const per = await analyse(got.recording, opts);
+  return { recording: got.recording, per, text: say(got.recording, per), runs: per.flatMap((l) => l.runs) };
+};
+const kind = (r, k, run = 0) => r.runs[run].found.filter((f) => f.kind === k);
+const gate = (m) => m.work('valve1').work('bucket'); // into "gate open"
+const J = (v) => JSON.stringify(v);
+const within = (v, to, by) => Math.abs(v - to) <= by;
+
+// Stood.
+{
+  const r = await rep(gate(made('one')).at(V2.x, V2.y).stand(20).end('restart'));
+  const f = kind(r, 'stood');
+  check('stood: 20 s by valve2 in "gate open" is one finding, at its place, in its stage, for its seconds', f.length === 1 && f[0].stage === 'gate open' && f[0].x === V2.x && f[0].y === V2.y && within(f[0].seconds, 20, 0.5) && f[0].visits === 1, J(f));
+  check('stood: the words name the stage, the place, the pixels and the time', /Where the time went in "gate open"/.test(r.text) && /Stood within 3 tiles of \(504, 280\), by valve2, for 0:20\./.test(r.text), r.text);
+  const two = await rep(gate(made('one')).at(V2.x, V2.y).stand(10).at(V2.x + 90, V2.y).stand(1).at(V2.x + 4, V2.y + 2).stand(10).end('restart'));
+  const t = kind(two, 'stood');
+  check('stood: two stays at one place in one stage are one finding, their seconds added and the visits counted', t.length === 1 && t[0].visits === 2 && within(t[0].seconds, 20, 0.5), J(t));
+  check('stood: the words say the visits', /for 0:20 in 2 visits\./.test(two.text), two.text);
+  const short = await rep(gate(made('one')).at(V2.x, V2.y).stand(6).end('restart'));
+  check('stood: six seconds is under stayFor and is not one', kind(short, 'stood').length === 0 && WATCH.stayFor === 8);
+}
+
+// Circled.
+{
+  const r = await rep(gate(made('one')).at(V2.x - 60, V2.y + 20).circle(30, 15, 5).end('restart'));
+  const f = kind(r, 'circled');
+  check('circled: five laps in 15 s is one finding in "gate open", with the seconds and how far it went', f.length === 1 && f[0].stage === 'gate open' && within(f[0].seconds, 15, 0.5) && f[0].travelled >= WATCH.roamFar, J(f));
+  check('circled: and is no stay', kind(r, 'stood').length === 0);
+  check('circled: the words name the stage, the place, the time and the tiles gone', /Where the time went in "gate open"/.test(r.text) && /Went round and round within 10 tiles of \(\d+, \d+\)[^.]* for 0:15, travelling \d+ tiles\./.test(r.text), r.text);
+}
+
+// The same control pressed again and again at one place.
+{
+  const r = await rep(made('one').press('freeze', 6).end('restart'));
+  const f = kind(r, 'pressed');
+  check('pressed: freeze six times at one place is one finding, in "start", at the place, six', f.length === 1 && f[0].control === 'freeze' && f[0].count === 6 && f[0].stage === 'start' && f[0].x === 196 && f[0].y === 338, J(f));
+  check('pressed: the words name the control, the count, the stage and the place', /Where the time went in "start"/.test(r.text) && /Pressed FREEZE 6 times within 2 tiles of \(196, 338\)/.test(r.text), r.text);
+  const six = await rep(made('one').press('jet', 6).end('restart'));
+  check('pressed: the jet six times is not said (it takes more)', kind(six, 'pressed').length === 0 && WATCH.againJet > 6);
+  const nine = await rep(made('one').press('jet', 9).end('restart'));
+  const n = kind(nine, 'pressed');
+  check('pressed: the jet nine times is said, nine', n.length === 1 && n[0].control === 'jet' && n[0].count === 9, J(n));
+  check('pressed: the words say JET 9 times', /Pressed JET 9 times/.test(nine.text), nine.text);
+  const apart = await rep(made('one').press('freeze', 3).at(300, 338).press('freeze', 3).end('restart'));
+  check('pressed: presses more than pressNear apart are two groups, neither enough', kind(apart, 'pressed').length === 0);
+  const paced = await rep(made('one').press('left', 10).press('right', 10).end('restart'));
+  check('pressed: left and right ten times each at one place are a player walking, and are not said', kind(paced, 'pressed').length === 0 && !/Pressed (LEFT|RIGHT)/.test(paced.text), J(kind(paced, 'pressed')));
+}
+
+// The tank run dry again and again.
+{
+  const r = await rep(made('one').say({ type: 'fuelOut' }, 5).end('restart'));
+  const f = kind(r, 'dry');
+  check('dry: fuelOut five times at one place is one finding, in "start", at the place, five', f.length === 1 && f[0].count === 5 && f[0].stage === 'start' && f[0].x === 196 && f[0].y === 338, J(f));
+  check('dry: the words say the count, the stage and the place', /Where the time went in "start"/.test(r.text) && /Ran out of fuel 5 times within 4 tiles of \(196, 338\)/.test(r.text), r.text);
+  const few = await rep(made('one').say({ type: 'fuelOut' }, 3).end('restart'));
+  check('dry: three is not said', kind(few, 'dry').length === 0);
+}
+
+// The same fall again and again.
+{
+  const m = made('one');
+  for (let i = 0; i < 5; i++) m.at(300, 200).stand(1).fall(300, 260, 1);
+  const r = await rep(m.end('restart'));
+  const f = kind(r, 'fell');
+  check('fell: the same fall five times is one finding, in "start", from and to, five', f.length === 1 && f[0].count === 5 && f[0].stage === 'start' && f[0].x === 300 && f[0].y === 200 && f[0].toX === 300 && f[0].toY === 260, J(f));
+  check('fell: the words say from, to and the count', /Fell from \(300, 200\) to \(300, 260\) 5 times\./.test(r.text), r.text);
+  const m2 = made('one');
+  for (let i = 0; i < 5; i++) m2.at(300, 200).stand(1).fall(300, 220, 1);
+  check('fell: a drop of 20 pixels is a step down and not a fall', kind(await rep(m2.end('restart')), 'fell').length === 0);
+  const m3 = made('one');
+  for (let i = 0; i < 5; i++) m3.at(300 + i * 100, 200).stand(1).fall(300 + i * 100, 260, 1);
+  check('fell: five falls in five places are five falls of one', kind(await rep(m3.end('restart')), 'fell').length === 0);
+}
+
+// A lever visited and a lever thrown again and again, on level five.
+{
+  const L5 = levelFor('five');
+  const B = createGame(L5).parts.find((p) => p.id === 'lever1').box;
+  const m = made('five').at(B.x - 60, B.y).stand(1);
+  for (let i = 0; i < 5; i++) m.walkTo(B.x + 3, B.y, 2).walkTo(B.x - 60, B.y, 2);
+  const r = await rep(m.end('restart'));
+  const f = kind(r, 'visited');
+  check('visited: lever1 come to five times with nothing changed is one finding, in "start", five', f.length === 1 && f[0].id === 'lever1' && f[0].count === 5 && f[0].stage === 'start', J(f));
+  check('visited: the words say the part, the count and the stage', /Where the time went in "start"/.test(r.text) && /Came to lever1 5 times and it did not change\./.test(r.text), r.text);
+  const worked = made('five').at(B.x - 60, B.y).stand(1);
+  for (let i = 0; i < 5; i++) worked.walkTo(B.x + 3, B.y, 2).work('lever1', i % 2).walkTo(B.x - 60, B.y, 2);
+  check('visited: visits on which the part worked are not counted', kind(await rep(worked.end('restart')), 'visited').length === 0);
+  const t = await rep(made('five').say({ type: 'lever', id: 'lever1', on: 1 }, 5).end('restart'));
+  const th = kind(t, 'thrown');
+  check('thrown: lever1 said "lever" five times is one finding, in "start", five', th.length === 1 && th[0].id === 'lever1' && th[0].type === 'lever' && th[0].count === 5 && th[0].stage === 'start', J(th));
+  check('thrown: the words say the part, the event and the count', /lever1 said "lever" 5 times/.test(t.text), t.text);
+}
+
+// A part passed three times and then worked.
+{
+  const near = [V2.x - 30, V2.y];
+  const far = [V2.x - 300, V2.y];
+  const m = gate(made('one'));
+  for (let i = 0; i < 3; i++) m.at(...far).stand(10).at(...near).stand(3);
+  m.at(...far).stand(10).at(V2.x, V2.y).stand(2).work('valve2').stand(2).end('restart');
+  const r = await rep(m);
+  const f = kind(r, 'passed');
+  check('passed: valve2 passed three times before it was worked is one finding, in "gate open", three, first and worked in seconds', f.length === 1 && f[0].id === 'valve2' && f[0].stage === 'gate open' && f[0].passes === 3 && within(f[0].first, 10, 0.3) && within(f[0].worked, 51, 0.3), J(f));
+  check('passed: the words say the part, three times, first and worked', /Passed within 5 tiles of valve2 3 times before working it: first at 0:10, worked at 0:51\./.test(r.text), r.text);
+  const once = gate(made('one'));
+  once.at(...far).stand(5).at(...near).stand(3).at(...far).stand(5).at(V2.x, V2.y).stand(2).work('valve2').end('restart');
+  check('passed: one pass soon worked is not said', kind(await rep(once), 'passed').length === 0);
+  const late = gate(made('one'));
+  late.at(...near).stand(3).at(...far).stand(25).at(V2.x, V2.y).stand(2).work('valve2').end('restart');
+  const l = kind(await rep(late), 'passed');
+  check('passed: one pass and a gap of passGap before it was worked is said, once', l.length === 1 && l[0].passes === 1 && l[0].worked - l[0].first >= WATCH.passGap, J(l));
+  const never = gate(made('one'));
+  never.at(...near).stand(3).end('restart');
+  const nv = kind(await rep(never), 'passed');
+  check('passed: one pass and never worked is said, with worked null', nv.length === 1 && nv[0].passes === 1 && nv[0].worked === null, J(nv));
+  check('passed: the words say never worked', /and never worked it/.test((await rep(never)).text));
+}
+
+// Never coming to a stage, and what the stage the run ended in reaches that was never seen.
+{
+  const r = await rep(gate(made('one')).stand(5).end('restart'));
+  const st = r.runs[0].stages.find((e) => e.name === 'well full');
+  check('never come to: the third stage has no from and no time', st.from === null && st.to === null && st.seconds === 0 && !st.passed && !st.guessed);
+  check('never come to: the words name it with the stages after it', /"well full", "door open, pit dry" and "pit flooded, shaft dry": never come to\./.test(r.text), r.text);
+  const u = kind(r, 'unseen');
+  check('unseen: valve2, reached by "gate open", never come near, is one finding in the stage the run ended in', u.length === 1 && u[0].what === 'valve2' && u[0].stage === 'gate open', J(u));
+  check('unseen: the words say it', /Never came within 5 tiles of valve2, which this stage reaches\./.test(r.text), r.text);
+  const wf = gate(made('one')).work('valve2').work('well').stand(5).end('restart');
+  const p = await rep(wf);
+  const names = kind(p, 'unseen').map((f) => f.what).sort();
+  check('unseen: a place is named by what it says, and a part by its id', J(names) === J(['up to the door', 'valve3']) && kind(p, 'unseen').every((f) => f.stage === 'well full'), J(names));
+  check('unseen: the words quote a place and not a part', /Never came within 5 tiles of "up to the door"/.test(p.text) && /Never came within 5 tiles of valve3,/.test(p.text), p.text);
+  const won = gate(made('one')).stand(5).end('win');
+  check('unseen: a run that was won says none', kind(await rep(won), 'unseen').length === 0);
+  const seen = gate(made('one')).at(V2.x, V2.y).stand(5).end('restart');
+  check('unseen: a part the player came near is not unseen', kind(await rep(seen), 'unseen').length === 0);
+}
+
+// How a run ended: a restart, a quit to the menu, a win, and the page closed.
+{
+  const m = made('one').stand(2).end('restart').again().stand(8).end('menu').again().stand(2).end('win').again().stand(2);
+  const r = await rep(m);
+  const by = r.runs.map((x) => x.found.find((f) => f.kind === 'ended').by);
+  check('ended: restart, menu, win and left, one for every run, each with the place', J(by) === J(['restart', 'menu', 'win', 'left']) && r.runs.every((x) => x.found.find((f) => f.kind === 'ended').x === 196), J(by));
+  check('ended: the words say each', /Run 1 of 4, 0:02, ended by a restart in "start"/.test(r.text) && /Run 2 of 4, 0:08, ended by a quit to the menu in "start"/.test(r.text) && /Run 3 of 4, 0:02, ended by a win\./.test(r.text) && /Run 4 of 4, 0:02, had no end recorded/.test(r.text), r.text);
+  check('ended: with more than three runs the last and the longest are in full and the rest are a line each', (r.text.match(/^ {2}start {2,}0:0\d/gm) ?? []).length === 2, r.text);
+}
+
+// A stage that took too long against bronze.
+{
+  const r = await rep(gate(made('one')).stand(80).end('restart'));
+  const f = kind(r, 'long');
+  check('long: 80 s of "gate open" against a bronze of 180 over five stages is long, with its share', f.length === 1 && f[0].stage === 'gate open' && within(f[0].seconds, 80, 0.5) && within(f[0].share, 80 / 180, 0.01), J(f));
+  check('long: the words mark the row LONG', /gate open +1:20 +#{5} +LONG/.test(r.text), r.text);
+  check('long: 60 s is under twice an even share (72 s) and is not', kind(await rep(gate(made('one')).stand(60).end('restart')), 'long').length === 0 && WATCH.long === 2);
+}
+
+// The stage rule.
+{
+  const r = await rep(gate(made('one')).stand(3).work('bucket', 0).stand(3).end('menu'));
+  const g = r.runs[0].stages.find((e) => e.name === 'gate open');
+  check('stage: a part that drops back (the bucket) does not leave the stage', g.from !== null && !g.passed && within(g.seconds, 6, 0.3) && r.runs[0].stages.stageAt(r.runs[0].read.steps) === 'gate open', J(g));
+  const skip = await rep(gate(made('one')).stand(2).work('valve3').work('wheel').stand(2).end('menu'));
+  const s = skip.runs[0].stages;
+  const w = s.find((e) => e.name === 'well full');
+  const d = s.find((e) => e.name === 'door open, pit dry');
+  check('stage: one that a later is come to before is passed, at that step, with no time', w.passed === true && w.from === w.to && w.from === d.from && w.seconds === 0 && !d.passed, J([w, d]));
+  check('stage: the words say it was passed over', /well full +0:00 +passed over/.test(skip.text), skip.text);
+  const asideTaken = made('one');
+  for (const id of ['valve1', 'bucket', 'valve2', 'well', 'valve3', 'wheel', 'pit']) asideTaken.work(id).stand(1);
+  asideTaken.work('valve5').work('raft').stand(1).end('menu');
+  const at = await rep(asideTaken);
+  const a = at.runs[0].stages.find((e) => e.name === 'shaft flooded');
+  check('aside: taken once its parts are worked, in the main stage it was in, with no time of its own', a.aside && a.from !== null && a.seconds === 0 && a.during === 'pit flooded, shaft dry', J(a));
+  check('aside: the words say when and where', /Detours: "shaft flooded" taken at 0:0\d, in "pit flooded, shaft dry"\./.test(at.text), at.text);
+  check('aside: not taken is said so', /Detours: "shaft flooded" not taken\./.test(r.text), r.text);
+  const wall = at.runs[0].stages.find((e) => e.name === 'pit flooded, shaft dry');
+  check('aside: a detour takes nothing from the main line', wall.to === at.runs[0].read.steps && wall.seconds > 0);
+}
+
+// A stage told by where it begins, and stages that cannot be told apart.
+{
+  const r = await rep(made('four').stand(5).at(112, 212).stand(5).at(288, 178).stand(4).end('menu'));
+  const s = r.runs[0].stages;
+  const dive = s.find((e) => e.name === 'the first dive');
+  const plug = s.find((e) => e.name === 'the plug');
+  check('from: "the first dive" is come to when the player is first near its from, and "the plug" after it', dive.from !== null && !dive.guessed && within(dive.from * (1 / 60), 5, 0.3) && plug.from > dive.from && within(plug.from / 60, 10, 0.4), J([dive, plug]));
+  check('from: "start" took the time to it', within(s[0].seconds, 5, 0.3));
+  check('from: the words give the stages and the ones never come to', /the first dive +0:05/.test(r.text) && /the plug +0:04/.test(r.text) && /"the basin drained, the door open"[^\n]*never come to/.test(r.text), r.text);
+  const three = await rep(made('three').stand(5).gift('frost').stand(5).work('frost').work('column').stand(3).work('lever1').work('fountain').stand(3).work('lever2').work('wheel').stand(3).end('menu'));
+  const ts = three.runs[0].stages;
+  const along = ts.find((e) => e.name === 'along the corridor, no frost');
+  const fountain = ts.find((e) => e.name === 'the fountain running');
+  check('guessed: on level three "the fountain running" adds only frost standing, which cannot be read: guessed, no time, at the stage before', fountain.guessed === true && fountain.seconds === 0 && fountain.from === along.from && along.seconds > 0, J([along, fountain]));
+  check('guessed: the words name the two together', /"along the corridor, no frost" and "the fountain running" are not told apart/.test(three.text) && /along the corridor, no frost and the fountain running +0:03/.test(three.text), three.text);
+}
+
+// A jump is a tool's doing, and is counted in nothing.
+{
+  const m = gate(made('one'));
+  for (let i = 0; i < 20; i++) m.at(300, 200).stand(1).at(360, 200).stand(1);
+  const r = await rep(m.end('restart'));
+  const bad = r.runs[0].found.filter((f) => ['circled', 'stood', 'fell', 'pressed'].includes(f.kind));
+  check('jump: a player put 60 pixels away and back for 40 s is not circling or standing', bad.length === 0, J(bad));
+  const walk = gate(made('one')).at(300, 200).circle(30, 15, 5).at(300, 200).circle(30, 15, 5).end('restart');
+  check('jump: and without the jump the same time of circling is', kind(await rep(walk), 'circled').length >= 1);
+}
+
+// The level changed since, a level that is not there, a session cut short, and the speed it ran at.
+{
+  const raw = gate(made('one')).stand(3).end('menu').recording();
+  raw.runs[0].shape = (raw.runs[0].shape + 1) % 4294967296;
+  const text = JSON.stringify(raw);
+  const got = loadRecording(text);
+  const per = await analyse(got.recording);
+  check('changed: a run whose shape is not the level today is marked', per[0].runs[0].read.changed === true && /The level has changed since this run was recorded, so the places in it may be wrong\./.test(say(got.recording, per)));
+  const fresh = await rep(gate(made('one')).stand(3).end('menu'));
+  check('changed: a run of the level as it is today is not', fresh.runs[0].read.changed === false && !/has changed since/.test(fresh.text));
+  const gone = gate(made('one')).stand(3).end('menu').recording();
+  gone.runs[0].level = 'nine';
+  const g = loadRecording(JSON.stringify(gone));
+  let said = '';
+  let threw = null;
+  try {
+    said = say(g.recording, await analyse(g.recording));
+  } catch (e) {
+    threw = e;
+  }
+  check('unknown level: one the game does not have is named and skipped, and nothing throws', threw === null && /Level "nine" is not one this game has \(1 run\): skipped\./.test(said), threw?.message ?? said);
+  const cut = made('one').stand(3).end('menu').recording();
+  cut.full = true;
+  const c = loadRecording(JSON.stringify(cut));
+  check('full: a session cut short says so', /The session was cut short/.test(say(c.recording, await analyse(c.recording))));
+  const slow = await rep(made('one', { speed: 0.5 }).stand(10).end('menu'));
+  check('speed: a game that ran at half speed says 50%', /The game ran at 50% of full speed\./.test(slow.text), slow.text);
+  const paused = await rep(made('one').stand(5).pause(30).stand(5).end('menu'));
+  check('speed: time paused is not time the game was slow', !/ran at/.test(paused.text), paused.text);
+}
+
+// A session with none of it.
+{
+  const m = made('one');
+  m.walkTo(272, 296, 5).work('valve1').work('bucket').walkTo(504, 280, 12).work('valve2').work('well');
+  m.walkTo(760, 152, 14).work('valve3').work('wheel').work('pit').walkTo(1000, 200, 12).walkTo(1328, 192, 12).work('exit').end('win');
+  const r = await rep(m);
+  const bad = r.runs[0].found.filter((f) => f.kind !== 'ended');
+  check('brisk: a run through the level with nothing tried again has no finding but how it ended', bad.length === 0, J(bad));
+  check('brisk: every stage was come to, in order, and the level is cleared', r.runs[0].stages.filter((e) => !e.aside).every((e, i, all) => e.from !== null && (i === 0 || e.from >= all[i - 1].from)) && /Cleared in 1 of 1 run, the best/.test(r.text), r.text);
+  check('brisk: the report says nothing stood out', /Nothing stood out: no stage was long, and nothing was tried again and again\./.test(r.text), r.text);
+  const stuck = await rep(gate(made('one')).at(V2.x, V2.y).stand(20).end('restart'));
+  check('brisk: a stuck one does not say it', !/Nothing stood out/.test(stuck.text));
+}
+
+// The pieces under the report.
+{
+  const m = gate(made('one')).at(V2.x, V2.y).stand(2).press('freeze', 3).say({ type: 'valve', id: 'valve2', index: 1 }).work('valve2').end('menu');
+  const got = loadRecording(m.json());
+  const run = got.recording.runs[0];
+  const read = readRun(run, L1, got.recording.step);
+  check('readRun: each sample has its seconds, a sixtieth a step', read.samples.length > 10 && read.samples.every((s) => within(s.t, s.step / 60, 1e-9)) && read.dt === 1 / 60);
+  const fz = read.presses.filter((p) => p.control === 'freeze');
+  check('readRun: a press is each rising edge, at the sample at or before it', fz.length === 3 && fz.every((p) => { const s = read.samples.filter((x) => x.step <= p.step).at(-1); return p.x === s.x && p.y === s.y; }), J(fz));
+  const ev = read.events.find((e) => e.type === 'valve');
+  check('readRun: an event has its step, seconds, the player\'s place and its fields', ev?.id === 'valve2' && ev.index === 1 && ev.x === V2.x && ev.y === V2.y && within(ev.t, ev.step / 60, 1e-9), J(ev));
+  check('readRun: the run says its steps, seconds, end and whether the level has changed', read.steps === run.end.step && within(read.seconds, read.steps / 60, 1e-9) && read.end.by === 'menu' && read.changed === false);
+  const o = outsAt(read);
+  const step = read.outs.find((x) => x.id === 'valve2').step;
+  check('outsAt: every part is at 0 before its first entry and where it was written after', o.at(step - 1).get('valve2') === 0 && o.at(step).get('valve2') === 1 && o.steps.includes(step) && o.steps.every((s, i) => i === 0 || s > o.steps[i - 1]));
+  check('loadRecording: not JSON is a refusal, so is rubbish, and a clean recording is not', /not JSON/.test(loadRecording('{{').refused ?? '') && !!loadRecording('{"v":2}').refused && !!got.recording);
+  for (const l of LEVELS) {
+    const level = levelFor(l.id);
+    const rec = made(l.id).stand(0.2).recording();
+    check(`shape: a fresh recording of level "${l.id}" has the shape the report computes`, rec.runs[0].shape === shapeNow(level));
+    const line = await lineOf(l.id);
+    check(`lineOf: level "${l.id}" has a line, whose first stage is the level's first`, line.length > 0 && line[0].name === level.stages[0].name && line.every((x) => x.def === level.stages.find((s) => s.name === x.name)), `${line.length} stages`);
+  }
+  const one = (await lineOf('one')).map((l) => l.name);
+  check('lineOf: level one leaves out the proof\'s what-if stages, and keeps its aside', one.length === 6 && !one.includes('the shelf with the shaft dry') && one.at(-1) === 'shaft flooded', J(one));
+  const placed = [placeOf(L1, V2.x, V2.y), placeOf(L1, 0, 0)];
+  const well = L1.stages.flatMap((s) => [...s.reach, ...s.not]).find((t) => t.rest && /dry well/.test(t.say)).rest;
+  check('placeOf: by the part, nothing in the open, and a named place if the feet are in one', placed[0] === 'by valve2' && placed[1] === null && placeOf(L1, (well[0] + well[2]) / 2 - T.playerW / 2, well[1] + 10 - T.playerH) === 'somewhere to rest in the dry well', J(placed));
+  const m3 = made('one');
+  for (const by of ['restart', 'restart', 'menu']) m3.at(V2.x, V2.y).stand(1).end(by).again();
+  m3.stand(1).end('menu');
+  const r3 = await rep(m3);
+  const a = across(r3.runs.slice(0, 3));
+  check('across: where most runs ended, within near of each other, and by what', a.ended.count === 3 && a.ended.x === V2.x && a.ended.y === V2.y && a.ended.stage === 'start' && J(a.ended.bys) === J(['restart', 'restart', 'menu']) && a.cleared === 0 && a.best === null, J(a));
+  check('across: the words say how many, where and by what', /Across the 4 runs: 3 of them ended within 5 tiles of \(504, 280\), by valve2, in "start" \(two by a restart and one by a quit to the menu\)\./.test(r3.text), r3.text);
+}
+
+// The corpus reads through the report.
+{
+  const raw = JSON.parse(readFileSync(CORPUS, 'utf8'));
+  const got = cleanRecording(raw);
+  let text = '';
+  let threw = null;
+  try {
+    text = say(got.recording, await analyse(got.recording));
+  } catch (e) {
+    threw = e;
+  }
+  check('the corpus reads through readRun and the report without throwing, and says the session', threw === null && /^Session \d{4}-\d\d-\d\d \d\d:\d\d, /.test(text) && /LEVEL ONE/.test(text), threw?.stack ?? text);
+}
+
+// The tool: a path, --level, --out, and a refusal.
+{
+  const dir = mkdtempSync(join(tmpdir(), 'watch-'));
+  const run = (...args) => spawnSync(process.execPath, [fileURLToPath(new URL('../watch.mjs', import.meta.url)), ...args], { encoding: 'utf8' });
+  const ok = run(fileURLToPath(CORPUS), '--out', dir);
+  check('watch.mjs: a file is read, the report printed and written to --out, and it says where', ok.status === 0 && /LEVEL ONE/.test(ok.stdout) && existsSync(join(dir, 'report.txt')) && ok.stdout.includes(join(dir, 'report.txt')) && readFileSync(join(dir, 'report.txt'), 'utf8').includes('LEVEL ONE'), ok.stderr);
+  const other = run(fileURLToPath(CORPUS), '--level', 'two', '--out', dir);
+  check('watch.mjs: --level of one that was not played says so and exits 1', other.status === 1 && /no run of level "two"/.test(other.stderr));
+  writeFileSync(join(dir, 'bad.json'), '{"v":2}');
+  const bad = run(join(dir, 'bad.json'), '--out', dir);
+  check('watch.mjs: a refused recording prints the sentence and exits 1', bad.status === 1 && /version 2/.test(bad.stderr));
+  writeFileSync(join(dir, 'text.json'), 'not json');
+  const text = run(join(dir, 'text.json'), '--out', dir);
+  check('watch.mjs: a file that is not JSON is refused too', text.status === 1 && /not JSON/.test(text.stderr));
+  rmSync(dir, { recursive: true, force: true });
+}
+
+if (ran < 165) check(`doing nothing is a failure: ${ran} checks ran, and 165 are the least`, false);
 console.log(failed ? '\n' + failed + ' FAILED' : '\nall held');
 process.exit(failed ? 1 : 0);
