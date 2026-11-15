@@ -35,6 +35,8 @@ export const WATCH = {
   pressNear: 16,
   // A fuel running out is the same one within this of the first (four tiles).
   dryNear: 32,
+  // Seconds: the tank said dry again this soon after the last time is the same dry tank.
+  dryGap: 1,
   // A fall is a drop of this many pixels or more (four tiles): a step down is not one.
   fallDrop: 32,
   // Two falls are the same when they begin within this of each other, and end within it (three tiles).
@@ -188,14 +190,19 @@ export function findings(read, stages, level, line) {
   }
 
   // --- dry: the tank ran dry, within `dryNear` of the first, `again` or more times in a stage ---
-  const dry = read.events.filter((e) => e.type === 'fuelOut').map((e) => ({ ...e, stage: stageOf(e.step) }));
+  // The game says the tank is dry again for as long as the button is held on it (a real session
+  // said it three times for each burn), so those within `dryGap` of the one before are the same tank.
+  const dry = read.events
+    .filter((e) => e.type === 'fuelOut')
+    .filter((e, i, all) => i === 0 || e.t - all[i - 1].t > WATCH.dryGap)
+    .map((e) => ({ ...e, stage: stageOf(e.step) }));
   for (const stage of new Set(dry.map((e) => e.stage))) {
     for (const g of grouped(dry.filter((e) => e.stage === stage), (a, b) => dist(a, b) <= WATCH.dryNear)) {
       if (g.length >= WATCH.again) out.push({ kind: 'dry', stage, x: g[0].x, y: g[0].y, at: g[0].t, count: g.length });
     }
   }
 
-  // --- fell: off the ground, the jet not lit, and down by `fallDrop` or more by the ground or the water ---
+  // --- fell: off the ground, the jet not lit, and down by `fallDrop` or more before the ground, the water or the jet ---
   const falls = [];
   for (let i = 0, from = -1; i < S.length; i++) {
     const s = S[i];
@@ -205,10 +212,14 @@ export function findings(read, stages, level, line) {
       if (from < 0) from = i;
       continue;
     }
-    if (from >= 0 && (s.ground || s.swim)) {
+    if (from >= 0) {
+      // Where the fall ended: on the ground or in the water, or, where the jet was lit again in the
+      // air, the last place it was falling. A button still held lights the jet on the dregs of the
+      // tank a pixel over the ground, and that is the same fall as one that lands.
+      const end = s.ground || s.swim ? s : S[i - 1];
       let top = from;
       for (let k = from; k < i; k++) if (S[k].y < S[top].y) top = k;
-      if (s.y - S[top].y >= WATCH.fallDrop) falls.push({ stage: stageOf(S[top].step), x: S[top].x, y: S[top].y, toX: s.x, toY: s.y, at: S[top].t });
+      if (end.y - S[top].y >= WATCH.fallDrop) falls.push({ stage: stageOf(S[top].step), x: S[top].x, y: S[top].y, toX: end.x, toY: end.y, at: S[top].t });
     }
     from = -1;
   }

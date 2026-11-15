@@ -77,7 +77,7 @@ function sentence(f, level) {
     case 'stood':
       return `Stood ${near(level, f.x, f.y, WATCH.stay)}, for ${clock(f.seconds)}${f.visits > 1 ? ` in ${f.visits} visits` : ''}.`;
     case 'circled':
-      return `Went round and round ${near(level, f.x, f.y, WATCH.roam)} for ${clock(f.seconds)}, travelling ${plural(tiles(f.travelled), 'tile')}.`;
+      return `Went round and round ${near(level, f.x, f.y, WATCH.roam)}, for ${clock(f.seconds)}, travelling ${plural(tiles(f.travelled), 'tile')}.`;
     case 'pressed':
       return `Pressed ${f.control.toUpperCase()} ${times(f.count)} ${near(level, f.x, f.y, WATCH.pressNear)}.`;
     case 'dry':
@@ -155,12 +155,15 @@ function sayRun(r, entry, total, full) {
   const asked = [];
   if (end.by !== 'win') asked.push(stageEnded);
   for (const e of mains) if (longs.has(e.name) && !asked.includes(e.name)) asked.push(e.name);
-  for (const name of asked) {
+  // Any other stage with something found in it is said too, in the line's order: a finding that is
+  // made and not said would leave the report saying neither that nor that nothing stood out.
+  const rest = mains.map((e) => e.name).filter((name) => !asked.includes(name) && struggle(found, name).length);
+  for (const name of [...asked, ...rest]) {
     const said = struggle(found, name).map((f) => sentence(f, level)).filter(Boolean);
     lines.push('');
     if (!said.length) lines.push(`  Where the time went in ${q(name)}: nothing in it stood out.`);
     else {
-      lines.push(`  Where the time went in ${q(name)}:`);
+      lines.push(`  ${asked.includes(name) ? 'Where the time went' : 'Also'} in ${q(name)}:`);
       for (const s of said) lines.push(`  - ${s}`);
     }
   }

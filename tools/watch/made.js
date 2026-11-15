@@ -101,11 +101,11 @@ export function made(levelId = 'one', { id = SESSION, began = Date.UTC(2026, 10,
       }
       return script;
     },
-    // An event said at the player's place (`times` of them, a step apart), with its fields.
-    say(event, times = 1) {
+    // An event said at the player's place (`times` of them, `gap` steps apart), with its fields.
+    say(event, times = 1, gap = 8) {
       for (let i = 0; i < times; i++) {
         queued = [{ ...event }];
-        tick(8);
+        tick(gap);
       }
       return script;
     },
@@ -129,14 +129,20 @@ export function made(levelId = 'one', { id = SESSION, began = Date.UTC(2026, 10,
     },
     // A fall from where the player is to a place, off the ground with the jet not lit, y rising as it
     // goes, and one sample on the ground at the end.
-    fall(toX, toY, seconds = 1) {
+    fall(toX, toY, seconds = 1, { caught = false } = {}) {
       const n = steps(seconds);
       const from = { x: p().x, y: p().y };
       for (let i = 0; i < n; i++) {
         set({ x: from.x + ((toX - from.x) * i) / n, y: from.y + ((toY - from.y) * i) / n, onGround: false, thrusting: false });
         tick();
       }
-      set({ x: toX, y: toY, onGround: true });
+      // Caught: the jet lit again a pixel over the ground, as a button still held lights it on the
+      // dregs of the tank, for long enough to be in a sample.
+      if (caught) {
+        set({ x: toX, y: toY - 1, onGround: false, thrusting: true });
+        tick(7);
+      }
+      set({ x: toX, y: toY, onGround: true, thrusting: false });
       tick(6);
       return script;
     },

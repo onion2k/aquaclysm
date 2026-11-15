@@ -452,18 +452,38 @@ const within = (v, to, by) => Math.abs(v - to) <= by;
   check('pressed: the words say JET 9 times', /Pressed JET 9 times/.test(nine.text), nine.text);
   const apart = await rep(made('one').press('freeze', 3).at(300, 338).press('freeze', 3).end('restart'));
   check('pressed: presses more than pressNear apart are two groups, neither enough', kind(apart, 'pressed').length === 0);
+  {
+    // Found in a stage the run neither ended in nor was long in: it is said all the same.
+    const early = await rep(made('one').press('freeze', 6).work('valve1').work('bucket').at(500, 300).stand(2).end('restart'));
+    check('a finding in a stage that was not long and not the last is still said, under its stage', kind(early, 'pressed').length === 1 && /Also in "start":\n  - Pressed FREEZE 6 times/.test(early.text) && !/Nothing stood out/.test(early.text), early.text);
+  }
   const paced = await rep(made('one').press('left', 10).press('right', 10).end('restart'));
   check('pressed: left and right ten times each at one place are a player walking, and are not said', kind(paced, 'pressed').length === 0 && !/Pressed (LEFT|RIGHT)/.test(paced.text), J(kind(paced, 'pressed')));
 }
 
 // The tank run dry again and again.
 {
-  const r = await rep(made('one').say({ type: 'fuelOut' }, 5).end('restart'));
+  const r = await rep(made('one').say({ type: 'fuelOut' }, 5, 90).end('restart'));
   const f = kind(r, 'dry');
   check('dry: fuelOut five times at one place is one finding, in "start", at the place, five', f.length === 1 && f[0].count === 5 && f[0].stage === 'start' && f[0].x === 196 && f[0].y === 338, J(f));
   check('dry: the words say the count, the stage and the place', /Where the time went in "start"/.test(r.text) && /Ran out of fuel 5 times within 4 tiles of \(196, 338\)/.test(r.text), r.text);
-  const few = await rep(made('one').say({ type: 'fuelOut' }, 3).end('restart'));
+  const few = await rep(made('one').say({ type: 'fuelOut' }, 3, 90).end('restart'));
   check('dry: three is not said', kind(few, 'dry').length === 0);
+  // The game says the tank is dry again for as long as the button is held on it: one occasion.
+  const held = await rep(made('one').say({ type: 'fuelOut' }, 12, 8).end('restart'));
+  check('dry: twelve said within a second of each other are one dry tank, and are not said', kind(held, 'dry').length === 0, J(kind(held, 'dry')));
+  let stutter = made('one');
+  for (let i = 0; i < 5; i++) stutter = stutter.say({ type: 'fuelOut' }, 3, 8).stand(2);
+  const five = kind(await rep(stutter.end('restart')), 'dry');
+  check('dry: five dry tanks each said three times over are five', five.length === 1 && five[0].count === 5, J(five));
+}
+
+// A fall caught a pixel over the ground by the last of the tank is still that fall.
+{
+  let m = made('one');
+  for (let i = 0; i < 5; i++) m = m.at(300, 200).fall(300, 260, 0.5, { caught: true }).stand(1);
+  const f = kind(await rep(m.end('restart')), 'fell');
+  check('fell: five falls each caught by the jet a pixel over the ground are the same fall five times', f.length === 1 && f[0].count === 5 && f[0].x === 300 && f[0].y === 200, J(f));
 }
 
 // The same fall again and again.
@@ -778,7 +798,7 @@ const within = (v, to, by) => Math.abs(v - to) <= by;
   check('picture: two samples more than WATCH.jump apart have no line between them: the midpoint is not the path\'s colour, the first end is', !is(mid, PICTURE.path) && is(rgba(jumped.p, jcx, jcy), PICTURE.path), J(mid));
 
   // The marks: a dry tank, a press made again and again, and the run's end, a leg of 40 pixels apart.
-  const m3 = made('one').at(air.x + 4, air.y + 12).say({ type: 'fuelOut' }, 4).walkTo(air.x + 52, air.y + 12, 2).press('down', 4).walkTo(air.x + 100, air.y + 12, 2).end('restart');
+  const m3 = made('one').at(air.x + 4, air.y + 12).say({ type: 'fuelOut' }, 4, 90).walkTo(air.x + 52, air.y + 12, 2).press('down', 4).walkTo(air.x + 100, air.y + 12, 2).end('restart');
   const marks = await draw(m3);
   const fd = kind(marks.r, 'dry')[0];
   const fp = kind(marks.r, 'pressed')[0];
