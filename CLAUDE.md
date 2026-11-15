@@ -330,7 +330,11 @@ Every path a new thing can reach:
   proof dives where the game wants the button (`game.wants.down`) and carries a dive's real
   fuel, so a place only a dive reaches must have a way out a float or a held burn makes;
   `tools/down.mjs` and `tools/jet.mjs` hold the rule. Its flame gives light as the jet's does and the ghost
-  shows it. With the twin burner a dive goes about 94 pixels on one tank (the plain pack, about 50).
+  shows it. Under water it spends the tank at half
+  the rate (`T.diveLasts`, 2: the user, 2026-11-15, "the 'swim down' mechanic isn't very effective"), so with the
+  twin burner a dive held from afloat goes about 192 pixels on one tank (the plain pack, about 104); in the air it
+  costs what the jet does. A tank fills afloat faster than a float undoes a dive, so diving again and again goes
+  deeper without limit: no room may rest on water being too deep to dive.
 - **Five controls.** The fourth, `freeze` (X or either Shift), has a touch button shown
   only while something in the game wants it (`game.wants.freeze`).
 - **What the player holds.** `game.kit` (gifts) and `game.pack` (the jetpack's numbers as
@@ -397,6 +401,16 @@ baseline or a tolerance. Each was seen to fail with a bug put back.
   is, so a change to how it sounds is a change they have not heard. `tools/hear.mjs` holds
   that every event makes a sound and nothing clips; `--wav tmp/hear.wav` writes a scripted
   minute to listen to.
+- **A landing run is steady only on a quiet machine.** `npm run land` waits for another landing run, and
+  nothing makes it wait for a builder's own plays or another session's checks. On 2026-11-15, with those beside
+  it, three checks failed that were green alone: the scales' thaw (level in 88 seconds for 60; 31 and 21 alone),
+  the vine shut off half way (4 of 4 alone), and level three's play, at a different beat each time (the gold
+  stair, the fountain's ride). A check that fails in a landing run is run again alone before it is believed
+  either way, and both results are said.
+- **Undertow has not been finished by a person since its dive was changed.** A script now reaches the deep's
+  floor in one dive with a quarter of the tank left and burns the lid in one; the two overhangs are rests no
+  one needs, and the golden gem under them is no harder than the floor. Whether the level is now too easy, or
+  the gap under the cistern's wall (16 pixels for a player of 14) is still too fine, is the user's to say.
 - **Floodgate's shaft has three faults a player can meet** (level three's first room, measured
   on the GPU on 2026-11-14; the counts are in `tools/plays/three.mjs` and the room's header in
   `src/levels/three.js`). A press made in about the first seven seconds of the level leaves a

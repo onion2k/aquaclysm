@@ -217,8 +217,9 @@ export const beats = [
       const up = await drive(`return { left: g.player.x + 5 > ${gem.x + 2}, right: g.player.x + 5 < ${gem.x - 2}, jet: g.player.wet < 0.2 };`, 'g.byId.gem11.taken', 15);
       check('the golden gem at the top of the full shaft is floated up to', up.met, `${f1(up.t)}s`);
       await shot('3-gold');
-      // The shaft is too deep to dive back down: the way out is up out of the water at its top and
-      // over its glass into the hall, and down to the upper floor.
+      // The way out the play takes is up out of the water at its top and over its glass into the
+      // hall, and down to the upper floor. (Diving back down the shaft was once out of a tank's
+      // reach; since a dive lasts twice as long it may not be, and nothing here rests on it.)
       const wall = (byId.goldWater.x + byId.goldWater.w + 1) * TILE;
       const over = await drive(`return { jet: g.player.x < ${wall} || g.player.y < 24, right: true };`, `g.player.x > ${wall + 4}`, 6);
       check('out of the top of the shaft and over its glass, into the hall', over.met, `${f1(over.t)}s`);
