@@ -234,9 +234,6 @@ holds that `CONTROLS` and the recorder's bits are the same list.
   finding in a stage neither long nor last was made and never said.
 - **Not found:** that session's five falls. They were five tiles deep, and at ten samples a second
   three of the five measured over the four-tile threshold, under the four it takes to be said.
-- **`tools/touched.js` is not on `main` yet** (it is on the branch `land`). When it lands it wants
-  these lines, or these files ask for every check: `src/record.js` with the heart of the game;
-  `tools/watch.mjs` and `tools/watch/(read|find|say|picture|made).js` and `tools/watch/corpus/`
-  as a check in Node (nothing more); `tools/watch/(check|server).mjs` the same; `tools/watch/dry.mjs`
-  as a page tool of its own (`watch`), asked for by `src/main.js`, `src/record.js`, `serve.mjs` and
-  `tools/browser.mjs`.
+- **The landing map knows the recording** (`tools/touched.js`, which came in from `main` on
+  2026-11-15): `src/record.js` asks for every page tool and level one's play; `tools/watch/dry.mjs`
+  is a page tool of its own, `watch`; the rest of `tools/watch/` is held by the quick check.
