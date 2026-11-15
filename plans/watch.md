@@ -1,6 +1,6 @@
 # Watch: a play session recorded, and read for where the player struggled
 
-State: building, part 2 of 5.
+State: building, part 5 of 5.
 
 Written 2026-11-15 on branch `record`, and agreed by the user the same day ("Yes, build it").
 
@@ -145,7 +145,7 @@ tests first and seen failing; the session that wrote this plan checks what is ha
   recorder is the same game, snapshot for snapshot; each limit stops it and says `full`; rubbish is
   refused by name, twelve kinds of it; the size of a played minute is printed.
   Out of scope: the page, the server, the report.
-- [ ] **2. The page records and the server keeps.** `src/main.js`: the recorder made once, `begin`
+- [x] **2. The page records and the server keeps.** `src/main.js`: the recorder made once, `begin`
   where a game is made (`restart`, and the first), `sample` in `advance` on a live step, `mark` and
   `end` in `act` and `clearRun` and on `visibilitychange`, and `send()`, which posts `finish()` to
   `recordings` on its own origin at each mark, each end and every thirty seconds of play, never
@@ -166,7 +166,7 @@ tests first and seen failing; the session that wrote this plan checks what is ha
   past the page may carry 64 KB at most: what was played in the last thirty seconds before a tab
   is closed outright is lost, and a pause, a hidden tab or a quit to the menu loses nothing.
   Out of scope: any button, readout or setting; the share sheet; a hosted copy of the game.
-- [ ] **3. The report.** `tools/watch.mjs` (`node tools/watch.mjs` reads the newest file in
+- [x] **3. The report.** `tools/watch.mjs` (`node tools/watch.mjs` reads the newest file in
   `recordings/`; a path reads that file; `--list` says what is there; `--level id` reports one
   level; `--out dir`), on `tools/watch/read.js` (a run's samples, events and `out`s by step, and
   the stage come to at each step), `tools/watch/find.js` (the findings, each a plain object) and
@@ -176,7 +176,7 @@ tests first and seen failing; the session that wrote this plan checks what is ha
   never comes to the third stage, restarts, quits. `tools/watch/check.mjs` holds each finding to
   its made-up recording, by name, place and stage, and holds that a recording with none of them is
   said to have none. Out of scope: any change to a level, a stage or the stuck hunt.
-- [ ] **4. The picture.** `tools/watch/picture.js`: the level's tiles flat, the parts a player
+- [x] **4. The picture.** `tools/watch/picture.js`: the level's tiles flat, the parts a player
   works outlined and named in the game's own font, each run's path, the time spent in each
   16-pixel cell from yellow to red, and a mark of its own shape for a run's end, a dry tank and a
   press made again and again; written as a PNG with Node's own zlib, at twice the level's size.
@@ -211,3 +211,32 @@ holds that `CONTROLS` and the recorder's bits are the same list.
   still read off that by a person or a session.
 - Stages worked only by frost standing, or told apart only by where the proof begins, are read
   by guess, and the report says which stages it could not tell apart.
+
+## What building it found
+
+- **A busy minute is 10 KB**, not the 5 estimated; a real minute of level one played by its pilot
+  was 14 KB. An hour is well under the server's 4 MB.
+- **A part's resting value has to be written.** Written only when it had moved a thirty-second, a
+  well that eased to 0.99 was left at 0.96 and would never have read as full.
+- **The line a player walks is the play's beats,** not the level's list of stages: level one's last
+  three stages are the proof's what-ifs, and Floodgate's play meets its stages in another order.
+- **Which stages are read by guess:** Undertow's "the first dive", "the plug" and "the deep", and the
+  two routes for the quick, are come to by the place their proof begins at. Floodgate's "the
+  fountain running" adds only frost, which has no reading, and is named with "along the corridor,
+  no frost". Every other stage of the five levels is read from its parts or its gifts.
+- **The server's own folder was being served back.** `recordings/` sits inside what `node
+  serve.mjs` serves, so a session was anyone's to fetch through a tunnel. It is refused now.
+- **Two real sessions, 2026-11-15,** on the GPU: level one by its pilot (every stage in order, at
+  the play's own split times) and a struggle put in by real keys (the tank burnt dry five times
+  by the first valve, then a restart, then the same and a quit). They showed three things the
+  made-up recordings could not, each now a check: the game says `fuelOut` three times for one dry
+  tank while the button is held; a fall caught by the jet a pixel over the ground was no fall; a
+  finding in a stage neither long nor last was made and never said.
+- **Not found:** that session's five falls. They were five tiles deep, and at ten samples a second
+  three of the five measured over the four-tile threshold, under the four it takes to be said.
+- **`tools/touched.js` is not on `main` yet** (it is on the branch `land`). When it lands it wants
+  these lines, or these files ask for every check: `src/record.js` with the heart of the game;
+  `tools/watch.mjs` and `tools/watch/(read|find|say|picture|made).js` and `tools/watch/corpus/`
+  as a check in Node (nothing more); `tools/watch/(check|server).mjs` the same; `tools/watch/dry.mjs`
+  as a page tool of its own (`watch`), asked for by `src/main.js`, `src/record.js`, `serve.mjs` and
+  `tools/browser.mjs`.

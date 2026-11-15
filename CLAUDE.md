@@ -13,10 +13,10 @@ is being grown; _What is not held_ is long.
 
 ## Commands
 
-    node serve.mjs            the game at http://localhost:5190 (or $PORT)
+    node serve.mjs            the game at http://localhost:5190 (or $PORT); every session played from it is kept in recordings/
     npm run check             the quick check: every module parses, then steady, rules, lint, golden, jet, down, slots, sparks, drawn, shapes, reach of every level (its
-                              stages on worker threads), the wander's Node check, and every kind's Node check, tools/kinds/<k>.mjs (~75 s)
-    npm run full              the full check: the quick check, then house, settings, phone, pad, pilot, kept, panel, hear, liquid, lens, every kind's
+                              stages on worker threads), the wander's Node check, the recording's two (tools/watch/check.mjs, server.mjs), and every kind's Node check, tools/kinds/<k>.mjs (~75 s)
+    npm run full              the full check: the quick check, then house, settings, phone, pad, pilot, kept, the recording in a page (tools/watch/dry.mjs), panel, hear, liquid, lens, every kind's
                               check on the real liquid (tools/kinds/<k>/liquid.mjs) and play (~16 min on the CPU adapter)
     node tools/play.mjs --gpu the same play on the machine's GPU, at four times speed (~15 s); --speed 1 is real time;
                               --keep saves the game and its water at each stage, --from "<stage>" begins there (seconds)
@@ -67,6 +67,11 @@ is being grown; _What is not held_ is long.
     node tools/pad.mjs        a gamepad, with a stand-in for the browser's, in dry mode: every button, the stick's
                               dead middle, each screen worked by pad, rumble scaled by the motion
     node tools/kept/check.mjs a game kept and put back is the same game; kept/dry.mjs the same in a page
+    node tools/watch.mjs      a recorded play session read for where the player struggled: the newest in recordings/, or a file;
+                              --list says what is there, --level <id> reports one level, --out <dir> (tmp/watch/<session>/ if not said).
+                              It prints the report and writes report.txt and a picture for each level played (see "A session recorded")
+    node tools/watch/check.mjs  the recorder, the report and the picture, in Node, with made-up recordings; watch/server.mjs the
+                              server that keeps them; watch/dry.mjs the page that posts them, by real keys and a thumb, in dry mode
 
 There is no pre-commit hook, no formatter and no linter installed. The tools drive a
 headless Chromium through Playwright borrowed from `~/projects/artshape-game-template`
@@ -166,6 +171,14 @@ nothing else running.
   shaders as a uniform (`LOOK` in `src/post.js`) or, in the last pass, as `override`
   constants whose pipeline is rebuilt when one changes: a new number of the post pass
   goes the same way and is live.
+- **A session recorded:** `src/record.js` keeps what happened in a session as plain data (it reads the
+  game and never writes it, and reads no clock or chance: `src/main.js` hands those in), and
+  `tools/watch/` reads one back: `read.js` (the stage the game had come to at each step), `find.js`
+  (what the player was stuck on; every threshold is a number in `WATCH`), `say.js` (the words),
+  `picture.js` (the map), `made.js` (made-up recordings, by driving the real recorder). A second
+  persisted shape: `recordings/<session>.json`, `{ v: 1, id, began, step, facts, runs, full }`, read
+  only through `cleanRecording`; `tools/watch/corpus/v1.json` is version 1, kept so that a later
+  version still reads it. `plans/watch.md` says what each field is.
 - **Plans:** `plans/`.
 
 ## Model features
@@ -188,11 +201,40 @@ nothing else running.
 `particles`, `best`, `posted`, `log` (the last 400 events), `tuning`, `camera`, `fx`,
 `sound`, `restart()`, `teleport(x, y)`, `hold({ left, right, jet, freeze, down })`, `held`, `window`, `kept` (`take()` and `put(kept)`: the whole game and every particle, for a play begun at a stage), `passed` (what the post pass is handed), `settings`, `snapshot(withLevel)` and `water()` (the whole game and where its water lies, as text, for `tools/wander.mjs` alone); and for the front of
 house `shell`, `start()`, `pause()`, `resume()`, `again()`, `menu()`, `ghost`, `ghostDrawn`, `save`,
-`run`, `splits`, `quality`, `governor`. `tools/browser.mjs` opens the game for a tool,
+`run`, `splits`, `quality`, `governor`, and `record` (`{ recording, sent, sending, off }`: the session as it would be posted, the posts the server kept, and whether posting has stopped). `tools/browser.mjs` opens the game for a tool (with `recordings: dir` its server keeps the page's session there; without, as every tool but the recording's own opens it, the one post is answered 204 and the page posts no more),
 straight into play with the quality held at 2 unless asked for `title` or `governor`, and
 adds `waitGame(seconds)` and `waitFor(fn, seconds)`, which wait on the game's clock. Time
 is not yet stepped from a test: the page runs its own frames, and a tool waits for the
 clock to pass.
+
+## A session recorded
+
+The user plays, and says a level is hard in a sentence. What they meant is read off the session:
+
+1. **It records by itself.** Every session played from `node serve.mjs` (this Mac, or a phone that
+   reaches this Mac's server over HTTPS) is posted to the server as it is played: at each pause,
+   restart, quit, cleared level and hidden tab, and every thirty seconds of play. Nothing is on the
+   screen and nothing is turned on. The server keeps it as `recordings/<session>.json`, which git
+   ignores and the server never serves back. No name, address or user agent is in it. What was
+   played in the last thirty seconds before a tab is closed outright is lost.
+2. **Read it:** `node tools/watch.mjs` (the newest), then look at the picture it names with the
+   image reader. `--list` first if the user played more than once.
+3. **Reading the report.** Each run of each level is a table of its stages with the time in each
+   against the medals; `LONG` is more than twice an even share of bronze. Under it, for the stage a
+   run ended in and each long one: where the player stood or went round and round, a control
+   pressed, a tank run dry, a fall fallen or a part visited again and again in one place, a part
+   the stage reaches that was passed and not worked, and what it reaches that they never came near.
+   Places are level pixels of the player's top left, and "by <id>" is the nearest part. On the
+   picture a cell is redder the longer was spent in it; an X is where a run ended, a ring a tank
+   run dry again and again, a diamond a press made again and again.
+4. **What it cannot tell.** A stage is come to when the parts it adds read as worked from their
+   recorded `out` (as the stuck hunt's `workedIn` reads them) and its gifts were given. A stage
+   that adds nothing readable is come to by the place its proof begins at (`from`: Undertow's "the
+   first dive", "the plug" and "the deep"), and one with neither is named with the stage before it
+   (Floodgate's "the fountain running"). The report says which. It reports what happened, never
+   why: a long wait may be the level's own (a bucket filling). And it is a still: nothing replays.
+5. **A play can be recorded too:** `node tools/play.mjs --gpu --level <id> --record <dir>`, for
+   what a clean run of a level reads like beside the user's.
 
 ## Edge cases
 
@@ -313,6 +355,12 @@ Every path a new thing can reach:
   skippable or unfinishable. `tools/reach.mjs` after either.
 - **Thirty-two sensors**, in one uniform array: `PROBES`. Twelve are used (four of them the
   sprouts', one a raft's). A new one takes a slot and a box in `probeRects`.
+- **The recording is told, and tells nobody.** A new way a run can end or stop (a new screen, a new
+  way back to the title) is said to the recorder where `src/main.js` does it (`record.end(by)`,
+  `record.mark(what)`), with `by` added to `ENDS` in `src/record.js`. A new control wants its bit in
+  `HELD` there (the check holds it against `CONTROLS`). A new event or kind wants nothing: events are
+  kept by name, parts by their `out`. A change to the recording's shape is a new `v`, and the old
+  one still reads. A level's stage with nothing a recording can read wants a `from`.
 - **A new event** is said in its kind's `events` (`name: '{fields} meaning'`); the game's
   own are `EVENTS` in `src/game.js`. `listEvents()` gathers both, and `tools/hear.mjs`
   fails until each has a sound.
@@ -409,6 +457,10 @@ baseline or a tolerance. Each was seen to fail with a bug put back.
   --gpu` failed 4 runs in 5 (a bar of 0.3 read as 0.29 or 0.3), and `tools/kinds/pipe/liquid.mjs
   --gpu` 1 in 5. `npm run full` runs them on the CPU adapter.
 - **Motion is unseen.** Every picture looked at was a still.
+- **The report's thresholds were set on made-up recordings and two real sessions** (2026-11-15: a
+  clean play of level one, and one with a dry tank burnt five times by the first valve). What a
+  real player's hour reads like, and whether `WATCH`'s numbers call the right things, is not known
+  until the user's sessions are read. No phone has posted a recording: only an emulated one.
 - **Only a person can say** whether it is fun, whether it feels right in the hand, and
   whether it holds its frame rate.
 
