@@ -394,9 +394,12 @@ baseline or a tolerance. Each was seen to fail with a bug put back.
 - **Floodgate's shaft has three faults a player can meet** (level three's first room, measured
   on the GPU on 2026-11-14; the counts are in `tools/plays/three.mjs` and the room's header in
   `src/levels/three.js`). A press made in about the first seven seconds of the level leaves a
-  slow leak; so does about one in two made the moment the player sinks back after the thaw; and
-  standing still at the middle lifts the player onto the stream. The play waits round the first
-  two, which is a check built round a fault, and is to come out when the room is mended.
+  slow leak (it costs one charge, back in eight seconds, and the next press plugged it five times
+  in five); so does about one in two made the moment the player sinks back after the thaw; and
+  standing still lifts the player onto the stream, from where a press ten seconds on missed
+  twice in ten. The play waits round the first two, which is a check built round a fault, and is
+  to come out when the room is mended. Pools laid in the trap were tried and float the player:
+  the trap wants laid water that is returned somewhere else.
 - **The bright look is unseen on any phone or pad,** and the join between sun and cave is a
   hard edge where a sky box crosses open air (the top of Floodgate's first room). The outline
   leaves little room under the rectangle ceiling: 680 of 700 at the most. Level five has no

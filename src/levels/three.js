@@ -27,14 +27,19 @@
 //      a walk to the right. The frost lasts twenty-five seconds and more, so there is time to spare;
 //      after it the shaft drains, and a player still in it sinks back with the water to the floor and
 //      can press again. Nothing is aimed, and nothing is lost by being slow. Three things are not
-//      yet as that says, measured on the GPU on 2026-11-14 and worked round by tools/plays/three.mjs
-//      (`SETTLED`, `SLOTS_FULL`, `STAND`), which says the counts: a press made before the trap under
-//      the floor has stood full, about seven and a half seconds into the level, freezes only a few
-//      cells and leaves a slow leak; so does about one press in two made the moment a player sinks
-//      back, before the slots have filled again a second or two on; and a player who stands still at
-//      the middle is lifted about fourteen pixels onto the stream four seconds on, from where every
-//      press seen so far (fourteen) has plugged the leak. A mend that stood the trap full from the
-//      start cured the first two and left a puddle deep enough to float the player, and was not kept.
+//      yet as that says, measured on the GPU on 2026-11-14 and 15 and worked round by
+//      tools/plays/three.mjs (`SETTLED`, `SLOTS_FULL`, `STAND`), which says the counts. A press made
+//      before the trap under the floor has stood full, about seven and a half seconds into the
+//      level, freezes a few cells or none and leaves a slow leak; it costs one of the three charges,
+//      which is back in eight seconds, and the next press plugged the leak five times in five. About
+//      one press in two made the moment a player sinks back fails the same way, before the slots
+//      have filled again a second or two on. And a player who stands still is lifted about fourteen
+//      pixels onto the stream four seconds on and pushed to the left lip: pressed from there after
+//      six seconds it plugged ten times in ten, after ten seconds eight in ten. Standing the trap
+//      full from the start with pools was tried six ways: each that filled the slots in time left a
+//      puddle twenty to forty pixels deep, which floats the player, since a pool's drained water is
+//      laid back in the pool and goes round the trap for good. It wants laid water that goes home
+//      somewhere else, which no kind gives yet.
 //      The lesson is the one only frost teaches: it stops water.
 //   3. The fork. Along the corridor, a lever on its floor throws the flap under the fork's tank:
 //      left (as it starts), the stream fills a shallow well and the lift beside it rises to an
