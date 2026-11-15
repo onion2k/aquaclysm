@@ -15,9 +15,15 @@ is being grown; _What is not held_ is long.
 
     node serve.mjs            the game at http://localhost:5190 (or $PORT); every session played from it is kept in recordings/
     npm run check             the quick check: every module parses, then steady, rules, lint, golden, jet, down, slots, sparks, drawn, shapes, reach of every level (its
-                              stages on worker threads), the wander's Node check, the recording's two (tools/watch/check.mjs, server.mjs), and every kind's Node check, tools/kinds/<k>.mjs (~75 s)
+                              stages on worker threads), the wander's Node check, the recording's two (tools/watch/check.mjs, server.mjs), the check of the map below, and every kind's Node check, tools/kinds/<k>.mjs
+                              (156 s on 2026-11-15, with five levels)
+    npm run land              what a change waits for before it lands: the quick check, then the checks that hold the files it touched
+                              since origin/main (tools/touched.js says which), the liquid ones on the GPU, with the time each took.
+                              --list says what would run and why and runs nothing; --all runs every one (26 min on 2026-11-15);
+                              a file named is asked about as if it had changed. Words alone: the quick check. A level: about 8 min.
     npm run full              the full check: the quick check, then house, settings, phone, pad, pilot, kept, the recording in a page (tools/watch/dry.mjs), panel, hear, liquid, lens, every kind's
-                              check on the real liquid (tools/kinds/<k>/liquid.mjs) and play (~16 min on the CPU adapter)
+                              check on the real liquid (tools/kinds/<k>/liquid.mjs) and level one's play, on the CPU adapter: run behind a change, after
+                              the push (about 100 min on 2026-11-15, run in two pieces; this file said 16 before, and what grew is not measured)
     node tools/play.mjs --gpu the same play on the machine's GPU, at four times speed (~15 s); --speed 1 is real time;
                               --keep saves the game and its water at each stage, --from "<stage>" begins there (seconds)
     node tools/rules.mjs      gems and sprouts, in Node, with made-up sensor readings
@@ -372,7 +378,11 @@ Every path a new thing can reach:
   proof dives where the game wants the button (`game.wants.down`) and carries a dive's real
   fuel, so a place only a dive reaches must have a way out a float or a held burn makes;
   `tools/down.mjs` and `tools/jet.mjs` hold the rule. Its flame gives light as the jet's does and the ghost
-  shows it. With the twin burner a dive goes about 94 pixels on one tank (the plain pack, about 50).
+  shows it. Under water it spends the tank at half
+  the rate (`T.diveLasts`, 2: the user, 2026-11-15, "the 'swim down' mechanic isn't very effective"), so with the
+  twin burner a dive held from afloat goes about 192 pixels on one tank (the plain pack, about 104); in the air it
+  costs what the jet does. A tank fills afloat faster than a float undoes a dive, so diving again and again goes
+  deeper without limit: no room may rest on water being too deep to dive.
 - **Five controls.** The fourth, `freeze` (X or either Shift), has a touch button shown
   only while something in the game wants it (`game.wants.freeze`).
 - **What the player holds.** `game.kit` (gifts) and `game.pack` (the jetpack's numbers as
@@ -407,7 +417,7 @@ baseline or a tolerance. Each was seen to fail with a bug put back.
 1. Criteria first, as checks in `tools/reach.mjs`, `tools/play.mjs` or a Node tool beside
    them, seen failing.
 2. The edge cases above gone through.
-3. `npm run full` green.
+3. `npm run land` green before it lands, and `npm run full` green behind it ("How a change lands").
 4. `tools/play.mjs` exercises the change through `window.sluice`, holding the real
    controls where it can.
 5. No fuzzer. Nothing stands in.
@@ -439,6 +449,16 @@ baseline or a tolerance. Each was seen to fail with a bug put back.
   is, so a change to how it sounds is a change they have not heard. `tools/hear.mjs` holds
   that every event makes a sound and nothing clips; `--wav tmp/hear.wav` writes a scripted
   minute to listen to.
+- **A landing run is steady only on a quiet machine.** `npm run land` waits for another landing run, and
+  nothing makes it wait for a builder's own plays or another session's checks. On 2026-11-15, with those beside
+  it, three checks failed that were green alone: the scales' thaw (level in 88 seconds for 60; 31 and 21 alone),
+  the vine shut off half way (4 of 4 alone), and level three's play, at a different beat each time (the gold
+  stair, the fountain's ride). A check that fails in a landing run is run again alone before it is believed
+  either way, and both results are said.
+- **Undertow has not been finished by a person since its dive was changed.** A script now reaches the deep's
+  floor in one dive with a quarter of the tank left and burns the lid in one; the two overhangs are rests no
+  one needs, and the golden gem under them is no harder than the floor. Whether the level is now too easy, or
+  the gap under the cistern's wall (16 pixels for a player of 14) is still too fine, is the user's to say.
 - **Floodgate's shaft has three faults a player can meet** (level three's first room, measured
   on the GPU on 2026-11-14; the counts are in `tools/plays/three.mjs` and the room's header in
   `src/levels/three.js`). A press made in about the first seven seconds of the level leaves a
@@ -468,7 +488,7 @@ baseline or a tolerance. Each was seen to fail with a bug put back.
 
 Merge commits. Each piece of work is built on a short branch of its own, cut from `main`:
 an agent's worktree branch, or one named for the work. It is merged into `main` when it is
-finished and `npm run full` is green on it, and the branch is then deleted. There is no
+finished and `npm run land` is green on it, and the branch is then deleted. There is no
 long-lived branch beside `main`: `juice`, where the game was grown, was deleted on
 2026-11-14 once everything on it was in `main`. `origin` is `github.com/onion2k/water`,
 private; `main` is not protected.
@@ -476,9 +496,24 @@ private; `main` is not protected.
 **Finished work is pushed to `main` without asking, and no pull request is ever opened.**
 Given by the user on 2026-11-14 ("Push to main after work is completed. Never open prs in this
 projects."), in place of the rule that taking `main` forward was asked for each time. It allows
-merging a finished piece into `main` and pushing `main`. Finished is what it was: merged up to
-date with `main`, and `npm run full` green on it. It allows nothing else: work in progress is not pushed to `main`, and tagging is
+merging a finished piece into `main` and pushing `main`. Finished is: merged up to
+date with `main`, and `npm run land` green on it. It allows nothing else: work in progress is not pushed to `main`, and tagging is
 still asked for each time. A builder agent in a worktree never pushes; whoever merges its part does.
+
+**A change lands on `npm run land`, and the full check runs behind it.** Given by the user on
+2026-11-15 ("Building anything takes multiple hours at the moment. That's unacceptable for small
+changes."), in place of `npm run full` being green before every merge: the full check had come to
+about 100 minutes on the CPU adapter, and a line of a comment waited as long as a new kind.
+`npm run land` is the quick check and then the checks that hold the files the change touched,
+the ones with the real liquid on the GPU. `tools/touched.js` says which file asks for which
+check, and a file it does not know is held by every one, so the map can make a change slow and
+cannot let one through. A line is added there to make a kind of change quicker, never to get one
+change past a check. Once pushed, whoever pushed starts `npm run full` on `main`, on the CPU
+adapter, in the background with nothing else on that adapter; one run may stand for several
+changes pushed since the last. A full check that comes back red is the next thing mended, before
+anything else lands, and is said to the user with the check's name and its numbers. What this
+gives up: for as long as a full check takes, `main` may hold a change the CPU adapter would have
+refused, and a session that ends before its full check does leaves it unrun, which the report says.
 
 **A full check that fails once and passes when run again is said, not hidden.** The check
 that failed is named in the report and in the plan it belongs to, with its numbers, and the

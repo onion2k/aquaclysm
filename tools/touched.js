@@ -1,0 +1,160 @@
+// What a change must pass before it lands: from the files it touches to the checks that hold
+// them. tools/land.mjs asks this, runs the quick check and then what is named here, and that is
+// the whole of what a change waits for. The full check (`npm run full`, on the CPU adapter) is run
+// behind it, after the push.
+//
+// The map errs one way only. A file no rule knows is held by every check, so a new file costs
+// time until it is given a line here, and never slips through. A rule is added to make a kind of
+// change quicker, with the reason beside it.
+//
+// The checks named here are the ones the quick check does not already run: the tools that open a
+// page. The ones with the real liquid run on the machine's GPU, where they take seconds, but for
+// the ones in SOFT, which are not steady there and run on the CPU adapter as the full check runs
+// them.
+import { readdirSync } from 'node:fs';
+import { LEVELS } from '../src/levels/index.js';
+import { buildLevel } from '../src/level.js';
+
+// The liquid checks that are not steady on the GPU (CLAUDE.md, "What is not held"): a bar read a
+// hundredth out, four runs in five for the ice and one in five for the pipe.
+export const SOFT = ['ice', 'pipe'];
+
+// A kind whose check on the real liquid is another's: the flap and the tipper are worked
+// together at a fork, and a field of ice is the ice's.
+const LIQUID_OF = { flap: 'routing', tipper: 'routing', icefield: 'ice' };
+
+// The tools that open a page with no liquid in it. They hold the menus, the settings, a phone, a
+// pad, the sound, the tuning panel, the plays' pilot, a game kept and put back, and a session recorded and posted. Each is a file
+// under tools/, named from there: a path written whole after a key is how tools/steady.mjs knows a
+// file handed to the page, which these are not.
+const PAGE = {
+  house: 'house.mjs',
+  settings: 'settings.mjs',
+  phone: 'phone.mjs',
+  pad: 'pad.mjs',
+  kept: 'kept/dry.mjs',
+  watch: 'watch/dry.mjs',
+  pilot: 'pilot.mjs',
+  panel: 'panel.mjs',
+  hear: 'hear.mjs',
+};
+const tool = (file, ...args) => ({ file: `tools/${file}`, args });
+
+// Every check a change can be asked for, by name: the file it runs and what it is told. `kinds`
+// is the folders of tools/kinds that hold a check on the real liquid, and `levels` the ids of the
+// levels; both are read from what is there, so a new kind or a new level is in the list unasked.
+export function catalogue({ kinds = liquidKinds(), levels = LEVELS.map((l) => l.id) } = {}) {
+  const all = {};
+  for (const [name, file] of Object.entries(PAGE)) all[name] = tool(file);
+  all.liquid = tool('liquid.mjs', '--gpu');
+  all.lens = tool('lens.mjs', '--gpu');
+  for (const k of kinds) all[`kind:${k}`] = tool(`kinds/${k}/liquid.mjs`, ...(SOFT.includes(k) ? [] : ['--gpu']));
+  for (const id of levels) all[`play:${id}`] = tool('play.mjs', '--gpu', '--level', id);
+  return all;
+}
+
+export function liquidKinds(dir = new URL('./kinds/', import.meta.url)) {
+  return readdirSync(dir, { withFileTypes: true })
+    .filter((d) => d.isDirectory() && readdirSync(new URL(`${d.name}/`, dir)).includes('liquid.mjs'))
+    .map((d) => d.name)
+    .sort();
+}
+
+// Which levels have a part of each kind, from the levels themselves.
+export function levelsWith() {
+  const has = {};
+  for (const { id } of LEVELS) for (const p of buildLevel(id).parts ?? []) (has[p.kind] ??= new Set()).add(id);
+  return has;
+}
+
+// The rules, tried in order; the first that knows a file answers for it. Each gives the names it
+// asks for, and may use: `all` (every check), `plays` (every level's play), `kinds` (every kind's
+// liquid check), `page` (every page tool), or a name from the catalogue. A function is handed the
+// match and what is known of the levels.
+const WORDS = /\.md$|^plans\/|^shots\/|^tmp\/|^\.gitignore$|^\.claude\//;
+const RULES = [
+  // Words and pictures kept for reading: nothing runs them.
+  [WORDS, () => [], 'words'],
+
+  // A level and its play. The page tools that walk a level are asked for too, as they open the
+  // levels by name; the lighting check stands on level five and the liquid's on level one.
+  [/^src\/levels\/(index|grid)\.js$/, () => ['plays', 'page', 'liquid', 'lens'], 'every level'],
+  [/^src\/levels\/(\w+)\.js$/, (m) => [`play:${m[1]}`, 'house', 'phone', 'pad', 'pilot', 'kept', ...(m[1] === 'five' ? ['lens'] : []), ...(m[1] === 'one' ? ['liquid'] : [])], 'a level'],
+  [/^tools\/plays\/pilot\.js$|^tools\/beats\.js$/, () => ['plays', 'pilot'], 'what every play is built on'],
+  [/^tools\/plays\/(\w+)\.mjs$/, (m) => [`play:${m[1]}`], 'a play'],
+
+  // A kind of part: its rules, its picture and its sound. Its own check on the real liquid, and
+  // the play of every level that has one.
+  [/^src\/(?:parts|pictures|effects)\/(?:index|common|place|where)\.js$/, () => ['kinds', 'plays', 'lens'], 'the kit every kind is built on'],
+  [/^src\/(?:parts|pictures|effects)\/(\w+)\.js$/, (m, { has, kinds }) => forKind(m[1], has, kinds), 'a kind of part'],
+  [/^tools\/kinds\/(\w+)\/[^/]+$/, (m) => [`kind:${m[1]}`], "a kind's check on the liquid"],
+  [/^tools\/kinds\/\w+\.mjs$|^tools\/lint\/\w+\.js$/, () => [], "a kind's check in Node, which the quick check runs"],
+  [/^tools\/kinds\/\w+\.js$/, () => ['kinds', 'lens'], 'what the checks on the liquid are built on'],
+
+  // How it looks: the drawing, the colours, the outline, the light and the two places. The
+  // drawing's own checks are in the quick check; the lighting check and the pages are asked for.
+  [/^src\/(?:post|places|lights|palette|draw|ink|fx|camera|gputime|font)\.js$/, () => ['lens', 'house', 'phone', 'panel'], 'how it looks'],
+
+  // The page round the game: menus, settings, the loading picture, touch and pad, the panel.
+  [/^index\.html$|^manifest\.json$|^icons\/|^art\/|^src\/(?:hud|shell|settings-screen|settings|loading|panel)\.js$/, () => ['page'], 'the page round the game'],
+  [/^src\/sound\.js$/, () => ['hear', 'house', 'settings', 'pad'], 'the sound'],
+
+  // The tools that are checks answer for themselves; the ones the quick check runs, and the ones
+  // no check runs, ask for nothing more.
+  [/^tools\/(house|settings|phone|pad|pilot|panel|hear|liquid|lens)\.mjs$/, (m) => [m[1]], 'a check, which is run'],
+  [/^tools\/kept\/dry\.mjs$/, () => ['kept'], 'a check, which is run'],
+  [/^tools\/watch\/dry\.mjs$/, () => ['watch'], 'a check, which is run'],
+  [/^tools\/kept\/(?:keep|page)\.js$/, () => ['kept', 'plays'], 'keeping a game, which the plays do'],
+  [/^tools\/play\.mjs$/, () => ['plays'], 'the tool every play runs in'],
+  [/^tools\/(?:steady|loading|rules|lint|golden|jet|down|slots|sparks|drawn|shapes|levels|reach|touched|land)\.m?js$|^tools\/golden\.json$|^tools\/kept\/check\.mjs$|^tools\/wander\/|^tools\/watch\.mjs$|^tools\/watch\//, () => [], 'a check in Node, which the quick check runs'],
+  [/^tools\/(?:look|perf|pour|wander)\.mjs$|^tools\/perf\.json$/, () => [], 'a tool no check runs'],
+
+  // The recorder (plans/watch.md) is told what the game did on every live step and writes nothing
+  // of it, which the quick check holds in Node; what is left to see is the page with it in: every
+  // page tool, and one play on the real liquid. It knows no kind, no level and nothing of the liquid.
+  [/^src\/record\.js$/, () => ['page', 'play:one'], 'the recorder'],
+
+  // Everything else that is known is the heart of it: the game's rules, the level's shape, the
+  // liquid, the frame, the input, the save, and what every tool opens a page with.
+  [/^src\/(?:game|level|liquid|returns|tuning|main|input|ghost|save)\.js$/, () => ['all'], 'the heart of the game'],
+  [/^tools\/browser\.mjs$|^serve\.mjs$|^package\.json$/, () => ['all'], 'what every check is run with'],
+];
+
+function forKind(kind, has, kinds) {
+  const liquid = LIQUID_OF[kind] ?? kind;
+  return [...(kinds.includes(liquid) ? [`kind:${liquid}`] : []), ...[...(has[kind] ?? [])].map((id) => `play:${id}`)];
+}
+
+// What a list of changed files asks for. Gives `runs`, the names in the catalogue's order;
+// `why`, for each name the files that asked for it; `rule`, for each file the rule that knew it;
+// and `unknown`, the files no rule knew, each of which has asked for everything.
+export function needs(files, { kinds = liquidKinds(), has = levelsWith(), levels = LEVELS.map((l) => l.id) } = {}) {
+  const all = Object.keys(catalogue({ kinds, levels }));
+  const groups = {
+    all,
+    plays: levels.map((id) => `play:${id}`),
+    kinds: kinds.map((k) => `kind:${k}`),
+    page: Object.keys(PAGE),
+  };
+  const why = new Map();
+  const rule = new Map();
+  const unknown = [];
+  for (const f of files) {
+    const found = RULES.find(([re]) => re.test(f));
+    let names;
+    if (found) {
+      names = found[1](f.match(found[0]), { has, kinds });
+      rule.set(f, found[2]);
+    } else {
+      names = ['all'];
+      unknown.push(f);
+      rule.set(f, 'not known to the map');
+    }
+    for (const n of names.flatMap((n) => groups[n] ?? [n])) {
+      if (!all.includes(n)) continue; // A play of a level that has gone, or a kind with no check of its own.
+      if (!why.has(n)) why.set(n, []);
+      why.get(n).push(f);
+    }
+  }
+  return { runs: all.filter((n) => why.has(n)), why, rule, unknown };
+}

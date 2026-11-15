@@ -55,6 +55,8 @@ const TRI_RIGHT = TRI_LEFT.map((r) => [...r].reverse().join(''));
 const TRI_DOWN = [...TRI_UP].reverse();
 // The jetpack's flame turned over, rising from the pack, as the down burn draws it.
 const FLAME_UP = [...FLAME].reverse();
+// An arrow down, the way a dive goes.
+const DOWN = [...UP].reverse();
 
 // A pen for one picture: everything it draws is at whole pixels from the plaque's corner.
 function pen(ctx, ox, oy) {
@@ -443,52 +445,15 @@ export const PICTURES = {
       p.rect(44, 28 - well, 1, 2, C.yellow);
     },
   },
-  down: {
-    w: 46,
-    h: 34,
-    moves: 4,
-    still: 2,
-    controls: true,
-    base() {},
-    move(p, m, caps) {
-      cap(p, 6, 14, capOf(caps, 'down'), m > 0);
-      if (m > 0) p.spr(FINGER, 9, 10);
-      burning(p, m);
-    },
-  },
-  downPad: {
-    w: 46,
-    h: 34,
-    moves: 4,
-    still: 2,
-    controls: true,
-    base() {},
-    move(p, m, caps) {
-      // The pad's body, and its d-pad with the down arm lit while it is pressed, carrying what it
-      // was handed under it.
-      p.rect(2, 7, 18, 20, C.slate);
-      p.rect(2, 7, 18, 1, C.steel);
-      p.rect(9, 9, 3, 13, C.night);
-      p.rect(5, 13, 11, 3, C.night);
-      p.rect(9, 18, 3, 4, m > 0 ? C.yellow : C.night);
-      p.spr(capOf(caps, 'down'), 8, 23, m > 0 ? C.yellow : C.silver);
-      if (m > 0) p.spr(FINGER, 9, 14);
-      burning(p, m);
-    },
-  },
-  downThumbs: {
-    w: 46,
-    h: 34,
-    moves: 4,
-    still: 2,
-    controls: true,
-    base() {},
-    move(p, m) {
-      round(p, ROUND11, 4, 10, TRI_DOWN, m > 0);
-      if (m > 0) p.spr(THUMB, 6, 22);
-      burning(p, m);
-    },
-  },
+  down: downBy('keys', burning),
+  downPad: downBy('pad', burning),
+  downThumbs: downBy('thumbs', burning),
+  // The dive: the figure afloat in water, then the control for down as bound pressed, the flame lit
+  // over the pack, and the figure going down under the water, deeper with each move. Drawn three
+  // ways, as the down burn is, and one size with it.
+  dive: downBy('keys', diving),
+  divePad: downBy('pad', diving),
+  diveThumbs: downBy('thumbs', diving),
   // The leak plugged: the freeze pressed standing in the puddle at the foot of a glass shaft, the slot
   // in its floor frozen, and the water rising with the figure on it to the ledge at the top; beside
   // it the freeze as bound, pressed at the second move. One picture for each way the controls are
@@ -569,6 +534,67 @@ function plugging(p, m) {
   if (m === 3) p.spr(UP, 25, 1);
 }
 
+// The control for down on the left of a picture, as it is worked: a key cap, a pad's d-pad, or the
+// round button. Pressed from move 1 on.
+const DOWN_CONTROL = {
+  keys(p, m, caps) {
+    cap(p, 6, 14, capOf(caps, 'down'), m > 0);
+    if (m > 0) p.spr(FINGER, 9, 10);
+  },
+  pad(p, m, caps) {
+    // The pad's body, and its d-pad with the down arm lit while it is pressed, carrying what it
+    // was handed under it.
+    p.rect(2, 7, 18, 20, C.slate);
+    p.rect(2, 7, 18, 1, C.steel);
+    p.rect(9, 9, 3, 13, C.night);
+    p.rect(5, 13, 11, 3, C.night);
+    p.rect(9, 18, 3, 4, m > 0 ? C.yellow : C.night);
+    p.spr(capOf(caps, 'down'), 8, 23, m > 0 ? C.yellow : C.silver);
+    if (m > 0) p.spr(FINGER, 9, 14);
+  },
+  thumbs(p, m) {
+    round(p, ROUND11, 4, 10, TRI_DOWN, m > 0);
+    if (m > 0) p.spr(THUMB, 6, 22);
+  },
+};
+
+// A picture of a lesson of the down control: the control on the left as it is worked, and the
+// figure on the right doing what it does (`doing(p, m)`), in four moves, resting on the third.
+function downBy(way, doing) {
+  return {
+    w: 46,
+    h: 34,
+    moves: 4,
+    still: 2,
+    controls: true,
+    base() {},
+    move(p, m, caps) {
+      DOWN_CONTROL[way](p, m, caps);
+      doing(p, m);
+    },
+  };
+}
+
+// The figure on the right of a picture of the dive, doing it: move 0 floats with its feet a little
+// under the surface; 1 lights the flame over the pack and goes under; 2 and 3 are down through the
+// water, the bubbles it leaves rising behind it, towards the floor.
+function diving(p, m) {
+  const surface = 10;
+  const floor = 31;
+  // The water from the picture's middle to its rim, its floor, and an arrow down in it.
+  p.rect(22, surface, 22, floor - surface, C.blue);
+  p.rect(22, surface, 22, 1, C.cyan);
+  p.rect(22, floor, 22, 2, C.steel);
+  p.spr(DOWN, 39, 16);
+  const y = [4, 9, 15, 21][m];
+  figure(p, 'stand', 30, y);
+  if (m > 0) p.spr(FLAME_UP, 30, y - 2, KEY);
+  // Where it went in, the surface broken; and the bubbles it leaves, rising behind it.
+  if (m > 0) trail(p, [[28, surface], [37, surface]], C.white);
+  const bubbles = [[], [], [[34, 11], [32, 13]], [[33, 12], [34, 15], [32, 18]]][m];
+  trail(p, bubbles, C.white);
+}
+
 // The figure on the right of a picture of the down burn, doing it: move 0 stands on whole ice, 1
 // lights the flame and the ice under its feet begins to go, 2 is down into it, 3 is through.
 function burning(p, m) {
@@ -597,6 +623,7 @@ const touched = () => globalThis.matchMedia?.('(pointer: coarse)')?.matches === 
 const WAYS = {
   controls: { keys: 'keys', pad: 'pad', thumbs: 'thumbs' },
   down: { keys: 'down', pad: 'downPad', thumbs: 'downThumbs' },
+  dive: { keys: 'dive', pad: 'divePad', thumbs: 'diveThumbs' },
   plug: { keys: 'plug', pad: 'plugPad', thumbs: 'plugThumbs' },
 };
 const pictureOf = (m, touch, shown) => {
