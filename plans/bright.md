@@ -1,6 +1,6 @@
 # Bright: the title picture while it loads, the name Aquaclysm, and sun outside with lamps inside
 
-State: building, part 1 of 9.
+State: landed on `main` 2026-11-15, but for part 5, which is not built. Floodgate's shaft has three faults still to mend (see Checked, below).
 
 On branch `bright`, from `juice` at 042090e. Parts 1 to 3 were agreed by the user on 2026-11-14, and
 parts 5 to 9 later the same day, in the harness's plan file; this is the copy that is ticked.
@@ -75,6 +75,38 @@ Added after the user played it, and outside what was planned above:
 - **Ice and frost are redrawn** to read in sun and in cave: an inked edge from the field's cells,
   a whiter face, and frost that greys and breaks up as it thaws; `rime` and `rimeShade` in the
   palette, and a day value for the ice's light in `P.day`.
+
+## Checked, and landed (2026-11-15)
+
+`main` was merged in (level five, the stuck hunt, the pilot), and then the checks were run and
+mended at their causes:
+
+- `tools/plays/three.mjs` and the level-three block of `tools/wander/check.mjs` are rewritten for
+  the shaft, and level three's medals set again from a clean run (gold 112, silver 176, bronze 235).
+- `tools/lens.mjs` hung, waiting for `window.sluice` with every frame held; it runs one frame
+  first. It now holds each number live where it is for, the cave's on level five and the day's on
+  level five under a made-up sky, and lets the paused picture come to rest before it is used.
+- The flap's and tipper's picture checks tell ink from the rest. `tools/house.mjs` reads the levels
+  from the registry. A level's `sky` is linted, and `tools/rules.mjs` holds that the game, the parts
+  and the proof never read it (seen failing with a read put into `src/returns.js`).
+- The outline was cut from 1180 rectangles a frame to 680, the same picture to the pixel at all
+  three tiers against the commit before it.
+- `npm run full` on the CPU adapter: one run green up to `tools/lens.mjs`, which failed on the
+  unsettled picture; then, with that mended, `tools/lens.mjs`, every `tools/kinds/*/liquid.mjs` and
+  `tools/play.mjs` green. It was not run again from the top.
+
+Not done, and said:
+
+- **Part 5, colours said once, is not built.** `src/fx.js` keeps its own palette.
+- **Floodgate's shaft:** a press in about the first seven seconds leaves a slow leak; one in two made
+  the moment the player sinks back fails; standing still lifts the player onto the stream. The play
+  waits round the first two. A mend that stood the trap full with pools cured both and left a puddle
+  that floats the player, and was not kept. To try next: the chamber and slots stood full and not
+  the riser, with the riser made smaller.
+- The pass's pictures: the levels were looked at as they were built, on the GPU, not all five
+  again at the end at both sizes, and no kind in its own made-up level in sun. `tools/perf.mjs` was
+  run on the branch and is within its budget; it was not run against `juice`.
+- Nothing was tried on a phone or a pad. Level five has no sky.
 
 ## Part 1: the loading picture
 
@@ -211,15 +243,15 @@ needs from the mock.
 
 ## Parts
 
-- [ ] 1. The loading picture. `node tools/loading.mjs`, `tools/house.mjs`, `tools/phone.mjs`.
-- [ ] 2. The name. `tools/phone.mjs`, `tools/house.mjs`.
+- [x] 1. The loading picture. `node tools/loading.mjs`, `tools/house.mjs`, `tools/phone.mjs`.
+- [x] 2. The name. `tools/phone.mjs`, `tools/house.mjs`.
 - [x] 3. The look sheet, put to the user: D chosen, with sun outside and lamps inside.
-- [ ] 4. The pass for parts 1 and 2: `npm run full`, the mutations, the pictures.
+- [x] 4. The pass for parts 1 and 2: `npm run full`, the mutations, the pictures.
 - [ ] 5. Colours said once. `tools/drawn.mjs`, `tools/lens.mjs --gpu --against 042090e`.
-- [ ] 6. A level's `sky`. `daylightAt` in Node, the lint rule, `tools/rules.mjs`.
-- [ ] 7. The sunny world, drawn once. `tools/drawn.mjs`.
-- [ ] 8. Daylight in the post pass, and level one shown to the user. `tools/lens.mjs`.
-- [ ] 9. The outline, the other levels, the title, the docs, and the pass.
+- [x] 6. A level's `sky`. `daylightAt` in Node, the lint rule, `tools/rules.mjs`.
+- [x] 7. The sunny world, drawn once. `tools/drawn.mjs`.
+- [x] 8. Daylight in the post pass, and level one shown to the user. `tools/lens.mjs`.
+- [x] 9. The outline, the other levels, the title, the docs, and the pass.
 
 ## Not held, and said now
 

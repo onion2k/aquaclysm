@@ -26,8 +26,16 @@
 //      seconds and the player, doing nothing, floats up with the water to its top, where the ledge is
 //      a walk to the right. The frost lasts twenty-five seconds and more, so there is time to spare;
 //      after it the shaft drains, and a player still in it sinks back with the water to the floor and
-//      can press again. Nothing is timed, nothing is aimed, and nothing is lost by being slow. The
-//      lesson is the one only frost teaches: it stops water.
+//      can press again. Nothing is aimed, and nothing is lost by being slow. Three things are not
+//      yet as that says, measured on the GPU on 2026-11-14 and worked round by tools/plays/three.mjs
+//      (`SETTLED`, `SLOTS_FULL`, `STAND`), which says the counts: a press made before the trap under
+//      the floor has stood full, about seven and a half seconds into the level, freezes only a few
+//      cells and leaves a slow leak; so does about one press in two made the moment a player sinks
+//      back, before the slots have filled again a second or two on; and a player who stands still at
+//      the middle is lifted about fourteen pixels onto the stream four seconds on, from where every
+//      press seen so far (fourteen) has plugged the leak. A mend that stood the trap full from the
+//      start cured the first two and left a puddle deep enough to float the player, and was not kept.
+//      The lesson is the one only frost teaches: it stops water.
 //   3. The fork. Along the corridor, a lever on its floor throws the flap under the fork's tank:
 //      left (as it starts), the stream fills a shallow well and the lift beside it rises to an
 //      alcove of gems; right, the stream runs off in a channel and the fountain wakes. The fountain
@@ -419,16 +427,16 @@ const SPLITS = [
 
 // The clock a run has to beat for each medal, in seconds, best first: set from the builder's own
 // clean run, as plans/levels.md says, gold a little under it, silver half as long again, bronze twice.
-// The clean run is tools/plays/three.mjs on the GPU at real speed, 2026-11-14: 140.9 seconds (the
-// three in a row came to 140.9, 162.8 and 175.8, the last two walking into the fountain again after
-// the fall through the shallows), and it takes the gold stair, both tries at the gate,
-// the lift, the fall through the shallows and two throws watched from the far bank on the way, which
-// a player after the clock need not. That was the coil room before the shaft: the medals are to be set
-// again from a clean run of the room as it is now.
+// The clean run is tools/plays/three.mjs on the GPU at real speed, 2026-11-14, with the shaft as it is:
+// 117.4 seconds (gold as far under it as 135 was under 140.9 before). Two more clean runs that day came
+// to 130.8 (a longer wait at the last door for the sprouts) and 149.6 (three walk-ins to the fountain
+// after the fall through the shallows). It takes, on the way, a burn up the shaft, a wait in the bay,
+// the frost let thaw and the shaft pressed twice, the gold stair, the lift, the fall through the
+// shallows and two throws watched from the far bank, which a player after the clock need not.
 const MEDALS = [
-  { name: 'gold', time: 135 },
-  { name: 'silver', time: 211 },
-  { name: 'bronze', time: 282 },
+  { name: 'gold', time: 112 },
+  { name: 'silver', time: 176 },
+  { name: 'bronze', time: 235 },
 ];
 
 // The wall lamps, in tiles, each lit in the middle of its tile. They do nothing; they give the

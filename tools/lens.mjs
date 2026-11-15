@@ -497,10 +497,23 @@ if (!narrow) {
     check(`the scene is ${world.name}: the post pass is handed ${world.says}`, world.sky(sky), `${sky.boxes.length} boxes, ${(sky.share * 100).toFixed(1)}% of the view`);
     await t.read(() => sluice.pause());
     await t.frames(2);
+    // What the liquid was asked for before the pause is still on its way: on the CPU adapter at dusk
+    // a pixel changed five frames after it, once, and then stood (2026-11-15). So the picture is
+    // let settle before it is the one each number is held against: four frames running the same,
+    // and it is given twenty to come to that.
+    let settled = 0;
+    for (let i = 0, was = await t.picture(); i < 20 && settled < 4; i++) {
+      await t.frames(1);
+      const now = await t.picture();
+      settled = compare(was, now).pixels === 0 ? settled + 1 : 0;
+      was = now;
+    }
     const base = await t.picture(`live-${world.name.slice(4)}`);
     await t.frames(2);
     const still = compare(base, await t.picture());
-    check('paused, the picture holds still from frame to frame', still.pixels === 0, `${still.pixels} pixels differ`);
+    await t.frames(4);
+    const stillOn = compare(base, await t.picture());
+    check('paused, the picture comes to rest and then holds still from frame to frame', settled >= 4 && still.pixels === 0 && stillOn.pixels === 0, `${still.pixels} pixels differ two frames on and ${stillOn.pixels} six on; ${settled} frames the same before it`);
     const knobs = await knobsOf(t);
     const fixed = knobs.filter((k) => k.fixed).map((k) => k.id);
     const carried = new Set(carry.map((k) => k.id));

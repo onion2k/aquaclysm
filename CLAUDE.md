@@ -145,6 +145,16 @@ nothing else running.
   alone (the pause: RESUME, RESTART, SETTINGS, MENU, FULLSCREEN; the cleared screen: NEXT,
   AGAIN, MENU): a touch or click on nothing does nothing. A touch is found on a button by the
   frame's box (`#frame`), never the readouts' canvas, which the post pass hides.
+- **Two places, one game:** a level says where it is open to the sky (`sky`, boxes in tiles;
+  `src/places.js` answers `daylightAt`). There the stage is drawn as a sunny works (the sky,
+  far tanks, sandstone, stone and turf, painted once in `src/draw.js`) and lit as day by the
+  post pass (`P.day`, daylight worked out for each pixel in the light pass); everywhere else is
+  the cave, drawn and lit as it always was, and a level with no `sky` is all cave. Daylight is
+  the picture's alone: `tools/rules.mjs` holds that the game, the parts and the proof never
+  read it. Everything opaque in front of the liquid is outlined in `C.ink` (`src/ink.js`).
+  The game is named Aquaclysm wherever a player reads its name; its code, saves and settings
+  keep `sluice`. `art/title.webp` is shown while it loads, for at least `LOAD.hold`, and
+  `window.sluice` is published at the end of the first frame (`src/loading.js`).
 - **Lessons are pictures on the wall:** the `mural` kind (`src/pictures/mural.js`), which
   has no rule to speak of and no effect. Level one says nothing in words but how to
   restart; a new level teaches the same way.
@@ -334,6 +344,9 @@ Every path a new thing can reach:
   quarter of `player.wet` to the post pass. The sound is muffled by all of it.
 - **Phone:** landscape, touch buttons, no keyboard, sound only after a touch.
 - **No WebGPU:** the page says so and stops (`#msg`). **No post pass:** the layers stack.
+- **Two places:** a new thing that is drawn is looked at in sun and in cave, and its ink with
+  it; a new number of the lens says whether it is the cave's, the day's or shared, and
+  `tools/lens.mjs` holds it live where it is for.
 - **Three steps a frame at most:** a slow machine runs slow, it does not skip.
 
 ## Gates
@@ -378,6 +391,20 @@ baseline or a tolerance. Each was seen to fail with a bug put back.
   is, so a change to how it sounds is a change they have not heard. `tools/hear.mjs` holds
   that every event makes a sound and nothing clips; `--wav tmp/hear.wav` writes a scripted
   minute to listen to.
+- **Floodgate's shaft has three faults a player can meet** (level three's first room, measured
+  on the GPU on 2026-11-14; the counts are in `tools/plays/three.mjs` and the room's header in
+  `src/levels/three.js`). A press made in about the first seven seconds of the level leaves a
+  slow leak; so does about one in two made the moment the player sinks back after the thaw; and
+  standing still at the middle lifts the player onto the stream. The play waits round the first
+  two, which is a check built round a fault, and is to come out when the room is mended.
+- **The bright look is unseen on any phone or pad,** and the join between sun and cave is a
+  hard edge where a sky box crosses open air (the top of Floodgate's first room). The outline
+  leaves little room under the rectangle ceiling: 680 of 700 at the most. Level five has no
+  sky. The sparks still keep a palette of their own (`src/fx.js`), and a few colours are
+  written as `rgba()` where they are used: "colours said once" in `plans/bright.md` is not built.
+- **Two liquid checks are not steady on the GPU,** on `main` as here: `tools/kinds/ice/liquid.mjs
+  --gpu` failed 4 runs in 5 (a bar of 0.3 read as 0.29 or 0.3), and `tools/kinds/pipe/liquid.mjs
+  --gpu` 1 in 5. `npm run full` runs them on the CPU adapter.
 - **Motion is unseen.** Every picture looked at was a still.
 - **Only a person can say** whether it is fun, whether it feels right in the hand, and
   whether it holds its frame rate.
