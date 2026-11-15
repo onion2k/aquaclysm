@@ -103,8 +103,9 @@ export const beats = [
       const high = await drive(`return { right: g.player.x + 5 < ${g1.x - 2}, left: g.player.x + 5 > ${g1.x + 2}, jet: g.player.y + 7 > ${g1.y + 2} };`, 'g.byId.gem1.taken', 4);
       await drive('return {};', 'g.player.onGround', 3);
       check('the gem over the start is flown to', high.met);
-      const v = await walk('left', 'g.byId.valve1.open', 6);
-      check('the valve on the floor a step from the start is walked into, and opens', v.met, `${f1(v.t)}s`);
+      const shut = await read(() => !sluice.game.byId.valve1.open);
+      const v = await walk('right', 'g.byId.valve1.open', 6);
+      check('the valve is still shut after the flight, and is in the way: the first step towards the gate walks into it, and it opens', shut && v.met && v.t < 1, `${f1(v.t)}s`);
       const t0 = await read(() => sluice.game.time);
       // The water goes down the mouth and comes out of the spout high on the far side.
       const out = await waitFor(() => sluice.game.byId.pipe1.running, 6);
