@@ -9,12 +9,16 @@
 //   node tools/land.mjs file ...      as if those files had changed
 //   node tools/land.mjs --check       checks the map itself, in Node: the quick check runs this
 //
+// One run at a time on a machine: a second waits for the first, since two starve each other.
+//
 // It exits non-zero when anything fails. A quick check that fails stops it there; after that
 // every check asked for is run, so one run says everything that is wrong.
 import './steady.mjs';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { SOFT, catalogue, liquidKinds, needs } from './touched.js';
 import { LEVELS } from '../src/levels/index.js';
 
@@ -58,6 +62,13 @@ for (const n of asked.runs) {
   console.log(`   ${n}   node ${all[n].file} ${all[n].args.join(' ')}${by ? `   (for ${by.slice(0, 3).join(', ')}${by.length > 3 ? ` and ${by.length - 3} more` : ''})` : ''}`);
 }
 if (flag('--list')) process.exit(0);
+
+// One landing run at a time on this machine. Two at once, with a builder's plays beside them, failed
+// checks that were right (2026-11-15: the scales' thaw came level in 88 seconds for 60, and level
+// three's pilot missed a jump, both green when run alone): on the GPU at four times speed a starved
+// page falls behind its own liquid. A second run waits here, before anything is timed.
+const { softSlot } = await import('./browser.mjs');
+await softSlot({ dir: join(tmpdir(), 'sluice-land'), slots: 1, say: () => console.log('-- another landing run has this machine: waiting for it to finish') });
 
 const took = [];
 const run = (name, cmd, args) => {
