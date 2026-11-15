@@ -22,6 +22,7 @@ import { collectLights, MAX_LIGHTS, LIGHT_FLOATS, LIGHTS } from './lights.js';
 import { loadSave, saveRun, loadFound, noteFound } from './save.js';
 import { createShell, createGovernor, createSplits, splitDelta, medalFor, nextMedal, buzzFor, progress, marksOf, marksAdded } from './shell.js';
 import { createRecorder, createGhost, drawGhost } from './ghost.js';
+import { createRecording } from './record.js';
 import { controlsShown } from './settings-screen.js';
 import { loadSettings, saveSettings, putBack, nextChoice, withChoice, withKey, motionOf, pictureOf, asksReducedMotion } from './settings.js';
 import { T } from './tuning.js';
@@ -214,10 +215,13 @@ function switchLevel(id) {
   // The post pass's map of what lets light through is the level's own, made again for this one.
   post?.useLevel(level.tiles);
   save = loadSave(level.id);
-  restart();
+  restart('level');
 }
 
-const restart = () => {
+// Begins the run again on a new game. `by` is what ended the one before, for the recording: the
+// recorder is told of the end before the game is made again and of the beginning after it.
+const restart = (by = 'restart') => {
+  record.end(by, wall());
   game = createGame(level);
   liquid.reset(particles, returns);
   // The post pass keeps a memory of where water has been, and is told that the level has begun again.
@@ -232,6 +236,8 @@ const restart = () => {
   lastSplit = null;
   run = null;
   blend = null;
+  record.begin(game, wall());
+  send();
 };
 
 const buzz = (e) => {
@@ -266,6 +272,7 @@ function toggleFullscreen() {
 
 // Does what the shell said a key or a tap means.
 function act(what) {
+  const was = shell.state;
   const chosen = () => LEVELS[shell.chosen].id;
   // The highlight moved on the title: the level chosen is the one shown behind it.
   if (what && typeof what === 'object' && Number.isInteger(what.choose) && !shell.settings) {
@@ -275,7 +282,7 @@ function act(what) {
     shell.again();
   } else if (what === 'menu' && shell.menu()) {
     // Back to the title, the level reset behind it and left chosen.
-    restart();
+    restart('menu');
     shutAt = null;
   } else if (what === 'start' && shell.start()) blend = { view: titleView(), at: shell.clock };
   else if (what === 'shut') shutAt = shell.clock;
@@ -307,6 +314,12 @@ function act(what) {
   quieten();
   document.body.dataset.shell = shell.state;
   document.body.dataset.settings = shell.settings ? 'open' : '';
+  // The recording is told of a pause and of the going on, and posted at a pause: it is where a
+  // player stops, and a tab left paused may never be played again.
+  if (shell.state === 'paused' && was !== 'paused') {
+    record.mark('pause', wall());
+    send();
+  } else if (was === 'paused' && shell.state === 'playing') record.mark('resume', wall());
 }
 
 // The tuning panel, another part's, mounted on `?panel` or the backtick and taken down by the
@@ -370,6 +383,62 @@ const input = createInput({
   // A thumb drawn across the screen does nothing but while the title's picture is up.
   onDrag: () => pictureHasInput() && pressPicture(),
 });
+
+// The session's recording (`src/record.js`), posted to the dev server that served the page as it
+// goes (`serve.mjs`). This is the shell's doing and the only place the recorder meets a clock or
+// chance: the wall clock and the session's name are read here and handed in, and the recorder reads
+// neither. The game's rules, the ghost and the proof never read the recording, and it never reads a
+// setting: it is told what the game did, and nothing on the screen shows that it is there.
+const born = Date.now();
+const t0 = performance.now();
+const DIGITS = 'abcdefghijklmnopqrstuvwxyz0123456789';
+const sessionId = `${new Date(born).toISOString().slice(0, 19).replace(/:/g, '-')}-${[...crypto.getRandomValues(new Uint8Array(4))].map((b) => DIGITS[b % DIGITS.length]).join('')}`;
+// Milliseconds of the wall clock since the session began.
+const wall = () => Math.round(performance.now() - t0);
+const whole = (v) => Math.min(20000, Math.max(1, Math.round(v) || 1));
+const facts = { input: input.last, view: [whole(innerWidth), whole(innerHeight)], liquid: dry ? 'dry' : query.has('soft') ? 'soft' : 'gpu', quality };
+const record = createRecording({ id: sessionId, began: born, facts });
+record.begin(game, wall());
+// How many posts the server kept, whether one is in flight, whether another was asked for while it
+// was, and whether the session has stopped posting for good (the server had nowhere to keep it).
+let sent = 0;
+let sending = false;
+let asked = false;
+let off = false;
+// Posts the recording as it stands, with a plain fetch: one kept alive past the page may carry 64 KB
+// at most, so what was played since the last post is lost if the tab is closed outright. Never two
+// at once; one asked for while another is in flight is sent once when that one lands. Anything but
+// `{ kept: true }` (a 204 from a server with no folder, a 404 from a host that is not this one's, a
+// refusal) stops it for good; a server not reached changes nothing, and the next occasion tries again.
+async function send() {
+  if (off) return;
+  if (sending) {
+    asked = true;
+    return;
+  }
+  sending = true;
+  let landed = false;
+  try {
+    facts.input = input.last;
+    facts.quality = quality;
+    const res = await fetch(new URL('recordings', location.href), { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(record.finish()) });
+    landed = true;
+    const said = res.status === 200 ? await res.json().catch(() => null) : null;
+    if (said?.kept === true) sent++;
+    else off = true;
+  } catch {
+    // Not reached, or not answered: nothing is lost that the next post will not carry.
+  } finally {
+    sending = false;
+    if (asked && landed && !off) {
+      asked = false;
+      send();
+    }
+    asked = false;
+  }
+}
+// The game's own steps that were live, for posting every thirty seconds of play and not by a timer.
+let liveSteps = 0;
 // Where a touch landed on the readouts, found before the input is told of it (this listens on the
 // way down, the input on the way back up), in the readouts' own pixels. It is measured on the frame,
 // which every layer fills, and never on the readouts' own canvas: with the post pass the layers are
@@ -387,8 +456,16 @@ addEventListener(
   },
   { capture: true },
 );
-// A hidden tab is paused, and stays paused when it comes back, for the player to go on.
-document.addEventListener('visibilitychange', () => document.hidden && act('pause'));
+// A hidden tab is paused, and stays paused when it comes back, for the player to go on. It is
+// marked in the recording first, so that the pause that follows reads as the tab's doing. A tab
+// that was paused already has no pause to post at, and is posted here.
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden) return;
+  const was = shell.state;
+  record.mark('hidden', wall());
+  act('pause');
+  if (was === 'paused') send();
+});
 document.body.dataset.shell = shell.state;
 
 // A phone. Its picture starts a tier lower than a desk's, and the governor raises it if the
@@ -417,6 +494,8 @@ const NONE = { got: 0, total: 0, at: null };
 const tallies = () => ({ gems: game.tally.gems ?? NONE, blooms: game.tally.blooms ?? NONE });
 
 function clearRun() {
+  record.end('win', wall());
+  send();
   const prev = { ...save.best };
   const time = game.wonAt;
   const { gems, blooms } = tallies();
@@ -480,6 +559,10 @@ function advance(controls, live) {
   }
   if (log.length > 400) log.splice(0, log.length - 400);
   if (live) recorder.sample(game);
+  if (live) {
+    record.sample(game, controls);
+    if (++liveSteps % 1800 === 0) send();
+  }
   if (live) found = noteFound(found, game.kit, level.assumes);
   world();
   if (won) clearRun();
@@ -694,6 +777,11 @@ const testApi = {
   fx,
   sound,
   restart,
+  // What the session has recorded so far (`src/record.js`), as it would be posted, how many posts the
+  // dev server kept, whether one is in flight, and whether posting has stopped for good.
+  get record() {
+    return { recording: record.finish(), sent, sending, off };
+  },
   teleport(x, y) {
     Object.assign(game.player, { x, y, vx: 0, vy: 0 });
     camera.reset();

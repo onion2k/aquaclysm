@@ -97,6 +97,9 @@ export async function softSlot({ dir = SLOT_DIR, slots = SOFT_SLOTS, say = (m) =
 //
 // On the CPU adapter it first waits for one of the machine's `SOFT_SLOTS`, and frees it on close.
 //
+// `recordings` is a folder for the server to keep the page's recording in (src/record.js, `POST /recordings`);
+// left out, as every tool leaves it, the server answers 204 and keeps nothing, and the page stops posting.
+//
 // The speed the tools play at on the GPU when they are not told (`--speed`): levels one and two
 // play through at it exactly as at 1. The CPU adapter plays at 1, and the play of record is at 1.
 export const SPEED = 4;
@@ -106,9 +109,9 @@ export const SPEED = 4;
 // liquid, and its readings come back later counted in steps, as on the CPU adapter. `waitGame` and
 // `waitFor` look at the game's clock N times as often, so they wait as finely in the game's time as
 // at 1; and the tool it gives back says the speed it asked for. 1 is the page as it is.
-export async function open({ mode = 'soft', level = null, query = '', viewport = { width: 960, height: 540 }, context = {}, title = false, governor = false, speed = 1, loading = false } = {}) {
+export async function open({ mode = 'soft', level = null, query = '', viewport = { width: 960, height: 540 }, context = {}, title = false, governor = false, speed = 1, loading = false, recordings = null } = {}) {
   const slot = mode === 'soft' ? await softSlot() : () => {};
-  const server = await serve(0);
+  const server = await serve(0, { recordings });
   const args = ['--autoplay-policy=no-user-gesture-required'];
   if (mode === 'dry') args.push('--disable-gpu');
   else args.push('--enable-unsafe-webgpu');
