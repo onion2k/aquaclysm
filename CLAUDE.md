@@ -434,14 +434,18 @@ Every path a new thing can reach:
   since gone has the name dropped and keeps its other keys (`cleanKeys`); a save that lists a gift the
   game no longer has loads; a panel record naming a knob that is gone opens the panel.
 - **A block stops water and not the player.** `{ kind: 'block', id, count, plan }`, one in a level: the
-  player holds `count` (1 to 6) and a press of `place` sets one in the tile under the middle of their
-  body, in air or in water, solid to the liquid alone (`SOLID_WATER`), so they fly through their own
-  blocks. A block just set is not taken back, since they stand in it: it is armed once their body has left it,
-  and then a touch takes it back. With none in hand a press brings the oldest set one to where they are. A
-  press is refused (`blockNo`, nothing spent) where any cell of the tile is solid to anything or is a drain.
-  `plan` is where the level means blocks to be set, in groups of tiles each no bigger than `count`: the rule's
-  `stops` gives their cells, and `makeLook`'s flood of a source runs through them, so `feeds` sees the
-  water go where the blocks send it. The proof stands no block.
+  player holds `count` (1 to 6) and a press of `place` sets one, `BLOCK.tiles` (2) tiles square, 16 pixels, the size of
+  the hole their body can fly into, so **a gap meant for a block is the same size as a block**: two tiles by two, in a
+  floor or a wall two tiles thick. It goes where the two-by-two of tiles centred on the middle of their body is: a body
+  inside such a gap fills exactly it, one on a floor sets a dam two tiles high resting on it, one in the air sets one in
+  the air. It is solid to the liquid alone (`SOLID_WATER`), so they fly through their own blocks, and it may be set in
+  water. A block just set is not taken back, since they stand in it: it is armed once their body has left it, and then
+  a touch takes it back. With none in hand a press brings the oldest set one to where they are. A press is refused
+  (`blockNo`, nothing spent) where any cell of the square is solid to anything or is a drain, or where it would overlap a
+  block already set by a tile (so the oldest cannot be brought to a place that overlaps it). `plan` names each
+  place by its top-left tile, in groups of no more than `count`, none overlapping, all open air: the rule's `stops`
+  gives their cells, and `makeLook`'s flood of a source runs through them, so `feeds` sees the water go where the
+  blocks send it. Nothing checks that a gap in a level is block-sized: that is the level's builder's. The proof stands no block.
 - **What the player holds.** `game.kit` (gifts) and `game.pack` (the jetpack's numbers as
   multiples of `T`'s). A level's `assumes` and a stage's `holds` change what
   `tools/reach.mjs` proves.

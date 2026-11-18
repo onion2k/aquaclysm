@@ -1,18 +1,22 @@
-// Blocks the player sets down to turn the water: a handful of planks, a tile each, that stop the
-// liquid and not the player. The player holds `count` of them, and a press of the placing control
-// sets one in the tile under the middle of their body, where it stays: solid to the water and to
+// Blocks the player sets down to turn the water: a handful of planks, `BLOCK.tiles` tiles square (two,
+// 16 pixels: the size of the hole the player's body can fly into, so a gap meant for a block is exactly
+// as big as one), that stop the liquid and not the player. The player holds `count` of them, and a press of the placing control
+// sets one in the square of tiles centred on the middle of their body, where it stays: solid to the water and to
 // nothing else, so they fly through their own blocks and take one back by flying over it. A level
 // has at most one of this part, and says where it means blocks to be set (`plan`) so that the
 // proof and the rules can see where the water goes there.
 //
 //   { kind: 'block', id, count, plan }
 //
-// `count` is how many the player has, 1 to `BLOCK.most`. `plan` is a list of groups of tiles
-// [tx, ty], each group the blocks the level is built to have set at one time: a group is no bigger
-// than `count`, and every tile of it is open air.
+// `count` is how many the player has, 1 to `BLOCK.most`. `plan` is a list of groups of places [tx, ty],
+// each the top-left tile of a block's square, each group the blocks the level is built to have set at
+// one time: a group is no bigger than `count`, no two places of it overlap, and every tile of every place
+// is open air.
 //
-// A press is refused where anything is solid in any cell of the tile (rock, a hatch, a gate, ice,
-// a crate, another block) and on a drain: it is said (`blockNo`) and nothing is spent. A block may
+// The square is the one whose shared corner is the tile corner nearest the middle of the body, so a body
+// inside a gap `BLOCK.tiles` wide fills exactly that gap, and one standing on a floor sets a block resting
+// on it. A press is refused where anything is solid in any cell of the square (rock, a hatch, a gate, ice,
+// a crate), on a drain, or where it would overlap a block already set by so much as a tile: it is said (`blockNo`) and nothing is spent. A block may
 // be set in water: the liquid already moves out of the way of a solid that lands on it. With none
 // in hand a press brings the oldest block that is set to the tile, so that no block left out of
 // reach can make a level unfinishable.
@@ -23,14 +27,16 @@ import { TILE, CPT, SOLID_WATER, SOLID_PLAYER, DRAIN } from '../levels/grid.js';
 import { T } from '../tuning.js';
 
 // Its numbers: how many blocks a level may give the player.
-export const BLOCK = { most: 6 };
+export const BLOCK = { most: 6, tiles: 2 };
 
-// The cells [cx, cy] of a tile.
+// The cells [cx, cy] of a block whose top-left tile is (tx, ty).
 function cellsOf(tx, ty) {
   const out = [];
-  for (let cy = ty * CPT; cy < (ty + 1) * CPT; cy++) for (let cx = tx * CPT; cx < (tx + 1) * CPT; cx++) out.push([cx, cy]);
+  for (let cy = ty * CPT; cy < (ty + BLOCK.tiles) * CPT; cy++) for (let cx = tx * CPT; cx < (tx + BLOCK.tiles) * CPT; cx++) out.push([cx, cy]);
   return out;
 }
+// Whether two blocks, by their top-left tiles, share a tile.
+const overlap = (a, b) => Math.abs(a.tx - b.tx) < BLOCK.tiles && Math.abs(a.ty - b.ty) < BLOCK.tiles;
 
 const whole = (v) => Number.isInteger(v);
 
@@ -47,21 +53,23 @@ function wrongWith(def) {
   return null;
 }
 
-// The tile under the middle of the player's body.
-const tileOf = (p) => [Math.floor((p.x + T.playerW / 2) / TILE), Math.floor((p.y + T.playerH / 2) / TILE)];
+// The top-left tile of the square centred on the middle of the player's body: for two tiles, the corner
+// nearest the middle is the square's centre.
+const placeOf = (p) => [Math.round((p.x + T.playerW / 2) / TILE - BLOCK.tiles / 2), Math.round((p.y + T.playerH / 2) / TILE - BLOCK.tiles / 2)];
 
 export default {
-  // A made-up one, for the tools that build a level of every kind: a gap in the floor over a drain,
-  // and beside it a row of tiles on the floor, six planned in all. The player starts with all six in
-  // hand; moved, every one is set, which is the most blocks a level may have out at once.
+  // A made-up one, for the tools that build a level of every kind: a gap in the floor over a drain, as wide
+  // and as deep as a block, and beside it blocks standing on the floor, six planned in all. The player
+  // starts with all six in hand; moved, every one is set, which is the most blocks a level may have out.
   sample: {
-    size: [10, 5],
+    size: [16, 6],
     one: true,
     make: (r) => {
-      // The floor has a gap one tile wide, three in from the left, and a drain under it.
-      r.fill(r.x + 3, r.y + r.h, r.x + 3, r.y + r.h, 0);
-      r.drain(r.x + 3, r.x + 3, r.y + r.h + 1);
-      const plan = [[r.x + 3, r.y + r.h], ...[4, 5, 6, 7, 8].map((i) => [r.x + i, r.y + r.h - 1])];
+      const n = BLOCK.tiles;
+      // The floor is rock `n` tiles thick under the room, with a gap `n` wide in it, three in from the left, and a drain under that.
+      r.fill(r.x + 3, r.y + r.h, r.x + 2 + n, r.y + r.h + n - 1, 0);
+      r.drain(r.x + 3, r.x + 2 + n, r.y + r.h + n);
+      const plan = [[r.x + 3, r.y + r.h], ...[0, 1, 2, 3, 4].map((i) => [r.x + 3 + n + i * n, r.y + r.h - n])];
       return [{ kind: 'block', id: r.id('block'), count: BLOCK.most, plan: [plan] }];
     },
     move: (b, k) => {
@@ -69,9 +77,9 @@ export default {
     },
   },
   events: {
-    blockSet: '{x, y, left} a block was set down in the tile at x, y, or the oldest was brought there with none in hand; `left` are still in hand',
-    blockTaken: '{x, y, left} the player flew through a block they had set and took it back; `left` are in hand now',
-    blockNo: '{x, y, left} a press was refused where it could set no block: the tile at x, y is solid or a drain',
+    blockSet: '{x, y, left} a block was set down with its middle at x, y, or the oldest was brought there with none in hand; `left` are still in hand',
+    blockTaken: '{x, y, left} the player flew through the block with its middle at x, y that they had set and took it back; `left` are in hand now',
+    blockNo: '{x, y, left} a press was refused where it could set no block: the square at x, y is solid, a drain or over a block',
   },
   knobs: { block: BLOCK },
   // Refused by name before there is a game to be wrong in.
@@ -95,8 +103,13 @@ export default {
       if (group.length > def.count) said.push(`the block "${def.id}" plans ${group.length} blocks set at once in its group ${g + 1}, and the player has ${def.count}: plan no more than ${def.count} to a group, or give it a bigger count`);
       for (const [tx, ty] of group) {
         const shut = cellsOf(tx, ty).find(([cx, cy]) => look.mask(cx, cy) & (SOLID_WATER | SOLID_PLAYER | DRAIN));
-        if (shut) said.push(`the block "${def.id}" plans a block at tile ${tx}, ${ty}, which is not open air (something solid or a drain is there): a press is refused there, so plan it in open air`);
+        if (shut) said.push(`the block "${def.id}" plans a block at tile ${tx}, ${ty}, ${BLOCK.tiles} tiles square, which is not all open air (something solid or a drain is there): a press is refused there, so plan it in open air`);
       }
+      group.forEach(([ax, ay], i) =>
+        group.slice(i + 1).forEach(([bx, by]) => {
+          if (overlap({ tx: ax, ty: ay }, { tx: bx, ty: by })) said.push(`the block "${def.id}" plans blocks at tiles ${ax}, ${ay} and ${bx}, ${by} in its group ${g + 1}, which overlap: a press over a block is refused, so plan them ${BLOCK.tiles} tiles apart`);
+        }),
+      );
     });
     return said;
   },
@@ -107,18 +120,13 @@ export default {
     const press = on && !b.held;
     b.held = on;
     if (!press) return;
-    const [tx, ty] = tileOf(ctx.player);
-    const x = tx * TILE + TILE / 2;
-    const y = ty * TILE + TILE / 2;
+    const [tx, ty] = placeOf(ctx.player);
+    const x = (tx + BLOCK.tiles / 2) * TILE;
+    const y = (ty + BLOCK.tiles / 2) * TILE;
     const left = () => b.count - b.set.length;
-    let shut = tx < 0 || ty < 0 || tx >= ctx.size.w || ty >= ctx.size.h;
-    // Any cell of the tile solid to anything, or a drain, refuses the press. A block that is to
-    // be brought is solid where it is, which is not this tile unless it is, and then it is refused.
-    for (let i = 0; !shut && i < CPT * CPT; i++) {
-      const cx = tx * CPT + (i % CPT);
-      const cy = ty * CPT + Math.floor(i / CPT);
-      if (ctx.solid(cx, cy) || b.base[cy * ctx.size.gw + cx] & DRAIN) shut = true;
-    }
+    let shut = tx < 0 || ty < 0 || tx + BLOCK.tiles > ctx.size.w || ty + BLOCK.tiles > ctx.size.h || b.set.some((s) => overlap(s, { tx, ty }));
+    // Any cell of the square solid to anything, or a drain, refuses the press.
+    for (const [cx, cy] of shut ? [] : cellsOf(tx, ty)) if (ctx.solid(cx, cy) || b.base[cy * ctx.size.gw + cx] & DRAIN) shut = true;
     if (shut || (left() <= 0 && !b.set.length)) return void ctx.emit({ type: 'blockNo', x, y, left: left(), id: b.id });
     // With none in hand, the oldest comes to here: it is lifted from where it is and set again.
     if (left() <= 0) b.set.shift();
@@ -130,19 +138,19 @@ export default {
   after(b, ctx) {
     for (let i = 0; i < b.set.length; i++) {
       const s = b.set[i];
-      const near = ctx.touching({ x: s.tx * TILE, y: s.ty * TILE, w: TILE, h: TILE });
+      const near = ctx.touching({ x: s.tx * TILE, y: s.ty * TILE, w: BLOCK.tiles * TILE, h: BLOCK.tiles * TILE });
       if (!s.armed) {
         if (!near) s.armed = true;
         continue;
       }
       if (!near) continue;
       b.set.splice(i--, 1);
-      ctx.emit({ type: 'blockTaken', x: s.tx * TILE + TILE / 2, y: s.ty * TILE + TILE / 2, left: b.count - b.set.length, id: b.id });
+      ctx.emit({ type: 'blockTaken', x: (s.tx + BLOCK.tiles / 2) * TILE, y: (s.ty + BLOCK.tiles / 2) * TILE, left: b.count - b.set.length, id: b.id });
     }
   },
   // Stops the water and not the player.
   solids(b, put) {
-    for (const s of b.set) put(s.tx * CPT, s.ty * CPT, CPT, CPT, SOLID_WATER);
+    for (const s of b.set) put(s.tx * CPT, s.ty * CPT, BLOCK.tiles * CPT, BLOCK.tiles * CPT, SOLID_WATER);
   },
   // A block stops no player, so the proof has nothing to work: it is left as it is.
   work: () => ({}),
