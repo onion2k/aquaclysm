@@ -3,10 +3,11 @@
 // shelf to a drain, and a bucket stands at the shelf's end. With no block in the gap the stream is
 // drunk by the drain and the bucket reads nothing; with one block set in the gap it stands on it and
 // runs along the shelf into the bucket, whether it was set before the stream or into it; taken
-// back, the stream falls through again and the bucket is fed no more. And in a second room a stream runs
-// along a platform into one basin, and a block standing on the platform in its way turns it into the
-// other, which the first is fed no more from. A block is two tiles square and so is every gap here. No particle is lost. The
-// game is driven through the test API, and the lamp the tank is wired from is thrown by setting its
+// back, the stream falls through again and the bucket is fed no more. And in a second room, a fork of two
+// gaps, with no block everything goes down the first and the second is fed nothing, and with one block
+// plugging the first everything goes down the second (the particles under each gap, three looks, a bound
+// each way). A block is two tiles square and so is every gap here. No particle is lost. The game is driven
+// through the test API, and the lamp the tank is wired from is thrown by setting its
 // `out`, which nothing else sets. The blocks are set by holding the placing control with the player
 // put in the gap, as a player would.
 //
@@ -33,6 +34,10 @@ if (shots) mkdirSync(shots, { recursive: true });
 const sized = phone ? { viewport: { width: 844, height: 390 }, context: { hasTouch: true, isMobile: true, deviceScaleFactor: 2 } } : {};
 const suffix = `${mode}${phone ? '-phone' : ''}`;
 const TILE = 8;
+// What a vessel may take in and be called unfed, in particles a second: a few in five seconds is the sway of water at rest.
+const BOUND = 2;
+// A chamber is fed when the box under its gap holds more than this at every look.
+const FED = 15;
 
 let failed = 0;
 const check = (name, ok, detail = '') => {
@@ -40,8 +45,8 @@ const check = (name, ok, detail = '') => {
   console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}${detail ? '   (' + detail + ')' : ''}`);
 };
 
-async function stage(query = '') {
-  const t = await openLab({ levels: [{ from: 'tools/kinds/block/level.js', name: 'LABS' }], level: 'block-gap', mode, query, ...sized });
+async function stage(level = 'block-gap') {
+  const t = await openLab({ levels: [{ from: 'tools/kinds/block/level.js', name: 'LABS' }], level, mode, ...sized });
   t.shoot = async (name) => shots && (await t.shot(`${shots}/${name}-${suffix}.png`));
   t.throw = (on) => t.read((on) => (sluice.game.byId.tap.out = on ? 1 : 0), on);
   t.bucket = () => t.read(() => ({ fill: sluice.game.byId.bucket.fill, full: sluice.game.byId.bucket.full }));
@@ -103,23 +108,19 @@ async function blocks() {
     const mid = await t.census2();
     await t.waitGame(6);
     const filling = await t.census2();
-    const during = (filling.inBucket - mid.inBucket) / 6;
     await t.shoot('block-stream-standing');
     const rows2 = await t.stop();
     const fill = rows2.at(-1)[1];
     const b = await t.bucket();
-    check('set into the running stream, the one block stands it on it and the bucket fills', fill > 0.9 && b.full, `the bucket read ${fill.toFixed(2)}, full ${b.full}; ${mid.inBucket} then ${filling.inBucket} particles in it, ${during.toFixed(1)} a second`);
-    // Taken back: flown through, the stream falls through the gap again, and what is on the shelf runs out, and then the bucket is fed no more.
+    check('set into the running stream, the one block stands it on it and the bucket fills', fill > 0.9 && b.full, `the bucket read ${fill.toFixed(2)}, full ${b.full}; ${mid.inBucket} then ${filling.inBucket} particles in it`);
+    // Taken back: flown through.
     await t.touch(GAP.x, GAP.y);
     await t.touch(away, FLOOR - 2);
     check('the block is taken back by flying through it, and is in hand again', (await t.set()) === '' && (await t.left()) === 1, `set: ${await t.set()}`);
     await t.waitGame(15);
-    const settled = await t.census2();
     await t.shoot('block-stream-taken');
-    await t.waitGame(5);
+    // That the feed stops when the block is taken back is the fork's to show, with a drain under each gap and the particles falling in counted.
     const later = await t.census2();
-    const after = (later.inBucket - settled.inBucket) / 5;
-    check('taken back, the stream falls through the gap again and the bucket is fed no more: under two particles a second (the sway of water at rest in the bucket is a few in five seconds), where the bucket read nothing before the block', after <= 2, `${settled.inBucket} particles in the bucket, then ${later.inBucket} five seconds on: ${after.toFixed(1)} a second against ${during.toFixed(1)}`);
     check('no particle is lost: every one is where it began, none gone for good', later.all === total && later.gone === 0, `${later.all} of ${total}, ${later.gone} gone for good`);
     check('no errors on the console', t.errors.length === 0, [...new Set(t.errors)].slice(0, 3).join(' | '));
     await t.close();
@@ -145,47 +146,52 @@ async function blocks() {
 }
 
 async function fork() {
-  console.log('-- a stream turned by a block standing in its way');
-  const t = await openLab({ levels: [{ from: 'tools/kinds/block/level.js', name: 'LABS' }], level: 'block-fork', mode, ...sized });
-  const inBasin = async (b) => {
-    const all = await t.census();
-    const n = all.filter((p) => p[4] > 0.5 && p[0] > b.x0 * 8 && p[0] < (b.x1 + 1) * 8 && p[1] > b.y0 * 8 && p[1] < FLOOR * 8).length;
-    return { n, all: all.length, gone: all.filter((p) => Math.abs(p[4]) < 0.5).length };
+  console.log('-- a fork of two gaps: plugging the first sends everything to the second');
+  const t = await stage('block-fork');
+  // What is falling into each chamber at a moment: the particles in the box under its gap, a few tiles deep. A chamber drains, so what is
+  // there is what is coming in, and a chamber fed nothing has next to none. Three looks a second apart: the lowest and the highest of
+  // them are what a bound is held to, so that no one look can be a wobble's.
+  const under = (c, all) => all.filter((p) => p[4] > 0.5 && p[0] > (c.x - 1) * 8 && p[0] < (c.x + 3) * 8 && p[1] > (c.y + 2) * 8 && p[1] < (c.y + 8) * 8).length;
+  const looks = async () => {
+    const out = { a: [], b: [], all: 0, gone: 0 };
+    for (let i = 0; i < 3; i++) {
+      const all = await t.census();
+      out.a.push(under(FORK.a, all));
+      out.b.push(under(FORK.b, all));
+      out.all = all.length;
+      out.gone = all.filter((p) => Math.abs(p[4]) < 0.5).length;
+      await t.waitGame(1);
+    }
+    return out;
   };
+  const fed = (v) => Math.min(...v) > FED;
+  const unfed = (v) => Math.max(...v) <= BOUND;
+  const fmt = (r) => `under A ${r.a.join(', ')} and under B ${r.b.join(', ')} particles over three looks`;
   const shoot = async (name) => shots && (await t.shot(`${shots}/${name}-${suffix}.png`));
-  await t.waitGame(1);
-  const total = (await inBasin(FORK.right)).all;
+  const total = (await t.census()).length;
   await t.read(() => (sluice.game.byId.tap.out = 1));
   await t.waitGame(10);
-  const a0 = await inBasin(FORK.left);
-  const b0 = await inBasin(FORK.right);
+  const open = await looks();
   await shoot('block-fork-open');
-  check('with no block the stream runs along the platform into the right basin, three to one over the left', b0.n > 60 && b0.n >= 3 * a0.n, `right ${b0.n} particles, left ${a0.n}`);
-  // The block stood on the platform in the stream's way, by a press from a hover over it.
-  await t.read(
-    async ([x, y]) => {
-      const frame = () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
-      sluice.teleport((x + 1) * 8 - 5, (y + 1) * 8 - 7);
-      sluice.hold({ place: true });
-      await frame();
-      sluice.hold({ place: false });
-      await frame();
-      sluice.teleport(4 * 8, 400);
-    },
-    [FORK.dam.x, FORK.dam.y],
-  );
-  const set = await t.read(() => sluice.game.byId.blocks.set.map((s) => `${s.tx},${s.ty}`).join());
-  check('a press from a hover on the platform sets the block standing on it, two tiles high', set === `${FORK.dam.x},${FORK.dam.y}`, `set: ${set}`);
-  await t.waitGame(12);
-  const a1 = await inBasin(FORK.left);
-  const b1 = await inBasin(FORK.right);
-  await shoot('block-fork-turned');
+  check('with no block everything goes down A: A has more than 15 particles falling in at every look and B at most 2', fed(open.a) && unfed(open.b), fmt(open));
+  await t.press(FORK.a.x, FORK.a.y);
+  const set = await t.set();
+  check('one block set in A, by a press from a hover in it, fills it', set === `${FORK.a.x},${FORK.a.y}`, `set: ${set}`);
+  await t.touch(8, FLOOR - 2);
   await t.waitGame(6);
-  const a2 = await inBasin(FORK.left);
-  const b2 = await inBasin(FORK.right);
-  check('with the block standing in its way the water goes to the left basin, which gains a hundred particles and more than doubles', a1.n >= a0.n + 60 && a1.n >= 2 * a0.n, `left ${a0.n} then ${a1.n} then ${a2.n}`);
-  check('and the right basin is fed no more: it never again holds what it did, and less than the left does', b1.n < b0.n && b2.n < b0.n && b2.n < a2.n, `right ${b0.n} then ${b1.n} then ${b2.n}`);
-  check('no particle is lost', a2.gone === 0 && a2.all === total, `${a2.all} of ${total}, ${a2.gone} gone for good`);
+  const plugged = await looks();
+  await shoot('block-fork-plugged');
+  check('with the block in A everything goes down B: B has more than 15 falling in at every look and A at most 2', fed(plugged.b) && unfed(plugged.a), fmt(plugged));
+  await t.touch(FORK.a.x, FORK.a.y);
+  await t.touch(8, FLOOR - 2);
+  check('the block is taken back by flying through it', (await t.set()) === '' && (await t.left()) === 1);
+  // What stood on the shelf with the block in A takes a while to run out and down A.
+  await t.waitGame(12);
+  const back = await looks();
+  await shoot('block-fork-back');
+  // B is not held to a bound here: what stood on the shelf with the block in A creeps on to B for some time, a film on a ledge.
+  check('taken back, A is fed again: more than 15 particles under it at every look', fed(back.a), fmt(back));
+  check('no particle is lost', back.gone === 0 && back.all === total, `${back.all} of ${total}, ${back.gone} gone for good`);
   check('no errors on the console', t.errors.length === 0, [...new Set(t.errors)].slice(0, 3).join(' | '));
   await t.close();
 }

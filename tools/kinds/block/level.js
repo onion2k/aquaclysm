@@ -13,11 +13,12 @@
 //                right wall has a door at the shelf's level. With one block in the gap the stream
 //                stands on it and runs out of the door along the shelf, off its end and into the
 //                bucket; with none it falls through to the drain and the bucket stays dry.
-//   block-fork   a platform two tiles thick, a tank over its left end pouring onto it, and the floor
-//                of the room (a basin) beyond each end, each with a drain further off that sends its water back to the tank. The stream runs right along the platform into the right basin. The
-//                wall at the stream's left has a door one tile up, so with one block standing on the
-//                platform in the stream's way the water stands behind it, goes out of the door and
-//                falls into the left basin, and the right basin is fed no more.
+//   block-fork   a fork of two gaps: a shelf two tiles thick with two block-sized gaps in it, A then B, each
+//                over a chamber of its own with a drain in its floor, and a wall at its far end. A tall
+//                tank over A pours down a shaft of the gap's width (its left wall shut, its right wall open
+//                just over the shelf). With no block everything goes down A and B is fed nothing; with one
+//                block plugging A the stream stands on it, runs out of the door along the shelf and goes
+//                down B.
 import { sheet, maskOf, TILE, W, H, ROCK, HATCH, DRAINPIT } from '../../../src/levels/grid.js';
 import { T } from '../../../src/tuning.js';
 
@@ -26,18 +27,17 @@ export const FLOOR = 56;
 export const GAP = { x: 44, y: 50, w: 2, h: 2 };
 export const FEED = { x0: 41, y0: 36, x1: 48, y1: 44, o0: 44, o1: 45 };
 export const BUCKET = { x: 50, y: 52, w: 8, h: 4 };
-// The fork: the platform's top row and its ends, where the block stands, the tank, and the two basins, the room's floor to the
-// left of the platform and to the right of it (tiles; the water that leaves an end of the platform is thrown some way).
+// The fork: the shelf's top row, its two gaps (first tile of each; both two wide), the tank over its left end, and the two chambers
+// under it (their insides, in tiles, from the shelf's underside down to the floor), each sealed but for its gap and its drain.
 export const FORK = {
-  top: 46,
-  x0: 14,
-  x1: 34,
-  dam: { x: 22, y: 44 },
-  tank: { x0: 15, y0: 30, x1: 21, y1: 38, o0: 17, o1: 18 },
-  left: { x0: 7, x1: 13, y0: 48 },
-  right: { x0: 35, x1: 45, y0: 48 },
-  // Where each basin's water is let out, so that the stream goes on: a drain in the floor far from the platform's end.
-  drains: [[2, 5], [50, 58]],
+  top: 40,
+  x0: 25,
+  x1: 46,
+  a: { x: 28, y: 40 },
+  b: { x: 40, y: 40 },
+  tank: { x0: 25, y0: 3, x1: 33, y1: 32, o0: 28, o1: 29 },
+  chamberA: { x0: 26, x1: 35, y0: 42 },
+  chamberB: { x0: 37, x1: 45, y0: 42 },
 };
 // What the room's refusals are laid on, as the tile each is in.
 export const REFUSE = { hatch: { x: 30, y: 55 }, pit: { x: 36, y: 55 } };
@@ -98,20 +98,19 @@ export const fork = {
   build() {
     const { tiles, fill, tank, drain } = shell();
     const t = FORK.tank;
-    for (const [x0, x1] of FORK.drains) drain(x0, x1, FLOOR);
-    // The platform, two tiles thick, on a pillar at each end that is also a basin's inner wall.
+    // The shelf, two tiles thick, with a gap two tiles wide for a block at A and at B, and a wall at its far end.
     fill(FORK.x0, FORK.top, FORK.x1, FORK.top + 1, ROCK);
-    fill(FORK.x0, FORK.top + 2, FORK.x0, FLOOR - 1, ROCK);
-    fill(FORK.x1, FORK.top + 2, FORK.x1, FLOOR - 1, ROCK);
-    // The wall at the stream's left, from the tank's floor down to the platform, with a door one tile up.
+    for (const g of [FORK.a, FORK.b]) fill(g.x, g.y, g.x + 1, g.y + 1, 0);
+    fill(FORK.x1 + 1, FORK.top - 8, FORK.x1 + 1, FORK.top + 1, ROCK);
+    // The shaft under the tank, as wide as A: its left wall shut, its right wall open in the row just over the shelf.
     fill(t.o0 - 1, t.y1 + 1, t.o0 - 1, FORK.top - 1, ROCK);
-    fill(t.o0 - 1, FORK.top - 2, t.o0 - 1, FORK.top - 2, 0);
+    fill(t.o1 + 1, t.y1 + 1, t.o1 + 1, FORK.top - 2, ROCK);
+    // The chambers under it: a wall at each side and between them, down to the floor.
+    for (const x of [FORK.chamberA.x0 - 1, FORK.chamberA.x1 + 1, FORK.chamberB.x1 + 1]) fill(x, FORK.top + 2, x, FLOOR - 1, ROCK);
+    // A drain in each chamber's floor sends what falls into it back to the tank, so that the stream goes on for as long as is looked at.
+    for (const c of [FORK.chamberA, FORK.chamberB]) drain(c.x0 + 1, c.x1 - 1, FLOOR);
     const feed = tank(t.x0, t.y0, t.x1, t.y1, t.o0, t.o1);
-    const parts = [
-      tap,
-      { kind: 'tank', id: 'feed', from: 'tap', ...feed },
-      { kind: 'block', id: 'blocks', count: 1, plan: [[[FORK.dam.x, FORK.dam.y]]] },
-    ];
+    const parts = [tap, { kind: 'tank', id: 'feed', from: 'tap', ...feed }, { kind: 'block', id: 'blocks', count: 1, plan: [[[FORK.a.x, FORK.a.y]]] }];
     return { tiles, base: maskOf(tiles), start: { x: 4 * TILE, y: FLOOR * TILE - T.playerH }, parts, ...plain };
   },
 };

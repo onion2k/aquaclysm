@@ -445,7 +445,12 @@ Every path a new thing can reach:
   block already set by a tile (so the oldest cannot be brought to a place that overlaps it). `plan` names each
   place by its top-left tile, in groups of no more than `count`, none overlapping, all open air: the rule's `stops`
   gives their cells, and `makeLook`'s flood of a source runs through them, so `feeds` sees the water go where the
-  blocks send it. Nothing checks that a gap in a level is block-sized: that is the level's builder's. The proof stands no block.
+  blocks send it. **A flow is turned by plugging a gap, not by a dam in the open:** a block standing on a platform under a tank's
+  whole stream turned part of it and not all (measured on the GPU, the right basin held 186 and the left 44 before the block,
+  and 132 and 152 after), whereas one block plugging the first of two block-sized gaps sent everything down the second
+  (a particle count under each gap: 140 to 209 under A and 0 under B before, 0 under A and 119 to 132 under B after, in
+  `tools/kinds/block/liquid.mjs`). Water also skips a gap it runs along a shelf to at speed: put a gap under the stream, not
+  down a run from it. Nothing checks that a gap in a level is block-sized: that is the level's builder's. The proof stands no block.
 - **What the player holds.** `game.kit` (gifts) and `game.pack` (the jetpack's numbers as
   multiples of `T`'s). A level's `assumes` and a stage's `holds` change what
   `tools/reach.mjs` proves.
