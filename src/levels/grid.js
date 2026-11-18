@@ -12,6 +12,12 @@ export const PX_H = H * TILE;
 export const GW = W * CPT;
 export const GH = H * CPT;
 
+// The size of a level of w by h tiles, said once: in tiles, in 2px cells and in pixels. A level that
+// says nothing of its size is W by H, which is also the size of the tools' made-up rooms.
+export function sizeOf(w = W, h = H) {
+  return { w, h, gw: w * CPT, gh: h * CPT, pxW: w * TILE, pxH: h * TILE };
+}
+
 // Mask bits. A grate stops the player and lets water through; a drain swallows water. A cell
 // of ice holds whatever liquid is in it still (see src/liquid.js), and is written by the part
 // that makes it as ICE | SOLID_WATER | SOLID_PLAYER, so that it stops the player and the
@@ -42,16 +48,21 @@ export const HATCH = 7;
 
 const MASK_OF = [0, SOLID_WATER | SOLID_PLAYER, SOLID_WATER | SOLID_PLAYER, SOLID_WATER | SOLID_PLAYER, SOLID_PLAYER, DRAIN, SOLID_WATER | SOLID_PLAYER, SOLID_WATER];
 
+// The size a built level says it is, or the size a level has when it says nothing: the made-up
+// levels of the tools, which are W by H, are built without one, and a tool may ask of a part with no level at all.
+export const levelSize = (level) => level?.size ?? sizeOf();
+
 // A blank sheet of tiles and the brushes a level is painted with. Each shape paints its tiles
 // and hands back what a part needs to know of it, so a level's file says where a tank is once
 // and both its walls and its part come from that.
-export function sheet() {
-  const tiles = new Uint8Array(W * H);
+export function sheet(w = W, h = H) {
+  const tiles = new Uint8Array(w * h);
   const fill = (x0, y0, x1, y1, t) => {
-    for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) tiles[y * W + x] = t;
+    for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) tiles[y * w + x] = t;
   };
   return {
     tiles,
+    size: sizeOf(w, h),
     fill,
     // A tank is two walls and a floor with a gap in it. The gap is held shut by a plug until
     // the tank is opened. It gives back the inside of the tank and the plug, in tiles.
@@ -80,14 +91,15 @@ export function sheet() {
 }
 
 // The collision mask of a sheet of tiles, before anything that moves is stamped over it.
-export function maskOf(tiles) {
-  const base = new Uint8Array(GW * GH);
-  for (let ty = 0; ty < H; ty++) {
-    for (let tx = 0; tx < W; tx++) {
-      const m = MASK_OF[tiles[ty * W + tx]];
+export function maskOf(tiles, w = W, h = H) {
+  const gw = w * CPT;
+  const base = new Uint8Array(gw * h * CPT);
+  for (let ty = 0; ty < h; ty++) {
+    for (let tx = 0; tx < w; tx++) {
+      const m = MASK_OF[tiles[ty * w + tx]];
       if (!m) continue;
-      const cells = tiles[ty * W + tx] === LIP ? 1 : CPT;
-      for (let cy = 0; cy < CPT; cy++) base.fill(m, (ty * CPT + cy) * GW + tx * CPT, (ty * CPT + cy) * GW + tx * CPT + cells);
+      const cells = tiles[ty * w + tx] === LIP ? 1 : CPT;
+      for (let cy = 0; cy < CPT; cy++) base.fill(m, (ty * CPT + cy) * gw + tx * CPT, (ty * CPT + cy) * gw + tx * CPT + cells);
     }
   }
   return base;

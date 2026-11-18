@@ -39,7 +39,7 @@
 // src/parts/index.js), and a pool says nothing; so each body of standing water has a pit laid over
 // it (a depth staff on its wall, to the eye), named as worked in every stage where its water
 // stands, and left out once it has run away.
-import { sheet, maskOf, TILE, W, H, ROCK, GLASS, GRATE, HATCH, EMPTY } from './grid.js';
+import { sheet, maskOf, TILE, ROCK, GLASS, GRATE, HATCH, EMPTY } from './grid.js';
 import { T } from '../tuning.js';
 
 // Where everything is, in tiles, said once.
@@ -79,9 +79,9 @@ const AT = {
 };
 
 function build() {
-  const { tiles, fill, tank, drain } = sheet();
+  const { tiles, fill, tank, drain, size } = sheet(180, 64);
   const cut = (x0, y0, x1, y1) => fill(x0, y0, x1, y1, EMPTY);
-  fill(0, 0, W - 1, H - 1, ROCK);
+  fill(0, 0, size.w - 1, size.h - 1, ROCK);
 
   // Beat 1, the step down. The start room is closed on every side; its only way on is the slab of
   // ice in its floor, which the player walks onto from the start. Burnt standing, it goes in about
@@ -277,7 +277,8 @@ function build() {
   ];
   return {
     tiles,
-    base: maskOf(tiles),
+    size,
+    base: maskOf(tiles, size.w, size.h),
     start: { x: 6 * TILE, y: AT.floor * TILE - T.playerH },
     parts,
     assumes: ['twin', 'magnet'],

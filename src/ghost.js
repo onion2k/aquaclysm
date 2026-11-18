@@ -8,7 +8,7 @@
 // second that is 2,400 characters for a minute of run, as it is written to the store. The down
 // burn's bit was the top bit of x before there was a down burn, and a level is never more than
 // 2,047 pixels wide, so a record saved before it reads as it always did, the burn never lit.
-import { PX_W, PX_H } from './level.js';
+import { sizeOf } from './level.js';
 import { T } from './tuning.js';
 import { C } from './palette.js';
 
@@ -61,7 +61,7 @@ export function createRecorder() {
 // Checks a record as if anyone had written it, and gives back a clean copy or null: the
 // wrong types, a length that is not whole samples, more than the most there can be, a
 // character from outside the alphabet or a place outside the level are each refused.
-export function cleanGhost(raw) {
+export function cleanGhost(raw, size = sizeOf()) {
   if (!raw || typeof raw !== 'object') return null;
   const { every, data } = raw;
   if (!Number.isInteger(every) || every < 1 || every > 60) return null;
@@ -73,7 +73,7 @@ export function cleanGhost(raw) {
     const d = VALUE.get(data[i + 3]);
     if (a === undefined || b === undefined || c === undefined || d === undefined) return null;
     const bits = (a << 18) | (b << 12) | (c << 6) | d;
-    if (((bits >> 12) & MAX_X) > PX_W || ((bits >> 2) & 1023) > PX_H) return null;
+    if (((bits >> 12) & MAX_X) > size.pxW || ((bits >> 2) & 1023) > size.pxH) return null;
   }
   return { every, data };
 }

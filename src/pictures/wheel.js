@@ -2,7 +2,7 @@
 // with a work lamp on it, the wheel itself turning, and a shaft from its axle to what it winds,
 // turning as it does. The wheel is painted once in every way it can look, and drawn each frame
 // from that, under the tiles so that its lower edge tucks into the grate.
-import { TILE, H, EMPTY } from '../level.js';
+import { TILE, EMPTY } from '../level.js';
 import { C } from '../palette.js';
 import { sprite, seen, fract, line, canvasOf, inTiles, LANTERN, LANTERN_KEY } from './common.js';
 import { inked } from '../ink.js';
@@ -41,7 +41,7 @@ export default {
   paint({ back, front }, wl, level, place) {
     // The stand: two legs from its axle down to whatever is under it.
     let ty = Math.floor(wl.cy / TILE) + 1;
-    while (ty < H && place.at(Math.floor(wl.cx / TILE), ty) === EMPTY) ty++;
+    while (ty < place.size.h && place.at(Math.floor(wl.cx / TILE), ty) === EMPTY) ty++;
     const floor = ty * TILE;
     for (const side of [-1, 1]) {
       const fx = wl.cx + side * (wl.r - 6);

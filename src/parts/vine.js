@@ -13,7 +13,7 @@
 // above. A leaf does not open into the player, or into anything solid: it waits, as the lift does.
 //
 //   { kind: 'vine', id, x, y, height, lean?: 'left' | 'right', need? }
-import { TILE, CELL, CPT, W, H, EMPTY, ROCK, SOLID_PLAYER } from '../levels/grid.js';
+import { TILE, CELL, CPT, levelSize, EMPTY, ROCK, SOLID_PLAYER } from '../levels/grid.js';
 import { T } from '../tuning.js';
 
 // A leaf over a held burn's reach less this from the rung under it cannot be landed on: the
@@ -59,7 +59,8 @@ export default {
     if (def.lean !== undefined && def.lean !== 'left' && def.lean !== 'right') throw new Error(`${at} at tile ${def.x}, ${def.y} leans "${def.lean}": a vine leans 'left' or 'right', or is left to put its leaves out in turn`);
     if (def.need !== undefined && !(Number.isFinite(def.need) && def.need > 0)) throw new Error(`${at} at tile ${def.x}, ${def.y} needs ${def.need}: a need is particles times seconds a tile, more than none`);
     // A tool that makes one only to ask it something may hand no level: then there is no rock to ask of.
-    const tile = (tx, ty) => (!level?.tiles ? EMPTY : tx < 0 || ty < 0 || tx >= W || ty >= H ? ROCK : level.tiles[ty * W + tx]);
+    const size = levelSize(level);
+    const tile = (tx, ty) => (!level?.tiles ? EMPTY : tx < 0 || ty < 0 || tx >= size.w || ty >= size.h ? ROCK : level.tiles[ty * size.w + tx]);
     if (tile(def.x, def.y) !== EMPTY) throw new Error(`${at} has its foot in rock, at tile ${def.x}, ${def.y}: its foot is the tile it stands in, in the air over a floor`);
     for (let k = 2; k <= def.height; k++) {
       const ty = def.y + 1 - k;

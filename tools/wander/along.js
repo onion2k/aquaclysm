@@ -8,7 +8,7 @@
 // it is not an .mjs.
 import * as KINDS from '../../src/parts/index.js';
 import { createGame, restore, step, probeRects, hits, PROBES } from '../../src/game.js';
-import { CELL, GW, GH, ICE, SOLID_PLAYER } from '../../src/level.js';
+import { CELL, ICE, SOLID_PLAYER } from '../../src/level.js';
 import { T } from '../../src/tuning.js';
 import { met } from '../reach.mjs';
 import { workedIn } from './ask.js';
@@ -167,25 +167,26 @@ export const sayChanges = (list) => list.map((c) => `${c.what}: ${c.was} to ${c.
 // a player set down there would be somewhere nobody could be at this stage.
 export function openFrom(game, snap) {
   restore(game, snap);
-  const open = new Uint8Array(GW * GH);
+  const { gw, gh } = game.size;
+  const open = new Uint8Array(gw * gh);
   const p = game.player;
-  const start = Math.floor((p.y + T.playerH / 2) / CELL) * GW + Math.floor((p.x + T.playerW / 2) / CELL);
+  const start = Math.floor((p.y + T.playerH / 2) / CELL) * gw + Math.floor((p.x + T.playerW / 2) / CELL);
   const free = (k) => !(game.mask[k] & SOLID_PLAYER);
   if (!free(start)) return open;
   const todo = [start];
   open[start] = 1;
   while (todo.length) {
     const k = todo.pop();
-    const x = k % GW;
-    for (const n of [x > 0 ? k - 1 : -1, x < GW - 1 ? k + 1 : -1, k - GW, k + GW]) {
-      if (n < 0 || n >= GW * GH || open[n] || !free(n)) continue;
+    const x = k % gw;
+    for (const n of [x > 0 ? k - 1 : -1, x < gw - 1 ? k + 1 : -1, k - gw, k + gw]) {
+      if (n < 0 || n >= gw * gh || open[n] || !free(n)) continue;
       open[n] = 1;
       todo.push(n);
     }
   }
   return open;
 }
-export const openAt = (open, place) => !!open[Math.floor((place.y + T.playerH / 2) / CELL) * GW + Math.floor((place.x + T.playerW / 2) / CELL)];
+export const openAt = (open, place, size) => !!open[Math.floor((place.y + T.playerH / 2) / CELL) * size.gw + Math.floor((place.x + T.playerW / 2) / CELL)];
 
 // Whether setting the player down at a place would change anything the play depends on: the game
 // as the snapshot had it, put in Node, the player set down there and left alone for as long as the
@@ -205,7 +206,7 @@ export function predictSettle(level, game, snap, cells, place, kinds = KINDS, st
   const p = game.player;
   Object.assign(p, { x: place.x, y: place.y, vx: 0, vy: 0 });
   if (hits(game, p.x, p.y)) return { solid: true, sealed: false, changes: [] };
-  if (open && !openAt(open, place)) return { solid: false, sealed: true, changes: [] };
+  if (open && !openAt(open, place, game.size)) return { solid: false, sealed: true, changes: [] };
   const left = settleSpan(level, game, snap, cells, kinds, steps);
   restore(game, snap);
   game.won = snap.won;
@@ -236,8 +237,9 @@ function runSpan(level, game, cells, kinds, steps) {
   const rects = new Float32Array(PROBES * 4);
   const count = (x0, y0, x1, y1) => {
     let n = 0;
-    for (let y = Math.max(0, Math.trunc(y0)); y < Math.min(GH, Math.trunc(y1)); y++)
-      for (let x = Math.max(0, Math.trunc(x0)); x < Math.min(GW, Math.trunc(x1)); x++) if (!(game.mask[y * GW + x] & ICE)) n += cells[y * GW + x];
+    const { gw, gh } = game.size;
+    for (let y = Math.max(0, Math.trunc(y0)); y < Math.min(gh, Math.trunc(y1)); y++)
+      for (let x = Math.max(0, Math.trunc(x0)); x < Math.min(gw, Math.trunc(x1)); x++) if (!(game.mask[y * gw + x] & ICE)) n += cells[y * gw + x];
     return n;
   };
   for (let i = 0; i < steps && !game.won; i++) {

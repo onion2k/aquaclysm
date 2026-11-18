@@ -18,7 +18,7 @@
 // that has come in is kept in it, waiting, and comes out when it turns. A pipe with no pump always
 // passes, as fast as water comes in, or at `rate` if the entry says one. Its `out` is how fast it is
 // passing, from 0 to 1 of its rate, read from a sensor over its spout.
-import { TILE, CPT, W, H, GW, SOLID_WATER, SOLID_PLAYER, DRAIN, LAID_SHIFT, LAID_MOST } from '../levels/grid.js';
+import { TILE, CPT, levelSize, SOLID_WATER, SOLID_PLAYER, DRAIN, LAID_SHIFT, LAID_MOST } from '../levels/grid.js';
 
 // Its numbers, lent to the tuning panel under `rules.pipe`.
 export const PIPE = {
@@ -77,10 +77,10 @@ export function spoutBox(def) {
 // tile and a half of it. Two tiles read a pipe passing 150 a second as 110 on the real liquid.
 export const RUN = 1.5 * TILE;
 
-// Whether a box of tiles is all open to water in a mask, and in the level.
-function openIn(base, x, y, w, h) {
-  if (x < 0 || y < 0 || x + w > W || y + h > H) return false;
-  for (let cy = y * CPT; cy < (y + h) * CPT; cy++) for (let cx = x * CPT; cx < (x + w) * CPT; cx++) if (base[cy * GW + cx] & SOLID_WATER) return false;
+// Whether a box of tiles is all open to water in a mask, and in the level, which is `size` big.
+function openIn(base, size, x, y, w, h) {
+  if (x < 0 || y < 0 || x + w > size.w || y + h > size.h) return false;
+  for (let cy = y * CPT; cy < (y + h) * CPT; cy++) for (let cx = x * CPT; cx < (x + w) * CPT; cx++) if (base[cy * size.gw + cx] & SOLID_WATER) return false;
   return true;
 }
 // The cells of its spout's tile, where what it carries is let go.
@@ -136,11 +136,11 @@ export default {
     const name = `the pipe "${def.id}"`;
     if (!box(def.mouth)) throw new Error(`${name} has no mouth: its mouth is { x, y, w, h }, a box of whole tiles`);
     const m = def.mouth;
-    if (!openIn(level.base, m.x, m.y, m.w, m.h)) throw new Error(`${name} has its mouth in rock, or off the level, at tile ${m.x}, ${m.y}: its mouth is a box of open tiles that water can fall into`);
+    if (!openIn(level.base, levelSize(level), m.x, m.y, m.w, m.h)) throw new Error(`${name} has its mouth in rock, or off the level, at tile ${m.x}, ${m.y}: its mouth is a box of open tiles that water can fall into`);
     const s = def.spout;
     if (!s || !whole(s.x) || !whole(s.y)) throw new Error(`${name} has no spout: its spout is { x, y, to }, a whole tile`);
     if (!Object.hasOwn(TO, s.to)) throw new Error(`${name} lets its water out towards ${JSON.stringify(s.to)}, which is not a way: a spout throws 'down', 'left' or 'right'`);
-    if (!openIn(level.base, s.x, s.y, 1, 1)) throw new Error(`${name} has its spout in rock, or off the level, at tile ${s.x}, ${s.y}: its spout is an open tile`);
+    if (!openIn(level.base, levelSize(level), s.x, s.y, 1, 1)) throw new Error(`${name} has its spout in rock, or off the level, at tile ${s.x}, ${s.y}: its spout is an open tile`);
     if (pumped(def) && (def.pump === def.id || !level.parts?.some((p) => p.id === def.pump)))
       throw new Error(`${name} is pumped by "${def.pump}", which is ${def.pump === def.id ? 'itself' : 'no part of the level'}: its pump is the id of a part whose out turns it`);
     if (def.rate !== undefined && !(typeof def.rate === 'number' && Number.isFinite(def.rate) && def.rate > 0)) throw new Error(`${name} passes ${JSON.stringify(def.rate)} particles a second, and a pipe's rate is a positive number`);

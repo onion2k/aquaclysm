@@ -18,7 +18,7 @@
 // is carried. It moves at a steady speed towards where the water says, a cell at a time as it is
 // stamped, and never jumps. A pan coming down onto the player waits, as a lift does; a pan going up
 // lifts what stands on it, and waits under a ceiling that would leave a rider no room.
-import { TILE, CELL, CPT, GW, GH, SOLID_WATER, SOLID_PLAYER } from '../levels/grid.js';
+import { TILE, CELL, CPT, levelSize, SOLID_WATER, SOLID_PLAYER } from '../levels/grid.js';
 import { T } from '../tuning.js';
 
 const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v);
@@ -117,16 +117,17 @@ function create(def, level) {
   // Where each pan sweeps, from its highest to its lowest, must be open: a pan is never stamped
   // into the level's own rock.
   const base = level?.base;
+  const size = levelSize(level);
   for (const [i, p] of pans.entries()) {
     const x0 = p.x * CPT;
     const y0 = (p.rim - def.travel) * CPT;
     const x1 = (p.x + outer) * CPT;
     const y1 = (p.rim + def.pan.h + 1 + def.travel) * CPT;
-    if (x0 < 0 || y0 < 0 || x1 > GW || y1 > GH) throw new Error(`${name} swing their ${SIDES[i]} pan off the level, between tile ${p.x}, ${p.rim - def.travel} and ${p.x + outer - 1}, ${p.rim + def.pan.h + def.travel}`);
+    if (x0 < 0 || y0 < 0 || x1 > size.gw || y1 > size.gh) throw new Error(`${name} swing their ${SIDES[i]} pan off the level, between tile ${p.x}, ${p.rim - def.travel} and ${p.x + outer - 1}, ${p.rim + def.pan.h + def.travel}`);
     if (!base) continue;
     for (let cy = y0; cy < y1; cy++)
       for (let cx = x0; cx < x1; cx++)
-        if (base[cy * GW + cx] & (SOLID_WATER | SOLID_PLAYER))
+        if (base[cy * size.gw + cx] & (SOLID_WATER | SOLID_PLAYER))
           throw new Error(`${name} swing their ${SIDES[i]} pan into rock at tile ${Math.floor(cx / CPT)}, ${Math.floor(cy / CPT)}: it sweeps from row ${p.rim - def.travel} to row ${p.rim + def.pan.h + def.travel} over tiles ${p.x} to ${p.x + outer - 1}; clear that, or give it less travel`);
   }
   for (const [i, p] of pans.entries()) p.leak = def.leak === 'both' || def.leak === SIDES[i];

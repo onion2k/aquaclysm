@@ -46,7 +46,7 @@
 // cup full is a pump at a little under half its rate, both is nearly all of it; the film a cup
 // keeps on its floor is under the pit and is not counted, so a pump with neither stream is still.
 // The wheel over the cups turns with what falls through it, for the eye.
-import { sheet, maskOf, TILE, W, H, ROCK, METAL, GLASS, GRATE, DRAINPIT, HATCH, EMPTY } from './grid.js';
+import { sheet, maskOf, TILE, ROCK, METAL, GLASS, GRATE, DRAINPIT, HATCH, EMPTY } from './grid.js';
 import { T } from '../tuning.js';
 
 // Where everything is, in tiles, said once.
@@ -105,9 +105,9 @@ export const AT = {
 const MAINS = { x: 1, y: 1 };
 
 function build() {
-  const { tiles, fill, tank, drain } = sheet();
+  const { tiles, fill, tank, drain, size } = sheet(180, 64);
   const cut = (x0, y0, x1, y1) => fill(x0, y0, x1, y1, EMPTY);
-  fill(0, 0, W - 1, H - 1, ROCK);
+  fill(0, 0, size.w - 1, size.h - 1, ROCK);
   const F = AT.floor;
 
   // Beat 1, the pipe. The start room, closed but for the gate on its right; the tank over the
@@ -425,7 +425,8 @@ function build() {
   ];
   return {
     tiles,
-    base: maskOf(tiles),
+    size,
+    base: maskOf(tiles, size.w, size.h),
     start: { x: 22 * TILE, y: F * TILE - T.playerH },
     parts,
     assumes: ['twin', 'magnet'],

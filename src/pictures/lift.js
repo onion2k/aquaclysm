@@ -2,7 +2,7 @@
 // from what drives it, with light running along it once there is something to send; and the
 // lift itself, a deck with a hazard-striped skirt, shoes on its rails, a lamp in the colour of
 // its charge and a piston under it that telescopes out as it rises.
-import { TILE, H } from '../level.js';
+import { TILE } from '../level.js';
 import { C } from '../palette.js';
 import { seen, snap, fract, inTiles } from './common.js';
 
@@ -139,5 +139,5 @@ export default {
     const L = LIGHTS.lift;
     put(lf.x * TILE + lf.w * 4, lf.y * TILE - lf.rise + 4, L, 1, lf.charge >= 1 ? L.full : lf.charge > 0 ? L.some : L.empty);
   },
-  keep: (lf) => ({ chains: [inTiles(lf.x - 2, 0, lf.w + 4, H)], mushrooms: [inTiles(lf.x - 1, 0, lf.w + 2, lf.y + 1)] }),
+  keep: (lf, size) => ({ chains: [inTiles(lf.x - 2, 0, lf.w + 4, size.h)], mushrooms: [inTiles(lf.x - 1, 0, lf.w + 2, lf.y + 1)] }),
 };

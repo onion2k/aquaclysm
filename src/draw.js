@@ -18,7 +18,7 @@
 // keeps of its own is in the art (a landing, to squash the player, and whatever a picture keeps
 // of its own, such as the well's float, eased), and it moves only when the game's clock does,
 // so the same states draw the same picture.
-import { TILE, CELL, W, H, PX_W, PX_H, ROCK, METAL, GLASS, GRATE, DRAINPIT, LIP, HATCH, EMPTY } from './level.js';
+import { TILE, CELL, ROCK, METAL, GLASS, GRATE, DRAINPIT, LIP, HATCH, EMPTY } from './level.js';
 import { T } from './tuning.js';
 import { C } from './palette.js';
 import * as PICTURES from './pictures/index.js';
@@ -212,27 +212,27 @@ function paintMid(x, w, h) {
 
 // The masonry of the wall behind the level, where it is near enough the rock to be seen, and
 // worn away towards the open middle of each chamber, where the depths show through.
-function paintWall(x, at, held, sun) {
+function paintWall(x, size, at, held, sun) {
   // How far each open tile is from the rock, in tiles, up to a few.
   const far = 6;
-  const dist = new Uint8Array(W * H).fill(far);
+  const dist = new Uint8Array(size.w * size.h).fill(far);
   const queue = [];
-  for (let ty = 0; ty < H; ty++)
-    for (let tx = 0; tx < W; tx++)
+  for (let ty = 0; ty < size.h; ty++)
+    for (let tx = 0; tx < size.w; tx++)
       if (at(tx, ty) === ROCK) {
-        dist[ty * W + tx] = 0;
-        queue.push(ty * W + tx);
+        dist[ty * size.w + tx] = 0;
+        queue.push(ty * size.w + tx);
       }
   for (let q = 0; q < queue.length; q++) {
     const i = queue[q];
-    const tx = i % W;
-    const ty = (i - tx) / W;
+    const tx = i % size.w;
+    const ty = (i - tx) / size.w;
     for (let dy = -1; dy <= 1; dy++)
       for (let dx = -1; dx <= 1; dx++) {
         const nx = tx + dx;
         const ny = ty + dy;
-        if (nx < 0 || ny < 0 || nx >= W || ny >= H) continue;
-        const j = ny * W + nx;
+        if (nx < 0 || ny < 0 || nx >= size.w || ny >= size.h) continue;
+        const j = ny * size.w + nx;
         if (dist[j] > dist[i] + 1) {
           dist[j] = dist[i] + 1;
           queue.push(j);
@@ -241,13 +241,13 @@ function paintWall(x, at, held, sun) {
   }
   // Where a part's own back covers the wall, as each part's picture says.
   const inside = (px, py, boxes) => boxes.some((b) => px >= b.x && px < b.x + b.w && py >= b.y && py < b.y + b.h);
-  for (let row = 0; row * 8 < PX_H; row++) {
-    for (let col = row % 2 ? -8 : 0; col < PX_W; col += 16) {
+  for (let row = 0; row * 8 < size.pxH; row++) {
+    for (let col = row % 2 ? -8 : 0; col < size.pxW; col += 16) {
       const cx = col + 8;
       const cy = row * 8 + 4;
-      const tx = Math.min(W - 1, Math.max(0, Math.floor(cx / TILE)));
+      const tx = Math.min(size.w - 1, Math.max(0, Math.floor(cx / TILE)));
       const ty = Math.floor(cy / TILE);
-      const d = dist[ty * W + tx];
+      const d = dist[ty * size.w + tx];
       const h = hash(col + 1000, row);
       const reach = 2 + (h % 3 === 0 ? 1 : 0) + (h % 7 === 0 ? 1 : 0);
       if (d > reach || inside(cx, cy, held)) continue;
@@ -279,9 +279,9 @@ function paintWall(x, at, held, sun) {
 // A dark rim on the wall round every face of rock, deeper under a ledge than beside it, so the
 // edge of anything that can be stood on is cut out of whatever is behind it, lit or not. In the
 // sun it is the shadow a ledge throws on sandstone, not the dark.
-function paintRims(x, at, sun) {
-  for (let ty = 0; ty < H; ty++)
-    for (let tx = 0; tx < W; tx++) {
+function paintRims(x, size, at, sun) {
+  for (let ty = 0; ty < size.h; ty++)
+    for (let tx = 0; tx < size.w; tx++) {
       if (at(tx, ty) !== ROCK) continue;
       x.fillStyle = sun(tx, ty) ? C.shade : C.pitch;
       const px = tx * TILE;
@@ -516,15 +516,16 @@ function order(parts) {
 // The static level is painted once, at full size, and blitted by the camera each frame.
 export function createArt(level) {
   const place = placeOf(level);
+  const size = place.size;
   const at = place.at;
   const [vw, vh] = DRAW.view;
 
-  const farW = vw + Math.ceil((PX_W - vw) * DRAW.far) + 2;
-  const farH = vh + Math.ceil((PX_H - vh) * DRAW.far) + 2;
+  const farW = vw + Math.ceil((size.pxW - vw) * DRAW.far) + 2;
+  const farH = vh + Math.ceil((size.pxH - vh) * DRAW.far) + 2;
   const far = canvasOf(farW, farH);
   paintFar(far.getContext('2d'), farW, farH);
-  const midW = vw + Math.ceil((PX_W - vw) * DRAW.mid) + 2;
-  const midH = vh + Math.ceil((PX_H - vh) * DRAW.mid) + 2;
+  const midW = vw + Math.ceil((size.pxW - vw) * DRAW.mid) + 2;
+  const midH = vh + Math.ceil((size.pxH - vh) * DRAW.mid) + 2;
   const mid = canvasOf(midW, midH);
   paintMid(mid.getContext('2d'), midW, midH);
   // The sky and the works, the same sizes, only for a level with somewhere open to the sky.
@@ -539,17 +540,17 @@ export function createArt(level) {
   const sun = (tx, ty) => sunny(level, tx, ty);
 
   // The wall behind the level.
-  const backdrop = canvasOf(PX_W, PX_H);
+  const backdrop = canvasOf(size.pxW, size.pxH);
   let x = backdrop.getContext('2d');
-  paintWall(x, at, place.clear.wall, sun);
-  paintRims(x, at, sun);
+  paintWall(x, size, at, place.clear.wall, sun);
+  paintRims(x, size, at, sun);
 
-  const tiles = canvasOf(PX_W, PX_H);
+  const tiles = canvasOf(size.pxW, size.pxH);
   x = tiles.getContext('2d');
   // The ink round the solid tiles goes down first, so their own art covers all but its edge.
-  paintInk(x, at);
-  for (let ty = 0; ty < H; ty++) {
-    for (let tx = 0; tx < W; tx++) {
+  paintInk(x, at, size);
+  for (let ty = 0; ty < size.h; ty++) {
+    for (let tx = 0; tx < size.w; tx++) {
       const t = at(tx, ty);
       const px = tx * TILE;
       const py = ty * TILE;
@@ -689,8 +690,8 @@ export function createArt(level) {
     tiles,
     place,
     own,
-    chains: findChains(at, place.clear.chains, sun),
-    hatches: findHatches(at),
+    chains: findChains(size, at, place.clear.chains, sun),
+    hatches: findHatches(size, at),
     // What the drawing remembers of the player, moved on only when the game's clock is.
     memory: { time: -1, ground: true, fall: 0, landAt: -9, land: 0 },
   };
@@ -699,12 +700,12 @@ export function createArt(level) {
 // Chains hanging from the roof where there is room under it to sway, away from the machines:
 // `keep` is every box, in level pixels, that a part keeps clear of them. They belong to the cave,
 // so none hangs where it is sunny.
-function findChains(at, keep, sun) {
+function findChains(size, at, keep, sun) {
   const clear = (tx, ty) => !keep.some((b) => tx * TILE >= b.x && tx * TILE < b.x + b.w && ty * TILE >= b.y && ty * TILE < b.y + b.h);
   const out = [];
   let lastX = -99;
-  for (let tx = 2; tx < W - 2; tx++) {
-    for (let ty = 1; ty < H - 10; ty++) {
+  for (let tx = 2; tx < size.w - 2; tx++) {
+    for (let ty = 1; ty < size.h - 10; ty++) {
       if (at(tx, ty) !== ROCK || at(tx, ty + 1) !== EMPTY) continue;
       let room = 0;
       while (room < 12 && at(tx, ty + 1 + room) === EMPTY) room++;
@@ -898,10 +899,10 @@ export function drawFront(ctx, art, g, cam) {
 
 
 // Each run of hatch tiles, from the level's tiles: its top-left corner and its height, in pixels.
-function findHatches(at) {
+function findHatches(size, at) {
   const out = [];
-  for (let tx = 0; tx < W; tx++)
-    for (let ty = 0; ty < H; ty++) {
+  for (let tx = 0; tx < size.w; tx++)
+    for (let ty = 0; ty < size.h; ty++) {
       if (at(tx, ty) !== HATCH || at(tx, ty - 1) === HATCH) continue;
       let h = 0;
       while (at(tx, ty + h) === HATCH) h++;

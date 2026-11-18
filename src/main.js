@@ -5,7 +5,7 @@
 // passes things along, and does what the shell (`src/shell.js`) says a key or a tap means.
 // The level played is one of those in the registry (`src/levels/index.js`), the first unless
 // the address asks for another by its id (`?level=one`), and the title chooses among them.
-import { buildLevel, seedParticles, PX_W, PX_H } from './level.js';
+import { buildLevel, seedParticles } from './level.js';
 import { LEVELS } from './levels/index.js';
 import * as KINDS from './parts/index.js';
 import { createGame, step, relay, probeRects, ruleKnobs, PROBES } from './game.js';
@@ -91,7 +91,7 @@ const query = new URLSearchParams(location.search);
 const dry = query.has('dry');
 let liquid = { sensors: new Float32Array(PROBES * 4), seen: new Float32Array(PROBES * 4), count: 0, window: null, reset() {}, step() {}, draw() {}, look() {}, source() {} };
 try {
-  if (!dry) liquid = await createLiquid(layers.water, { software: query.has('soft') });
+  if (!dry) liquid = await createLiquid(layers.water, { software: query.has('soft'), size: level.size });
   liquid.reset(particles, returns);
 } catch (err) {
   dropPicture();
@@ -104,14 +104,14 @@ try {
 let post = null;
 if (!dry && !query.has('flat')) {
   try {
-    post = await createPost(liquid, layers, level.tiles);
+    post = await createPost(liquid, layers, level.tiles, level.size);
   } catch (err) {
     // The game is whole without the post pass, so a failure here costs the look and nothing else.
     console.warn('post pass unavailable:', err.message);
   }
 }
 
-const camera = createCamera(layers.front.width, layers.front.height);
+const camera = createCamera(layers.front.width, layers.front.height, level.size);
 const fx = createFx();
 // The effects as the lights are gathered from them: their flashes as strong as motion allows.
 const litFx = { view: fx.view, lights: (put) => fx.lights(put, motion) };
@@ -588,8 +588,8 @@ const VIEW_H = layers.front.height;
 // With motion still, the drift stands and the view stays where the player stands.
 function titleView() {
   const home = camera.view();
-  const maxX = Math.max(0, PX_W - VIEW_W);
-  const maxY = Math.max(0, PX_H - VIEW_H);
+  const maxX = Math.max(0, level.size.pxW - VIEW_W);
+  const maxY = Math.max(0, level.size.pxH - VIEW_H);
   const k = motion > 0 ? 0.5 - 0.5 * Math.cos((shell.clock * Math.PI * 2) / 90) : 0;
   return { x: Math.round(home.x + (maxX * 0.62 - home.x) * k), y: Math.round(home.y + (maxY * 0.35 - home.y) * k) };
 }
@@ -900,22 +900,23 @@ const testApi = {
   // a count of particles in a box is what a sensor reads. It is `readParticles`, which copies the
   // particles off the GPU, so it costs a read-back each time it is asked; with no liquid, no water.
   async water() {
-    const { GW, GH, CELL } = await import('./level.js');
+    const { CELL } = await import('./level.js');
+    const { gw, gh } = game.size;
     const f = liquid.readParticles ? await liquid.readParticles() : new Float32Array(0);
-    const cells = new Uint8Array(GW * GH);
+    const cells = new Uint8Array(gw * gh);
     let particles = 0;
     for (let i = 0; i < f.length; i += 6) {
       if (!(f[i + 5] >= 0.5)) continue;
       const cx = Math.floor(f[i] / CELL);
       const cy = Math.floor(f[i + 1] / CELL);
-      if (cx < 0 || cy < 0 || cx >= GW || cy >= GH) continue;
-      const k = cy * GW + cx;
+      if (cx < 0 || cy < 0 || cx >= gw || cy >= gh) continue;
+      const k = cy * gw + cx;
       if (cells[k] < 255) cells[k]++;
       particles++;
     }
     let s = '';
     for (let i = 0; i < cells.length; i += 0x8000) s += String.fromCharCode.apply(null, cells.subarray(i, i + 0x8000));
-    return { w: GW, h: GH, time: game.time, particles, cells: btoa(s) };
+    return { w: gw, h: gh, time: game.time, particles, cells: btoa(s) };
   },
   // For tools/kept/keep.js alone, which keeps a play at the start of each beat and begins it again
   // there (`node tools/play.mjs --keep`, `--from`): `take()` gives what the page holds of the run

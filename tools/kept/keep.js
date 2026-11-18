@@ -34,7 +34,7 @@ import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { parsePlain, toPlain } from '../wander/plain.js';
-import { W } from '../../src/levels/grid.js';
+import { levelSize } from '../../src/levels/grid.js';
 
 export const KEPT_DIR = join('tmp', 'kept');
 
@@ -77,6 +77,7 @@ export function levelChanges(was, now) {
   }
   for (const [id, b] of after) if (!before.has(id)) parts.push({ id, how: 'new', kind: b.kind });
   const order = !parts.length && text((was.parts ?? []).map((p) => p.id)) !== text((now.parts ?? []).map((p) => p.id));
+  const w = levelSize(now).w;
   let tiles = 0;
   const box = { x0: Infinity, y0: Infinity, x1: -Infinity, y1: -Infinity };
   const ta = was.tiles ?? [];
@@ -84,8 +85,8 @@ export function levelChanges(was, now) {
   for (let i = 0; i < Math.max(ta.length, tb.length); i++) {
     if (ta[i] === tb[i]) continue;
     tiles++;
-    const x = i % W;
-    const y = Math.floor(i / W);
+    const x = i % w;
+    const y = Math.floor(i / w);
     Object.assign(box, { x0: Math.min(box.x0, x), y0: Math.min(box.y0, y), x1: Math.max(box.x1, x), y1: Math.max(box.y1, y) });
   }
   return { parts, order, tiles, box: tiles ? box : null };

@@ -1,7 +1,7 @@
 // What answers ice: a hiss of steam with a crackle in it while the flame melts it, steam rising
 // where it melts, and meltwater dripping from under it. Its rule is in `src/parts/ice.js`, and
 // how it melts in `src/parts/icefield.js`.
-import { CELL, GW, GH, SOLID_WATER } from '../levels/grid.js';
+import { CELL, SOLID_WATER } from '../levels/grid.js';
 
 export default {
   knobs: {
@@ -43,8 +43,8 @@ export default {
     for (let j = f.h - 1; j >= 0; j--) {
       if (!f.cells[j * f.w + i]) continue;
       // Ice standing on something has no underside there.
-      const below = (f.y + j + 1) * GW + f.x + i;
-      if (f.y + j + 1 >= GH || game.mask[below] & SOLID_WATER) return;
+      const below = (f.y + j + 1) * game.size.gw + f.x + i;
+      if (f.y + j + 1 >= game.size.gh || game.mask[below] & SOLID_WATER) return;
       fx.emit(fx.K.drop, (f.x + i + 0.5) * CELL, (f.y + j + 1) * CELL + 1, fx.range(-4, 4), fx.range(10, 40), fx.range(0.4, 0.8));
       return;
     }
