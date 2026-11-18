@@ -54,7 +54,7 @@ export function listEvents(kinds = KINDS) {
 // Every kind's rule numbers, gathered into one object for the tuning panel, under the names each
 // kind lends them by (`knobs` on a kind, { name: object }): the very objects the rules read, so a
 // change made through the panel is the rule's own. Two kinds may lend one object under one name,
-// as the ice and the frost share the melting; a name lent for two different objects is refused,
+// as two kinds of ice may share the melting; a name lent for two different objects is refused,
 // naming both kinds. `main.js` hands it to the panel as `rules`.
 export function ruleKnobs(kinds = KINDS) {
   const out = {};
@@ -188,11 +188,11 @@ export function createGame(level, kinds = KINDS) {
     // after), and the jetpack's numbers for this run, as multiples of `T`'s (see PACK).
     kit,
     pack: { ...PACK },
-    // The controls beyond left, right and jet that something in the game wants shown, by name:
-    // the page shows a control's button only while it is wanted here. `down` is the game's own,
-    // worked out with the player each step: wanted in water, over ice the burn can reach, and
-    // while it burns, so that a thumb on it is not let go of as the last of the ice melts.
-    wants: { freeze: false, down: false },
+    // The controls beyond left, right and jet that the game wants shown, by name: the page shows a
+    // control's button only while it is wanted here. Only `down` is, worked out with the player each
+    // step: wanted in water, over ice the burn can reach, and while it burns, so that a thumb on it
+    // is not let go of as the last of the ice melts.
+    wants: { down: false },
     // Where a part asked this step to be shown the liquid, in level pixels { x, y }, or null; and
     // the inlets parts changed this step, each { source, entry }. Both are emptied at the start
     // of every step, and `relay` hands them to the liquid.
@@ -740,7 +740,7 @@ function context(g, wired) {
       g.wonAt = g.time;
       g.events.push({ type: 'win', x: box.x + (box.w ?? 0) / 2, y: box.y + (box.h ?? 0) / 2, id: part.id });
     },
-    // The controls held this step, { left, right, jet, down, freeze }, to be read and not written.
+    // The controls held this step, { left, right, jet, down }, to be read and not written.
     input: NO_INPUT,
     // The last window of the liquid's density to land, or null: { x0, y0, w, h, cells, stamp },
     // its corner and size in cells, the particles in each cell row by row, and a count that
@@ -788,10 +788,6 @@ function context(g, wired) {
     // parts that carry them in one step carry them by the sum.
     carry(dx) {
       wired.carry += dx;
-    },
-    // Says whether a control beyond the three is wanted, so the page shows its button.
-    want(control, on = true) {
-      g.wants[control] = !!on;
     },
     // Changes this part's inlet, the place its water comes back to, while the game runs: an entry
     // as `inlet` gives one, or null for none. It reaches the liquid after the step (see `relay`).

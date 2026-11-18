@@ -16,7 +16,7 @@
 //   { bind: { control, slot, code } }  that key given to that control's slot (`withKey` in
 //                             src/settings.js), which may refuse it; the screen then says why
 //
-// The controls line opens a list of the five controls, each with up to three keys: a slot is chosen
+// The controls line opens a list of the four controls, each with up to three keys: a slot is chosen
 // and the next key pressed is given to it. It is shown where keys can be pressed: on a fine pointer,
 // or once a key has been (`screen.keys`), and not on a phone that has only been touched.
 import { C } from './palette.js';
@@ -48,7 +48,7 @@ export const LINES = [
     names: { on: 'ON', off: 'OFF' },
     note: { on: 'M TURNS IT OFF ANYWHERE', off: 'M TURNS IT ON ANYWHERE' },
   },
-  { id: 'controls', say: 'CONTROLS', note: 'THE KEYS FOR WALKING, THE JET, THE FREEZE AND DOWN' },
+  { id: 'controls', say: 'CONTROLS', note: 'THE KEYS FOR WALKING, THE JET AND DOWN' },
   { id: 'putBack', say: 'PUT BACK AS IT WAS', note: 'EVERY SETTING TO WHAT IT WAS AT FIRST - THE KEYS TOO' },
 ];
 
@@ -56,7 +56,7 @@ export const LINES = [
 export const linesOf = (screen) => LINES.filter((l) => l.id !== 'controls' || screen?.keys !== false);
 
 // What the list of controls calls each control, and each key.
-export const CONTROL_NAMES = { left: 'LEFT', right: 'RIGHT', jet: 'JET', down: 'DOWN', freeze: 'FREEZE' };
+export const CONTROL_NAMES = { left: 'LEFT', right: 'RIGHT', jet: 'JET', down: 'DOWN' };
 const SPECIAL = { ArrowLeft: 'LEFT ARROW', ArrowRight: 'RIGHT ARROW', ArrowUp: 'UP ARROW', ArrowDown: 'DOWN ARROW', Space: 'SPACE', ShiftLeft: 'SHIFT', ControlLeft: 'CTRL', AltLeft: 'ALT', Comma: ',', Period: '.', Slash: '/', Minus: '-', Quote: "'" };
 export function keyName(code) {
   if (typeof code !== 'string') return '-';
@@ -367,7 +367,7 @@ function drawControls(ctx, ui, targets, L, px, py, lx) {
 // What the wall picture of the controls is to show (the `mural` kind's `controls` lesson, in
 // src/pictures/mural.js), as src/main.js hands it to the drawing: `{ show, caps }`, `show` the keys
 // ('keys'), a pad's buttons ('pad') or the on-screen buttons ('thumbs'), by what was `last` used to
-// play, and `caps` what is on each of left, right, the jet, down and the freeze, as rows of a picture five wide at
+// play, and `caps` what is on each of left, right, the jet and down, as rows of a picture five wide at
 // most and five tall ('X' lit, '.' not): a key's own letter or sign, or a pad's d-pad arrows and its
 // A. The picture knows nothing of keys and draws what it is handed. Made again only when the keys
 // or `last` change.
@@ -390,12 +390,12 @@ export function keyCap(code) {
   if (one) eachCell(one, (c, r) => (rows[r][c] = 'X'));
   return rows.map((r) => r.join(''));
 }
-const PAD_CAPS = { left: CAP.ArrowLeft, right: CAP.ArrowRight, jet: keyCap('KeyA'), down: CAP.ArrowDown, freeze: keyCap('KeyX') };
+const PAD_CAPS = { left: CAP.ArrowLeft, right: CAP.ArrowRight, jet: keyCap('KeyA'), down: CAP.ArrowDown };
 let shownBefore = null;
 export function controlsShown(last, keys) {
   if (shownBefore && shownBefore.last === last && shownBefore.keys === keys) return shownBefore.out;
   const show = last === 'pad' ? 'pad' : last === 'touch' ? 'thumbs' : 'keys';
-  const caps = show === 'pad' ? PAD_CAPS : Object.fromEntries(['left', 'right', 'jet', 'down', 'freeze'].map((k) => [k, keyCap(keys?.[k]?.[0])]));
+  const caps = show === 'pad' ? PAD_CAPS : Object.fromEntries(['left', 'right', 'jet', 'down'].map((k) => [k, keyCap(keys?.[k]?.[0])]));
   shownBefore = { last, keys, out: { show, caps } };
   return shownBefore.out;
 }

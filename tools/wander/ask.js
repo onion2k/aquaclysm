@@ -17,9 +17,10 @@ import { parsePlain, relink, waterOf } from './plain.js';
 // puts it for the proof, read the way that `work` says it:
 //   - a kind whose `work` sets its `out` (ice melted, a flap over, a fountain on) is worked when its
 //     `out` is that, or within a fiftieth of it;
-//   - a kind whose `work` lays a field of cells (frost, standing where the stage's proof stands it)
-//     is worked when its field holds every cell the worked one adds, and none of those it takes away:
-//     a player's few pulses of frost are not the proof's frost, and are no reading of it;
+//   - a kind whose `work` lays a field of cells (standing where the stage's proof stands it) is
+//     worked when its field holds every cell the worked one adds, and none of those it takes away:
+//     a few cells a player has made are not the proof's, and are no reading of it. No kind in the
+//     game lays one now, and the reading is kept for one that does;
 //   - any other kind with a `work` (a vessel filled and sunk, a wheel wound, a well or a pit full)
 //     says how far worked it is by its `out`, which is then 0.98 or more, as the carry waits for it.
 // A part whose kind has no `work` has no reading, and is never taken as worked by a guess.
@@ -62,7 +63,7 @@ function cellsOf(a, b) {
 const cellAt = (f) => ([x, y]) => !!f?.cells && x >= f.x && y >= f.y && x < f.x + f.w && y < f.y + f.h && !!f.cells[(y - f.y) * f.w + (x - f.x)];
 
 // How each part of the level is read as worked, by its id: 'goal', 'out' (by its `out`), 'field'
-// (by its field of cells, as frost is) or 'none' (no reading).
+// (by its field of cells) or 'none' (no reading).
 export function readingsOf(level, kinds = KINDS) {
   const list = readersOf(level, kinds);
   return new Map(level.parts.map((def, i) => [def.id, list[i].how]));

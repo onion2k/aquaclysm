@@ -6,8 +6,9 @@
 //
 // What it checks:
 //   - each button and the stick give their control: the left stick and the d-pad walk, A and the
-//     right trigger are the jet, X and the left trigger the freeze tool, the d-pad down and the
-//     stick pushed down past half way the down burn (and a walk pushed a little low does not burn)
+//     right trigger are the jet, the d-pad down and the
+//     stick pushed down past half way the down burn (and a walk pushed a little low does not burn);
+//     X and the left trigger, which once held a tool the game no longer has, hold nothing
 //   - the stick's dead middle (0.3) holds, and past it the walk is whole, not half
 //   - a pad and a key held together, and either let go, leave the control held
 //   - a pad taken away lets go of everything it held, and of nothing a key holds
@@ -94,7 +95,7 @@ const frames = (read, n = 3) => read((n) => new Promise((done) => {
   const next = () => (n-- <= 0 ? done() : requestAnimationFrame(next));
   next();
 }), n);
-const heldNames = (h) => ['left', 'right', 'jet', 'freeze', 'down'].filter((k) => h[k]).join('+') || 'nothing';
+const heldNames = (h) => ['left', 'right', 'jet', 'down'].filter((k) => h[k]).join('+') || 'nothing';
 
 console.log('-- each button and the stick, in play');
 {
@@ -111,7 +112,7 @@ console.log('-- each button and the stick, in play');
   const press = (b, on, value) => read(([b, on, value]) => __press(0, b, on, value), [b, on, value]);
   const said = [];
   let unlockedAt = null;
-  for (const [name, b, want] of [['A', A, 'jet'], ['the right trigger', RT, 'jet'], ['X', X, 'freeze'], ['the left trigger', LT, 'freeze'], ['the d-pad left', LEFT, 'left'], ['the d-pad right', RIGHT, 'right'], ['the d-pad down', DOWN, 'down']]) {
+  for (const [name, b, want] of [['A', A, 'jet'], ['the right trigger', RT, 'jet'], ['the d-pad left', LEFT, 'left'], ['the d-pad right', RIGHT, 'right'], ['the d-pad down', DOWN, 'down']]) {
     await press(b, true);
     const down = await held();
     if (unlockedAt === null) unlockedAt = await read(() => window.__unlocked);
@@ -120,6 +121,13 @@ console.log('-- each button and the stick, in play');
     said.push({ name, ok: down === want && up === 'nothing', text: `${name} ${down} then ${up}` });
   }
   for (const s of said) check(`${s.name} holds its control while pressed and lets it go`, s.ok, s.text);
+  const gone = [];
+  for (const [name, b] of [['X', X], ['the left trigger', LT]]) {
+    await press(b, true);
+    gone.push(`${name} ${await held()}`);
+    await press(b, false);
+  }
+  check('X and the left trigger, which held a tool the game no longer has, hold nothing', gone.every((g) => g.endsWith(' nothing')), gone.join(', '));
   check('the first press on the pad is the first touch, which may start the sound', unlockedAt === 1, `unlocked ${unlockedAt} times at the first press`);
   // A trigger read by its value alone, as some browsers give it, past half way.
   await press(RT, false, 0.8);
@@ -185,14 +193,13 @@ console.log('-- each button and the stick, in play');
   // Taken away holding things: everything it held is let go, and what a key holds is not.
   await press(LEFT, true);
   await press(A, true);
-  await press(X, true);
   await press(DOWN, true);
   await page.keyboard.down('KeyD');
   const before = await held();
   await read(() => __unplug(0));
   const after = await held();
   await page.keyboard.up('KeyD');
-  check('a pad taken away lets go of all it held, and of nothing a key holds', before === 'left+right+jet+freeze+down' && after === 'right' && (await held()) === 'nothing', `${before}, then ${after}`);
+  check('a pad taken away lets go of all it held, and of nothing a key holds', before === 'left+right+jet+down' && after === 'right' && (await held()) === 'nothing', `${before}, then ${after}`);
   await read(() => __pad(0));
   check('plugged in again it holds nothing until pressed', (await held()) === 'nothing');
 

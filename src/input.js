@@ -1,15 +1,14 @@
 import { CONTROLS, KEYS, sameKey } from './settings.js';
 
 // The browser's keys, touches and gamepads turned into the things the game asks about: left,
-// right, jet, down and freeze. Keyboard, on-screen buttons and pads are kept apart and merged, so letting
+// right, jet and down. Keyboard, on-screen buttons and pads are kept apart and merged, so letting
 // go of one never cancels another. Every fresh key press, tap and press of a pad's button is also
 // passed on as it is, for the shell to say what it means on the screen it is showing: nothing here
 // knows about screens.
 
 // The controls held in play, and the keys for each. Each has a `data-hold` button in index.html
-// too. Two have buttons shown only while the game wants them: `down`, the jetpack turned over, in
-// water and over ice (`game.wants.down`), and `freeze`, a tool's (`game.wants.freeze`), whose keys
-// do nothing until something in the game reads them.
+// too. One has its button shown only while the game wants it: `down`, the jetpack turned over, in
+// water and over ice (`game.wants.down`).
 // The keys are the player's, kept in the settings (`keys` in src/settings.js) and read live, so a
 // key given on the settings screen works at once; either Shift, Control or Alt is the one bound.
 export { CONTROLS };
@@ -18,13 +17,13 @@ const QUIET_PAGE = new Set(['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'Arrow
 
 // A gamepad, read once a frame (`poll`) in the standard mapping: the left stick or the d-pad walks,
 // A or the right trigger is the jet, the d-pad down or the stick pushed down past `down` is the
-// down burn, X or the left trigger the freeze tool. The stick has a dead middle and no half speed,
+// down burn. The stick has a dead middle and no half speed,
 // since the game's walk is on or off; a trigger is pressed past half way. The stick is pushed
 // further for the burn than for a walk, so that a walk pushed a little low does not burn. The d-pad
 // and the stick still choose on the title and in the lists, which are told of a press (`onPad`)
 // and never read what is held.
 export const PAD = { dead: 0.3, trigger: 0.5, down: 0.5 };
-const PAD_HOLDS = { left: [14], right: [15], jet: [0, 7], down: [13], freeze: [2, 6] };
+const PAD_HOLDS = { left: [14], right: [15], jet: [0, 7], down: [13] };
 // The buttons the shell is told of when they are freshly pressed, by place, as `onPad(name)`.
 const PAD_NAMES = { 0: 'a', 1: 'b', 2: 'x', 3: 'y', 8: 'select', 9: 'start', 12: 'up', 13: 'down', 14: 'left', 15: 'right' };
 

@@ -46,7 +46,7 @@ async function until(id, said, ms = 20000) {
   }
 }
 const marks = (run) => run?.marks.map((m) => m[2]) ?? [];
-const bit = (name) => 1 << ['left', 'right', 'jet', 'down', 'freeze'].indexOf(name);
+const bit = (name) => 1 << ['left', 'right', 'jet', 'down'].indexOf(name);
 const heldWith = (run, name) => !!run?.held.some(([, bits]) => bits & bit(name));
 const said = (run, type) => !!run?.events.some((e) => e[3] === type);
 const sid = (tool) => tool.read(() => sluice.record.recording.id);

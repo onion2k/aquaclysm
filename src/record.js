@@ -37,8 +37,10 @@ export const RECORD = {
 };
 
 // The controls, in the order of their bits: bit 0 is `left`. tools/watch/check.mjs holds that this is
-// the same set as the controls the settings know.
-export const HELD = ['left', 'right', 'jet', 'down', 'freeze'];
+// the same set as the controls the settings know. Bit 4 is spare: a fifth control, the freeze tool's,
+// was there once, and recordings already made have it set. It is never written now and never read,
+// so those recordings read as they did, with nothing held in it, and no control may be given it.
+export const HELD = ['left', 'right', 'jet', 'down'];
 
 const ABC = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
 const VALUE = new Map([...ABC].map((ch, i) => [ch, i]));
@@ -50,7 +52,7 @@ const ENDS = ['win', 'restart', 'menu', 'level', 'full'];
 const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v);
 const round3 = (v) => Math.round(v * 1000) / 1000;
 
-// The five controls as bits, and back.
+// The controls as bits, and back.
 export function bitsOf(controls) {
   let bits = 0;
   for (let i = 0; i < HELD.length; i++) if (controls[HELD[i]]) bits |= 1 << i;

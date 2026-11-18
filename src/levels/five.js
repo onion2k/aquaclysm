@@ -1,6 +1,6 @@
 // Level five, Pumphouse: the pipe and its pump. Water that goes into a pipe's mouth comes out of its
 // spout somewhere else, and a pump on a pipe passes water only while something turns it: it is how
-// water goes uphill. It assumes the twin burner, the magnet and the frost coil, and is finishable
+// water goes uphill. It assumes the twin burner and the magnet, and is finishable
 // with the jet, the down burn and walking alone. Content only, as level four is: its tiles, its
 // parts in the order the game steps them (the pipes first, since a pipe names itself in the mask's
 // four high bits and only the first fifteen sources can be named), and the `stages` that
@@ -398,7 +398,6 @@ function build() {
     sumpTank,
     smallTank,
     cistern,
-    { kind: 'frost', id: 'frost' },
     flap1,
     flap2,
     { kind: 'bucket', id: 'bucket1', ...b1, drop: 3 * TILE, need: 450 },
@@ -429,7 +428,7 @@ function build() {
     base: maskOf(tiles),
     start: { x: 22 * TILE, y: F * TILE - T.playerH },
     parts,
-    assumes: ['twin', 'magnet', 'frost'],
+    assumes: ['twin', 'magnet'],
     stages: stages(gems),
     medals: MEDALS,
     splits: SPLITS,

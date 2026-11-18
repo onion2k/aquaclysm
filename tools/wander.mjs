@@ -4,7 +4,7 @@
 // the water as it now lies, can every goal still due be got to? tools/reach.mjs proves each of a
 // level's stages with the water stood in for by still pools where a part says it holds some, which
 // is honest about the level's shape and blind to the liquid: water sloshed somewhere odd, a vessel
-// half drained, frost made in a doorway, a crate shoved into a corner. This looks for what that
+// half drained, a crate shoved into a corner. This looks for what that
 // cannot see. It runs outside the full check, by hand.
 //
 //   node tools/wander.mjs                         level one, ten minutes on the GPU, seed 1
@@ -562,7 +562,7 @@ async function wander() {
     writeFileSync(join(dir, 'level.json'), levelText);
     if (cap.picture) writeFileSync(join(dir, 'picture.png'), cap.picture);
     const recent = (rows) => rows.filter((r) => r.run === run && r.row[0] >= cap.t - 30 && r.row[0] <= cap.t).map((r) => r.row);
-    writeFileSync(join(dir, 'recent.json'), JSON.stringify({ did: { columns: 't left right jet freeze x y why steps-of-each-move', rows: recent(journal.did) }, where: { columns: 't x y vx vy onGround wet fuel', rows: recent(journal.where) } }));
+    writeFileSync(join(dir, 'recent.json'), JSON.stringify({ did: { columns: 't left right jet down x y why steps-of-each-move', rows: recent(journal.did) }, where: { columns: 't x y vx vy onGround wet fuel', rows: recent(journal.where) } }));
     journal.findings.push({ ...finding, run, dir });
     return { n, dir, finding };
   };
@@ -949,7 +949,7 @@ async function wander() {
     // by the first lever, which the play's walk to the lift then threw back: the pump stopped, and
     // every beat after it failed).
     const asLeft = touchState(level, relink(level, parsePlain(await takeGame('__playKept')).snapshot));
-    await read(() => sluice.hold({ left: false, right: false, jet: false, freeze: false }));
+    await read(() => sluice.hold({ left: false, right: false, jet: false, down: false }));
     const stilled = await waitStill();
     // What the play depends on, as the game's own snapshot has it, before the sweep.
     const snap0 = relink(level, parsePlain(await read(() => sluice.snapshot())).snapshot);

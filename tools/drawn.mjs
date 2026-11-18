@@ -773,7 +773,7 @@ function frontLog(art, g, cam) {
     }
 
     // Each part with a picture that draws every frame is drawn in its own room, moved as its
-    // sample says if it draws nothing as it starts (frost is nothing until it is made).
+    // sample says if it draws nothing as it starts.
     for (const def of own) {
       const pic = PICTURES[def.kind];
       if (!pic || !(pic.back || pic.under || pic.front)) continue;

@@ -7,9 +7,9 @@
 // place to stand, and what must be in reach is under sixteen. The level is drawn by carving open
 // space out of solid rock, so that what is not carved is wall.
 //
-// It was built round the freeze tool, which the owner took out of the game after playing it, and what
-// is said here is what the room was made into when it went. Of the three places the tool was needed,
-// the owner decided from his sketches on 2026-11-18 that "a lever fills the shaft" (the shaft has a
+// It was built round a tool the owner took out of the game after playing it, and what is said here
+// is what the room was made into when it went. Of the three places the tool was needed, the owner
+// decided from his sketches on 2026-11-18 that "a lever fills the shaft" (the shaft has a
 // solid floor, fills and stays full), that the golden gem is up a riser whose lever is "in the lift's
 // alcove", and that the shallows are crossed by a cistern the player fills themselves ("You fill it
 // yourself").
@@ -444,7 +444,7 @@ function build() {
     stages: stages(),
     medals: MEDALS,
     splits: SPLITS,
-    // Open to the sky (`src/places.js`): the coil room the player starts in. Everything past
+    // Open to the sky (`src/places.js`): the first room the player starts in. Everything past
     // its doorway is the cave.
     sky: [{ x: 2, y: 2, w: 26, h: 56 }],
   };
@@ -499,7 +499,7 @@ const MEDALS = [
 ];
 
 // The wall lamps, in tiles, each lit in the middle of its tile. They do nothing; they give the
-// cave its shape and show the way on: up the coil room to the ledge, along the corridor, up the
+// cave its shape and show the way on: up the first room to the ledge, along the corridor, up the
 // fountain's shaft, across the shallows under their roof, and down the hall to the last door.
 function lamps() {
   const at = [

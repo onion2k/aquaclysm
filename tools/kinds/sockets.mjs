@@ -3,7 +3,7 @@
 // made-up readings, and held to what it says it does. `npm run check` runs every file in this
 // folder, so a new kind's check is added by adding a file, and fails the quick check by exiting
 // non-zero. This one is of the made-up kinds that proved the sockets in tools/rules.mjs: a block
-// of ice that thaws a cell a step while the freeze is let go, says so, and is a gift as well.
+// of ice that thaws a cell a step while the down burn is let go, says so, and is a gift as well.
 //
 //   node tools/kinds/sockets.mjs
 import '../steady.mjs';
@@ -28,7 +28,7 @@ const rime = {
     if (game.kit.has('rime')) game.pack.fuelSeconds *= 2;
   },
   step(p, ctx) {
-    if (ctx.input.freeze || !p.left) return;
+    if (ctx.input.down || !p.left) return;
     p.f.cells[--p.left] = 0;
     p.f.stamp++;
     ctx.emit({ type: 'thawed', x: (p.x + (p.left % p.w)) * 2, y: (p.y + Math.floor(p.left / p.w)) * 2, id: p.id });
@@ -55,8 +55,8 @@ const run = (n, input) => {
   }
 };
 check('the made-up ice is in the mask from the start', ice() === 8 && g.mask[200 * GW + 60] === FROZEN);
-run(3, { freeze: true });
-check('held by the freeze, none of it thaws', ice() === 8 && said.length === 0);
+run(3, { down: true });
+check('held by the down burn, none of it thaws', ice() === 8 && said.length === 0);
 run(3, {});
 check('let go, it thaws a cell a step, and says so each time', ice() === 5 && said.length === 3 && said.every((e) => e.id === 'rime'), `${ice()} cells left, ${said.length} said`);
 check('its event is in the list the sound is held to', listEvents(kinds).some((e) => e.name === 'thawed' && e.fields.join() === 'x,y'));

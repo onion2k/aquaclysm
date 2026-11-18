@@ -13,7 +13,6 @@ import { sprite, seen, around } from './common.js';
 const LIGHTS = {
   giftTwin: { radius: 34, strength: 0.9, breath: 0.2, rgb: [1, 0.62, 0.3] },
   giftMagnet: { radius: 34, strength: 0.9, breath: 0.2, rgb: [1, 0.4, 0.5] },
-  giftFrost: { radius: 34, strength: 0.9, breath: 0.2, rgb: [0.5, 0.95, 1] },
 };
 // Its numbers of the drawing, lent to `DRAW` in src/draw.js likewise.
 const DRAW = {
@@ -30,11 +29,10 @@ const KEY = { W: C.white, L: C.silver, S: C.steel, M: C.slate, Y: C.yellow, O: C
 
 // Each gift, by its name: its picture, seven pixels square, its light, and the short name the
 // readouts give it. The twin burner is two tanks over two flames; the magnet a horseshoe with
-// bright tips; the frost coil a flake of ice.
+// bright tips.
 const GIFT = {
   twin: { rows: ['.WL.WL.', '.LS.LS.', '.LS.LS.', '.SMSSM.', '.SM.SM.', '.YO.YO.', '..R..R.'], light: 'giftTwin', name: 'TWIN' },
   magnet: { rows: ['..RRR..', '.RRPRR.', 'RP...RP', 'RP...RP', 'RP...RP', 'WL...WL', 'LS...LS'], light: 'giftMagnet', name: 'MAGNET' },
-  frost: { rows: ['...W...', '.K.C.K.', '..CWC..', 'WCWWWCW', '..CWC..', '.K.C.K.', '...W...'], light: 'giftFrost', name: 'FROST' },
 };
 
 // The plinth, from its cap to its foot: a cap of plate, a riveted column, a broad foot.

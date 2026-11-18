@@ -1225,7 +1225,7 @@ console.log('-- what has been found, kept and shown on the title');
   await page.keyboard.press('ArrowRight');
   await page.keyboard.press('Space');
   const second = await read(() => ({ level: sluice.level.id, kit: [...sluice.game.kit], fuel: sluice.game.pack.fuelSeconds, time: sluice.game.time }));
-  check('the level with a gift in it, entered from the title, starts with what it assumes, whatever the record has found', second.level === 'gifts' && second.kit[0] === 'twin' && !second.kit.includes('frost') && second.fuel === 1.6, JSON.stringify(second));
+  check('the level with a gift in it, entered from the title, starts with what it assumes, whatever the record has found, and one it lists that the game no longer has (frost) is no harm', second.level === 'gifts' && second.kit.join() === 'twin,magnet' && second.fuel === 1.6, JSON.stringify(second));
   if (shots) {
     await fresh('?dry&quality=2');
     await tool.shot(`${shots}/title-found-all-960.png`);
@@ -1345,30 +1345,39 @@ console.log('-- the menus, by click and by key, on a desk');
   await last.close();
 }
 
-console.log('-- the fourth control');
+console.log('-- the four controls');
 {
   const tool = await open({ mode: 'dry' });
   const { page, read } = tool;
-  const held = () => read(() => sluice.held.freeze === true);
+  const held = (control) => read((control) => sluice.held[control] === true, control);
   await page.waitForTimeout(300);
   const said = [];
+  for (const [key, control] of [['ArrowDown', 'down'], ['KeyS', 'down']]) {
+    await page.keyboard.down(key);
+    const down = await held(control);
+    await page.keyboard.up(key);
+    said.push(`${key} ${down ? 'held' : 'not held'} then ${(await held(control)) ? 'held' : 'let go'}`);
+  }
+  check('the down arrow and S hold down, and letting go lets go of it', said.every((s) => s.endsWith('held then let go') && !s.includes('not')), said.join('; '));
+  const kept = [];
   for (const key of ['KeyX', 'ShiftLeft', 'ShiftRight']) {
     await page.keyboard.down(key);
-    const down = await held();
+    kept.push(`${key} ${JSON.stringify(await read(() => Object.keys(sluice.held).filter((k) => sluice.held[k])))}`);
     await page.keyboard.up(key);
-    said.push(`${key} ${down ? 'held' : 'not held'} then ${(await held()) ? 'held' : 'let go'}`);
   }
-  check('X and either Shift hold freeze, and letting go lets go of it', said.every((s) => s.endsWith('held then let go') && !s.includes('not')), said.join('; '));
-  await tool.hold({ freeze: true });
-  const byHold = await held();
-  await tool.hold({ freeze: false });
-  check('sluice.hold({ freeze }) holds it and lets it go', byHold && !(await held()));
-  check('a key for freeze does nothing to the shell while playing', (await read(() => sluice.shell.state)) === 'playing');
-  const unwanted = !(await page.locator('[data-hold="freeze"]').isVisible());
-  await read(() => (sluice.game.wants.freeze = true));
+  check('X and either Shift, which held a tool the game no longer has, hold nothing', kept.every((k) => k.endsWith('[]')), kept.join('; '));
+  check('the controls are left, right, jet and down, and no more', Object.keys(await read(() => sluice.held)).join() === 'left,right,jet,down');
+  await tool.hold({ down: true });
+  const byHold = await held('down');
+  await tool.hold({ down: false });
+  check('sluice.hold({ down }) holds it and lets it go', byHold && !(await held('down')));
+  check('a key for down does nothing to the shell while playing', (await read(() => sluice.shell.state)) === 'playing');
+  const unwanted = !(await page.locator('[data-hold="down"]').isVisible());
+  await read(() => Object.defineProperty(sluice.game.wants, 'down', { get: () => true, set() {}, configurable: true, enumerable: true }));
   await page.waitForTimeout(300);
-  check('on a desk the freeze button is not shown, wanted or not', unwanted && !(await page.locator('[data-hold="freeze"]').isVisible()));
-  check('no errors with the fourth control', tool.errors.length === 0, tool.errors.join(' | '));
+  check('on a desk the down button is not shown, wanted or not', unwanted && !(await page.locator('[data-hold="down"]').isVisible()));
+  check('there is no button for a control the game no longer has', (await page.locator('[data-hold="freeze"], #freeze').count()) === 0);
+  check('no errors with the controls', tool.errors.length === 0, tool.errors.join(' | '));
   await tool.close();
 }
 
@@ -1404,29 +1413,39 @@ console.log('-- on a phone');
   await page.touchscreen.tap(422, 380);
   check('a touch on nothing on the pause does not go on', (await shell()) === 'paused');
   check('a touch on RESUME goes on', (await tapOn((t) => t.on === 'resume')) && (await shell()) === 'playing');
-  // The fourth control's button: hidden until the game wants it, in the space kept for it beside
-  // the jet, held like the others, and let go of if it is hidden under a thumb.
-  const freeze = page.locator('[data-hold="freeze"]');
-  const hidden = !(await freeze.isVisible());
-  await read(() => (sluice.game.wants.freeze = true));
+  // The down burn's button: hidden until the game wants it, in the space kept for it over the jet,
+  // and held like the others.
+  const down = page.locator('[data-hold="down"]');
+  const want = (on) => read((on) => (on ? Object.defineProperty(sluice.game.wants, 'down', { get: () => true, set() {}, configurable: true, enumerable: true }) : (delete sluice.game.wants.down, (sluice.game.wants.down = false))), on);
+  const hidden = !(await down.isVisible());
+  await want(true);
   await page.waitForTimeout(300);
-  const fbox = await freeze.boundingBox();
+  const dbox = await down.boundingBox();
   const jbox = await page.locator('[data-hold="jet"]').boundingBox();
   const middle = (b) => [b.x + b.width / 2, b.y + b.height / 2];
-  const apart = fbox && jbox && Math.hypot(middle(fbox)[0] - middle(jbox)[0], middle(fbox)[1] - middle(jbox)[1]) > (fbox.width + jbox.width) / 2;
-  check('the freeze button is hidden until the game wants it, then shown above and to the left of the jet, clear of it', hidden && (await freeze.isVisible()) && apart && middle(fbox)[0] < middle(jbox)[0] && middle(fbox)[1] < middle(jbox)[1], JSON.stringify({ fbox, jbox }));
-  await page.mouse.move(...middle(fbox));
+  const apart = dbox && jbox && Math.hypot(middle(dbox)[0] - middle(jbox)[0], middle(dbox)[1] - middle(jbox)[1]) > (dbox.width + jbox.width) / 2;
+  check('the down button is hidden until the game wants it, then shown over the jet, clear of it', hidden && (await down.isVisible()) && apart && Math.abs(middle(dbox)[0] - middle(jbox)[0]) < 1 && middle(dbox)[1] < middle(jbox)[1], JSON.stringify({ dbox, jbox }));
+  await page.mouse.move(...middle(dbox));
   await page.mouse.down();
-  const pressed = await read(() => sluice.held.freeze === true);
+  const pressed = await read(() => sluice.held.down === true);
   await page.mouse.up();
-  const lifted = await read(() => sluice.held.freeze !== true);
+  const lifted = await read(() => sluice.held.down !== true);
+  // Under a thumb the burn keeps its button wanted (so that it is not let go of as the last of the ice
+  // melts); with the thumb lifted and nothing to burn, it is hidden.
   await page.mouse.down();
-  await read(() => (sluice.game.wants.freeze = false));
+  // Long enough for a step of the game to see the press, which is what keeps the burn wanted.
+  await page.waitForTimeout(150);
+  await want(false);
+  await page.waitForTimeout(150);
+  const under = await read(() => [sluice.held.down, sluice.game.wants.down, sluice.game.player.burning, sluice.game.player.fuel, sluice.game.player.onGround]);
+  const kept = (await down.isVisible()) && under[0] === true;
+  await page.mouse.up();
+  await want(false);
   await page.waitForTimeout(300);
-  const gone = !(await freeze.isVisible()) && (await read(() => sluice.held.freeze !== true));
-  await page.mouse.up();
-  check('held, it holds freeze; lifted, it lets go; hidden under the thumb, it lets go', pressed && lifted && gone, `${pressed} ${lifted} ${gone}`);
-  check('a restart is a game that wants nothing', await read(() => (sluice.game.wants.freeze = true, sluice.restart(), sluice.game.wants.freeze === false)));
+  const gone = !(await down.isVisible()) && (await read(() => sluice.held.down !== true));
+  check('held, it holds down and stays shown while it burns; lifted, it lets go and is hidden when nothing wants it', pressed && lifted && kept && gone, `${pressed} ${lifted} ${kept} ${gone}; under the thumb: ${JSON.stringify(under)}`);
+  await want(true);
+  check('a restart is a game that wants nothing', await read(() => (sluice.restart(), sluice.game.wants.down === false)));
   const manifest = await read(async () => {
     const link = document.querySelector('link[rel=manifest]');
     const m = link && (await (await fetch(link.href)).json());

@@ -135,7 +135,7 @@
 //   score()         counts the part in its kind's tally and gives back the count
 //   win()           the run is over: this part was reached, and the win is said with its id
 //                   and the middle of its `box` (of the part itself, if it has none)
-//   input           the controls held this step, { left, right, jet, freeze }, each true or
+//   input           the controls held this step, { left, right, jet, down }, each true or
 //                   missing: to be read and not written
 //   ice(box)        how many cells of ice the mask has in a box of cells [x0, y0, x1, y1], the
 //                   far edges not in it, whichever part's ice it is. It is four reads of a running
@@ -161,8 +161,6 @@
 //                   only when the player rides it (a crate's lid moving under them), and by how
 //                   far its solid moved, on its cells. Up and down needs no saying: a solid that
 //                   rises into the player lifts them (`unstick`), and one that sinks lets them fall
-//   want(control, on)  says whether a control beyond the three is wanted ('freeze'), so its
-//                   button is shown (game.wants)
 //   inlet(entry)    for a source: changes where its water comes back to while the game runs, an
 //                   entry as `inlet` gives one, or null for none. It reaches the liquid after
 //                   the step, by `relay` in src/game.js
@@ -187,7 +185,6 @@ export { default as tipper } from './tipper.js';
 export { default as ice } from './ice.js';
 export { default as fountain } from './fountain.js';
 export { default as crate } from './crate.js';
-export { default as frost } from './frost.js';
 export { default as mural } from './mural.js';
 export { default as pipe } from './pipe.js';
 export { default as scales } from './scales.js';

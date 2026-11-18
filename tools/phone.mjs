@@ -8,18 +8,17 @@
 // What only a phone can say is written for the user at the end of plans/finish.md.
 //
 //   node tools/phone.mjs                   the checks, about a minute
-//   node tools/phone.mjs --shots tmp/phone  and pictures of play (the freeze and down buttons showing), the
+//   node tools/phone.mjs --shots tmp/phone  and pictures of play (the down button showing), the
 //                                          title, pause and the portrait card, at both sizes
 //
 // What it checks:
 //   - every on-screen button, at both sizes, with no notch, a notch on the left and one on the
 //     right (the safe area emulated): at least 48 pixels each way, inside the safe area, over no
 //     other button, over none of the readouts (the band they are kept to and every pixel they
-//     drew), and the freeze button's middle between 56 and 96 pixels from the jet's, to its left
-//     and above, and the down burn's as far, over it; the
+//     drew), and the down burn's middle between 56 and 96 pixels from the jet's, over it; the
 //     readouts inside the safe area; no button over the player where they stand at the start of
 //     each level; and the share of the picture the buttons cover, said, not judged
-//   - left, right, jet, freeze and down held at once by five touches, each let go on its own
+//   - left, right, jet and down held at once by four touches, each let go on its own
 //   - the down burn's button shown only while the game wants it: standing on level two's thin ice
 //     and not on the rock beside it
 //   - the title, the pause and the cleared screen, worked by taps alone at both sizes with the notch
@@ -83,13 +82,12 @@ const FOOT = 21;
 const SIDES = { none: { left: 0, right: 0, top: 0, bottom: 0 }, left: { left: NOTCH, right: 0, top: 0, bottom: FOOT }, right: { left: 0, right: NOTCH, top: 0, bottom: FOOT } };
 const SMALLEST = 48;
 const REACH = [56, 96];
-// Every control the game may want shown, wanted: the freeze said so, and the down burn held so,
-// since the game works out its own each step from where the player is.
+// Every control the game may want shown, wanted: the down burn held so, since the game works out
+// its own each step from where the player is.
 const WANT = () => {
-  sluice.game.wants.freeze = true;
   Object.defineProperty(sluice.game.wants, 'down', { get: () => true, set() {}, configurable: true, enumerable: true });
 };
-const STEER = ['left', 'right', 'jet', 'freeze', 'down'];
+const STEER = ['left', 'right', 'jet', 'down'];
 
 const phone = (size, more = {}) => open({ mode: 'dry', viewport: size, context: PHONE, ...more });
 const insets = async (page, inset) => {
@@ -196,7 +194,7 @@ for (const size of SIZES) {
     const at = `${size.width}x${size.height}, notch ${side}`;
     const list = await buttons(page);
     const ids = list.map((b) => b.id).sort().join(',');
-    check(`${at}: in play the steering and pause are the only buttons, with the freeze and the down burn wanted`, ids === 'down,freeze,jet,left,pause,right', ids);
+    check(`${at}: in play the steering and pause are the only buttons, with the down burn wanted`, ids === 'down,jet,left,pause,right', ids);
     const safe = { x: inset.left, y: inset.top, right: size.width - inset.right, bottom: size.height - inset.bottom };
     for (const b of list) {
       const inside = b.x >= safe.x - 0.01 && b.y >= safe.y - 0.01 && b.x + b.width <= safe.right + 0.01 && b.y + b.height <= safe.bottom + 0.01;
@@ -210,11 +208,7 @@ for (const size of SIZES) {
     for (let i = 0; i < list.length; i++) for (let j = i + 1; j < list.length; j++) if (meet(list[i], list[j])) over.push(`${list[i].id} and ${list[j].id}`);
     check(`${at}: no button is over another`, over.length === 0, over.join('; '));
     const jet = list.find((b) => b.id === 'jet');
-    const freeze = list.find((b) => b.id === 'freeze');
     const [jx, jy] = middle(jet);
-    const [fx, fy] = middle(freeze);
-    const apart = Math.hypot(jx - fx, jy - fy);
-    check(`${at}: the freeze button's middle is ${REACH[0]} to ${REACH[1]} pixels from the jet's, to the left and above`, apart >= REACH[0] && apart <= REACH[1] && fx < jx && fy < jy, `${r1(apart)} pixels, ${r1(jx - fx)} left and ${r1(jy - fy)} up`);
     const [dx, dy] = middle(list.find((b) => b.id === 'down'));
     const reach = Math.hypot(jx - dx, jy - dy);
     check(`${at}: the down burn's middle is ${REACH[0]} to ${REACH[1]} pixels from the jet's, over it`, reach >= REACH[0] && reach <= REACH[1] && Math.abs(dx - jx) < 1 && dy < jy, `${r1(reach)} pixels, ${r1(jy - dy)} up and ${r1(dx - jx)} across`);
@@ -235,7 +229,7 @@ for (const size of SIZES) {
     const cover = (b) => Math.max(0, Math.min(b.x + b.width, hud.frame.x + hud.frame.width) - Math.max(b.x, hud.frame.x)) * Math.max(0, Math.min(b.y + b.height, hud.frame.y + hud.frame.height) - Math.max(b.y, hud.frame.y));
     const area = hud.frame.width * hud.frame.height;
     const share = (l) => r1((100 * l.reduce((s, b) => s + cover(b), 0)) / area);
-    say(`${at}: the buttons' boxes cover ${share(list)}% of the picture (${share(list.filter((b) => b.id !== 'freeze' && b.id !== 'down'))}% without the freeze and the down burn, whose own are ${share([freeze])}% and ${share(list.filter((b) => b.id === 'down'))}%)`);
+    say(`${at}: the buttons' boxes cover ${share(list)}% of the picture (${share(list.filter((b) => b.id !== 'down'))}% without the down burn, whose own is ${share(list.filter((b) => b.id === 'down'))}%)`);
     await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets: SIDES.none });
     await cdp.detach();
   }
@@ -265,7 +259,7 @@ for (const size of SIZES) {
   }
 }
 
-console.log('\n-- five touches at once');
+console.log('\n-- four touches at once');
 for (const size of SIZES) {
   const tool = await phone(size);
   const { page, read } = tool;
@@ -281,7 +275,7 @@ for (const size of SIZES) {
   const holding = [];
   const touch = (type, points) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: points });
   const seen = [];
-  for (const id of ['left', 'jet', 'right', 'freeze', 'down']) {
+  for (const id of ['left', 'jet', 'right', 'down']) {
     holding.push(at[id]);
     await touch('touchStart', holding);
     await frames(page);
@@ -289,10 +283,10 @@ for (const size of SIZES) {
     seen.push(`${id} down: ${STEER.filter((k) => h[k]).join('+')}`);
   }
   const all = await held();
-  const five = STEER.every((k) => all[k]);
+  const four = STEER.every((k) => all[k]);
   // Each let go on its own, the others still held. Chromium takes a touch's start as every point
   // now down, and its end as the points lifted.
-  const order = ['jet', 'down', 'left', 'freeze', 'right'];
+  const order = ['jet', 'down', 'left', 'right'];
   let alone = true;
   for (const id of order) {
     holding.splice(holding.indexOf(at[id]), 1);
@@ -304,8 +298,8 @@ for (const size of SIZES) {
     alone &&= same;
     seen.push(`${id} up: ${STEER.filter((k) => h[k]).join('+') || 'nothing'}`);
   }
-  check(`${size.width}x${size.height}: left, right, jet, freeze and down held at once by five touches`, five, seen.slice(0, 5).join('; '));
-  check(`${size.width}x${size.height}: each let go on its own, the rest still held`, alone, seen.slice(5).join('; '));
+  check(`${size.width}x${size.height}: left, right, jet and down held at once by four touches`, four, seen.slice(0, 4).join('; '));
+  check(`${size.width}x${size.height}: each let go on its own, the rest still held`, alone, seen.slice(4).join('; '));
   check(`${size.width}x${size.height}: no errors`, tool.errors.length === 0, tool.errors.join(' | '));
   await tool.close();
 }
@@ -430,9 +424,8 @@ for (const size of SIZES) {
     if (whole) {
       await read(WANT);
       await frames(page, 3);
-      if (shots) await tool.shot(`${shots}/play-freeze-${where}.png`);
+      if (shots) await tool.shot(`${shots}/play-down-${where}.png`);
       await read(() => {
-        sluice.game.wants.freeze = false;
         delete sluice.game.wants.down;
       });
     }

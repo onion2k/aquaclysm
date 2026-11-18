@@ -97,7 +97,7 @@
           --tt: max(10px, env(safe-area-inset-top));
           --walk: clamp(64px, 19vmin, 96px);
           --jet: clamp(80px, 23vmin, 104px);
-          --freeze: clamp(52px, 14vmin, 64px);
+          --down: clamp(52px, 14vmin, 64px);
           --top: clamp(48px, 11vmin, 64px);
           --gap: 8px;
         }
@@ -153,26 +153,15 @@
           width: var(--jet);
           height: var(--jet);
         }
-        /* The fourth control is there only while the game wants it. It sits just left of the jet
-           and a little above, its box 6 pixels clear of the jet's: the right thumb rolls onto it
-           without leaving the jet, about 77 pixels between their middles on a phone. It is the
-           smallest of the steering and sits low, so as little of the room as can be is under it. */
-        #freeze {
-          right: calc(var(--r) + var(--jet) + 6px);
-          bottom: calc(var(--b) + var(--jet) * 0.7 - var(--freeze) / 2);
-          width: var(--freeze);
-          height: var(--freeze);
-          font-size: 6vmin;
-        }
         /* The down burn, the jetpack turned over, is there only while the game wants it (in water,
            over ice). It sits straight over the jet, its box 6 pixels clear of it: the right thumb
-           rolls up onto it from the jet, about 78 pixels between their middles on a phone, the
-           freeze tool's distance, and it is clear of the freeze, which is to the jet's left. */
+           rolls up onto it from the jet, about 78 pixels between their middles on a phone. It is
+           the smallest of the steering and sits low, so as little of the room as can be is under it. */
         #down {
-          right: calc(var(--r) + (var(--jet) - var(--freeze)) / 2);
+          right: calc(var(--r) + (var(--jet) - var(--down)) / 2);
           bottom: calc(var(--b) + var(--jet) + 6px);
-          width: var(--freeze);
-          height: var(--freeze);
+          width: var(--down);
+          height: var(--down);
           font-size: 6vmin;
         }
         /* The top right holds the one button that is not steering, pause, clear of the readouts
@@ -233,7 +222,6 @@
       <button class="pad move" id="right" data-hold="right" aria-label="Move right">&#9654;</button>
       <button class="pad move" id="jet" data-hold="jet" aria-label="Fire jetpack">&#9650;</button>
       <button class="pad move" id="down" data-hold="down" aria-label="Fire the jetpack downward" hidden>&#9660;</button>
-      <button class="pad move" id="freeze" data-hold="freeze" aria-label="Freeze water" hidden>&#10052;</button>
       <button class="pad top" id="pause" data-tap="pause" aria-label="Pause">II</button>
     </div>
     <div id="rotate" role="alert" aria-label="Turn your phone on its side to play. The game waits, paused.">

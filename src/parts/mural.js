@@ -6,7 +6,7 @@
 //   { kind: 'mural', id, x, y, show, until }
 //
 // `x` and `y` are its top left corner in level pixels; `show` is the name of the picture
-// ('controls', 'fly', 'valve', 'refuel', 'melt', 'freeze', 'lever', 'fountain', 'bloom', 'down', 'dive', 'plug'); and
+// ('controls', 'fly', 'valve', 'refuel', 'melt', 'lever', 'fountain', 'bloom', 'down', 'dive'); and
 // `until`, if said, is the id of a part whose `out` rising says the lesson has been learnt, after
 // which the picture stops beckoning and stays on the wall as paint.
 export default {

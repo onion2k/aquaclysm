@@ -160,7 +160,7 @@ export const P = {
   // And never lit past this, so that a lamp, the flame or its own glow on it does not bleach it
   // into the glow: it keeps its edges and its rim against bright water beside it.
   iceMost: [0.95, 1.0, 1.05],
-  // How much of the glow lands on ice: the bright water beside frost bleeds over it otherwise, and
+  // How much of the glow lands on ice: the bright water beside ice bleeds over it otherwise, and
   // washes a slab of it out to a faint sheen. Carried from the scene to the last pass in the
   // scene's alpha, which nothing else reads, so it costs no read.
   iceGlow: 0.3,

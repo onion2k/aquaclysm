@@ -45,7 +45,7 @@ const zero = new Float32Array(PROBES * 4);
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
 // The script: stand, walk right, hop, fall, burn the tank dry, land, fly into the first valve from
-// where tools/golden.mjs puts the player, stand, walk left, press down and freeze, fly right.
+// where tools/golden.mjs puts the player, stand, walk left, press down, fly right.
 const SCRIPT = [
   { steps: 30 },
   { steps: 40, input: { right: true } },
@@ -56,7 +56,7 @@ const SCRIPT = [
   { steps: 40, at: [263, 300], input: { right: true } },
   { steps: 60 },
   { steps: 40, input: { left: true } },
-  { steps: 20, input: { down: true, freeze: true } },
+  { steps: 20, input: { down: true } },
   { steps: 60 },
   { steps: 100, input: { right: true, jet: true } },
 ];
@@ -366,7 +366,8 @@ check('the valve rose, and is in outs on the step it rose', !!rose && !!run && r
 
 // The controls are the game's.
 check('the controls HELD names are the controls the settings know', same([...HELD].sort(), [...CONTROLS].sort()) && HELD.length === CONTROLS.length);
-check('bitsOf and heldAt are each other back', HELD.every((c, i) => bitsOf({ [c]: true }) === 1 << i) && Array.from({ length: 32 }, (_, b) => b).every((b) => bitsOf(heldAt(b)) === b));
+check('bitsOf and heldAt are each other back', HELD.every((c, i) => bitsOf({ [c]: true }) === 1 << i) && Array.from({ length: 16 }, (_, b) => b).every((b) => bitsOf(heldAt(b)) === b));
+check('the bit the freeze had is spare: nothing writes it, a recording that has it set reads as if it were not', bitsOf({ left: true, down: true, freeze: true }) === 9 && same(heldAt(16), heldAt(0)) && same(heldAt(24), heldAt(8)) && !('freeze' in heldAt(24)));
 
 // The corpus: every later version must still read version 1.
 if (process.argv.includes('--write-corpus')) {
@@ -382,6 +383,8 @@ if (process.argv.includes('--write-corpus')) {
   const got = raw ? cleanRecording(raw) : { refused: 'the corpus file is missing or is not JSON' };
   check('the corpus, version 1, is not refused', !!got.recording, got.refused);
   const first = got.recording ? readSamples(got.recording.runs[0])[0] : null;
+  const spare = got.recording?.runs[0].held.filter(([, bits]) => bits & 16) ?? [];
+  check('the corpus, written with the freeze tool in the game, has its spare bit set and reads with it unused', spare.length > 0 && readSamples(got.recording.runs[0]).every((s) => !('freeze' in s.held)), `${spare.length} entries with bit 16`);
   check("the corpus's first sample is the level start", first?.x === Math.round(level.start.x) && first?.y === Math.round(level.start.y));
 }
 
@@ -440,22 +443,22 @@ const within = (v, to, by) => Math.abs(v - to) <= by;
 
 // The same control pressed again and again at one place.
 {
-  const r = await rep(made('one').press('freeze', 6).end('restart'));
+  const r = await rep(made('one').press('down', 6).end('restart'));
   const f = kind(r, 'pressed');
-  check('pressed: freeze six times at one place is one finding, in "start", at the place, six', f.length === 1 && f[0].control === 'freeze' && f[0].count === 6 && f[0].stage === 'start' && f[0].x === 196 && f[0].y === 338, J(f));
-  check('pressed: the words name the control, the count, the stage and the place', /Where the time went in "start"/.test(r.text) && /Pressed FREEZE 6 times within 2 tiles of \(196, 338\)/.test(r.text), r.text);
+  check('pressed: down six times at one place is one finding, in "start", at the place, six', f.length === 1 && f[0].control === 'down' && f[0].count === 6 && f[0].stage === 'start' && f[0].x === 196 && f[0].y === 338, J(f));
+  check('pressed: the words name the control, the count, the stage and the place', /Where the time went in "start"/.test(r.text) && /Pressed DOWN 6 times within 2 tiles of \(196, 338\)/.test(r.text), r.text);
   const six = await rep(made('one').press('jet', 6).end('restart'));
   check('pressed: the jet six times is not said (it takes more)', kind(six, 'pressed').length === 0 && WATCH.againJet > 6);
   const nine = await rep(made('one').press('jet', 9).end('restart'));
   const n = kind(nine, 'pressed');
   check('pressed: the jet nine times is said, nine', n.length === 1 && n[0].control === 'jet' && n[0].count === 9, J(n));
   check('pressed: the words say JET 9 times', /Pressed JET 9 times/.test(nine.text), nine.text);
-  const apart = await rep(made('one').press('freeze', 3).at(300, 338).press('freeze', 3).end('restart'));
+  const apart = await rep(made('one').press('down', 3).at(300, 338).press('down', 3).end('restart'));
   check('pressed: presses more than pressNear apart are two groups, neither enough', kind(apart, 'pressed').length === 0);
   {
     // Found in a stage the run neither ended in nor was long in: it is said all the same.
-    const early = await rep(made('one').press('freeze', 6).work('valve1').work('bucket').at(500, 300).stand(2).end('restart'));
-    check('a finding in a stage that was not long and not the last is still said, under its stage', kind(early, 'pressed').length === 1 && /Also in "start":\n  - Pressed FREEZE 6 times/.test(early.text) && !/Nothing stood out/.test(early.text), early.text);
+    const early = await rep(made('one').press('down', 6).work('valve1').work('bucket').at(500, 300).stand(2).end('restart'));
+    check('a finding in a stage that was not long and not the last is still said, under its stage', kind(early, 'pressed').length === 1 && /Also in "start":\n  - Pressed DOWN 6 times/.test(early.text) && !/Nothing stood out/.test(early.text), early.text);
   }
   const paced = await rep(made('one').press('left', 10).press('right', 10).end('restart'));
   check('pressed: left and right ten times each at one place are a player walking, and are not said', kind(paced, 'pressed').length === 0 && !/Pressed (LEFT|RIGHT)/.test(paced.text), J(kind(paced, 'pressed')));
@@ -618,7 +621,7 @@ const within = (v, to, by) => Math.abs(v - to) <= by;
   check('from: "start" took the time to it', within(s[0].seconds, 5, 0.3));
   check('from: the words give the stages and the ones never come to', /the first dive +0:05/.test(r.text) && /the plug +0:04/.test(r.text) && /"the basin drained, the door open"[^\n]*never come to/.test(r.text), r.text);
   // "Guessed": a stage that adds nothing a recording can read and begins nowhere of its own is not told
-  // apart from the one before it. The real levels have none now (Floodgate's was worked by frost, which
+  // apart from the one before it. The real levels have none now (Floodgate's was worked by a tool of the player's, which
   // a recording cannot read, and a lever fills its shaft instead), so the rule is held on level three
   // made up with one more stage, worked by a wall lamp, which has no reading.
   const base = LEVELS.find((l) => l.id === 'three');
@@ -700,13 +703,13 @@ const within = (v, to, by) => Math.abs(v - to) <= by;
 
 // The pieces under the report.
 {
-  const m = gate(made('one')).at(V2.x, V2.y).stand(2).press('freeze', 3).say({ type: 'valve', id: 'valve2', index: 1 }).work('valve2').end('menu');
+  const m = gate(made('one')).at(V2.x, V2.y).stand(2).press('down', 3).say({ type: 'valve', id: 'valve2', index: 1 }).work('valve2').end('menu');
   const got = loadRecording(m.json());
   const run = got.recording.runs[0];
   const read = readRun(run, L1, got.recording.step);
   check('readRun: each sample has its seconds, a sixtieth a step', read.samples.length > 10 && read.samples.every((s) => within(s.t, s.step / 60, 1e-9)) && read.dt === 1 / 60);
-  const fz = read.presses.filter((p) => p.control === 'freeze');
-  check('readRun: a press is each rising edge, at the sample at or before it', fz.length === 3 && fz.every((p) => { const s = read.samples.filter((x) => x.step <= p.step).at(-1); return p.x === s.x && p.y === s.y; }), J(fz));
+  const dn = read.presses.filter((p) => p.control === 'down');
+  check('readRun: a press is each rising edge, at the sample at or before it', dn.length === 3 && dn.every((p) => { const s = read.samples.filter((x) => x.step <= p.step).at(-1); return p.x === s.x && p.y === s.y; }), J(dn));
   const ev = read.events.find((e) => e.type === 'valve');
   check('readRun: an event has its step, seconds, the player\'s place and its fields', ev?.id === 'valve2' && ev.index === 1 && ev.x === V2.x && ev.y === V2.y && within(ev.t, ev.step / 60, 1e-9), J(ev));
   check('readRun: the run says its steps, seconds, end and whether the level has changed', read.steps === run.end.step && within(read.seconds, read.steps / 60, 1e-9) && read.end.by === 'menu' && read.changed === false);

@@ -16,8 +16,8 @@ export const squareOf = (x, y) => `${Math.floor(x / SQUARE)},${Math.floor(y / SQ
 // The stages a wander is carried along, in the level's order: those that do not set the player down
 // somewhere of their own (`from`). For each, what the player is set down on to come to it, in the
 // order the stage names them: every goal it says is worked, and the plinth of every gift it says is
-// held (a part that gives something on a touch, counts nothing, and carries the gift's name, as the
-// frost coil's kind finds its plinth); and the parts it says are worked that are no goal, which are
+// held (a part that gives something on a touch, counts nothing, and carries the gift's name, as a gift's
+// plinth is found); and the parts it says are worked that are no goal, which are
 // the water's to work and are waited for.
 export function carryPlan(level, kinds = KINDS) {
   const byId = Object.fromEntries((level.parts ?? []).map((p) => [p.id, p]));
@@ -40,7 +40,7 @@ export function carryPlan(level, kinds = KINDS) {
 // The stages the plain carry cannot come to, each with why: one without a place of its own whose
 // worked parts are all the water's or the flame's to work (ice melted, a bucket filled by it), with
 // no goal to set the player down on to set them going; one worked by a part that has no reading
-// the carry's wait could see (`readingsOf` in tools/wander/ask.js: frost, which the player makes
+// the carry's wait could see (`readingsOf` in tools/wander/ask.js: a field of cells the player makes
 // and which never stands as the proof stands it); and one with a place of its own whose
 // worked parts and gifts held are not those of a stage the carry does come to, so that it is not
 // that stage's water seen from another place (level one's shelf with the shaft dry is; level two's

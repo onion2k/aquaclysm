@@ -12,7 +12,7 @@
 // air or water both sides, or a skin as thin over a hole) crumbles away by itself, from the ends of
 // the strip inward, and lets go of its water as any melted cell does: a fall burnt off centre leaves
 // nothing standing to hold the water back (`crumble` in src/parts/icefield.js). Ice the flame has
-// never touched stands as its level laid it, however thin; and the frost does not crumble.
+// never touched stands as its level laid it, however thin.
 //
 //   { kind: 'ice', id, x, y, w, h, wet?, rows?, back? }
 import { TILE, CELL, CPT, GW, SOLID_WATER, SOLID_PLAYER } from '../levels/grid.js';
@@ -48,7 +48,7 @@ export default {
     make: (r) => [{ kind: 'ice', id: r.id('ice'), x: r.x + 1, y: r.y + 1, w: 6, h: 2 }],
     move: 'work',
   },
-  // How fast the flame melts it, lent to the tuning panel at `rules.heat`; the frost lends the same.
+  // How fast the flame melts it, lent to the tuning panel at `rules.heat`.
   // And what of it is too thin to stand, at `rules.ice`, which is its own.
   knobs: { heat: HEAT, ice: ICE },
   // Only wet ice lays water, and so only wet ice is a source: dry ice takes none of the liquid's
@@ -114,7 +114,7 @@ export default {
     return said;
   },
   // Ice laid over the player's start, or in the rock, is refused by name: one would hold the
-  // player inside it, and the other would freeze water inside a wall.
+  // player inside it, and the other would put ice inside a wall.
   create(def, level) {
     const p = { ...def };
     const s = level.start;

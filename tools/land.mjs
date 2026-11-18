@@ -100,7 +100,7 @@ function checkMap() {
     if (!ok) failed++;
     console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}${detail ? '   (' + detail + ')' : ''}`);
   };
-  const made = { kinds: ['frost', 'ice', 'routing'], levels: ['one', 'two', 'three'], has: { frost: new Set(['two']), flap: new Set(['three']), gem: new Set(['one', 'three']) } };
+  const made = { kinds: ['rime', 'ice', 'routing'], levels: ['one', 'two', 'three'], has: { rime: new Set(['two']), flap: new Set(['three']), gem: new Set(['one', 'three']) } };
   const runs = (...f) => needs(f, made).runs;
   const same = (a, b) => a.length === b.length && a.every((x, i) => x === b[i]);
   const every = Object.keys(catalogue(made));
@@ -109,7 +109,7 @@ function checkMap() {
   check('words ask for nothing beyond the quick check', same(runs('README.md', 'CLAUDE.md', 'plans/great.md'), []));
   check("a level asks for its own play and no other level's", runs('src/levels/three.js').includes('play:three') && !runs('src/levels/three.js').some((n) => n.startsWith('play:') && n !== 'play:three'), runs('src/levels/three.js').join(' '));
   check('a play asks for itself alone', same(runs('tools/plays/two.mjs'), ['play:two']), runs('tools/plays/two.mjs').join(' '));
-  check('a kind asks for its check on the liquid and the play of each level that has one', same(runs('src/parts/frost.js'), ['kind:frost', 'play:two']), runs('src/parts/frost.js').join(' '));
+  check('a kind asks for its check on the liquid and the play of each level that has one', same(runs('src/parts/rime.js'), ['kind:rime', 'play:two']), runs('src/parts/rime.js').join(' '));
   check("a kind checked at another's rig asks for that one", same(runs('src/pictures/flap.js'), ['kind:routing', 'play:three']), runs('src/pictures/flap.js').join(' '));
   check('a kind with no check on the liquid asks for the plays that have it', same(runs('src/effects/gem.js'), ['play:one', 'play:three']), runs('src/effects/gem.js').join(' '));
   check('the light asks for the lighting check and for no play', runs('src/post.js').includes('lens') && !runs('src/post.js').some((n) => n.startsWith('play:')), runs('src/post.js').join(' '));
@@ -119,7 +119,7 @@ function checkMap() {
   check('a file the map does not know asks for everything, and is named', same(stray.runs, every) && same(stray.unknown, ['src/never-heard-of.js']), stray.unknown.join(' '));
   check('the recorder asks for every page tool and one play, and its checks in Node for nothing more', same(runs('src/record.js'), ['house', 'settings', 'phone', 'pad', 'kept', 'watch', 'pilot', 'panel', 'hear', 'play:one']) && same(runs('tools/watch.mjs', 'tools/watch/find.js', 'tools/watch/check.mjs', 'tools/watch/corpus/v1.json'), []), runs('src/record.js').join(' '));
   check("the recording's check in a page asks for itself alone", same(runs('tools/watch/dry.mjs'), ['watch']), runs('tools/watch/dry.mjs').join(' '));
-  check('what several files ask for is asked once, in the order of the list', same(runs('tools/plays/two.mjs', 'src/parts/frost.js', 'tools/plays/two.mjs'), ['kind:frost', 'play:two']));
+  check('what several files ask for is asked once, in the order of the list', same(runs('tools/plays/two.mjs', 'src/parts/rime.js', 'tools/plays/two.mjs'), ['kind:rime', 'play:two']));
 
   console.log('-- the list of checks');
   const real = catalogue();
@@ -128,7 +128,7 @@ function checkMap() {
   const files = new Set(Object.values(real).map((c) => c.file));
   const missing = inFull.filter((f) => !files.has(f));
   check('every tool the full check runs can be asked for here', inFull.length >= 10 && missing.length === 0, missing.join(' ') || `${inFull.length} tools`);
-  check("and every kind's check on the liquid, as the full check runs them", full.includes('tools/kinds/*/liquid.mjs') && liquidKinds().length >= 8 && liquidKinds().every((k) => real[`kind:${k}`]), liquidKinds().join(' '));
+  check("and every kind's check on the liquid, as the full check runs them", full.includes('tools/kinds/*/liquid.mjs') && liquidKinds().length >= 7 && liquidKinds().every((k) => real[`kind:${k}`]), liquidKinds().join(' '));
   check('every level in the registry has a play that can be asked for', LEVELS.every((l) => real[`play:${l.id}`]), LEVELS.map((l) => l.id).join(' '));
   const onGpu = (n) => Boolean(real[n]?.args.includes('--gpu'));
   check('the liquid checks run on the GPU, but for the ones not steady there', ['liquid', 'lens', ...LEVELS.map((l) => `play:${l.id}`), ...liquidKinds().filter((k) => !SOFT.includes(k)).map((k) => `kind:${k}`)].every(onGpu) && SOFT.every((k) => real[`kind:${k}`] && !onGpu(`kind:${k}`)), `on the CPU adapter: ${SOFT.join(', ')}`);

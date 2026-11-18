@@ -34,7 +34,6 @@ const UP = ['..Y..', '.YYY.', 'YYYYY', '..Y..', '..Y..', '..Y..'];
 const RIGHT = ['...Y..', '...YY.', 'YYYYYY', '...YY.', '...Y..'];
 const VALVE = ['..XXX..', '.X.X.X.', 'X..X..X', 'XXXWXXX', 'X..X..X', '.X.X.X.', '..XXX..'];
 const BURST = ['Y...Y', '.Y.Y.', '..W..', '.Y.Y.', 'Y...Y'];
-const FLAKE = ['C.W.C', '.CWC.', 'WWWWW', '.CWC.', 'C.W.C'];
 const SPROUT = ['M...M', '.M.M.', '..G..', '..G..', '..G..'];
 const FLOWER = ['..RRR..', '.RYYYR.', '.RYWYR.', '.RYYYR.', '..RRR..', '...G...', '.MMG...', '...GMM.', '...G...'];
 // A key cap's arrow, five by five, pointing up; the others are it turned.
@@ -89,9 +88,7 @@ function cap(p, x, y, face, down = false) {
   p.spr(face, x + 2 + Math.floor((5 - face[0].length) / 2), y + 1, down ? C.night : C.white);
 }
 // What the caps carry when the drawing is handed nothing: arrows.
-// The freeze's cap, handed nothing: the frost's flake, as the touch button carries it.
-const FLAKE_CAP = ['X.X.X', '.XXX.', 'XXXXX', '.XXX.', 'X.X.X'];
-const ARROWS = { left: ARROW_LEFT, right: ARROW_RIGHT, jet: ARROW_UP, down: ARROW_DOWN, freeze: FLAKE_CAP };
+const ARROWS = { left: ARROW_LEFT, right: ARROW_RIGHT, jet: ARROW_UP, down: ARROW_DOWN };
 // The rows a cap is to carry: what was handed, if it is a picture that fits, or the arrow.
 const capOf = (caps, k) => {
   const r = caps?.[k];
@@ -315,26 +312,6 @@ export const PICTURES = {
         ].forEach(([x, y]) => p.rect(x, y, 1, 1, C.sky));
     },
   },
-  // Falling water frozen where it falls is somewhere to stand: a stream and the frost's flake,
-  // then a pillar of ice with the figure on top of it.
-  freeze: {
-    w: 44,
-    h: 30,
-    moves: 2,
-    still: 0,
-    base(p) {
-      p.rect(4, 1, 8, 3, C.steel);
-      p.spr(RIGHT, 18, 13);
-      p.rect(30, 12, 6, 16, C.blue);
-      p.rect(31, 12, 4, 16, C.cyan);
-      p.rect(31, 12, 4, 1, C.white);
-      p.spr(STAND, 29, 4);
-    },
-    move(p, m) {
-      for (let y = 4; y < 28; y++) p.rect(7 + ((y + m) % 3 === 0 ? 1 : 0), y, 2, 1, (y + m) % 2 ? C.sky : C.blue);
-      p.spr(FLAKE, 12, 9, m ? { C: C.white, W: C.cyan } : KEY);
-    },
-  },
   // A lever is walked into, and swings over.
   lever: {
     w: 36,
@@ -454,85 +431,7 @@ export const PICTURES = {
   dive: downBy('keys', diving),
   divePad: downBy('pad', diving),
   diveThumbs: downBy('thumbs', diving),
-  // The leak plugged: the freeze pressed standing in the puddle at the foot of a glass shaft, the slot
-  // in its floor frozen, and the water rising with the figure on it to the ledge at the top; beside
-  // it the freeze as bound, pressed at the second move. One picture for each way the controls are
-  // worked, as the down burn's are.
-  plug: {
-    w: 32,
-    h: 34,
-    moves: 4,
-    still: 3,
-    controls: true,
-    base() {},
-    move(p, m, caps) {
-      cap(p, 2, 14, capOf(caps, 'freeze'), m === 1);
-      if (m === 1) p.spr(FINGER, 5, 10);
-      plugging(p, m);
-    },
-  },
-  plugPad: {
-    w: 32,
-    h: 34,
-    moves: 4,
-    still: 3,
-    controls: true,
-    base() {},
-    move(p, m, caps) {
-      const face = capOf(caps, 'freeze');
-      if (m === 1) p.rect(3, 15, 5, 5, C.yellow);
-      p.spr(ROUND7, 2, 14, m === 1 ? C.yellow : C.silver);
-      p.spr(face, 3 + Math.floor((5 - face[0].length) / 2), 15, m === 1 ? C.night : C.white);
-      if (m === 1) p.spr(FINGER, 4, 10);
-      plugging(p, m);
-    },
-  },
-  plugThumbs: {
-    w: 32,
-    h: 34,
-    moves: 4,
-    still: 3,
-    controls: true,
-    base() {},
-    move(p, m) {
-      round(p, ROUND11, 0, 12, FLAKE_CAP, m === 1);
-      if (m === 1) p.spr(THUMB, 2, 24);
-      plugging(p, m);
-    },
-  },
 };
-
-// The figure on the right of a picture of the leak plugged, doing it: a glass shaft with a puddle in
-// it and a stream running in near its foot, a slot in its floor that the water runs away down, and a
-// ledge beside its top. Move 0 stands in the puddle; 1 is the press, the flake at the feet and the
-// slot frozen; 2 is the water half way up, the figure afloat on it; 3 is the water at the top, the
-// figure at the ledge. The water's surface and the figure rise together, so it reads as a ride.
-function plugging(p, m) {
-  const floor = 30;
-  const left = 13;
-  const right = 22;
-  // The ledge beside the shaft's top, and the glass: two walls, the right one stopping at the ledge.
-  ground(p, right + 1, 8, 8);
-  p.rect(left - 1, 3, 1, floor - 2, C.silver);
-  p.rect(right, 8, 1, floor - 7, C.silver);
-  p.rect(left - 1, floor, right - left + 2, 2, C.steel);
-  // The water: a puddle, then risen.
-  const top = [floor - 2, floor - 2, 19, 10][m];
-  p.rect(left, top, right - left, floor - top, C.blue);
-  p.rect(left, top, right - left, 1, C.cyan);
-  // The stream coming in from the right, over the figure's head.
-  p.rect(right - 3, floor - 10, 3, 1, C.sky);
-  p.rect(right - 4, floor - 9, 1, 2, C.sky);
-  // The slot in the floor under the figure: dark while the water runs away down it, ice once frozen.
-  p.rect(16, floor, 3, 2, m === 0 ? C.night : C.cyan);
-  if (m === 0) [[17, floor + 2], [17, floor + 3]].forEach(([x, y]) => p.rect(x, y, 1, 1, C.sky));
-  else p.rect(16, floor, 3, 1, C.white);
-  // The figure, standing in the puddle, then afloat at the surface, its feet a little under it.
-  const y = m < 2 ? floor - 8 : top - 6;
-  figure(p, 'stand', 14, y);
-  if (m === 1) p.spr(FLAKE, 15, floor - 4);
-  if (m === 3) p.spr(UP, 25, 1);
-}
 
 // The control for down on the left of a picture, as it is worked: a key cap, a pad's d-pad, or the
 // round button. Pressed from move 1 on.
@@ -624,7 +523,6 @@ const WAYS = {
   controls: { keys: 'keys', pad: 'pad', thumbs: 'thumbs' },
   down: { keys: 'down', pad: 'downPad', thumbs: 'downThumbs' },
   dive: { keys: 'dive', pad: 'divePad', thumbs: 'diveThumbs' },
-  plug: { keys: 'plug', pad: 'plugPad', thumbs: 'plugThumbs' },
 };
 const pictureOf = (m, touch, shown) => {
   const ways = WAYS[m.show];

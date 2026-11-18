@@ -42,19 +42,16 @@ const run = (g, n, input = {}, each = null) => {
 };
 
 // A room: a floor at row 56, the shell round it, and whatever `more` paints. The player starts
-// standing on the floor at tile `at`. A room that offers the frost coil or assumes it has the freeze
-// tool's own part as well, as every level with the coil must (src/parts/frost.js refuses one without).
+// standing on the floor at tile `at`.
 const FLOOR = 56 * TILE;
 function room(given = [], more = () => {}, at = 4, extra = {}) {
-  const coil = given.some((p) => p.gift === 'frost') || (extra.assumes ?? []).includes('frost');
-  const parts = coil && !given.some((p) => p.kind === 'frost') ? [...given, { kind: 'frost', id: 'tool' }] : given;
   const { tiles, fill } = sheet();
   fill(0, 0, W - 1, 1, ROCK);
   fill(0, 56, W - 1, H - 1, ROCK);
   fill(0, 0, 1, H - 1, ROCK);
   fill(W - 2, 0, W - 1, H - 1, ROCK);
   more(fill);
-  return { id: 'gifts', tiles, base: maskOf(tiles), start: { x: at * TILE, y: FLOOR - T.playerH }, parts, ...extra };
+  return { id: 'gifts', tiles, base: maskOf(tiles), start: { x: at * TILE, y: FLOOR - T.playerH }, parts: given, ...extra };
 }
 // A plinth with its gift's middle at this x, standing on the floor.
 const PLINTH = PLINTH_FOOT;
@@ -84,7 +81,7 @@ function lift(holds = []) {
 
 console.log('-- each gift, and what it changes');
 {
-  check('there are three gifts: the twin burner, the magnet and the frost coil', Object.keys(GIFTS).join() === 'twin,magnet,frost');
+  check('there are two gifts: the twin burner and the magnet', Object.keys(GIFTS).join() === 'twin,magnet');
   for (const gift of Object.keys(GIFTS)) {
     const g = createGame(room([], () => {}, 4, { assumes: [gift] }));
     const want = gift === 'twin' ? twinPack : JSON.stringify(PACK);
@@ -97,7 +94,7 @@ console.log('-- each gift, and what it changes');
   );
 
   // Nothing else: the same flight in a level with nothing in it is the same flight step for
-  // step with the magnet or the frost coil held, and with the twin burner it is the flight of a
+  // step with the magnet held, and with the twin burner it is the flight of a
   // plain pack given the twin's numbers by hand.
   const script = [
     [40, {}],
@@ -115,7 +112,6 @@ console.log('-- each gift, and what it changes');
   };
   const plain = trace([]);
   check('the magnet changes nothing about the flight', trace(['magnet']) === plain);
-  check('the frost coil changes nothing about the flight', trace(['frost']) === plain);
   check('the twin burner changes the flight, and only as its numbers do', trace(['twin']) !== plain && trace(['twin']) === trace([], GIFTS.twin));
 
   const a = lift();
@@ -342,10 +338,10 @@ console.log('-- what has been found, in the saved record');
   const writes = old.writes;
   const same = noteFound(found, new Set(['magnet', 'twin']), ['twin'], old);
   check('nothing new found writes nothing, and gives back the same list', same === found && old.writes === writes);
-  found = noteFound(found, new Set(['magnet', 'frost']), [], old);
-  check('a second gift is found beside the first', found.join() === 'magnet,frost' && loadFound(old).join() === 'magnet,frost');
+  found = noteFound(found, new Set(['magnet', 'twin']), [], old);
+  check('a second gift is found beside the first', found.join() === 'magnet,twin' && loadFound(old).join() === 'magnet,twin');
   saveRun('one', loadSave('one', old), { time: 40, gems: 5, blooms: 2, splits: [], ghost: null }, old);
-  check('a run saved afterwards keeps what was found', loadFound(old).join() === 'magnet,frost' && loadSave('one', old).best.time === 40);
+  check('a run saved afterwards keeps what was found', loadFound(old).join() === 'magnet,twin' && loadSave('one', old).best.time === 40);
 
   const junk = ['"twin"', '42', '{}', 'null', '[1, "TWIN", "twin", "twin", "../x", "' + 'a'.repeat(30) + '", "frost"]', JSON.stringify(Array.from({ length: SAVE.found + 1 }, (_, i) => `g${i}`))];
   const read = junk.map((v) => {
@@ -355,6 +351,7 @@ console.log('-- what has been found, in the saved record');
       return `threw ${e.message}`;
     }
   });
+  // "frost" is a plain name that a record written while the game had that gift lists: it loads.
   check('rubbish for what was found is none, a list is kept only for its plain names, each once, and it never throws', read.slice(0, 4).every((r) => Array.isArray(r) && !r.length) && read[4].join() === 'twin,frost' && read[5].length === 0, JSON.stringify(read));
   check('and the level beside the rubbish is kept', loadSave('one', store({ [SAVE.key]: '{"v":2,"levels":{"one":{"time":50}},"found":"lots"}' })).best.time === 50);
   const refused = { getItem: () => null, setItem: () => { throw new Error('SecurityError'); } };
@@ -369,8 +366,8 @@ console.log('-- what has been found, in the saved record');
   // A level starts with what it assumes, whatever the record says it has found.
   const everything = store();
   noteFound([], new Set(Object.keys(GIFTS)), [], everything);
-  const g = createGame(room([], () => {}, 4, { assumes: ['frost'] }));
-  check('a level starts with what it assumes, whatever has been found', loadFound(everything).length === 3 && [...g.kit].join() === 'frost' && packOf(g) === JSON.stringify(PACK));
+  const g = createGame(room([], () => {}, 4, { assumes: ['magnet'] }));
+  check('a level starts with what it assumes, whatever has been found', loadFound(everything).length === 2 && [...g.kit].join() === 'magnet' && packOf(g) === JSON.stringify(PACK));
 }
 
 console.log('-- the pictures, whole pixels in the palette');
@@ -400,7 +397,7 @@ console.log('-- the pictures, whole pixels in the palette');
   const art = { back: canvas(), front: canvas() };
   // The bottom of the level, where the plinths stand.
   const view = { x: 0, y: H * TILE - 270, w: 480, h: 270, clock: 0 };
-  const level = room([plinth('a', 'twin', 101.5), plinth('b', 'magnet', 140), plinth('c', 'frost', 180)]);
+  const level = room([plinth('a', 'twin', 101.5), plinth('b', 'magnet', 140)]);
   const plinths = (list) => list.filter((p) => p.kind === 'upgrade');
   for (const def of plinths(level.parts)) picture.paint(art, def, level, {});
   const g = createGame(level);
@@ -414,17 +411,17 @@ console.log('-- the pictures, whole pixels in the palette');
   }
   check(
     'a gift on its plinth is drawn and lit in whole pixels and the palette, wherever it bobs',
-    !wrong.length && painted > 0 && rects > painted + 90 * 3 * 7 && lit.length === 270 && lit.every(Boolean),
+    !wrong.length && painted > 0 && rects > painted + 90 * 2 * 7 && lit.length === 180 && lit.every(Boolean),
     wrong.slice(0, 3).join('; ') || `${painted} rectangles painted, ${rects - painted} drawn`,
   );
   const shows = [];
-  for (const gift of ['twin', 'magnet', 'frost']) {
+  for (const gift of ['twin', 'magnet']) {
     g.time += 0.1;
     g.kit.add(gift);
-    g.byId[{ twin: 'a', magnet: 'b', frost: 'c' }[gift]].at = g.time;
+    g.byId[{ twin: 'a', magnet: 'b' }[gift]].at = g.time;
     shows.push(picture.kindReadout(g));
   }
-  check('the readouts show every gift held, side by side, once for the kind and not for any plinth', shows.every((r, i) => r.icon[0].length === 7 * (i + 1) + 2 * i && r.lit && r.text === ['TWIN', 'MAGNET', 'FROST'][i]) && !picture.readout, shows.map((r) => `${r.icon[0].length}px ${r.text}`).join(', '));
+  check('the readouts show every gift held, side by side, once for the kind and not for any plinth', shows.every((r, i) => r.icon[0].length === 7 * (i + 1) + 2 * i && r.lit && r.text === ['TWIN', 'MAGNET'][i]) && !picture.readout, shows.map((r) => `${r.icon[0].length}px ${r.text}`).join(', '));
   g.time += 10;
   check('and the name of the one just found goes after a moment', picture.kindReadout(g).text === '' && !picture.kindReadout(g).lit);
   // A level that assumes gifts and has no plinth shows them on the readouts all the same.
@@ -441,8 +438,8 @@ console.log('-- the pictures, whole pixels in the palette');
   const before = rects;
   for (const p of g.parts) picture.front(canvas(), p, g, view);
   check('a gift held is no longer on its plinth', rects === before);
-  check('the title is given a picture of every gift found it knows, and none for none', picture.found(['frost', 'nonesuch', 'twin']).text === 'TWIN FROST' && picture.found([]) === null && picture.found(['nonesuch']) === null);
-  check('every picture key is in the palette', Object.values(picture.found(['twin', 'magnet', 'frost']).key).every((c) => palette.has(c)));
+  check('the title is given a picture of every gift found it knows, none for a gift that is gone, and none for none', picture.found(['frost', 'nonesuch', 'twin']).text === 'TWIN' && picture.found([]) === null && picture.found(['nonesuch']) === null);
+  check('every picture key is in the palette', Object.values(picture.found(['twin', 'magnet']).key).every((c) => palette.has(c)));
 }
 
 console.log(failed ? `\n${failed} failed` : '\nthe improvements hold');
