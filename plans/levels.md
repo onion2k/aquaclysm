@@ -191,8 +191,13 @@ can come to neither.
     before its water is worked (the trough is a sixth full) and the proof asks with it full.
     To do: where a stage's water is not yet worked in the game, ask the stage before's question.
   - A player set down in the lift's shaft as the lift came down came to rest inside the
-    sealed well beside it, behind glass. Not known: whether a real lift coming down can push a
-    player through glass. To be looked at in the game, not the tool.
+    sealed well beside it, behind glass. It was the game's: the search for the nearest free spot
+    went through a wall a tile thick. Put right 2026-11-14 on the branch `unstick` (the search gives
+    up a direction at the level's own walls and at ice; `tools/unstick.mjs` holds it), and brought
+    up to `main` on 2026-11-18. Its landing run held 24 of 25: `kind:scales` failed once (the pans
+    threw out 65 of 787 where four in a hundred are allowed, with another build sharing the GPU) and
+    passed 3 of 3 run again alone (17, 36 and 5 out of about 800), as `main` without the fix did
+    (15 and 8 in the two read): the check's own spread, not the fix.
   The bound does not cover a target lost from many places and never five running: only
   `--most` stops that.
 
