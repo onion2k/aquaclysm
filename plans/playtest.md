@@ -255,3 +255,8 @@ Out of scope: Pumphouse's trough; any other level's layout; the liquid's window;
   is swept dry; `tools/touched.js` has no line of its own for `tools/plays/three-rides.mjs` or
   `tools/lint/wiring.js`; Pumphouse's `lever1` line crosses the riser pipe's foot; the scales' and the
   ice's checks on the liquid each failed once in three landing runs of the day and passed alone.
+- **The full check behind the push stopped at `house`** (CPU adapter, 2026-11-18): the new check of the
+  down button under a thumb failed (`true true false true`), and nothing after it was run. The check
+  was at fault, not the game: it wrote the want false between two steps, and a frame with no step in
+  it dropped the thumb. It now waits on the game (branch `thumb`: 4 runs of 4, and seen failing with
+  the burn taken out of what is wanted). The full check was begun again after that push.

@@ -1433,12 +1433,16 @@ console.log('-- on a phone');
   // Under a thumb the burn keeps its button wanted (so that it is not let go of as the last of the ice
   // melts); with the thumb lifted and nothing to burn, it is hidden.
   await page.mouse.down();
-  // Long enough for a step of the game to see the press, which is what keeps the burn wanted.
-  await page.waitForTimeout(150);
-  await want(false);
-  await page.waitForTimeout(150);
+  // The game must see the press, which is what keeps the burn wanted: waited for, not timed. Then the
+  // want is the game's own again, left as it stood and never written false here: the page lets go of
+  // a button it hides, so a false written between two steps of the game, which the game never does
+  // while it burns, let go of the thumb on a slow machine (the full check, 2026-11-18). Two steps on,
+  // what is wanted is what the game worked out.
+  const burning = await page.waitForFunction(() => sluice.game.player.burning === true, null, { timeout: 5000 }).then(() => true, () => false);
+  const at = await read(() => (Object.defineProperty(sluice.game.wants, 'down', { value: true, writable: true, configurable: true, enumerable: true }), sluice.game.time));
+  await page.waitForFunction((at) => sluice.game.time > at + 0.05, at, { timeout: 5000 }).catch(() => {});
   const under = await read(() => [sluice.held.down, sluice.game.wants.down, sluice.game.player.burning, sluice.game.player.fuel, sluice.game.player.onGround]);
-  const kept = (await down.isVisible()) && under[0] === true;
+  const kept = burning && (await down.isVisible()) && under[0] === true && under[1] === true && under[2] === true;
   await page.mouse.up();
   await want(false);
   await page.waitForTimeout(300);
