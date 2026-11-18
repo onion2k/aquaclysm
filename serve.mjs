@@ -19,6 +19,8 @@ import { readFile, readdir, mkdir, writeFile, rename, rm } from 'node:fs/promise
 import { extname, join, normalize, resolve as absolute, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { cleanRecording } from './src/record.js';
+// The server is a place that wires, as src/main.js is: a posted run is held to the size of the level it says it is of, by the registry's.
+import { sizeOfLevel } from './src/levels/index.js';
 
 const root = fileURLToPath(new URL('.', import.meta.url));
 const types = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.png': 'image/png', '.webp': 'image/webp' };
@@ -70,7 +72,7 @@ async function keep(recordings, text) {
   } catch {
     return [400, { refused: 'the body is not JSON' }];
   }
-  const { recording, refused } = cleanRecording(raw);
+  const { recording, refused } = cleanRecording(raw, sizeOfLevel);
   if (refused) return [400, { refused }];
   const name = `${recording.id}.json`;
   const held = await readdir(recordings).catch(() => []);

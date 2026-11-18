@@ -154,8 +154,9 @@ nothing else running.
   (`splits` a list of up to sixteen clocks, one for each entry in the level's `splits`), a
   best for each level by its id. The older `sluice.best.v1` still loads into level `one`
   and is never written. Everything read back is treated as if anyone had written it. A ghost is
-  held to the size of the level it belongs to, found by the level's id (`sizeOfLevel` in
-  `src/levels/index.js`; a level not in the registry keeps no ghost); one of a level taller than it
+  held to the size of the level it belongs to, found by the level's id with the `sizes` its caller hands in
+  (`src/main.js` and `serve.mjs` hand in `sizeOfLevel` from `src/levels/index.js`, tools take `tools/bound.js`; a level not known keeps
+  no ghost, and a call handed none throws: none of save, ghost or recording imports a level); one of a level taller than it
   is wide says `tall: true`, and keeps x in ten bits and y in eleven, where ten bits of y stop at 1,023
   pixels. A record that says nothing reads as it always did.
 - **The front of house:** `src/shell.js` (title, playing, paused, cleared; medals, splits,

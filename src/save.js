@@ -16,14 +16,14 @@
 // The record before this one, `{ time, gems, blooms }` under `sluice.best.v1`, was the first
 // level's: it still loads for that level, with no splits and no ghost, and is left where it is.
 //
-// A ghost is held to the size of the level it belongs to, found by the level's id (`sizeOfLevel`): a level of the
-// registry is that level's size, and one that is not there has no size to hold a ghost to, so its ghost is not kept. A
+// A ghost is held to the size of the level it belongs to, found by the level's id with `sizes`, a function from an id to a size
+// (or null for a level not known, whose ghost is not kept) that the caller hands in: this module imports no level, and
+// `src/main.js` hands in the registry's (`sizeOfLevel` in src/levels/index.js). A call that is handed none throws, naming it. A
 // ghost of a level taller than it is wide says `tall: true` (src/ghost.js), and a record that says nothing is read as it was.
 //
 // What is read back is treated as if anyone had written it: whatever is not the shape above
 // is refused field by field, never trusted.
 import { cleanGhost, ghostLength } from './ghost.js';
-import { sizeOfLevel } from './levels/index.js';
 
 export const SAVE = {
   key: 'sluice.save.v2',
@@ -56,6 +56,11 @@ const found = (v) => v === true;
 // What has been found is a list of no more than SAVE.found plain names, each once: anything else in
 // the list is left out, and anything but a list is none found.
 const foundList = (v) => (Array.isArray(v) && v.length <= SAVE.found ? [...new Set(v.filter((n) => typeof n === 'string' && SAVE.name.test(n)))] : []);
+// What a call without `sizes` does: it throws, so that a caller that forgets to hand them on is loud, not given a size in silence.
+const sized = (sizes) => {
+  if (typeof sizes !== 'function') throw new Error('The save holds a ghost to the size of its level, and was handed no `sizes`, a function from a level id to its size.');
+  return sizes;
+};
 const empty = () => ({ best: { time: null, gems: 0, blooms: 0, splits: noSplits(), gold: false }, ghost: null });
 
 // One level's entry, cleaned. Splits and a ghost belong to the quickest run, so without its
@@ -80,7 +85,8 @@ const parse = (store, key) => {
 
 // The whole record, cleaned: `{ v: 2, levels: { [level]: { best, ghost } }, found }`, with every
 // level that was sound in it and none that was not, and the gifts found that are plain names.
-export function readRecord(store = globalThis.localStorage, sizes = sizeOfLevel) {
+export function readRecord(store = globalThis.localStorage, sizes) {
+  sized(sizes);
   const out = { v: 2, levels: {}, found: [] };
   try {
     const raw = parse(store, SAVE.key);
@@ -100,7 +106,8 @@ export function readRecord(store = globalThis.localStorage, sizes = sizeOfLevel)
 // Gives back one level's `{ best: { time, gems, blooms, splits, gold }, ghost }`: from the record if
 // it has the level, from the old record if the level is the one it belonged to, and empty
 // otherwise. It never throws.
-export function loadSave(level, store = globalThis.localStorage, sizes = sizeOfLevel) {
+export function loadSave(level, store = globalThis.localStorage, sizes) {
+  sized(sizes);
   const kept = readRecord(store, sizes).levels[level];
   if (kept) return kept;
   if (level === SAVE.oldLevel) {
@@ -118,7 +125,8 @@ export function loadSave(level, store = globalThis.localStorage, sizes = sizeOfL
 // quickest time, the most gems and the most blooms, each on its own, the golden gem once found, and the splits and the
 // ghost of whichever run is the quickest. Writes it beside the other levels' and gives back
 // the level's new save. A run with no sound clock changes nothing.
-export function saveRun(level, save, run, store = globalThis.localStorage, sizes = sizeOfLevel) {
+export function saveRun(level, save, run, store = globalThis.localStorage, sizes) {
+  sized(sizes);
   const time = clock(run?.time);
   if (time === null) return save;
   const quicker = save.best.time === null || time < save.best.time;
@@ -160,16 +168,18 @@ function writeRecord(record, store) {
 
 // The gifts ever found, by name: none from an empty store, an old record or one written before
 // the field was. It never throws.
-export const loadFound = (store = globalThis.localStorage) => readRecord(store).found;
+// The gifts are read apart from the ghosts, which are not looked at here, so no level has a size.
+export const loadFound = (store = globalThis.localStorage) => readRecord(store, () => null).found;
 
 // Takes note of what the player holds in a run: every gift in `kit` that the level did not hand
 // them (`assumes`) and that is not already in `found` has just been found, and is added to the
 // record and kept there. Gives back the gifts found, the same list if there was nothing new.
-export function noteFound(found, kit, assumes = [], store = globalThis.localStorage) {
+export function noteFound(found, kit, assumes = [], store = globalThis.localStorage, sizes) {
+  sized(sizes);
   let fresh = null;
   for (const name of kit) if (!found.includes(name) && !assumes?.includes(name) && SAVE.name.test(name)) (fresh ??= []).push(name);
   if (!fresh) return found;
-  const record = readRecord(store);
+  const record = readRecord(store, sizes);
   const all = [...new Set([...record.found, ...found, ...fresh])];
   record.found = foundList(all.slice(0, SAVE.found));
   try {

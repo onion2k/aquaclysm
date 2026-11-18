@@ -15,7 +15,6 @@
 // A sample keeps x in 11 bits and y in 10, which stops at 1,023 pixels, 128 tiles: a run of a level taller than it
 // is wide says `tall: true` and keeps x in ten bits and y in eleven, as a ghost does (src/ghost.js). A run that
 // says nothing of it is read as it always was.
-import { sizeOfLevel } from './levels/index.js';
 import { T } from './tuning.js';
 
 export const RECORD = {
@@ -282,8 +281,10 @@ function whatsWrongWith(r, left, size) {
 
 // Checks a recording as if anyone had written it, and gives back `{ recording }`, a clean copy of
 // only the known fields, or `{ refused }`, a sentence that names what was wrong. `sizes(id)` is the size of the
-// level a run says it is of, the registry's unless handed another (`sizeOfLevel` in src/levels/index.js).
-export function cleanRecording(raw, sizes = sizeOfLevel) {
+// level a run says it is of, or null for one not known (`sizeOfLevel` in src/levels/index.js is the registry's, which `src/main.js`
+// and the tools hand in: this module imports no level). Handed none, it throws, naming it.
+export function cleanRecording(raw, sizes) {
+  if (typeof sizes !== 'function') throw new Error('A recording is held to the size of the levels it is of, and was handed no `sizes`, a function from a level id to its size.');
   const refuse = (refused) => ({ refused });
   if (!plain(raw)) return refuse('the recording is not an object');
   if (raw.v !== 1) return refuse(`the recording is version ${JSON.stringify(raw.v)}, and only version 1 is known`);

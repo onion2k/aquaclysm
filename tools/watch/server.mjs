@@ -15,7 +15,8 @@ import { serve } from '../../serve.mjs';
 import { buildLevel } from '../../src/level.js';
 import { createGame, step, PROBES } from '../../src/game.js';
 import { T } from '../../src/tuning.js';
-import { createRecording, cleanRecording } from '../../src/record.js';
+import { createRecording } from '../../src/record.js';
+import { cleanRecording } from '../bound.js';
 
 let failed = 0;
 let ran = 0;

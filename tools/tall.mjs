@@ -16,7 +16,7 @@ import { createGame, step, snapshot, restore, probeRects, PROBES } from '../src/
 import { checkLevel, lintLevel, makeLook, BUDGET, sizeOfLevel } from '../src/levels/index.js';
 import { sheet, maskOf, sizeOf, ICE, GRATE, DRAINPIT, ROCK, EMPTY, CPT, TILE } from '../src/levels/grid.js';
 import { createRecorder, createGhost, cleanGhost, GHOST } from '../src/ghost.js';
-import { loadSave, saveRun } from '../src/save.js';
+import { loadSave, saveRun } from './bound.js';
 import { createRecording, cleanRecording, readSamples } from '../src/record.js';
 import { T } from '../src/tuning.js';
 import { explore, met } from './reach.mjs';

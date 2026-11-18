@@ -6,7 +6,7 @@
 // The level played is one of those in the registry (`src/levels/index.js`), the first unless
 // the address asks for another by its id (`?level=one`), and the title chooses among them.
 import { buildLevel, seedParticles } from './level.js';
-import { LEVELS } from './levels/index.js';
+import { LEVELS, sizeOfLevel } from './levels/index.js';
 import * as KINDS from './parts/index.js';
 import { createGame, step, relay, probeRects, ruleKnobs, PROBES } from './game.js';
 import { createLiquid } from './liquid.js';
@@ -158,7 +158,7 @@ const FACTS = LEVELS.map((l) => {
 });
 // Each level's best as the saved record keeps it, in the levels' order, for the title to list
 // and for which are open to be worked out from.
-let bests = LEVELS.map((l) => loadSave(l.id).best);
+let bests = LEVELS.map((l) => loadSave(l.id, undefined, sizeOfLevel).best);
 // Which levels may be started from the title: those the record says are open, and the one the
 // address names, whatever the record says. The address is how the tools reach a level to check
 // it (`?level=id`, and `open({ level })` in tools/browser.mjs), so a level named there is open
@@ -170,7 +170,7 @@ const shell = createShell(query.has('play') ? 'playing' : 'title', LEVELS.length
 // When a start was last asked of a level that is shut, by the shell's clock, for the title to
 // say what opens it.
 let shutAt = null;
-let save = loadSave(level.id);
+let save = loadSave(level.id, undefined, sizeOfLevel);
 // Every gift ever found, in any level, for the title to show.
 let found = loadFound();
 let ghost = createGhost(save.ghost, level.size);
@@ -214,7 +214,7 @@ let pressedOn = '';
 function switchLevel(id) {
   if (id === level.id) return;
   useLevel(id);
-  save = loadSave(level.id);
+  save = loadSave(level.id, undefined, sizeOfLevel);
   restart('level');
 }
 
@@ -517,7 +517,7 @@ function clearRun() {
     medal: medalFor(time, level.medals),
     next: nextMedal(time, level.medals),
   };
-  save = saveRun(level.id, save, { time, gems: run.gems, blooms: run.blooms, splits: run.splits, ghost: recorder.finish(), gold: run.gold });
+  save = saveRun(level.id, save, { time, gems: run.gems, blooms: run.blooms, splits: run.splits, ghost: recorder.finish(), gold: run.gold }, undefined, sizeOfLevel);
   run.ghost = !!save.ghost;
   // The four marks this run made, and those it added to the level's record; and the level after
   // it, if this run is what opened it.
@@ -568,7 +568,7 @@ function advance(controls, live) {
     record.sample(game, controls);
     if (++liveSteps % 1800 === 0) send();
   }
-  if (live) found = noteFound(found, game.kit, level.assumes);
+  if (live) found = noteFound(found, game.kit, level.assumes, undefined, sizeOfLevel);
   world();
   if (won) clearRun();
 }
