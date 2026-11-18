@@ -10,7 +10,7 @@
 // at them stops short of them, so they always have room to walk into it and shove it away, or to
 // fly off; it does not come down on them, and it does not rise under them unless they have room
 // over their head to be lifted into. A shove is always away from the player.
-import { CELL, GW, GH, SOLID_WATER, SOLID_PLAYER } from '../levels/grid.js';
+import { CELL, sizeOf, SOLID_WATER, SOLID_PLAYER } from '../levels/grid.js';
 import { T } from '../tuning.js';
 
 // Its numbers. Lengths in pixels, speeds in pixels a second.
@@ -70,10 +70,10 @@ function walled(c, ctx, own, x, y) {
   const y0 = Math.round(y / CELL);
   const x1 = x0 + CRATE.w / CELL;
   const y1 = y0 + CRATE.h / CELL;
-  if (x0 < 0 || y0 < 0 || x1 > GW || y1 > GH) return true;
+  if (x0 < 0 || y0 < 0 || x1 > ctx.size.gw || y1 > ctx.size.gh) return true;
   for (let cy = y0; cy < y1; cy++)
     for (let cx = x0; cx < x1; cx++) {
-      if (cx >= own.x && cx < own.x + own.w && cy >= own.y && cy < own.y + own.h && !(c.base[cy * GW + cx] & (SOLID_WATER | SOLID_PLAYER))) continue;
+      if (cx >= own.x && cx < own.x + own.w && cy >= own.y && cy < own.y + own.h && !(c.base[cy * ctx.size.gw + cx] & (SOLID_WATER | SOLID_PLAYER))) continue;
       if (ctx.solid(cx, cy)) return true;
     }
   return false;
@@ -101,12 +101,12 @@ function slide(c, ctx, own, dx, dy, kept) {
 // when it was read, which is where it still is, near enough, wherever the crate has gone since:
 // so a late reading of a box that has moved is still a reading of the water. Null for none; the
 // top of the box if the box is full.
-export function surfaceOf(base, count, [x0, y0, x1, y1]) {
+export function surfaceOf(base, count, [x0, y0, x1, y1], size = sizeOf()) {
   if (count < CRATE.dry) return null;
   let left = count;
   for (let cy = y1 - 1; cy >= y0; cy--) {
     let open = 0;
-    for (let cx = x0; cx < x1; cx++) if (cy >= 0 && cy < GH && cx >= 0 && cx < GW && !(base[cy * GW + cx] & SOLID_WATER)) open++;
+    for (let cx = x0; cx < x1; cx++) if (cy >= 0 && cy < size.gh && cx >= 0 && cx < size.gw && !(base[cy * size.gw + cx] & SOLID_WATER)) open++;
     const holds = open * CRATE.full;
     if (left < holds) return (cy + 1 - left / holds) * CELL;
     left -= holds;
@@ -131,7 +131,7 @@ export default {
     const p = ctx.player;
     const dt = ctx.dt;
     const [count, sx] = ctx.readings[0];
-    const read = surfaceOf(c.base, count, ctx.seen[0]);
+    const read = surfaceOf(c.base, count, ctx.seen[0], ctx.size);
     c.quiet = Math.max(0, c.quiet - dt);
     const knock = (speed, wet) => {
       if (speed < CRATE.knock || c.quiet > 0) return;

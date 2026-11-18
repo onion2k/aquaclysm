@@ -15,7 +15,7 @@
 // back). It never moves into the player: a step that would put a wall where the player is, is
 // not taken until they have moved. Water a wall moves into is the liquid's to move, as it moves
 // any a solid lands on (the embedded branch of UPDATE in src/liquid.js).
-import { TILE, CELL, CPT, GW, GH, SOLID_WATER, SOLID_PLAYER } from '../levels/grid.js';
+import { TILE, CELL, CPT, levelSize, SOLID_WATER, SOLID_PLAYER } from '../levels/grid.js';
 import { T } from '../tuning.js';
 
 // The angles it passes, in degrees towards its pivot side: the leans as it fills, then over.
@@ -85,7 +85,7 @@ function bucket(t, deg, box) {
 
 // Every shape it takes, in one box of cells that holds them all and is cut down to the cells some
 // shape uses, each with its place for a stamp, so the game restamps exactly when it has moved.
-function shapes(t) {
+function shapes(t, size) {
   const p = pivotOf(t);
   const reach = Math.ceil(Math.hypot(t.w * TILE, t.h * TILE) / CELL) + 2;
   const wide = { x: p.x / CELL - reach, y: p.y / CELL - reach, w: reach * 2, h: reach * 2 };
@@ -106,7 +106,7 @@ function shapes(t) {
       }
   const bx0 = Math.max(0, wide.x + x0);
   const by0 = Math.max(0, wide.y + y0);
-  const box = { x: bx0, y: by0, w: Math.min(GW, wide.x + x1) - bx0, h: Math.min(GH, wide.y + y1) - by0 };
+  const box = { x: bx0, y: by0, w: Math.min(size.gw, wide.x + x1) - bx0, h: Math.min(size.gh, wide.y + y1) - by0 };
   return all.map((cells, i) => {
     const out = new Uint8Array(box.w * box.h);
     for (let y = 0; y < box.h; y++) for (let x = 0; x < box.w; x++) out[y * box.w + x] = cells[(box.y - wide.y + y) * wide.w + (box.x - wide.x + x)];
@@ -160,7 +160,7 @@ export default {
     const t = sided(def);
     const where = `the tipper "${def.id}" at tile ${def.x}, ${def.y}`;
     const said = [];
-    hit: for (const [k, s] of shapes(t).entries())
+    hit: for (const [k, s] of shapes(t, levelSize(level)).entries())
       for (let j = 0; j < s.h; j++)
         for (let i = 0; i < s.w; i++)
           if (s.cells[j * s.w + i] && look.mask(s.x + i, s.y + j) & (SOLID_WATER | SOLID_PLAYER)) {
@@ -201,14 +201,14 @@ export default {
   // `state` is 'fill', 'over', 'open', 'back' or 'settle'; `at` is which of its shapes is in the
   // mask; `wait` the seconds until it may take the next; `lean` the most it has leant this fill;
   // `held` whether the player kept it from moving this step; `stays`, set only by `work`, holds it over.
-  create(def) {
+  create(def, level) {
     const t = { side: 1, ...def };
     t.side = t.side < 0 ? -1 : 1;
     const inside = (t.w * TILE - TIP.wall * 2) * (t.h * TILE - TIP.wall);
     t.need ??= Math.round((TIP.full * inside * T.rest) / (CELL * CELL));
     // Its shapes, angles and pivot are worked out once and never change, so they are frozen: a copy
     // of the game (`snapshot` in src/game.js) shares them rather than copying every shape.
-    return { ...t, shapes: frozen(shapes(t)), angles: Object.freeze([...ANGLES]), pivot: Object.freeze(pivotOf(t)), state: 'fill', at: 0, wait: 0, lean: 0, time: 0, fill: 0, full: 0, held: false, stays: false };
+    return { ...t, shapes: frozen(shapes(t, levelSize(level))), angles: Object.freeze([...ANGLES]), pivot: Object.freeze(pivotOf(t)), state: 'fill', at: 0, wait: 0, lean: 0, time: 0, fill: 0, full: 0, held: false, stays: false };
   },
   // Its inside as it stands upright: it is only believed while it is upright and settled.
   probes: (t) => [insideOf(t)],

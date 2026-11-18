@@ -35,7 +35,7 @@
 //                        runs to it (a pipe: the part that pumps it).
 //   pours(part)          where liquid falls from it, as [{ x, y }] in level pixels, for whatever
 //                        hangs a lamp or a housing clear of a stream.
-//   keep(part)           the room it keeps clear of the stage's own things, each a list of boxes
+//   keep(part, size)     the room it keeps clear of the stage's own things, each a list of boxes
 //                        { x, y, w, h } in level pixels: `wall`, where no masonry is painted
 //                        behind it; `chains`, where none hangs from the roof; `mushrooms`, where
 //                        none grows.

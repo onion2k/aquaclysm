@@ -14,7 +14,7 @@
 // needs (see FOUNTAIN).
 //
 //   { kind: 'fountain', id, from, x, y, rise, water }
-import { TILE, CELL, CPT, DRAIN, SOLID_WATER, SOLID_PLAYER, GW } from '../levels/grid.js';
+import { TILE, CELL, CPT, DRAIN, SOLID_WATER, SOLID_PLAYER, levelSize } from '../levels/grid.js';
 import { T } from '../tuning.js';
 
 // What the column was measured to do with the real liquid, on the GPU and the CPU adapter alike,
@@ -73,6 +73,7 @@ export default {
   // step off onto, its top a tile under where it holds their feet; and a floor that leads what it
   // throws to a drain, from wherever it falls about its head.
   lint(def, level, look) {
+    const { gw } = levelSize(level);
     const said = [];
     const where = `the fountain "${def.id}" at tile ${def.x}, ${def.y}`;
     const x0 = Math.round(def.x * CPT);
@@ -100,7 +101,7 @@ export default {
       let a = x0 + 1;
       let b = x0 + 1;
       while (a > 0 && look.open(a - 1, cy)) a--;
-      while (b < GW - 1 && look.open(b + 1, cy)) b++;
+      while (b < gw - 1 && look.open(b + 1, cy)) b++;
       const wide = (b - a + 1) / CPT;
       if (wide < FOUNTAIN.shaft) {
         said.push(`${where} rises in a shaft ${wide} tiles wide at row ${ty}, where it holds the player: its water falls back on them in a shaft under ${FOUNTAIN.shaft} tiles, and lets them down; widen it`);
@@ -151,8 +152,9 @@ export default {
     if (!(def.rise > 0) || speed > FOUNTAIN.fastest) throw new Error(`fountain "${def.id}" is to rise ${def.rise} tiles: a fountain rises more than 0 and at most ${Math.floor((FOUNTAIN.fastest ** 2 / (2 * T.liquidGravity) - FOUNTAIN.short) / TILE)}`);
     // Every cell across the nozzle has the grate's row open to water and the pit's row a drain.
     const x0 = Math.round(def.x * CPT);
+    const { gw } = levelSize(level);
     let drained = Number.isInteger(def.y) && Number.isInteger(def.x * 2);
-    for (let cx = x0; drained && cx < x0 + CPT; cx++) drained = !!(level.base[((def.y + 1) * CPT + 1) * GW + cx] & DRAIN) && !(level.base[def.y * CPT * GW + cx] & SOLID_WATER);
+    for (let cx = x0; drained && cx < x0 + CPT; cx++) drained = !!(level.base[((def.y + 1) * CPT + 1) * gw + cx] & DRAIN) && !(level.base[def.y * CPT * gw + cx] & SOLID_WATER);
     if (!drained) throw new Error(`fountain "${def.id}" stands on no drain: under its nozzle at tile ${def.x}, ${def.y} must be a grate over a drain's pit, a whole or a half tile across`);
     return { x: def.x, y: def.y, rise: def.rise, speed, water: def.water ?? Math.ceil(FOUNTAIN.perSpeed * speed), on: always(def) };
   },

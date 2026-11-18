@@ -121,7 +121,9 @@
 //
 //   dt              the step, in seconds
 //   time            the game's clock
-//   player          the player, to be read and not written
+//   size            the level's size, { w, h, gw, gh, pxW, pxH }: tiles, cells and pixels. What a
+//                   part needs of it outside a step it keeps on itself in `create`, from the level
+//   player         the player, to be read and not written
 //   readings        one [count, vx, vy] for each box the part asked for, in order: the
 //                   particles counted, and their summed velocity. A reading is a few steps old.
 //   seen            the boxes those readings were taken in, each [x0, y0, x1, y1] in cells,

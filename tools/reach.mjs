@@ -28,7 +28,7 @@ import './steady.mjs';
 import { pathToFileURL } from 'node:url';
 import { availableParallelism } from 'node:os';
 import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
-import { buildLevel, mulberry32, TILE, CELL, W, H, ROCK, METAL, GLASS, GRATE, DRAINPIT, LIP, ICE } from '../src/level.js';
+import { buildLevel, mulberry32, TILE, CELL, levelSize, ROCK, METAL, GLASS, GRATE, DRAINPIT, LIP, ICE } from '../src/level.js';
 import { createGame, step, snapshot, restore, probeRects, PROBE, PROBES } from '../src/game.js';
 import * as KINDS from '../src/parts/index.js';
 import { T } from '../src/tuning.js';
@@ -361,8 +361,7 @@ export function exploreFrom(level, snap, water, { wanted, seed = 7, trials = 50 
 // the liquid leaves out a frozen particle. A level with no part that makes a field of cells can
 // have no ice, so its boxes are four reads of a running sum; one with fields counts cell by cell.
 function waterCounter(level, cells, kinds) {
-  const gw = W * (TILE / CELL);
-  const gh = H * (TILE / CELL);
+  const { gw, gh } = levelSize(level);
   if (cells.length !== gw * gh) throw new Error(`the water map has ${cells.length} cells, and the level has ${gw * gh}`);
   const clip = (x0, y0, x1, y1) => [Math.max(0, Math.trunc(x0)), Math.max(0, Math.trunc(y0)), Math.min(gw, Math.trunc(x1)), Math.min(gh, Math.trunc(y1))];
   if ((level.parts ?? []).some((p) => kinds[p.kind]?.field)) {
@@ -442,9 +441,10 @@ async function main() {
 
   if (process.argv.includes('--map')) {
     const glyph = { [ROCK]: '#', [METAL]: 'M', [GLASS]: '|', [GRATE]: '=', [DRAINPIT]: 'v', [LIP]: '[' };
-    for (let y = 0; y < H; y++) {
+    const { w, h } = levelSize(level);
+    for (let y = 0; y < h; y++) {
       let row = '';
-      for (let x = 0; x < W; x++) row += glyph[level.tiles[y * W + x]] ?? ' ';
+      for (let x = 0; x < w; x++) row += glyph[level.tiles[y * w + x]] ?? ' ';
       console.log(row);
     }
   }

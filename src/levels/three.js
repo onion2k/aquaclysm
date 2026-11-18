@@ -98,7 +98,7 @@
 //
 // There is no quicker way past the first room than its lesson: the shaft is the only way up, and the
 // lever is thrown as soon as the player walks out of the alcove.
-import { sheet, maskOf, TILE, W, H, ROCK, METAL, GLASS, GRATE, HATCH, EMPTY } from './grid.js';
+import { sheet, maskOf, TILE, ROCK, METAL, GLASS, GRATE, HATCH, EMPTY } from './grid.js';
 import { T } from '../tuning.js';
 
 // Where things are, in tiles, so that the parts, the stages and the play script read one place.
@@ -164,8 +164,8 @@ export const AT = {
 };
 
 function build() {
-  const { tiles, fill, tank, drain } = sheet();
-  fill(0, 0, W - 1, H - 1, ROCK);
+  const { tiles, fill, tank, drain, size } = sheet(180, 64);
+  fill(0, 0, size.w - 1, size.h - 1, ROCK);
   const carve = (x0, y0, x1, y1) => fill(x0, y0, x1, y1, EMPTY);
   const a = AT;
 
@@ -428,7 +428,8 @@ function build() {
   ];
   return {
     tiles,
-    base: maskOf(tiles),
+    size,
+    base: maskOf(tiles, size.w, size.h),
     // In the alcove, twenty-nine tiles in, so that on a phone the player does not start under the
     // touch buttons at the screen's left. The view is held at the level's left edge there, so the
     // player stands as far across the screen as they are into the level, and the walk-right button

@@ -15,13 +15,13 @@
 //   node tools/rules.mjs
 import './steady.mjs';
 import * as levelModule from '../src/level.js';
-import { buildLevel, seedParticles, sources, sheet, maskOf, TILE, CELL, CPT, W, H, GW, GH, EMPTY, ROCK, GRATE, HATCH, SOLID_WATER, SOLID_PLAYER, DRAIN, ICE } from '../src/level.js';
+import { buildLevel, seedParticles, sources, sheet, maskOf, TILE, CELL, CPT, W, H, GW, GH, sizeOf, EMPTY, ROCK, GRATE, HATCH, SOLID_WATER, SOLID_PLAYER, DRAIN, ICE } from '../src/level.js';
 import { createGame, step, relay, snapshot, restore, ruleKnobs, listEvents, EVENTS, PACK, probeRects, hits, floatRaft, PROBE, PROBES } from '../src/game.js';
 import { returnTable, band } from '../src/returns.js';
 import { CONTROLS } from '../src/input.js';
 import { explore, met } from './reach.mjs';
 import * as kinds from '../src/parts/index.js';
-import { LEVELS, LEVEL_HAS, checkLevel } from '../src/levels/index.js';
+import { LEVELS, LEVEL_HAS, checkLevel, levelById } from '../src/levels/index.js';
 import { SAVE, loadFound, loadSave } from '../src/save.js';
 import { cleanSettings, cleanKeys, CONTROLS as KEPT_CONTROLS } from '../src/settings.js';
 import { readSaved, listKnobs } from '../src/panel.js';
@@ -1251,6 +1251,36 @@ console.log('-- what was kept while the game had a freeze tool still reads');
   const record = JSON.stringify({ v: 1, set: { 'rules.freeze.charges': 2, 'rules.freeze.lasts': 30, 'rules.heat.near': heat.file + 1 } });
   const got = readSaved(record, leaves);
   check('a panel record kept with the freeze knobs opens the panel, keeping the knobs that are there and dropping the rest', got.kept.size === 1 && got.kept.get('rules.heat.near') === heat.file + 1 && got.dropped === 2, `${got.kept.size} kept, ${got.dropped} dropped`);
+}
+
+console.log("-- a level's size is the level's own");
+{
+  // The six constants of src/levels/grid.js are the size a level has when it says nothing. No other
+  // file under src/ imports one, statically, dynamically or through a namespace: what a file needs
+  // of the size it takes from the level or the game it is handed. Comments are left out.
+  const SIX = ['W', 'H', 'PX_W', 'PX_H', 'GW', 'GH'];
+  const src = new URL('../src/', import.meta.url);
+  const found = [];
+  for (const f of readdirSync(src, { recursive: true }).filter((f) => f.endsWith('.js') && f !== 'levels/grid.js').sort()) {
+    const text = readFileSync(new URL(f, src), 'utf8')
+      .replace(/\/\*[\s\S]*?\*\//g, (c) => c.replace(/[^\n]/g, ' '))
+      .split('\n')
+      .map((l) => l.replace(/(^|\s)\/\/.*$/, ''))
+      .join('\n');
+    const names = (list) => list.split(',').map((n) => n.trim().split(/\s+as\s+/)[0]).filter((n) => SIX.includes(n));
+    const said = [];
+    for (const m of text.matchAll(/import\s*\{([^}]*)\}\s*from\s*'([^']*)'/g)) if (/(^|\/)(level|grid)\.js$/.test(m[2])) said.push(...names(m[1]));
+    for (const m of text.matchAll(/import\s*\*\s*as\s+\w+\s+from\s*'([^']*)'/g)) if (/(^|\/)(level|grid)\.js$/.test(m[1])) said.push(`* from ${m[1]}`);
+    for (const m of text.matchAll(/\{([^}]*)\}\s*=\s*await\s+import\(\s*'([^']*)'/g)) if (/(^|\/)(level|grid)\.js$/.test(m[2])) said.push(...names(m[1]));
+    for (const m of text.matchAll(/import\(\s*'([^']*(?:level|grid)\.js)'\s*\)\s*\.then\(\s*\(?\s*\{([^}]*)\}/g)) said.push(...names(m[2]));
+    if (said.length) found.push(`src/${f}: ${said.join(', ')}`);
+  }
+  check("no file under src/ but src/levels/grid.js takes one of the six size constants", !found.length, found.length ? `${found.length} files: ${found.join('; ')}` : 'none');
+  // A level says its size, and `checkLevel` refuses one whose tiles or mask are not that long, by name.
+  const asked = { id: 'long', name: 'Long', build: () => ({ ...levelById('one').build(), size: sizeOf(100, 64) }) };
+  const said = checkLevel(asked);
+  check('a level whose tiles and mask are not as long as its size says is refused by name', said.length === 2 && said.every((w) => w.startsWith('level "long"')) && /tiles/.test(said[0]) && /mask/.test(said[1]), said.join(' | '));
+  check('and every level there is says its size, the size a level has when it says nothing', LEVELS.every((l) => JSON.stringify(l.build().size) === JSON.stringify(sizeOf())), LEVELS.map((l) => `${l.id} ${l.build().size?.w} by ${l.build().size?.h}`).join(', '));
 }
 
 console.log(failed ? `\n${failed} failed` : '\nall rules hold');

@@ -5,7 +5,7 @@
 // `src/main.js` from the settings); the follow is not motion in that sense and is always shown.
 // It knows no kind of part: how hard each part's events shake it, and which parts tremble it
 // while they move, are said by the kind's effect, in `src/effects/`.
-import { PX_W, PX_H } from './level.js';
+import { sizeOf } from './level.js';
 import { T } from './tuning.js';
 import { gather, effectsOf } from './effects/index.js';
 
@@ -47,9 +47,9 @@ export const CAM = {
 
 const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v);
 
-export function createCamera(viewW, viewH) {
-  const maxX = Math.max(0, PX_W - viewW);
-  const maxY = Math.max(0, PX_H - viewH);
+export function createCamera(viewW, viewH, size = sizeOf()) {
+  const maxX = Math.max(0, size.pxW - viewW);
+  const maxY = Math.max(0, size.pxH - viewH);
   let leadX = 0;
   let leadY = 0;
   let lurch = 0;

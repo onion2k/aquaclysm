@@ -11,7 +11,7 @@
 // A recording is bounded, so a tab left open all night cannot grow without end, and `cleanRecording`
 // checks one as if anyone had written it, since the server keeps what a browser posts to it and
 // the report is read from what the server kept.
-import { PX_W, PX_H } from './level.js';
+import { sizeOf } from './level.js';
 import { T } from './tuning.js';
 
 export const RECORD = {
@@ -223,7 +223,7 @@ const short = (v, lo = 0) => typeof v === 'string' && v.length >= lo && v.length
 const plain = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 
 // What is wrong with one run, as a sentence, or null. `left` is what the session still has room for.
-function whatsWrongWith(r, left) {
+function whatsWrongWith(r, left, size) {
   if (!plain(r)) return 'it is not an object';
   if (typeof r.level !== 'string' || !/^[a-z0-9-]{1,24}$/.test(r.level)) return 'its level is not a level id';
   if (!whole(r.shape, 0, 4294967295)) return 'its shape is not a whole number';
@@ -239,7 +239,7 @@ function whatsWrongWith(r, left) {
       v.push(c);
     }
     const a = (v[0] << 18) | (v[1] << 12) | (v[2] << 6) | v[3];
-    if (((a >> 13) & MAX_X) > PX_W || ((a >> 3) & MAX_Y) > PX_H) return `sample ${i / SAMPLE} is outside the level`;
+    if (((a >> 13) & MAX_X) > size.pxW || ((a >> 3) & MAX_Y) > size.pxH) return `sample ${i / SAMPLE} is outside the level`;
   }
   for (const key of ['held', 'events', 'outs', 'marks']) {
     if (!Array.isArray(r[key])) return `its ${key} are not a list`;
@@ -271,7 +271,7 @@ function whatsWrongWith(r, left) {
 
 // Checks a recording as if anyone had written it, and gives back `{ recording }`, a clean copy of
 // only the known fields, or `{ refused }`, a sentence that names what was wrong.
-export function cleanRecording(raw) {
+export function cleanRecording(raw, size = sizeOf()) {
   const refuse = (refused) => ({ refused });
   if (!plain(raw)) return refuse('the recording is not an object');
   if (raw.v !== 1) return refuse(`the recording is version ${JSON.stringify(raw.v)}, and only version 1 is known`);
@@ -291,7 +291,7 @@ export function cleanRecording(raw) {
   const runs = [];
   for (let i = 0; i < raw.runs.length; i++) {
     const r = raw.runs[i];
-    const wrong = whatsWrongWith(r, left);
+    const wrong = whatsWrongWith(r, left, size);
     if (wrong) return refuse(`run ${i + 1}: ${wrong}`);
     left.samples -= r.samples.length / SAMPLE;
     for (const key of ['events', 'held', 'outs', 'marks']) left[key] -= r[key].length;

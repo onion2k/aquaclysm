@@ -14,7 +14,7 @@
 // second does, and all chance comes from one seeded generator advanced only by `update` and
 // `event`, never by drawing, so the same steps make the same picture however many frames
 // were drawn between them.
-import { CELL, GW, GH, SOLID_WATER, mulberry32 } from './level.js';
+import { CELL, sizeOf, SOLID_WATER, mulberry32 } from './level.js';
 import { PROBE } from './game.js';
 import { T } from './tuning.js';
 import { gather, effectsOf, partOf, answer } from './effects/index.js';
@@ -214,6 +214,8 @@ export function createFx() {
   let nextFlash = 0;
   let clock = 0;
   let mask = null;
+  // The size of the level whose mask that is: the game's, taken with it. Until a game is seen, a level that says nothing.
+  let size = sizeOf();
   // What the game was doing a step ago, to see what has changed.
   let stride = 0;
   let dripping = 0;
@@ -270,8 +272,8 @@ export function createFx() {
   function solid(px, py) {
     const cx = Math.floor(px / CELL);
     const cy = Math.floor(py / CELL);
-    if (cx < 0 || cy < 0 || cx >= GW || cy >= GH) return true;
-    return mask ? (mask[cy * GW + cx] & SOLID_WATER) !== 0 : false;
+    if (cx < 0 || cy < 0 || cx >= size.gw || cy >= size.gh) return true;
+    return mask ? (mask[cy * size.gw + cx] & SOLID_WATER) !== 0 : false;
   }
 
   function flash(px, py, radius, strength, rgb, life) {
@@ -454,6 +456,7 @@ export function createFx() {
     event(e, game) {
       if (!e || !game) return;
       mask = game.mask;
+      size = game.size;
       if (partOf(e, game) || e.id === undefined || e.id === null) nobodys(e, game);
       answer(e, game, 'sparks', (sparks, part) => sparks(kit, e, part, game));
     },
@@ -461,6 +464,7 @@ export function createFx() {
     // Called once a step. `sensors` are the liquid's readings, as the game sees them.
     update(game, sensors, dt) {
       mask = game.mask;
+      size = game.size;
       clock += dt;
       const p = game.player;
       const feetX = p.x + T.playerW / 2;

@@ -24,7 +24,7 @@
 // from. The particle stays its own source's: while it waits, its velocity's x holds the source to
 // lay it (plus one, 0 for its own), and once laid, lost again it goes home. A source may say a
 // `rate`, the most particles it lays again a second; the rest wait their turn.
-import { CELL, GW, GH, LAID_SHIFT } from './level.js';
+import { CELL, sizeOf, LAID_SHIFT } from './level.js';
 import { PROBES } from './game.js';
 import { T } from './tuning.js';
 
@@ -507,8 +507,10 @@ fn fsLens() -> Lens {
 `;
 
 // `software` asks for the browser's CPU adapter and refuses anything else, so the liquid can
-// be checked on a machine whose GPU is busy. It is far too slow to play on.
-export async function createLiquid(canvas, { software = false } = {}) {
+// be checked on a machine whose GPU is busy. It is far too slow to play on. `size` is the level's
+// (`level.size`): the grid is made for it once, and a level of the same size can use it again.
+export async function createLiquid(canvas, { software = false, size = sizeOf() } = {}) {
+  const { gw, gh } = size;
   if (!navigator.gpu) throw new Error('This browser has no WebGPU.');
   const adapter = await navigator.gpu.requestAdapter(software ? { forceFallbackAdapter: true } : {});
   if (!adapter) throw new Error('WebGPU found no graphics adapter.');
@@ -552,7 +554,7 @@ export async function createLiquid(canvas, { software = false } = {}) {
   const body = render(BODY, 'body', 'triangle-list');
   const points = render(POINTS, 'points', 'triangle-strip');
 
-  const cells = GW * GH;
+  const cells = gw * gh;
   const simBuf = device.createBuffer({ size: 64, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
   const viewBuf = device.createBuffer({ size: 32, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
   const accBuf = device.createBuffer({ size: cells * 12, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST });
@@ -560,7 +562,7 @@ export async function createLiquid(canvas, { software = false } = {}) {
   const gridBuf = device.createBuffer({ size: cells * 16, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_SRC });
   const rectBuf = device.createBuffer({ size: PROBES * 16, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
   const sumBuf = device.createBuffer({ size: PROBES * 16, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_SRC });
-  const maskTex = device.createTexture({ size: [GW, GH], format: 'r8uint', usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST });
+  const maskTex = device.createTexture({ size: [gw, gh], format: 'r8uint', usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST });
   const maskView = maskTex.createView();
   // The table of sources: for each, its inlet and what it does with lost water. All zero, which
   // is no entry for any, until a reset or `source` says otherwise.
@@ -599,8 +601,8 @@ export async function createLiquid(canvas, { software = false } = {}) {
   // The window of density: the request to send next, whether one is being read back, the last
   // that landed, and how many have. Its buffer is made on the first look, so a game that never
   // looks never pays for it.
-  const WIN_W = Math.min(LQ.window, GW);
-  const WIN_H = Math.min(LQ.window, GH);
+  const WIN_W = Math.min(LQ.window, gw);
+  const WIN_H = Math.min(LQ.window, gh);
   let winBuf = null;
   let wanted = null;
   let winBusy = false;
@@ -668,8 +670,8 @@ export async function createLiquid(canvas, { software = false } = {}) {
   // It is copied out at the end of the next step that has no window in flight, so a later
   // request replaces one not yet sent.
   function look(cx, cy) {
-    const x0 = Math.max(0, Math.min(GW - WIN_W, Math.floor(cx / CELL) - (WIN_W >> 1)));
-    const y0 = Math.max(0, Math.min(GH - WIN_H, Math.floor(cy / CELL) - (WIN_H >> 1)));
+    const x0 = Math.max(0, Math.min(gw - WIN_W, Math.floor(cx / CELL) - (WIN_W >> 1)));
+    const y0 = Math.max(0, Math.min(gh - WIN_H, Math.floor(cy / CELL) - (WIN_H >> 1)));
     wanted = { x0, y0 };
   }
 
@@ -679,7 +681,7 @@ export async function createLiquid(canvas, { software = false } = {}) {
     wanted = null;
     winBusy = true;
     winBuf ??= device.createBuffer({ size: WIN_W * WIN_H * 16, usage: GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST });
-    for (let r = 0; r < WIN_H; r++) enc.copyBufferToBuffer(gridBuf, ((at.y0 + r) * GW + at.x0) * 16, winBuf, r * WIN_W * 16, WIN_W * 16);
+    for (let r = 0; r < WIN_H; r++) enc.copyBufferToBuffer(gridBuf, ((at.y0 + r) * gw + at.x0) * 16, winBuf, r * WIN_W * 16, WIN_W * 16);
     return () => {
       const mine = epoch;
       winBuf.mapAsync(GPUMapMode.READ).then(
@@ -716,9 +718,9 @@ export async function createLiquid(canvas, { software = false } = {}) {
 
   // One game step of liquid. `s.mask` is given only when the mask has changed.
   function step(s) {
-    if (s.mask) device.queue.writeTexture({ texture: maskTex }, s.mask, { bytesPerRow: GW }, { width: GW, height: GH });
-    simU[0] = GW;
-    simU[1] = GH;
+    if (s.mask) device.queue.writeTexture({ texture: maskTex }, s.mask, { bytesPerRow: gw }, { width: gw, height: gh });
+    simU[0] = gw;
+    simU[1] = gh;
     simU[2] = count;
     simU[3] = frame++;
     simF[4] = T.step / T.substeps;
@@ -758,7 +760,7 @@ export async function createLiquid(canvas, { software = false } = {}) {
       pass.dispatchWorkgroups(groupsOf);
       pass.setPipeline(smooth);
       pass.setBindGroup(0, groups.smooth);
-      pass.dispatchWorkgroups(Math.ceil(GW / 8), Math.ceil(GH / 8));
+      pass.dispatchWorkgroups(Math.ceil(gw / 8), Math.ceil(gh / 8));
       pass.setPipeline(update);
       pass.setBindGroup(0, groups.update);
       pass.dispatchWorkgroups(groupsOf);
@@ -802,8 +804,8 @@ export async function createLiquid(canvas, { software = false } = {}) {
     viewF[3] = canvas.height;
     viewF[4] = T.rest;
     viewF[5] = time;
-    viewU[6] = GW;
-    viewU[7] = GH;
+    viewU[6] = gw;
+    viewU[7] = gh;
     device.queue.writeBuffer(viewBuf, 0, viewData);
   }
 

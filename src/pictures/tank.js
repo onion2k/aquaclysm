@@ -1,7 +1,7 @@
 // What is seen of a tank: its back plate and the struts it hangs from, the mouth under its plug
 // and a rod to whatever opens it, the plug itself while it holds with a drip under it, and a
 // dial on its wall. Its water is the liquid's, not this picture's.
-import { TILE, EMPTY, H } from '../level.js';
+import { TILE, EMPTY } from '../level.js';
 import { C } from '../palette.js';
 import { plate, seen, fract, inTiles } from './common.js';
 
@@ -47,9 +47,9 @@ export default {
   socket: (t) => ({ x: (t.plug.x + t.plug.w / 2) * TILE, y: (t.plug.y + 1) * TILE + 4 }),
   // Water falls from the middle of the plug.
   pours: (t) => [{ x: (t.plug.x + t.plug.w / 2) * TILE, y: t.plug.y * TILE }],
-  keep: (t) => ({
-    chains: [inTiles(t.x - 3, t.y - 6, t.w + 6, t.h + 12), inTiles(t.plug.x - 3, t.plug.y, t.plug.w + 6, H)],
-    mushrooms: [{ x: (t.plug.x + t.plug.w / 2) * TILE - 12, y: t.plug.y * TILE, w: 24, h: H * TILE }],
+  keep: (t, size) => ({
+    chains: [inTiles(t.x - 3, t.y - 6, t.w + 6, t.h + 12), inTiles(t.plug.x - 3, t.plug.y, t.plug.w + 6, size.h)],
+    mushrooms: [{ x: (t.plug.x + t.plug.w / 2) * TILE - 12, y: t.plug.y * TILE, w: 24, h: size.h * TILE }],
     wall: [inTiles(t.x, t.y, t.w, t.h)],
   }),
 };

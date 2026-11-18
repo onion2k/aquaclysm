@@ -14,7 +14,7 @@
 //   mushrooms        [{ x, y, seed }]: the middle of a clump and the top of the floor it grows on
 //   once(key, make)  what `make` gives, made the first time it is asked for under that key, so a
 //                    picture works out where its own fixtures are once a level
-import { W, H, EMPTY, ROCK, TILE } from '../level.js';
+import { levelSize, EMPTY, ROCK, TILE } from '../level.js';
 import * as PICTURES from './index.js';
 import { hash, around } from './common.js';
 import { sunny } from '../places.js';
@@ -25,7 +25,8 @@ const placed = new WeakMap();
 
 export function placeOf(level) {
   if (placed.has(level)) return placed.get(level);
-  const at = (tx, ty) => (tx < 0 || ty < 0 || tx >= W || ty >= H ? ROCK : level.tiles[ty * W + tx]);
+  const size = levelSize(level);
+  const at = (tx, ty) => (tx < 0 || ty < 0 || tx >= size.w || ty >= size.h ? ROCK : level.tiles[ty * size.w + tx]);
   const parts = level.parts;
   const byId = {};
   const driven = {};
@@ -38,11 +39,12 @@ export function placeOf(level) {
     if (!pic) continue;
     for (const id of pic.wiredFrom?.(p) ?? []) if (id !== p.from) (driven[id] ??= []).push(p.id);
     if (pic.pours) streams.push(...pic.pours(p));
-    const keep = pic.keep?.(p);
+    const keep = pic.keep?.(p, size);
     if (keep) for (const k of Object.keys(clear)) if (keep[k]) clear[k].push(...keep[k]);
   }
   const kept = new Map();
   const place = {
+    size,
     at,
     parts,
     byId,
@@ -50,7 +52,7 @@ export function placeOf(level) {
     socket: (id) => (byId[id] && PICTURES[byId[id].kind]?.socket?.(byId[id])) || null,
     streams,
     clear,
-    mushrooms: findMushrooms(level, at, clear.mushrooms),
+    mushrooms: findMushrooms(level, size, at, clear.mushrooms),
     once(key, make) {
       if (!kept.has(key)) kept.set(key, make());
       return kept.get(key);
@@ -63,15 +65,15 @@ export function placeOf(level) {
 // A clump on a flat floor with room above it, kept clear of the things the player is there for
 // and of where the player starts, and at most one in each band of the level, the likeliest in
 // it, so they are spread out.
-function findMushrooms(level, at, keep) {
+function findMushrooms(level, size, at, keep) {
   const open = (tx, ty) => at(tx, ty) === EMPTY;
   const clear = [...keep, around(level.start.x, level.start.y, 24)];
   const free = (x, y) => !clear.some((r) => x > r.x && x < r.x + r.w && y > r.y && y < r.y + r.h);
   const out = [];
-  for (let band = 0; band * MUSHROOM_BAND < W; band++) {
+  for (let band = 0; band * MUSHROOM_BAND < size.w; band++) {
     let best = null;
-    for (let tx = band * MUSHROOM_BAND; tx < Math.min(W, (band + 1) * MUSHROOM_BAND); tx++) {
-      for (let ty = 2; ty < H; ty++) {
+    for (let tx = band * MUSHROOM_BAND; tx < Math.min(size.w, (band + 1) * MUSHROOM_BAND); tx++) {
+      for (let ty = 2; ty < size.h; ty++) {
         if (at(tx, ty) !== ROCK || at(tx - 1, ty) !== ROCK || at(tx + 1, ty) !== ROCK) continue;
         if (!open(tx, ty - 1) || !open(tx, ty - 2) || !open(tx - 1, ty - 1) || !open(tx + 1, ty - 1)) continue;
         const x = tx * TILE + TILE / 2;

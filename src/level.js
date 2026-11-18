@@ -4,6 +4,7 @@
 // on from here as they always were.
 import { levelById } from './levels/index.js';
 import * as KINDS from './parts/index.js';
+import { levelSize } from './levels/grid.js';
 
 export * from './levels/grid.js';
 
@@ -20,10 +21,11 @@ export function mulberry32(seed) {
 }
 
 // The level with this id, built: its entry's id and name beside everything its `build()` gives.
-// Level one unless asked for another.
+// Level one unless asked for another. It always says its size: one that says nothing is the size a level has then.
 export function buildLevel(id = 'one') {
   const entry = levelById(id);
-  return { id: entry.id, name: entry.name, ...entry.build() };
+  const built = entry.build();
+  return { id: entry.id, name: entry.name, ...built, size: levelSize(built) };
 }
 
 // Whether a part is a source of liquid: its kind says so of every part (`source: true`), or of

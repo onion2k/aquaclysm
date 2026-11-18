@@ -15,7 +15,7 @@
 // What never moves, the tiles, is inked once onto the tiles' canvas by `paintInk`, before the
 // tiles' own art, so the art covers whatever of the ink falls on it.
 
-import { TILE, W, H, ROCK, METAL, DRAINPIT } from './level.js';
+import { TILE, ROCK, METAL, DRAINPIT } from './level.js';
 import { C } from './palette.js';
 
 // Whether a colour is opaque, worked out once for each colour ever handed in: a `#rrggbb` is, an
@@ -339,10 +339,10 @@ const SOLID = new Set([ROCK, METAL, DRAINPIT]);
 // is inked as a square a pixel bigger on every side. Its own art and its solid neighbours' then
 // cover all of that but the pixel outside the edge, and the squares of two tiles meet at every
 // corner, outer and inner, with no gap and nothing stray.
-export function paintInk(x, at) {
+export function paintInk(x, at, size) {
   x.fillStyle = C.ink;
-  for (let ty = 0; ty < H; ty++) {
-    for (let tx = 0; tx < W; tx++) {
+  for (let ty = 0; ty < size.h; ty++) {
+    for (let tx = 0; tx < size.w; tx++) {
       if (!SOLID.has(at(tx, ty))) continue;
       let edge = false;
       for (let dy = -1; dy <= 1 && !edge; dy++) for (let dx = -1; dx <= 1 && !edge; dx++) edge = !SOLID.has(at(tx + dx, ty + dy));

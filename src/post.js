@@ -92,7 +92,7 @@
 // The mist and the memory of wetness, which carry over from frame to frame, start again from
 // nothing once they have faded out, so a return to a tier that has them brings nothing stale.
 import { MAX_LIGHTS, LIGHT_FLOATS } from './lights.js';
-import { GLASS, GRATE, ICE, CELL, CPT, GW, GH, W as TILES_W, H as TILES_H } from './level.js';
+import { GLASS, GRATE, ICE, CELL, CPT, sizeOf } from './level.js';
 import { T } from './tuning.js';
 import { createGpuTime } from './gputime.js';
 import { DAY, MAX_SKY } from './places.js';
@@ -766,7 +766,7 @@ fn fs(in: V) -> Lit {
 // Where there is water now a cell is wet; otherwise it dries from what it was last frame, the
 // faster where a neighbour beside it is drier. Which neighbour is looked at swaps each frame,
 // so that one smooth read stands for both and a patch dries from either side alike.
-const WET = /* wgsl */ `${COMMON}
+const WET = (size) => /* wgsl */ `${COMMON}
 @group(0) @binding(0) var<uniform> frame: Frame;
 @group(0) @binding(1) var<storage, read> grid: array<vec4f>;
 @group(0) @binding(2) var prev: texture_2d<f32>;
@@ -774,8 +774,8 @@ const WET = /* wgsl */ `${COMMON}
 @group(0) @binding(4) var<uniform> look: Look;
 
 fn cellAt(c: vec2i) -> vec4f {
-  let cc = clamp(c, vec2i(0), vec2i(${GW - 1}, ${GH - 1}));
-  return grid[u32(cc.y) * ${GW}u + u32(cc.x)];
+  let cc = clamp(c, vec2i(0), vec2i(${size.gw - 1}, ${size.gh - 1}));
+  return grid[u32(cc.y) * ${size.gw}u + u32(cc.x)];
 }
 fn hash(c: vec2f) -> f32 {
   return fract(sin(dot(c, vec2f(127.1, 311.7))) * 43758.5453);
@@ -807,7 +807,7 @@ fn fs(in: V) -> @location(0) vec4f {
   let was = textureLoad(prev, c, 0).r;
   // Half way between this cell and the one beside it is the mean of the two, in one read.
   let side = select(-0.5, 0.5, frame.parity > 0.5);
-  let pair = textureSampleLevel(prev, soft, (vec2f(c) + vec2f(0.5 + side, 0.5)) / vec2f(${GW}.0, ${GH}.0), 0.0).r;
+  let pair = textureSampleLevel(prev, soft, (vec2f(c) + vec2f(0.5 + side, 0.5)) / vec2f(${size.gw}.0, ${size.gh}.0), 0.0).r;
   let edge = max(0.0, was - pair) * 2.0;
   let rate = (1.0 + look.dryBlotch * blotch(vec2f(c))) / look.dryTime + look.dryEdge * edge;
   return vec4f(max(now, was - frame.dt * rate), 0.0, 0.0, 1.0);
@@ -867,7 +867,7 @@ fn fs(in: V) -> @location(0) vec4f {
 // drawn is blurred; only the light, which is sampled smoothly, varies within a flat colour.
 // The glints, the mist and the wetness are light too: they brighten, veil and darken whole
 // pixels without moving or mixing them.
-const SCENE = /* wgsl */ `${COMMON}
+const SCENE = (size) => /* wgsl */ `${COMMON}
 @group(0) @binding(0) var<uniform> frame: Frame;
 @group(0) @binding(1) var backTex: texture_2d<f32>;
 @group(0) @binding(2) var waterTex: texture_2d<f32>;
@@ -936,7 +936,7 @@ fn fs(in: V) -> @location(0) vec4f {
   // The memory of wetness, sampled smoothly: it shades whole pixels as light does.
   var damp = 0.0;
   if (frame.damp > 0.0) {
-    damp = textureSampleLevel(wetTex, soft, (wp + 0.5) / ${f(CELL)} / vec2f(${GW}.0, ${GH}.0), 0.0).r * frame.damp;
+    damp = textureSampleLevel(wetTex, soft, (wp + 0.5) / ${f(CELL)} / vec2f(${size.gw}.0, ${size.gh}.0), 0.0).r * frame.damp;
   }
   var under: vec3f;
   if (lens.a < 0.1) {
@@ -1014,7 +1014,7 @@ fn fs(in: V) -> @location(0) vec4f {
   // What the level is under what is drawn in front: one read, and only where something is.
   let cell = vec2i(floor(wp / ${f(CELL)}));
   var m = 0u;
-  if (front.a > 0.0) { m = textureLoad(mask, clamp(cell, vec2i(0), vec2i(${GW - 1}, ${GH - 1})), 0).r; }
+  if (front.a > 0.0) { m = textureLoad(mask, clamp(cell, vec2i(0), vec2i(${size.gw - 1}, ${size.gh - 1})), 0).r; }
   // Ice is lit as ice, at every tier: never darker than its own light, and never wet rock.
   var glowOn = 1.0;
   if ((m & ${ICE}u) != 0u) {
@@ -1027,7 +1027,7 @@ fn fs(in: V) -> @location(0) vec4f {
   // the player and the things in front of the level stay as they are.
   else if (damp > 0.01 && front.a > 0.0) {
     if ((m & 3u) != 0u) {
-      let face = (textureLoad(mask, clamp(cell - vec2i(0, 1), vec2i(0), vec2i(${GW - 1}, ${GH - 1})), 0).r & 3u) == 0u;
+      let face = (textureLoad(mask, clamp(cell - vec2i(0, 1), vec2i(0), vec2i(${size.gw - 1}, ${size.gh - 1})), 0).r & 3u) == 0u;
       var gloss = over * look.sheen;
       if (face && frame.glint > 0.0) { gloss += glints(wp).mirror * shown * mix(look.sheenGlint, look.daySheenGlint, day); }
       if (!face) { gloss *= look.sheenSide; }
@@ -1168,7 +1168,7 @@ fn fs(in: V) -> @location(0) vec4f {
 
 // `tiles` are the tiles of the level being played; `useLevel(tiles)` on what this gives back is
 // handed another level's when one is chosen.
-export async function createPost(liquid, layers, tiles) {
+export async function createPost(liquid, layers, tiles, size = sizeOf()) {
   const device = liquid.device;
   if (!device || !liquid.offscreen || !liquid.mask) return null;
   const ctx = layers.screen.getContext('webgpu');
@@ -1214,9 +1214,9 @@ export async function createPost(liquid, layers, tiles) {
     pipeline(SHADOW, 'post shadow', [HDR]),
     pipeline(EDGE, 'post edge', [HDR]),
     pipeline(LIGHT, 'post light', [HDR, HDR]),
-    pipeline(WET, 'post wet', [ONE]),
+    pipeline(WET(size), 'post wet', [ONE]),
     pipeline(MIST, 'post mist', [ONE]),
-    pipeline(SCENE, 'post scene', [HDR]),
+    pipeline(SCENE(size), 'post scene', [HDR]),
     pipeline(BRIGHT, 'post bright', [HDR]),
     pipeline(blur(false), 'post down', [HDR], { constants: { SPREAD: 1 } }),
     pipeline(blur(true), 'post up', [HDR], { blend: adding, constants: { SPREAD: 0.5 } }),
@@ -1243,7 +1243,7 @@ export async function createPost(liquid, layers, tiles) {
   // Each is a pair, read from one and written to the other, turn about. The memory can be copied
   // out, for a tool to see that it is wet where water has been and empty after a restart.
   const kept = GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_SRC;
-  const wetTex = [0, 1].map(() => texture(GW, GH, ONE, kept));
+  const wetTex = [0, 1].map(() => texture(size.gw, size.gh, ONE, kept));
   const wetViews = wetTex.map((t) => t.createView());
   const mistViews = [0, 1].map(() => texture(LW, LH, ONE).createView());
 
@@ -1251,9 +1251,9 @@ export async function createPost(liquid, layers, tiles) {
   // nothing for everything else. Neither ever moves, so this is written once for each level, from
   // the tiles of the level being played (`useLevel`), and again whenever another is chosen;
   // everything that moves is in the mask, which the liquid keeps up to date.
-  const seeTex = texture(GW, GH, 'r8uint', GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST | GPUTextureUsage.COPY_SRC);
+  const seeTex = texture(size.gw, size.gh, 'r8uint', GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST | GPUTextureUsage.COPY_SRC);
   function useLevel(tiles) {
-    device.queue.writeTexture({ texture: seeTex }, seeThrough(tiles), { bytesPerRow: GW }, { width: GW, height: GH });
+    device.queue.writeTexture({ texture: seeTex }, seeThrough(tiles, size), { bytesPerRow: size.gw }, { width: size.gw, height: size.gh });
   }
   useLevel(tiles);
   const seeView = seeTex.createView();
@@ -1415,7 +1415,7 @@ export async function createPost(liquid, layers, tiles) {
       // a smooth read beside it, every cell of the level a frame (buffer reads counted as
       // texture reads); then a pixel reads it, and the mask a cell up, for a floor's face (the
       // mask under it is the scene's own read, which the ice wants at every tier).
-      damp: t.damp && memory ? GW * GH * 5 + W * H * 2 : 0,
+      damp: t.damp && memory ? size.gw * size.gh * 5 + W * H * 2 : 0,
     };
     cost.total = cost.shadow + cost.light + cost.scene + cost.glow + cost.final + cost.mist + cost.damp;
     return cost;
@@ -1429,19 +1429,19 @@ export async function createPost(liquid, layers, tiles) {
     const m = h & 1023;
     return e === 0 ? m / 16777216 : e === 31 ? Infinity : (1 + m / 1024) * 2 ** (e - 15);
   };
-  const wetRow = Math.ceil((GW * 2) / 256) * 256;
-  async function wetness([x0, y0, x1, y1] = [0, 0, GW, GH]) {
-    const out = device.createBuffer({ size: wetRow * GH, usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.MAP_READ });
+  const wetRow = Math.ceil((size.gw * 2) / 256) * 256;
+  async function wetness([x0, y0, x1, y1] = [0, 0, size.gw, size.gh]) {
+    const out = device.createBuffer({ size: wetRow * size.gh, usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.MAP_READ });
     const enc = device.createCommandEncoder();
-    enc.copyTextureToBuffer({ texture: wetTex[wetAt] }, { buffer: out, bytesPerRow: wetRow }, [GW, GH]);
+    enc.copyTextureToBuffer({ texture: wetTex[wetAt] }, { buffer: out, bytesPerRow: wetRow }, [size.gw, size.gh]);
     device.queue.submit([enc.finish()]);
     await out.mapAsync(GPUMapMode.READ);
     const raw = new Uint16Array(out.getMappedRange());
     let sum = 0;
     let cells = 0;
     let most = 0;
-    for (let y = Math.max(0, y0); y < Math.min(GH, y1); y++) {
-      for (let x = Math.max(0, x0); x < Math.min(GW, x1); x++) {
+    for (let y = Math.max(0, y0); y < Math.min(size.gh, y1); y++) {
+      for (let x = Math.max(0, x0); x < Math.min(size.gw, x1); x++) {
         const v = half(raw[(y * wetRow) / 2 + x]);
         sum += v;
         if (v > 0.1) cells++;
@@ -1466,15 +1466,15 @@ export async function createPost(liquid, layers, tiles) {
     wetness,
     // The map of what lets light through as the GPU holds it, copied back: a byte a cell.
     async seeing() {
-      const row = Math.ceil(GW / 256) * 256;
-      const out = device.createBuffer({ size: row * GH, usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.MAP_READ });
+      const row = Math.ceil(size.gw / 256) * 256;
+      const out = device.createBuffer({ size: row * size.gh, usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.MAP_READ });
       const enc = device.createCommandEncoder();
-      enc.copyTextureToBuffer({ texture: seeTex }, { buffer: out, bytesPerRow: row }, [GW, GH]);
+      enc.copyTextureToBuffer({ texture: seeTex }, { buffer: out, bytesPerRow: row }, [size.gw, size.gh]);
       device.queue.submit([enc.finish()]);
       await out.mapAsync(GPUMapMode.READ);
       const raw = new Uint8Array(out.getMappedRange());
-      const cells = new Uint8Array(GW * GH);
-      for (let y = 0; y < GH; y++) cells.set(raw.subarray(y * row, y * row + GW), y * GW);
+      const cells = new Uint8Array(size.gw * size.gh);
+      for (let y = 0; y < size.gh; y++) cells.set(raw.subarray(y * row, y * row + size.gw), y * size.gw);
       out.unmap();
       out.destroy();
       return cells;
@@ -1681,13 +1681,13 @@ export async function createPost(liquid, layers, tiles) {
 
 // Which cells of a level's tiles let light through, a byte a cell of the liquid's grid: 1 for
 // glass, 2 for a grate, 0 for everything else.
-export function seeThrough(tiles) {
-  const cells = new Uint8Array(GW * GH);
-  for (let ty = 0; ty < TILES_H; ty++) {
-    for (let tx = 0; tx < TILES_W; tx++) {
-      const see = SEE_THROUGH[tiles[ty * TILES_W + tx]];
+export function seeThrough(tiles, size = sizeOf()) {
+  const cells = new Uint8Array(size.gw * size.gh);
+  for (let ty = 0; ty < size.h; ty++) {
+    for (let tx = 0; tx < size.w; tx++) {
+      const see = SEE_THROUGH[tiles[ty * size.w + tx]];
       if (!see) continue;
-      for (let cy = 0; cy < CPT; cy++) cells.fill(see, (ty * CPT + cy) * GW + tx * CPT, (ty * CPT + cy) * GW + (tx + 1) * CPT);
+      for (let cy = 0; cy < CPT; cy++) cells.fill(see, (ty * CPT + cy) * size.gw + tx * CPT, (ty * CPT + cy) * size.gw + (tx + 1) * CPT);
     }
   }
   return cells;

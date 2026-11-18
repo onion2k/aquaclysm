@@ -15,7 +15,7 @@
 // never touched stands as its level laid it, however thin.
 //
 //   { kind: 'ice', id, x, y, w, h, wet?, rows?, back? }
-import { TILE, CELL, CPT, GW, SOLID_WATER, SOLID_PLAYER } from '../levels/grid.js';
+import { TILE, CELL, CPT, levelSize, SOLID_WATER, SOLID_PLAYER } from '../levels/grid.js';
 import { T } from '../tuning.js';
 import { iceField, thaw, crumble, meltAll, HEAT } from './icefield.js';
 
@@ -117,6 +117,7 @@ export default {
   // player inside it, and the other would put ice inside a wall.
   create(def, level) {
     const p = { ...def };
+    const size = levelSize(level);
     const s = level.start;
     const x0 = Math.floor(s.x / CELL);
     const y0 = Math.floor(s.y / CELL);
@@ -125,8 +126,8 @@ export default {
         if (cellIn(def, cx, cy)) throw new Error(`level "${level.id}": the ice "${def.id}" is laid over the player's start`);
     for (let ty = def.y; ty < def.y + def.h; ty++)
       for (let tx = def.x; tx < def.x + def.w; tx++)
-        if (tileIn(def, tx, ty) && level.base[ty * CPT * GW + tx * CPT] & (SOLID_WATER | SOLID_PLAYER)) throw new Error(`level "${level.id}": the ice "${def.id}" is laid in the rock at tile ${tx},${ty}`);
-    p.f = iceField({ x: def.x * CPT, y: def.y * CPT, w: def.w * CPT, h: def.h * CPT }, (cx, cy) => cellIn(def, cx, cy), level.base);
+        if (tileIn(def, tx, ty) && level.base[ty * CPT * size.gw + tx * CPT] & (SOLID_WATER | SOLID_PLAYER)) throw new Error(`level "${level.id}": the ice "${def.id}" is laid in the rock at tile ${tx},${ty}`);
+    p.f = iceField({ x: def.x * CPT, y: def.y * CPT, w: def.w * CPT, h: def.h * CPT }, (cx, cy) => cellIn(def, cx, cy), level.base, size);
     return p;
   },
   field: (p) => p.f,

@@ -13,7 +13,7 @@
 // step that would put the plate where the player is, is not taken until they have moved. Water
 // it swings into is the liquid's to move, as it moves any a solid lands on (the embedded branch
 // of UPDATE in src/liquid.js puts it in the nearest free cell, looking up first).
-import { TILE, CELL, GW, GH, SOLID_WATER, SOLID_PLAYER } from '../levels/grid.js';
+import { TILE, CELL, levelSize, SOLID_WATER, SOLID_PLAYER } from '../levels/grid.js';
 import { T } from '../tuning.js';
 
 // How it swings: in `steps` restamps, a step every `swing / steps` seconds. The plate is
@@ -52,7 +52,7 @@ function plate(hx, hy, len, deg, box) {
 // Every shape the plate takes, in one box of cells that holds them all, each its own field with
 // its place for a stamp: the stamp says which shape is in the mask, so the game restamps exactly
 // when the plate has moved to another. The box is cut down to the cells some shape uses.
-function shapes(f) {
+function shapes(f, size) {
   const hx = f.x * TILE;
   const hy = f.y * TILE;
   const len = f.len * TILE;
@@ -76,7 +76,7 @@ function shapes(f) {
   // The box is kept inside the grid: what of the plate would be off it is not stamped.
   const bx0 = Math.max(0, wide.x + x0);
   const by0 = Math.max(0, wide.y + y0);
-  const box = { x: bx0, y: by0, w: Math.min(GW, wide.x + x1) - bx0, h: Math.min(GH, wide.y + y1) - by0 };
+  const box = { x: bx0, y: by0, w: Math.min(size.gw, wide.x + x1) - bx0, h: Math.min(size.gh, wide.y + y1) - by0 };
   return all.map((cells, i) => {
     const out = new Uint8Array(box.w * box.h);
     for (let y = 0; y < box.h; y++) for (let x = 0; x < box.w; x++) out[y * box.w + x] = cells[(box.y - wide.y + y) * wide.w + (box.x - wide.x + x)];
@@ -143,7 +143,7 @@ export default {
   // `going` is the place it last set off for, so that a swing is said once.
   // Its shapes and angles are worked out once and never change, so they are frozen: a copy of the
   // game (`snapshot` in src/game.js) shares them rather than copying every shape.
-  create: (def) => ({ ...def, shapes: frozen(shapes(def)), at: 0, wait: 0, going: 0, angles: Object.freeze(angles(def)), held: false }),
+  create: (def, level) => ({ ...def, shapes: frozen(shapes(def, levelSize(level))), at: 0, wait: 0, going: 0, angles: Object.freeze(angles(def)), held: false }),
   // It starts where its driver says, without a swing, so a level that begins with its lever on
   // begins with its flap over and says nothing about it.
   begin(game) {

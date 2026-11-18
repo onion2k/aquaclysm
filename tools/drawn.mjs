@@ -14,7 +14,7 @@
 //   node tools/drawn.mjs --verbose  the busiest frames, by what was on the screen
 import './steady.mjs';
 import { readFileSync } from 'node:fs';
-import { buildLevel, TILE, W, H, PX_W, PX_H, HATCH, EMPTY, ROCK, sheet, maskOf } from '../src/level.js';
+import { buildLevel, levelSize, TILE, HATCH, EMPTY, ROCK, sheet, maskOf } from '../src/level.js';
 import { createGame, step, raftTop, PROBES } from '../src/game.js';
 import { twoOfEverything, move } from './kinds/samples.js';
 import { placeOf } from '../src/pictures/place.js';
@@ -178,7 +178,7 @@ function deepFreeze(v) {
 }
 
 const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v);
-const camOn = (x, y) => ({ x: clamp(Math.round(x - VIEW_W / 2), 0, PX_W - VIEW_W), y: clamp(Math.round(y - VIEW_H / 2), 0, PX_H - VIEW_H) });
+const camOn = (x, y) => ({ x: clamp(Math.round(x - VIEW_W / 2), 0, SIZE.pxW - VIEW_W), y: clamp(Math.round(y - VIEW_H / 2), 0, SIZE.pxH - VIEW_H) });
 
 const back = recordingCanvas(VIEW_W, VIEW_H);
 const front = recordingCanvas(VIEW_W, VIEW_H);
@@ -220,6 +220,8 @@ function frame(art, g, cam, label, live = false) {
 
 // The made-up states. Each is a function of a fresh game, so a list of them can be drawn twice.
 const level = buildLevel();
+// The size of the level the checks are made on; the made-up rooms below are the size a level has when it says nothing.
+const SIZE = levelSize(level);
 const fresh = () => createGame(level);
 const states = [];
 const at = (x, y) => (g) => Object.assign(g.player, { x, y });
@@ -321,7 +323,7 @@ states.push(['the golden gem', (g) => {
 for (const [dx, vx] of [[-30, 0], [-4, -60], [0, 60], [4, 0], [30, 0]]) {
   states.push([`the hatch with the player at ${dx}`, (g) => {
     const i = level.tiles.indexOf(HATCH);
-    Object.assign(g.player, { x: (i % W) * TILE + dx, y: (Math.floor(i / W) + 3) * TILE - T.playerH, vx, onGround: true });
+    Object.assign(g.player, { x: (i % SIZE.w) * TILE + dx, y: (Math.floor(i / SIZE.w) + 3) * TILE - T.playerH, vx, onGround: true });
     g.time = 66 + dx / 100;
   }]);
 }
@@ -366,8 +368,8 @@ function run(list, label) {
     const p = g.player;
     sums.push(frame(art, g, camOn(p.x, p.y), `${label}: ${name}`));
   }
-  for (let y = 0; y <= PX_H - VIEW_H; y += 97) {
-    for (let x = 0; x <= PX_W - VIEW_W; x += 113) {
+  for (let y = 0; y <= SIZE.pxH - VIEW_H; y += 97) {
+    for (let x = 0; x <= SIZE.pxW - VIEW_W; x += 113) {
       const g = fresh();
       busy(g);
       const art = arts.get(level);
@@ -437,8 +439,8 @@ function unlike(a, b) {
 for (const twos of levels) {
   const art = createArt(twos);
   for (const moved of [false, true])
-    for (let y = 0; y <= PX_H - VIEW_H; y += 121)
-      for (let x = 0; x <= PX_W - VIEW_W; x += 160) {
+    for (let y = 0; y <= SIZE.pxH - VIEW_H; y += 121)
+      for (let x = 0; x <= SIZE.pxW - VIEW_W; x += 160) {
         const g = createGame(twos);
         if (moved) for (const q of g.parts) move(twos, q);
         g.time = 90 + x / 100 + y / 1000;
@@ -531,8 +533,8 @@ function frontLog(art, g, cam) {
   // Each run of hatch tiles, from the level's own tiles.
   const runs = (lv) => {
     const out = [];
-    lv.tiles.forEach((t, i) => t === HATCH && lv.tiles[i - W] !== HATCH && out.push({ x: (i % W) * TILE, y: Math.floor(i / W) * TILE }));
-    for (const r of out) for (r.h = 0; lv.tiles[(r.y / TILE + r.h / TILE) * W + r.x / TILE] === HATCH; r.h += TILE);
+    lv.tiles.forEach((t, i) => t === HATCH && lv.tiles[i - SIZE.w] !== HATCH && out.push({ x: (i % SIZE.w) * TILE, y: Math.floor(i / SIZE.w) * TILE }));
+    for (const r of out) for (r.h = 0; lv.tiles[(r.y / TILE + r.h / TILE) * SIZE.w + r.x / TILE] === HATCH; r.h += TILE);
     return out;
   };
   const drawnAt = (lv, r, player, top = r.h) => {
@@ -553,7 +555,7 @@ function frontLog(art, g, cam) {
   check('a hatch is drawn on every hatch tile', here.length > 0 && everyTile, `${here.length} hatch${here.length === 1 ? '' : 's'}, ${here.map((r) => r.h / TILE).join(',')} tiles tall`);
   // The same hatch moved to an open place in the first chamber: it is drawn where its tiles are.
   const moved = { ...level, tiles: Uint8Array.from(level.tiles, (t) => (t === HATCH ? EMPTY : t)) };
-  for (let ty = 44; ty < 47; ty++) moved.tiles[ty * W + 24] = HATCH;
+  for (let ty = 44; ty < 47; ty++) moved.tiles[ty * SIZE.w + 24] = HATCH;
   const [there] = runs(moved);
   check('it is drawn from the tiles, wherever they are', there && drawnAt(moved, there).length > 0 && drawnAt(moved, here[0]).length === 0);
   const r = here[0];
@@ -799,7 +801,7 @@ function frontLog(art, g, cam) {
       if (!gives.length) continue;
       const cam = camAt(def);
       const out = new Float32Array(MAX_LIGHTS * LIGHT_FLOATS);
-      const n = collectLights(g, { view: { x: cam.x, y: 0, w: VIEW_W, h: PX_H } }, out);
+      const n = collectLights(g, { view: { x: cam.x, y: 0, w: VIEW_W, h: SIZE.pxH } }, out);
       const [x0, x1] = span(def, twos);
       let found = false;
       for (let i = 0; i < n; i++) {

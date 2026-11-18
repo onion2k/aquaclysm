@@ -3,9 +3,9 @@
 //
 // `build()` gives back a new object each time it is called, and every member of it is needed:
 //
-//   tiles    the level's tiles, one byte each, W by H (`sheet()` in grid.js makes and fills them)
+//   tiles    the level's tiles, one byte each, size.w by size.h (`sheet()` in grid.js makes and fills them)
 //   base     the mask the tiles make, at the liquid's grid, before any part stamps its solids
-//            (`maskOf(tiles)`)
+//            (`maskOf(tiles, w, h)`)
 //   start    where the player stands at the start, { x, y }, the top-left of their box in pixels
 //   parts    the list of parts, in the order the game steps them, stamps them and hands out their
 //            sensors: each `{ kind, id, ... }`, its kind one of `src/parts/index.js`
@@ -23,6 +23,8 @@
 //
 // and it may give back as well:
 //
+//   size     { w, h, gw, gh, pxW, pxH }: the level's size in tiles, in cells and in pixels (`sheet()` gives it, and
+//            `sizeOf(w, h)` makes it). Left out, the level is 180 by 64 tiles, as the tools' made-up rooms are
 //   assumes  the gifts the player holds from the first step, as names: the game starts with them
 //            in `game.kit`, whatever the saved record says, and each kind's `begin` hands over
 //            what holding them does. Left out, the player holds nothing. A stage in `stages` may
@@ -46,7 +48,7 @@ import five from './five.js';
 import * as KINDS from '../parts/index.js';
 import { createGame, step, PROBE, PROBES, PACK } from '../game.js';
 import { isSource } from '../level.js';
-import { sheet, maskOf, TILE, CELL, CPT, W, H, GW, GH, ROCK, HATCH, SOLID_WATER, SOLID_PLAYER, DRAIN } from './grid.js';
+import { sheet, maskOf, TILE, CELL, CPT, levelSize, ROCK, HATCH, SOLID_WATER, SOLID_PLAYER, DRAIN } from './grid.js';
 import { T } from '../tuning.js';
 import { MAX_SKY } from '../places.js';
 
@@ -76,6 +78,12 @@ export function checkLevel(entry, most = Infinity) {
   const wrong = LEVEL_HAS.filter((k) => built?.[k] === undefined || built[k] === null).map((k) => `${name} gives back no ${k}`);
   if (wrong.length) return wrong;
   for (const k of ['parts', 'stages', 'medals', 'splits']) if (!Array.isArray(built[k])) wrong.push(`${name} gives back ${k} that is not a list`);
+  if (wrong.length) return wrong;
+  // The size is the level's own: its tiles and its mask are as long as it says, each named when not.
+  const size = levelSize(built);
+  if (!Number.isInteger(size.w) || !Number.isInteger(size.h) || size.w < 1 || size.h < 1) return [`${name} says a size of ${size.w} by ${size.h} tiles, which is not whole tiles`];
+  if (built.tiles.length !== size.w * size.h) wrong.push(`${name} has ${built.tiles.length} tiles, and its size of ${size.w} by ${size.h} says ${size.w * size.h}`);
+  if (built.base.length !== size.gw * size.gh) wrong.push(`${name} has a mask of ${built.base.length} cells, and its size of ${size.w} by ${size.h} tiles says ${size.gw * size.gh}`);
   if (wrong.length) return wrong;
   const ids = new Set(built.parts.map((p) => p.id));
   if (built.splits.length > most) wrong.push(`${name} has ${built.splits.length} splits, and the saved record keeps ${most}`);
@@ -111,6 +119,7 @@ export const VESSEL = { dense: 1.45, margin: 1.4 };
 // kind's `lint`. Each sentence names the level; a kind's names its part and the place in tiles.
 export function lintLevel(level, kinds = KINDS) {
   const name = `level "${level.id ?? 'unnamed'}"`;
+  const size = levelSize(level);
   const look = makeLook(level, kinds);
   const wrong = [];
   const sources = look.sources();
@@ -136,8 +145,8 @@ export function lintLevel(level, kinds = KINDS) {
     if (sky.length > MAX_SKY) wrong.push(`${name} has ${sky.length} boxes open to the sky, and the light takes ${MAX_SKY}: join two that meet`);
     sky.forEach((b, i) => {
       const whole = [b?.x, b?.y, b?.w, b?.h].every(Number.isInteger);
-      if (!whole || b.w < 1 || b.h < 1 || b.x < 0 || b.y < 0 || b.x + b.w > W || b.y + b.h > H)
-        wrong.push(`${name}: sky box ${i} (${b?.x}, ${b?.y}, ${b?.w} by ${b?.h}) does not lie inside the level, which is ${W} tiles by ${H}`);
+      if (!whole || b.w < 1 || b.h < 1 || b.x < 0 || b.y < 0 || b.x + b.w > size.w || b.y + b.h > size.h)
+        wrong.push(`${name}: sky box ${i} (${b?.x}, ${b?.y}, ${b?.w} by ${b?.h}) does not lie inside the level, which is ${size.w} tiles by ${size.h}`);
       if (b?.light !== undefined && !(b.light >= 0 && b.light <= 1)) wrong.push(`${name}: sky box ${i} has a light of ${b.light}, and it is from 0 to 1`);
     });
   }
@@ -158,7 +167,7 @@ export function lintLevel(level, kinds = KINDS) {
       const seen = new Set();
       const queue = [];
       const put = (cx, cy) => {
-        const k = cy * GW + cx;
+        const k = cy * size.gw + cx;
         if (seen.has(k) || !look.open(cx, cy)) return;
         seen.add(k);
         queue.push([cx, cy]);
@@ -199,7 +208,7 @@ export function lintLevel(level, kinds = KINDS) {
     const stood = look.stands(from, 1e9);
     if (stood.surface === null) continue;
     let cells = 0;
-    for (let cx = 0; cx < GW; cx++) cells += stood.depth(cx) / CELL;
+    for (let cx = 0; cx < size.gw; cx++) cells += stood.depth(cx) / CELL;
     const key = fed.sources.map((f) => f.id).sort().join(', ');
     const group = vessels.get(key) ?? { holds: fed.holds, pipes: [], keeps: 0 };
     group.pipes.push(pipe.id);
@@ -212,11 +221,11 @@ export function lintLevel(level, kinds = KINDS) {
   // A hatch is a door, and a player is 14 pixels tall to a tile's 8: a run of it up a wall (hatch
   // with hatch directly above it) is two tiles tall at most, and a floor of it, one tile, is none.
   if (level.tiles) {
-    for (let x = 0; x < W; x++) {
-      for (let y = 0; y < H; y++) {
-        if (level.tiles[y * W + x] !== HATCH || (y > 0 && level.tiles[(y - 1) * W + x] === HATCH)) continue;
+    for (let x = 0; x < size.w; x++) {
+      for (let y = 0; y < size.h; y++) {
+        if (level.tiles[y * size.w + x] !== HATCH || (y > 0 && level.tiles[(y - 1) * size.w + x] === HATCH)) continue;
         let n = 1;
-        while (y + n < H && level.tiles[(y + n) * W + x] === HATCH) n++;
+        while (y + n < size.h && level.tiles[(y + n) * size.w + x] === HATCH) n++;
         if (n > DOOR) wrong.push(`${name}: a door of hatch at tile ${x}, ${y} is ${n} tiles tall, and a door is ${DOOR}, the height of a player: make it glass above its lowest ${DOOR} tiles`);
       }
     }
@@ -253,12 +262,12 @@ const RUN = 20 * CPT;
 let room = null;
 const ROOM = () => {
   if (room) return room;
-  const { tiles, fill } = sheet();
-  fill(0, 0, W - 1, 1, ROCK);
-  fill(0, 56, W - 1, H - 1, ROCK);
-  fill(0, 0, 1, H - 1, ROCK);
-  fill(W - 2, 0, W - 1, H - 1, ROCK);
-  return (room = { id: 'look', tiles, base: maskOf(tiles), start: { x: 20 * TILE, y: 56 * TILE - T.playerH }, parts: [] });
+  const { tiles, fill, size } = sheet();
+  fill(0, 0, size.w - 1, 1, ROCK);
+  fill(0, 56, size.w - 1, size.h - 1, ROCK);
+  fill(0, 0, 1, size.h - 1, ROCK);
+  fill(size.w - 2, 0, size.w - 1, size.h - 1, ROCK);
+  return (room = { id: 'look', tiles, size, base: maskOf(tiles, size.w, size.h), start: { x: 20 * TILE, y: 56 * TILE - T.playerH }, parts: [] });
 };
 
 // How high a held burn from standing lifts the player holding these gifts, in pixels: the game
@@ -361,17 +370,18 @@ export function floats(kinds = KINDS) {
 //   floats()           how deep still water lifts a player standing in it, in pixels
 export function makeLook(level, kinds = KINDS) {
   const base = level.base;
-  const tile = (tx, ty) => (tx < 0 || ty < 0 || tx >= W || ty >= H ? ROCK : level.tiles[ty * W + tx]);
-  const mask = (cx, cy) => (cx < 0 || cy < 0 || cx >= GW || cy >= GH ? SOLID_WATER | SOLID_PLAYER : base[cy * GW + cx]);
+  const size = levelSize(level);
+  const tile = (tx, ty) => (tx < 0 || ty < 0 || tx >= size.w || ty >= size.h ? ROCK : level.tiles[ty * size.w + tx]);
+  const mask = (cx, cy) => (cx < 0 || cy < 0 || cx >= size.gw || cy >= size.gh ? SOLID_WATER | SOLID_PLAYER : base[cy * size.gw + cx]);
   const open = (cx, cy, solid) => !(mask(cx, cy) & SOLID_WATER) && !solid?.(cx, cy);
-  const at = (i) => ({ x: Math.floor((i % GW) / CPT), y: Math.floor(Math.floor(i / GW) / CPT) });
+  const at = (i) => ({ x: Math.floor((i % size.gw) / CPT), y: Math.floor(Math.floor(i / size.gw) / CPT) });
 
   function flood(from, solid = null) {
-    const run = new Int16Array(GW * GH).fill(-1);
+    const run = new Int16Array(size.gw * size.gh).fill(-1);
     const queue = [];
     const put = (cx, cy, r) => {
       if (r > RUN || !open(cx, cy, solid)) return;
-      const i = cy * GW + cx;
+      const i = cy * size.gw + cx;
       if (run[i] >= 0 && run[i] <= r) return;
       run[i] = r;
       queue.push(i);
@@ -381,20 +391,20 @@ export function makeLook(level, kinds = KINDS) {
     let rest = -1;
     for (let q = 0; q < queue.length; q++) {
       const i = queue[q];
-      const cx = i % GW;
-      const cy = (i - cx) / GW;
+      const cx = i % size.gw;
+      const cy = (i - cx) / size.gw;
       if (base[i] & DRAIN) {
         drain ??= i;
         continue;
       }
       if (open(cx, cy + 1, solid)) put(cx, cy + 1, 0);
       else {
-        if (rest < 0 || cy > Math.floor(rest / GW)) rest = i;
+        if (rest < 0 || cy > Math.floor(rest / size.gw)) rest = i;
         put(cx - 1, cy, run[i] + 1);
         put(cx + 1, cy, run[i] + 1);
       }
     }
-    return { seen: (cx, cy) => cx >= 0 && cy >= 0 && cx < GW && cy < GH && run[cy * GW + cx] >= 0, drain: drain === null ? null : at(drain), rest: rest < 0 ? null : at(rest), restCell: rest };
+    return { seen: (cx, cy) => cx >= 0 && cy >= 0 && cx < size.gw && cy < size.gh && run[cy * size.gw + cx] >= 0, drain: drain === null ? null : at(drain), rest: rest < 0 ? null : at(rest), restCell: rest };
   }
 
   function stands(from, particles, solid = null) {
@@ -402,29 +412,29 @@ export function makeLook(level, kinds = KINDS) {
     const none = { spills: true, surface: null, depth: () => 0 };
     if (f.drain || f.restCell < 0) return none;
     const cells = particles / T.rest;
-    const sx = f.restCell % GW;
-    const sy = (f.restCell - sx) / GW;
+    const sx = f.restCell % size.gw;
+    const sy = (f.restCell - sx) / size.gw;
     // The cells joined to where the water rests with nothing over the line, and whether a drain is
     // among them.
     const region = (line) => {
-      const mark = new Uint8Array(GW * GH);
-      const list = [sy * GW + sx];
+      const mark = new Uint8Array(size.gw * size.gh);
+      const list = [sy * size.gw + sx];
       mark[list[0]] = 1;
       let drained = false;
       for (let q = 0; q < list.length && list.length < 40000; q++) {
         const i = list[q];
         if (base[i] & DRAIN) drained = true;
-        const cx = i % GW;
-        const cy = (i - cx) / GW;
+        const cx = i % size.gw;
+        const cy = (i - cx) / size.gw;
         for (const [x, y] of [[cx - 1, cy], [cx + 1, cy], [cx, cy - 1], [cx, cy + 1]]) {
-          if (y < line || !open(x, y, solid) || mark[y * GW + x]) continue;
-          mark[y * GW + x] = 1;
-          list.push(y * GW + x);
+          if (y < line || !open(x, y, solid) || mark[y * size.gw + x]) continue;
+          mark[y * size.gw + x] = 1;
+          list.push(y * size.gw + x);
         }
       }
       return { mark, count: list.length, drained: drained || list.length >= 40000 };
     };
-    let below = { mark: new Uint8Array(GW * GH), count: 0 };
+    let below = { mark: new Uint8Array(size.gw * size.gh), count: 0 };
     for (let line = sy; line >= Math.max(0, sy - 128); line--) {
       const r = region(line);
       if (r.drained) return { ...none, surface: (line + 1) * CELL, depth: depthIn(below.mark, line + 1) };
@@ -439,9 +449,9 @@ export function makeLook(level, kinds = KINDS) {
   // How deep water standing to a line (in cells) is over each column of a region.
   const depthIn = (mark, line) => (cx) => {
     let cy = Math.max(0, Math.floor(line));
-    while (cy < GH && !mark[cy * GW + cx]) cy++;
-    if (cy >= GH) return 0;
-    while (cy < GH && mark[cy * GW + cx]) cy++;
+    while (cy < size.gh && !mark[cy * size.gw + cx]) cy++;
+    if (cy >= size.gh) return 0;
+    while (cy < size.gh && mark[cy * size.gw + cx]) cy++;
     return Math.max(0, (cy - line) * CELL);
   };
 
@@ -456,11 +466,11 @@ export function makeLook(level, kinds = KINDS) {
       let holds = 0;
       kind.lay?.(def, () => 0.5, (x, y) => {
         holds++;
-        cells.add(Math.floor(y / CELL) * GW + Math.floor(x / CELL));
+        cells.add(Math.floor(y / CELL) * size.gw + Math.floor(x / CELL));
       });
       const mouth = Number.isInteger(def.plug?.w) && def.plug.w > 0 ? def.plug.w : null;
       const gives = mouth ? Math.min(Math.round(holds * (1 - POUR.keeps)), Math.round(pours(mouth) * POUR.seconds)) : null;
-      laid.push({ id: def.id, kind: def.kind, def, holds, mouth, gives, from: [...cells].map((i) => [i % GW, Math.floor(i / GW)]) });
+      laid.push({ id: def.id, kind: def.kind, def, holds, mouth, gives, from: [...cells].map((i) => [i % size.gw, Math.floor(i / size.gw)]) });
     }
     return laid;
   }

@@ -3,21 +3,21 @@
 // order the game steps them, stamps them and hands them their sensors, so the list's order is
 // part of the level: a valve before the tank it opens, a driver before what it drives, gems
 // before sprouts, and the exit last.
-import { sheet, maskOf, TILE, CELL, W, H, ROCK, METAL, GLASS, GRATE, HATCH, EMPTY } from './grid.js';
+import { sheet, maskOf, TILE, CELL, ROCK, METAL, GLASS, GRATE, HATCH, EMPTY } from './grid.js';
 import { T } from '../tuning.js';
 
 function build() {
-  const { tiles, fill, tank, trough, drain } = sheet();
+  const { tiles, fill, tank, trough, drain, size } = sheet(180, 64);
   const tanks = [];
   const valve = (id, x, y) => ({ kind: 'valve', id, x, y, w: 16, h: 16 });
   // Each tank is opened by the valve of the same number.
   const held = (n, shape) => tanks.push({ kind: 'tank', id: `tank${n}`, from: `valve${n}`, ...shape });
 
   // The shell.
-  fill(0, 0, W - 1, 1, ROCK);
-  fill(0, 56, W - 1, H - 1, ROCK);
-  fill(0, 0, 1, H - 1, ROCK);
-  fill(W - 2, 0, W - 1, H - 1, ROCK);
+  fill(0, 0, size.w - 1, 1, ROCK);
+  fill(0, 56, size.w - 1, size.h - 1, ROCK);
+  fill(0, 0, 1, size.h - 1, ROCK);
+  fill(size.w - 2, 0, size.w - 1, size.h - 1, ROCK);
 
   // Area 1: a tank over a hanging bucket. The bucket's weight hauls the gate open.
   fill(12, 50, 17, 50, ROCK);
@@ -159,8 +159,8 @@ function build() {
   // the jetpack does is open it, and the first tank pours before they have had to find anything.
   // The whole of the works stands under the sky: one box, its shell's inside and the ground
   // under its floor, so the stone the player stands on is lit to its foot (`src/places.js`).
-  const sky = [{ x: 2, y: 2, w: W - 4, h: H - 2 }];
-  return { tiles, base: maskOf(tiles), start: { x: 196, y: 44 * TILE - T.playerH }, parts, stages: stages({ gems, well, gate, door, raft }), medals: MEDALS, splits: SPLITS, sky };
+  const sky = [{ x: 2, y: 2, w: size.w - 4, h: size.h - 2 }];
+  return { tiles, size, base: maskOf(tiles, size.w, size.h), start: { x: 196, y: 44 * TILE - T.playerH }, parts, stages: stages({ gems, well, gate, door, raft }), medals: MEDALS, splits: SPLITS, sky };
 }
 
 // The pictures on the walls that teach the first room without a word, each where the eye already

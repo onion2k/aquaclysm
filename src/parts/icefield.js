@@ -20,7 +20,7 @@
 // A kind that holds ice makes its field with `iceField`, hands it to the game from `field`, and
 // calls `thaw` once a step; `thaw` says where it is melting a few times a second, which the kind
 // says as its `melt` event. Ice never forms here: a cell only ever stops being ice.
-import { CELL, GW, GH, ICE, SOLID_WATER, SOLID_PLAYER } from '../levels/grid.js';
+import { CELL, sizeOf, ICE, SOLID_WATER, SOLID_PLAYER } from '../levels/grid.js';
 import { T } from '../tuning.js';
 
 // What a cell of ice is in the mask: it holds the liquid in it still, and stops the player and the
@@ -63,16 +63,18 @@ const SOLID = SOLID_WATER | SOLID_PLAYER;
 
 // A field of ice over a box of cells, { x, y, w, h }. `keep(cx, cy)` says whether a cell of the
 // level is ice, all of the box if it is not given; `base` is the level's mask (`level.base`), so
-// that the flame is stopped by the rock. A cell off the level is never ice.
-export function iceField(box, keep = null, base = null) {
+// that the flame is stopped by the rock. A cell off the level is never ice. `size` is the level's
+// (`level.size`), kept on the field as `gw` and `gh`, since the flame is asked about rock long after.
+export function iceField(box, keep = null, base = null, size = sizeOf()) {
   const { x, y, w, h } = box;
+  const { gw, gh } = size;
   const cells = new Uint8Array(w * h);
   let total = 0;
   for (let j = 0; j < h; j++) {
     for (let i = 0; i < w; i++) {
       const cx = x + i;
       const cy = y + j;
-      if (cx < 0 || cy < 0 || cx >= GW || cy >= GH) continue;
+      if (cx < 0 || cy < 0 || cx >= gw || cy >= gh) continue;
       if (keep && !keep(cx, cy)) continue;
       cells[j * w + i] = FROZEN;
       total++;
@@ -85,7 +87,7 @@ export function iceField(box, keep = null, base = null) {
   // `fresh` is the field's clock up to which the flame does not heat it, ice too new to take heat:
   // nothing for ice a level lays, and nothing sets it now. It stays on the field so that a field keeps
   // the one shape it had, which the proof's speed depends on.
-  return { x, y, w, h, cells, stamp: 0, heat: new Float32Array(w * h), total, left: total, hot: 0, hx: 0, hy: 0, base, clock: 0, fresh: 0, stamped: -Infinity, due: 0, warm: 0, sayIn: 0, thin: null, crumb: null, list: null, thinAt: NaN, thinWhen: -Infinity, slivers: 0, crumbs: 0, crumbIn: 0 };
+  return { x, y, w, h, gw, gh, cells, stamp: 0, heat: new Float32Array(w * h), total, left: total, hot: 0, hx: 0, hy: 0, base, clock: 0, fresh: 0, stamped: -Infinity, due: 0, warm: 0, sayIn: 0, thin: null, crumb: null, list: null, thinAt: NaN, thinWhen: -Infinity, slivers: 0, crumbs: 0, crumbIn: 0 };
 }
 
 // A cell of the field, by its place in `cells`, stops being ice now. It is stamped with the next
@@ -128,15 +130,15 @@ export function cone(player) {
 // Whether there is ice the down burn could melt from where the player is: a cell of ice in its
 // cone, in a column the rock (`base`, the level's mask) does not stop it in first. `mask` is the
 // game's, where every field's ice is.
-export function iceInReach(mask, base, player) {
+export function iceInReach(mask, base, player, size = sizeOf()) {
   const { mid, feet, i0, i1, j0, j1 } = cone({ x: player.x, y: player.y });
-  for (let cx = Math.max(0, i0); cx <= Math.min(GW - 1, i1); cx++) {
+  for (let cx = Math.max(0, i0); cx <= Math.min(size.gw - 1, i1); cx++) {
     if (!(Math.abs((cx + 0.5) * CELL - mid) < HEAT.wide)) continue;
-    for (let cy = Math.max(0, j0); cy <= Math.min(GH - 1, j1); cy++) {
+    for (let cy = Math.max(0, j0); cy <= Math.min(size.gh - 1, j1); cy++) {
       const dy = (cy + 0.5) * CELL - feet;
       if (!(dy > -HEAT.above && dy < HEAT.below)) continue;
-      if (base && base[cy * GW + cx] & SOLID) break;
-      if (mask[cy * GW + cx] & ICE) return true;
+      if (base && base[cy * size.gw + cx] & SOLID) break;
+      if (mask[cy * size.gw + cx] & ICE) return true;
     }
   }
   return false;
@@ -166,7 +168,7 @@ export function thaw(f, player, dt) {
         const dy = (cy + 0.5) * CELL - feet;
         if (!(dy > -HEAT.above && dy < HEAT.below)) continue;
         // Rock between the feet and the ice keeps the flame off it, and off everything under it.
-        if (base && cy >= 0 && cy < GH && base[cy * GW + cx] & SOLID) break;
+        if (base && cy >= 0 && cy < f.gh && base[cy * f.gw + cx] & SOLID) break;
         if (cy < f.y || cy >= f.y + f.h) continue;
         const k = (cy - f.y) * f.w + (cx - f.x);
         if (!f.cells[k]) continue;

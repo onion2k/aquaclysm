@@ -12,7 +12,7 @@
 //   node tools/sparks.mjs            every check, pass or fail
 //   node tools/sparks.mjs --steps N  a longer or shorter storm (the default is two minutes of game)
 import './steady.mjs';
-import { buildLevel, mulberry32, PX_W, PX_H, TILE, W, H, EMPTY } from '../src/level.js';
+import { buildLevel, levelSize, mulberry32, TILE, EMPTY } from '../src/level.js';
 import { EFFECTS } from '../src/effects/index.js';
 import { createGame, step, PROBE, PROBES, listEvents } from '../src/game.js';
 import { twoOfEverything, move } from './kinds/samples.js';
@@ -23,6 +23,8 @@ import { createCamera } from '../src/camera.js';
 import * as lightsModule from '../src/lights.js';
 
 const { collectLights, MAX_LIGHTS, LIGHT_FLOATS } = lightsModule;
+// The size of the level the effects are checked on.
+const SIZE = levelSize(buildLevel());
 const VIEW_W = 480;
 const VIEW_H = 270;
 const dt = T.step;
@@ -80,7 +82,7 @@ function madeUpLevel(crowd = 0) {
   const level = buildLevel();
   const rnd = mulberry32(99);
   const gems = [];
-  for (let i = 0; i < 14; i++) gems.push({ x: 40 + rnd() * (PX_W - 80), y: 60 + rnd() * 380 });
+  for (let i = 0; i < 14; i++) gems.push({ x: 40 + rnd() * (SIZE.pxW - 80), y: 60 + rnd() * 380 });
   for (let i = 0; i < crowd; i++) gems.push({ x: level.start.x - 30 + rnd() * 200, y: level.start.y - 90 + rnd() * 90 });
   addParts(level, 'gem', gems);
   addParts(
@@ -127,7 +129,7 @@ function madeUpEvent(i, game, rnd, list = eventsFor(game)) {
 function answered(e, game) {
   const sensors = new Float32Array(PROBES * 4);
   const fx = createFx();
-  const camera = createCamera(VIEW_W, VIEW_H);
+  const camera = createCamera(VIEW_W, VIEW_H, SIZE);
   fx.update(game, sensors, dt);
   const before = fx.count;
   fx.event(e, game);
@@ -170,7 +172,7 @@ function storm(seed, attach, again = false) {
   const level = madeUpLevel();
   const game = createGame(level);
   const fx = attach ? createFx() : null;
-  const camera = attach ? createCamera(VIEW_W, VIEW_H) : null;
+  const camera = attach ? createCamera(VIEW_W, VIEW_H, SIZE) : null;
   const back = fakeContext();
   const front = fakeContext();
   const spare = fakeContext();
@@ -211,9 +213,9 @@ function storm(seed, attach, again = false) {
     if (n % 900 === 450) {
       const spots = [
         [20, 20],
-        [PX_W - 40, 20],
-        [20, PX_H - 90],
-        [PX_W - 40, PX_H - 90],
+        [SIZE.pxW - 40, 20],
+        [20, SIZE.pxH - 90],
+        [SIZE.pxW - 40, SIZE.pxH - 90],
         [832, 150],
         [300, 300],
         [1000, 250],
@@ -249,7 +251,7 @@ function storm(seed, attach, again = false) {
     camera.follow(game, dt);
 
     const cam = camera.view();
-    const inside = Number.isInteger(cam.x) && Number.isInteger(cam.y) && cam.x >= 0 && cam.y >= 0 && cam.x <= PX_W - VIEW_W && cam.y <= PX_H - VIEW_H;
+    const inside = Number.isInteger(cam.x) && Number.isInteger(cam.y) && cam.x >= 0 && cam.y >= 0 && cam.x <= SIZE.pxW - VIEW_W && cam.y <= SIZE.pxH - VIEW_H;
     if (!inside && !r.badView) r.badView = `step ${n}: view ${cam.x}, ${cam.y}`;
     r.maxShake = Math.max(r.maxShake, camera.shake);
     r.minShake = Math.min(r.minShake, camera.shake);
@@ -355,15 +357,15 @@ check('the game runs the same with none of it there', first.state === bare.state
 // Pressed into every corner at full shake, the view stays inside the level.
 {
   const game = createGame(madeUpLevel());
-  const camera = createCamera(VIEW_W, VIEW_H);
+  const camera = createCamera(VIEW_W, VIEW_H, SIZE);
   let bad = '';
   let moved = 0;
   for (const [x, y] of [
     [-50, -50],
-    [PX_W + 50, -50],
-    [-50, PX_H + 50],
-    [PX_W + 50, PX_H + 50],
-    [PX_W / 2, PX_H / 2],
+    [SIZE.pxW + 50, -50],
+    [-50, SIZE.pxH + 50],
+    [SIZE.pxW + 50, SIZE.pxH + 50],
+    [SIZE.pxW / 2, SIZE.pxH / 2],
   ]) {
     Object.assign(game.player, { x, y, vx: 0, vy: 0 });
     camera.reset();
@@ -374,10 +376,10 @@ check('the game runs the same with none of it there', first.state === bare.state
       camera.follow(game, dt);
       const v = camera.view();
       seenAt.add(`${v.x},${v.y}`);
-      if (!(Number.isInteger(v.x) && Number.isInteger(v.y) && v.x >= 0 && v.y >= 0 && v.x <= PX_W - VIEW_W && v.y <= PX_H - VIEW_H))
+      if (!(Number.isInteger(v.x) && Number.isInteger(v.y) && v.x >= 0 && v.y >= 0 && v.x <= SIZE.pxW - VIEW_W && v.y <= SIZE.pxH - VIEW_H))
         bad ||= `player ${x},${y}: view ${v.x},${v.y}`;
     }
-    if (x === PX_W / 2) moved = seenAt.size;
+    if (x === SIZE.pxW / 2) moved = seenAt.size;
   }
   check('the view stays inside the level in every corner at full shake', !bad, bad);
   check('a shake in the open moves the view', moved > 8, `${moved} places`);
@@ -386,7 +388,7 @@ check('the game runs the same with none of it there', first.state === bare.state
 // The camera looks ahead of the player and eases there.
 {
   const game = createGame(madeUpLevel());
-  const camera = createCamera(VIEW_W, VIEW_H);
+  const camera = createCamera(VIEW_W, VIEW_H, SIZE);
   const sensors = new Float32Array(PROBES * 4);
   const seen = new Float32Array(PROBES * 4);
   // Far enough from the level's edge that the view is free to lead either way.
@@ -452,7 +454,7 @@ check('the game runs the same with none of it there', first.state === bare.state
   const game = createGame(madeUpLevel(80));
   const sensors = new Float32Array(PROBES * 4);
   const fx = createFx();
-  const camera = createCamera(VIEW_W, VIEW_H);
+  const camera = createCamera(VIEW_W, VIEW_H, SIZE);
   const ctx = fakeContext();
   camera.follow(game, dt);
   fx.update(game, sensors, dt);
@@ -530,10 +532,10 @@ check('the game runs the same with none of it there', first.state === bare.state
   // The wall lamps are the level's own parts, as every other light is.
   const lamps = all(buildLevel(), 'lamp');
   const tiles = g2.level.tiles;
-  const buried = lamps.filter((l) => !(l.x > 0 && l.y > 0 && l.x < PX_W && l.y < PX_H) || tiles[Math.floor(l.y / TILE) * W + Math.floor(l.x / TILE)] !== EMPTY);
+  const buried = lamps.filter((l) => !(l.x > 0 && l.y > 0 && l.x < SIZE.pxW && l.y < SIZE.pxH) || tiles[Math.floor(l.y / TILE) * SIZE.w + Math.floor(l.x / TILE)] !== EMPTY);
   check(
     'there are lamps, each in open air inside the level',
-    lamps.length >= 3 && buried.length === 0 && H > 0,
+    lamps.length >= 3 && buried.length === 0 && SIZE.h > 0,
     `${lamps.length} lamps, ${buried.length} in rock`,
   );
 }
@@ -549,7 +551,7 @@ for (const level of twoOfEverything()) {
   // A canvas the size of the level, seen from its corner, so each rectangle drawn is at the level
   // pixel its particle is at; drawn once first, so the effects take the whole level to be on screen.
   const look = (fx) => {
-    const ctx = { canvas: { width: PX_W, height: PX_H }, fillStyle: '', at: [], fillRect: (x, y) => ctx.at.push([x, y]) };
+    const ctx = { canvas: { width: SIZE.pxW, height: SIZE.pxH }, fillStyle: '', at: [], fillRect: (x, y) => ctx.at.push([x, y]) };
     fx.drawFront(ctx, { x: 0, y: 0 });
     return ctx.at;
   };
@@ -569,7 +571,7 @@ for (const level of twoOfEverything()) {
     const game = createGame(level);
     for (const p of game.parts) if (level.roomOf[p.id]?.id === p.id && !keep(p)) sampleOf(p).quiet?.(p);
     const fx = createFx();
-    fx.drawBack({ canvas: { width: PX_W, height: PX_H }, fillStyle: '', fillRect() {} }, { x: 0, y: 0 });
+    fx.drawBack({ canvas: { width: SIZE.pxW, height: SIZE.pxH }, fillStyle: '', fillRect() {} }, { x: 0, y: 0 });
     return { game, fx };
   };
   const wrong = [];

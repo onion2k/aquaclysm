@@ -5,7 +5,7 @@
 // sensor readings (how many particles are in a box, and how fast they move), so it can be
 // stepped in Node with made-up readings, and the liquid can lag a frame or two behind without
 // the rules noticing.
-import { CELL, GW, GH, SOLID_WATER, SOLID_PLAYER, ICE, isSource } from './level.js';
+import { CELL, levelSize, SOLID_WATER, SOLID_PLAYER, ICE, isSource } from './level.js';
 import * as KINDS from './parts/index.js';
 import { T } from './tuning.js';
 import { iceInReach } from './parts/icefield.js';
@@ -178,6 +178,8 @@ export function createGame(level, kinds = KINDS) {
 
   const g = {
     level,
+    // The level's size in tiles, in cells and in pixels, which a part is handed as `ctx.size`.
+    size: levelSize(level),
     // Every part, in the level's order, and each by its id.
     parts,
     byId,
@@ -273,11 +275,11 @@ function placeSolids(g) {
   for (const d of wired.boxes) {
     if (d.x === d.ox && d.y === d.oy && d.w === d.ow && d.h === d.oh && d.flags === d.of) continue;
     changed = true;
-    for (let y = d.oy; y < d.oy + d.oh; y++) for (let x = d.ox; x < d.ox + d.ow; x++) g.mask[y * GW + x] = under[y * GW + x];
+    for (let y = d.oy; y < d.oy + d.oh; y++) for (let x = d.ox; x < d.ox + d.ow; x++) g.mask[y * g.size.gw + x] = under[y * g.size.gw + x];
   }
   if (!changed) return;
   for (const d of wired.boxes) {
-    for (let y = d.y; y < d.y + d.h; y++) for (let x = d.x; x < d.x + d.w; x++) g.mask[y * GW + x] |= d.flags;
+    for (let y = d.y; y < d.y + d.h; y++) for (let x = d.x; x < d.x + d.w; x++) g.mask[y * g.size.gw + x] |= d.flags;
     d.ox = d.x;
     d.oy = d.y;
     d.ow = d.w;
@@ -296,21 +298,21 @@ function placeSolids(g) {
 function refield(g, wired, x0, y0, w, h) {
   const base = g.level.base;
   const under = wired.under;
-  const x1 = Math.min(GW, x0 + w);
-  const y1 = Math.min(GH, y0 + h);
+  const x1 = Math.min(g.size.gw, x0 + w);
+  const y1 = Math.min(g.size.gh, y0 + h);
   x0 = Math.max(0, x0);
   y0 = Math.max(0, y0);
   if (x0 >= x1 || y0 >= y1) return;
-  for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) under[y * GW + x] = base[y * GW + x];
+  for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) under[y * g.size.gw + x] = base[y * g.size.gw + x];
   for (const f of wired.fields) {
     const cells = f.field(g.parts[f.i]).cells;
     const fx0 = Math.max(x0, f.x);
     const fy0 = Math.max(y0, f.y);
     const fx1 = Math.min(x1, f.x + f.w);
     const fy1 = Math.min(y1, f.y + f.h);
-    for (let y = fy0; y < fy1; y++) for (let x = fx0; x < fx1; x++) under[y * GW + x] |= cells[(y - f.y) * f.w + (x - f.x)];
+    for (let y = fy0; y < fy1; y++) for (let x = fx0; x < fx1; x++) under[y * g.size.gw + x] |= cells[(y - f.y) * f.w + (x - f.x)];
   }
-  for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) g.mask[y * GW + x] = under[y * GW + x];
+  for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) g.mask[y * g.size.gw + x] = under[y * g.size.gw + x];
 }
 
 // The running sum of the ice, made again: over the box that holds every field as it was last
@@ -319,16 +321,16 @@ function refield(g, wired, x0, y0, w, h) {
 function sumIce(g, wired) {
   const s = wired.frozen;
   s.stale = false;
-  let x0 = GW;
-  let y0 = GH;
+  let x0 = g.size.gw;
+  let y0 = g.size.gh;
   let x1 = 0;
   let y1 = 0;
   for (const f of wired.fields) {
     if (!(f.w > 0 && f.h > 0)) continue;
     x0 = Math.min(x0, Math.max(0, f.x));
     y0 = Math.min(y0, Math.max(0, f.y));
-    x1 = Math.max(x1, Math.min(GW, f.x + f.w));
-    y1 = Math.max(y1, Math.min(GH, f.y + f.h));
+    x1 = Math.max(x1, Math.min(g.size.gw, f.x + f.w));
+    y1 = Math.max(y1, Math.min(g.size.gh, f.y + f.h));
   }
   s.x = x0;
   s.y = y0;
@@ -340,7 +342,7 @@ function sumIce(g, wired) {
   sum.fill(0, 0, row);
   for (let y = 0; y < s.h; y++) {
     let run = 0;
-    const m = (s.y + y) * GW + s.x;
+    const m = (s.y + y) * g.size.gw + s.x;
     const at = (y + 1) * row;
     sum[at] = 0;
     for (let x = 0; x < s.w; x++) {
@@ -486,8 +488,8 @@ export function hits(g, x, y) {
   const x1 = Math.floor((x + T.playerW - 0.001) / CELL);
   const y0 = Math.floor(y / CELL);
   const y1 = Math.floor((y + T.playerH - 0.001) / CELL);
-  if (x0 < 0 || y0 < 0 || x1 >= GW || y1 >= GH) return true;
-  for (let cy = y0; cy <= y1; cy++) for (let cx = x0; cx <= x1; cx++) if (g.mask[cy * GW + cx] & SOLID_PLAYER) return true;
+  if (x0 < 0 || y0 < 0 || x1 >= g.size.gw || y1 >= g.size.gh) return true;
+  for (let cy = y0; cy <= y1; cy++) for (let cx = x0; cx <= x1; cx++) if (g.mask[cy * g.size.gw + cx] & SOLID_PLAYER) return true;
   return false;
 }
 
@@ -501,12 +503,12 @@ function walled(g, x, y) {
   const x1 = Math.floor((x + T.playerW - 0.001) / CELL);
   const y0 = Math.floor(y / CELL);
   const y1 = Math.floor((y + T.playerH - 0.001) / CELL);
-  if (x0 < 0 || y0 < 0 || x1 >= GW || y1 >= GH) return true;
+  if (x0 < 0 || y0 < 0 || x1 >= g.size.gw || y1 >= g.size.gh) return true;
   const base = g.level.base;
   const under = WIRED.get(g).under;
   for (let cy = y0; cy <= y1; cy++)
     for (let cx = x0; cx <= x1; cx++) {
-      const c = cy * GW + cx;
+      const c = cy * g.size.gw + cx;
       if (base[c] & SOLID_PLAYER || (under[c] & ICE && under[c] & SOLID_PLAYER)) return true;
     }
   return false;
@@ -691,7 +693,7 @@ function stepPlayer(g, input, sensors, seen, dt) {
   p.walk = p.onGround && Math.abs(p.vx) > 10 ? p.walk + dt * 10 : 0;
 
   // The down burn's button is wanted in water, over ice its flame can reach, and while it burns.
-  g.wants.down = p.burning || p.swimming || iceInReach(g.mask, g.level.base, p);
+  g.wants.down = p.burning || p.swimming || iceInReach(g.mask, g.level.base, p, g.size);
 }
 
 // One step. The machines first, each part in the level's order, so a driver is read by what it
@@ -746,6 +748,7 @@ function context(g, wired) {
   const ctx = {
     dt: 0,
     time: 0,
+    size: g.size,
     get player() {
       return g.player;
     },
@@ -802,8 +805,8 @@ function context(g, wired) {
     // every solid as they were last stamped, which is after the last step's machines. A cell off
     // the grid is solid. It is what a part asks that must not go where something else now is.
     solid(cx, cy) {
-      if (cx < 0 || cy < 0 || cx >= GW || cy >= GH) return true;
-      return (g.mask[cy * GW + cx] & (SOLID_WATER | SOLID_PLAYER)) !== 0;
+      if (cx < 0 || cy < 0 || cx >= g.size.gw || cy >= g.size.gh) return true;
+      return (g.mask[cy * g.size.gw + cx] & (SOLID_WATER | SOLID_PLAYER)) !== 0;
     },
     // What the player holds, for a part that gives or reads it: the gifts, a Set of names, and the
     // jetpack's numbers as multiples of T's. Both are the game's own, and a part may change them.

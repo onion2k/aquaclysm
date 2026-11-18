@@ -13,7 +13,7 @@
 //   4. the magnet   at the top of the chimney, at the mouth of a hall hung with gems
 //   5. the fall     a waterfall frozen where it stands, the dam of a reservoir; melted from the
 //                   top, it lets the water down through a wheel, and the wheel opens the door
-import { sheet, maskOf, TILE, W, H, ROCK, METAL, GRATE, EMPTY } from './grid.js';
+import { sheet, maskOf, TILE, ROCK, METAL, GRATE, EMPTY } from './grid.js';
 import { T } from '../tuning.js';
 
 // Where everything is, in tiles, said once: the walls are cut from these and the parts placed by
@@ -42,10 +42,10 @@ const AT = {
 };
 
 function build() {
-  const { tiles, fill, tank, drain } = sheet();
+  const { tiles, fill, tank, drain, size } = sheet(180, 64);
   // Carving: everything is rock until a room is cut out of it.
   const cut = (x0, y0, x1, y1) => fill(x0, y0, x1, y1, EMPTY);
-  fill(0, 0, W - 1, H - 1, ROCK);
+  fill(0, 0, size.w - 1, size.h - 1, ROCK);
 
   // Beat 1, thin ice. The start room is closed on every side: its only way on is down through the
   // ice let into its floor, so the first thing the flame is ever seen to do is melt that, and a
@@ -261,7 +261,8 @@ function build() {
   ];
   return {
     tiles,
-    base: maskOf(tiles),
+    size,
+    base: maskOf(tiles, size.w, size.h),
     start: { x: 5 * TILE, y: AT.floor * TILE - T.playerH },
     parts,
     stages: stages(gems),
