@@ -4,28 +4,29 @@
 //   B  after standing ten seconds in the bay first;
 //   C  after the lever is thrown off and on again;
 //   D  from a shaft left full with the feed off for a minute: the lever thrown off (back through its box into
-//      the alcove), a minute there, and out through it again, which throws it on, as every way from the alcove
-//      to the shaft's door does;
-//   H  the same, but out over the lever, which is not touched, so that the feed stays off for the whole ride:
-//      the shaft's water at rest, with nothing running over its cap. It does not carry (see the findings in
-//      the header of src/levels/three.js, and the report), so it is not part of the forty.
+//      the alcove), a minute there, and out over the lever, which is not touched, so that the feed stays off for
+//      the whole ride: the shaft's water at rest, with nothing running over its cap (E is the same walking out
+//      through the lever, which throws it on, and is not part of the forty).
 // Each ride is a page of its own, a fresh game, and the times are the game's clock. Every ride that does not end
 // on the ledge fails it. It is not in `npm run check` or `npm run land` (it takes a half hour: D waits a minute a
 // ride), which a change to the first room's shaft, feed or lever is run behind by hand.
 //
-//   node tools/plays/three-rides.mjs [A|B|C|D|H ...] [--n 10]
+//   node tools/plays/three-rides.mjs [A|B|C|D|E ...] [--n 10]
 import '../steady.mjs';
 import { open } from '../browser.mjs';
 import { buildLevel } from '../../src/level.js';
 import { AT } from '../../src/levels/three.js';
 import { setup, SHAFT_FULL } from './three.mjs';
 
-const which = process.argv.slice(2).filter((a) => /^[ABCDH]$/.test(a));
+const which = process.argv.slice(2).filter((a) => /^[ABCDE]$/.test(a));
 const n = process.argv.includes('--n') ? Number(process.argv[process.argv.indexOf('--n') + 1]) : 10;
 const kinds = which.length ? which : ['A', 'B', 'C', 'D'];
 const f2 = (v) => (typeof v === 'number' ? v.toFixed(2) : String(v));
 const level = buildLevel('three');
 const byId = Object.fromEntries(level.parts.map((p) => [p.id, p]));
+// The shaft at its brim, to the lid: 2290 to 2350 once the feed has filled it. A lever thrown off before that leaves
+// the water short of the hatch, which a ride from rest does not make up (see the report).
+const BRIM = 2250;
 const results = [];
 
 async function trial(kind, i) {
@@ -36,8 +37,8 @@ async function trial(kind, i) {
     await ensure();
     const lever = () => game.read(() => sluice.game.byId.lever0.on);
     const box = [AT.tube.x0, AT.tube.top, AT.tube.x1, AT.floor - 1];
-    const fullAt = async (limit) => {
-      const ok = await game.waitFor(new Function(`return window.__count(${box.join(',')}).then((c) => c >= ${SHAFT_FULL});`), limit);
+    const fullAt = async (limit, n = SHAFT_FULL) => {
+      const ok = await game.waitFor(new Function(`return window.__count(${box.join(',')}).then((c) => c >= ${n});`), limit);
       return ok ? await game.gameTime() : null;
     };
     const notes = {};
@@ -57,11 +58,11 @@ async function trial(kind, i) {
       await game.waitGame(1);
       await walk({ left: true }, () => sluice.game.byId.lever0.on, 4);
       notes.on = await lever();
-    } else if (kind === 'D' || kind === 'H') {
+    } else if (kind === 'D' || kind === 'E') {
       // Stand in the bay beside the lever until the shaft is full, back through the lever (off) into the
       // alcove, a minute there, and out: through the lever (D), which throws it on, or over it (H).
       await walk({ left: true }, () => sluice.game.player.x + 5 <= 196, 4);
-      notes.fill = await fullAt(30);
+      notes.fill = await fullAt(40, BRIM);
       await walk({ right: true }, () => !sluice.game.byId.lever0.on, 6);
       await walk({ right: true }, () => sluice.game.player.x >= 232, 3);
       notes.off = !(await lever());
@@ -69,7 +70,7 @@ async function trial(kind, i) {
       await game.waitFor(() => false, 60);
       notes.minute = (await game.gameTime()) - t;
       notes.offAfter = !(await lever());
-      if (kind === 'D') {
+      if (kind === 'E') {
         await walk({ left: true }, () => sluice.game.byId.lever0.on, 6);
         notes.onAgain = await lever();
       } else {
@@ -84,14 +85,17 @@ async function trial(kind, i) {
     const inside = await walk({ left: true }, new Function(`return sluice.game.player.x + 5 <= ${tube.x1 - 4};`), 8);
     const enteredAt = await game.gameTime();
     const rideP = steer.wait(`g.player.y + 14 <= ${ledge + 6}`, 45);
-    const fillP = kind === 'D' || kind === 'H' ? Promise.resolve(notes.fill) : fullAt(40);
+    const fillP = kind === 'D' || kind === 'E' ? Promise.resolve(notes.fill) : fullAt(40);
     const [up, fill] = await Promise.all([rideP, fillP]);
+    const trace = await game.read(() => window.__rec.slice(-420).filter((_, i) => i % 30 === 0).map((r) => [+r[0].toFixed(1), +r[2].toFixed(0), +r[3].toFixed(0), +r[9].toFixed(2)].join(':')).join(' '));
+    if (process.env.RIDE_TRACE) console.log('     trace', trace);
     const stepped = await steer.holdUntil({ right: true }, `g.player.onGround && g.player.x >= ${tube.x1 + 8} && g.player.y + 14 === ${ledge}`, 6);
+    if (process.env.RIDE_TRACE) console.log('     after', await game.read(() => window.__rec.slice(-420).filter((_, i) => i % 20 === 0).map((r) => [+r[0].toFixed(1), +r[2].toFixed(0), +r[3].toFixed(0), +r[9].toFixed(2), r[8]].join(':')).join(' ')));
     await game.waitGame(0.3);
     const p = await kit.player();
     const ok = inside && up.met && stepped.met && p.onGround && p.feet === ledge;
     const last = await thrownAt();
-    return { kind, i, ok, thrown: notes.firstThrow, lever: last, enteredIn: enteredAt - (last ?? t0), topAt: up.at - (last ?? t0), onLedgeAt: stepped.at - (last ?? t0), fill: (kind === 'D' || kind === 'H' ? notes.fill : fill) === null ? null : (kind === 'D' || kind === 'H' ? notes.fill : fill) - notes.firstThrow, notes, feet: up.feet, errors: game.errors.length };
+    return { kind, i, ok, thrown: notes.firstThrow, lever: last, enteredIn: enteredAt - (last ?? t0), topAt: up.at - (last ?? t0), onLedgeAt: stepped.at - (last ?? t0), fill: (kind === 'D' || kind === 'E' ? notes.fill : fill) === null ? null : (kind === 'D' || kind === 'E' ? notes.fill : fill) - notes.firstThrow, notes, feet: up.feet, errors: game.errors.length };
   } finally {
     await game.close();
   }

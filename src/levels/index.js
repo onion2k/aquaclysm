@@ -184,7 +184,9 @@ export function lintLevel(level, kinds = KINDS) {
   // pipes of one source must hold what all their vessels hold, with a stream's worth over. Measured on
   // level three's GPU: a header laying 3379 and a gold tank 2032 under a shaft of 2130 and a riser of 2225
   // (1.26 times as much water as the vessels hold, as the rule reckons it) filled the riser to 1000 of its
-  // 2225 and stopped; the header made taller, 1.73 times, filled both and left 2300 going round.
+  // 2225 and stopped; the header made taller, 1.73 times, filled both and left 2300 going round. Each
+  // vessel's tank is now a circuit of its own, shut until its lever (the header 4578 for the shaft's 2350, the
+  // gold tank 3302 for the riser's 2340, measured), and the rule asks of each source as it did of both.
   const vessels = new Map();
   for (const pipe of level.parts) {
     const turner = typeof pipe.pump === 'string' ? level.parts.find((p) => p.id === pipe.pump) : null;

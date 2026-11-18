@@ -1,6 +1,6 @@
 # Play test of 18 November: lights from a lever, doors a player's height, and no freeze tool
 
-State: building, part 3 of 11.
+State: building, part 9 of 11. Parts 3, 4, 7, 8 and 9 are built on the branch `floodgate` and land together; none is on `main` yet.
 
 ## Context
 
@@ -196,13 +196,41 @@ Out of scope: Pumphouse's trough; any other level's layout; the liquid's window;
 ## Parts
 
 - [x] 1. Wire, first cut on Pumphouse's `lever2` and Floodgate's `lever2`: pictures in sun, cave, off, on and mid-sweep, put to the user. Check: the pictures.
-- [x] 2. The user chooses the wire's look: bolder, with glow (bezelled lamps every two tiles, a small light every eight or so); dark until thrown.
+- [x] 2. The user chooses the wire's look: bolder, with glow (bezelled lamps every two tiles, a small light every eight or so); dark until thrown. Seen built, 2026-11-18: the unlit lamps and the half-second sweep are fine as they are.
 - [ ] 3. Wires for every lever, to done. Check: criteria 1 to 4; `npm run land`.
 - [ ] 4. The door rule, level one's hatch and Pumphouse's curtains. Check: criteria 5 and 6; `npm run land`.
 - [x] 5. Floodgate sketched: the riser and the crossing, each two ways, as schematics put to the user.
 - [x] 6. The user chooses the riser and the crossing: the lever in the lift's alcove; the cistern they fill themselves.
-- [ ] 7. Floodgate's first room built. Check: criteria 7 and 8.
-- [ ] 8. The riser built. Check: criterion 9, the gem's half.
+- [x] 7. Floodgate's first room built. Check: criteria 7 and 8.
+- [x] 8. The riser built. Check: criterion 9, the gem's half.
 - [ ] 9. The crossing built, medals set. Check: criteria 9 and 10; `npm run land`.
 - [ ] 10. The freeze tool removed. Check: criteria 11 to 13; `npm run land`, every check.
 - [ ] 11. `CLAUDE.md`, `README.md` and `plans/freeze.md` say what is so; `npm run full` behind the push.
+
+## Found while building
+
+- **The lights did not pass a landing run alone** (2026-11-18, branch `wires`, 32 minutes): 17 of 20
+  held. `play:two` passed run again. `kind:frost` failed twice on a busy machine and passed 2 of 2 on
+  a quiet one. `play:three` failed at the old gold stair's freeze flight (the pilot out of fuel over
+  the middle trough) in 7 runs of 10, and in 4 of 5 with the wire's drawing switched off, against 0
+  of 5 on unchanged `main` run in turn. The cause was not found. That beat is gone with the stair, so
+  parts 3 and 4 land with Floodgate and the difference is left unexplained.
+- **The door rule finds level three's old trough ends** (runs of three), so part 4 cannot land before
+  the stair is gone: another reason the three land together.
+- **A pumped pipe that is still keeps what comes into its mouth.** Two tanks over two such pipes ran
+  dry in fifteen seconds. Each vessel's tank is now shut until its own lever (`from`), a circuit of
+  its own. Lint: `VESSEL`, and a stage that works a pit a lever fills must work the lever.
+- **A full shaft at rest stood 2 pixels under a cap at the ledge's height,** and a floater was 12 short.
+  The way out is now a two-tile hatch at the ledge with one open tile over it: the water stands at that
+  tile's sill, fed or not. A shaft shut off part-full leaves a floater short of the hatch; a held jet
+  takes them out (fed 3, 5 and 7 seconds and shut: out each time, on the GPU).
+- **A cistern of glass cannot be built as it was sketched.** Anything solid in the pit is stood on, a
+  tank fills there, and the pit is crossed dry: the proof said so of glass walls, a rock floor and a
+  plinth. As built it is hatch all through, four tiles deep, its lower half a tile narrower each side
+  so that no run is over two tiles; dry, a player falls through it. Put to the user, since it is a
+  container all of whose sides open, which is what the play test spoke against.
+- **The stuck hunt of level three** (GPU, 16 minutes, 415 places): nothing found in the seven stages
+  swept. Five stages with a place of their own were not carried to, and "the cistern full" was swept
+  with the cistern dry (the carry does not fill it): the full cistern is held by the play alone.
+- **The play's clock runs from 117 to 142 seconds** over five clean runs (117.0, 120.1, 131.1, 132.0,
+  141.8): the tipper's throws and the door's wait. Medals are set from 120.1.

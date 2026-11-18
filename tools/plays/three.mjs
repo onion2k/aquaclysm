@@ -1,12 +1,14 @@
 // Level three, Floodgate, played through by tools/play.mjs on the real liquid: the first lever thrown by
-// walking out of the alcove; the shaft filling from the pipe the lever turns on, and the player, who has
-// walked in and done nothing, carried to its top and out onto the ledge; the riser over the ledge's end
-// tried dry (a burn from its floor takes its low gem and falls short of the high ones); the lift ridden
-// on the well's water; the second lever of the pair thrown at the dead end of the lift's alcove, which
-// fills the riser, and the riser floated up to its golden gem and left by the hatch at its top and the
-// chute down to the corridor; the fork's lever thrown both ways and the fountain carrying the player
-// up; the floor of the shallows walked across, with the second lever thrown on the way; the tipper
-// winding the wheel and the last door; the exit; and the run kept as level three's best.
+// walking out of the alcove; the shaft filling from the header tank the lever opens, and the player, who has
+// walked in and done nothing, carried to its top and out through its hatch onto the ledge; the riser over the
+// ledge's end tried dry (a burn from its floor takes its low gem and falls short of the high ones); the lift
+// ridden on the well's water; the second lever of the pair thrown at the dead end of the lift's alcove, which
+// opens the gold tank and fills the riser, and the riser floated up to its golden gem and left by the hatch at
+// its top and the chute down to the corridor; the fork's lever thrown both ways and the fountain carrying the
+// player up; the cistern in the pit under the shallows filled by the second lever, flown to on one tank and
+// floated in while the tank refills, and flown on to the far bank, where the third lever, thrown, finds the
+// tipper dry; back over the full cistern, the second lever thrown off, and across again; the tipper winding
+// the wheel and the last door; the exit; and the run kept as level three's best.
 //
 // Flights are flown with the real controls, held by the plays' pilot (tools/plays/pilot.js), which
 // runs in the page and decides the controls once every step of the game, steering to a list of points
@@ -35,6 +37,10 @@ export const FILLS = 12;
 // The seconds from the second lever's throw to the riser's being full (2000 particles), at the most: 7.9
 // in the play, 9 to 10 with the stock still arriving.
 export const RISES = 12;
+// The particles the cistern holds when it is full to its rim (4 tiles deep, 6 across at the top): 650 to 690 once the stream has
+// filled it, kept for as long as it was watched (a minute); counted full from this many, in 3 seconds of the second lever at the most.
+export const CISTERN_FULL = 580;
+export const CISTERNS = 8;
 
 // The helpers the beats share, made from the level and the kit: nothing here touches the page until a
 // beat calls it. `ensure` puts the play's record and its pilot in the page if they are not there, as
@@ -59,7 +65,7 @@ export function setup({ read, waitFor, gameTime, byId }) {
         return n;
       };
     });
-    return steer.record('__rec', `(g) => [g.time, g.byId.lever0.on ? 1 : 0, g.player.x, g.player.y + 14, g.byId.tipper.state, g.byId.door.open, g.byId.wheel.omega, g.byId.lever2.on, g.player.onGround ? 1 : 0, g.player.wet, g.player.fuel, g.byId.leverG.on ? 1 : 0]`, 40000);
+    return steer.record('__rec', `(g) => [g.time, g.byId.lever0.on ? 1 : 0, g.player.x, g.player.y + 14, g.byId.tipper.state, g.byId.door.open, g.byId.wheel.omega, g.byId.lever2.on, g.player.onGround ? 1 : 0, g.player.wet, g.player.fuel, g.byId.leverG.on ? 1 : 0, g.byId.lever3.on && !g.byId.lever2.on ? 1 : 0]`, 40000);
   };
   // A flight through points (tools/plays/pilot.js says what a point is).
   const pilot = (points, limit = 12) => steer.fly(points, limit);
@@ -329,28 +335,82 @@ export const beats = [
   {
     stage: 'the fountain running',
     async run(kit) {
-      const { read, waitGame, waitFor, gameTime, check, shot, f2, ensure, steer, fly, player, walk, farBank } = kit;
+      const { read, waitGame, waitFor, gameTime, check, shot, f2, ensure, steer, fly, player, walk, farBank, nearBank } = kit;
       await ensure();
 
-      // ---- Beat four: the shallows, for now a floor. Along it from the ledge at the fountain's head,
-      // over the second lever on the near bank, which throws it on the way, to the far bank: the
-      // crossing is built in the next part, and this is the walk it will replace.
-      console.log('-- beat four: the shallows, a floor');
+      // ---- Beat four: the shallows and the cistern. The second lever, on the near bank, is thrown on by
+      // walking on from the fountain's head: the stream falls into the cistern in the pit, which fills in a
+      // few seconds and keeps what it is given. The player flies to it on one tank, lands afloat, floats
+      // while the tank refills, and flies on to the far bank, where the third lever is in the way: thrown
+      // on, it finds the tipper dry, since the stream is still going into the cistern. Back over the full
+      // cistern to the near bank, where the second lever is thrown off by landing in it, and across again:
+      // the stream goes on to the tipper.
+      console.log('-- beat four: the shallows and the cistern');
       const throw2 = await walk({ right: true }, () => sluice.game.byId.lever2.on, 6);
-      // When it was thrown, by the game's clock, from the step record: the step it last came on.
-      const lever2T = await read(() => window.__rec.findLast((s, i, r) => s[7] && i > 0 && !r[i - 1][7])?.[0] ?? null);
+      const lever2On = await read(() => window.__rec.findLast((s, i, r) => s[7] && i > 0 && !r[i - 1][7])?.[0] ?? null);
       check(
-        'walked on from the fountain\'s head, the second lever is thrown on and the second flap swings',
-        throw2 && lever2T !== null && (await waitFor(() => sluice.game.byId.flap2.at === 6, 2)),
+        'walked on from the fountain\'s head, the second lever is thrown on and the flap over the cistern swings',
+        throw2 && lever2On !== null && (await waitFor(() => sluice.game.byId.flap3.at === 6, 2)),
         `the player at ${await read(() => `${sluice.game.player.x.toFixed(1)},${(sluice.game.player.y + 14).toFixed(1)}`)}`,
       );
+      await steer.walkTo(nearBank - 6, 4);
       await shot('6-lever2');
-      const across = await steer.walkTo(farBank + 20, 16);
+      const cis = [AT.cistern.x0 + 1, AT.cistern.rim, AT.cistern.x1 - 1, AT.cistern.floor - 1];
+      const filled = await kit.until(cis, CISTERN_FULL, CISTERNS + 6);
+      const dry = await kit.count(...cis);
+      check(`the stream fills the cistern within ${CISTERNS} seconds of the second lever`, filled !== null && filled <= CISTERNS, `${filled === null ? 'never' : f2(filled) + 's'} after the throw at the latest; ${dry} particles`);
+      await shot('6-cistern-full');
+    },
+  },
+  {
+    stage: 'the cistern full',
+    async run(kit) {
+      const { read, waitGame, waitFor, gameTime, check, shot, f2, ensure, steer, fly, player, walk, farBank, nearBank } = kit;
+      await ensure();
+      const cis = [AT.cistern.x0 + 1, AT.cistern.rim, AT.cistern.x1 - 1, AT.cistern.floor - 1];
+      // The middle of the cistern: its water, afloat.
+      const mid = ((AT.cistern.x0 + AT.cistern.x1 + 1) / 2) * TILE;
+      const toCistern = (from) => fly('over the pit to the cistern, and afloat in it', [{ x: from, feet: 204, tol: 6, pass: true }, { x: mid, feet: 212, tol: 6, pass: true }, { x: mid, feet: 232, drop: true, wet: 0.7, paced: true }], 10);
+      const aboard = await toCistern(nearBank - 6);
+      const afloat = await steer.wait('g.player.wet > 0.7 && g.player.fuel >= 0.99', 14);
+      const inWater = await player();
+      check('flown to on one tank, the player lands afloat in the cistern and floats while the tank refills', aboard && afloat.met, `afloat at ${f2(inWater.x + 5)},${f2(inWater.feet)}, wet ${f2(inWater.wet)}, fuel ${f2(inWater.fuel)}`);
+      await shot('6-afloat');
+      const onward = await fly('on to the far bank', [{ x: mid, feet: 206, tol: 5 }, { x: farBank - 40, feet: 206, tol: 8, pass: true }, { x: farBank + 12, feet: 214, tol: 8, pass: true }, { x: farBank + 12, land: true, tol: 3 }], 10);
       await waitGame(0.3);
       const far = await player();
-      const farT = await gameTime();
-      check('and on along the floor of the shallows, the far bank is reached', across.met && far.x >= farBank && far.onGround, `at ${f2(far.x + 5)},${f2(far.feet)}, ${f2(farT - lever2T)}s after the second lever`);
+      check('and flown on to the far bank', onward && far.x >= farBank && far.onGround, `at ${f2(far.x + 5)},${f2(far.feet)}`);
       await shot('8-far-bank');
+      // The third lever is in the way to the hall, and is thrown by walking on into it: a player who finds it
+      // thrown off (it is thrown every time it is walked into) goes back out of it and in again.
+      const throw3 = async () => {
+        for (let i = 0; i < 3 && !(await read(() => sluice.game.byId.lever3.on)); i++) {
+          await walk({ right: true }, () => sluice.game.byId.lever3.on, 4);
+          if (!(await read(() => sluice.game.byId.lever3.on))) await walk({ left: true }, new Function(`return sluice.game.player.x + 10 <= ${AT.lever3.x * TILE};`), 3);
+          await waitGame(0.6);
+        }
+        return read(() => sluice.game.byId.lever3.on);
+      };
+      const lever3 = await throw3();
+      await walk({ left: true }, new Function(`return sluice.game.player.x + 10 <= ${AT.lever3.x * TILE};`), 3);
+      await waitGame(8);
+      const dryTipper = await read(() => ({ fill: sluice.game.byId.tipper.fill, state: sluice.game.byId.tipper.state, wheel: sluice.game.byId.wheel.progress }));
+      check('the third lever thrown, the tipper is dry while the stream goes into the cistern', lever3 && dryTipper.wheel === 0 && dryTipper.fill < 5, JSON.stringify(dryTipper));
+      // Back over the full cistern to the near bank, landing in the second lever, which throws it off.
+      const there = await toCistern(farBank + 6);
+      await steer.wait('g.player.wet > 0.7 && g.player.fuel >= 0.99', 14);
+      const back = await fly('back to the near bank', [{ x: mid, feet: 206, tol: 5 }, { x: nearBank - 20, feet: 204, tol: 8, pass: true }, { x: nearBank - 8, land: true, tol: 4 }], 10);
+      const off = await waitFor(() => !sluice.game.byId.lever2.on, 3);
+      const kept = await kit.count(...cis);
+      check('back over the full cistern, landing in the second lever throws it off, and the cistern has kept its water', there && back && off && kept >= CISTERN_FULL, `${kept} particles in it; the player at ${await read(() => `${sluice.game.player.x.toFixed(1)},${(sluice.game.player.y + 14).toFixed(1)}`)}`);
+      await shot('6-back');
+      const again = await toCistern(nearBank - 6);
+      await steer.wait('g.player.wet > 0.7 && g.player.fuel >= 0.99', 14);
+      const second = await fly('on to the far bank again', [{ x: mid, feet: 206, tol: 5 }, { x: farBank - 40, feet: 206, tol: 8, pass: true }, { x: farBank + 12, feet: 214, tol: 8, pass: true }, { x: farBank + 12, land: true, tol: 3 }], 10);
+      await waitGame(0.3);
+      const lever3Again = await throw3();
+      const farT = await gameTime();
+      check('and across again, with the third lever left thrown on, the second thrown back off', again && second && lever3Again && !(await read(() => sluice.game.byId.lever2.on)), `on the far bank ${f2(farT)}s`);
 
       console.log('-- beat five: the tipper and the last door');
       const tipX = (AT.tipper.x + AT.tipper.w) * TILE;
@@ -365,6 +425,18 @@ export const beats = [
       // in a second and a half or so, and a gap seen a quarter of a second late, as a look every quarter
       // second sees it, was once too short to walk under the arc in. And the flight down begins on the
       // step the gap is seen, with no step lost between them.
+      // The third lever is in the way to the hall, and walked into once more it is thrown off: a player who sees its
+      // lamps red goes back into it, and out.
+      if (!(await read(() => sluice.game.byId.lever3.on))) {
+        await walk({ left: true }, new Function(`return sluice.game.player.x + 5 <= ${AT.lever3.x * TILE - 4};`), 4);
+        await waitGame(0.6);
+        await walk({ right: true }, () => sluice.game.byId.lever3.on, 3);
+        await walk({ right: true }, new Function(`return sluice.game.player.x + 5 >= ${(AT.lever3.x + 2) * TILE - 2};`), 3);
+      }
+      const lever3Final = await read(() => sluice.game.byId.lever3.on);
+      // When the stream was sent on: the last step the third lever came on with the second off.
+      const lever2T = await read(() => window.__rec.findLast((s, i, r) => s[12] && i > 0 && !r[i - 1][12])?.[0] ?? null);
+      check('and with the third lever on and the second off, the stream is sent on to the tipper', lever3Final && lever2T !== null, `sent at ${f2(lever2T)}s`);
       const gapSeen = `(() => { const s = g.byId.tipper.state; if (s === 'open') arg.open = true; if (arg.open && s === 'back') { arg.open = false; arg.gaps++; } return arg.gaps === 2; })()`;
       const [gapAt, downAt] = await steer.chain(steer.spec.drive({}, gapSeen, 25, { open: false, gaps: 0 }), steer.spec.fly([{ x: tipX + 14, feet: 270, tol: 10 }, { x: tipX + 50, land: true, tol: 12 }], 8));
       const gap = gapAt.met;
