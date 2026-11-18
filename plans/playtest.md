@@ -1,6 +1,6 @@
 # Play test of 18 November: lights from a lever, doors a player's height, and no freeze tool
 
-State: building, part 9 of 11. Parts 3, 4, 7, 8 and 9 are built on the branch `floodgate` and land together; none is on `main` yet.
+State: building, part 10 of 11. Parts 1 to 9 landed on `main` together on 2026-11-18, from the branch `floodgate`.
 
 ## Context
 
@@ -197,13 +197,13 @@ Out of scope: Pumphouse's trough; any other level's layout; the liquid's window;
 
 - [x] 1. Wire, first cut on Pumphouse's `lever2` and Floodgate's `lever2`: pictures in sun, cave, off, on and mid-sweep, put to the user. Check: the pictures.
 - [x] 2. The user chooses the wire's look: bolder, with glow (bezelled lamps every two tiles, a small light every eight or so); dark until thrown. Seen built, 2026-11-18: the unlit lamps and the half-second sweep are fine as they are.
-- [ ] 3. Wires for every lever, to done. Check: criteria 1 to 4; `npm run land`.
-- [ ] 4. The door rule, level one's hatch and Pumphouse's curtains. Check: criteria 5 and 6; `npm run land`.
+- [x] 3. Wires for every lever, to done. Check: criteria 1 to 4; `npm run land`.
+- [x] 4. The door rule, level one's hatch and Pumphouse's curtains. Check: criteria 5 and 6; `npm run land`.
 - [x] 5. Floodgate sketched: the riser and the crossing, each two ways, as schematics put to the user.
 - [x] 6. The user chooses the riser and the crossing: the lever in the lift's alcove; the cistern they fill themselves.
 - [x] 7. Floodgate's first room built. Check: criteria 7 and 8.
 - [x] 8. The riser built. Check: criterion 9, the gem's half.
-- [ ] 9. The crossing built, medals set. Check: criteria 9 and 10; `npm run land`.
+- [x] 9. The crossing built, medals set. Check: criteria 9 and 10; `npm run land`.
 - [ ] 10. The freeze tool removed. Check: criteria 11 to 13; `npm run land`, every check.
 - [ ] 11. `CLAUDE.md`, `README.md` and `plans/freeze.md` say what is so; `npm run full` behind the push.
 
@@ -228,7 +228,8 @@ Out of scope: Pumphouse's trough; any other level's layout; the liquid's window;
   tank fills there, and the pit is crossed dry: the proof said so of glass walls, a rock floor and a
   plinth. As built it is hatch all through, four tiles deep, its lower half a tile narrower each side
   so that no run is over two tiles; dry, a player falls through it. Put to the user, since it is a
-  container all of whose sides open, which is what the play test spoke against.
+  container all of whose sides open, which is what the play test spoke against: they kept it
+  (2026-11-18).
 - **The stuck hunt of level three** (GPU, 16 minutes, 415 places): nothing found in the seven stages
   swept. Five stages with a place of their own were not carried to, and "the cistern full" was swept
   with the cistern dry (the carry does not fill it): the full cistern is held by the play alone.

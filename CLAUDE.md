@@ -14,7 +14,7 @@ is being grown; _What is not held_ is long.
 ## Commands
 
     node serve.mjs            the game at http://localhost:5190 (or $PORT); every session played from it is kept in recordings/
-    npm run check             the quick check: every module parses, then steady, rules, lint, golden, jet, down, slots, sparks, drawn, shapes, reach of every level (its
+    npm run check             the quick check: every module parses, then steady, rules, lint, golden, jet, down, unstick, slots, sparks, drawn, shapes, reach of every level (its
                               stages on worker threads), the wander's Node check, the recording's two (tools/watch/check.mjs, server.mjs), the check of the map below, and every kind's Node check, tools/kinds/<k>.mjs
                               (156 s on 2026-11-15, with five levels)
     npm run land              what a change waits for before it lands: the quick check, then the checks that hold the files it touched
@@ -33,6 +33,7 @@ is being grown; _What is not held_ is long.
     node tools/golden.mjs     a recorded trace of level one, in Node; --check fails at the first step that differs
     node tools/down.mjs       the down burn, in Node: standing, falling, diving, and never a way up; with down unpressed
                               the game is step for step what it was
+    node tools/unstick.mjs    a solid that moves into the player puts them in the nearest free spot, never through a wall
     node tools/jet.mjs        the jetpack, in Node: for every pack a gift can make, no way of tapping climbs higher
                               than holding, and a caught fall and a hover are what they were
     node tools/slots.mjs      the queue for CPU-adapter browsers: never more than three across the machine
