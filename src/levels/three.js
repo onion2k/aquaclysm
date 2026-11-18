@@ -1,107 +1,136 @@
-// Level three, Floodgate: the freeze tool, routing and the water toys. Content only: nothing here
-// moves, and nothing here is a rule. The player arrives holding the twin burner and the magnet
-// (`assumes`), and finds the frost coil in the first room.
+// Level three, Floodgate: levers that fill things, routing and the water toys. Content only: nothing
+// here moves, and nothing here is a rule. The player arrives holding the twin burner and the magnet
+// (`assumes`).
 //
 // The twin burner lifts the player nearly twenty tiles from standing, so every height in this
 // file is set against that: what must be out of reach is more than twenty tiles over the nearest
 // place to stand, and what must be in reach is under sixteen. The level is drawn by carving open
 // space out of solid rock, so that what is not carved is wall.
 //
+// It was built round the freeze tool, which the owner took out of the game after playing it, and what
+// is said here is what the room was made into when it went. Of the three places the tool was needed,
+// the owner decided from his sketches on 2026-11-18 that "a lever fills the shaft" (the shaft has a
+// solid floor, fills and stays full), that the golden gem is up a riser whose lever is "in the lift's
+// alcove", and that the shallows are rebuilt by a later part: until then they are a plain floor.
+//
 // The beats, in the order the player meets them, and why each is laid out as it is:
 //
-//   1. The coil room. The player starts in a low alcove under the ledge, at the room's right end,
-//      and the coil's plinth stands on the floor just outside it, in a bay under the ledge's end, so
-//      that walking out of the alcove takes it before anything else (see the start). The ledge
-//      overhead, the corridor's mouth, is twenty-three tiles up, which the twin burner cannot reach
-//      from anywhere the player can stand, and nothing else in the room is to be stood on. Beside the
-//      plinth is a tall glass shaft, two tiles wide inside, standing on the floor and open at its top
-//      onto the ledge, with a door into it at its foot (a hatch, which holds the water and lets the
-//      player through); and on the bay's wall beside the door, a picture of what to do there.
-//   2. The shaft. A pipe from the upper tank lets a stream out at the shaft's foot, and the shaft's
-//      floor leaks it away as fast as it comes, through openings that are each narrower than the
-//      player, into a trap under the floor (see the trap), so the shaft only ever holds a puddle. The
-//      player walks in, stands in it, and presses the freeze once, anywhere on the floor: the frost
-//      reaches from four pixels under the feet to thirteen, and the openings are all within that of
-//      every place there is to stand, so one press plugs the leak. The shaft fills in about eight
-//      seconds and the player, doing nothing, floats up with the water to its top, where the ledge is
-//      a walk to the right. The frost lasts twenty-five seconds and more, so there is time to spare;
-//      after it the shaft drains, and a player still in it sinks back with the water to the floor and
-//      can press again. Nothing is aimed, and nothing is lost by being slow. Three things are not
-//      yet as that says, measured on the GPU on 2026-11-14 and 15 and worked round by
-//      tools/plays/three.mjs (`SETTLED`, `SLOTS_FULL`, `STAND`), which says the counts. A press made
-//      before the trap under the floor has stood full, about seven and a half seconds into the
-//      level, freezes a few cells or none and leaves a slow leak; it costs one of the three charges,
-//      which is back in eight seconds, and the next press plugged the leak five times in five. About
-//      one press in two made the moment a player sinks back fails the same way, before the slots
-//      have filled again a second or two on. And a player who stands still is lifted about fourteen
-//      pixels onto the stream four seconds on and pushed to the left lip: pressed from there after
-//      six seconds it plugged ten times in ten, after ten seconds eight in ten. Standing the trap
-//      full from the start with pools was tried six ways: each that filled the slots in time left a
-//      puddle twenty to forty pixels deep, which floats the player, since a pool's drained water is
-//      laid back in the pool and goes round the trap for good. It wants laid water that goes home
-//      somewhere else, which no kind gives yet.
-//      The lesson is the one only frost teaches: it stops water.
-//   3. The fork. Along the corridor, a lever on its floor throws the flap under the fork's tank:
+//   1. The first room. The player starts in a low alcove under the ledge, at the room's right end,
+//      and a lever stands on the floor just outside it, in a bay under the ledge's end, so that
+//      walking out of the alcove throws it before anything else (see the start). The ledge overhead,
+//      the corridor's mouth, is twenty-three tiles up, which the twin burner cannot reach from anywhere
+//      the player can stand, and nothing else in the room is to be stood on. Beside the lever is a tall
+//      glass shaft, two tiles wide inside, standing on the floor and open at its top onto the ledge,
+//      with a door into it at its foot (a hatch, which holds the water and lets the player through).
+//   2. The shaft. The lever turns on a pipe (`feed`), from under the upper tank's mouth to a spout in
+//      the shaft's right side at a standing player's chest, thrown left. The shaft has a floor of rock
+//      and no leak, so what the pipe lets out stays, and fills it to the brim, which is the cap on its
+//      right wall at the ledge's height: it fills in about nine seconds from the lever (measured on the
+//      GPU, 2026-11-18, the lever thrown in the level's first second: the player at its top eight and a
+//      half seconds after, with no key held, and on the ledge a second after that), holds 2130 particles
+//      full, and never drains: what the pipe lets out after it is full runs over the cap onto the ledge's
+//      drain and goes home to its tank. The player walks in and does nothing, and the water carries them
+//      to the ledge, a walk to the right. A burn held from the shaft's floor falls short of the ledge
+//      (the proof says so, and the play), so the water is the way up; and a player who threw the lever off
+//      again (walking into the alcove and out) has lost nothing, for the shaft does not drain.
+//      Left full with the feed off, the shaft settles 2 pixels under its cap (1950 particles of its 2140), and
+//      a player floats with their feet 10 under the surface, so 12 under the ledge, where a walk up is 4
+//      at most: with nothing running over the cap a player who does nothing is not carried out (a tap of
+//      the jet is). Every way from the alcove to the shaft's door crosses the lever's box, which throws it
+//      on, so a player walking there has the feed running; only a hop over the lever keeps it off
+//      (tools/plays/three-rides.mjs, `H`, which fails, and `A` to `D`, forty rides, which do not).
+//      The pipe is pumped by the lever, and while the lever is off it keeps every drop that comes into
+//      its mouth, as a pump that is still does: so the two tanks over it run into it for the first
+//      dozen seconds of the level, and are dry but for a film when it ends (gold 210 and upper 150
+//      particles of the 2030 and 4620 they are laid with), and the water waits in the pipes for the
+//      lever. Nothing spills on the ledge while it waits.
+//   3. The riser, over the ledge's end beside the corridor's mouth, a closed glass tube two tiles wide
+//      standing on a slab, and the golden gem at its top. It is taller than a held burn reaches: from its
+//      floor, the player's feet at 224, a held burn takes the head up to 51.6 pixels (the feet 158.4 up of
+//      the twin burner, and the player 14 tall), and its gems are at 150, 40 and 28, a gem's lower edge
+//      5 under its middle: the low one is passed on the way up, and the high one's lower edge, 45, is
+//      6.6 pixels clear of the head's top (the proof takes a gem at 47 from the floor, and not at 44), so
+//      a burn takes the low one and nothing higher, and the two high ones are had only afloat. Its door is a two-tile hatch in its left wall at the foot, from
+//      a sill a tile wide at the slab's left end, which a burn up the column beside the upper tank's
+//      right wall (two tiles wide, so the player can go up it; one was too narrow) puts the player on.
+//      What it cannot hold runs out of a slot a tile high at the top of its left wall (too small for the
+//      player), and falls into the gold tank under it, whose right wall is the riser's; and a hatch two
+//      tiles tall in its right wall at the top lets the player out into a chute in the rock, two tiles
+//      wide, that drops to the corridor's ceiling: a way out and not a way in, since from the corridor's
+//      floor a held burn takes the feet to 122, 90 pixels under the hatch's foot (the play measures it, and the proof's
+//      `not` for the golden gem holds it). The alcove at the lift's top is cut to start two tiles
+//      further along than it was, so that a tile of rock stands between it and the chute: otherwise
+//      the chute is a way in from the alcove, over the lift.
+//      A second pipe (`rise`) pumped by a second lever, `leverG`, at the dead end of the lift's alcove
+//      at the far end of the corridor, takes the water from under the header to a spout at the riser's
+//      foot. The lever is thrown on the first step of a visit, so it stands at the dead end and not in
+//      the way of the gems, which the magnet brings to the player without their touching it. Its line of
+//      lights, which the lever's picture draws, leads back to the riser's foot. Full, the riser holds
+//      2225 particles, and fills in about eight seconds from that lever.
+//      What the two hold, and the tanks over them: the shaft's 2130 and the riser's 2225 are out of the
+//      stream for good, since neither has a drain, and the gold tank (laid with 2030) and the upper tank
+//      (4620) hold 6650 between them, so that with both full 2300 are left to go round, which is the
+//      stream: the upper tank holds 700 and the gold tank 400 of them, and the pipes' wait lists the rest.
+//      A header of the gold tank's size alone, as the old tank, did not fill the riser: it filled to
+//      1000 of 2225 and stopped. The kit says so now (`lintLevel`, `VESSEL`: the water over pumped pipes must
+//      be 1.4 times what their vessels keep, and this level's is 1.73).
+//   4. The fork. Along the corridor, a lever on its floor throws the flap under the fork's tank:
 //      left (as it starts), the stream fills a shallow well and the lift beside it rises to an
 //      alcove of gems; right, the stream runs off in a channel and the fountain wakes. The fountain
 //      is at the corridor's far end, down a drop, with a wall beside its nozzle to walk into, and
 //      lifts the player twenty-five tiles to a ledge of grate, five more than the burner reaches.
-//   4. The shallows, at the fountain's head: a basin a tile deep lying on hatches, which hold water
-//      and not the player, over a pit as deep as the fountain is tall. Walked into, it lets the
-//      player through to the low floor beside the fountain; flown over, it is too wide for one
-//      tank under its low roof. Frozen ahead, it is stood on: a hover's flame blows the water from
-//      under the player, so the pulse that leaves ice to stand on is the one pressed on the way down,
-//      the flame let go a moment before, as the feet come within a few pixels of the water; pressed
-//      from the hover itself it leaves a few cells, or none. A crate floats at its
-//      near end: a still platform to stand on and freeze from, and nothing more, since the shallows
-//      carry no current (see the far side).
-//   5. The far side. The second lever, on the near bank, sends the fork's stream on along a channel
+//   5. The shallows, at the fountain's head: for now a floor, from the near bank to the far, a tile
+//      lower than the ledge and level with the far bank, over a pit as deep as the fountain is tall, which
+//      is shut over and still has its gem and the way in along the low floor. The crossing is built in
+//      the next part: the pit under it is too wide for one tank under the low roof.
+//   6. The far side. The second lever, on the near bank, sends the fork's stream on along a channel
 //      in the shallows' roof that steps down a tile at a time and pours into the tipper. The tipper
 //      throws across the hall onto the wheel, three throws of which wind the last door; the
 //      way to the door is along the hall floor, under the arc. The exit is beyond.
 //
-// Off the main line: the gold stair, in the coil room over the ledge, the middle trough and the high
-// trough, out of one falling stream; and four sprouts.
+// Off the main line: the riser, and four sprouts.
 //
-// There is no quicker way past the coil room than its lesson: the shaft is the only way up, and the
-// press is made as soon as the player is in it.
-import { sheet, maskOf, TILE, CELL, W, H, ROCK, METAL, GLASS, GRATE, HATCH, DRAINPIT, LIP, EMPTY } from './grid.js';
+// There is no quicker way past the first room than its lesson: the shaft is the only way up, and the
+// lever is thrown as soon as the player walks out of the alcove.
+import { sheet, maskOf, TILE, W, H, ROCK, METAL, GLASS, GRATE, HATCH, EMPTY } from './grid.js';
 import { T } from '../tuning.js';
 
 // Where things are, in tiles, so that the parts, the stages and the play script read one place.
 export const AT = {
-  // The coil room: its floor, the frost coil's plinth and the glass shaft.
+  // The first room: its floor, the first lever and the glass shaft.
   floor: 58,
-  // The start, in the alcove under the ledge, and the coil's plinth just outside it (see the start).
+  // The start, in the alcove under the ledge, and the first lever just outside it (see the start).
   start: 29,
   alcove: { x0: 28, x1: 30, y: 53 },
-  plinth: 27,
+  lever0: { x: 26, y: 56 },
   // The glass shaft: its inside, two tiles wide from `x0` to `x1`, from the upper tank's floor
   // (`top`) down to the room's floor, with a wall of glass either side and a door at the right foot.
   tube: { x0: 20, x1: 21, top: 32 },
   // The bay under the ledge's end, between the shaft and the alcove, from this row to the floor.
   bay: 45,
-  // The trap under the shaft's floor: the chamber under it from row `y` to the level's foot, and the
-  // riser two tiles wide from `riser`, in the rock beside the shaft, whose drain is in row `drain`,
-  // a tile over the shaft's floor (see the trap).
-  trap: { y: 60, riser: 15, drain: 56 },
-  // The mains lever, under the bay's floor.
-  mains: { x: 25 },
-  // The cascade, top to bottom: the gold tank under the roof, two troughs (hatch, so that only
-  // frozen water in them can be stood on), each spilling over its left lip into the one below, and
-  // the upper tank over the shaft. Each trough is its row of water and the tiles it spans.
-  gold: { x0: 3, y0: 6, x1: 25, y1: 10, mouth: 23 },
-  high: { x0: 21, x1: 25, y: 14 },
-  mid: { x0: 13, x1: 23, y: 22 },
-  upper: { x0: 2, y0: 24, x1: 22, y1: 31, mouth: 18 },
+  // The mains lever, shut away in the rock of the level's far top corner, where no one goes.
+  mains: { x: 172, y: 2 },
+  // The cascade, top to bottom: the gold tank under the roof, over the upper tank (the header) that
+  // spans the room over the shaft. Each is its box in tiles, its walls included, and its mouth, from
+  // `m0` to `m1`.
+  gold: { x0: 3, y0: 6, x1: 25, y1: 10, mouth: 10 },
+  upper: { x0: 2, y0: 20, x1: 21, y1: 31, m0: 17, m1: 18 },
   // The pipe from under the upper tank's mouth to the foot of the shaft: its intake's column, and
   // the row of its spout, in the shaft's right side at a standing player's chest (see the feed).
   feed: { x: 18, spout: 56 },
+  // The riser, a closed glass tube on a slab over the ledge's end (see the riser): its inside from
+  // row `top` to the row over the slab's `floor`, two tiles wide; in its left wall the slot a tile high
+  // at `slot` and the door two tiles tall from row `door`, with the sill at `sill` to stand on; in its
+  // right wall the hatch out at `out`, into the chute; and the second pipe's intake, `mouth`, under the
+  // header, and its spout row, `spout`, at the riser's foot.
+  riser: { x0: 26, x1: 27, top: 1, floor: 28, slot: 2, door: 26, sill: 24, out: 2, chute: { x0: 29, x1: 30 }, spout: 26, mouth: 17 },
+  // The second lever, at the dead end of the lift's alcove (see the riser).
+  leverG: { x: 32, y: 11 },
   // The ledge the shaft's water carries the player up to, which is the floor of the corridor to the
   // fork, and which runs on over the bay to the shaft's cap.
   ledge: 35,
   // The fork: the tank that feeds it, the hinge and mouths, the well and the lift beside it.
-  fork: { x0: 30, y0: 1, x1: 62, y1: 8, m0: 54, m1: 55 },
+  fork: { x0: 32, y0: 1, x1: 64, y1: 8, m0: 54, m1: 55 },
   hinge: { x: 55, y: 12 },
   well: { x: 49, y: 14, w: 6, h: 4 },
   lift: { x: 42, w: 6, travel: 22 },
@@ -112,10 +141,9 @@ export const AT = {
   nozzle: { x: 66, y: 50 },
   head: 26,
   lever2: { x: 72, y: 24 },
-  // The shallows: their water, the hatch they lie on, the low roof over them, and the far bank.
+  // The shallows: their floor, the low roof over them, and the far bank.
   shallows: { x0: 74, x1: 110, y: 27 },
   roof: 22,
-  island: 88,
   // The second flap, at the end of the channel from the fork, and the far side: the tipper on its
   // ledge, the wheel and the last door.
   hinge2: { x: 120, y: 19 },
@@ -130,9 +158,9 @@ function build() {
   const carve = (x0, y0, x1, y1) => fill(x0, y0, x1, y1, EMPTY);
   const a = AT;
 
-  // The coil room. It is the whole height of the level, because it holds the shaft and the gold
-  // stair above it. Its floor is low in the level so that the ledge is out of the twin burner's reach
-  // from the floor (23 tiles) and the top of the stair is out of its reach from the ledge.
+  // The first room. It is the whole height of the level, because it holds the shaft, the cascade over
+  // it and the riser. Its floor is low in the level so that the ledge is out of the twin burner's reach
+  // from the floor (23 tiles).
   carve(2, 2, 27, a.floor - 1);
   // The glass shaft, standing on the room's floor beside the ledge: real walls, which the player
   // cannot pass and water cannot, but for the door at its right foot, from the bay (a hatch, which
@@ -145,89 +173,58 @@ function build() {
   fill(sh.x1 + 1, a.ledge + 1, sh.x1 + 1, a.floor - 1, GLASS);
   fill(sh.x1 + 1, a.ledge, sh.x1 + 1, a.ledge, METAL);
   fill(sh.x1 + 1, a.floor - 2, sh.x1 + 1, a.floor - 1, HATCH);
-  // The ledge runs on from the corridor's mouth to the shaft's cap, over a bay where the coil's
-  // plinth, the wall picture and the shaft's door are; and where it meets the cap it is a drain, so
-  // that what the full shaft spills over its cap goes back to its tank.
+  // The ledge runs on from the corridor's mouth to the shaft's cap, over a bay where the first lever
+  // and the shaft's door are; and where it meets the cap it is a drain, so that what
+  // the full shaft spills over its cap goes back to its tank.
   fill(sh.x1 + 2, a.ledge, 27, a.bay - 1, ROCK);
   drain(sh.x1 + 2, sh.x1 + 3, a.ledge);
-  // The leak is a trap, as under a sink. The shaft's floor is two lips two tiles deep, each a wall a
-  // cell thick at the left of its tile, so the floor is two slots six pixels wide (narrower than the
-  // player, who stands on the lips and never goes in) down to a chamber, which rises at its far end
-  // into a riser drained a tile over the shaft's floor. So the slots always stand full of still,
-  // dense water, whatever the shaft holds: drained level with the floor, the water in them stood a
-  // few pixels under its top and thin where the stream ran down, and one press in eight left a gap.
-  // The frost freezes no cell within four pixels of the player and none more than thirteen from the
-  // middle of their feet: in a shaft two tiles wide, every place to stand has both slots within
-  // that, and a press freezes three or four rows of both right across. With the slots a tile deep,
-  // the frost reached past their foot into the chamber and now and then left a gap there. Three
-  // tiles wide, a slot a tile wide in the middle drained too slowly (the puddle stood thirty pixels
-  // deep and floated the player out of the frost's reach of it), and wider openings were out of its
-  // reach from the shaft's sides.
-  const tr = a.trap;
-  // Beside the shaft, rock, in which the trap's riser and the pipe are buried.
+  // Beside the shaft, rock, in which the pipes are buried.
   fill(2, sh.top, sh.x0 - 2, a.floor - 1, ROCK);
-  carve(sh.x0, a.floor, sh.x1, tr.y - 1);
-  fill(sh.x0, a.floor, sh.x1, tr.y - 1, LIP);
-  // And the lip at the left goes on up the shaft's left wall to its lid, a cell thick, so that the
-  // player is never against the glass: from there, the far side of the right slot was at the edge of
-  // the frost's reach, and one press in five left it open. It is the whole height, and not only
-  // beside the floor, so that its top is nowhere to stand: a player who held left as the water went
-  // down stood on it two tiles over the floor, where the frost reaches nothing but the puddle.
-  fill(sh.x0, sh.top, sh.x0, a.floor - 1, LIP);
-  carve(tr.riser, tr.y, sh.x1, H - 1);
-  carve(tr.riser, tr.drain + 1, tr.riser + 1, tr.y - 1);
-  fill(tr.riser, tr.drain, tr.riser + 1, tr.drain, DRAINPIT);
   // The feed: the upper tank's mouth pours into a pipe's intake cut in the rock under it, and the
   // pipe lets it out in the shaft's right side no faster than FEED, thrown left at the height of a
-  // standing player's chest, so that it falls on the puddle and runs down the left wall onto the
-  // lip there. Every other way in was worse. A stream
-  // falling the shaft's whole height, from the tank's mouth, drove the water through the slots so
-  // hard that the shaft held no puddle and they froze full one press in two; let out a few tiles
-  // up, it fell into a slot as a jet and thinned the water there; let out along the floor, it lifted
-  // the player off it, out of the frost's reach of the slots, or held them in a corner as the water
-  // rose; let out a tile higher, over their head, it was a sheet a hopping player came down on and
-  // floated on, a tile over the floor, until they moved; and thrown right, from the left side, it ran down
-  // the right wall and held a player standing against that wall under the water as it rose. Here it
-  // lifts a player standing at the left side a few pixels off the floor now and then, which the
-  // frost's reach allows for: one press in twenty was seen to leave a slow leak from there.
+  // standing player's chest, while the first lever is thrown.
+  const u = a.upper;
   carve(a.feed.x, a.tube.top, a.feed.x, a.tube.top);
+  // The second pipe's intake, beside it (see the riser).
+  const rs = a.riser;
+  carve(rs.mouth, a.tube.top, rs.mouth, a.tube.top);
 
-  // The mains: a lever that starts on, under a glass floor in the bay, wired to the two tanks that
-  // run from the start. It is seen and never touched, which says that the water is on.
-  carve(a.mains.x, a.floor + 1, a.mains.x + 1, a.floor + 2);
-  fill(a.mains.x - 1, a.floor, a.mains.x + 2, a.floor, GLASS);
+  // The mains: a lever that starts on, shut in a pocket of rock in the far corner of the level where
+  // no one goes, wired to the tanks that run from the start: it is how they run, and no thing to throw.
+  carve(a.mains.x, a.mains.y, a.mains.x + 1, a.mains.y + 1);
   // The start's alcove, cut into the rock under the ledge at the room's floor: the ledge's rock is
   // eighteen tiles thick over it, so nothing the alcove does reaches the ledge.
   carve(a.alcove.x0, a.alcove.y, a.alcove.x1, a.floor - 1);
 
-  // The cascade, from the roof down: the gold tank pours into the high trough, that over its left
-  // lip into the middle one, that into the upper tank, and that into the shaft. The gold tank's water
-  // is mostly on its way round, so the gold stair's steps are troughs: a pool, frozen where it lies,
-  // which a pulse always makes something to stand on of.
+  // The riser: a closed glass tube two tiles wide, from the room's top down to a slab at row 28 that
+  // runs from the sill to the rock at its right. Its left wall has the slot a tile high that what it
+  // cannot hold runs out of, and the door at its foot; its right wall, which is the rock, has the
+  // hatch at its top out into the chute.
+  carve(rs.x0, rs.top, rs.x1, rs.floor - 1);
+  fill(rs.x0 - 1, rs.top, rs.x0 - 1, rs.floor - 1, GLASS);
+  fill(rs.x0 - 1, rs.slot, rs.x0 - 1, rs.slot, EMPTY);
+  fill(rs.x0 - 1, rs.door, rs.x0 - 1, rs.floor - 1, HATCH);
+  fill(rs.sill, rs.floor, rs.x1, rs.floor, ROCK);
+  fill(rs.x1 + 1, rs.out, rs.x1 + 1, rs.out + 1, HATCH);
+  carve(rs.chute.x0, rs.out, rs.chute.x1, 26);
+
+  // The cascade, from the roof down: the gold tank pours into the upper tank, and that into the pipes.
   const g = a.gold;
   const gold = { kind: 'tank', id: 'goldtank', from: 'mains', ...tank(g.x0, g.y0, g.x1, g.y1, g.mouth, g.mouth) };
-  // The gold tank hangs four tiles under the roof, so that the way into it is over its rim, too high
-  // for its water ever to get out, and its rim is no higher than a held burn from the high trough
-  // takes the player with enough left to go over it: it was two tiles under the roof, which only a
-  // burn tapped up the gap beside it could get over, and the jet no longer climbs by tapping.
-  for (const tr of [a.high, a.mid]) {
-    fill(tr.x0, tr.y + 1, tr.x1, tr.y + 1, HATCH);
-    fill(tr.x0, tr.y, tr.x0, tr.y, HATCH);
-    fill(tr.x1, tr.y - 1, tr.x1, tr.y, HATCH);
-  }
-  const u = a.upper;
   // The upper tank spans the room over the shaft, and it and the gold tank hold more than the shaft
-  // does, so that once the leak is plugged the shaft fills to the brim and stays there. Its floor is
-  // the shaft's lid, two tiles over the cap, room for the player to come out of the shaft's top onto
-  // the ledge. What it cannot pass goes over its right wall, which is a tile lower than its left, and
-  // falls onto the drain at the ledge's end.
-  const upper = { kind: 'tank', id: 'upper', from: 'mains', ...tank(u.x0, u.y0, u.x1, u.y1, u.mouth, u.mouth) };
+  // and the riser do, so that once they are full the stream still runs. Its floor is the shaft's lid,
+  // two tiles over the cap, room for the player to come out of the shaft's top onto the ledge. What it
+  // cannot pass goes over its right wall, which is a tile lower than its left, and falls down the
+  // column beside it onto the drain at the ledge's end.
+  const upper = { kind: 'tank', id: 'upper', from: 'mains', ...tank(u.x0, u.y0, u.x1, u.y1, u.m0, u.m1) };
   fill(u.x1, u.y0, u.x1, u.y0, EMPTY);
-  // Its mouth is a tile wide, over the pipe's intake, and a grate.
-  fill(u.mouth, u.y1, u.mouth, u.y1, GRATE);
+  // Its mouth is two tiles wide, over the two pipes' intakes, and a grate.
+  fill(u.m0, u.y1, u.m1, u.y1, GRATE);
 
-  // The corridor from the ledge to the fork.
+  // The corridor from the ledge to the fork, and the riser's slab and rock over its mouth: the mouth,
+  // and the way under the slab, are six tiles high.
   carve(28, 27, 59, a.ledge - 1);
+  fill(rs.x1 + 1, 27, rs.x1 + 1, rs.floor, ROCK);
 
   // The fork. Its tank pours onto the hinge between two mouths: the left over the well, the right
   // into a channel that runs over the fountain's shaft and down into the near end of the shallows.
@@ -255,7 +252,8 @@ function build() {
   // The lift's shaft, from the corridor's floor up under the fork's tank, two tiles wider than the
   // lift so that a player over it can always come down past it, and the gems' alcove at its top.
   carve(a.lift.x - 2, 9, a.lift.x + a.lift.w - 1, a.ledge - 1);
-  carve(30, 10, a.lift.x - 3, 12);
+  // The alcove's dead end is two tiles further in than the chute's rock is thick (see the riser).
+  carve(32, 10, a.lift.x - 3, 12);
   // The channel from the right mouth runs in the rock over the fountain's shaft and the shallows'
   // roof, a tile high, stepping down a tile every twelve, so that the stream falls a little at each
   // step and keeps running all the way and holds little water while it does. It runs whenever the
@@ -297,13 +295,12 @@ function build() {
   // through it, need not throw the lever each time they pass it.
   carve(72, a.roof - 2, 75, a.roof);
 
-  // The shallows: a basin a tile deep lying on hatches, which hold the water and not the player,
-  // over a pit as deep as the fountain is tall, so that a player who walks in falls through to the
-  // low floor and is no nearer the far bank for it.
+  // The shallows, for now a floor: the crossing is built in the next part. The pit under it, as deep as
+  // the fountain is tall, is still cut, with its gem, and is shut over by the floor, at the far bank's
+  // height.
   const s = a.shallows;
   carve(s.x0, a.roof + 1, s.x1, a.low - 1);
-  fill(s.x0, s.y + 1, s.x1, s.y + 1, HATCH);
-  const pool = { kind: 'pool', id: 'shallows', x: s.x0, y: s.y, w: s.x1 - s.x0 + 1, h: 1 };
+  fill(s.x0, s.y, s.x1, s.y + 1, ROCK);
 
   // The far side: the far bank, and past it the hall the tipper throws across. The tipper stands
   // on a ledge under the stream, which drains at its far end, so that what the stream pours onto the
@@ -332,7 +329,9 @@ function build() {
   carve(147, 42, 165, a.low - 1);
 
   const parts = [
-    { kind: 'lever', id: 'mains', x: a.mains.x, y: a.floor + 1, on: true },
+    { kind: 'lever', id: 'mains', x: a.mains.x, y: a.mains.y, on: true, wire: false },
+    // The first lever, on the bay's floor where the walk out of the alcove meets it (see the start).
+    { kind: 'lever', id: 'lever0', ...a.lever0 },
     // The feed to the shaft (see the feed). A pipe is among the first fifteen sources, so it comes
     // before the tanks.
     {
@@ -340,6 +339,7 @@ function build() {
       id: 'feed',
       mouth: { x: a.feed.x, y: a.tube.top, w: 1, h: 1 },
       spout: { x: a.tube.x1, y: a.feed.spout, to: 'left' },
+      pump: 'lever0',
       rate: FEED,
       path: [
         { x: a.feed.x + 0.5, y: a.tube.top + 1 },
@@ -347,12 +347,25 @@ function build() {
         { x: a.tube.x1 + 0.5, y: a.feed.spout + 0.5 },
       ],
     },
-    { kind: 'frost', id: 'frost', proof: proof() },
-    { kind: 'upgrade', id: 'coil', x: a.plinth * TILE + 4, y: a.floor * TILE - 14, gift: 'frost' },
+    // The second lever, in the lift's alcove, and the second pipe: from under the header to the riser's
+    // foot, which it fills while that lever is thrown.
+    { kind: 'lever', id: 'leverG', ...a.leverG },
+    {
+      kind: 'pipe',
+      id: 'rise',
+      mouth: { x: rs.mouth, y: a.tube.top, w: 1, h: 1 },
+      spout: { x: rs.x1, y: rs.spout, to: 'left' },
+      pump: 'leverG',
+      rate: RISE,
+      path: [
+        { x: rs.mouth + 0.5, y: a.tube.top + 1 },
+        { x: rs.x1 + 0.5, y: a.tube.top + 1 },
+        { x: rs.x1 + 0.5, y: rs.spout + 0.5 },
+      ],
+    },
     gold,
     upper,
     forkTank,
-    pool,
     { kind: 'lever', id: 'lever1', ...a.lever1 },
     { kind: 'lever', id: 'lever2', ...a.lever2 },
     { kind: 'flap', id: 'flap1', from: 'lever1', ...a.hinge, len: 3, a: 315, b: 225 },
@@ -360,10 +373,11 @@ function build() {
     // The shaft's top row, for the proof: worked, it stands water from there down, which the proof
     // floats the player up on as the plugged shaft does. In the game nothing reads it.
     { kind: 'pit', id: 'column', x: a.tube.x0, y: a.ledge - 1, w: a.tube.x1 - a.tube.x0 + 1, h: 1 },
+    // The riser's brim, for the proof alike: the slot's floor.
+    { kind: 'pit', id: 'brim', x: rs.x0, y: rs.slot + 1, w: rs.x1 - rs.x0 + 1, h: 1 },
     { kind: 'well', id: 'well', ...a.well },
     { kind: 'lift', id: 'lift', from: 'well', x: a.lift.x, y: a.ledge, w: a.lift.w, travel: a.lift.travel * TILE },
     { kind: 'fountain', id: 'fountain', from: 'lever1', x: a.nozzle.x, y: a.nozzle.y, rise: a.nozzle.y - a.head + 1 },
-    { kind: 'crate', id: 'crate', x: (s.x0 + 5) * TILE, y: s.y * TILE - 4 },
     { kind: 'tipper', id: 'tipper', ...a.tipper, side: 1, need: TIP },
     { kind: 'wheel', id: 'wheel', cx: (a.wheel.x + 3) * TILE, cy: (a.wheel.y + 3) * TILE, r: 22, zone: a.wheel, need: NEED },
     { kind: 'bars', id: 'door', flavour: 'door', from: 'wheel', ...a.door },
@@ -371,10 +385,6 @@ function build() {
     ...SPROUTS.map(([x, ground], i) => ({ kind: 'sprout', id: `sprout${i + 1}`, x, y: ground - T.sproutH / 2 })),
     { kind: 'exit', id: 'exit', x: 156 * TILE, y: a.low * TILE - 40, w: 24, h: 40 },
     ...lamps(),
-    // The lesson of the room, on the bay's wall beside the shaft's door, over the plinth: the freeze
-    // pressed standing in the puddle, the slot frozen, and the water carrying the figure to the ledge.
-    // It stops beckoning once the gem at the shaft's top is taken, which is the player up.
-    { kind: 'mural', id: 'mural-plug', x: (a.tube.x1 + 3) * TILE, y: a.floor * TILE - 34 - 52, show: 'plug', until: 'gem3' },
   ];
   return {
     tiles,
@@ -418,14 +428,16 @@ const NEED = 290;
 // trap), and enough to fill the shaft in about eight seconds once they are plugged (at 300 the
 // puddle stood deeper, and lifted the player off the floor more often).
 const FEED = 250;
+// What the second pipe passes, to the riser's foot.
+const RISE = 250;
 const TIP = 350;
 
 // Where a run is split, in the order the level meets them.
 const SPLITS = [
-  { event: 'upgrade', id: 'coil', say: 'COIL' },
+  { event: 'lever', id: 'lever0', say: 'LEVER' },
   { event: 'gem', id: 'gem3', say: 'SHAFT' },
   { event: 'lever', id: 'lever1', say: 'FORK' },
-  { event: 'lever', id: 'lever2', say: 'LEVER' },
+  { event: 'lever', id: 'lever2', say: 'SPAN' },
   { event: 'doorOpen', id: 'door', say: 'DOOR' },
   { event: 'win', id: 'exit', say: 'EXIT' },
 ];
@@ -473,34 +485,35 @@ function lamps() {
 // The gems, in level pixels, each with the first of the stages at which it is meant to be
 // reachable (an index into `stages`), and the golden one marked.
 const GEMS = [
-  // The coil room: one in the shaft, as high as a burn from its floor reaches, which shows that the
+  // The first room: one in the shaft, as high as a burn from its floor reaches, which shows that the
   // burn does not reach the top; one high in the bay; and one where the shaft's water brings the
-  // player out onto the ledge, whose taking is the lesson learnt (the wall picture's `until`).
+  // player out onto the ledge.
   [172, 330, 0],
   [204, 370, 0],
-  [196, 272, 2],
-  // Up the gold stair: over the middle trough, beside the gold tank's mouth, and the golden one in
-  // the gold tank itself, by the way in.
-  [120, 160, 2],
-  [150, 130, 2],
-  [150, 60, 2, true],
+  [196, 272, 1],
+  // In the riser: one low, a burn from its floor takes it, and shows that the burn does not reach the
+  // top; one high, and the golden one at its top, which only the water brings the player to.
+  [216, 150, 1],
+  [216, 40, 5],
+  [216, 28, 5, true],
   // Along the corridor.
-  [300, 272, 2],
+  [300, 272, 1],
   // In the alcove at the top of the lift's shaft, whose floor is out of the twin burner's reach
   // from the corridor's floor: the lift, risen at all, is somewhere higher to start from.
-  [252, 92, 5],
-  [264, 92, 5],
-  [276, 92, 5],
+  [284, 92, 4],
+  [296, 92, 4],
+  [308, 92, 4],
   // In the fountain's shaft, where only the column carries the player.
-  [536, 176, 3],
-  // Over the shallows, and in the pit under them, where whoever falls through lands.
-  [800, 200, 3],
-  [700, 392, 2],
+  [536, 176, 2],
+  // Over the shallows, and in the pit under them, where whoever goes down the drop from the corridor
+  // and along the low floor comes to.
+  [800, 200, 2],
+  [700, 392, 1],
   // In the hall past the shallows: on the step, and under the tipper's throw.
-  [1136, 288, 3],
-  [1048, 392, 3],
+  [1136, 288, 2],
+  [1048, 392, 2],
   // By the way out.
-  [1236, 392, 4],
+  [1236, 392, 3],
 ];
 
 // The sprouts: where each stands, x and the ground under it, in level pixels.
@@ -515,69 +528,56 @@ const SPROUTS = [
   [1136, 400],
 ];
 
-// The frost the proof stands, in level pixels: what a player would make there at its most. The
-// freeze tool's proof stands four boxes at most, all at once, and this level has four places to
-// freeze: the shaft's leak, the gold stair's two troughs, and the shallows.
-export function proof() {
-  const a = AT;
-  return [
-    // The shaft's leak plugged: the top of the slot, from the floor's top down a tile. What the plug
-    // does, the shaft full, the proof is told by the pit over the shaft's top (`column`).
-    { x: a.tube.x0 * TILE, y: a.floor * TILE, w: (a.tube.x1 - a.tube.x0 + 1) * TILE, h: TILE },
-    // The gold stair's two steps, the middle trough's water frozen and the high one's.
-    ...[a.mid, a.high].map((tr) => ({ x: (tr.x0 + 1) * TILE, y: tr.y * TILE, w: (tr.x1 - tr.x0 - 1) * TILE, h: TILE })),
-    // A walkway of frost out in the middle of the shallows, as long as three pulses thrown from a
-    // hover make (about 22 pixels each), with fourteen tiles of water on either side of it.
-    { x: a.island * TILE + 3, y: a.shallows.y * TILE - 2, w: 66, h: TILE },
-  ];
-}
-
 // What tools/reach.mjs proves, stage by stage, as level one's `stages` says. Each stage holds the
-// twin burner and the magnet, which the level assumes, and from the plinth on the frost coil.
+// twin burner and the magnet, which the level assumes.
 function stages() {
   const a = AT;
+  const rs = a.riser;
   const ALL = ['twin', 'magnet'];
-  const COIL = [...ALL, 'frost'];
-  const ledge = { say: 'the ledge over the coil room', rest: [(a.tube.x1 + 2) * TILE, a.ledge * TILE - 8, 33 * TILE, a.ledge * TILE] };
+  const ledge = { say: 'the ledge over the first room', rest: [(a.tube.x1 + 2) * TILE, a.ledge * TILE - 8, 33 * TILE, a.ledge * TILE] };
   const corridor = { say: 'along the corridor', past: 34 * TILE };
+  const sill = { say: "the sill at the riser's door", rest: [rs.sill * TILE, rs.floor * TILE - 8, (rs.sill + 1) * TILE, rs.floor * TILE] };
   const head = { say: "the ledge at the fountain's head", rest: [68 * TILE, a.head * TILE - 8, 74 * TILE, a.head * TILE] };
   const farBank = { say: 'the far bank of the shallows', past: (a.shallows.x1 + 1) * TILE + 4 };
   const pastDoor = { say: 'past the last door', past: (a.door.x + a.door.w) * TILE + 4 };
-  // The frost stood, and with it the shaft full, which is what the plug does.
-  const FROST = ['frost', 'column'];
-  const UP = [...FROST, 'lever1', 'fountain'];
+  // The shaft full, which is what the first lever does, and with it the first lever thrown.
+  const SHAFT = ['lever0', 'column'];
+  const UP = [...SHAFT, 'lever1', 'fountain'];
   const ids = GEMS.map((_, i) => `gem${i + 1}`);
   const due = (n) => ids.filter((_, i) => GEMS[i][2] === n);
   const upTo = (...ns) => ids.filter((_, i) => ns.includes(GEMS[i][2]));
   const later = (...ns) => ids.filter((_, i) => !ns.includes(GEMS[i][2]));
   return [
-    // 0. Before the coil: the plinth and the floor's gems, through the shaft, and nothing over the ledge.
-    { name: 'start', holds: ALL, worked: [], reach: ['coil', ...due(0)], not: [ledge, ...later(0)] },
-    // 1. The coil held and the leak not plugged: still nothing over the ledge, however the player flies.
-    { name: 'the coil held, no frost', holds: COIL, worked: [], reach: upTo(0), not: [ledge, corridor, ...later(0, 1)] },
-    // 2. Frost stood where the level says: the leak plugged and the shaft full, which carries the
-    // player to the ledge, and the gold stair. The fountain is off, so its head is out of reach.
-    { name: 'frost stood', holds: COIL, worked: FROST, reach: [ledge, corridor, 'lever1', ...upTo(0, 2)], not: [head, 'lever2', farBank, pastDoor, ...later(0, 1, 2)] },
-    // 3. The first lever thrown: the fountain runs and carries the player to its head, to the second
-    // lever and the shallows, which the island of frost crosses.
-    { name: 'the fountain running', holds: COIL, worked: UP, reach: [head, 'lever2', farBank, ...upTo(0, 2, 3)], not: [pastDoor, 'exit', ...due(4), ...due(5)] },
-    // 4. The second lever thrown and the wheel wound by the tipper: the last door open.
-    { name: 'the door wound', holds: COIL, worked: [...UP, 'lever2', 'wheel'], reach: [pastDoor, 'exit', ...upTo(0, 2, 3, 4)], not: due(5) },
-    // 5. The first lever left as it starts: the stream fills the well and the lift rises to its gems.
-    { name: 'the well full', aside: true, holds: COIL, worked: [...FROST, 'well'], reach: [...due(5)], not: [head] },
-    // Along the corridor with no frost anywhere but the shaft's. The fountain, the second lever and
-    // the shallows' near bank are still to be had, and the far bank is not, without frost. The
-    // shaft's water is stood for the search (`column`, and not the frost, which would stand the
-    // shallows' walkway too): a player who goes back and drops down the shaft after its frost has
-    // thawed has the charges to plug it again, which the search cannot press, and without it would
-    // call the shaft's floor somewhere to be stuck.
-    { name: 'along the corridor, no frost', holds: COIL, worked: ['column', 'lever1', 'fountain'], from: { x: 38 * TILE, y: a.ledge * TILE - T.playerH }, reach: [head, 'lever2', 'lever1', ledge], not: [farBank] },
-    // Fallen through the shallows to the low floor, with the fountain off: the way back is to walk
-    // to the first lever and throw it.
-    { name: 'fallen through the shallows, the fountain off', holds: COIL, worked: FROST, from: { x: 92 * TILE, y: a.low * TILE - T.playerH }, reach: ['lever1'], not: [head, farBank] },
-    // On the far bank with the door wound: the way out is there, and so is the way back, across or
-    // down through the shallows to the low floor and up the fountain.
-    { name: 'the far bank, the door wound', holds: COIL, worked: [...UP, 'lever2', 'wheel'], from: { x: 113 * TILE, y: a.shallows.y * TILE - T.playerH }, reach: ['exit', 'lever2', 'lever1'], not: [] },
+    // 0. At the start: the floor's gems, through the shaft, dry, and nothing over the ledge.
+    { name: 'start', holds: ALL, worked: [], reach: ['lever0', ...due(0)], not: [ledge, sill, ...later(0)] },
+    // 1. The first lever thrown: the shaft full, which carries the player to the ledge, to the corridor
+    // and the first lever, and to the sill at the riser's door and the riser's foot. The riser is dry:
+    // a burn from its floor takes its low gem and no more, and the golden one is out of every way.
+    { name: 'the shaft full', holds: ALL, worked: SHAFT, reach: [ledge, corridor, sill, 'lever1', ...upTo(0, 1)], not: [head, 'lever2', farBank, pastDoor, ...later(0, 1)] },
+    // 2. The first lever of the fork thrown: the fountain runs and carries the player to its head, to the
+    // second lever, and over the floor of the shallows to the far bank.
+    { name: 'the fountain running', holds: ALL, worked: UP, reach: [head, 'lever2', farBank, ...upTo(0, 1, 2)], not: [pastDoor, 'exit', ...due(3), ...due(4), ...due(5)] },
+    // 3. The second lever thrown and the wheel wound by the tipper: the last door open.
+    { name: 'the door wound', holds: ALL, worked: [...UP, 'lever2', 'wheel'], reach: [pastDoor, 'exit', ...upTo(0, 1, 2, 3)], not: [...due(4), ...due(5)] },
+    // 4. The first lever of the fork left as it starts: the stream fills the well and the lift rises to its
+    // gems, and to the second lever of the first room's pair, at the alcove's dead end.
+    { name: 'the well full', aside: true, holds: ALL, worked: [...SHAFT, 'well'], reach: ['leverG', ...due(4)], not: [head, ...due(5)] },
+    // 5. That lever thrown: the riser full to its brim, which floats the player to its top and the
+    // golden gem, and out through the hatch at the top, down the chute to the corridor.
+    { name: 'the riser full', aside: true, holds: ALL, worked: [...SHAFT, 'well', 'leverG', 'brim'], reach: [...due(5)], not: [head] },
+    // Along the corridor with the shaft's water stood for the search (`column`): the fountain and the
+    // second lever are still to be had, and the ledge. A player who goes back and drops down the shaft
+    // lands on its floor under the water: the water holds nothing in it but the player.
+    { name: 'along the corridor', holds: ALL, worked: [...SHAFT, 'lever1', 'fountain'], from: { x: 38 * TILE, y: a.ledge * TILE - T.playerH }, reach: [head, 'lever2', 'lever1', ledge], not: [] },
+    // At the riser's top, afloat, with the riser full: the way back to the ledge is out through the hatch
+    // and down the chute.
+    { name: 'the top of the riser', aside: true, holds: ALL, worked: [...SHAFT, 'well', 'leverG', 'brim'], from: { x: (rs.x0 + 0.5) * TILE, y: (rs.slot + 1) * TILE - 4 }, reach: [ledge, 'lever1', corridor], not: [] },
+    // On the low floor, under the shallows, with the fountain off: the way back is up the drop to the
+    // corridor, and to the first lever.
+    { name: 'under the shallows, the fountain off', holds: ALL, worked: SHAFT, from: { x: 92 * TILE, y: a.low * TILE - T.playerH }, reach: ['lever1'], not: [head, farBank] },
+    // On the far bank with the door wound: the way out is there, and so is the way back along the floor
+    // of the shallows and up the fountain.
+    { name: 'the far bank, the door wound', holds: ALL, worked: [...UP, 'lever2', 'wheel'], from: { x: 113 * TILE, y: a.shallows.y * TILE - T.playerH }, reach: ['exit', 'lever2', 'lever1'], not: [] },
   ];
 }
 

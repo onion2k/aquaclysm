@@ -18,6 +18,14 @@ export default {
     move: 'work',
   },
   events: { lever: '{x, y, on} a lever was thrown, and is now on (1) or off (0)' },
+  // What its builders learnt: a lever that no part is wired to does nothing when it is thrown, and a
+  // stage of the proof that works it proves nothing (level three's first lever, taken off the feed's
+  // `pump`, was still "worked" at the stage it begins, and the level passed its proof with the lever
+  // wired to nothing).
+  lint(l, level) {
+    const wired = level.parts.some((p) => p !== l && (p.from === l.id || p.pump === l.id));
+    return wired ? [] : [`the lever "${l.id}" at tile ${l.x}, ${l.y} drives nothing: no part is wired to it (a part's \`from\`, or a pipe's \`pump\`), so throwing it changes nothing and a stage that works it proves nothing`];
+  },
   // The player must always be able to get back to it, so that water sent one way can always be
   // sent the other.
   goal: true,
