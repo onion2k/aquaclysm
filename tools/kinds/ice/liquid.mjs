@@ -1,7 +1,7 @@
 // The ice's water on the real liquid, in its made-up level (./scenes.mjs) served to the page for
 // the length of the check, with its made-up gauges among the kinds: no water is let go before the
 // flame is on the ice, the water frozen in each scene comes out where it was melted and nowhere
-// else, the melting is heard, a restart freezes it all again, and no particle held in ice is
+// else, the melting is heard, a restart puts it all back again, and no particle held in ice is
 // drawn as a drop of water. And in a level of its own the shape of level two's frozen fall
 // (`dam` in ./scenes.mjs), burnt off centre as the user burnt it: the strip the flame leaves on the
 // reservoir's side crumbles, nothing is left standing in the rows burnt a second after, and the
@@ -104,7 +104,7 @@ const cells = (id) => {
   const p = level.parts.find((q) => q.id === id);
   return p.w * p.h * CPT * CPT;
 };
-check('a restart freezes it all again: whole ice, nothing let go', Object.values(again).every((g) => g.count === 0) && ['floor', 'store', 'fall'].every((id) => whole[id] === cells(id)), `${say(again)}; ${say(whole)}`);
+check('a restart puts it all back again: whole ice, nothing let go', Object.values(again).every((g) => g.count === 0) && ['floor', 'store', 'fall'].every((id) => whole[id] === cells(id)), `${say(again)}; ${say(whole)}`);
 
 // The melting is heard: the sound of the game, rendered offline, with and without the event.
 const heard = await read(async () => {

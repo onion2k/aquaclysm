@@ -13,7 +13,7 @@ build and no dependencies. `CLAUDE.md` says how it is changed and what is not ye
 
     node serve.mjs          then open http://localhost:5190
 
-Arrows or A/D to move, Up, W or Space for the jetpack, X or Shift to freeze (each can be changed in the settings, O), R to restart, M for sound. On a phone, landscape,
+Arrows or A/D to move, Up, W or Space for the jetpack, Down or S to turn the pack over and burn downwards (each can be changed in the settings, O), R to restart, M for sound. On a phone, landscape,
 with on-screen buttons. The liquid needs WebGPU, and WebGPU needs localhost or HTTPS, so a
 phone on the LAN needs the page put behind HTTPS (a tunnel will do).
 

@@ -23,7 +23,7 @@ import { T } from '../../src/tuning.js';
 import { check, done, play } from './routing/kit.mjs';
 
 const PALETTE = new Set(Object.values(C).map((s) => s.toLowerCase()));
-const SHOWS = ['controls', 'fly', 'valve', 'refuel', 'melt', 'freeze', 'lever', 'fountain', 'bloom', 'down', 'dive', 'pump'];
+const SHOWS = ['controls', 'fly', 'valve', 'refuel', 'melt', 'lever', 'fountain', 'bloom', 'down', 'dive', 'pump'];
 
 // A canvas that records rectangles and refuses anything else, as tools/drawn.mjs does.
 function recorder() {

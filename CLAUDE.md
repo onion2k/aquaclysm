@@ -206,7 +206,7 @@ nothing else running.
 `game.byId[id]`, the counts are `game.tally.gems` and `game.tally.blooms`), `level` and
 `levels`, `sensors`,
 `particles`, `best`, `posted`, `log` (the last 400 events), `tuning`, `camera`, `fx`,
-`sound`, `restart()`, `teleport(x, y)`, `hold({ left, right, jet, freeze, down })`, `held`, `window`, `kept` (`take()` and `put(kept)`: the whole game and every particle, for a play begun at a stage), `passed` (what the post pass is handed), `settings`, `snapshot(withLevel)` and `water()` (the whole game and where its water lies, as text, for `tools/wander.mjs` alone); and for the front of
+`sound`, `restart()`, `teleport(x, y)`, `hold({ left, right, jet, down })`, `held`, `window`, `kept` (`take()` and `put(kept)`: the whole game and every particle, for a play begun at a stage), `passed` (what the post pass is handed), `settings`, `snapshot(withLevel)` and `water()` (the whole game and where its water lies, as text, for `tools/wander.mjs` alone); and for the front of
 house `shell`, `start()`, `pause()`, `resume()`, `again()`, `menu()`, `ghost`, `ghostDrawn`, `save`,
 `run`, `splits`, `quality`, `governor`, and `record` (`{ recording, sent, sending, off }`: the session as it would be posted, the posts the server kept, and whether posting has stopped). `tools/browser.mjs` opens the game for a tool (with `recordings: dir` its server keeps the page's session there; without, as every tool but the recording's own opens it, the one post is answered 204 and the page posts no more),
 straight into play with the quality held at 2 unless asked for `title` or `governor`, and
@@ -256,7 +256,7 @@ Every path a new thing can reach:
 - **Ice the flame has touched crumbles where it is left thin.** A run thinner than a tile
   (one to three cells) with nothing holding it at either end goes within half a second (`ICE` in
   `src/parts/ice.js`). Ice never touched stands however thin, so a level may lay a pane on
-  purpose, and the freeze tool's ice is not touched by it. State kept on a field of ice is
+  purpose. State kept on a field of ice is
   made in `iceField`, never added later: a field whose shape changes slows the proof sevenfold.
 - **A pipe carries water to somewhere else.** `{ kind: 'pipe', mouth, spout, path, pump, rate }`:
   what comes into its mouth is laid at its spout, by the means water goes back to its tank
@@ -280,11 +280,6 @@ Every path a new thing can reach:
   time while water runs at its foot, a leaf at each tile that stops the player from above and
   nothing else, never shrinking. It costs one sensor. Its foot wants a drain under all three
   tiles its sensor reads, or water left standing there grows it on after the tap is shut.
-- **Fresh frost holds, and bridges the flame's hole.** A pulse of the freeze tool takes no heat
-  for `FROST.fresh` (0.6 s), and one made with the jet or the down burn lit, or lit within
-  `FROST.lit` (0.3 s) before, also freezes the air the flame has blown in the water, between
-  frozen water on both sides: so a press from a hover is stood on. A bridge inside a vessel
-  weighs as a little more water than there is, until it thaws.
 - **The made-up levels of every kind are as many as the sensors need.** `twoOfEverything` in
   `tools/kinds/samples.js` splits its rooms over more levels when one would ask for more
   sensors or sources than a level has: a new kind needs nothing done for it.
@@ -309,6 +304,17 @@ Every path a new thing can reach:
   tank or another picture's drawing); both are the picture's alone, and the rule only refuses a malformed one. The
   line's own lights are given while it is on and not at all while it is off, are the weakest there are so a busy
   scene drops them first, and each state of a line is painted once to a canvas and copied, which costs no rectangle.
+- **A hatch up a wall is a door.** No run of hatch up a wall is taller than two tiles, the height of a player
+  (`DOOR` in `src/levels/index.js`): `lintLevel` says so of a taller one, and a wall that must hold water is glass
+  above its door. A floor of hatch is not a door and may be as wide as it needs.
+- **Anything solid in a pit is stood on.** A tank fills while the player stands, so a pit meant to be too wide
+  to fly is crossed by any wall top, sill or floor in the middle of it, of glass as of rock: the proof says so. What
+  must hold water there and give no footing is hatch all through (Floodgate's cistern), four tiles deep, since
+  two tiles of water do not stop a player who lands in it.
+- **A pumped pipe that is still keeps what comes into its mouth,** so a tank left open over one runs dry into
+  it. A tank that feeds a vessel through a pumped pipe is shut by the same lever (`from`), a circuit of its own,
+  and lays 1.4 times what its vessel keeps (`VESSEL`, in `lintLevel`). A vessel filled so stands a tile's sill
+  over its way out, a two-tile hatch with one open tile over it, so that it carries a floater out fed or not.
 - **A sweep leaves the game as it found it.** The stuck hunt keeps the whole game at the start
   of a stage's sweep and puts it back after it, and after any set-down that changes what the
   play depends on (a lever turns each time it is walked into, met or not). A stage the play's
@@ -320,9 +326,9 @@ Every path a new thing can reach:
   `checkLevel` gathers them. When a level's builder finds a new limit of the kit by
   experiment, it is written as a rule with a made-up level that breaks it (`tools/lint/`),
   not as a paragraph.
-- **The controls are the player's.** Left, right, jet, freeze and down each keep up to three
-  keys in the settings (`settings.keys`; the defaults are the arrows, A and D, W and Space, X
-  and Shift, the down arrow and S), a pad is a third source beside keys and thumbs, and the wall pictures show the
+- **The controls are the player's.** Left, right, jet and down each keep up to three
+  keys in the settings (`settings.keys`; the defaults are the arrows, A and D, W and Space,
+  the down arrow and S), a pad is a third source beside keys and thumbs, and the wall pictures show the
   controls as bound (`cam.controls`). A new control is added in all four places: the keys,
   the pad, a button on a phone, the list on the settings screen. A touch on the screen acts
   when the finger lifts, so a thumb can scroll; a touch on a button acts as it lands.
@@ -330,7 +336,7 @@ Every path a new thing can reach:
   `tools/plays/pilot.js`, and every control is taken from it, never `hold` and a wait. It
   decides the controls once every step of the game, in the page (`sluice.steer`, for tools
   alone), so a play passes at `--speed 4` as at 1. `steer.fly(points)` (`{x, feet}` to
-  hover, `land`, `drop` with the flame off, `coast`; `freeze: true` presses there),
+  hover, `land`, `drop` with the flame off, `coast`),
   `steer.drive(body, until, most)`, `holdUntil`, `walkTo`, `burn`, `wait`,
   `steer.press(control, when)` on the step a thing first holds, `steer.chain(...)` with no
   step lost between. The liquid answers a frame or two late at any speed, so a press timed to
@@ -376,7 +382,8 @@ Every path a new thing can reach:
 - **The recording is told, and tells nobody.** A new way a run can end or stop (a new screen, a new
   way back to the title) is said to the recorder where `src/main.js` does it (`record.end(by)`,
   `record.mark(what)`), with `by` added to `ENDS` in `src/record.js`. A new control wants its bit in
-  `HELD` there (the check holds it against `CONTROLS`). A new event or kind wants nothing: events are
+  `HELD` there (the check holds it against `CONTROLS`); bit 4 is spare, since a control that was taken
+  out had it, and recordings made then still read with it set. A new event or kind wants nothing: events are
   kept by name, parts by their `out`. A change to the recording's shape is a new `v`, and the old
   one still reads. A level's stage with nothing a recording can read wants a `from`.
 - **A new event** is said in its kind's `events` (`name: '{fields} meaning'`); the game's
@@ -395,8 +402,10 @@ Every path a new thing can reach:
   twin burner a dive held from afloat goes about 192 pixels on one tank (the plain pack, about 104); in the air it
   costs what the jet does. A tank fills afloat faster than a float undoes a dive, so diving again and again goes
   deeper without limit: no room may rest on water being too deep to dive.
-- **Five controls.** The fourth, `freeze` (X or either Shift), has a touch button shown
-  only while something in the game wants it (`game.wants.freeze`).
+- **Four controls.** The fourth, `down` (the down arrow or S), has a touch button shown
+  only while the game wants it (`game.wants.down`). A settings record kept with a control that has
+  since gone has the name dropped and keeps its other keys (`cleanKeys`); a save that lists a gift the
+  game no longer has loads; a panel record naming a knob that is gone opens the panel.
 - **What the player holds.** `game.kit` (gifts) and `game.pack` (the jetpack's numbers as
   multiples of `T`'s). A level's `assumes` and a stage's `holds` change what
   `tools/reach.mjs` proves.
@@ -471,15 +480,6 @@ baseline or a tolerance. Each was seen to fail with a bug put back.
   floor in one dive with a quarter of the tank left and burns the lid in one; the two overhangs are rests no
   one needs, and the golden gem under them is no harder than the floor. Whether the level is now too easy, or
   the gap under the cistern's wall (16 pixels for a player of 14) is still too fine, is the user's to say.
-- **Floodgate's shaft has three faults a player can meet** (level three's first room, measured
-  on the GPU on 2026-11-14; the counts are in `tools/plays/three.mjs` and the room's header in
-  `src/levels/three.js`). A press made in about the first seven seconds of the level leaves a
-  slow leak (it costs one charge, back in eight seconds, and the next press plugged it five times
-  in five); so does about one in two made the moment the player sinks back after the thaw; and
-  standing still lifts the player onto the stream, from where a press ten seconds on missed
-  twice in ten. The play waits round the first two, which is a check built round a fault, and is
-  to come out when the room is mended. Pools laid in the trap were tried and float the player:
-  the trap wants laid water that is returned somewhere else.
 - **The bright look is unseen on any phone or pad,** and the join between sun and cave is a
   hard edge where a sky box crosses open air (the top of Floodgate's first room). The outline
   leaves little room under the rectangle ceiling: 680 of 700 at the most. Level five has no

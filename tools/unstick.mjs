@@ -159,7 +159,7 @@ console.log('-- a player boxed in');
 
 console.log('-- a player set down in a wall');
 {
-  // A tool's set-down (the golden trace's, in level one's culvert; the frost check's, into ice) can
+  // A tool's set-down (the golden trace's, in level one's culvert) can
   // put a player part way into a wall, which nothing in the game does. The search takes them out of
   // it, to the near side, as it always did: walls stop it only for a player who is clear of them.
   const { tiles, fill } = sheet();

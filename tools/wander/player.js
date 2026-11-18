@@ -21,15 +21,14 @@
 // It remembers where it has been, as anyone would. From ground it has hardly stood on (a ledge just
 // landed on) it jumps rather than taps, since taps walk it off again; and a jump goes, now and then,
 // for the square nearby it has seen least of, up to two over its head, that square counting as half
-// seen for the trying, so that one behind a wall stops drawing it. Once it holds the freeze tool it
-// presses it now and then. Where the game wants the down burn (in water, over ice it can reach) it
+// seen for the trying, so that one behind a wall stops drawing it. Where the game wants the down burn (in water, over ice it can reach) it
 // now and then holds it for a while, walking one way or the other or not, and lets go: a dive, or a
 // burn down through what it stands on. What it did, and where the player was, it notes in `window.__wander` for
 // the tool to read and keep. `kinds` is where the kinds are imported from, for a run of it in Node.
 //
 // It climbs slowly all the same: in Node, on level one with no liquid, it opened the first valve in
 // about half of its ten-minute wanders. A wander covers what it covers, and says so (`run.json`).
-export async function wanderer({ seed, reach = 200, lift = 80, steer = 0.4, jump = 0.55, curious = 0.5, freeze = 0.06, down = 0.3, kinds = '/src/parts/index.js' }) {
+export async function wanderer({ seed, reach = 200, lift = 80, steer = 0.4, jump = 0.55, curious = 0.5, down = 0.3, kinds = '/src/parts/index.js' }) {
   const KINDS = await import(kinds);
   let a = seed >>> 0;
   const rnd = () => {
@@ -51,10 +50,9 @@ export async function wanderer({ seed, reach = 200, lift = 80, steer = 0.4, jump
   };
   const pw = sluice.tuning.playerW;
   const ph = sluice.tuning.playerH;
-  const NONE = { left: false, right: false, jet: false, freeze: false, down: false };
+  const NONE = { left: false, right: false, jet: false, down: false };
   let plan = [];
   let until = -1;
-  let release = -1;
   let held = NONE;
   let game = null;
   let lastWhere = -1;
@@ -79,11 +77,11 @@ export async function wanderer({ seed, reach = 200, lift = 80, steer = 0.4, jump
       return [{ p, k, weight: p.out > 0 ? 0.25 : 1 }];
     });
   const press = (next) => {
-    if (next.left === held.left && next.right === held.right && next.jet === held.jet && next.freeze === held.freeze && !!next.down === !!held.down) return;
+    if (next.left === held.left && next.right === held.right && next.jet === held.jet && !!next.down === !!held.down) return;
     held = next;
     sluice.hold(next);
   };
-  const way = (d, jet) => ({ left: d < 0, right: d > 0, jet, freeze: false });
+  const way = (d, jet) => ({ left: d < 0, right: d > 0, jet });
   const decide = (g) => {
     const p = g.player;
     const cx = p.x + pw / 2;
@@ -144,7 +142,7 @@ export async function wanderer({ seed, reach = 200, lift = 80, steer = 0.4, jump
       return { why, plan: [[way(d, true), burn], [way(rnd() < 0.7 ? d : 0, false), coast], [NONE, rest]] };
     }
     const d = rnd();
-    return { why: 'tap', plan: [[{ left: d < 0.35, right: d > 0.55, jet: rnd() < 0.55, freeze: false }, 4 + Math.floor(rnd() * 30)]] };
+    return { why: 'tap', plan: [[{ left: d < 0.35, right: d > 0.55, jet: rnd() < 0.55 }, 4 + Math.floor(rnd() * 30)]] };
   };
   const next = (g, t) => {
     if (!plan.length) {
@@ -157,13 +155,8 @@ export async function wanderer({ seed, reach = 200, lift = 80, steer = 0.4, jump
         plan = [[{ ...NONE, left: d < 0.25, right: d > 0.75, down: true }, 15 + Math.floor(rnd() * 60)], [NONE, Math.floor(rnd() * 30)]];
         made.why += '+down';
       }
-      if (g.wants.freeze && rnd() < freeze) {
-        plan[0][0] = { ...plan[0][0], freeze: true };
-        release = t + 3 / 60;
-        made.why += '+freeze';
-      }
       W.decisions++;
-      W.did.push([+t.toFixed(3), ...['left', 'right', 'jet', 'freeze'].map((k) => (plan[0][0][k] ? 1 : 0)), Math.round(p.x), Math.round(p.y), made.why, plan.map(([, s]) => s).join('/')]);
+      W.did.push([+t.toFixed(3), ...['left', 'right', 'jet', 'down'].map((k) => (plan[0][0][k] ? 1 : 0)), Math.round(p.x), Math.round(p.y), made.why, plan.map(([, s]) => s).join('/')]);
       if (W.did.length > 20000) W.did.splice(0, W.did.length - 20000);
     }
     const [controls, steps] = plan.shift();
@@ -179,7 +172,6 @@ export async function wanderer({ seed, reach = 200, lift = 80, steer = 0.4, jump
       game = g;
       plan = [];
       until = -1;
-      release = -1;
       lastWhere = -1;
     }
     if (sluice.shell.state !== 'playing') return;
@@ -188,12 +180,7 @@ export async function wanderer({ seed, reach = 200, lift = 80, steer = 0.4, jump
       press(NONE);
       plan = [];
       until = -1;
-      release = -1;
       return;
-    }
-    if (release >= 0 && t >= release) {
-      release = -1;
-      press({ ...held, freeze: false });
     }
     if (t >= until) next(g, t);
     W.squares.add(`${Math.floor((g.player.x + pw / 2) / 32)},${Math.floor((g.player.y + ph / 2) / 32)}`);

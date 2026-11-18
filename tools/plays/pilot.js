@@ -31,13 +31,11 @@
 //
 // A point of a flight: { x, feet } to hover at (the middle of the feet, in level pixels); { x, land:
 // true } to come down at; { x, feet, drop: true } to let fall past `feet`, the jet off; { x, coast:
-// true } across with the jet off, swimming or walking. `freeze` on a point presses the freeze there
-// once the player is steady (or, dropping, as the feet pass) and waits for the pulse to be said;
-// `tol` is how near is near enough, and `pass` takes a point as soon as it is near enough without
+// true } across with the jet off, swimming or walking. `tol` is how near is near enough, and `pass` takes a point as soon as it is near enough without
 // settling there; `wet` on a drop lets it end as the player is that wet; `paced` steps the game as at
 // real time while the point is flown to (see `realTime`), for a fall into water a check reads.
 
-const OFF = { left: false, right: false, jet: false, down: false, freeze: false };
+const OFF = { left: false, right: false, jet: false, down: false };
 const H = 14;
 
 // ---- In the page.
@@ -150,19 +148,13 @@ function press({ press: control, when, hold = {}, most }) {
   };
 }
 
-// A press of the freeze is answered when a window of the liquid's density lands, which the GPU gives
-// a frame or two after it is asked for: one or two steps at real time, and at `?speed=4`, where a
-// frame is four steps, four to ten (seen on level three's shallows: a pulse formed ten steps after
-// its press, the player had fallen into the water by then, and the frost, kept clear of the player as
-// they are when it forms, froze one cell). So while a press waits, faster than real time, the game is
-// let step once and then held still until the next frame, as it steps at real time: the step goes on
-// (the shell is paused inside the steer, after its own check), the frame's other steps are not taken,
-// and the next frame lets it go on. At real time this does nothing. So it is, too, for the whole of
-// the way to a point that presses the freeze: a pulse that formed in time still froze too little, at
-// speed 4, often enough to fail one run in three (a drop onto the shallows froze one cell, a drop
-// onto the high trough left the player standing in a hole of the frost and falling through it).
+// What the game is handed of the liquid arrives a frame or two after it is asked for: one or two steps
+// at real time, and at `?speed=4`, where a frame is four steps, four to ten. So where a check hangs on
+// it, the game is let step once and then held still until the next frame, as it steps at real time:
+// the step goes on (the shell is paused inside the steer, after its own check), the frame's other
+// steps are not taken, and the next frame lets it go on. At real time this does nothing.
 //
-// The same holds of every reading of the liquid, which the game is handed when the GPU gives it back:
+// It holds of every reading of the liquid, which the game is handed when the GPU gives it back:
 // measured on level four, a reading landed every one or two steps at speed 1 (257 in 301 steps) and
 // every four to thirty-one at speed 4 (34 in 302). How deep the player is reads from them, so a fall
 // into deep water at speed 4 went to the cistern's floor before the float was felt. A drive asked to be
@@ -180,22 +172,19 @@ function flight({ fly: points, limit = 12 }) {
   let t0 = null;
   let i = 0;
   let steady = 0;
-  let pressed = null;
-  const said = () => window.sluice.log.filter((e) => (e.type === 'freeze' || e.type === 'noCharge') && e.id === 'frost').length;
   const finish = (g, ok, why) => ({ done: { ok, why, i, x: g.player.x, feet: g.player.y + H, t: g.time - t0, at: g.time } });
   return (g) => {
     t0 ??= g.time;
     if (g.time - t0 > limit) return finish(g, false, 'out of time');
     const pt = points[i];
-    // Coming to a press of the freeze, the game is stepped as at real time: what the press freezes is
-    // the water as the flame and the fall have left it, and the player as the readings have them.
-    if (pt.freeze || pt.paced) realTime();
+    // A point that reads the water is flown to as at real time, so that the readings are the player's.
+    if (pt.paced) realTime();
     const p = g.player;
     const cx = p.x + 5;
     const feet = p.y + H;
     const tol = pt.tol ?? 3;
     const dx = pt.x - cx;
-    const input = { left: false, right: false, jet: false, freeze: false };
+    const input = { left: false, right: false, jet: false };
     // Across: towards a speed that falls off as the point nears, holding the other way to brake.
     const want = Math.max(-85, Math.min(85, dx * 5));
     if (p.vx < want - 6) input.right = true;
@@ -219,20 +208,7 @@ function flight({ fly: points, limit = 12 }) {
       steady = Math.abs(dx) <= tol && Math.abs(feet - pt.feet) <= tol && Math.abs(p.vy) < 40 ? steady + 1 : 0;
       there = !pt.land && (steady >= 3 || (pt.pass && Math.abs(dx) <= tol && Math.abs(feet - pt.feet) <= tol));
     }
-    if (there && pt.freeze && pressed === null) {
-      // The freeze, on this step: held for it alone.
-      pressed = { at: g.time, n: said() };
-      input.freeze = true;
-    } else if (pressed !== null) {
-      input.freeze = false;
-      // While the press waits on the liquid for its window, the game is stepped once a frame, as at
-      // real time (see `realTime`).
-      if (g.byId.frost?.pending) realTime();
-      if (said() > pressed.n || g.time - pressed.at > 1) {
-        pressed = null;
-        i++;
-      }
-    } else if (there) i++;
+    if (there) i++;
     if (i >= points.length) return finish(g, true, 'arrived');
     return input;
   };

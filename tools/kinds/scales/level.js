@@ -10,7 +10,7 @@
 //                 jetpack does not reach from the shelf or from the right pan at level: it is
 //                 reached by riding the right pan up as the left one fills. A gem is on the ledge.
 //   scales-leak   small scales whose left pan leaks through a grate in its floor over a drain, a
-//                 tank over it, and the frost coil held, so its water can be frozen in the pan.
+//                 tank over it.
 import { sheet, maskOf, TILE, W, H, ROCK } from '../../../src/levels/grid.js';
 import { T } from '../../../src/tuning.js';
 
@@ -84,12 +84,11 @@ export const leak = {
     const { tiles, tank, drain } = shell();
     drain(...LEAK.drain);
     const parts = [
-      { kind: 'frost', id: 'coil' },
       { kind: 'lamp', id: 'lever', x: 4 * TILE, y: 30 * TILE },
       { kind: 'tank', id: 'tank', from: 'lever', ...tank(...LEAK.tank) },
       { ...LEAK.scales },
     ];
-    return { tiles, base: maskOf(tiles), start: { x: 50 * TILE, y: 56 * TILE - T.playerH }, parts, assumes: ['frost'], ...plain };
+    return { tiles, base: maskOf(tiles), start: { x: 50 * TILE, y: 56 * TILE - T.playerH }, parts, ...plain };
   },
 };
 

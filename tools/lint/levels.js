@@ -93,17 +93,6 @@ const wheelRoom = (id, { need, fed = true } = {}) =>
     return [tap, ...feed, { kind: 'wheel', id: 'wheel', cx: 39 * TILE, cy: 25 * TILE, r: 22, zone: { x: 35, y: 21, w: 5, h: 9 }, ...(need ? { need } : {}) }];
   });
 
-// A leaking vessel on a gate, as the frost's own scene has it: a pit with a grate in the floor under
-// it, `wide` tiles of it, and the coil held.
-const leakRoom = (id, wide) =>
-  level(id, ({ fill, drain }) => {
-    fill(19, 35, 19, 39, METAL);
-    fill(28, 35, 28, 39, METAL);
-    fill(19, 40, 28, 55, ROCK);
-    drain(27 - wide + 1, 27, 40);
-    return [{ kind: 'frost', id: 'coil' }, { kind: 'pit', id: 'leak', x: 20, y: 35, w: 8, h: 5 }, { kind: 'bars', id: 'gate', flavour: 'gate', from: 'leak', x: 50, y: 48, w: 1, h: 8 }];
-  });
-
 // A well and the lift it drives, the lift's seat sunk a tile into the floor: as wide as the lift, or
 // run on two tiles to its left, as level one's is.
 const liftRoom = (id, shut) =>
@@ -181,7 +170,6 @@ export const CASES = [
   { rule: 'a wheel is fed', holder: 'wheel', broke: 'no tank over it', says: /wheel "wheel" at tile 35, 21 is fed by nothing/, make: (b) => wheelRoom('wheel-fed', { fed: !b }) },
   { rule: 'a wheel needs no more than what feeds it holds', holder: 'wheel', broke: 'a need of 9000 under a tank of 7502', says: /needs 9000 particles through it, and what feeds it \("feed"\) holds 7502/, make: (b) => wheelRoom('wheel-holds', { need: b ? 9000 : 4000 }) },
   { rule: 'a wheel needs no more than its feed gives in thirty seconds', holder: 'wheel', broke: 'a need of 7400, over what the tank gives less its film', says: /needs 7400 particles through it, and what feeds it \("feed"\) gives 7314 in thirty seconds/, make: (b) => wheelRoom('wheel-gives', { need: b ? 7400 : 7000 }) },
-  { rule: 'a leak the frost is to plug is a grate a tile wide', holder: 'frost', broke: 'a grate two tiles wide under the vessel', says: /leak under "leak" at tile 26, 40 is a grate 2 tiles wide/, make: (b) => leakRoom('frost-leak', b ? 2 : 1) },
   { rule: 'a lift\'s seat a player can get out of', holder: 'lift', broke: 'the seat no wider than the lift', says: /lift "lift" at tile 30, 56 has a seat a player cannot get out of/, make: (b) => liftRoom('lift-seat', b) },
   { rule: 'a climb a gift carries: held, it clears by 24 pixels', holder: 'upgrade', broke: 'a chimney of eighteen tiles for the twin burner', says: /held its pack climbs 158\.4, 14\.4 over it where it wants 24/, make: (b) => climbRoom('climb-clears', b ? 38 : 40) },
   { rule: 'a climb a gift carries: without it, the pack stops 40 pixels short', holder: 'upgrade', broke: 'a chimney of twelve tiles', says: /without it the pack climbs 85\.1, 10\.9 under it where it must stop 40 short/, make: (b) => climbRoom('climb-short', b ? 44 : 40) },

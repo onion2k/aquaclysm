@@ -61,8 +61,8 @@ const outsAtFirst = (level, kinds) => {
 //
 // The play says which stage it has come to, and that is believed: what is due is the goals in this
 // stage's own `reach` not yet met that its proof got to, and not what `dueGoals` in
-// tools/wander/ask.js would guess from the game as it is (a stage worked by frost standing has no
-// reading it could be come to by, and the guess once took such a stage as come to from the first
+// tools/wander/ask.js would guess from the game as it is (a stage worked by a field of cells standing has
+// no reading it could be come to by, and the guess once took such a stage as come to from the first
 // step). Where they give nothing, the
 // question is whether the player can get to where the level goes on from: every target askable in
 // the `reach` of this stage and of each stage after it in the level's list, a part not yet worked
@@ -192,8 +192,8 @@ export const openAt = (open, place) => !!open[Math.floor((place.y + T.playerH / 
 // page gives a place to come to rest (two seconds, and a little more), with the water as it lies
 // read by every sensor as tools/reach.mjs reads it; and beside it the same span of the same game
 // with the player left where the play left them (`settleSpan`). Only what differs between the two
-// is the set-down's doing: a machine that moves by itself (a tipper swinging as it throws, frost
-// thawing) moves in both, and was once taken for the player's doing at all 49 places of a stage.
+// is the set-down's doing: a machine that moves by itself (a tipper swinging as it throws, ice
+// crumbling) moves in both, and was once taken for the player's doing at all 49 places of a stage.
 // Gives back `solid` (the player's box at the place is inside something solid now: ice the play has
 // not melted, a shut gate), `sealed` (given `open`, what `openFrom` gives, the place is sealed off
 // from where the player is) and `changes` (what `touchState` says the set-down moved: a valve

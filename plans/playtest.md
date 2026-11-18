@@ -1,6 +1,6 @@
 # Play test of 18 November: lights from a lever, doors a player's height, and no freeze tool
 
-State: building, part 10 of 11. Parts 1 to 9 landed on `main` together on 2026-11-18, from the branch `floodgate`.
+State: landed 2026-11-18, all eleven parts on `main`. The full check on the CPU adapter runs behind the last push, and its result is in the report of that day.
 
 ## Context
 
@@ -204,8 +204,8 @@ Out of scope: Pumphouse's trough; any other level's layout; the liquid's window;
 - [x] 7. Floodgate's first room built. Check: criteria 7 and 8.
 - [x] 8. The riser built. Check: criterion 9, the gem's half.
 - [x] 9. The crossing built, medals set. Check: criteria 9 and 10; `npm run land`.
-- [ ] 10. The freeze tool removed. Check: criteria 11 to 13; `npm run land`, every check.
-- [ ] 11. `CLAUDE.md`, `README.md` and `plans/freeze.md` say what is so; `npm run full` behind the push.
+- [x] 10. The freeze tool removed. Check: criteria 11 to 13; `npm run land`, every check.
+- [x] 11. `CLAUDE.md`, `README.md` and `plans/freeze.md` say what is so; `npm run full` behind the push.
 
 ## Found while building
 
@@ -240,3 +240,18 @@ Out of scope: Pumphouse's trough; any other level's layout; the liquid's window;
   are asked) and passed 2 of 2 run again alone. `kind:ice` failed once on the CPU adapter (the lid
   burned open at 10.25 s and the player never through it, in five dives) and passed 2 of 2 run again
   alone. Neither kind is touched by these parts: both are asked for by the pictures' shared files.
+- **The freeze tool's removal** (branch `freeze`). The rule of criterion 11 was written first and listed
+  47 files; it failed a second time when `main` was merged in, on two comments the unstick fix had
+  brought. The builder's own landing run, sharing the machine with another, ended with three failed:
+  `house` (two mistakes in its own new check, put right, then 3 of 3), `kind:ice` (the float after a
+  dive: up 0 px, then 2 of 2 alone) and `kind:scales` (90 of 783 thrown out, then 5 and 7 of about 800
+  alone). The landing run of the merged branch on a quiet machine, every check, 26 min 2 s: all 24 held.
+- **Left in on purpose:** the liquid's density window (`liquid.look`, `ctx.look`, `ctx.window`), which
+  nothing reads now; the ice field's `fresh`, which nothing sets (its shape is the proof's speed);
+  the reading of a `field` in the stuck hunt. `sluice.hold` takes any name it is given.
+- **Not looked at by a person:** the lens's ice scenes, now made of level two's laid ice (one picture
+  read: the sheet of the store with the player on it); the crossing flown by hand; the lights in play.
+- **Owed, and not this plan's:** the stuck hunt's carry does not fill a cistern, so "the cistern full"
+  is swept dry; `tools/touched.js` has no line of its own for `tools/plays/three-rides.mjs` or
+  `tools/lint/wiring.js`; Pumphouse's `lever1` line crosses the riser pipe's foot; the scales' and the
+  ice's checks on the liquid each failed once in three landing runs of the day and passed alone.

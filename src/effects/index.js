@@ -68,7 +68,6 @@ export const EFFECTS = {
   ice: (await import('./ice.js')).default,
   fountain: (await import('./fountain.js')).default,
   crate: (await import('./crate.js')).default,
-  frost: (await import('./frost.js')).default,
   pipe: (await import('./pipe.js')).default,
   scales: (await import('./scales.js')).default,
   vine: (await import('./vine.js')).default,

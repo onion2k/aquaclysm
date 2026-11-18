@@ -9,7 +9,7 @@
 // no part is found by an old one-of-a-kind name, nothing outside the kit's folders names a kind,
 // the win says which exit was reached, and every level in the registry gives back all of what
 // a level is, or is refused by name. And the sockets a new kind is built on, each worked by a
-// kind made up here: ice in the mask, the fourth control, a window of the liquid, what the
+// kind made up here: ice in the mask, the controls a part reads, a window of the liquid, what the
 // player holds, sources with inlets of their own, and events said where they are made.
 //
 //   node tools/rules.mjs
@@ -22,7 +22,9 @@ import { CONTROLS } from '../src/input.js';
 import { explore, met } from './reach.mjs';
 import * as kinds from '../src/parts/index.js';
 import { LEVELS, LEVEL_HAS, checkLevel } from '../src/levels/index.js';
-import { SAVE } from '../src/save.js';
+import { SAVE, loadFound, loadSave } from '../src/save.js';
+import { cleanSettings, cleanKeys, CONTROLS as KEPT_CONTROLS } from '../src/settings.js';
+import { readSaved, listKnobs } from '../src/panel.js';
 import { T } from '../src/tuning.js';
 import { readFileSync, readdirSync } from 'node:fs';
 
@@ -676,6 +678,53 @@ function twins() {
 }
 
 {
+  // The freeze tool is gone from the game, and so are its words: `freeze` (the tool, not Object.freeze),
+  // `frost` and `coil` are nowhere in src/, tools/, index.html, README.md or CLAUDE.md, but in the
+  // places that must keep them to read what was written while it was there: the settings' migration,
+  // the recording's spare bit and its corpus, and the saves, settings and panel records that the
+  // checks hold up as old data. Each place is named here with what it is for, and a place that no
+  // longer has one of the words is refused as well, so the list cannot grow stale.
+  const root = new URL('../', import.meta.url);
+  const KEPT_WORDS = {
+    'src/settings.js': 'the migration: a record kept with a freeze key keeps its others',
+    'src/record.js': "the recording's spare bit, once the freeze's",
+    'tools/rules.mjs': 'this rule, and the old shapes it holds up below',
+    'tools/settings.mjs': 'a settings record kept with the freeze key, read back',
+    'tools/panel.mjs': 'a panel record kept with the freeze knobs, read back',
+    'tools/house.mjs': 'a save that lists the frost gift, loaded',
+    'tools/kinds/upgrade.mjs': 'a save that lists the frost gift, read by the title and the kit',
+    'tools/watch/check.mjs': "the recording's spare bit, and the corpus that has it set",
+  };
+  const TEXT = /\.(m?js|json|html|css|md)$/;
+  const listed = [];
+  const walk = (dir) => {
+    for (const e of readdirSync(new URL(dir, root), { withFileTypes: true })) {
+      if (e.isDirectory()) walk(`${dir}${e.name}/`);
+      else if (TEXT.test(e.name)) listed.push(`${dir}${e.name}`);
+    }
+  };
+  walk('src/');
+  walk('tools/');
+  listed.push('index.html', 'README.md', 'CLAUDE.md');
+  const WORDS = /(?<!Object\.)\bfreeze\b|\bfrost|\bcoil/i;
+  const strays = [];
+  const where = new Set();
+  for (const f of listed) {
+    if (f.startsWith('tools/watch/corpus/')) continue;
+    const hits = readFileSync(new URL(f, root), 'utf8')
+      .split('\n')
+      .map((l, i) => [i + 1, l])
+      .filter(([, l]) => WORDS.test(l));
+    if (!hits.length) continue;
+    where.add(f);
+    if (!Object.hasOwn(KEPT_WORDS, f)) strays.push(`${f}:${hits[0][0]}${hits.length > 1 ? ` (${hits.length} lines)` : ''}`);
+  }
+  check('the freeze tool is named nowhere but where old data is read', listed.length > 150 && strays.length === 0, strays.length ? `${strays.length} files: ${strays.join(', ')}` : `${listed.length} files looked at, ${where.size} keep a word`);
+  const idle = Object.keys(KEPT_WORDS).filter((f) => !where.has(f));
+  check('and every place allowed the words still has one', idle.length === 0, idle.join(', '));
+}
+
+{
   // Every level in the registry gives back all of what a level is, and one that leaves anything
   // out, or splits at a part it does not have, is refused by its name and what it lacks.
   const problems = LEVELS.flatMap((l) => checkLevel(l, SAVE.splits));
@@ -785,27 +834,24 @@ const cellAt = (g, x, y) => g.mask[y * GW + x];
 }
 
 {
-  // 2. The fourth control: a part reads ctx.input.freeze, and says the button is wanted.
+  // 2. The controls: a part reads what is held this step from ctx.input, and writes none of it.
   const ear = {
     create: (def) => ({ ...def, heard: [] }),
     step(p, ctx) {
-      p.heard.push(!!ctx.input.freeze);
-      ctx.want('freeze', true);
+      p.heard.push(!!ctx.input.down);
     },
   };
   const g = createGame(room([{ kind: 'ear', id: 'ear' }]), { ...kinds, ear });
-  check('freeze is the fourth control', CONTROLS.slice(0, 4).join() === 'left,right,jet,freeze');
-  check('no control beyond the three is wanted until a part says so', g.wants.freeze === false && createGame(real).wants.freeze === false);
+  check('the game wants only its own down burn shown, and not before the player is by water or ice', Object.keys(g.wants).join() === 'down' && g.wants.down === false && createGame(real).wants.down === false, Object.keys(g.wants).join());
   stepped(g, 1, {});
-  stepped(g, 2, { freeze: true });
+  stepped(g, 2, { down: true });
   stepped(g, 1, { jet: true });
-  check('a part reads the freeze held, step by step, and nothing else as it', g.byId.ear.heard.join() === 'false,true,true,false', g.byId.ear.heard.join());
-  check('and its saying so is what the page shows the button by', g.wants.freeze === true);
+  check('a part reads the down burn held, step by step, and nothing else as it', g.byId.ear.heard.join() === 'false,true,true,false', g.byId.ear.heard.join());
   const plain = createGame(real);
   const held = createGame(real);
   stepped(plain, 120, { right: true, jet: true });
   stepped(held, 120, { right: true, jet: true, freeze: true });
-  check('holding freeze in level one changes nothing of the player', JSON.stringify(plain.player) === JSON.stringify(held.player));
+  check('a control the game no longer has, held, changes nothing of the player', JSON.stringify(plain.player) === JSON.stringify(held.player));
 }
 
 {
@@ -1049,17 +1095,17 @@ console.log('-- the sockets the tidy before levels added, each worked by a kind 
   }
   check('a kind lends its rule numbers to the panel by name, the very object, and a name lent twice for two objects is refused', lent.pace === NUMBERS && lent.other.far === 9 && clash.includes('"pace"') && clash.includes('a') && clash.includes('c'), clash);
   const real_ = ruleKnobs();
-  check('the real rules lend the melting, the frost, the tipper, the flap, the gifts and the magnet', ['heat', 'freeze', 'tip', 'swing', 'gifts', 'magnet'].every((n) => real_[n]), Object.keys(real_).join(', '));
+  check('the real rules lend the melting, the tipper, the flap, the gifts and the magnet', ['heat', 'tip', 'swing', 'gifts', 'magnet'].every((n) => real_[n]), Object.keys(real_).join(', '));
 }
 
 console.log('-- the search keeps the whole of the game with each place it rests');
 
 // A game played from a snapshot plays on exactly as it did the first time: the same player, the
 // same events, the same mask and the same parts, step for step, and as many times as it is put
-// back. The controls are made up and seeded, freeze among them, with the player now and then put
+// back. The controls are made up and seeded, the down burn among them, with the player now and then put
 // at one of the parts, so that each is worked; the readings are made up and seeded, so that what
 // weighs water fills and what floats rises; and a window of water everywhere is handed in, so that
-// a press of the freeze makes frost. Everything a part is must be put back for this to hold.
+// a part that asks to look is answered. Everything a part is must be put back for this to hold.
 function playsOnAsItDid(level, kinds_ = kinds) {
   const g = createGame(level, kinds_);
   const rnd = levelModule.mulberry32(11);
@@ -1068,7 +1114,7 @@ function playsOnAsItDid(level, kinds_ = kinds) {
     const d = rnd();
     const sensors = new Float32Array(PROBES * 4);
     for (let k = 3; k < PROBES; k++) sensors.set([rnd() * 900, (rnd() - 0.5) * 9000, rnd() * 30000], k * 4);
-    return { input: { left: d < 0.3, right: d > 0.6, jet: rnd() < 0.5, freeze: rnd() < 0.05 }, sensors, at: i % 90 === 0 && spots.length ? spots[Math.floor(rnd() * spots.length)] : null };
+    return { input: { left: d < 0.3, right: d > 0.6, jet: rnd() < 0.5, down: rnd() < 0.05 }, sensors, at: i % 90 === 0 && spots.length ? spots[Math.floor(rnd() * spots.length)] : null };
   });
   const cells = new Uint8Array(GW * GH).fill(T.rest * 2);
   const seen = new Float32Array(PROBES * 4);
@@ -1106,11 +1152,10 @@ function playsOnAsItDid(level, kinds_ = kinds) {
 }
 {
   const icy = (await import('./kinds/ice/scenes.mjs')).default;
-  const frosty = (await import('./kinds/frost/scenes.mjs')).default;
   const routing = (await import('./kinds/routing/level.js')).default;
   const gauge = (await import('./kinds/ice/gauge.mjs')).default;
   const { LABS } = await import('./kinds/water.js');
-  const levels = [['level one', real], ['the ice scenes', { id: icy.id, ...icy.build() }], ['the frost scenes', { id: frosty.id, ...frosty.build() }], ['the routing level', { id: routing.id, ...routing.build() }], ...LABS.map((l) => [`the ${l.id}`, { id: l.id, ...l.build() }])];
+  const levels = [['level one', real], ['the ice scenes', { id: icy.id, ...icy.build() }], ['the routing level', { id: routing.id, ...routing.build() }], ...LABS.map((l) => [`the ${l.id}`, { id: l.id, ...l.build() }])];
   for (const [name, level] of levels) {
     const r = playsOnAsItDid(level, { ...kinds, gauge });
     check(`${name}, put back as it was, plays on exactly as it did, and again`, r.same && r.at < 0 && r.again < 0, `the mask ${r.same ? 'as it was' : 'not as it was'}; first step to differ ${r.at}, then ${r.again}; ${r.changed} states in 600 steps`);
@@ -1184,6 +1229,28 @@ function playsOnAsItDid(level, kinds_ = kinds) {
   check('a shaft that only a lever thrown elsewhere lets the player out of is found to be somewhere to be stuck', below.length > 0 && below.length === f.stuck.length && f.lost.every((l) => l.lost.join() === 'lever'), `${f.stuck.length} places stuck, ${below.length} at the foot of the shaft, of ${f.rests}`);
   const thrown = explore(level, { worked: ['lever'], reach: [], not: [] });
   check('and with the lever thrown, the lift carries the player out and nowhere is stuck', thrown.stuck.length === 0 && thrown.rested.some((p) => p.y + T.playerH === 56 * TILE), `${thrown.rests} resting places`);
+}
+
+console.log('-- what was kept while the game had a freeze tool still reads');
+{
+  // Four controls, in four places, and what each of the player's records looked like before: read
+  // back as if anyone had written it, and none of them thrown away for naming a control that is gone.
+  const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+  check('there are four controls: left, right, jet and down', same(KEPT_CONTROLS, ['left', 'right', 'jet', 'down']) && same(CONTROLS, KEPT_CONTROLS), KEPT_CONTROLS.join());
+  const mine = { left: ['KeyJ'], right: ['KeyL'], jet: ['KeyI', 'Space'], down: ['KeyK'] };
+  const five = cleanSettings({ v: 1, motion: 'less', picture: 'high', keys: { ...mine, freeze: ['KeyX', 'ShiftLeft'] } });
+  check('a settings record kept with a freeze key keeps every other key and choice', same(five.keys, mine) && five.motion === 'less' && five.picture === 'high', JSON.stringify(five.keys));
+  const four = cleanSettings({ v: 1, keys: { left: ['KeyJ'], right: ['KeyL'], jet: ['KeyI'], freeze: ['KeyX'] } });
+  check('and one kept before the down burn, which had the freeze and no down, keeps its three and is given down', same(four.keys, { left: ['KeyJ'], right: ['KeyL'], jet: ['KeyI'], down: ['ArrowDown', 'KeyS'] }), JSON.stringify(four.keys));
+  check('an unknown control that is not the freeze still refuses the whole map', cleanKeys({ ...mine, fly: ['KeyF'] }) === null && cleanKeys({ ...mine, freeze: ['KeyX'], fly: ['KeyF'] }) === null);
+  const store = (record) => ({ getItem: () => JSON.stringify(record), setItem() {} });
+  const old = store({ v: 2, levels: { one: { time: 61.5, gems: 3 } }, found: ['frost', 'twin', 'magnet'] });
+  check('a save that lists the frost gift loads, with its runs and the other gifts', loadSave('one', old).best.time === 61.5 && loadFound(old).includes('twin') && loadFound(old).includes('magnet'), loadFound(old).join());
+  const leaves = listKnobs({ rules: ruleKnobs(), game: T });
+  const heat = leaves.find((l) => l.id === 'rules.heat.near');
+  const record = JSON.stringify({ v: 1, set: { 'rules.freeze.charges': 2, 'rules.freeze.lasts': 30, 'rules.heat.near': heat.file + 1 } });
+  const got = readSaved(record, leaves);
+  check('a panel record kept with the freeze knobs opens the panel, keeping the knobs that are there and dropping the rest', got.kept.size === 1 && got.kept.get('rules.heat.near') === heat.file + 1 && got.dropped === 2, `${got.kept.size} kept, ${got.dropped} dropped`);
 }
 
 console.log(failed ? `\n${failed} failed` : '\nall rules hold');

@@ -136,7 +136,7 @@ const lend = (source) => source.replace('export async function createLiquid(', '
 
 // A page whose clock is held, on a level (level one if not said) at a tier, with `files` (paths
 // under the project to their text) served in place of the files on disk, and `init`, if given, run
-// in the page before anything of it. `go()` starts a fresh game.
+// in the page before anything of it. `go()` starts a fresh game, `go(id)` one of another level.
 async function held({ tier = 2, files = {}, query = '', init = null, level = 'one' } = {}) {
   const tool = await open({ mode, title: true });
   const { page } = tool;
@@ -148,9 +148,9 @@ async function held({ tier = 2, files = {}, query = '', init = null, level = 'on
   await page.addInitScript(HOLD);
   if (init) await page.addInitScript(init);
   const base = new URL(page.url());
-  tool.go = async () => {
+  tool.go = async (to = level) => {
     const at = new URL(base.href);
-    at.search = `?${[gpu ? '' : 'soft', 'play', `level=${level}`, `quality=${tier}`, query].filter(Boolean).join('&')}`;
+    at.search = `?${[gpu ? '' : 'soft', 'play', `level=${to}`, `quality=${tier}`, query].filter(Boolean).join('&')}`;
     tool.errors.length = 0;
     await page.goto(at.href);
     // The test API is published at the end of the first frame, and the frames are the tool's: so
@@ -335,13 +335,14 @@ if (!narrow) {
 if (!narrow) {
   console.log('\n-- every number of the lens is live');
   // Each number is held live where it is for: the cave's in a cave, the day's (`lens.day.*`) in the
-  // sun. Both on level five (Pumphouse), which has no sky and so is cave from end to end, and which
-  // has the frost coil, so that ice can be made in it: as it is, and served with one box of sky over
-  // the whole of it, the same rooms in daylight. A number is first tried on the paused scene of its
+  // sun. Both on level five (Pumphouse), which has no sky and so is cave from end to end: as it is, and
+  // served with one box of sky over the whole of it, the same rooms in daylight. The ice scenes are
+  // on level two (Coldstore), whose store's ice is laid in the level: served as it is, with a box of
+  // sky over the whole of it, and with the sky's edge across that ice. A number is first tried on the paused scene of its
   // first tank poured, changed in the panel and looked at the next frame. One that changes nothing
   // there may be one that acts over time (the mist, the drying), or where the scene has none of what
   // it is for (under water, ice): it is tried again from a fresh game, changed before the scene is
-  // played, in three scenes in turn: the pour, held deep in the tank, and a freeze made there. A held
+  // played, in scenes in turn: the pour, held deep in the tank, and the ice. A held
   // moment from two fresh games is the same picture (above, and checked again for each scene here),
   // so a picture that differs is the number's doing. In the cave every day number is besides held to
   // change nothing, since there is no day there to blend it by.
@@ -353,6 +354,12 @@ if (!narrow) {
   // These are seen in the cave's paused scene whatever else is: a shader each, and each kind of number.
   const MUST = ['lens.ambient.2', 'lens.reach', 'lens.shadowDepth', 'lens.march', 'lens.shaftTaper', 'lens.wetFull', 'lens.mist', 'lens.shimmer', 'lens.bodyTop', 'lens.threshold', 'lens.bloomSpread', 'lens.vignette', 'lens.hold'];
   const P5 = placesOf('five');
+  // Level two's store ice, laid in the level: where the player stands on its top, and the start.
+  const P2 = (() => {
+    const level = buildLevel('two');
+    const ice = level.parts.find((p) => p.id === 'store');
+    return { start: level.start, ice: { x: (ice.x + ice.w / 2) * 8, y: ice.y * 8 - 14 } };
+  })();
   // The grate over the drain four tiles right of level five's start, at the start's height.
   P5.grate = { x: 27 * 8, y: P5.start.y };
   check("level five has a grate floor where the burn on a grate is played", (() => {
@@ -360,12 +367,19 @@ if (!narrow) {
     return [26, 27, 28].every((x) => l.tiles[56 * 180 + x] === GRATE);
   })());
   // Level five under the sky: its own module, with one box over the whole of the level.
-  const sunny = { 'src/levels/five.js': real('src/levels/five.js').replace("assumes: ['twin', 'magnet', 'frost'],", "assumes: ['twin', 'magnet', 'frost'], sky: [{ x: 0, y: 0, w: 180, h: 64 }],") };
-  check('level five can be served under the sky', sunny['src/levels/five.js'] !== real('src/levels/five.js'));
-  // And with the sky's edge over the first tank, so that the ice made there is at dusk: a number
-  // that bites only where day and cave are blended (a floor no higher than the day's ambient) shows
-  // there. Only what neither the cave nor the sun showed is tried at dusk.
-  const dusky = { 'src/levels/five.js': sunny['src/levels/five.js'].replace('sky: [{ x: 0, y: 0, w: 180, h: 64 }]', 'sky: [{ x: 0, y: 0, w: 17, h: 64 }]') };
+  const SKY_TWO = /sky: \[\s*\{ x: 3, y: 9, w: 28, h: 13 \},\s*\{ x: 132, y: 4, w: 35, h: 14 \},\s*\],/;
+  const sunny = {
+    'src/levels/five.js': real('src/levels/five.js').replace("assumes: ['twin', 'magnet'],", "assumes: ['twin', 'magnet'], sky: [{ x: 0, y: 0, w: 180, h: 64 }],"),
+    'src/levels/two.js': real('src/levels/two.js').replace(SKY_TWO, 'sky: [{ x: 0, y: 0, w: 180, h: 64 }],'),
+  };
+  check('levels five and two can be served under the sky', sunny['src/levels/five.js'] !== real('src/levels/five.js') && sunny['src/levels/two.js'] !== real('src/levels/two.js'));
+  // And with the sky's edge over the first tank, and across the store's ice, so that the ice is at
+  // dusk: a number that bites only where day and cave are blended (a floor no higher than the day's
+  // ambient) shows there. Only what neither the cave nor the sun showed is tried at dusk.
+  const dusky = {
+    'src/levels/five.js': sunny['src/levels/five.js'].replace('sky: [{ x: 0, y: 0, w: 180, h: 64 }]', 'sky: [{ x: 0, y: 0, w: 17, h: 64 }]'),
+    'src/levels/two.js': sunny['src/levels/two.js'].replace('sky: [{ x: 0, y: 0, w: 180, h: 64 }]', 'sky: [{ x: 0, y: 0, w: 60, h: 64 }]'),
+  };
   // A number not the day's that the cave did not show is one the cave and the day share (where a
   // glint begins to show, say): it is carried on and tried in the sun, and then at dusk.
   const WORLDS = [
@@ -389,32 +403,31 @@ if (!narrow) {
       },
       shows: 'the lens under', is: () => sluice.passed.wet === 1,
     },
-    // A freeze made there: ice, lit by what is about.
+    // Level two's ice, laid in the level, with the player standing on it: ice, lit by what is about.
     ice: {
+      level: 'two',
       play: async (t) => {
         await t.frames(30);
-        await t.frames(60, P5.tank);
-        await t.read(() => sluice.hold({ freeze: true }));
-        await t.frames(3, P5.tank);
-        await t.read(() => sluice.hold({ freeze: false }));
-        await t.frames(60, P5.tank);
+        await t.frames(60, P2.ice);
       },
       shows: 'ice', is: iceCells,
     },
     // And the player gone back to the start, dry, the ice lit by the place alone: dark ice.
     'ice left': {
+      level: 'two',
       play: async (t) => {
         await PLAYED.ice.play(t);
-        await t.frames(60, P5.start);
+        await t.frames(60, P2.start);
       },
       shows: 'ice', is: iceCells,
     },
-    // The flame lit in the ice just made, before it has melted: its light goes out through ice.
+    // The flame lit on the ice, before it has melted: its light goes out through ice.
     'flame in ice': {
+      level: 'two',
       play: async (t) => {
         await PLAYED.ice.play(t);
         await t.read(() => sluice.hold({ jet: true }));
-        await t.frames(4, P5.tank);
+        await t.frames(4, P2.ice);
       },
       shows: 'the flame lit, and ice', is: () => sluice.game.player.thrusting && sluice.game.mask.reduce((n, m) => n + (m & 8 ? 1 : 0), 0),
     },
@@ -471,9 +484,9 @@ if (!narrow) {
   // A row of numbers, a colour, is put back whole, by its one button.
   const reset = (t, k) => t.page.locator(`#sluice-panel [data-reset="${k.id.replace(/\.\d+$/, '')}"]`).click();
   // A fresh game with the panel open, nothing in it changed, and nothing kept from before.
-  const fresh = async (t) => {
+  const fresh = async (t, level) => {
     await t.read(() => localStorage.removeItem('sluice.panel.v1'));
-    await t.go();
+    await t.go(level);
     await t.page.waitForSelector('#sluice-panel', { timeout: 10000 });
   };
   for (const world of WORLDS) {
@@ -566,13 +579,13 @@ if (!narrow) {
     let still2 = left.filter(() => gpu || !cave);
     const seenAs = {};
     for (const by of [0.5, 2]) {
-      for (const [name, { play, shows, is }] of Object.entries(PLAYED)) {
+      for (const [name, { play, shows, is, level }] of Object.entries(PLAYED)) {
         if (!still2.length) break;
         if (!seenAs[name]) {
-          await fresh(t);
+          await fresh(t, level);
           await play(t);
           seenAs[name] = await t.picture(`live-${world.name.slice(4)}-${name.replace(/ /g, '-')}`);
-          await fresh(t);
+          await fresh(t, level);
           await play(t);
           const same = compare(seenAs[name], await t.picture());
           const there = await t.read(is);
@@ -580,7 +593,7 @@ if (!narrow) {
         }
         const next = [];
         for (const k of still2) {
-          await fresh(t);
+          await fresh(t, level);
           await set(t, k, by);
           await play(t);
           if (compare(seenAs[name], await t.picture()).pixels > 0) where[k.id] = `${name}${by === 2 ? ', doubled' : ''}`;

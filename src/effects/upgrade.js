@@ -4,11 +4,10 @@
 // Its rule is in `src/parts/upgrade.js`.
 
 // Each gift's colours, as the effects' kit names them, and the step of the scale its bells start
-// on, so the three are told apart by ear as well as by eye. A gift not here sounds as the first.
+// on, so the two are told apart by ear as well as by eye. A gift not here sounds as the first.
 const GIFT = {
   twin: { flare: 'flareWarm', ring: 'ringWarm', spark: 'sparkWarm', light: 'WARM', root: 0 },
   magnet: { flare: 'flareWarm', ring: 'ringWarm', spark: 'sparkWarm', light: 'WARM', root: 2 },
-  frost: { flare: 'flareCool', ring: 'ringCool', spark: 'sparkCool', light: 'COOL', root: 4 },
 };
 const giftOf = (name) => (Object.hasOwn(GIFT, name) ? GIFT[name] : GIFT.twin);
 

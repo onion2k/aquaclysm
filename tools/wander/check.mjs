@@ -300,11 +300,11 @@ const at = (level, x, y) => {
   const two = uncarried(buildLevel('two')).map((c) => c.stage);
   check('the plain carry comes to all of level one, and to nothing of level two after its start', !one.length && two.join() === 'gate open,the twin burner held,the magnet held,the fall melted, the door open,the route for the quick', `one: ${one.join(', ') || 'none'}; two: ${two.join(', ')}`);
   // Level three's "the shaft full" is worked by a lever, a goal the carry sets the player down on, and
-  // the pit the lever's water fills: the plain carry comes to it and to all of level three, which with
-  // the frost it had was swept along its play (the frost it worked is made by the player alone, and no
-  // wait for the water sees it stand as the proof stands it).
+  // the pit the lever's water fills: the plain carry comes to it and to all of level three, which, worked by a
+  // tool the player made ice with, was once swept along its play (no wait for the water sees what
+  // the player makes stand as the proof stands it).
   const three = uncarried(buildLevel('three'));
-  check("the plain carry comes to all of level three now that a lever fills the shaft, where the frost that did it was the player's alone", !three.length, three.map((c) => `${c.stage}: ${c.why}`).join('; ') || 'none');
+  check("the plain carry comes to all of level three now that a lever fills the shaft, where a tool of the player's did it", !three.length, three.map((c) => `${c.stage}: ${c.why}`).join('; ') || 'none');
 }
 
 {

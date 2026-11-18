@@ -121,9 +121,9 @@ console.log('-- every number, listed');
   for (const [m, n] of Object.entries(got.per)) console.log(`     ${m.padEnd(8)} ${String(n.want).padStart(4)} numbers, ${String(n.shown).padStart(4)} shown, ${String(n.fixed).padStart(3)} read-only`);
   check('every number in every knob object has a control, and nothing else does', got.want > 0 && got.want === got.shown && got.missing.length === 0 && got.extra.length === 0, `${got.shown} of ${got.want}; missing ${got.missing.slice(0, 5).join(', ')}; extra ${got.extra.slice(0, 5).join(', ')}`);
   check('grouped by module and by object, and all folded shut', got.groups >= 8 + 10 && got.open === 0, `${got.groups} groups, ${got.open} open`);
-  const rules = ['rules.heat.near', 'rules.heat.cool', 'rules.freeze.lasts', 'rules.freeze.charges', 'rules.tip.full', 'rules.tip.lean.2', 'rules.swing.swing', 'rules.gifts.twin.fuelSeconds', 'rules.magnet.reach', 'rules.pickup.reach'];
+  const rules = ['rules.heat.near', 'rules.heat.cool', 'rules.tip.full', 'rules.tip.lean.2', 'rules.swing.swing', 'rules.gifts.twin.fuelSeconds', 'rules.magnet.reach', 'rules.pickup.reach'];
   const listed = await read(() => [...document.querySelectorAll('#sluice-panel input[type=number][data-path^="rules."]')].map((el) => el.dataset.path));
-  check('the rules lend their numbers to a group of their own: the melting, the frost, the tipper, the flap, the gifts, the magnet', rules.every((id) => listed.includes(id)), `${listed.length} of them`);
+  check('the rules lend their numbers to a group of their own: the melting, the tipper, the flap, the gifts, the magnet', rules.every((id) => listed.includes(id)), `${listed.length} of them`);
 }
 
 console.log('-- a rule\'s number changes the live rule');
@@ -206,6 +206,11 @@ console.log('-- rubbish in storage');
   );
   check('while the one good entry among them is applied', (await live('game.maxFall')) === 300);
   check('and the record is written again without the rubbish', (await stored()) === '{"v":1,"set":{"game.maxFall":300}}', await stored());
+  // A record kept while the game had a freeze tool names knobs that are gone: the panel opens, the
+  // knobs that are still there are applied, and the record is written again without the others.
+  await setStored('{"v":1,"set":{"rules.freeze.charges":2,"rules.freeze.lasts":30,"rules.freeze.margin":1,"game.maxFall":300}}');
+  await visit(true);
+  check('a record naming rules.freeze.* opens the panel, with its other knob applied and the gone ones dropped', (await mounted()) && (await live('game.maxFall')) === 300 && (await stored()) === '{"v":1,"set":{"game.maxFall":300}}' && tool.errors.length === 0, `${await stored()}; ${tool.errors.slice(-2).join(' | ')}`);
   check('no errors on the console', tool.errors.length === 0, tool.errors.join(' | '));
   await page.locator('[data-act="reset-all"]').click();
 }

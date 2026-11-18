@@ -1,9 +1,8 @@
 // Level four, Undertow: the down burn. The jetpack turned over burns what is under the feet
 // without flying, dives in water, and speeds a fall in the air; this level teaches it in a flooded
-// works. It assumes the twin burner, the magnet and the frost coil, which the levels before it hand
-// over, and is finishable with the jet, the down burn and walking alone. Content only, as level two
-// is: its tiles, its parts in the order the game steps them, and the `stages` that
-// tools/reach.mjs proves. The works are cut out of solid rock, room by room.
+// works. It assumes the twin burner and the magnet, which the levels before it hand over, and is
+// finishable with the jet, the down burn and walking alone. Content only, as level two is: its tiles,
+// its parts in the order the game steps them, and the `stages` that tools/reach.mjs proves. The works are cut out of solid rock, room by room.
 //
 // The way through, in the order the plan gives its five beats (plans/more-levels.md):
 //
@@ -217,7 +216,6 @@ function build() {
   const exit = { kind: 'exit', id: 'exit', x: 106 * TILE, y: dp.floor * TILE - 40, w: 24, h: 40 };
 
   const slab = { kind: 'ice', id: 'slab', ...AT.slab };
-  const frost = { kind: 'frost', id: 'frost' };
 
   // Each gem's stage is the first of the stages below at which it is meant to be reachable.
   const gems = [
@@ -259,7 +257,6 @@ function build() {
     ...deep,
     valve,
     feed,
-    frost,
     slab,
     lid,
     quickIce,
@@ -283,7 +280,7 @@ function build() {
     base: maskOf(tiles),
     start: { x: 6 * TILE, y: AT.floor * TILE - T.playerH },
     parts,
-    assumes: ['twin', 'magnet', 'frost'],
+    assumes: ['twin', 'magnet'],
     stages: stages(gems),
     medals: MEDALS,
     splits: SPLITS,

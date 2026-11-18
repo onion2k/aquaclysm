@@ -1,7 +1,7 @@
 // A field of ice and how it melts under the jetpack's flame. It is not a kind of part, and
 // `src/parts/index.js` does not list it: it is what every kind that holds ice shares, so that ice
-// laid in a level and ice the player makes melt the same way, by the same code, and a second kind
-// can hold a field without importing the first.
+// laid in a level melts by one piece of code, and a second kind can hold a field without importing
+// the first.
 //
 // A field is a box in cells and a byte of mask bits for each cell in it, as a kind's `field`
 // gives it to the game (see `field` in src/parts/index.js), with a heat beside each cell:
@@ -83,7 +83,8 @@ export function iceField(box, keep = null, base = null) {
   // What `crumble` keeps is there from the start, empty, so that every field has the one shape
   // whether its kind asks for crumbling or not: its lists are made the first time it is asked.
   // `fresh` is the field's clock up to which the flame does not heat it, ice too new to take heat:
-  // nothing for ice a level lays, and set by a kind whose ice is hard when it forms (the frost's).
+  // nothing for ice a level lays, and nothing sets it now. It stays on the field so that a field keeps
+  // the one shape it had, which the proof's speed depends on.
   return { x, y, w, h, cells, stamp: 0, heat: new Float32Array(w * h), total, left: total, hot: 0, hx: 0, hy: 0, base, clock: 0, fresh: 0, stamped: -Infinity, due: 0, warm: 0, sayIn: 0, thin: null, crumb: null, list: null, thinAt: NaN, thinWhen: -Infinity, slivers: 0, crumbs: 0, crumbIn: 0 };
 }
 
@@ -219,7 +220,7 @@ export function thaw(f, player, dt) {
 
 // Ice too thin to stand goes by itself, a little at a time, with no flame on it: a kind asks for
 // it by calling this once a step, before `thaw`, with its own numbers, `rule` = { sliver, sliverRate }
-// (the ice does; the frost does not, so a pillar it freezes stands until its thaw). `solid(cx, cy)`
+// (the ice asks for it). `solid(cx, cy)`
 // is the game's (`ctx.solid`), what stops the water now; asked before `thaw` the mask holds every
 // cell of this field as it is, since all it melted is stamped at the end of the step it melted in.
 //

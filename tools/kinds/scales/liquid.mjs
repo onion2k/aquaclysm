@@ -11,8 +11,7 @@
 //              off; a second tank poured into the right pan brings them back towards level by what
 //              the difference says; and swung to and fro at faster and faster speeds, what is
 //              thrown out of the pans is counted
-//   the leak   a pan that leaks lightens and the scales come back to level in a stated time; frozen
-//              first with the freeze tool, the pan holds its tilt until the frost thaws, then lightens
+//   the leak   a pan that leaks lightens and the scales come back to level in a stated time
 //
 //   node tools/kinds/scales/liquid.mjs              on Chromium's CPU adapter, at real time
 //   node tools/kinds/scales/liquid.mjs --gpu        on the machine's GPU, at four times speed
@@ -379,49 +378,7 @@ async function leak() {
   const LEVEL_IN = 60;
   check(`left to leak, it lightens by itself and the scales are level again, to within a cell, within ${LEVEL_IN} seconds of the tank shutting`, level.done && took <= LEVEL_IN, `level ${f1(took)}s after; the pan began to rise ${rose ? f1(rose.t - shut) : '-'}s after`);
   check('and none of its water is lost: it went down the drain and came back to the tank', end.gone === 0 && end.total === at0.total && end.solid === 0 && Math.max(level.solid, full.solid) <= rowOf(S.pan), `${end.pans[0]} in the pan, ${end.tank} in the tank, ${end.waiting} waiting, ${end.elsewhere} elsewhere, ${end.gone} gone of ${end.total}; in a solid at most ${Math.max(level.solid, full.solid)}`);
-  const rise = rose ? rose.t - shut : 0;
 
-  // Again, frozen first: as soon as the pan is down, the player is held over its grate and presses
-  // the freeze; the frost stops the leak, and the pan keeps its weight until it thaws.
-  await t.restart();
-  await t.waitGame(2);
-  const again = await t.tally(boxes);
-  check('a restart puts everything back', again.tank === at0.tank && again.total === at0.total && (await t.sc()).dy === 0, `${again.tank} in the tank of ${again.total}`);
-  const shut2 = await fill();
-  await watch(t, boxes, () => sluice.game.byId.scales.tilt === 0, 10);
-  const floorTop = (LEAK.rim + S.pan.h) * TILE + travel;
-  const over = { x: (LEAK.left.x0 + 1 + S.pan.w / 2) * TILE - 5, y: floorTop - 12 - PH };
-  await t.teleport(over.x, over.y);
-  await t.pin(over);
-  await t.waitGame(0.3);
-  await t.read(() => (window.__said = sluice.log.filter((e) => e.type === 'freeze').length));
-  await t.hold({ freeze: true });
-  await t.waitGame(0.1);
-  await t.hold({ freeze: false });
-  const pressed = await t.waitFor(() => sluice.log.filter((e) => e.type === 'freeze').length > window.__said, 2);
-  await t.pin(null);
-  await t.teleport(50 * TILE, 56 * TILE - PH);
-  const frozenAt = await t.time();
-  const ice = await t.read(() => sluice.game.byId.scales.weight[0]);
-  await t.shoot('scales-frozen');
-  // It holds while the frost stands (25 seconds), well past when the unfrozen pan began to rise.
-  const thawed = await t.waitFor(() => sluice.log.some((e) => e.type === 'thaw'), 40);
-  const thawAt = await t.time();
-  const kept = (await t.notes(frozenAt)).filter((n) => n.t < thawAt);
-  const fall = kept.find((n) => n.dy < travel);
-  check(
-    'frozen, the pan holds its tilt until the thaw, well past when it rose unfrozen',
-    pressed && thawed && !fall && thawAt - shut2 > rise + 5,
-    `pressed ${pressed}, it weighed ${Math.round(ice)} frozen; held at ${travel}px for ${f1(thawAt - frozenAt)}s to the thaw, ${f1(thawAt - shut2)}s after the tank shut, where unfrozen it rose ${f1(rise)}s after`,
-  );
-  const after = await watch(t, boxes, () => Math.abs(sluice.game.byId.scales.dy) <= 2 && !sluice.game.byId.scales.moving, 90);
-  const end2 = await t.tally(boxes);
-  if (process.argv.includes('--debug')) {
-    const sc = await t.sc();
-    console.log(JSON.stringify({ dy: sc.dy, tilt: sc.tilt, aim: sc.aim, moving: sc.moving, weight: sc.weight }), (await t.notes(thawAt)).filter((n, i) => i % 120 === 0).map((n) => `${f1(n.t - thawAt)}:${n.dy}`).join(' '));
-  }
-  check(`thawed, it lightens and the scales come back to level, to within a cell, within ${LEVEL_IN} seconds`, after.done && (await t.time()) - thawAt <= LEVEL_IN, `level ${f1((await t.time()) - thawAt)}s after the thaw`);
-  check('and none of its water is lost', end2.gone === 0 && end2.total === at0.total && end2.solid === 0 && after.solid <= rowOf(S.pan), `${end2.pans[0]} in the pan, ${end2.tank} in the tank, ${end2.waiting} waiting, ${end2.elsewhere} elsewhere, ${end2.gone} gone of ${end2.total}`);
   check('no errors on the console', t.errors.length === 0, [...new Set(t.errors)].slice(0, 3).join(' | '));
   await t.close();
 }
