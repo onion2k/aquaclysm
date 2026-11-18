@@ -1,6 +1,8 @@
 # Play test of 18 November: lights from a lever, doors a player's height, and no freeze tool
 
-State: landed 2026-11-18, all eleven parts on `main`. The full check on the CPU adapter held all twenty stages behind the last push (`32a8c41`, 69 minutes).
+State: landed on main at b11bcb9, 2026-11-18.
+
+All eleven parts. The full check on the CPU adapter held all twenty stages behind the last push (`32a8c41`, 69 minutes). Since then `unstick`, which this plan left alone, was merged (`02b2498`), and the full check is run only when the user asks (`71e2477`).
 
 ## Context
 

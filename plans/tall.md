@@ -105,7 +105,7 @@ P first, since it is made in minutes and B, M2 and the levels are built to what 
 then G2, in turn: both go through `src/liquid.js` and `src/post.js`. Then B and M1 side by side,
 each in a worktree (B does not touch the liquid; M1 is nearly all of it), M2 after M1. L6 needs
 G2 and B; L7 needs G2 and M2 and uses blocks. Each part is cut from `main` once the part before
-it has landed. G2 touches `src/record.js`, and waits for `plans/watch.md` to land if it has not.
+it has landed. G2 touches `src/record.js`; `plans/watch.md`, which made it, has landed.
 
 Each part is held to its own checks, seen failing first, and lands on `npm run land` green,
 merged and pushed by whoever merges; a builder in a worktree never pushes. Each new check is
@@ -225,8 +225,8 @@ What it left for G2, each found in the building:
 - **`src/record.js`:** a session's samples are brought to the level's size in the same way. Every
   recording in `tools/watch/corpus/` still reads, and the new shape joins the corpus.
 - **`makeLook`:** `stands` fills at most 128 cells up today; it reads the level's height.
-- **`plans/more-levels.md`:** its levels six to ten are renumbered eight to twelve and each said
-  to be laid out tall, start at the top and exit at the foot. Its state line is not touched.
+- **`plans/more-levels.md`** was renumbered on 2026-11-18, apart from this part, when every plan was
+  read against `main`: its levels six to ten are eight to twelve, each said to be laid out tall.
 
 Proved by, each seen failing with its bug put back (the liquid left at the old size; the ghost's
 old packing; a baked size left in the post pass):
@@ -459,7 +459,7 @@ mouth is not one already measured.
 - Cataclysm's pressure clock, nasties, guns, acid, filters, drip valves, dissolving blocks and
   points. The player's body stopping water.
 - Levels eight to twelve, which are `plans/more-levels.md`'s and paused by the user's word.
-- Renaming the game. The user calls it Aquaclysm; the repo says Sluice, and nobody has asked.
+- Renaming what is left. The game is named Aquaclysm since `plans/bright.md` (its manifest, its page and its README say so); the project file and the code's own names still say Sluice, and changing those is not this plan's.
 
 ## What will not be known when this is built
 

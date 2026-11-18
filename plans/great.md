@@ -1,6 +1,8 @@
 # Great: the road from a good level to a great game
 
-State: building, on branch `juice`; `main` was brought up to it on 2026-11-14 at the user's word ("commit and push everything to main now"), at the commit the full check had passed (1,939 checks). Passes 1, 2 and 3 landed by 2026-11-13; pass 4 is building.
+State: building, part 19 of 23.
+
+Read against `main` on 2026-11-18. Passes 1 to 5 have landed: pass 4 with level three on 2026-11-14 (`2df7d35`) and pass 5 the same day (`271e9a2`). The branch `juice` is gone: `main` was brought up to it on 2026-11-14 at the user's word ("commit and push everything to main now", `27e7a05`). Comfort and access was ticked on 2026-11-18 from `plans/finish.md`, whose five parts landed (`2bcb81a` the last merge). Three boxes stay open, each partly done: faster levels (the tools landed, the rooms were set aside, and five levels of the ten exist), levels four to ten (four and five landed, with the kinds for the two after; the rest is paused by the user's word), and the phone pass (built as far as it can be without a phone, and no phone has tried it). The freeze tool, ticked below as Z, was taken out again on 2026-11-18 (`plans/playtest.md`), so the game has four controls. Landed since this was written: `plans/bright.md` but for one part, `plans/watch.md` and `plans/playtest.md`. In hand: `plans/tall.md`, which makes levels six and seven, and lays them and every level after them out tall.
 
 The user asked for all of it: the sixteen things listed on 2026-11-12 that would take the
 game from good to great, and three more of their own: improvements to collect (a better
@@ -116,7 +118,7 @@ rule lives in one file. This pass makes room.
 
 ### Pass 5: finish (`plans/finish.md`, landed 2026-11-14)
 
-- [ ] Comfort and access: reduced motion, states told by shape as well as colour, a
+- [x] Comfort and access: reduced motion, states told by shape as well as colour, a
   gamepad, keys that can be changed. (14)
 - [x] Sound (11): the user heard it on 2026-11-12 and said it is good as it is. Nothing is to be done to it but give new things their sounds.
 - [ ] A phone pass: buttons, buzz, performance, and how to get it onto a real phone. (15) The user will test on a phone later and is not available for it during this phase: build what can be built without one, and leave what needs one written down for them.

@@ -1,8 +1,8 @@
 # Faster levels: ten of them, each made and proved in an hour or two
 
-State: planned, 2026-11-13, on branch `juice`. Asked for by the user the same day: "Creating
-new levels takes a very long time. I want to have at least 10 eventually." The user set the order: pass 5
-(`plans/finish.md`) first, then this. It begins when pass 5 and level three have landed.
+State: parked, the levels it serves are paused after level five, and a tool that says where water stands is still owed.
+
+Asked for by the user on 2026-11-13: "Creating new levels takes a very long time. I want to have at least 10 eventually." Read against `main` on 2026-11-18. Parts A, C and D landed on 2026-11-14, and levels four and five were built with them, in 68 minutes (`ede2775`) and in 3 hours 55 minutes (`83349e5`), neither of them of rooms: their two boxes are ticked for that. Part B, the rooms, was set aside on 2026-11-14 and its box is marked dropped. Of what level four's builder asked for, the kept state that says what changed landed (`8790897`); the tool that says where each body of water stands, and pools the proof can feel without a pit over them, are not built, and that box stays open. Built on the branch `juice`, since brought to `main` and deleted.
 
 ## Why a level takes so long today
 
@@ -121,7 +121,7 @@ this way and timed, and the plan is put right from what they show.
   clock's flag and a way to put a whole game and its particles back; `tools/play.mjs`,
   `tools/browser.mjs`, `tools/wander.mjs`.) The plays of levels one to three pass at speed
   4 as at 1, three runs each.
-- [ ] B. Rooms: the interface, the first fifteen lifted from the levels, each with its
+- [-] B. Rooms: the interface, the first fifteen lifted from the levels, each with its
   check, and a made-up level of three rooms put together and played. **Set aside,
   2026-11-14:** level four was built in 68 minutes with parts A and D alone, which is
   what rooms were meant to buy, and lifting fifteen rooms out and proving each would
@@ -135,8 +135,8 @@ this way and timed, and the plan is put right from what they show.
   three lands (it is in the same file of rules).
 - [x] D. (Landed 2026-11-13: 27 rules, a level checked in about 50 ms.) The kit's lessons as rules in `checkLevel`, each seen to fail on a made-up level
   built to break it, and all three levels passing them as they stand.
-- [ ] Level four, made of rooms, timed.
-- [ ] Level five, the same, with what four showed put right.
+- [x] Level four, made of rooms, timed.
+- [x] Level five, the same, with what four showed put right.
 
 A first, alone: everything after it is built faster for it. Then B with C, and D beside
 them. Not in this plan: an editor in the browser to paint a level by hand. It would let the

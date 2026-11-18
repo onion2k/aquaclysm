@@ -1,6 +1,8 @@
 # Watch: a play session recorded, and read for where the player struggled
 
-State: building, part 5 of 5.
+State: landed on main at 6d3d4b6, 2026-11-15.
+
+Part 5's box was ticked on 2026-11-18, read against `main`: the two real sessions were recorded and read (`bc74119`), the project file and the landing map know the recording, and the branch and its worktree are gone. Two things differ from what the box says. The struggle was put in with real keys, a tank burnt dry five times at one spot, and not by flying the pilot into a wall. And it was merged on the user's word before its landing run had finished, with the ice's check red and not looked into; the full check of `32a8c41` and the landing run of `438a69f`, both on 2026-11-18, held every stage, the recording's and the ice's among them. What is said below of stages read by guess because of frost is how it was: the freeze tool is gone.
 
 Written 2026-11-15 on branch `record`, and agreed by the user the same day ("Yes, build it").
 
@@ -182,7 +184,7 @@ tests first and seen failing; the session that wrote this plan checks what is ha
   press made again and again; written as a PNG with Node's own zlib, at twice the level's size.
   `tools/watch/check.mjs` reads it back (`tools/kinds/png.js`): the cell a made-up player stood in
   is the reddest, a wall's pixel is the wall's, the path's pixel is the path's.
-- [ ] **5. The pass, and landing.** A real session played on the GPU by `tools/play.mjs`'s pilot
+- [x] **5. The pass, and landing.** A real session played on the GPU by `tools/play.mjs`'s pilot
   on level one, recorded through the real server, and its report read against what the play did
   (every stage come to in order, no finding of struggle), then a session with a struggle put in on
   purpose (the pilot flown into a wall ten times) that the report must name. `CLAUDE.md` says how

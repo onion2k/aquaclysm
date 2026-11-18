@@ -1,8 +1,8 @@
 # Levels: two more, and the reasons to play all three
 
-State: building, 2026-11-13, on branch `juice`. The kinds these levels are made of have
-landed (`plans/toys.md`), and this file was revised against what they can and cannot do.
-Pass 4 of `plans/great.md`.
+State: landed on main at 2df7d35, 2026-11-14.
+
+Levels two and three and the reasons to play all three: pass 4 of `plans/great.md`, built on the branch `juice`, since brought to `main` and deleted. The last box, level three taking the jetpack's rule, was ticked on 2026-11-18: the level was built under it (`2134826`), and the proof of all five levels and `tools/jet.mjs` held in that day's landing runs. Read against `main` the same day: level three, Floodgate, was rebuilt without the freeze tool by `plans/playtest.md` (`2d568a5`), so the section on it below, and the kit's lessons about frost, are how it was first built. One thing the stuck hunt's notes below say is owed (the lever at "the loop closed") was not checked.
 
 A level is a module in `src/levels/`: its tiles, its parts in order, the `stages` that
 `tools/reach.mjs` proves, its medals. Every level is the size of the liquid's grid (180 by
@@ -246,7 +246,7 @@ higher than the pack's held reach; level two's proof is unchanged.
   off the rising lift back under it, and the lift came down and pinned them in its seat.
   The seat now runs on under the wall as a drain.
 - [x] Levels one and two proved and played again.
-- [ ] Level three takes the rule (its builder has it).
+- [x] Level three takes the rule (its builder has it).
 - [x] Level two's chimney was 152 pixels against the twin burner's held 158: shortened to
   128, so the twin clears it by 30 and the plain pack falls 43 short.
 - [x] The lift waits a tile over the head of a player under it, so no level's lift pins one.

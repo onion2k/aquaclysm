@@ -1,6 +1,8 @@
 # Bright: the title picture while it loads, the name Aquaclysm, and sun outside with lamps inside
 
-State: landed on `main` 2026-11-15, but for part 5, which is not built. Floodgate's shaft has three faults still to mend (see Checked, below).
+State: parked, eight of its nine parts are on `main` and part 5, colours said once, is not built.
+
+Read against `main` on 2026-11-18. The eight landed on 2026-11-15, the last at `9945805`. Part 5 is as it was: `src/fx.js` still keeps a palette of its own, `createLiquid` takes no colours, and the `rgba()` written where it is used is still there. The three faults of Floodgate's shaft this line used to speak of are overtaken: the shaft was rebuilt without the freeze tool on 2026-11-18 (`2d568a5`, `plans/playtest.md`), so what is said below of a frost press in it is how it was.
 
 On branch `bright`, from `juice` at 042090e. Parts 1 to 3 were agreed by the user on 2026-11-14, and
 parts 5 to 9 later the same day, in the harness's plan file; this is the copy that is ticked.
