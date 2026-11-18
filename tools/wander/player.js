@@ -23,12 +23,13 @@
 // for the square nearby it has seen least of, up to two over its head, that square counting as half
 // seen for the trying, so that one behind a wall stops drawing it. Where the game wants the down burn (in water, over ice it can reach) it
 // now and then holds it for a while, walking one way or the other or not, and lets go: a dive, or a
-// burn down through what it stands on. What it did, and where the player was, it notes in `window.__wander` for
+// burn down through what it stands on. And where the game wants the placing control (a level with blocks), it presses it now and then, a
+// short press and then on with what it was doing. What it did, and where the player was, it notes in `window.__wander` for
 // the tool to read and keep. `kinds` is where the kinds are imported from, for a run of it in Node.
 //
 // It climbs slowly all the same: in Node, on level one with no liquid, it opened the first valve in
 // about half of its ten-minute wanders. A wander covers what it covers, and says so (`run.json`).
-export async function wanderer({ seed, reach = 200, lift = 80, steer = 0.4, jump = 0.55, curious = 0.5, down = 0.3, kinds = '/src/parts/index.js' }) {
+export async function wanderer({ seed, reach = 200, lift = 80, steer = 0.4, jump = 0.55, curious = 0.5, down = 0.3, place = 0.15, kinds = '/src/parts/index.js' }) {
   const KINDS = await import(kinds);
   let a = seed >>> 0;
   const rnd = () => {
@@ -50,7 +51,7 @@ export async function wanderer({ seed, reach = 200, lift = 80, steer = 0.4, jump
   };
   const pw = sluice.tuning.playerW;
   const ph = sluice.tuning.playerH;
-  const NONE = { left: false, right: false, jet: false, down: false };
+  const NONE = { left: false, right: false, jet: false, down: false, place: false };
   let plan = [];
   let until = -1;
   let held = NONE;
@@ -154,6 +155,11 @@ export async function wanderer({ seed, reach = 200, lift = 80, steer = 0.4, jump
         const d = rnd();
         plan = [[{ ...NONE, left: d < 0.25, right: d > 0.75, down: true }, 15 + Math.floor(rnd() * 60)], [NONE, Math.floor(rnd() * 30)]];
         made.why += '+down';
+      }
+      // Where there are blocks, now and then a press of the placing control, and then what it was doing.
+      if (g.wants.place && rnd() < place) {
+        plan.unshift([{ ...NONE, place: true }, 2], [NONE, 1]);
+        made.why += '+place';
       }
       W.decisions++;
       W.did.push([+t.toFixed(3), ...['left', 'right', 'jet', 'down'].map((k) => (plan[0][0][k] ? 1 : 0)), Math.round(p.x), Math.round(p.y), made.why, plan.map(([, s]) => s).join('/')]);

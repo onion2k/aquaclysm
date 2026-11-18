@@ -111,6 +111,12 @@
 //                        `takes` goes on from `lets`, so what a wheel or a bucket is fed by is
 //                        whatever any chain of carriers brings it. Asked of the entry, as `lint`
 //                        is, with the same look, and it only reads; the flood knows no kind.
+//   stops(def)           more that stops the water, as a list of cells [cx, cy], asked of the part's
+//                        entry in the level: where a part means to stop it that is not stamped in the
+//                        mask yet (the cells of the blocks a level plans the player to set). `makeLook`
+//                        in src/levels/index.js gathers every kind's and hands them to its flood as
+//                        the `solid` it takes, so `feeds` sees the water go where the level means it
+//                        to. It only reads, and the flood knows no kind.
 //   events: { name: 'shape' }  every event it emits, each with a line saying its shape: its
 //                        fields in braces, then what it means, as '{x, y, got} a gem was picked
 //                        up'. Every event of a part carries `id: part.id` and, said or not, an
@@ -137,8 +143,12 @@
 //   score()         counts the part in its kind's tally and gives back the count
 //   win()           the run is over: this part was reached, and the win is said with its id
 //                   and the middle of its `box` (of the part itself, if it has none)
-//   input           the controls held this step, { left, right, jet, down }, each true or
+//   input           the controls held this step, { left, right, jet, down, place }, each true or
 //                   missing: to be read and not written
+//   want(name, on)  says a control is wanted shown on the page (`place`, the one a part may want):
+//                   the game keeps `wants`, and the page shows a control's button only while it is
+//                   wanted there. A part says it every step, as a part of the level does for as
+//                   long as it is there.
 //   ice(box)        how many cells of ice the mask has in a box of cells [x0, y0, x1, y1], the
 //                   far edges not in it, whichever part's ice it is. It is four reads of a running
 //                   sum made again only after a field is stamped, so any part may ask it of any
@@ -191,3 +201,4 @@ export { default as mural } from './mural.js';
 export { default as pipe } from './pipe.js';
 export { default as scales } from './scales.js';
 export { default as vine } from './vine.js';
+export { default as block } from './block.js';

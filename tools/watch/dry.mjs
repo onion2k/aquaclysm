@@ -10,7 +10,7 @@
 //   node tools/watch/dry.mjs
 import '../steady.mjs';
 import { open } from '../browser.mjs';
-import { readSamples } from '../../src/record.js';
+import { readSamples, BIT } from '../../src/record.js';
 import { cleanRecording } from '../bound.js';
 import { mkdtempSync, readdirSync, readFileSync, existsSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -47,7 +47,7 @@ async function until(id, said, ms = 20000) {
   }
 }
 const marks = (run) => run?.marks.map((m) => m[2]) ?? [];
-const bit = (name) => 1 << ['left', 'right', 'jet', 'down'].indexOf(name);
+const bit = (name) => 1 << BIT[name];
 const heldWith = (run, name) => !!run?.held.some(([, bits]) => bits & bit(name));
 const said = (run, type) => !!run?.events.some((e) => e[3] === type);
 const sid = (tool) => tool.read(() => sluice.record.recording.id);

@@ -6,6 +6,7 @@
 //
 //   node tools/watch/check.mjs                  the check
 //   node tools/watch/check.mjs --write-corpus   write tools/watch/corpus/v1.json from the played recording, once
+//   node tools/watch/check.mjs --write-corpus-place   the same for corpus/v1-place.json, played with the placing control held, once
 //
 // The report after it: each thing the report says a player was stuck on is held to a made-up
 // recording (tools/watch/made.js, played into the real recorder) by its kind, its place, its stage
@@ -20,7 +21,7 @@ import { buildLevel } from '../../src/level.js';
 import { createGame, step, snapshot, PROBES } from '../../src/game.js';
 import { T } from '../../src/tuning.js';
 import { CONTROLS } from '../../src/settings.js';
-import { RECORD, HELD, createRecording, readSamples, heldAt, bitsOf } from '../../src/record.js';
+import { RECORD, HELD, BIT, createRecording, readSamples, heldAt, bitsOf } from '../../src/record.js';
 import { cleanRecording } from '../bound.js';
 import { LEVELS } from '../../src/levels/index.js';
 import { made, SESSION } from './made.js';
@@ -46,7 +47,7 @@ const zero = new Float32Array(PROBES * 4);
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
 // The script: stand, walk right, hop, fall, burn the tank dry, land, fly into the first valve from
-// where tools/golden.mjs puts the player, stand, walk left, press down, fly right.
+// where tools/golden.mjs puts the player, stand, walk left, press down, fly right, and press the placing control.
 const SCRIPT = [
   { steps: 30 },
   { steps: 40, input: { right: true } },
@@ -60,6 +61,8 @@ const SCRIPT = [
   { steps: 20, input: { down: true } },
   { steps: 60 },
   { steps: 100, input: { right: true, jet: true } },
+  { steps: 20, input: { place: true } },
+  { steps: 10, input: { place: true, down: true } },
 ];
 const STEPS = SCRIPT.reduce((n, p) => n + p.steps, 0);
 
@@ -127,6 +130,7 @@ check('the script reached the jet, the ground, the dry tank and the left', read.
 check('every event the game said is in events, in order, with its step and place', !!run && run.events.length === truth.events.length && truth.events.every((t, i) => run.events[i][0] === t.n && run.events[i][1] === t.x && run.events[i][2] === t.y && run.events[i][3] === t.e.type));
 check('an event keeps its id where it had one', !!run && truth.events.every((t, i) => t.e.id === undefined || run.events[i][4].id === t.e.id) && truth.events.some((t) => t.e.id !== undefined), `${truth.events.filter((t) => t.e.id !== undefined).length} of ${truth.events.length} have one`);
 check('an event keeps its numbers rounded', !!run && truth.events.every((t, i) => Object.entries(t.e).every(([k, v]) => k === 'type' || typeof v !== 'number' || run.events[i][4][k] === Math.round(v))));
+check('the placing control held is kept in the samples and in held, and read back', read.some((s) => s.held.place) && read.filter((s) => s.held.place).every((s) => truth.bits[s.step - 1] & 32) && !!run && run.held.some(([, bits]) => bits & 32));
 check('held has an entry on exactly the steps the controls changed', !!run && same(run.held, truth.held) && truth.held.length >= 6, `${truth.held.length} changes`);
 const valve = level.parts.find((p) => p.kind === 'valve')?.id;
 const rose = truth.outs.find((o) => o.id === valve);
@@ -339,7 +343,7 @@ check('the valve rose, and is in outs on the step it rose', !!rose && !!run && r
   bad('a sample string of length 8', (r) => (r.runs[0].samples += 'A'), /run 1: .*samples/);
   bad('a character outside the alphabet', (r) => (r.runs[0].samples = '!' + r.runs[0].samples.slice(1)), /run 1: .*character/);
   bad('an x beyond the level', (r) => (r.runs[0].samples = '_' + '_' + '_' + 'A' + r.runs[0].samples.slice(4)), /run 1: .*outside the level/);
-  bad('a held entry with bits over 31', (r) => (r.runs[0].held[0] = [1, 32]), /run 1: .*held/);
+  bad('a held entry with bits over 63', (r) => (r.runs[0].held[0] = [1, 64]), /run 1: .*held/);
   bad('an event with an object for a field', (r) => (r.runs[0].events[0][4] = { x: {} }), /run 1: .*event/);
   bad('an event with a type that is not a string', (r) => (r.runs[0].events[0][3] = 7), /run 1: .*event/);
   bad('an out with a value that is not finite', (r) => (r.runs[0].outs[0] = [1, 'valve', null]), /run 1: .*out/);
@@ -367,7 +371,9 @@ check('the valve rose, and is in outs on the step it rose', !!rose && !!run && r
 
 // The controls are the game's.
 check('the controls HELD names are the controls the settings know', same([...HELD].sort(), [...CONTROLS].sort()) && HELD.length === CONTROLS.length);
-check('bitsOf and heldAt are each other back', HELD.every((c, i) => bitsOf({ [c]: true }) === 1 << i) && Array.from({ length: 16 }, (_, b) => b).every((b) => bitsOf(heldAt(b)) === b));
+check('bitsOf and heldAt are each other back, but for the spare bit', HELD.every((c) => bitsOf({ [c]: true }) === 1 << BIT[c]) && Array.from({ length: 64 }, (_, b) => b).every((b) => bitsOf(heldAt(b)) === (b & ~16)));
+check('the placing control has the bit after the spare one, and the others the bits they had', same(BIT, { left: 0, right: 1, jet: 2, down: 3, place: 5 }) && bitsOf({ place: true }) === 32 && bitsOf({ left: true, right: true, jet: true, down: true }) === 15 && heldAt(32).place === true && heldAt(16).place === false);
+check('a recording made before it, with the spare bit set and every sample empty of the placing control, reads as it did', same(heldAt(16 | 8 | 1), { left: true, right: false, jet: false, down: true, place: false }));
 check('the bit the freeze had is spare: nothing writes it, a recording that has it set reads as if it were not', bitsOf({ left: true, down: true, freeze: true }) === 9 && same(heldAt(16), heldAt(0)) && same(heldAt(24), heldAt(8)) && !('freeze' in heldAt(24)));
 
 // The corpus: every later version must still read version 1.
@@ -387,6 +393,24 @@ if (process.argv.includes('--write-corpus')) {
   const spare = got.recording?.runs[0].held.filter(([, bits]) => bits & 16) ?? [];
   check('the corpus, written with the freeze tool in the game, has its spare bit set and reads with it unused', spare.length > 0 && readSamples(got.recording.runs[0]).every((s) => !('freeze' in s.held)), `${spare.length} entries with bit 16`);
   check("the corpus's first sample is the level start", first?.x === Math.round(level.start.x) && first?.y === Math.round(level.start.y));
+}
+
+// The corpus of a session that held the placing control, which has its bit after the spare one and its sample bit under the controls':
+// every later version must read it as it does, held where it was, beside the version-1 corpus that has none.
+if (process.argv.includes('--write-corpus-place')) {
+  writeFileSync(new URL('./corpus/v1-place.json', import.meta.url), JSON.stringify(shown) + '\n');
+  console.log('     written to tools/watch/corpus/v1-place.json');
+}
+{
+  let raw = null;
+  try {
+    raw = JSON.parse(readFileSync(new URL('./corpus/v1-place.json', import.meta.url), 'utf8'));
+  } catch {}
+  const got = raw ? cleanRecording(raw) : { refused: 'the corpus file is missing or is not JSON' };
+  check('the corpus that held the placing control is not refused', !!got.recording, got.refused);
+  const read = got.recording ? readSamples(got.recording.runs[0]) : [];
+  check('its samples read back with the placing control held on thirty steps, in the bit under the controls', read.some((s) => s.held.place) && read.filter((s) => s.held.place).length >= 4, `${read.filter((s) => s.held.place).length} samples hold it`);
+  check('and its held list has the placing control\'s own bit, 32, and every other control read as it was', !!got.recording && got.recording.runs[0].held.some(([, bits]) => bits & 32) && read.some((s) => s.held.down && s.held.place));
 }
 
 // The corpus of a level of another size (tools/tall.mjs --write-corpus): a run of a level taller than it is wide says `tall: true`

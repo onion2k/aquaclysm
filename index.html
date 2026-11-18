@@ -98,6 +98,7 @@
           --walk: clamp(64px, 19vmin, 96px);
           --jet: clamp(80px, 23vmin, 104px);
           --down: clamp(52px, 14vmin, 64px);
+          --place: clamp(52px, 14vmin, 64px);
           --top: clamp(48px, 11vmin, 64px);
           --gap: 8px;
         }
@@ -164,6 +165,17 @@
           height: var(--down);
           font-size: 6vmin;
         }
+        /* The placing control, which sets a block, is there only while the level has blocks. It sits
+           beside the jet, to its left, its middle level with the jet's, its box 10 pixels clear of
+           it: the right thumb slides along from the jet, about 80 pixels between their middles on
+           a phone, and the left thumb's walk is clear to its left. */
+        #place {
+          right: calc(var(--r) + var(--jet) + 10px);
+          bottom: calc(var(--b) + (var(--jet) - var(--place)) / 2);
+          width: var(--place);
+          height: var(--place);
+          font-size: 6vmin;
+        }
         /* The top right holds the one button that is not steering, pause, clear of the readouts
            along the top left; restart, the sound and fullscreen are on the pause menu. The bottom
            left holds the walk and the bottom right the jet. */
@@ -222,6 +234,7 @@
       <button class="pad move" id="right" data-hold="right" aria-label="Move right">&#9654;</button>
       <button class="pad move" id="jet" data-hold="jet" aria-label="Fire jetpack">&#9650;</button>
       <button class="pad move" id="down" data-hold="down" aria-label="Fire the jetpack downward" hidden>&#9660;</button>
+      <button class="pad move" id="place" data-hold="place" aria-label="Set a block, or take back the oldest" hidden>&#9635;</button>
       <button class="pad top" id="pause" data-tap="pause" aria-label="Pause">II</button>
     </div>
     <div id="rotate" role="alert" aria-label="Turn your phone on its side to play. The game waits, paused.">

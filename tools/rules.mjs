@@ -843,7 +843,9 @@ const cellAt = (g, x, y) => g.mask[y * GW + x];
     },
   };
   const g = createGame(room([{ kind: 'ear', id: 'ear' }]), { ...kinds, ear });
-  check('the game wants only its own down burn shown, and not before the player is by water or ice', Object.keys(g.wants).join() === 'down' && g.wants.down === false && createGame(real).wants.down === false, Object.keys(g.wants).join());
+  const start = createGame(real);
+  stepped(start, 120, { right: true });
+  check('the game wants only its down burn and its placing control shown, and neither in a level with no block, before the player is by water or ice', Object.keys(g.wants).join() === 'down,place' && g.wants.down === false && g.wants.place === false && Object.keys(start.wants).join() === 'down,place' && !start.wants.down && !start.wants.place, `${Object.keys(g.wants).join()}; level one after 120 steps: ${JSON.stringify(start.wants)}`);
   stepped(g, 1, {});
   stepped(g, 2, { down: true });
   stepped(g, 1, { jet: true });
@@ -853,6 +855,11 @@ const cellAt = (g, x, y) => g.mask[y * GW + x];
   stepped(plain, 120, { right: true, jet: true });
   stepped(held, 120, { right: true, jet: true, freeze: true });
   check('a control the game no longer has, held, changes nothing of the player', JSON.stringify(plain.player) === JSON.stringify(held.player));
+  // The placing control, held through the first steps of level one, which has no block to set: nothing of the game changes, as the
+  // recorded trace held with it (tools/golden.mjs --check) says for all four thousand steps.
+  const placed = createGame(real);
+  stepped(placed, 120, { right: true, jet: true, place: true });
+  check('the placing control, held through level one where there is no block, changes nothing of the game', JSON.stringify(plain.player) === JSON.stringify(placed.player) && placed.events.length === plain.events.length && Buffer.from(placed.mask).equals(Buffer.from(plain.mask)) && !placed.wants.place);
 }
 
 {
@@ -1237,12 +1244,21 @@ console.log('-- what was kept while the game had a freeze tool still reads');
   // Four controls, in four places, and what each of the player's records looked like before: read
   // back as if anyone had written it, and none of them thrown away for naming a control that is gone.
   const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
-  check('there are four controls: left, right, jet and down', same(KEPT_CONTROLS, ['left', 'right', 'jet', 'down']) && same(CONTROLS, KEPT_CONTROLS), KEPT_CONTROLS.join());
-  const mine = { left: ['KeyJ'], right: ['KeyL'], jet: ['KeyI', 'Space'], down: ['KeyK'] };
-  const five = cleanSettings({ v: 1, motion: 'less', picture: 'high', keys: { ...mine, freeze: ['KeyX', 'ShiftLeft'] } });
-  check('a settings record kept with a freeze key keeps every other key and choice', same(five.keys, mine) && five.motion === 'less' && five.picture === 'high', JSON.stringify(five.keys));
-  const four = cleanSettings({ v: 1, keys: { left: ['KeyJ'], right: ['KeyL'], jet: ['KeyI'], freeze: ['KeyX'] } });
-  check('and one kept before the down burn, which had the freeze and no down, keeps its three and is given down', same(four.keys, { left: ['KeyJ'], right: ['KeyL'], jet: ['KeyI'], down: ['ArrowDown', 'KeyS'] }), JSON.stringify(four.keys));
+  check('there are five controls: left, right, jet, down and place, the placing control the last', same(KEPT_CONTROLS, ['left', 'right', 'jet', 'down', 'place']) && same(CONTROLS, KEPT_CONTROLS), KEPT_CONTROLS.join());
+  const four = { left: ['KeyJ'], right: ['KeyL'], jet: ['KeyI', 'Space'], down: ['KeyK'] };
+  const mine = { ...four, place: ['KeyU'] };
+  check('a map of the five controls is kept as it is', same(cleanKeys(mine), mine) && same(cleanSettings({ v: 1, keys: mine }).keys, mine));
+  const gone = cleanSettings({ v: 1, motion: 'less', picture: 'high', keys: { ...four, freeze: ['KeyX', 'ShiftLeft'] } });
+  check('a settings record kept with a freeze key keeps every other key and choice, and the placing control has the keys the freeze gave up', same(gone.keys, { ...four, place: ['KeyX', 'ShiftLeft'] }) && gone.motion === 'less' && gone.picture === 'high', JSON.stringify(gone.keys));
+  const before = cleanSettings({ v: 1, keys: four });
+  check('and one kept before the placing control, with the four, keeps them and is given whichever of its keys are free', same(before.keys, { ...four, place: ['KeyX', 'ShiftLeft'] }), JSON.stringify(before.keys));
+  const taken = cleanSettings({ v: 1, keys: { left: ['KeyJ'], right: ['KeyL'], jet: ['KeyX', 'Space'], down: ['KeyK'] } });
+  check('with one of them kept by another control, it is given the other', same(taken.keys?.place, ['ShiftLeft']) && same(taken.keys?.jet, ['KeyX', 'Space']), JSON.stringify(taken.keys));
+  check('with both of its keys kept by others, the four are no map', cleanKeys({ left: ['KeyX'], right: ['ShiftLeft'], jet: ['KeyI'], down: ['KeyK'] }) === null);
+  const ancient = cleanSettings({ v: 1, keys: { left: ['KeyJ'], right: ['KeyL'], jet: ['KeyI'], freeze: ['KeyX'] } });
+  check('and one kept before the down burn, which had the freeze and no down, keeps its three and is given down and the placing control', same(ancient.keys, { left: ['KeyJ'], right: ['KeyL'], jet: ['KeyI'], down: ['ArrowDown', 'KeyS'], place: ['KeyX', 'ShiftLeft'] }), JSON.stringify(ancient.keys));
+  check('the three of that age with no freeze are given both the same', same(cleanKeys({ left: ['KeyJ'], right: ['KeyL'], jet: ['KeyI'] }), { left: ['KeyJ'], right: ['KeyL'], jet: ['KeyI'], down: ['ArrowDown', 'KeyS'], place: ['KeyX', 'ShiftLeft'] }));
+  check('a map that lacks the down burn and has the placing control is no map, and one that lacks a control of the first three is none', cleanKeys({ left: ['KeyJ'], right: ['KeyL'], jet: ['KeyI'], place: ['KeyU'] }) === null && cleanKeys({ right: ['KeyL'], jet: ['KeyI'], down: ['KeyK'], place: ['KeyU'] }) === null);
   check('an unknown control that is not the freeze still refuses the whole map', cleanKeys({ ...mine, fly: ['KeyF'] }) === null && cleanKeys({ ...mine, freeze: ['KeyX'], fly: ['KeyF'] }) === null);
   const store = (record) => ({ getItem: () => JSON.stringify(record), setItem() {} });
   const old = store({ v: 2, levels: { one: { time: 61.5, gems: 3 } }, found: ['frost', 'twin', 'magnet'] });
