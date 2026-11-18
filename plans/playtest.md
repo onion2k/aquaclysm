@@ -234,3 +234,8 @@ Out of scope: Pumphouse's trough; any other level's layout; the liquid's window;
   with the cistern dry (the carry does not fill it): the full cistern is held by the play alone.
 - **The play's clock runs from 117 to 142 seconds** over five clean runs (117.0, 120.1, 131.1, 132.0,
   141.8): the tipper's throws and the door's wait. Medals are set from 120.1.
+- **The landing run of the three together** (2026-11-18, branch `floodgate` at 9555102, 30 min 9 s, a
+  quiet machine): 23 of 25 held. `kind:frost` failed once (one press of ten froze 10 cells where 12
+  are asked) and passed 2 of 2 run again alone. `kind:ice` failed once on the CPU adapter (the lid
+  burned open at 10.25 s and the player never through it, in five dives) and passed 2 of 2 run again
+  alone. Neither kind is touched by these parts: both are asked for by the pictures' shared files.
