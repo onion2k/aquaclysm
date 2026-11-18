@@ -304,7 +304,7 @@ console.log('-- the shell and the screen, stepped by hand');
   const s = createShell('title', 2);
   check('O on the title asks for the settings, and touching its entry does', s.key('KeyO') === 'settings' && s.touch({ settings: 'open' }) === 'settings');
   check('opened, it is over the title, which stays the title', s.screen() && s.state === 'title' && s.settings?.from === 'title' && !s.screen());
-  check('while it is open, Escape goes back and no key starts the game', s.key('Escape') === 'back' && s.key('KeyO') === 'back' && ['Space', 'KeyQ', 'Enter', 'KeyR', 'KeyP', 'KeyN'].every((k) => !['start', 'restart', 'pause', 'resume', 'later', 'earlier'].includes(s.key(k))));
+  check('while it is open, Escape goes back and no key starts the game', s.key('Escape') === 'back' && s.key('KeyO') === 'back' && ['Space', 'KeyQ', 'Enter', 'KeyR', 'KeyP', 'KeyN', 'ArrowRight', 'ArrowDown'].every((k) => !['start', 'restart', 'pause', 'resume', 'menu', 'onward', 'again'].includes(s.key(k)) && s.key(k)?.choose === undefined));
   check('a stray touch does nothing, and a touch on back goes back', s.touch('screen') === null && s.touch('restart') === null && s.touch('pause') === null && s.touch({ settings: 'back' }) === 'back' && s.touch({ level: 1 }) === null);
   check('a choice touched sets it, and put back touched puts back', same(s.touch({ settings: { name: 'motion', to: 'still' } }), { set: 'motion', to: 'still' }) && s.touch({ settings: 'putBack' }) === 'putBack');
   check('M is the sound and F fullscreen while it is open', s.key('KeyM') === 'mute' && s.key('KeyF') === 'fullscreen' && s.touch('mute') === 'mute');
@@ -315,7 +315,7 @@ console.log('-- the shell and the screen, stepped by hand');
   check('paused, O opens it over the pause', s.key('KeyO') === 'settings' && s.screen() && s.settings.from === 'paused' && s.state === 'paused');
   check('a stray touch or key does not go on from the pause under it', s.touch('screen') === null && s.key('Space') !== 'resume');
   s.unscreen();
-  check('left, it is the pause again, and any key goes on', s.state === 'paused' && s.key('Space') === 'resume');
+  check('left, it is the pause again, and Escape goes on', s.state === 'paused' && s.key('Escape') === 'resume');
 
   const sc = openScreen('title');
   check('down and up choose a line, and stop at the ends', same(screenKey(sc, 'ArrowDown'), { line: 1 }) && screenKey(sc, 'ArrowUp') === null && screenKey({ ...sc, line: LINES.length - 1 }, 'ArrowDown') === null);
@@ -506,8 +506,8 @@ const reload = async (tool) => {
   await waitShell(tool, 1);
   const p3 = await hudHash(read);
   check('with still, the pause is the same pixels a second apart', p2 === p3 && p1 !== null);
-  await page.keyboard.press('Space');
-  check('any key then goes on', (await read(() => sluice.shell.state)) === 'playing');
+  await page.keyboard.press('Escape');
+  check('Escape then goes on', (await read(() => sluice.shell.state)) === 'playing');
 
   // With still: a hard landing, a splash and the win, frame by frame.
   const start = await read(() => ({ x: sluice.game.level.start.x, y: sluice.game.level.start.y }));
@@ -544,9 +544,9 @@ const reload = async (tool) => {
   const blinking = await clearedHashes(tool);
   check('with full, the cleared screen with a new best still blinks', new Set(blinking).size > 1 && (await read(() => sluice.run.quicker)) === true, `${new Set(blinking).size} pictures in five`);
 
-  // The setting changed while paused in the middle of a shake.
+  // The setting changed while paused in the middle of a shake. R on the cleared screen is AGAIN.
   await waitShell(tool, 1.5);
-  await page.keyboard.press('Space');
+  await page.keyboard.press('KeyR');
   await read(() => localStorage.removeItem('sluice.settings.v1'));
   await tool.teleport(start.x, start.y);
   await tool.waitGame(0.5);
@@ -663,10 +663,11 @@ const reload = async (tool) => {
   check("both of a control's keys held, one let go leaves it held", oneOfTwo === true && (await read(() => sluice.held)).freeze === false);
   await reload(tool);
   check('the keys are kept across a reload', same((await st()).keys.freeze, ['KeyQ', 'KeyE', 'KeyZ']) && (await holds('KeyQ')) === 'freeze');
-  // That key started the game from the title: the settings are opened from the pause.
-  await press('KeyP', 'KeyO');
+  // Enter starts the game from the title, and the settings are opened from the pause.
+  await press('Enter', 'KeyP', 'KeyO');
   check('a tap on put back puts the keys back too', (await tap(tool, (t) => t.on.settings === 'putBack')) && same((await st()).keys, KEYS));
-  await press('Escape', 'Space');
+  // Escape leaves the settings for the pause, and Escape again goes on.
+  await press('Escape', 'Escape');
   check('and the old keys answer again, W among them', (await holds('Space')) === 'jet' && (await holds('KeyW')) === 'jet' && (await holds('KeyK')) === 'nothing' && (await holds('ShiftRight')) === 'freeze');
   await read(() => localStorage.setItem('sluice.settings.v1', JSON.stringify({ v: 1, motion: 'less', keys: { left: ['KeyA'], right: ['KeyA'], jet: ['KeyW'], freeze: ['KeyX'] } })));
   await reload(tool);
@@ -687,7 +688,8 @@ const reload = async (tool) => {
   check('on a phone only touched, there is no controls line', !(await targetOf(tool, (t) => t.on.settings === 'controls')) && (await st()).shown === false);
   check('on a phone, a tap on a choice sets it', (await tap(tool, (t) => t.on.settings?.name === 'motion' && t.on.settings.to === 'less', true)) && (await st()).motion === 'less');
   check('on a phone, a tap on back goes back to the title', (await tap(tool, (t) => t.on.settings === 'back', true)) && !(await st()).open && (await read(() => sluice.shell.state)) === 'title');
-  await page.touchscreen.tap(422, 150);
+  // Level one's button on the title starts it; then the pause button pauses it.
+  check('on a phone, a tap on level one starts it', (await tap(tool, (t) => t.on.level === 0, true)) && (await read(() => sluice.shell.state)) === 'playing');
   const box = await page.locator('[data-tap="pause"]').boundingBox();
   await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2);
   check('on a phone, a tap on the pause\'s entry opens the settings', (await read(() => sluice.shell.state)) === 'paused' && (await tap(tool, (t) => t.on.settings === 'open', true)) && (await st()).from === 'paused');

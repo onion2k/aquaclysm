@@ -14,6 +14,7 @@
 import { W, H, EMPTY, ROCK, TILE } from '../level.js';
 import * as PICTURES from './index.js';
 import { hash, around } from './common.js';
+import { sunny } from '../places.js';
 
 const NONE = Object.freeze([]);
 const MUSHROOM_BAND = 12;
@@ -70,7 +71,8 @@ function findMushrooms(level, at, keep) {
         if (!open(tx, ty - 1) || !open(tx, ty - 2) || !open(tx - 1, ty - 1) || !open(tx + 1, ty - 1)) continue;
         const x = tx * TILE + TILE / 2;
         const y = ty * TILE;
-        if (!free(x, y - 4)) continue;
+        // They belong to the cave: none grows where it is sunny.
+        if (!free(x, y - 4) || sunny(level, tx, ty - 1)) continue;
         const h = hash(tx, ty);
         if (h < 48 && (!best || h < best.seed)) best = { x, y, seed: h };
       }

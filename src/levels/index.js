@@ -27,6 +27,10 @@
 //            in `game.kit`, whatever the saved record says, and each kind's `begin` hands over
 //            what holding them does. Left out, the player holds nothing. A stage in `stages` may
 //            say `holds`, the gifts held while tools/reach.mjs searches it.
+//   sky      where the level is open to the sky, [{ x, y, w, h, light }, ...]: boxes in tiles, each
+//            inside the level, `MAX_SKY` of them at most, `light` from 0 to 1 (1 if left out). Left
+//            out, the level is all cave. It is the picture's alone (src/places.js): the game, the
+//            parts and the proof never read it, which tools/rules.mjs holds.
 //
 // `checkLevel` says what is wrong with one, and tools/rules.mjs runs it over the registry: what a
 // level must give back, and then what the levels' builders learnt by experiment on the real
@@ -44,6 +48,7 @@ import { createGame, step, PROBE, PROBES, PACK } from '../game.js';
 import { isSource } from '../level.js';
 import { sheet, maskOf, TILE, CELL, CPT, W, H, GW, GH, ROCK, SOLID_WATER, SOLID_PLAYER, DRAIN } from './grid.js';
 import { T } from '../tuning.js';
+import { MAX_SKY } from '../places.js';
 
 export const LEVELS = [one, two, three, four, five];
 
@@ -116,6 +121,19 @@ export function lintLevel(level, kinds = KINDS) {
     }
   }
   if (sensors > PROBES) wrong.push(`${name} asks for ${sensors} sensors, three of them the player's, and the liquid counts in ${PROBES}: take out a part that reads the water, or one of two wells`);
+  // Where it is open to the sky: the light pass is handed `MAX_SKY` boxes and no more, and a box
+  // that runs off the level or a light outside 0 to 1 is a slip of the hand, not a look.
+  const sky = level.sky ?? [];
+  if (!Array.isArray(sky)) wrong.push(`${name} gives a \`sky\` that is not a list of boxes`);
+  else {
+    if (sky.length > MAX_SKY) wrong.push(`${name} has ${sky.length} boxes open to the sky, and the light takes ${MAX_SKY}: join two that meet`);
+    sky.forEach((b, i) => {
+      const whole = [b?.x, b?.y, b?.w, b?.h].every(Number.isInteger);
+      if (!whole || b.w < 1 || b.h < 1 || b.x < 0 || b.y < 0 || b.x + b.w > W || b.y + b.h > H)
+        wrong.push(`${name}: sky box ${i} (${b?.x}, ${b?.y}, ${b?.w} by ${b?.h}) does not lie inside the level, which is ${W} tiles by ${H}`);
+      if (b?.light !== undefined && !(b.light >= 0 && b.light <= 1)) wrong.push(`${name}: sky box ${i} has a light of ${b.light}, and it is from 0 to 1`);
+    });
+  }
   for (const def of level.parts) {
     const lint = kinds[def.kind]?.lint;
     if (!lint) continue;

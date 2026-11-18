@@ -11,8 +11,9 @@
 //   - the stick's dead middle (0.3) holds, and past it the walk is whole, not half
 //   - a pad and a key held together, and either let go, leave the control held
 //   - a pad taken away lets go of everything it held, and of nothing a key holds
-//   - Start pauses and goes on; the title, the settings screen and the cleared screen are worked by
-//     the d-pad, A and B, and Select opens the settings
+//   - Start pauses and goes on; the title's grid is worked by the d-pad (across a column, down a row)
+//     and A; the pause by A or B (on), X (restart) and Y (the menu); the cleared screen by A (next),
+//     X (again) and B (the menu); the settings screen by the d-pad, A and B; and Select opens the settings
 //   - the first press on a pad is the first touch, which may start the sound
 //   - the pad rumbles for what a phone buzzes for, by the motion setting, and not at all with still
 //
@@ -69,6 +70,7 @@ const STAND_IN = () => {
 const A = 0;
 const B = 1;
 const X = 2;
+const Y = 3;
 const LT = 6;
 const RT = 7;
 const SELECT = 8;
@@ -233,20 +235,25 @@ console.log('-- the screens, by pad');
     await frames(read);
   };
   const at = () => read(() => ({ state: sluice.shell.state, chosen: sluice.title.chosen, level: sluice.level.id, settings: sluice.settings }));
-  await tap(DOWN);
+  // The title's levels are a grid two across: right is the level beside, down the one a row under.
+  await tap(RIGHT);
   let s = await at();
-  check('on the title, the d-pad down chooses the next level', s.chosen === 1 && s.state === 'title', JSON.stringify({ chosen: s.chosen }));
+  check('on the title, the d-pad right chooses the next level', s.chosen === 1 && s.state === 'title', JSON.stringify({ chosen: s.chosen }));
   await tap(A);
   s = await at();
   check('A on a level that is shut does not start it', s.state === 'title', s.state);
+  await tap(LEFT);
+  await tap(DOWN);
+  s = await at();
+  const down = s.chosen;
   await tap(UP);
-  await read(() => __stick(0, 0, 0.9));
+  await read(() => __stick(0, 0.9, 0));
   await frames(read);
   await read(() => __stick(0, 0, 0));
   await frames(read);
   s = await at();
-  check('the d-pad up chooses the one before, and the stick down the next, once for each push', s.chosen === 1, `chosen ${s.chosen}`);
-  await read(() => __stick(0, 0, -0.9));
+  check('the d-pad down chooses the level a row under, up the one a row over, and the stick pushed right the next, once for each push', down === 2 && s.chosen === 1, `down to ${down}, then ${s.chosen}`);
+  await read(() => __stick(0, -0.9, 0));
   await frames(read);
   await read(() => __stick(0, 0, 0));
   await frames(read);
@@ -282,8 +289,26 @@ console.log('-- the screens, by pad');
   await tap(B);
   s = await at();
   check('B on the pause goes on', s.state === 'playing');
+  await tool.waitGame(0.6);
+  await tap(START);
+  await tap(X);
+  s = await at();
+  check('X on the pause starts the level again', s.state === 'playing' && s.level === 'one' && (await read(() => sluice.game.time)) < 0.5, JSON.stringify({ state: s.state, level: s.level }));
+  await tool.waitGame(0.6);
+  await tap(START);
+  await tap(Y);
+  s = await at();
+  check('Y on the pause goes back to the menu, the level left chosen and reset', s.state === 'title' && s.chosen === 0 && s.level === 'one' && (await read(() => sluice.game.time)) === 0, JSON.stringify({ state: s.state, chosen: s.chosen }));
+  await tap(A);
+  s = await at();
+  check('and A plays it from there', s.state === 'playing' && s.level === 'one');
 
-  // The cleared screen: A goes on to the next level; cleared again, B goes back to its start.
+  // The cleared screen: A goes on to the next level; cleared again, X plays it again, and cleared
+  // once more, B goes back to the menu.
+  const stood = () =>
+    read(async () => {
+      while (sluice.shell.since < 1.6) await new Promise((r) => setTimeout(r, 50));
+    });
   const clear = async () => {
     const exit = await read(() => sluice.game.parts.find((p) => p.kind === 'exit'));
     await tool.teleport(exit.x + 4, exit.y + 10);
@@ -300,12 +325,16 @@ console.log('-- the screens, by pad');
   s = await at();
   check('then A goes on to the next level', s.state === 'playing' && s.level === 'two', JSON.stringify({ state: s.state, level: s.level }));
   await clear();
-  await read(async () => {
-    while (sluice.shell.since < 1.6) await new Promise((r) => setTimeout(r, 50));
-  });
+  await stood();
+  await tap(X);
+  s = await at();
+  check('X on the cleared screen goes back to the start of the level', s.state === 'playing' && s.level === 'two' && (await read(() => sluice.game.time)) < 0.5, JSON.stringify({ state: s.state, level: s.level }));
+  await tool.waitGame(0.3);
+  await clear();
+  await stood();
   await tap(B);
   s = await at();
-  check('B on the cleared screen goes back to the start of the level', s.state === 'playing' && s.level === 'two' && (await read(() => sluice.game.time)) < 0.5, JSON.stringify({ state: s.state, level: s.level }));
+  check('B on the cleared screen goes back to the menu, the level left chosen and reset', s.state === 'title' && s.level === 'two' && s.chosen === 1 && (await read(() => sluice.game.time)) === 0, JSON.stringify({ state: s.state, level: s.level, chosen: s.chosen }));
   check('no errors on the screens', tool.errors.length === 0, tool.errors.join(' | '));
   await tool.close();
 }

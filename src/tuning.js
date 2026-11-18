@@ -34,6 +34,10 @@ export const T = {
   // jet's thrust: in full water it drives the player down against their float, a dive. Let go,
   // the float takes them back up. It never speeds a fall past `maxFall`.
   downThrust: 0.6,
+  // Under water the down burn spends the tank more slowly: burnt wholly under, a tank lasts this
+  // many times as long as it does in the air, and partly under, in between as the player is wet. So
+  // a dive goes about twice as deep, and in the air the burn costs what the jet does.
+  diveLasts: 2,
   maxRun: 85,
   accelGround: 900,
   accelAir: 520,

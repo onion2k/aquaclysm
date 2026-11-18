@@ -23,7 +23,9 @@ import { T } from './tuning.js';
 import { C } from './palette.js';
 import * as PICTURES from './pictures/index.js';
 import { placeOf } from './pictures/place.js';
+import { skyOf, sunny } from './places.js';
 import { sprite, hash, fract, canvasOf, seen as onScreen, lend } from './pictures/common.js';
+import { inked, paintInk } from './ink.js';
 
 // Kept here for whatever drew with them from here: the readouts draw the gems and the flower.
 export { sprite } from './pictures/common.js';
@@ -61,7 +63,7 @@ lend(DRAW, PICTURES, 'picture');
 // The player, facing right, with the jetpack on their back, in three parts drawn one over the
 // other so the poses can be put together: a head, a body with its arms, and legs. W is the suit,
 // G its gloves and seams, D the boots, Y the visor, N the eye, R and P the pack, L its lamp.
-const SPRITE_KEY = { W: C.white, G: C.silver, D: C.slate, Y: C.yellow, R: C.red, P: C.plum, N: C.night, L: C.lime, O: C.orange, S: C.steel };
+const SPRITE_KEY = { W: C.white, G: C.silver, D: C.slate, Y: C.yellow, R: C.orange, P: C.rustDark, N: C.night, L: C.lime, O: C.orange, S: C.steel };
 const HEAD = ['...WWWWW..', '..WWWWWWW.', '..GWYYYYW.', '..GGYYNYW.', '..GWWWWWG.'];
 const HEAD_BLINK = ['...WWWWW..', '..WWWWWWW.', '..GWYYYYW.', '..GGYYYYW.', '..GWWWWWG.'];
 // The body's six rows, with the near arm: hanging, swung forward, swung back, reaching up, and
@@ -210,7 +212,7 @@ function paintMid(x, w, h) {
 
 // The masonry of the wall behind the level, where it is near enough the rock to be seen, and
 // worn away towards the open middle of each chamber, where the depths show through.
-function paintWall(x, at, held) {
+function paintWall(x, at, held, sun) {
   // How far each open tile is from the rock, in tiles, up to a few.
   const far = 6;
   const dist = new Uint8Array(W * H).fill(far);
@@ -254,16 +256,18 @@ function paintWall(x, at, held) {
       if (edge && h % 2) continue;
       const bw = edge && h % 3 === 0 ? 8 : 15;
       // The bricks are a step under the rock in tone, and their lit edge is the rock's shadow
-      // colour, not its face: the face is kept for what can be stood on.
-      x.fillStyle = h % 5 === 0 ? C.night : C.brick;
+      // colour, not its face: the face is kept for what can be stood on. Where it is sunny they
+      // are sandstone instead, and the sky shows through where they are worn away.
+      const lit = sun(tx, ty);
+      x.fillStyle = lit ? (h % 5 === 0 ? C.wallAlt : C.wallBrick) : h % 5 === 0 ? C.night : C.brick;
       x.fillRect(col, row * 8, bw, 7);
-      x.fillStyle = C.deep;
+      x.fillStyle = lit ? C.wallLight : C.deep;
       if (h % 3 !== 1) x.fillRect(col, row * 8, bw, 1);
-      x.fillStyle = C.pitch;
+      x.fillStyle = lit ? C.wallMortar : C.pitch;
       x.fillRect(col, row * 8 + 6, bw, 1);
       // Now and then a crack.
       if (h % 11 === 0) {
-        x.fillStyle = C.night;
+        x.fillStyle = lit ? C.wallMortar : C.night;
         x.fillRect(col + 4, row * 8 + 1, 1, 2);
         x.fillRect(col + 5, row * 8 + 3, 1, 2);
         x.fillRect(col + 6, row * 8 + 4, 2, 1);
@@ -273,18 +277,225 @@ function paintWall(x, at, held) {
 }
 
 // A dark rim on the wall round every face of rock, deeper under a ledge than beside it, so the
-// edge of anything that can be stood on is cut out of whatever is behind it, lit or not.
-function paintRims(x, at) {
-  x.fillStyle = C.pitch;
+// edge of anything that can be stood on is cut out of whatever is behind it, lit or not. In the
+// sun it is the shadow a ledge throws on sandstone, not the dark.
+function paintRims(x, at, sun) {
   for (let ty = 0; ty < H; ty++)
     for (let tx = 0; tx < W; tx++) {
       if (at(tx, ty) !== ROCK) continue;
+      x.fillStyle = sun(tx, ty) ? C.shade : C.pitch;
       const px = tx * TILE;
       const py = ty * TILE;
       if (at(tx, ty + 1) === EMPTY) x.fillRect(px - 1, py + TILE, TILE + 2, DRAW.rimUnder);
       if (at(tx - 1, ty) === EMPTY) x.fillRect(px - DRAW.rimSide, py, DRAW.rimSide, TILE);
       if (at(tx + 1, ty) === EMPTY) x.fillRect(px + TILE, py, DRAW.rimSide, TILE);
     }
+}
+
+// Where a level is open to the sky, the far hall and the pipes give way to these two, copied over
+// them only inside the level's sky boxes, so the sun outside and the cave inside each keep their
+// own depths.
+
+// The top half of a disc in rows, sitting on `base`.
+function halfDisc(x, cx, base, r) {
+  for (let dy = 0; dy < r; dy++) {
+    const hw = Math.round(Math.sqrt(r * r - dy * dy));
+    x.fillRect(cx - hw, base - dy, hw * 2, 1);
+  }
+}
+
+// A cloud: four lobes on a flat foot, white on top and shaded underneath.
+function cloud(x, cx, base, s) {
+  const lobes = [[-15, 6], [-5, 10], [7, 8], [17, 5]].map(([dx, r]) => [cx + Math.round(dx * s), Math.round(r * s)]);
+  x.fillStyle = C.white;
+  for (const [lx, r] of lobes) halfDisc(x, lx, base, r);
+  const left = lobes[0][0] - lobes[0][1] - 2;
+  const right = lobes[3][0] + lobes[3][1] + 2;
+  x.fillRect(left, base, right - left, 3);
+  x.fillRect(left + 2, base + 3, right - left - 4, 1);
+  x.fillStyle = C.cloudShade;
+  x.fillRect(left + 3, base + 2, right - left - 6, 1);
+  x.fillRect(left + 6, base + 3, right - left - 12, 1);
+  for (const [lx, r] of lobes.slice(1)) x.fillRect(lx - r + 2, base - 1, Math.max(1, r - 2), 1);
+}
+
+// A dome on a tank, `rows` high, centred on the tank's whole-pixel middle, so an odd width still
+// gives whole pixels. With `light`, the left of each row is lit.
+function dome(x, x0, bw, top, rows, body, light) {
+  const mx = x0 + (bw >> 1);
+  for (let dy = 1; dy < rows; dy++) {
+    const hw = Math.max(1, Math.round((bw / 2) * Math.sqrt(1 - (dy / rows) * (dy / rows))));
+    x.fillStyle = body;
+    x.fillRect(mx - hw, top - dy, hw * 2, 1);
+    if (light) {
+      x.fillStyle = light;
+      x.fillRect(mx - hw, top - dy, Math.max(1, Math.round(hw * 0.3)), 1);
+    }
+  }
+}
+
+// The sky, in place of the far hall: bands from a deep blue overhead to a pale horizon, each
+// stippled a few rows into the next so it steps softly, clouds, and far tanks a shade off it.
+function paintSky(x, w, h) {
+  const bands = [[0, C.zenith], [0.32, C.air], [0.58, C.haze], [0.8, C.horizon]];
+  bands.forEach(([from, colour], i) => {
+    const y0 = Math.round(from * h);
+    x.fillStyle = colour;
+    x.fillRect(0, y0, w, h - y0);
+    if (i > 0) {
+      x.fillStyle = bands[i - 1][1];
+      for (let r = 0; r < 6; r++) for (let c = r % 2; c < w; c += r < 2 ? 2 : r < 4 ? 4 : 8) x.fillRect(c + ((r * 3) % 4), y0 + r, 1, 1);
+    }
+  });
+  for (let s = 20; s < w; s += 118) {
+    const h0 = hash(s, 91);
+    cloud(x, s + (h0 % 60), 30 + ((h0 * 7) % Math.round(h * 0.5)), 1 + (h0 % 3) * 0.35);
+  }
+  // Far tanks, domed, with a rail and a mast.
+  for (let s = -10; s < w; s += 96) {
+    const h0 = hash(s + 5, 17);
+    const bw = 40 + (h0 % 26);
+    const x0 = s + (h0 % 30);
+    const top = Math.round(h * 0.42) + ((h0 * 5) % Math.round(h * 0.34));
+    x.fillStyle = C.farTank;
+    x.fillRect(x0, top, bw, h - top);
+    dome(x, x0, bw, top, 10, C.farTank, null);
+    x.fillStyle = C.farTank;
+    x.fillRect(x0 + (bw >> 1), top - 16, 1, 8);
+    x.fillStyle = C.farTankShade;
+    x.fillRect(x0 + Math.round(bw * 0.68), top, bw - Math.round(bw * 0.68), h - top);
+    x.fillRect(x0 - 2, top, bw + 4, 2);
+    for (let y = top + 18; y < h; y += 22) x.fillRect(x0, y, bw, 1);
+  }
+}
+
+// The works, in place of the pipes: nearer tanks, lit on the left, banded, railed in orange and
+// joined by pipes, with more sky than tank, so the level in front of them reads.
+function paintWorks(x, w, h) {
+  let last = null;
+  for (let s = 30; s < w; s += 236) {
+    const h0 = hash(s, 23);
+    const bw = 74 + (h0 % 44);
+    const x0 = s + (h0 % 70);
+    const top = 70 + ((h0 * 3) % Math.max(1, h - 190));
+    x.fillStyle = C.midTank;
+    x.fillRect(x0, top, bw, h - top);
+    dome(x, x0, bw, top, 14, C.midTank, C.midTankLight);
+    x.fillStyle = C.midTankLight;
+    x.fillRect(x0 + 3, top, 7, h - top);
+    x.fillStyle = C.midTankShade;
+    x.fillRect(x0 + bw - 14, top, 14, h - top);
+    for (let y = top + 22; y < h; y += 28) {
+      x.fillStyle = C.midTankShade;
+      x.fillRect(x0, y, bw, 1);
+      x.fillStyle = C.midTankLight;
+      x.fillRect(x0, y + 1, bw - 14, 1);
+    }
+    // The walkway round its top, railed.
+    x.fillStyle = C.midTankShade;
+    x.fillRect(x0 - 5, top, bw + 10, 3);
+    x.fillStyle = C.midRail;
+    x.fillRect(x0 - 5, top - 6, bw + 10, 1);
+    for (let c = x0 - 5; c < x0 + bw + 5; c += 7) x.fillRect(c, top - 6, 1, 6);
+    // A mast and a pennant.
+    x.fillStyle = C.midTankShade;
+    x.fillRect(x0 + (bw >> 1), top - 26, 1, 13);
+    x.fillStyle = C.midRail;
+    x.fillRect(x0 + (bw >> 1) + 1, top - 26, 6, 3);
+    // A pipe to the tank before it.
+    if (last && x0 > last.x1) {
+      const y = Math.max(top, last.top) + 46;
+      x.fillStyle = C.midTankShade;
+      x.fillRect(last.x1, y, x0 - last.x1, 5);
+      x.fillStyle = C.midTankLight;
+      x.fillRect(last.x1, y, x0 - last.x1, 1);
+      x.fillStyle = C.midTank;
+      for (let c = last.x1 + 18; c < x0 - 4; c += 40) x.fillRect(c, y - 1, 3, 7);
+    }
+    last = { x1: x0 + bw, top };
+  }
+}
+
+// A tile of rock where it is sunny: a stone block with its joints and a lit top, turf on anything
+// that can be stood on, with blades and now and then a flower, and grass hanging under a roof.
+function paintStone(x, at, tx, ty, px, py, h) {
+  const open = (dx, dy) => at(tx + dx, ty + dy) !== ROCK;
+  const buried = !open(0, -1) && !open(0, 1) && !open(-1, 0) && !open(1, 0) && !open(-1, -1) && !open(1, -1) && !open(-1, 1) && !open(1, 1);
+  x.fillStyle = buried ? C.stoneDeep : C.stone;
+  x.fillRect(px, py, TILE, TILE);
+  // The joints: a course line under each block, and an upright every other tile, staggered.
+  x.fillStyle = buried ? C.stoneShade : C.stoneDeep;
+  x.fillRect(px, py + 7, TILE, 1);
+  if ((tx + (ty % 2)) % 2 === 0) x.fillRect(px + 7, py, 1, TILE);
+  if (!buried) {
+    x.fillStyle = C.stoneLight;
+    x.fillRect(px, py, TILE, 1);
+  }
+  x.fillStyle = buried ? C.stoneShade : C.stoneDeep;
+  x.fillRect(px + (h % 7), py + ((h >> 3) % 7), 2, 1);
+  if (h % 5 === 0) x.fillRect(px + ((h >> 2) % 6), py + (h % 6), 1, 2);
+  if (!buried && h % 9 === 0) {
+    x.fillStyle = C.stoneShade;
+    x.fillRect(px + 1, py + 2 + (h % 3), 2, 1);
+    x.fillRect(px + 3, py + 3 + (h % 3), 1, 2);
+    x.fillRect(px + 4, py + 5 + (h % 3) - 1, 2, 1);
+  }
+  if (open(1, 0)) {
+    x.fillStyle = C.stoneShade;
+    x.fillRect(px + 7, py, 1, TILE);
+  }
+  if (open(-1, 0)) {
+    x.fillStyle = C.stoneLight;
+    x.fillRect(px, py, 1, TILE);
+  }
+  if (open(0, 1)) {
+    x.fillStyle = C.stoneShade;
+    x.fillRect(px, py + 7, TILE, 1);
+    if (at(tx, ty + 1) === EMPTY && h % 3 === 0) {
+      const len = 2 + (h % 5);
+      x.fillStyle = C.grassDark;
+      x.fillRect(px + (h % 6), py + 8, 1, len);
+      x.fillRect(px + ((h >> 2) % 7), py + 8, 1, Math.max(1, len - 2));
+      x.fillStyle = C.grass;
+      x.fillRect(px + (h % 6), py + 8, 1, 1);
+    }
+  }
+  if (open(0, -1)) {
+    // Turf: a bright blade edge, two rows of grass with a ragged foot, and soil under it.
+    x.fillStyle = C.soil;
+    x.fillRect(px, py + 3, TILE, 3);
+    x.fillStyle = C.soilDark;
+    x.fillRect(px, py + 6, TILE, 1);
+    x.fillRect(px + (h % 5), py + 4, 3, 1);
+    x.fillStyle = C.grass;
+    x.fillRect(px, py, TILE, 3);
+    x.fillRect(px + (h % 6), py + 3, 2, 1);
+    x.fillStyle = C.grassDark;
+    x.fillRect(px + ((h >> 2) % 6), py + 2, 2, 1);
+    x.fillRect(px + ((h >> 4) % 7), py + 3, 1, 1);
+    x.fillStyle = C.grassLight;
+    x.fillRect(px, py, TILE, 1);
+    if (at(tx, ty - 1) === EMPTY) {
+      if (h % 3 === 1) {
+        x.fillStyle = C.grass;
+        x.fillRect(px + (h % 7), py - 1, 1, 1);
+        x.fillRect(px + ((h >> 1) % 7), py - 2, 1, 2);
+        x.fillStyle = C.grassLight;
+        x.fillRect(px + ((h >> 1) % 7), py - 2, 1, 1);
+      }
+      // A flower now and then: four petals round a yellow heart, on a short stem.
+      if (h % 6 === 2) {
+        const fx = px + 1 + ((h >> 2) % 5);
+        x.fillStyle = C.grassDark;
+        x.fillRect(fx, py - 2, 1, 2);
+        x.fillStyle = (h >> 5) % 2 ? C.white : C.petalPink;
+        x.fillRect(fx - 1, py - 4, 3, 1);
+        x.fillRect(fx, py - 5, 1, 3);
+        x.fillStyle = C.yellow;
+        x.fillRect(fx, py - 4, 1, 1);
+      }
+    }
+  }
 }
 
 // The parts of a list in the order they are drawn: by their picture's depth, and in the
@@ -316,22 +527,36 @@ export function createArt(level) {
   const midH = vh + Math.ceil((PX_H - vh) * DRAW.mid) + 2;
   const mid = canvasOf(midW, midH);
   paintMid(mid.getContext('2d'), midW, midH);
+  // The sky and the works, the same sizes, only for a level with somewhere open to the sky.
+  let sky = null;
+  let works = null;
+  if (skyOf(level).length) {
+    sky = canvasOf(farW, farH);
+    paintSky(sky.getContext('2d'), farW, farH);
+    works = canvasOf(midW, midH);
+    paintWorks(works.getContext('2d'), midW, midH);
+  }
+  const sun = (tx, ty) => sunny(level, tx, ty);
 
   // The wall behind the level.
   const backdrop = canvasOf(PX_W, PX_H);
   let x = backdrop.getContext('2d');
-  paintWall(x, at, place.clear.wall);
-  paintRims(x, at);
+  paintWall(x, at, place.clear.wall, sun);
+  paintRims(x, at, sun);
 
   const tiles = canvasOf(PX_W, PX_H);
   x = tiles.getContext('2d');
+  // The ink round the solid tiles goes down first, so their own art covers all but its edge.
+  paintInk(x, at);
   for (let ty = 0; ty < H; ty++) {
     for (let tx = 0; tx < W; tx++) {
       const t = at(tx, ty);
       const px = tx * TILE;
       const py = ty * TILE;
       const h = hash(tx, ty);
-      if (t === ROCK) {
+      if (t === ROCK && sun(tx, ty)) {
+        paintStone(x, at, tx, ty, px, py, h);
+      } else if (t === ROCK) {
         const open = (dx, dy) => at(tx + dx, ty + dy) !== ROCK;
         const buried = !open(0, -1) && !open(0, 1) && !open(-1, 0) && !open(1, 0) && !open(-1, -1) && !open(1, -1) && !open(-1, 1) && !open(1, 1);
         x.fillStyle = buried ? C.deep : C.slate;
@@ -398,12 +623,20 @@ export function createArt(level) {
         x.fillStyle = C.silver;
         x.fillRect(px + 2, py + 5, 1, 1);
         x.fillRect(px + 5, py + 2, 1, 1);
-        // Metal with open air over it is capped, as the rim of a vessel is.
+        // Metal with open air over it is capped, as the rim of a vessel is; in the sun the cap
+        // has rust-orange trim under it.
         if (at(tx, ty - 1) === EMPTY) {
           x.fillStyle = C.white;
           x.fillRect(px, py, TILE, 1);
-          x.fillStyle = C.silver;
-          x.fillRect(px - 1, py + 1, TILE + 2, 1);
+          if (sun(tx, ty)) {
+            x.fillStyle = C.rust;
+            x.fillRect(px - 1, py + 1, TILE + 2, 2);
+            x.fillStyle = C.rustDark;
+            x.fillRect(px - 1, py + 3, TILE + 2, 1);
+          } else {
+            x.fillStyle = C.silver;
+            x.fillRect(px - 1, py + 1, TILE + 2, 1);
+          }
         }
       } else if (t === GLASS) {
         x.fillStyle = 'rgba(148,176,194,0.28)';
@@ -449,11 +682,14 @@ export function createArt(level) {
   return {
     far,
     mid,
+    sky,
+    works,
+    boxes: skyOf(level),
     backdrop,
     tiles,
     place,
     own,
-    chains: findChains(at, place.clear.chains),
+    chains: findChains(at, place.clear.chains, sun),
     hatches: findHatches(at),
     // What the drawing remembers of the player, moved on only when the game's clock is.
     memory: { time: -1, ground: true, fall: 0, landAt: -9, land: 0 },
@@ -461,8 +697,9 @@ export function createArt(level) {
 }
 
 // Chains hanging from the roof where there is room under it to sway, away from the machines:
-// `keep` is every box, in level pixels, that a part keeps clear of them.
-function findChains(at, keep) {
+// `keep` is every box, in level pixels, that a part keeps clear of them. They belong to the cave,
+// so none hangs where it is sunny.
+function findChains(at, keep, sun) {
   const clear = (tx, ty) => !keep.some((b) => tx * TILE >= b.x && tx * TILE < b.x + b.w && ty * TILE >= b.y && ty * TILE < b.y + b.h);
   const out = [];
   let lastX = -99;
@@ -472,7 +709,7 @@ function findChains(at, keep) {
       let room = 0;
       while (room < 12 && at(tx, ty + 1 + room) === EMPTY) room++;
       const h = hash(tx * 3, ty * 5);
-      if (room < 9 || h % 13 !== 0 || tx - lastX < 9 || !clear(tx, ty)) continue;
+      if (room < 9 || h % 13 !== 0 || tx - lastX < 9 || !clear(tx, ty) || sun(tx, ty + 1)) continue;
       out.push({ x: tx * TILE + 3 + (h % 3), y: (ty + 1) * TILE, len: 16 + ((h * 7) % 28), phase: h * 0.37 });
       lastX = tx;
     }
@@ -483,7 +720,7 @@ function findChains(at, keep) {
 // What is on screen this frame, in level pixels, for anything to ask before it draws, and what
 // each picture is handed as `view`: with the level's `place`, the part's `own`, set for each, and
 // the picture's clock.
-const view = { x: 0, y: 0, w: 0, h: 0, place: null, own: null, clock: 0, controls: null };
+const view = { x: 0, y: 0, w: 0, h: 0, place: null, own: null, clock: 0, controls: null, inking: false };
 const seen = (x, y, w, h) => onScreen(view, x, y, w, h);
 const ownOf = (art, part) => (art.own[part.id] ??= {});
 
@@ -505,6 +742,16 @@ function remember(mem, g) {
   mem.time = g.time;
 }
 
+// The part of a layer that lands in the screen's box from (x0, y0) to (x1, y1) when the layer is
+// slid by (ox, oy), unscaled and never read from outside the layer.
+function copyPart(ctx, src, x0, y0, x1, y1, ox, oy) {
+  const sx = Math.max(0, x0 + ox);
+  const sy = Math.max(0, y0 + oy);
+  const w = Math.min(src.width, x1 + ox) - sx;
+  const h = Math.min(src.height, y1 + oy) - sy;
+  if (w > 0 && h > 0) ctx.drawImage(src, sx, sy, w, h, sx - ox, sy - oy, w, h);
+}
+
 // Behind the liquid: the depths, the wall, the stage's own small things, and what of each part
 // sits behind the water. `cam` is the view's corner in level pixels and `clock`, the picture's
 // clock: it runs whenever the picture is alive, on the title as well as in play, where the game's
@@ -522,7 +769,25 @@ export function drawBack(ctx, art, g, cam) {
     ctx.fillRect(0, 0, vw, vh);
   }
   ctx.drawImage(art.far, -Math.min(Math.round(cx * DRAW.far), art.far.width - vw), -Math.min(Math.round(cy * DRAW.far), art.far.height - vh));
-  ctx.drawImage(art.mid, -Math.min(Math.round(cx * DRAW.mid), art.mid.width - vw), -Math.min(Math.round(cy * DRAW.mid), art.mid.height - vh));
+  const farX = Math.min(Math.round(cx * DRAW.far), art.far.width - vw);
+  const farY = Math.min(Math.round(cy * DRAW.far), art.far.height - vh);
+  const midX = Math.min(Math.round(cx * DRAW.mid), art.mid.width - vw);
+  const midY = Math.min(Math.round(cy * DRAW.mid), art.mid.height - vh);
+  ctx.drawImage(art.far, -farX, -farY);
+  ctx.drawImage(art.mid, -midX, -midY);
+  // Inside each sky box on screen the sky and the works are copied over the cave's depths, each at
+  // its own layer's slide.
+  if (art.sky) {
+    for (const b of art.boxes) {
+      const x0 = Math.max(0, b.x - cx);
+      const y0 = Math.max(0, b.y - cy);
+      const x1 = Math.min(vw, b.x + b.w - cx);
+      const y1 = Math.min(vh, b.y + b.h - cy);
+      if (x1 <= x0 || y1 <= y0) continue;
+      copyPart(ctx, art.sky, x0, y0, x1, y1, farX, farY);
+      copyPart(ctx, art.works, x0, y0, x1, y1, midX, midY);
+    }
+  }
   ctx.drawImage(art.backdrop, -cx, -cy);
   ctx.save();
   ctx.translate(-cx, -cy);
@@ -606,14 +871,27 @@ export function drawFront(ctx, art, g, cam) {
     pic.under(ctx, part, g, view);
   }
   ctx.drawImage(art.tiles, 0, 0);
-  for (const f of art.hatches) drawHatch(ctx, f, g.player);
+  // Each thing in front is drawn twice, its ink and then itself, so all its ink lies under all
+  // its stuff and shows only round its edge, over whatever was drawn before it.
+  const ink = inked(ctx, -cx, -cy);
+  for (const f of art.hatches) {
+    drawHatch(ink, f, g.player, true);
+    ink.flush();
+    drawHatch(ctx, f, g.player);
+  }
   for (const part of parts) {
     const pic = PICTURES[part.kind];
     if (!pic?.front) continue;
     view.own = ownOf(art, part);
+    view.inking = true;
+    pic.front(ink, part, g, view);
+    ink.flush();
+    view.inking = false;
     pic.front(ctx, part, g, view);
   }
 
+  drawPlayer(ink, g.player, g.time, art.memory, true);
+  ink.flush();
   drawPlayer(ctx, g.player, g.time, art.memory);
   ctx.restore();
 }
@@ -636,7 +914,8 @@ function findHatches(at) {
 // arrow on its face, so it reads as a door and not as a wall. While the player is going through
 // it, it is drawn swung aside the way they are going: the game knows nothing of that, it is
 // worked out from where the player is, so the hatch is drawn from the tiles and the player alone.
-function drawHatch(ctx, f, p) {
+// `inking` is set for the ink pass, which needs only the plate: what is on its face lies inside it.
+function drawHatch(ctx, f, p, inking = false) {
   const { x, y, h } = f;
   if (!seen(x - h, y, TILE + h * 2, h)) return;
   ctx.fillStyle = C.slate;
@@ -671,6 +950,7 @@ function drawHatch(ctx, f, p) {
   const foot = y + h - 2;
   ctx.fillStyle = C.silver;
   ctx.fillRect(x + 1, top, 6, foot - top);
+  if (inking) return;
   ctx.fillStyle = C.white;
   ctx.fillRect(x + 1, top, 1, foot - top);
   ctx.fillStyle = C.steel;
@@ -746,15 +1026,16 @@ function pose(p, time, mem) {
   return out;
 }
 
-function drawPlayer(ctx, p, time, mem) {
+// `inking` is set for the ink pass, which leaves out the flames: they are light, not stuff.
+function drawPlayer(ctx, p, time, mem, inking = false) {
   const x = Math.round(p.x);
   const y = Math.round(p.y);
   if (!seen(x - 4, y - 4, T.playerW + 8, T.playerH + 16)) return;
   const flip = p.facing < 0;
   const at = (dx) => (flip ? x - dx : x + dx);
   const o = pose(p, time, mem);
-  if (p.thrusting) drawFlame(ctx, p, x, y + o.by, flip, time);
-  else if (p.burning) drawBurn(ctx, p, x, y + o.by, flip, time);
+  if (!inking && p.thrusting) drawFlame(ctx, p, x, y + o.by, flip, time);
+  else if (!inking && p.burning) drawBurn(ctx, p, x, y + o.by, flip, time);
   // Legs stand on the same floor however many rows they have.
   sprite(ctx, o.legs, at(o.lx), y + T.playerH - o.legs.length + o.ly, flip, SPRITE_KEY);
   // A body lifted off its legs keeps its hips on them.

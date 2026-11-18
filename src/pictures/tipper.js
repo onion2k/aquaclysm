@@ -6,6 +6,7 @@
 import { TILE, CELL } from '../level.js';
 import { C } from '../palette.js';
 import { sprite, seen, canvasOf, inTiles, LANTERN, LANTERN_KEY } from './common.js';
+import { inked } from '../ink.js';
 
 // Its light, kept here and lent to `LIGHTS` in src/lights.js, where the tuning panel finds it.
 const LIGHTS = {
@@ -47,37 +48,42 @@ function drawn(t, at) {
   const y0 = box.y * CELL;
   const w = box.w * CELL;
   const h = box.h * CELL;
-  const canvas = canvasOf(w, h);
-  const ctx = canvas.getContext('2d');
-  const deg = (t.angles[at] * Math.PI) / 180;
-  const c = Math.cos(deg);
-  const s = Math.sin(deg);
-  const W = t.w * TILE;
-  const H = t.h * TILE;
-  for (let y = 0; y < h; y++) {
-    let run = null;
-    let from = 0;
-    for (let x = 0; x <= w; x++) {
-      let col = null;
-      if (x < w) {
-        // Turned back upright about the pivot, as the rule turns its cells, and mirrored for one
-        // that tips to the left.
-        const mx = (x0 + x + 0.5 - t.pivot.x) * t.side;
-        const dy = y0 + y + 0.5 - t.pivot.y;
-        const ux = mx * c + dy * s;
-        const uy = -mx * s + dy * c;
-        col = paintAt(Math.floor(ux + W), Math.floor(uy + H), W, H);
+  // A pixel of margin all round for the ink, which is painted first and then the bucket over it.
+  const canvas = canvasOf(w + 2, h + 2);
+  const real = canvas.getContext('2d');
+  real.translate(1, 1);
+  for (const ctx of [inked(real, 1, 1), real]) {
+    const deg = (t.angles[at] * Math.PI) / 180;
+    const c = Math.cos(deg);
+    const s = Math.sin(deg);
+    const W = t.w * TILE;
+    const H = t.h * TILE;
+    for (let y = 0; y < h; y++) {
+      let run = null;
+      let from = 0;
+      for (let x = 0; x <= w; x++) {
+        let col = null;
+        if (x < w) {
+          // Turned back upright about the pivot, as the rule turns its cells, and mirrored for one
+          // that tips to the left.
+          const mx = (x0 + x + 0.5 - t.pivot.x) * t.side;
+          const dy = y0 + y + 0.5 - t.pivot.y;
+          const ux = mx * c + dy * s;
+          const uy = -mx * s + dy * c;
+          col = paintAt(Math.floor(ux + W), Math.floor(uy + H), W, H);
+        }
+        if (col === run) continue;
+        if (run) {
+          ctx.fillStyle = run;
+          ctx.fillRect(from, y, x - from, 1);
+        }
+        run = col;
+        from = x;
       }
-      if (col === run) continue;
-      if (run) {
-        ctx.fillStyle = run;
-        ctx.fillRect(from, y, x - from, 1);
-      }
-      run = col;
-      from = x;
     }
+    if (ctx !== real) ctx.flush();
   }
-  got = { canvas, x: x0, y: y0, w, h };
+  got = { canvas, x: x0 - 1, y: y0 - 1, w: w + 2, h: h + 2 };
   DRAWN.set(key, got);
   return got;
 }

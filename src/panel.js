@@ -96,6 +96,8 @@ export const HINTS = {
   'lens.reach': { lo: 0.1, note: 'How far the lights light; lights.reach is how far off the screen they are gathered. Change the two together.' },
   'lens.coreSize': { lo: 0.01 },
   'lens.headroom': { lo: 0.01 },
+  'lens.day.headroom': { lo: 0.01 },
+  'lens.day.lights': { lo: 0 },
   'lens.shadowReach': { lo: 0, hi: 512, note: 'Each casting light is looked along this far, march by march: further costs the GPU more.' },
   'lens.march': { lo: 0.5, note: 'Each casting light is looked along in steps this long: shorter costs the GPU more.' },
   'lens.shaftWidth': { int: true, lo: 0, hi: 32, min: 0, max: 16 },

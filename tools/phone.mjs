@@ -22,12 +22,16 @@
 //   - left, right, jet, freeze and down held at once by five touches, each let go on its own
 //   - the down burn's button shown only while the game wants it: standing on level two's thin ice
 //     and not on the rock beside it
-//   - the title's list, pause and the cleared screen, worked by taps alone; and every thing drawn
-//     to be touched on the title, the settings screen (from the title and from the pause, and
-//     with its controls line and list once a key is pressed), the pause and the cleared screen, measured as its target: 48 pixels each way at the least, and
-//     none over another
-//   - ten made-up levels on the title: two lines at once, turned by a thumb drawn up and down the
-//     list and by its arrows, and a stroke starting nothing
+//   - the title, the pause and the cleared screen, worked by taps alone at both sizes with the notch
+//     on either side or none: each button does what it says (a level starts, a shut one says what
+//     opens it, RESUME, RESTART, SETTINGS, MENU, AGAIN, NEXT), a tap on nothing does nothing, only
+//     pause is on the screen in play; and every thing drawn to be touched on the title, the settings
+//     screen (from the title and from the pause, and with its controls line and list once a key is
+//     pressed), the pause and the cleared screen, measured as its target: 48 pixels each way at the
+//     least, inside the safe area, and none over another
+//   - ten made-up levels on the title: six at once, paged by its arrows, and a stroke turning nothing
+//   - one page with the liquid and the post pass on (the CPU adapter, which waits for a slot): a
+//     real tap on a level's button starts it, and on NEXT plays the next level
 //   - turned upright: the card, the game paused behind it with its clock stood still, and on
 //     turning back the game going on from where it was; a pause by hand stays a pause
 //   - the governor starting a tier lower on a phone, raised by quick frames, and held by ?quality
@@ -46,7 +50,7 @@ import { serve } from '../serve.mjs';
 import { HUD } from '../src/hud.js';
 import { T } from '../src/tuning.js';
 import { LEVELS } from '../src/levels/index.js';
-import { SHELL } from '../src/shell.js';
+import { PER_PAGE } from '../src/shell.js';
 
 const from = process.env.PLAYWRIGHT_FROM ?? join(homedir(), 'projects/artshape-game-template/');
 const need = createRequire(from.endsWith('/') ? from : from + '/');
@@ -120,7 +124,7 @@ const buttons = (page) =>
 const readouts = (page) =>
   page.evaluate(() => {
     const c = document.getElementById('hud');
-    const r = c.getBoundingClientRect();
+    const r = document.getElementById('frame').getBoundingClientRect();
     const k = r.width / c.width;
     const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
     const drawn = [];
@@ -133,11 +137,13 @@ const toScreen = (frame, k, b) => ({ x: frame.x + b.x * k, y: frame.y + b.y * k,
 
 const tapAt = (page, b) => page.touchscreen.tap(...middle(b));
 
-// The readouts' layer on screen: its box in CSS pixels, and CSS pixels to one of its own.
+// The readouts' layer on screen: its box in CSS pixels, and CSS pixels to one of its own. It is
+// measured on the frame, which every layer fills: with the post pass on, the readouts' own canvas is
+// hidden and has no box.
 const frameOf = (page) =>
   page.evaluate(() => {
     const c = document.getElementById('hud');
-    const r = c.getBoundingClientRect();
+    const r = document.getElementById('frame').getBoundingClientRect();
     return { frame: { x: r.x, y: r.y, width: r.width, height: r.height }, k: r.width / c.width };
   });
 // What the readouts drew to be touched, after a frame or two, in their own pixels.
@@ -149,6 +155,8 @@ const over = (a, b) => a.x < b.x + b.width - 0.01 && b.x < a.x + a.width - 0.01 
 // way at the least, measured as its target, and over no other; and that there are at least `want`
 // of them. Gives back the targets, in CSS pixels, and keeps the smallest for the table.
 const thumbTable = [];
+// The safe area of the page being walked, in CSS pixels, when there is one to hold the targets to.
+let safeNow = null;
 async function thumbs(where, screen, tool, want) {
   const { frame, k } = await frameOf(tool.page);
   const list = (await drawnTargets(tool.read)).map((t) => ({ on: t.on, ...toScreen(frame, k, t) }));
@@ -157,11 +165,15 @@ async function thumbs(where, screen, tool, want) {
   for (let i = 0; i < list.length; i++) for (let j = i + 1; j < list.length; j++) if (over(list[i], list[j])) both.push(`${nameOf(list[i].on)} and ${nameOf(list[j].on)}`);
   const w = Math.min(...list.map((b) => b.width));
   const h = Math.min(...list.map((b) => b.height));
-  thumbTable.push(`${where.padEnd(8)} ${screen.padEnd(26)} ${String(list.length).padStart(2)} targets, the narrowest ${r1(w)} and the shortest ${r1(h)}`);
+  // Drawn inside the safe area: a target may reach a hair past its drawing, so the drawing's box,
+  // the target less its reach, is held to it.
+  const r = HUD.reach * (await frameOf(tool.page)).k;
+  const out = safeNow ? list.filter((b) => b.x + r < safeNow.x - 0.01 || b.y + r < safeNow.y - 0.01 || b.x + b.width - r > safeNow.right + 0.01 || b.y + b.height - r > safeNow.bottom + 0.01) : [];
+  thumbTable.push(`${where.padEnd(18)} ${screen.padEnd(30)} ${String(list.length).padStart(2)} targets, the narrowest ${r1(w)} and the shortest ${r1(h)}`);
   check(
-    `${where}: on ${screen}, every thing to be touched is ${SMALLEST} pixels each way at the least, and none is over another`,
-    list.length >= want && small.length === 0 && both.length === 0,
-    `${list.length} of ${want} or more; narrowest ${r1(w)}, shortest ${r1(h)}${small.length ? '; small: ' + small.map((b) => `${nameOf(b.on)} ${boxText(b)}`).join('; ') : ''}${both.length ? '; over each other: ' + both.join('; ') : ''}`,
+    `${where}: on ${screen}, every thing to be touched is ${SMALLEST} pixels each way at the least, inside the safe area, and none is over another`,
+    list.length >= want && small.length === 0 && both.length === 0 && out.length === 0,
+    `${list.length} of ${want} or more; narrowest ${r1(w)}, shortest ${r1(h)}${small.length ? '; small: ' + small.map((b) => `${nameOf(b.on)} ${boxText(b)}`).join('; ') : ''}${both.length ? '; over each other: ' + both.join('; ') : ''}${out.length ? '; outside the safe area: ' + out.map((b) => `${nameOf(b.on)} ${boxText(b)}`).join('; ') : ''}`,
   );
   return list;
 }
@@ -184,7 +196,7 @@ for (const size of SIZES) {
     const at = `${size.width}x${size.height}, notch ${side}`;
     const list = await buttons(page);
     const ids = list.map((b) => b.id).sort().join(',');
-    check(`${at}: every button is shown while playing with the freeze and the down burn wanted`, ids === 'again,down,freeze,full,jet,left,mute,pause,right', ids);
+    check(`${at}: in play the steering and pause are the only buttons, with the freeze and the down burn wanted`, ids === 'down,freeze,jet,left,pause,right', ids);
     const safe = { x: inset.left, y: inset.top, right: size.width - inset.right, bottom: size.height - inset.bottom };
     for (const b of list) {
       const inside = b.x >= safe.x - 0.01 && b.y >= safe.y - 0.01 && b.x + b.width <= safe.right + 0.01 && b.y + b.height <= safe.bottom + 0.01;
@@ -336,130 +348,180 @@ for (const size of SIZES) {
   await tool.close();
 }
 
-console.log('\n-- every screen by thumb');
+console.log('\n-- every screen by thumb, at both sizes, with a notch on either side or none');
 for (const size of SIZES) {
-  const where = `${size.width}x${size.height}`;
-  const tool = await phone(size, { title: true });
-  const { page, read } = tool;
-  await page.waitForTimeout(600);
-  const state = () => read(() => ({ shell: sluice.shell.state, level: sluice.level.id, time: sluice.game.time, chosen: sluice.title.chosen }));
-  const hud = await readouts(page);
-  const targets = await read(() => sluice.title.targets);
-  // A phone lists `SHELL.rowsTouch` levels at once: the lines there are, the way into the settings,
-  // and an arrow to turn the list when there are more levels than lines.
-  const listed = Math.min(LEVELS.length, SHELL.rowsTouch);
-  const line = (i) => toScreen(hud.frame, hud.k, targets.find((t) => t.on?.level === i));
-  const lines = LEVELS.slice(0, listed).map((l, i) => line(i));
-  await thumbs(where, 'the title', tool, listed + 1 + (LEVELS.length > listed ? 1 : 0));
-  if (shots) await tool.shot(`${shots}/title-${where}.png`);
-  // The settings screen from the title, every choice, put back and back.
-  await tapAt(page, await targetBox(tool, (t) => t.on?.settings === 'open'));
-  await frames(page);
-  check(`${where}: a tap on the title's entry opens the settings`, (await read(() => sluice.settings.open)) === true);
-  await thumbs(where, 'the settings screen', tool, 11);
-  if (shots) await tool.shot(`${shots}/settings-${where}.png`);
-  await tapAt(page, await targetBox(tool, (t) => t.on?.settings === 'back'));
-  await frames(page);
-  check(`${where}: a tap on back leaves it for the title`, (await read(() => sluice.settings.open)) === false && (await state()).shell === 'title');
-  // A key pressed (a keyboard on the phone): the settings show the controls line, and its list.
-  await page.keyboard.press('KeyO');
-  await frames(page);
-  await thumbs(where, 'the settings, a key pressed', tool, 12);
-  await tapAt(page, await targetBox(tool, (t) => t.on?.settings === 'controls'));
-  await frames(page);
-  check(`${where}: with a key pressed, a tap on the controls line opens the list of controls`, !!(await read(() => sluice.settings.controls)));
-  await thumbs(where, 'the list of controls', tool, 13);
-  await page.keyboard.press('Escape');
-  await page.keyboard.press('Escape');
-  await frames(page);
-  check(`${where}: Escape twice leaves the list and the settings`, (await read(() => sluice.settings.open)) === false && (await state()).shell === 'title');
-  if (LEVELS.length > 1) {
-    await tapAt(page, lines[1]);
-    await frames(page);
-    const s = await state();
-    check(`${where}: on the title, a tap on a shut level chooses it and does not start it`, s.shell === 'title' && s.chosen === 1, JSON.stringify(s));
-  }
-  await tapAt(page, lines[0]);
-  await frames(page);
-  let s = await state();
-  check(`${where}: a tap on level one's line chooses it and starts it`, s.shell === 'playing' && s.level === LEVELS[0].id && s.chosen === 0, JSON.stringify(s));
-  await tool.waitGame(1.5);
-  const button = async (id) => (await buttons(page)).find((b) => b.id === id);
-  await read(WANT);
-  await frames(page, 3);
-  if (shots) await tool.shot(`${shots}/play-freeze-${where}.png`);
-  await tapAt(page, await button('pause'));
-  await frames(page);
-  s = await state();
-  check(`${where}: the pause button pauses`, s.shell === 'paused', JSON.stringify(s));
-  // The steering fades out over a quarter of a second.
-  await page.waitForTimeout(350);
-  if (shots) await tool.shot(`${shots}/pause-${where}.png`);
-  const shown = (await buttons(page)).map((b) => b.id).sort().join(',');
-  check(`${where}: paused, the restart, sound and fullscreen buttons are there, the steering is not`, shown === 'again,full,mute', shown);
-  await thumbs(where, 'the pause', tool, 1);
-  await tapAt(page, await targetBox(tool, (t) => t.on?.settings === 'open'));
-  await frames(page);
-  await thumbs(where, 'the settings from the pause', tool, 11);
-  await tapAt(page, await targetBox(tool, (t) => t.on?.settings === 'back'));
-  await frames(page);
-  check(`${where}: the settings opened from the pause go back to it`, (await read(() => sluice.settings.open)) === false && (await state()).shell === 'paused');
-  await page.touchscreen.tap(hud.frame.x + hud.frame.width / 2, hud.frame.y + hud.frame.height / 2);
-  await frames(page);
-  s = await state();
-  check(`${where}: paused, a tap on the picture goes on`, s.shell === 'playing', JSON.stringify(s));
-  await tool.waitGame(0.5);
-  await tapAt(page, await button('pause'));
-  await frames(page);
-  const before = (await state()).time;
-  await tapAt(page, await button('again'));
-  await frames(page);
-  s = await state();
-  check(`${where}: paused, the restart button starts the level again`, s.shell === 'playing' && s.time < before && s.time < 0.5, `${before.toFixed(2)} then ${s.time.toFixed(2)}`);
-
-  // Cleared: stepped into the exit, then a tap goes again; cleared again, the next level's line goes on.
-  const clear = async () => {
-    const exit = await read(() => sluice.game.parts.find((p) => p.kind === 'exit'));
-    await tool.teleport(exit.x + 4, exit.y + exit.h - T.playerH);
-    await tool.waitFor(() => sluice.shell.state === 'cleared', 3);
-    await page.waitForTimeout(1800);
-    await frames(page);
-  };
-  await clear();
-  s = await state();
-  check(`${where}: the cleared screen comes up at the exit`, s.shell === 'cleared', JSON.stringify(s));
-  await page.touchscreen.tap(hud.frame.x + hud.frame.width / 2, hud.frame.y + hud.frame.height * 0.3);
-  await frames(page);
-  s = await state();
-  check(`${where}: cleared, a tap on the picture goes again`, s.shell === 'playing' && s.level === LEVELS[0].id && s.time < 0.5, JSON.stringify(s));
-  if (LEVELS.length > 1) {
-    await tool.waitGame(0.3);
-    await clear();
-    await thumbs(where, 'the cleared screen', tool, 1);
-    if (shots) await tool.shot(`${shots}/cleared-${where}.png`);
-    const box = await targetBox(tool, (t) => t.on === 'onward');
-    if (box) await tapAt(page, box);
-    await frames(page);
-    s = await state();
-    check(`${where}: cleared, a tap on the next level's line goes on to it`, s.shell === 'playing' && s.level === LEVELS[1].id, JSON.stringify(s));
-    // The record now has level one cleared: after a reload the second level is open and a tap starts it.
-    await page.reload();
-    await page.waitForFunction(() => window.sluice, null, { timeout: 60000 });
+  for (const [side, inset] of Object.entries(SIDES)) {
+    const where = `${size.width}x${size.height}${side === 'none' ? '' : `, notch ${side}`}`;
+    // The whole walk at every size and side, the settings and the cleared screen's NEXT once a size.
+    const whole = side === 'none';
+    const tool = await phone(size, { title: true });
+    const { page, read } = tool;
+    await insets(page, inset);
     await page.waitForTimeout(600);
-    const t2 = (await read(() => sluice.title.targets)).find((t) => t.on?.level === 1);
-    await tapAt(page, toScreen(hud.frame, hud.k, t2));
+    safeNow = { x: inset.left, y: inset.top, right: size.width - inset.right, bottom: size.height - inset.bottom };
+    const state = () => read(() => ({ shell: sluice.shell.state, level: sluice.level.id, time: sluice.game.time, chosen: sluice.title.chosen }));
+    const tapOn = async (test, what) => {
+      const box = await targetBox(tool, test);
+      if (!box) return check(`${where}: there is ${what} to tap`, false);
+      await tapAt(page, box);
+      await frames(page);
+    };
+    // Taps on places where nothing is drawn to be touched, in the readouts' pixels: the given ones.
+    const nothing = async (places) => {
+      const { frame, k } = await frameOf(page);
+      for (const [x, y] of places) await page.touchscreen.tap(frame.x + x * k, frame.y + y * k);
+      await frames(page);
+    };
+    // The title: a button for each level a page holds, and the way into the settings.
+    const listed = Math.min(LEVELS.length, PER_PAGE);
+    await thumbs(where, 'the title', tool, listed + 1);
+    if (shots && whole) await tool.shot(`${shots}/title-${where}.png`);
+    await nothing([[240, 50], [240, 262], [30, 200], [460, 200]]);
+    let s = await state();
+    check(`${where}: on the title, a tap on nothing does nothing`, s.shell === 'title' && s.chosen === 0, JSON.stringify(s));
+    if (whole) {
+      // The settings screen from the title, every choice, put back and back.
+      await tapOn((t) => t.on?.settings === 'open', 'a way into the settings');
+      check(`${where}: a tap on the title's entry opens the settings`, (await read(() => sluice.settings.open)) === true);
+      await thumbs(where, 'the settings screen', tool, 11);
+      if (shots) await tool.shot(`${shots}/settings-${where}.png`);
+      await tapOn((t) => t.on?.settings === 'back', 'a way back');
+      check(`${where}: a tap on back leaves it for the title`, (await read(() => sluice.settings.open)) === false && (await state()).shell === 'title');
+      // A key pressed (a keyboard on the phone): the settings show the controls line, and its list.
+      await page.keyboard.press('KeyO');
+      await frames(page);
+      await thumbs(where, 'the settings, a key pressed', tool, 12);
+      await tapOn((t) => t.on?.settings === 'controls', 'a controls line');
+      check(`${where}: with a key pressed, a tap on the controls line opens the list of controls`, !!(await read(() => sluice.settings.controls)));
+      await thumbs(where, 'the list of controls', tool, 13);
+      await page.keyboard.press('Escape');
+      await page.keyboard.press('Escape');
+      await frames(page);
+      check(`${where}: Escape twice leaves the list and the settings`, (await read(() => sluice.settings.open)) === false && (await state()).shell === 'title');
+    }
+    if (LEVELS.length > 1) {
+      // A shut level: chosen, the title stays, and the line at the foot says what opens it.
+      const foot = () => read(async () => {
+        const { C } = await import('/src/palette.js');
+        // The line is white, and yellow for a moment after a start was asked of the shut level.
+        const hex = (c) => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16)).join();
+        const want = [hex(C.white), hex(C.yellow)];
+        const d = document.getElementById('hud').getContext('2d').getImageData(40, 244, 400, 14).data;
+        let n = 0;
+        for (let i = 0; i < d.length; i += 4) n += want.includes(`${d[i]},${d[i + 1]},${d[i + 2]}`) && d[i + 3] === 255 ? 1 : 0;
+        return n;
+      });
+      const before = await foot();
+      await tapOn((t) => t.on?.level === 1, "level two's button");
+      s = await state();
+      const said = await read(() => sluice.title.targets.length);
+      const after = await foot();
+      check(`${where}: on the title, a tap on a shut level chooses it, starts nothing, and says what opens it`, s.shell === 'title' && s.chosen === 1 && before < 10 && after > before + 30, `${JSON.stringify(s)}; ${before} then ${after} lit pixels on the line at the foot; ${said} targets`);
+      if (shots && whole) await tool.shot(`${shots}/title-shut-${where}.png`);
+    }
+    await tapOn((t) => t.on?.level === 0, "level one's button");
+    s = await state();
+    check(`${where}: a tap on level one's button chooses it and starts it`, s.shell === 'playing' && s.level === LEVELS[0].id && s.chosen === 0, JSON.stringify(s));
+    await page.waitForTimeout(350);
+    const inPlay = (await buttons(page)).map((b) => b.id).sort().join(',');
+    check(`${where}: in play only the steering and pause are on the screen`, inPlay === 'jet,left,pause,right', inPlay);
+    await tool.waitGame(1.5);
+    const button = async (id) => (await buttons(page)).find((b) => b.id === id);
+    if (whole) {
+      await read(WANT);
+      await frames(page, 3);
+      if (shots) await tool.shot(`${shots}/play-freeze-${where}.png`);
+      await read(() => {
+        sluice.game.wants.freeze = false;
+        delete sluice.game.wants.down;
+      });
+    }
+    await tapAt(page, await button('pause'));
     await frames(page);
     s = await state();
-    check(`${where}: once open, a tap on the second level's line on the title chooses it and starts it`, s.shell === 'playing' && s.level === LEVELS[1].id && s.chosen === 1, JSON.stringify(s));
+    check(`${where}: the pause button pauses`, s.shell === 'paused', JSON.stringify(s));
+    // The steering fades out over a quarter of a second.
+    await page.waitForTimeout(350);
+    if (shots && whole) await tool.shot(`${shots}/pause-${where}.png`);
+    const shown = (await buttons(page)).map((b) => b.id).sort().join(',');
+    check(`${where}: paused, none of the page's own buttons is there, the steering and pause gone`, shown === '', shown);
+    await thumbs(where, 'the pause', tool, 4);
+    await nothing([[240, 40], [40, 135], [440, 135], [240, 262]]);
+    s = await state();
+    check(`${where}: paused, a tap on nothing does nothing`, s.shell === 'paused', JSON.stringify(s));
+    if (whole) {
+      await tapOn((t) => t.on?.settings === 'open', 'SETTINGS');
+      await thumbs(where, 'the settings from the pause', tool, 11);
+      await tapOn((t) => t.on?.settings === 'back', 'a way back');
+      check(`${where}: the settings opened from the pause go back to it`, (await read(() => sluice.settings.open)) === false && (await state()).shell === 'paused');
+    }
+    await tapOn((t) => t.on === 'resume', 'RESUME');
+    s = await state();
+    check(`${where}: paused, a tap on RESUME goes on`, s.shell === 'playing', JSON.stringify(s));
+    await tool.waitGame(0.5);
+    await tapAt(page, await button('pause'));
+    await frames(page);
+    const before = (await state()).time;
+    await tapOn((t) => t.on === 'restart', 'RESTART');
+    s = await state();
+    check(`${where}: paused, a tap on RESTART starts the level again`, s.shell === 'playing' && s.time < before && s.time < 0.5, `${before.toFixed(2)} then ${s.time.toFixed(2)}`);
+    await tool.waitGame(0.5);
+    await tapAt(page, await button('pause'));
+    await frames(page);
+    await tapOn((t) => t.on === 'menu', 'MENU');
+    s = await state();
+    check(`${where}: paused, a tap on MENU goes to the title, level one left chosen and reset`, s.shell === 'title' && s.chosen === 0 && s.level === LEVELS[0].id && s.time === 0, JSON.stringify(s));
+    await tapOn((t) => t.on?.level === 0, "level one's button");
+
+    // Cleared: stepped into the exit. A tap on nothing does nothing, AGAIN goes again, MENU goes to
+    // the title; cleared once more, NEXT plays the next level.
+    const clear = async () => {
+      await tool.waitGame(0.3);
+      const exit = await read(() => sluice.game.parts.find((p) => p.kind === 'exit'));
+      await tool.teleport(exit.x + 4, exit.y + exit.h - T.playerH);
+      await tool.waitFor(() => sluice.shell.state === 'cleared', 3);
+      await page.waitForTimeout(1800);
+      await frames(page);
+    };
+    await clear();
+    s = await state();
+    check(`${where}: the cleared screen comes up at the exit`, s.shell === 'cleared', JSON.stringify(s));
+    await thumbs(where, 'the cleared screen', tool, LEVELS.length > 1 ? 3 : 2);
+    if (shots && whole) await tool.shot(`${shots}/cleared-${where}.png`);
+    await nothing([[240, 30], [40, 135], [440, 135], [240, 250]]);
+    s = await state();
+    check(`${where}: cleared, a tap on nothing does nothing`, s.shell === 'cleared' && s.level === LEVELS[0].id, JSON.stringify(s));
+    await tapOn((t) => t.on === 'again', 'AGAIN');
+    s = await state();
+    check(`${where}: cleared, a tap on AGAIN plays the level again`, s.shell === 'playing' && s.level === LEVELS[0].id && s.time < 0.5, JSON.stringify(s));
+    await clear();
+    await tapOn((t) => t.on === 'menu', 'MENU');
+    s = await state();
+    check(`${where}: cleared, a tap on MENU goes to the title, the level left chosen and reset`, s.shell === 'title' && s.chosen === 0 && s.level === LEVELS[0].id && s.time === 0, JSON.stringify(s));
+    if (LEVELS.length > 1 && whole) {
+      await tapOn((t) => t.on?.level === 0, "level one's button");
+      await clear();
+      await tapOn((t) => t.on === 'next', 'NEXT');
+      s = await state();
+      check(`${where}: cleared, a tap on NEXT plays the next level`, s.shell === 'playing' && s.level === LEVELS[1].id && s.chosen === 1, JSON.stringify(s));
+      // The record now has level one cleared: after a reload the second level is open and a tap starts it.
+      await page.reload();
+      await page.waitForFunction(() => window.sluice, null, { timeout: 60000 });
+      await page.waitForTimeout(600);
+      await tapOn((t) => t.on?.level === 1, "level two's button");
+      s = await state();
+      check(`${where}: once open, a tap on the second level's button on the title chooses it and starts it`, s.shell === 'playing' && s.level === LEVELS[1].id && s.chosen === 1, JSON.stringify(s));
+    }
+    check(`${where}: no errors`, tool.errors.length === 0, tool.errors.join(' | '));
+    await tool.close();
   }
-  check(`${where}: no errors`, tool.errors.length === 0, tool.errors.join(' | '));
-  await tool.close();
 }
+safeNow = null;
 
 console.log('\n     the smallest target on each screen, CSS pixels');
 for (const line of thumbTable) say(line);
 
-console.log('\n-- ten levels, made up for the check, turned by thumb');
+console.log('\n-- ten levels, made up for the check, paged by thumb');
 {
   // Level one under ten names: the registry served with them in place of its own list.
   const REGISTRY = readFileSync(new URL('../src/levels/index.js', import.meta.url), 'utf8');
@@ -479,49 +541,86 @@ console.log('\n-- ten levels, made up for the check, turned by thumb');
     await page.waitForTimeout(400);
     const title = () => read(() => ({ top: sluice.title.top, chosen: sluice.title.chosen, state: sluice.shell.state, levels: sluice.levels.length }));
     const listed = async () => (await drawnTargets(read)).filter((t) => Number.isInteger(t.on?.level)).map((t) => t.on.level);
+    const arrows = async () => (await drawnTargets(read)).filter((t) => t.on?.page).map((t) => t.on.page).join();
     let t = await title();
     const first = await listed();
-    check(`${where}: ten levels, two listed at once`, t.levels === 10 && first.join() === '0,1', `${t.levels} levels, listed ${first.join()}`);
-    await thumbs(where, 'the title with ten levels', tool, 4);
-    // A thumb drawn up the list by this many lines' height, in small steps, from the middle of the
-    // first line listed: Chromium makes pointer events of the touches.
+    check(`${where}: ten levels, ${PER_PAGE} shown at once, with an arrow on and none back`, t.levels === 10 && first.join() === '0,1,2,3,4,5' && (await arrows()) === '1', `${t.levels} levels, shown ${first.join()}, arrows ${await arrows()}`);
+    await thumbs(where, 'the title with ten levels', tool, PER_PAGE + 2);
+    if (shots) await tool.shot(`${shots}/title-ten-${where}.png`);
+    // A thumb drawn across the grid turns nothing and starts nothing: there is no drag.
     const cdp = await page.context().newCDPSession(page);
-    const stroke = async (lines) => {
-      const { k } = await frameOf(page);
-      const top = (await title()).top;
-      const [x, y] = middle(await targetBox(tool, (t) => t.on?.level === top));
-      const step = (HUD.levelsGapTouch * k * lines) / 8;
-      await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y, id: 1 }] });
-      for (let i = 1; i <= 8; i++) {
-        await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x, y: y - step * i, id: 1 }] });
-        await frames(page, 1);
-      }
-      await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
-      await frames(page);
-    };
-    await stroke(2.4);
+    const [x, y] = middle(await targetBox(tool, (t) => t.on?.level === 2));
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y, id: 1 }] });
+    for (let i = 1; i <= 8; i++) {
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x, y: y - 15 * i, id: 1 }] });
+      await frames(page, 1);
+    }
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    await frames(page);
+    await cdp.detach();
     t = await title();
-    const after = await listed();
-    check(`${where}: a thumb drawn up the list two lines and a bit turns it two, and starts and chooses nothing`, t.top === 2 && t.chosen === 0 && t.state === 'title' && after.join() === '2,3', JSON.stringify({ ...t, listed: after }));
-    await stroke(-1.2);
-    t = await title();
-    check(`${where}: drawn down a line and a bit, it turns back one`, t.top === 1 && t.chosen === 0 && t.state === 'title', JSON.stringify(t));
-    await stroke(30);
-    t = await title();
-    check(`${where}: drawn up a long way, it stops at the last two`, t.top === 8 && (await listed()).join() === '8,9' && t.state === 'title', JSON.stringify(t));
-    if (shots) await tool.shot(`${shots}/title-ten-end-${where}.png`);
-    await tapAt(page, await targetBox(tool, (t) => t.on?.page === -1));
+    check(`${where}: a thumb drawn up the grid turns nothing, and starts and chooses nothing`, t.top === 0 && t.chosen === 0 && t.state === 'title', JSON.stringify(t));
+    await tapAt(page, await targetBox(tool, (t) => t.on?.page === 1));
     await frames(page);
     t = await title();
-    check(`${where}: a tap on the arrow up turns it back two`, t.top === 6 && t.chosen === 0 && t.state === 'title', JSON.stringify(t));
+    const second = await listed();
+    check(`${where}: a tap on the arrow on turns to the next page, choosing nothing, with an arrow back and none on`, t.top === PER_PAGE && t.chosen === 0 && t.state === 'title' && second.join() === '6,7,8,9' && (await arrows()) === '-1', JSON.stringify({ ...t, shown: second, arrows: await arrows() }));
+    await thumbs(where, 'the second page of ten levels', tool, 4 + 2);
+    if (shots) await tool.shot(`${shots}/title-ten-end-${where}.png`);
     await tapAt(page, await targetBox(tool, (t) => t.on?.level === 7));
     await frames(page);
     t = await title();
-    check(`${where}: a tap on a shut level turned into view chooses it and does not start it`, t.chosen === 7 && t.state === 'title' && t.top === 6, JSON.stringify(t));
-    await cdp.detach();
+    check(`${where}: a tap on a shut level on the next page chooses it and does not start it`, t.chosen === 7 && t.state === 'title' && t.top === PER_PAGE, JSON.stringify(t));
+    await tapAt(page, await targetBox(tool, (t) => t.on?.page === -1));
+    await frames(page);
+    t = await title();
+    check(`${where}: a tap on the arrow back turns back to the first page`, t.top === 0 && t.chosen === 7 && t.state === 'title', JSON.stringify(t));
     check(`${where}: no errors with ten levels`, tool.errors.length === 0, tool.errors.join(' | '));
     await tool.close();
   }
+}
+
+console.log('\n-- with the liquid and the post pass, on the CPU adapter');
+{
+  // Every check above runs in dry mode, where the layers are canvases of their own. With the post
+  // pass on, as on any phone that has WebGPU, they are hidden and drawn onto one screen, and a touch
+  // must still be found on what the readouts drew: a phone's touches were once all taken for touches
+  // on nothing, because they were measured on the readouts' hidden canvas. One page, a few real taps.
+  const size = SIZES[1];
+  const where = `${size.width}x${size.height}, soft`;
+  const tool = await open({ mode: 'soft', title: true, viewport: size, context: PHONE });
+  const { page, read } = tool;
+  await page.waitForTimeout(1500);
+  const state = () => read(() => ({ shell: sluice.shell.state, level: sluice.level.id, chosen: sluice.title.chosen, time: sluice.game.time }));
+  const layers = await read(() => ({ posted: sluice.posted, hud: document.getElementById('hud').hidden, screen: !document.getElementById('screen').hidden }));
+  check(`${where}: the post pass is on, the readouts' canvas hidden and the screen shown`, layers.posted && layers.hud && layers.screen, JSON.stringify(layers));
+  const tapOn = async (test, what) => {
+    const box = await targetBox(tool, test);
+    if (!box) return check(`${where}: there is ${what} to tap`, false);
+    await tapAt(page, box);
+    await frames(page);
+  };
+  await tapOn((t) => t.on?.level === 0, "level one's button");
+  let s = await state();
+  check(`${where}: a real tap on level one's button starts level one`, s.shell === 'playing' && s.level === LEVELS[0].id && s.chosen === 0, JSON.stringify(s));
+  // Begun by the test API if the tap did not, so that NEXT is still tried: the clock waited on
+  // below stands still on the title.
+  if (s.shell === 'title') await read(() => sluice.start());
+  if (LEVELS.length > 1) {
+    await tool.waitGame(0.3);
+    const exit = await read(() => sluice.game.parts.find((p) => p.kind === 'exit'));
+    await tool.teleport(exit.x + 4, exit.y + exit.h - T.playerH);
+    await tool.waitFor(() => sluice.shell.state === 'cleared', 5);
+    await page.waitForFunction(() => sluice.shell.since > 1.6, null, { timeout: 60000 });
+    await frames(page);
+    await tapOn((t) => t.on === 'next', 'NEXT');
+    await page.waitForFunction(() => sluice.shell.state !== 'cleared', null, { timeout: 30000 }).catch(() => {});
+    s = await state();
+    check(`${where}: a real tap on NEXT on the cleared screen plays the next level`, s.shell === 'playing' && s.level === LEVELS[1].id && s.chosen === 1, JSON.stringify(s));
+    if (shots) await tool.shot(`${shots}/next-soft-${size.width}x${size.height}.png`);
+  }
+  check(`${where}: no errors`, tool.errors.length === 0, tool.errors.join(' | '));
+  await tool.close();
 }
 
 console.log('\n-- held upright');
@@ -595,6 +694,20 @@ console.log('\n-- the governor');
   }
 }
 
+console.log('\n-- the loading picture, at both sizes');
+for (const size of SIZES) {
+  // The hold is long, so that the picture is still up when it is measured.
+  const tool = await phone(size, { title: true, loading: true, query: 'hold=8' });
+  await tool.page.waitForFunction(() => sluice.shell.clock > 0.3, null, { timeout: 20000 });
+  const box = await tool.read(() => {
+    const [img, frame] = ['loading', 'frame'].map((id) => document.getElementById(id));
+    const [a, f] = [img.getBoundingClientRect(), frame.getBoundingClientRect()];
+    return { img: [a.x, a.y, a.width, a.height], frame: [f.x, f.y, f.width, f.height], state: sluice.loading.state };
+  });
+  check(`${size.width}x${size.height}: the picture's box is the frame's box to the pixel, and it is up`, box.state === 'up' && box.img.every((v, i) => Math.abs(v - box.frame[i]) < 0.01), `${box.img.map((v) => r1(v))} and ${box.frame.map((v) => r1(v))}`);
+  await tool.close();
+}
+
 console.log('\n-- from a sub-path, and from the home screen');
 {
   const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
@@ -647,7 +760,7 @@ console.log('\n-- from a sub-path, and from the home screen');
   await browser.close();
 
   const m = found.m;
-  check('the manifest names the game, stands fullscreen and on its side, in the game\'s colours, and starts where it is', m.name === 'Sluice' && m.short_name === 'Sluice' && m.display === 'fullscreen' && m.orientation === 'landscape' && m.background_color === '#0b0c14' && m.theme_color === '#0b0c14' && m.start_url === './' && m.scope === './', JSON.stringify({ name: m.name, display: m.display, orientation: m.orientation, start: m.start_url }));
+  check('the manifest names the game, stands fullscreen and on its side, in the game\'s colours, and starts where it is', m.name === 'Aquaclysm' && m.short_name === 'Aquaclysm' && m.display === 'fullscreen' && m.orientation === 'landscape' && m.background_color === '#0b0c14' && m.theme_color === '#0b0c14' && m.start_url === './' && m.scope === './', JSON.stringify({ name: m.name, display: m.display, orientation: m.orientation, start: m.start_url }));
   // The pixel icon as index.html draws it: sixteen by sixteen cells.
   const svg = decodeURIComponent(html.match(/rel="icon" href="data:image\/svg\+xml,([^"]+)"/)[1]);
   const grid = Array.from({ length: 16 }, () => Array(16).fill(null));

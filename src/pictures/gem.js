@@ -38,7 +38,8 @@ export default {
   pairs: [{ name: 'a gem and the golden gem', a: (m) => void (m.gold = false), b: (m) => void (m.gold = true) }],
   front(ctx, gem, game, view) {
     if (gem.taken) return;
-    if (gem.drifting) drawTrail(ctx, gem, game.player, view);
+    // The trail, the sparks and the glints are light, and have no ink round them.
+    if (gem.drifting && !view.inking) drawTrail(ctx, gem, game.player, view);
     if (gem.gold) drawGold(ctx, gem, game.time, view);
     else drawGem(ctx, gem, game.time, view);
   },
@@ -74,7 +75,7 @@ function drawGem(ctx, gem, time, view) {
   if (!seen(view, x - 2, y - 3, 11, 12)) return;
   sprite(ctx, GEM, x, y, false, GEM_KEY);
   const glint = Math.floor(time * 8 + gem.x) % 24;
-  if (glint < 3) {
+  if (glint < 3 && !view.inking) {
     ctx.fillStyle = C.white;
     ctx.fillRect(x + 1 + glint, y - 2 + glint, 1, 3);
     ctx.fillRect(x + glint, y - 1 + glint, 3, 1);
@@ -89,6 +90,7 @@ function drawGold(ctx, gem, time, view) {
   const y = Math.round(gem.y) - 4 + bob(gem, time, 2);
   if (!seen(view, x - r, y - r, 9 + r * 2, 9 + r * 2)) return;
   sprite(ctx, GOLD, x, y, false, GOLD_KEY);
+  if (view.inking) return;
   for (let i = 0; i < DRAW.goldSparks; i++) {
     const a = (time * DRAW.goldTurn + i / DRAW.goldSparks) * Math.PI * 2;
     ctx.fillStyle = i === 0 ? C.white : C.yellow;

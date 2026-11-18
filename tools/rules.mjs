@@ -639,7 +639,27 @@ function twins() {
   }
   check(`nothing outside src/${KIT.join(', src/')} names a kind of part`, files.length >= 15 && names.length >= 14 && found.length === 0, found.slice(0, 6).join('; ') || `${files.length} files, ${names.length} kinds`);
 
-  // Everything a part is is on the part, so that the search can copy it and put it back: no rule
+  // Where a level is open to the sky is the picture's alone: the game, the parts and the proof
+  // never read a level's `sky` or ask src/places.js, so that daylight can never change what
+  // happens. Comments are left out, as above.
+  const blind = [
+    ...['game.js', 'level.js', 'returns.js', 'tuning.js'].map((f) => new URL(f, src)),
+    ...readdirSync(new URL('parts/', src)).map((f) => new URL(`parts/${f}`, src)),
+    new URL('./reach.mjs', import.meta.url),
+    ...readdirSync(new URL('./wander/', import.meta.url)).map((f) => new URL(`./wander/${f}`, import.meta.url)),
+  ];
+  const looked = [];
+  for (const u of blind) {
+    readFileSync(u, 'utf8')
+      .replace(/\/\*[\s\S]*?\*\//g, (c) => c.replace(/[^\n]/g, ' '))
+      .split('\n')
+      .map((l) => l.replace(/(^|\s)\/\/.*$/, ''))
+      .forEach((line, i) => {
+        if (/\.sky\b|\bsky\s*[:\]]|places\.js|\bdaylight/i.test(line)) looked.push(`${u.pathname.split('/').slice(-2).join('/')}:${i + 1}: ${line.trim().slice(0, 80)}`);
+      });
+  }
+  check('the game, the parts and the proof never read where a level is open to the sky', blind.length >= 25 && looked.length === 0, looked.slice(0, 6).join('; ') || `${blind.length} files`);
+
   // keeps state of its own in a WeakMap, where a copy of the game would not reach it.
   const kept = readdirSync(new URL('parts/', src)).filter((f) => /new WeakMap/.test(readFileSync(new URL(`parts/${f}`, src), 'utf8')));
   check('no rule keeps a part\'s state off the part, where a copy of the game would not reach it', !kept.length, kept.join(', ') || `${readdirSync(new URL('parts/', src)).length} files`);

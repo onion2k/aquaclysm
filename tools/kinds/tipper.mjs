@@ -15,7 +15,7 @@ import { mulberry32 } from '../../src/level.js';
 import PICTURE from '../../src/pictures/tipper.js';
 import { T } from '../../src/tuning.js';
 import routing from './routing/level.js';
-import { check, done, play, drains, pushed, recorder, covered, sparks } from './routing/kit.mjs';
+import { check, done, play, drains, pushed, recorder, covered, apart, sparks } from './routing/kit.mjs';
 
 const level = { id: 'routing', ...routing.build() };
 const TOP = 10;
@@ -184,12 +184,19 @@ console.log('-- the picture');
   const pictures = [];
   let all = true;
   const off = [];
+  const stray = [];
+  let inked = 0;
   for (let at = 0; at <= TOP; at++) {
     t.at = at;
     const c = make(1440, 512);
     PICTURE.front(c.getContext('2d'), t, s.g, view);
     pictures.push(JSON.stringify(c.rects));
     const px = covered(c.rects);
+    // The ink lies a pixel outside what it outlines: what is not ink is held to where it is solid,
+    // and the ink to lie beside it.
+    const shown = apart(c.rects);
+    inked += shown.ink.size;
+    stray.push(...shown.stray.map((k) => `${k} at shape ${at}`));
     const sh = t.shapes[at];
     const solid = (x, y) => {
       const cx = Math.floor(x / CELL) - sh.x;
@@ -203,7 +210,7 @@ console.log('-- the picture');
         const Y = (sh.y + y) * CELL;
         if (![[0, 0], [1, 0], [0, 1], [1, 1]].some(([a, b]) => px.has(`${X + a},${Y + b}`))) all = false;
       }
-    for (const k of px) {
+    for (const k of shown.stuff) {
       const [x, y] = k.split(',').map(Number);
       if (Math.abs(x - t.pivot.x) <= 2 && Math.abs(y - t.pivot.y) <= 2) continue;
       let near = false;
@@ -214,7 +221,7 @@ console.log('-- the picture');
   check('it is drawn whole pixels in the palette, rectangles and its own canvases only', wrong.size === 0, [...wrong].join('; '));
   check('every shape it takes, leaning and going over, is a picture of its own', new Set(pictures).size === TOP + 1);
   check('at every shape every cell of its walls is drawn on', all);
-  check('and nothing of it is drawn more than a pixel off where it is solid', off.length === 0, off.slice(0, 4).join('; '));
+  check('and what of it is not ink is drawn no more than a pixel off where it is solid, and its ink no more than a pixel beyond that', off.length === 0 && stray.length === 0 && inked > 0, `${inked} pixels of ink over all shapes; off: ${off.slice(0, 4).join('; ') || 'none'}; ink beside nothing: ${stray.slice(0, 4).join('; ') || 'none'}`);
   const lit = [];
   PICTURE.lights(t, s.g, (x, y, light) => lit.push({ x, y, light }));
   check('its work lamp gives its own light, beside it on the side it does not tip to', lit.length === 1 && lit[0].light === PICTURE.knobs.lights.tipper && lit[0].x < t.pivot.x - t.w * 8);

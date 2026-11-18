@@ -7,7 +7,17 @@
 // clock, the lights from lights.js, the camera's shake from 0 to 1, how far under the player is
 // (the tint), how much of the screen's motion the player allows from 0 to 1 (the wobble and the
 // colour split under water are multiplied by it; 1 if not given), and how much of the pass to do,
-// from 2 (everything) to 0 (the least that still reads as lit).
+// from 2 (everything) to 0 (the least that still reads as lit). And `sky` and `day`: the level's
+// boxes open to the sky, in level pixels, as `skyOf` in places.js gives them, and how much of the
+// view is in daylight, from 0 to 1. Both may be left out, and the level is then all cave.
+//
+// Sun outside, lamps inside. The light pass works out the daylight at each of its texels from the
+// boxes, as `daylightAt` does, and lights a place in day by a bright ambient of its own, with the
+// lamps there turned down to lanterns so that they do not bleach it; it writes that daylight in
+// the light texture's alpha, where the scene reads it to blend what it does to the water, the
+// wetness, the haze and the mist. What is the whole screen's, the glow's threshold and the
+// vignette, is blended by the share of the view in day. With no boxes the daylight is nought
+// everywhere and every sum is what it was before there was any.
 //
 // The picture is made in these stages, each as small as it can be and still look right:
 //
@@ -85,6 +95,7 @@ import { MAX_LIGHTS, LIGHT_FLOATS } from './lights.js';
 import { GLASS, GRATE, ICE, CELL, CPT, GW, GH, W as TILES_W, H as TILES_H } from './level.js';
 import { T } from './tuning.js';
 import { createGpuTime } from './gputime.js';
+import { DAY, MAX_SKY } from './places.js';
 
 // What each kind of tile does to light, where it would otherwise stop it: glass lets it all by
 // (1) and a grate some of it (2). Every other solid tile stops it.
@@ -335,7 +346,51 @@ export const P = {
   sheen: 0.7,
   sheenGlint: 1.2,
   sheenSide: 0.15,
+
+  // Daylight: what each of the numbers above that differ in the sun is, in full day. A place is
+  // lit by these as far as it is in day (`src/places.js`), the cave's own where it is not. The
+  // ambient is the sun's, nearly white, and the same once the player is under. `lights` is how
+  // much of a lamp is seen in day, its shafts with it: a lantern, not a floodlight. `headroom`
+  // is less, so a lamp in the sun cannot lift a thing far past white. Then the shadow's depth,
+  // the haze and the mist are fainter where everything is lit; the water is a solid blue that
+  // covers more of what is behind it and takes less of a tint, glows less of its own and glints
+  // less; a wet solid darkens less. The glow's `threshold` and the `vignette` are the whole
+  // screen's, and are blended by the share of the view in day instead.
+  day: {
+    ambient: [0.95, 0.96, 1.0],
+    ambientWet: [0.62, 0.82, 1.0],
+    lights: 0.22,
+    headroom: 0.1,
+    shadowDepth: 0.35,
+    haze: 0.015,
+    shallow: [0.92, 1.0, 1.08],
+    deep: [0.5, 0.74, 1.0],
+    bodyTop: 0.66,
+    bodyDeep: 0.88,
+    foam: 0.8,
+    waterGlow: [0.03, 0.05, 0.06],
+    crestShine: 1.1,
+    glint: 2.5,
+    mist: 0.14,
+    mistGlow: 0.02,
+    darken: 0.2,
+    darkenBack: 0.06,
+    sheenGlint: 0.6,
+    threshold: 1.05,
+    vignette: 0.08,
+    // Ice in the sun is lit as the day is, never darker than this: under the day's wet ambient a
+    // slab of it went the grey-blue of the water round it. And the flame's warmth may lift it a
+    // little further than in the cave, so ice being melted in the sun still warms over that floor.
+    iceLit: [0.92, 0.95, 1.0],
+    iceMost: [1.2, 1.08, 1.05],
+  },
 };
+
+// How much of the view is in daylight this frame, from 0 to 1, as `draw` was handed it: what the
+// numbers that are the whole screen's are blended by.
+let share = 0;
+const byShare = (k) => P[k] + (P.day[k] - P[k]) * share;
+const ofDay = (k) => () => P.day[k];
 
 const f = (n) => (Number.isInteger(n) ? n.toFixed(1) : String(n));
 
@@ -400,8 +455,8 @@ const LOOK = [
   ['causticFrom', 'f', () => P.causticStill * 0.3],
   ['crestShine', 'f'],
   ['foamShine', 'f', () => 0.5 + P.crestShine / 2],
-  ['threshold', 'f'],
-  ['thresholdTop', 'f', () => P.threshold + P.knee],
+  ['threshold', 'f', () => byShare('threshold')],
+  ['thresholdTop', 'f', () => byShare('threshold') + P.knee],
   ['bloom', 'f'],
   ['bloomSpread', 'f'],
   ['hold', 'f'],
@@ -456,6 +511,29 @@ const LOOK = [
   ['sheen', 'f'],
   ['sheenGlint', 'f'],
   ['sheenSide', 'f'],
+  // The day's, blended by each place's own daylight in the light and scene shaders.
+  ['dayAmbient', 'v3', ofDay('ambient')],
+  ['dayAmbientWet', 'v3', ofDay('ambientWet')],
+  ['dayShallow', 'v3', ofDay('shallow')],
+  ['dayDeep', 'v3', ofDay('deep')],
+  ['dayWaterGlow', 'v3', ofDay('waterGlow')],
+  ['dayLights', 'f', ofDay('lights')],
+  ['dayHeadroom', 'f', ofDay('headroom')],
+  ['dayShadowDepth', 'f', ofDay('shadowDepth')],
+  ['dayHaze', 'f', ofDay('haze')],
+  ['dayBodyTop', 'f', ofDay('bodyTop')],
+  ['dayBodyDeep', 'f', ofDay('bodyDeep')],
+  ['dayFoam', 'f', ofDay('foam')],
+  ['dayCrestShine', 'f', ofDay('crestShine')],
+  ['dayFoamShine', 'f', () => 0.5 + P.day.crestShine / 2],
+  ['dayGlint', 'f', ofDay('glint')],
+  ['dayMist', 'f', ofDay('mist')],
+  ['dayMistGlow', 'f', ofDay('mistGlow')],
+  ['dayDarken', 'f', ofDay('darken')],
+  ['dayDarkenBack', 'f', ofDay('darkenBack')],
+  ['daySheenGlint', 'f', ofDay('sheenGlint')],
+  ['dayIceLit', 'v3', ofDay('iceLit')],
+  ['dayIceMost', 'v3', ofDay('iceMost')],
 ].map(([name, type, get = () => P[name]]) => ({ name, type, get }));
 // Where each lies in the uniform, in floats, as WGSL lays out a struct: a colour on a boundary of
 // four, a number wherever the last ended.
@@ -475,6 +553,7 @@ const COMMON = /* wgsl */ `
 // picture's clock has gone since the last frame, \`shift\` how many light texels the light
 // texture's corner has moved since the mist was last made, and the two \`keep\` flags whether
 // the mist and the memory of wetness carry on from last frame or start again from nothing.
+// \`day\` is how much of the view is in daylight.
 struct Frame {
   cam: vec2f, res: vec2f, origin: vec2f, lightRes: vec2f,
   time: f32, shake: f32, wet: f32, lightCount: u32,
@@ -482,7 +561,7 @@ struct Frame {
   disperse: f32, fringe: f32, bloom: f32, glint: f32,
   reflect: f32, mist: f32, damp: f32, dt: f32,
   shift: vec2f, keepMist: f32, keepWet: f32,
-  parity: f32,
+  parity: f32, day: f32,
 };
 // The numbers of P, as LOOK lists them.
 struct Look {
@@ -586,7 +665,23 @@ const LIGHT = /* wgsl */ `${COMMON}
 @group(0) @binding(3) var mask: texture_2d<u32>;
 @group(0) @binding(4) var seeTex: texture_2d<u32>;
 @group(0) @binding(5) var<uniform> look: Look;
+@group(0) @binding(6) var<uniform> sky: Sky;
 ${STOPS}
+// The boxes open to the sky, x, y, w and h in level pixels, and how much day each has, four to a
+// vector; how many there are, and how far beyond a box's edge its daylight reaches.
+struct Sky { box: array<vec4f, ${MAX_SKY}>, light: array<vec4f, ${MAX_SKY / 4}>, count: u32, dusk: f32 };
+// The daylight at a place, from 0 (the cave) to 1, as \`daylightAt\` in places.js has it: each
+// box's light inside it, easing to nothing over \`dusk\` outside, and the most of any box.
+fn daylight(wp: vec2f) -> f32 {
+  var day = 0.0;
+  for (var i = 0u; i < sky.count; i++) {
+    let b = sky.box[i];
+    let out = max(max(b.xy - wp, vec2f(0.0)), wp - (b.xy + b.zw));
+    let k = min(1.0, length(out) / sky.dusk);
+    day = max(day, sky.light[i / 4u][i % 4u] * (1.0 - k * k * (3.0 - 2.0 * k)));
+  }
+  return day;
+}
 // How much of a light arrives this far away, going by its reach in one direction: all of it
 // short of where it is stopped, then nothing over \`end\`, and less past a grate. And beside
 // it how much of that is a shaft: the light that has gone on past an edge its neighbours were
@@ -627,7 +722,12 @@ struct Lit { @location(0) light: vec4f, @location(1) shaft: vec4f };
 @fragment
 fn fs(in: V) -> Lit {
   let wp = frame.origin + in.pos.xy * ${f(P.lightScale)};
-  var sum = mix(look.ambient, look.ambientWet, frame.wet);
+  // In day the sum starts from the sun's ambient, and a lamp, its shaft with it, is a lantern.
+  let day = daylight(wp);
+  var sum = mix(mix(look.ambient, look.ambientWet, frame.wet), mix(look.dayAmbient, look.dayAmbientWet, frame.wet), day);
+  let lamp = mix(1.0, look.dayLights, day);
+  let depth = mix(look.shadowDepth, look.dayShadowDepth, day);
+  let room = mix(look.headroom, look.dayHeadroom, day);
   var shaft = vec3f(0.0);
   // Inside what blocks it, light fades over a depth; in the air it simply ends. There is no
   // air to put a shaft in inside a wall.
@@ -640,11 +740,11 @@ fn fs(in: V) -> Lit {
     if (d >= 1.0) { continue; }
     let wide = 1.0 - d * d;
     let core = max(0.0, 1.0 - d / look.coreSize);
-    var lit = l.color * l.strength;
+    var lit = l.color * l.strength * lamp;
     if (i < frame.casters) {
       let vis = seen(i, v, length(v), end);
       let full = lit;
-      lit *= 1.0 - l.shadow * look.shadowDepth * (1.0 - vis.x);
+      lit *= 1.0 - l.shadow * depth * (1.0 - vis.x);
       if (frame.shaft > 0.0 && !solid) {
         // Dust: brighter and dimmer by direction, each light to its own pattern, drifting slowly.
         let a = atan2(v.y, v.x);
@@ -655,8 +755,9 @@ fn fs(in: V) -> Lit {
     }
     sum += lit * (look.lightGain * wide * wide + look.coreGain * core * core);
   }
-  sum = min(sum, vec3f(1.0)) + look.headroom * (1.0 - exp(-max(sum - 1.0, vec3f(0.0)) / look.headroom));
-  return Lit(vec4f(sum, 1.0), vec4f(shaft, 1.0));
+  sum = min(sum, vec3f(1.0)) + room * (1.0 - exp(-max(sum - 1.0, vec3f(0.0)) / room));
+  // The daylight goes beside the light, for the scene to read in the same smooth read.
+  return Lit(vec4f(sum, day), vec4f(shaft, 1.0));
 }
 `;
 
@@ -821,10 +922,15 @@ fn fs(in: V) -> @location(0) vec4f {
   let wp = floor(in.pos.xy) + frame.cam;
   // The light is pinned to the level, so where this pixel falls in it moves with the camera.
   let luv = (wp + 0.5 - frame.origin) / frame.lightRes;
-  let light = textureSampleLevel(lightTex, soft, luv, 0.0).rgb;
+  let lit4 = textureSampleLevel(lightTex, soft, luv, 0.0);
+  let light = lit4.rgb;
+  // How much this place is in daylight, as the light pass found it, and the numbers it blends.
+  let day = lit4.a;
   let lens = textureLoad(lensTex, p, 0);
-  let ambient = mix(look.ambient, look.ambientWet, frame.wet);
-  // How much more than the cave's own dark this place is lit: what a glint or a sheen needs.
+  let ambient = mix(mix(look.ambient, look.ambientWet, frame.wet), mix(look.dayAmbient, look.dayAmbientWet, frame.wet), day);
+  let darken = mix(look.darken, look.dayDarken, day);
+  let darkenBack = mix(look.darkenBack, look.dayDarkenBack, day);
+  // How much more than this place's own ambient it is lit: what a glint or a sheen needs.
   let over = max(light - ambient, vec3f(0.0));
   let shown = smoothstep(look.glintShade0, look.glintShade1, max(over.r, max(over.g, over.b)));
   // The memory of wetness, sampled smoothly: it shades whole pixels as light does.
@@ -834,7 +940,7 @@ fn fs(in: V) -> @location(0) vec4f {
   }
   var under: vec3f;
   if (lens.a < 0.1) {
-    under = textureLoad(backTex, p, 0).rgb * light * (1.0 - look.darkenBack * damp);
+    under = textureLoad(backTex, p, 0).rgb * light * (1.0 - darkenBack * damp);
   } else {
     let vel = (lens.rg - 0.5) * 800.0;
     let depth = lens.b;
@@ -851,17 +957,18 @@ fn fs(in: V) -> @location(0) vec4f {
       let qr = clamp(p + vec2i(round(bend * mix(1.0, look.disperse, frame.disperse))), vec2i(0), top);
       wall.r = textureLoad(backTex, qr, 0).r;
     }
-    wall *= mix(look.shallow, look.deep, depth);
-    let lit = light + look.waterGlow;
+    wall *= mix(mix(look.shallow, look.dayShallow, day), mix(look.deep, look.dayDeep, day), depth);
+    let lit = light + mix(look.waterGlow, look.dayWaterGlow, day);
     let still = 1.0 - smoothstep(look.causticFrom, look.causticStill, length(vel));
     let lines = caustic(wp + bend, frame.time * look.causticRate) * (1.0 - 0.75 * depth) * still * frame.bend;
     wall = (wall + look.caustic * lines) * lit;
 
-    var cover = mix(look.bodyTop, look.bodyDeep, depth);
+    var cover = mix(mix(look.bodyTop, look.dayBodyTop, day), mix(look.bodyDeep, look.dayBodyDeep, day), depth);
     var shine = 1.0;
-    if (lens.a < 0.4) { cover = look.spray; shine = look.crestShine; }
-    else if (lens.a > 0.9) { cover = look.crest; shine = look.crestShine; }
-    else if (lens.a > 0.6) { cover = look.foam; shine = look.foamShine; }
+    let crestShine = mix(look.crestShine, look.dayCrestShine, day);
+    if (lens.a < 0.4) { cover = look.spray; shine = crestShine; }
+    else if (lens.a > 0.9) { cover = look.crest; shine = crestShine; }
+    else if (lens.a > 0.6) { cover = mix(look.foam, look.dayFoam, day); shine = mix(look.foamShine, look.dayFoamShine, day); }
     let water = textureLoad(waterTex, p, 0).rgb * lit * shine;
     under = mix(wall, water, cover);
 
@@ -894,7 +1001,7 @@ fn fs(in: V) -> @location(0) vec4f {
         }
         // Broken water flashes, a few pixels at a time, each for a moment.
         let flash = step(look.twinkleOver, hash(wp + floor(t * look.twinkleRate) * vec2f(17.3, 5.1)));
-        let gl = (g.mirror * run * mirror + g.rough * flash * scatter * look.glintRough) * shown * look.glint * frame.glint;
+        let gl = (g.mirror * run * mirror + g.rough * flash * scatter * look.glintRough) * shown * mix(look.glint, look.dayGlint, day) * frame.glint;
         // A glint is the light's colour, so the water's own colour gives way to it a little: on
         // the white line, adding alone would only make it whiter.
         let strong = min(1.0, max(gl.r, max(gl.g, gl.b)));
@@ -911,7 +1018,7 @@ fn fs(in: V) -> @location(0) vec4f {
   // Ice is lit as ice, at every tier: never darker than its own light, and never wet rock.
   var glowOn = 1.0;
   if ((m & ${ICE}u) != 0u) {
-    litFront = front.rgb * clamp(light, look.iceLit, look.iceMost);
+    litFront = front.rgb * clamp(light, mix(look.iceLit, look.dayIceLit, day), mix(look.iceMost, look.dayIceMost, day));
     glowOn = mix(1.0, look.iceGlow, front.a);
   }
   // Wet solids: darker, and glossy where the light is on them. A floor's face, a solid cell with
@@ -922,20 +1029,20 @@ fn fs(in: V) -> @location(0) vec4f {
     if ((m & 3u) != 0u) {
       let face = (textureLoad(mask, clamp(cell - vec2i(0, 1), vec2i(0), vec2i(${GW - 1}, ${GH - 1})), 0).r & 3u) == 0u;
       var gloss = over * look.sheen;
-      if (face && frame.glint > 0.0) { gloss += glints(wp).mirror * shown * look.sheenGlint; }
+      if (face && frame.glint > 0.0) { gloss += glints(wp).mirror * shown * mix(look.sheenGlint, look.daySheenGlint, day); }
       if (!face) { gloss *= look.sheenSide; }
-      litFront = litFront * (1.0 - look.darken * damp) + gloss * damp * front.a;
+      litFront = litFront * (1.0 - darken * damp) + gloss * damp * front.a;
     }
   }
-  var air = over * look.haze;
+  var air = over * mix(look.haze, look.dayHaze, day);
   if (frame.shaft > 0.0) { air += textureSampleLevel(shaftTex, soft, luv, 0.0).rgb * look.shaft; }
   var col = litFront + under * (1.0 - front.a) + air;
   // Mist veils what is behind it with its own pale colour, lit as the air is, less over what is
   // drawn in front and over the water it rises from.
   if (frame.mist > 0.0) {
     let m = min(1.0, textureSampleLevel(mistTex, soft, luv, 0.0).r);
-    let veil = m * look.mist * frame.mist * (1.0 - look.mistBehind * front.a) * select(1.0, look.mistOnWater, lens.a >= 0.1);
-    col = col * (1.0 - 0.5 * veil) + look.mistTint * (light + look.mistGlow) * veil;
+    let veil = m * mix(look.mist, look.dayMist, day) * frame.mist * (1.0 - look.mistBehind * front.a) * select(1.0, look.mistOnWater, lens.a >= 0.1);
+    col = col * (1.0 - 0.5 * veil) + look.mistTint * (light + mix(look.mistGlow, look.dayMistGlow, day)) * veil;
   }
   // The alpha says how much of the glow the last pass lays here: all of it but on ice.
   return vec4f(col, glowOn);
@@ -1004,6 +1111,7 @@ const FINAL_KNOBS = {
   coolB: () => P.cool[2],
   vignette: () => P.vignette,
   vignetteWet: () => P.vignetteWet,
+  dayVignette: () => P.day.vignette,
 };
 // Beside them, how much of the screen's motion the player allows (`motion` in `draw`): it is
 // changed seldom, on the settings screen, and as a constant it multiplies out at 1, so the picture
@@ -1045,7 +1153,8 @@ fn fs(in: V) -> @location(0) vec4f {
   col *= mix(vec3f(1.0), vec3f(coolR, coolG, coolB), frame.wet);
 
   let edge = smoothstep(0.35, 1.0, length(centre * vec2f(1.0, 0.8)) * 1.6);
-  col *= 1.0 - (vignette + vignetteWet * frame.wet) * edge;
+  // In day the corners darken less, by the share of the view in it.
+  col *= 1.0 - (mix(vignette, dayVignette, frame.day) + vignetteWet * frame.wet) * edge;
   // A grain of noise under one step of the screen's colour, to break the bands a slow
   // gradient of light would otherwise show in the dark.
   let n = fract(sin(dot(in.pos.xy, vec2f(12.9898, 78.233))) * 43758.5453);
@@ -1158,6 +1267,25 @@ export async function createPost(liquid, layers, tiles) {
   const frameU = new Uint32Array(frameData);
   const frameBuf = device.createBuffer({ size: 128, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
   const lightBuf = device.createBuffer({ size: MAX_LIGHTS * LIGHT_FLOATS * 4, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
+  // The boxes open to the sky, laid out as the Sky struct is: a box a vector, then their lights
+  // four to a vector, then the count and the dusk. Written every frame, as a box's light is live.
+  const skyFloats = MAX_SKY * 4 + MAX_SKY + 4;
+  const skyData = new ArrayBuffer(Math.ceil(skyFloats / 4) * 16);
+  const skyF = new Float32Array(skyData);
+  const skyU = new Uint32Array(skyData);
+  const skyBuf = device.createBuffer({ size: skyData.byteLength, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
+  const writeSky = (boxes) => {
+    skyF.fill(0);
+    const n = Math.min(MAX_SKY, Array.isArray(boxes) ? boxes.length : 0);
+    for (let i = 0; i < n; i++) {
+      const b = boxes[i];
+      skyF.set([b.x, b.y, b.w, b.h], i * 4);
+      skyF[MAX_SKY * 4 + i] = Math.max(0, Math.min(1, b.light ?? 1));
+    }
+    skyU[MAX_SKY * 5] = n;
+    skyF[MAX_SKY * 5 + 1] = DAY.dusk;
+    device.queue.writeBuffer(skyBuf, 0, skyData);
+  };
   // The numbers of P, written every frame, so that what the panel changes is seen at the next one.
   const lookData = new ArrayBuffer(LOOK_BYTES);
   const lookF = new Float32Array(lookData);
@@ -1245,7 +1373,7 @@ export async function createPost(liquid, layers, tiles) {
   const stages = [
     { pass: shadow, to: [reachView], group: bind(shadow, [frameBuf, lightBuf, liquid.mask, seeView, lookBuf]), when: () => rows.length > 0 },
     { pass: edge, to: [shadowView], group: bind(edge, [reachView, lookBuf]), when: () => rows.length > 0 },
-    { pass: light, to: [lightView, shaftView], group: bind(light, [frameBuf, lightBuf, shadowView, liquid.mask, seeView, lookBuf]) },
+    { pass: light, to: [lightView, shaftView], group: bind(light, [frameBuf, lightBuf, shadowView, liquid.mask, seeView, lookBuf, skyBuf]) },
     { pass: wetPipe, to: () => [wetViews[1 - wetAt]], group: () => wetGroups[wetAt], when: () => memory && mix.damp > 0, done: () => (wetAt = 1 - wetAt) },
     { pass: mistPipe, to: () => [mistViews[1 - mistAt]], group: () => mistGroups[mistAt], when: () => mix.mist > 0, done: () => (mistAt = 1 - mistAt) },
     { pass: scene, to: [sceneView], group: () => sceneGroups[wetAt][mistAt] },
@@ -1433,7 +1561,7 @@ export async function createPost(liquid, layers, tiles) {
     before = order.map((i) => [lights[i * LIGHT_FLOATS], lights[i * LIGHT_FLOATS + 1]]);
   }
 
-  function draw({ cam, time, lights, lightCount, shake, wet, motion = 1, quality = 2 }) {
+  function draw({ cam, time, lights, lightCount, shake, wet, motion = 1, quality = 2, sky = [], day = 0 }) {
     motionNow = Math.max(0, Math.min(1, Number.isFinite(motion) ? motion : 1));
     for (const layer of [back, front, hud]) {
       device.queue.copyExternalImageToTexture({ source: layer.canvas }, { texture: layer.tex, premultipliedAlpha: true }, [W, H]);
@@ -1510,7 +1638,10 @@ export async function createPost(liquid, layers, tiles) {
     frameF[26] = mistFresh ? 0 : 1;
     frameF[27] = wetFresh ? 0 : 1;
     frameF[28] = frames++ & 1;
+    share = Math.max(0, Math.min(1, Number.isFinite(day) ? day : 0));
+    frameF[29] = share;
     device.queue.writeBuffer(frameBuf, 0, frameData);
+    writeSky(sky);
     device.queue.writeBuffer(lightBuf, 0, ordered);
     writeLook();
     // A number of the last pass's changed (in the tuning panel) makes its pipeline again, now.

@@ -4,9 +4,12 @@
 // It is not a kind of part, so `src/pictures/index.js` does not list it.
 import { TILE, CELL } from '../level.js';
 import { C } from '../palette.js';
+import { inkSprite } from '../ink.js';
 
-// Draws rows of letters as pixels, a run of one colour in a row as one rectangle.
+// Draws rows of letters as pixels, a run of one colour in a row as one rectangle. In the ink
+// pass the whole sprite is handed over at once, to be inked as its outline.
 export function sprite(ctx, rows, x, y, flip, key) {
+  if (inkSprite(ctx, rows, x, y, flip, key)) return;
   for (let r = 0; r < rows.length; r++) {
     const row = rows[r];
     const n = row.length;
@@ -38,6 +41,58 @@ export function canvasOf(w, h) {
 // Whether a box in level pixels is on the screen this frame, which every picture asks before it
 // draws: what is off the screen costs as much to draw as what is on it.
 export const seen = (view, x, y, w, h) => x < view.x + view.w && x + w > view.x && y < view.y + view.h && y + h > view.y;
+
+// A grid of tones, one a pixel of a box `pw` by `ph` whose corner is at (x0, y0) in the level, as
+// rectangles: each run of one tone in a row merged with the same run in the rows under it, and
+// each in its tone's colour, `colours[t]`. Tone 0 is nothing.
+export function runs(tone, pw, ph, x0, y0, colours) {
+  const rects = [];
+  let open = new Map();
+  for (let py = 0; py <= ph; py++) {
+    const now = new Map();
+    for (let px = 0; py < ph && px < pw; ) {
+      const t = tone[py * pw + px];
+      let e = px + 1;
+      while (e < pw && tone[py * pw + e] === t) e++;
+      if (t) {
+        const at = px * 65536 + e * 16 + t;
+        const r = open.get(at);
+        if (r) r[3]++, open.delete(at);
+        now.set(at, r ?? [x0 + px, y0 + py, e - px, 1, colours[t]]);
+      }
+      px = e;
+    }
+    for (const r of open.values()) rects.push(r);
+    open = now;
+  }
+  return rects;
+}
+
+// The dark line round a field of frozen cells (`{ x, y, w, h, cells }`, in cells), as the ink is
+// drawn round everything else in front of the water: each pixel outside the field with a pixel
+// of it beside, above or under it, so a corner is cut as the ink's is. A field is seen through, so
+// the ink pass, which skips what is seen through, does not draw it; the picture draws this under
+// its field instead, worked out again only when the field's cells change. `gap(x, y)`, if given,
+// leaves out the pixel of the level at (x, y), for a field that is breaking up.
+const INK = [null, C.ink];
+export function outline(f, gap = null) {
+  const pw = f.w * CELL + 2;
+  const ph = f.h * CELL + 2;
+  const x0 = f.x * CELL - 1;
+  const y0 = f.y * CELL - 1;
+  const ice = (px, py) => px >= 0 && py >= 0 && px < pw - 2 && py < ph - 2 && f.cells[Math.floor(py / CELL) * f.w + Math.floor(px / CELL)] !== 0;
+  const mark = new Uint8Array(pw * ph);
+  for (let qy = 0; qy < ph; qy++) {
+    for (let qx = 0; qx < pw; qx++) {
+      const px = qx - 1;
+      const py = qy - 1;
+      if (ice(px, py) || !(ice(px - 1, py) || ice(px + 1, py) || ice(px, py - 1) || ice(px, py + 1))) continue;
+      if (gap && gap(x0 + qx, y0 + qy)) continue;
+      mark[qy * pw + qx] = 1;
+    }
+  }
+  return runs(mark, pw, ph, x0, y0, INK);
+}
 
 // A line of pixels, for painting what is painted once: struts, legs, arcs.
 export function line(x, x0, y0, x1, y1, colour, thick = 1) {

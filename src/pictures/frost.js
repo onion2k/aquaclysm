@@ -1,14 +1,14 @@
 // What is seen of the freeze tool: the frost it makes, the pulse of cold that makes it, and its
 // charges on the readouts. Frost is drawn as the player's own ice, of a piece with the ice laid in
-// a level but paler, a rime of white along its open faces, crystals of rime caught in it, and a
-// little of what is behind it let through. Its age shows: in the last seconds before it thaws it
-// crazes, a crack at a time, and its rime goes; while it thaws it is wet, and the ring of cells
-// that goes next is the brightest. Where the flame is on it, a sheen of water. Every part of it is
+// a level but whiter, a hard white along its open top, glints cut across it, a cool shade at its
+// foot and the dark line round it. Its age shows: in the last seconds before it thaws it greys
+// and thins, crazes a crack at a time, and its edges and its line break up; while it thaws it is
+// a wet grey film, and the ring of cells that goes next is the brightest. Where the flame is on it, a sheen of water. Every part of it is
 // drawn from each pulse's own cells, so a hole melted in it is a hole in the picture. Its rule is
 // in `src/parts/frost.js`.
 import { CELL } from '../level.js';
 import { C } from '../palette.js';
-import { hash, seen, sprite } from './common.js';
+import { hash, seen, sprite, runs, outline } from './common.js';
 import rule, { FROST } from '../parts/frost.js';
 
 // Its lights, kept here and lent to `LIGHTS` in src/lights.js, where the tuning panel finds them: a
@@ -38,17 +38,30 @@ const see = (hex, a) => `rgba(${parseInt(hex.slice(1, 3), 16)},${parseInt(hex.sl
 //   8      the wet body while it thaws
 //   9      the ring of cells that thaws next
 //   10     its open right side, in shade
-// It is paler than the ice laid in a level, silver and white where that is cyan and blue, and
-// less seen through, so that it reads against the bright water it is made of; and rimmed in the
-// dark at its foot and its shaded side, so that it reads as a thing and not as a sheen.
-const TONE = [null, C.white, see(C.white, 0.85), see(C.silver, 0.85), see(C.cyan, 0.7), see(C.navy, 0.9), C.white, see(C.navy, 0.85), see(C.sky, 0.7), see(C.white, 0.85), see(C.steel, 0.9)];
+//   11     the cool shade over its foot
+// It is the white face of frozen water (`rime`), fuller and whiter than the ice laid in a level, a
+// hard white along its top and a cool shade at its foot, with the dark line round it that every
+// solid thing in front of the water has: so frost just made is plainly a thing, crisp against the
+// bright water it is made of, in the sun as in the cave. As it ages it greys and thins, a step at
+// a time (`AGE`), and its edges break up; thawing, it is a wet grey film, its line broken.
+const FRESH = [null, C.white, C.rime, see(C.rime, 0.95), see(C.rime, 0.88), C.steel, C.white, see(C.navy, 0.85), see(C.silver, 0.5), see(C.white, 0.75), C.rimeShade, see(C.rimeShade, 0.95)];
+const OLD = [null, C.rime, see(C.rimeShade, 0.95), see(C.rimeShade, 0.85), see(C.rimeShade, 0.75), C.steel, see(C.rime, 0.9), see(C.navy, 0.85), null, null, see(C.steel, 0.9), see(C.steel, 0.8)];
+const LAST = [null, see(C.silver, 0.9), see(C.silver, 0.8), see(C.silver, 0.7), see(C.silver, 0.6), see(C.steel, 0.9), see(C.rimeShade, 0.8), see(C.navy, 0.85), null, null, see(C.steel, 0.85), see(C.steel, 0.7)];
+const THAW = [null, see(C.silver, 0.8), see(C.silver, 0.6), null, null, see(C.steel, 0.7), see(C.silver, 0.8), null, see(C.silver, 0.45), see(C.white, 0.6), see(C.steel, 0.7), see(C.steel, 0.6)];
+// Which of those a step of its age is drawn in: fresh until half its aging is gone, then greyer,
+// then grey; and from then its edges break, more of them the nearer it is to its thaw.
+const AGE = (step, thawing) => (thawing ? THAW : step * 4 > DRAW.frostAging * 3 ? LAST : step * 2 >= DRAW.frostAging ? OLD : FRESH);
+const breaks = (step, thawing) => (thawing ? 2 : step * 2 > DRAW.frostAging ? Math.max(3, 9 - step) : 0);
+// A glint cut across the fresh face: white, with a shade under it, so it reads as a cut.
+const GLINT = C.white;
+const CUT = C.rimeShade;
 const SHEEN = see(C.white, 0.2);
 const WARM = see(C.white, 0.4);
 const HOT = see(C.white, 0.55);
 
 // The frost's body as rectangles, worked out again only when its cells change or it passes into
 // another step of its age: each run of one tone in a row of pixels merged with the same run in the
-// rows under it. Kept for each pulse's field.
+// rows under it, the glints over it and the dark line round it. Kept for each pulse's field.
 const DRAWN = new WeakMap();
 
 // How far through its life a pulse is, as the picture tells it: 0 while it is fresh, then each of
@@ -65,7 +78,9 @@ function body(u, time) {
   const { step, thawing } = ageOf(u, time);
   const key = `${f.stamp}:${step}:${thawing ? u.gone : -1}`;
   const had = DRAWN.get(f);
-  if (had && had.key === key) return had.rects;
+  if (had && had.key === key) return had;
+  const tones = AGE(step, thawing);
+  const every = breaks(step, thawing);
   const pw = f.w * CELL;
   const ph = f.h * CELL;
   const x0 = f.x * CELL;
@@ -82,10 +97,14 @@ function body(u, time) {
       const ly = y0 + py;
       const h = hash(lx, ly);
       let t;
+      const edge = !ice(i, j - 1) || !ice(i, j + 1) || !ice(i - 1, j) || !ice(i + 1, j);
+      // Breaking up: a cell of its edge here and there is gone.
+      if (every && edge && hash(lx >> 1, ly >> 1) % every === 0) continue;
       if (!ice(i, j - 1) && !(py & 1)) t = 1;
       else if (!ice(i, j + 1) && py & 1) t = 5;
       else if (!ice(i - 1, j) && !(px & 1)) t = 1;
       else if (!ice(i + 1, j) && px & 1) t = 10;
+      else if (!ice(i, j + 1)) t = 11;
       else if (thawing && u.depth[k] === u.gone + 1) t = 9;
       else if (thawing) t = h % 13 === 0 ? 6 : 8;
       else if (!ice(i, j - 1)) t = 2;
@@ -97,28 +116,40 @@ function body(u, time) {
       tone[py * pw + px] = t;
     }
   }
-  const rects = [];
-  let open = new Map();
-  for (let py = 0; py <= ph; py++) {
-    const now = new Map();
-    for (let px = 0; py < ph && px < pw; ) {
-      const t = tone[py * pw + px];
-      let e = px + 1;
-      while (e < pw && tone[py * pw + e] === t) e++;
-      if (t) {
-        const at = px * 65536 + e * 16 + t;
-        const r = open.get(at);
-        if (r) r[3]++, open.delete(at);
-        now.set(at, r ?? [x0 + px, y0 + py, e - px, 1, TONE[t]]);
+  const rects = runs(tone, pw, ph, x0, y0, tones);
+  // Glints cut across the face while it is fresh, in some of the squares of twelve pixels, where the
+  // stroke is all in the body. Placed by the level's pixels, so frost melting round one does not move it.
+  const over = [];
+  if (tones === FRESH) {
+    const inBody = (px, py) => {
+      const t = px >= 0 && py >= 0 && px < pw && py < ph ? tone[py * pw + px] : 0;
+      return t === 3 || t === 4 || t === 6;
+    };
+    for (let sy = Math.floor(y0 / 12) * 12; sy < y0 + ph; sy += 12) {
+      for (let sx = Math.floor(x0 / 12) * 12; sx < x0 + pw; sx += 12) {
+        const h = hash(sx, sy + 1);
+        const gx = sx + 2 + (h % 6) - x0;
+        const gy = sy + 4 + ((h >> 3) % 6) - y0;
+        if (h % 4 !== 3 && [0, 1, 2, 3].every((k) => inBody(gx + k, gy - k) && inBody(gx + k, gy - k + 1))) {
+          over.push([x0 + gx, y0 + gy + 1, 2, 1, CUT], [x0 + gx + 2, y0 + gy, 1, 1, CUT], [x0 + gx + 3, y0 + gy - 1, 1, 1, CUT]);
+          over.push([x0 + gx, y0 + gy, 2, 1, GLINT], [x0 + gx + 2, y0 + gy - 1, 1, 1, GLINT], [x0 + gx + 3, y0 + gy - 2, 1, 1, GLINT]);
+        }
       }
-      px = e;
     }
-    for (const r of open.values()) rects.push(r);
-    open = now;
   }
-  DRAWN.set(f, { key, rects });
-  return rects;
+  // Its dark line, broken as its edges are.
+  const ink = outline(f, every ? (x, y) => hash(Math.floor(x / 3), Math.floor(y / 3)) % every === 0 : null);
+  const out = { key, rects, over, ink };
+  DRAWN.set(f, out);
+  return out;
 }
+
+const draw = (ctx, list) => {
+  for (const [x, y, w, h, c] of list) {
+    ctx.fillStyle = c;
+    ctx.fillRect(x, y, w, h);
+  }
+};
 
 // Where the flame is on it: each cell that holds heat, in runs along its row, by how hot it is.
 function heat(ctx, f) {
@@ -218,13 +249,22 @@ export default {
     { name: 'no charge and a press for none', a: (p, g) => charged(p, g, [0, 0, 0]), b: (p, g) => charged(p, g, [0, 0, 0], true) },
   ],
   front(ctx, p, game, view) {
+    // The cold is light and haze, not stuff, and has no ink round it; the frost's dark line is its
+    // own (`outline`), drawn under it, since much of the frost is seen through.
+    if (view.inking) return;
+    // Every pulse's line first, then every pulse's frost, so that where two pulses meet the line
+    // of one is under the frost of the other and the two read as one piece.
+    const shown = [];
     for (const u of p.pulses ?? []) {
       const f = u.f;
-      if (!f.left || !seen(view, f.x * CELL, f.y * CELL, f.w * CELL, f.h * CELL)) continue;
-      for (const [x, y, w, h, c] of body(u, game.time)) {
-        ctx.fillStyle = c;
-        ctx.fillRect(x, y, w, h);
-      }
+      if (!f.left || !seen(view, f.x * CELL - 1, f.y * CELL - 1, f.w * CELL + 2, f.h * CELL + 2)) continue;
+      const b = body(u, game.time);
+      shown.push([f, b]);
+      draw(ctx, b.ink);
+    }
+    for (const [f, b] of shown) {
+      draw(ctx, b.rects);
+      draw(ctx, b.over);
       if (f.hot || f.heat.some((h) => h >= 0.15)) heat(ctx, f);
     }
     if (p.ring && seen(view, p.ring.x - 16, p.ring.y - 16, 32, 32)) ring(ctx, p.ring, game.time);

@@ -13,11 +13,17 @@ is being grown; _What is not held_ is long.
 
 ## Commands
 
-    node serve.mjs            the game at http://localhost:5190 (or $PORT)
+    node serve.mjs            the game at http://localhost:5190 (or $PORT); every session played from it is kept in recordings/
     npm run check             the quick check: every module parses, then steady, rules, lint, golden, jet, down, unstick, slots, sparks, drawn, shapes, reach of every level (its
-                              stages on worker threads), the wander's Node check, and every kind's Node check, tools/kinds/<k>.mjs (~75 s)
-    npm run full              the full check: the quick check, then house, settings, phone, pad, pilot, kept, panel, hear, liquid, lens, every kind's
-                              check on the real liquid (tools/kinds/<k>/liquid.mjs) and play (~16 min on the CPU adapter)
+                              stages on worker threads), the wander's Node check, the recording's two (tools/watch/check.mjs, server.mjs), the check of the map below, and every kind's Node check, tools/kinds/<k>.mjs
+                              (156 s on 2026-11-15, with five levels)
+    npm run land              what a change waits for before it lands: the quick check, then the checks that hold the files it touched
+                              since origin/main (tools/touched.js says which), the liquid ones on the GPU, with the time each took.
+                              --list says what would run and why and runs nothing; --all runs every one (26 min on 2026-11-15);
+                              a file named is asked about as if it had changed. Words alone: the quick check. A level: about 8 min.
+    npm run full              the full check: the quick check, then house, settings, phone, pad, pilot, kept, the recording in a page (tools/watch/dry.mjs), panel, hear, liquid, lens, every kind's
+                              check on the real liquid (tools/kinds/<k>/liquid.mjs) and level one's play, on the CPU adapter: run behind a change, after
+                              the push (about 100 min on 2026-11-15, run in two pieces; this file said 16 before, and what grew is not measured)
     node tools/play.mjs --gpu the same play on the machine's GPU, at four times speed (~15 s); --speed 1 is real time;
                               --keep saves the game and its water at each stage, --from "<stage>" begins there (seconds)
     node tools/rules.mjs      gems and sprouts, in Node, with made-up sensor readings
@@ -61,12 +67,18 @@ is being grown; _What is not held_ is long.
                               given up as one finding. Level one
                               takes about 15 minutes and level two 7. Read its table before trusting "found nothing"
     node tools/lens.mjs       the post pass: its map of what lets light through is the level's being played, a held
-                              moment is the same picture twice, and every number of the lens is live (all 122 with --gpu;
-                              --against <commit> holds the picture to what it was there, to the pixel; ~5 min on the CPU adapter)
+                              moment is the same picture twice, and every number of the lens is live where it is for, the
+                              cave's on level five and the day's on level five under a made-up sky (all 159 with --gpu, ~5 min there;
+                              --against <commit> holds the picture to what it was there, to the pixel)
     node tools/pilot.mjs      the plays' pilot, in dry mode: steered once a step at speed 1 and at 4, a press made on its step
     node tools/pad.mjs        a gamepad, with a stand-in for the browser's, in dry mode: every button, the stick's
                               dead middle, each screen worked by pad, rumble scaled by the motion
     node tools/kept/check.mjs a game kept and put back is the same game; kept/dry.mjs the same in a page
+    node tools/watch.mjs      a recorded play session read for where the player struggled: the newest in recordings/, or a file;
+                              --list says what is there, --level <id> reports one level, --out <dir> (tmp/watch/<session>/ if not said).
+                              It prints the report and writes report.txt and a picture for each level played (see "A session recorded")
+    node tools/watch/check.mjs  the recorder, the report and the picture, in Node, with made-up recordings; watch/server.mjs the
+                              server that keeps them; watch/dry.mjs the page that posts them, by real keys and a thumb, in dry mode
 
 There is no pre-commit hook, no formatter and no linter installed. The tools drive a
 headless Chromium through Playwright borrowed from `~/projects/artshape-game-template`
@@ -138,10 +150,23 @@ nothing else running.
   and is never written. Everything read back is treated as if anyone had written it.
 - **The front of house:** `src/shell.js` (title, playing, paused, cleared; medals, splits,
   the governor that sets the post pass's quality) and `src/ghost.js` (the best run's path,
-  recorded and replayed). `src/main.js` steps the game only while playing. The title lists
-  every level in the registry with its best clock, its medal and four marks (every gem,
-  every bloom, the golden gem, a gold medal); a level is shut until the one before it has
-  been cleared once, and `?level=id` opens any of them for the tools.
+  recorded and replayed). `src/main.js` steps the game only while playing. The title shows
+  every level in the registry as a big button in a grid (its number, name, padlock, or medal
+  and best clock); a level is shut until the one before it has been cleared once, and
+  `?level=id` opens any of them for the tools. Every screen is worked by its drawn buttons
+  alone (the pause: RESUME, RESTART, SETTINGS, MENU, FULLSCREEN; the cleared screen: NEXT,
+  AGAIN, MENU): a touch or click on nothing does nothing. A touch is found on a button by the
+  frame's box (`#frame`), never the readouts' canvas, which the post pass hides.
+- **Two places, one game:** a level says where it is open to the sky (`sky`, boxes in tiles;
+  `src/places.js` answers `daylightAt`). There the stage is drawn as a sunny works (the sky,
+  far tanks, sandstone, stone and turf, painted once in `src/draw.js`) and lit as day by the
+  post pass (`P.day`, daylight worked out for each pixel in the light pass); everywhere else is
+  the cave, drawn and lit as it always was, and a level with no `sky` is all cave. Daylight is
+  the picture's alone: `tools/rules.mjs` holds that the game, the parts and the proof never
+  read it. Everything opaque in front of the liquid is outlined in `C.ink` (`src/ink.js`).
+  The game is named Aquaclysm wherever a player reads its name; its code, saves and settings
+  keep `sluice`. `art/title.webp` is shown while it loads, for at least `LOAD.hold`, and
+  `window.sluice` is published at the end of the first frame (`src/loading.js`).
 - **Lessons are pictures on the wall:** the `mural` kind (`src/pictures/mural.js`), which
   has no rule to speak of and no effect. Level one says nothing in words but how to
   restart; a new level teaches the same way.
@@ -153,6 +178,14 @@ nothing else running.
   shaders as a uniform (`LOOK` in `src/post.js`) or, in the last pass, as `override`
   constants whose pipeline is rebuilt when one changes: a new number of the post pass
   goes the same way and is live.
+- **A session recorded:** `src/record.js` keeps what happened in a session as plain data (it reads the
+  game and never writes it, and reads no clock or chance: `src/main.js` hands those in), and
+  `tools/watch/` reads one back: `read.js` (the stage the game had come to at each step), `find.js`
+  (what the player was stuck on; every threshold is a number in `WATCH`), `say.js` (the words),
+  `picture.js` (the map), `made.js` (made-up recordings, by driving the real recorder). A second
+  persisted shape: `recordings/<session>.json`, `{ v: 1, id, began, step, facts, runs, full }`, read
+  only through `cleanRecording`; `tools/watch/corpus/v1.json` is version 1, kept so that a later
+  version still reads it. `plans/watch.md` says what each field is.
 - **Plans:** `plans/`.
 
 ## Model features
@@ -169,17 +202,46 @@ nothing else running.
 
 ## The test API
 
-`window.sluice`, at the foot of `src/main.js`: `game` (the live state: a part is
+`window.sluice`, published by `src/main.js` at the end of its first frame, not at the foot of the module (a tool that holds the page's frames, as `tools/lens.mjs` does, runs one before it waits for it): `game` (the live state: a part is
 `game.byId[id]`, the counts are `game.tally.gems` and `game.tally.blooms`), `level` and
 `levels`, `sensors`,
 `particles`, `best`, `posted`, `log` (the last 400 events), `tuning`, `camera`, `fx`,
 `sound`, `restart()`, `teleport(x, y)`, `hold({ left, right, jet, freeze, down })`, `held`, `window`, `kept` (`take()` and `put(kept)`: the whole game and every particle, for a play begun at a stage), `passed` (what the post pass is handed), `settings`, `snapshot(withLevel)` and `water()` (the whole game and where its water lies, as text, for `tools/wander.mjs` alone); and for the front of
-house `shell`, `start()`, `pause()`, `resume()`, `again()`, `ghost`, `ghostDrawn`, `save`,
-`run`, `splits`, `quality`, `governor`. `tools/browser.mjs` opens the game for a tool,
+house `shell`, `start()`, `pause()`, `resume()`, `again()`, `menu()`, `ghost`, `ghostDrawn`, `save`,
+`run`, `splits`, `quality`, `governor`, and `record` (`{ recording, sent, sending, off }`: the session as it would be posted, the posts the server kept, and whether posting has stopped). `tools/browser.mjs` opens the game for a tool (with `recordings: dir` its server keeps the page's session there; without, as every tool but the recording's own opens it, the one post is answered 204 and the page posts no more),
 straight into play with the quality held at 2 unless asked for `title` or `governor`, and
 adds `waitGame(seconds)` and `waitFor(fn, seconds)`, which wait on the game's clock. Time
 is not yet stepped from a test: the page runs its own frames, and a tool waits for the
 clock to pass.
+
+## A session recorded
+
+The user plays, and says a level is hard in a sentence. What they meant is read off the session:
+
+1. **It records by itself.** Every session played from `node serve.mjs` (this Mac, or a phone that
+   reaches this Mac's server over HTTPS) is posted to the server as it is played: at each pause,
+   restart, quit, cleared level and hidden tab, and every thirty seconds of play. Nothing is on the
+   screen and nothing is turned on. The server keeps it as `recordings/<session>.json`, which git
+   ignores and the server never serves back. No name, address or user agent is in it. What was
+   played in the last thirty seconds before a tab is closed outright is lost.
+2. **Read it:** `node tools/watch.mjs` (the newest), then look at the picture it names with the
+   image reader. `--list` first if the user played more than once.
+3. **Reading the report.** Each run of each level is a table of its stages with the time in each
+   against the medals; `LONG` is more than twice an even share of bronze. Under it, for the stage a
+   run ended in and each long one: where the player stood or went round and round, a control
+   pressed, a tank run dry, a fall fallen or a part visited again and again in one place, a part
+   the stage reaches that was passed and not worked, and what it reaches that they never came near.
+   Places are level pixels of the player's top left, and "by <id>" is the nearest part. On the
+   picture a cell is redder the longer was spent in it; an X is where a run ended, a ring a tank
+   run dry again and again, a diamond a press made again and again.
+4. **What it cannot tell.** A stage is come to when the parts it adds read as worked from their
+   recorded `out` (as the stuck hunt's `workedIn` reads them) and its gifts were given. A stage
+   that adds nothing readable is come to by the place its proof begins at (`from`: Undertow's "the
+   first dive", "the plug" and "the deep"), and one with neither is named with the stage before it
+   (Floodgate's "the fountain running"). The report says which. It reports what happened, never
+   why: a long wait may be the level's own (a bucket filling). And it is a still: nothing replays.
+5. **A play can be recorded too:** `node tools/play.mjs --gpu --level <id> --record <dir>`, for
+   what a clean run of a level reads like beside the user's.
 
 ## Edge cases
 
@@ -300,6 +362,12 @@ Every path a new thing can reach:
   skippable or unfinishable. `tools/reach.mjs` after either.
 - **Thirty-two sensors**, in one uniform array: `PROBES`. Twelve are used (four of them the
   sprouts', one a raft's). A new one takes a slot and a box in `probeRects`.
+- **The recording is told, and tells nobody.** A new way a run can end or stop (a new screen, a new
+  way back to the title) is said to the recorder where `src/main.js` does it (`record.end(by)`,
+  `record.mark(what)`), with `by` added to `ENDS` in `src/record.js`. A new control wants its bit in
+  `HELD` there (the check holds it against `CONTROLS`). A new event or kind wants nothing: events are
+  kept by name, parts by their `out`. A change to the recording's shape is a new `v`, and the old
+  one still reads. A level's stage with nothing a recording can read wants a `from`.
 - **A new event** is said in its kind's `events` (`name: '{fields} meaning'`); the game's
   own are `EVENTS` in `src/game.js`. `listEvents()` gathers both, and `tools/hear.mjs`
   fails until each has a sound.
@@ -311,7 +379,11 @@ Every path a new thing can reach:
   proof dives where the game wants the button (`game.wants.down`) and carries a dive's real
   fuel, so a place only a dive reaches must have a way out a float or a held burn makes;
   `tools/down.mjs` and `tools/jet.mjs` hold the rule. Its flame gives light as the jet's does and the ghost
-  shows it. With the twin burner a dive goes about 94 pixels on one tank (the plain pack, about 50).
+  shows it. Under water it spends the tank at half
+  the rate (`T.diveLasts`, 2: the user, 2026-11-15, "the 'swim down' mechanic isn't very effective"), so with the
+  twin burner a dive held from afloat goes about 192 pixels on one tank (the plain pack, about 104); in the air it
+  costs what the jet does. A tank fills afloat faster than a float undoes a dive, so diving again and again goes
+  deeper without limit: no room may rest on water being too deep to dive.
 - **Five controls.** The fourth, `freeze` (X or either Shift), has a touch button shown
   only while something in the game wants it (`game.wants.freeze`).
 - **What the player holds.** `game.kit` (gifts) and `game.pack` (the jetpack's numbers as
@@ -331,6 +403,9 @@ Every path a new thing can reach:
   quarter of `player.wet` to the post pass. The sound is muffled by all of it.
 - **Phone:** landscape, touch buttons, no keyboard, sound only after a touch.
 - **No WebGPU:** the page says so and stops (`#msg`). **No post pass:** the layers stack.
+- **Two places:** a new thing that is drawn is looked at in sun and in cave, and its ink with
+  it; a new number of the lens says whether it is the cave's, the day's or shared, and
+  `tools/lens.mjs` holds it live where it is for.
 - **Three steps a frame at most:** a slow machine runs slow, it does not skip.
 
 ## Gates
@@ -343,7 +418,7 @@ baseline or a tolerance. Each was seen to fail with a bug put back.
 1. Criteria first, as checks in `tools/reach.mjs`, `tools/play.mjs` or a Node tool beside
    them, seen failing.
 2. The edge cases above gone through.
-3. `npm run full` green.
+3. `npm run land` green before it lands, and `npm run full` green behind it ("How a change lands").
 4. `tools/play.mjs` exercises the change through `window.sluice`, holding the real
    controls where it can.
 5. No fuzzer. Nothing stands in.
@@ -375,7 +450,38 @@ baseline or a tolerance. Each was seen to fail with a bug put back.
   is, so a change to how it sounds is a change they have not heard. `tools/hear.mjs` holds
   that every event makes a sound and nothing clips; `--wav tmp/hear.wav` writes a scripted
   minute to listen to.
+- **A landing run is steady only on a quiet machine.** `npm run land` waits for another landing run, and
+  nothing makes it wait for a builder's own plays or another session's checks. On 2026-11-15, with those beside
+  it, three checks failed that were green alone: the scales' thaw (level in 88 seconds for 60; 31 and 21 alone),
+  the vine shut off half way (4 of 4 alone), and level three's play, at a different beat each time (the gold
+  stair, the fountain's ride). A check that fails in a landing run is run again alone before it is believed
+  either way, and both results are said.
+- **Undertow has not been finished by a person since its dive was changed.** A script now reaches the deep's
+  floor in one dive with a quarter of the tank left and burns the lid in one; the two overhangs are rests no
+  one needs, and the golden gem under them is no harder than the floor. Whether the level is now too easy, or
+  the gap under the cistern's wall (16 pixels for a player of 14) is still too fine, is the user's to say.
+- **Floodgate's shaft has three faults a player can meet** (level three's first room, measured
+  on the GPU on 2026-11-14; the counts are in `tools/plays/three.mjs` and the room's header in
+  `src/levels/three.js`). A press made in about the first seven seconds of the level leaves a
+  slow leak (it costs one charge, back in eight seconds, and the next press plugged it five times
+  in five); so does about one in two made the moment the player sinks back after the thaw; and
+  standing still lifts the player onto the stream, from where a press ten seconds on missed
+  twice in ten. The play waits round the first two, which is a check built round a fault, and is
+  to come out when the room is mended. Pools laid in the trap were tried and float the player:
+  the trap wants laid water that is returned somewhere else.
+- **The bright look is unseen on any phone or pad,** and the join between sun and cave is a
+  hard edge where a sky box crosses open air (the top of Floodgate's first room). The outline
+  leaves little room under the rectangle ceiling: 680 of 700 at the most. Level five has no
+  sky. The sparks still keep a palette of their own (`src/fx.js`), and a few colours are
+  written as `rgba()` where they are used: "colours said once" in `plans/bright.md` is not built.
+- **Two liquid checks are not steady on the GPU,** on `main` as here: `tools/kinds/ice/liquid.mjs
+  --gpu` failed 4 runs in 5 (a bar of 0.3 read as 0.29 or 0.3), and `tools/kinds/pipe/liquid.mjs
+  --gpu` 1 in 5. `npm run full` runs them on the CPU adapter.
 - **Motion is unseen.** Every picture looked at was a still.
+- **The report's thresholds were set on made-up recordings and two real sessions** (2026-11-15: a
+  clean play of level one, and one with a dry tank burnt five times by the first valve). What a
+  real player's hour reads like, and whether `WATCH`'s numbers call the right things, is not known
+  until the user's sessions are read. No phone has posted a recording: only an emulated one.
 - **Only a person can say** whether it is fun, whether it feels right in the hand, and
   whether it holds its frame rate.
 
@@ -383,15 +489,32 @@ baseline or a tolerance. Each was seen to fail with a bug put back.
 
 Merge commits. Each piece of work is built on a short branch of its own, cut from `main`:
 an agent's worktree branch, or one named for the work. It is merged into `main` when it is
-finished and `npm run full` is green on it, and the branch is then deleted. There is no
+finished and `npm run land` is green on it, and the branch is then deleted. There is no
 long-lived branch beside `main`: `juice`, where the game was grown, was deleted on
 2026-11-14 once everything on it was in `main`. `origin` is `github.com/onion2k/water`,
 private; `main` is not protected.
 
-**Taking `main` forward is asked for each time.** The user says when a finished piece goes
-to `main`; a go-ahead given for one piece does not cover the next. Work in progress is not
-pushed. Tagging, and opening or merging a pull request, are asked for each time too. A
-builder agent in a worktree never pushes; whoever merges its part does.
+**Finished work is pushed to `main` without asking, and no pull request is ever opened.**
+Given by the user on 2026-11-14 ("Push to main after work is completed. Never open prs in this
+projects."), in place of the rule that taking `main` forward was asked for each time. It allows
+merging a finished piece into `main` and pushing `main`. Finished is: merged up to
+date with `main`, and `npm run land` green on it. It allows nothing else: work in progress is not pushed to `main`, and tagging is
+still asked for each time. A builder agent in a worktree never pushes; whoever merges its part does.
+
+**A change lands on `npm run land`, and the full check runs behind it.** Given by the user on
+2026-11-15 ("Building anything takes multiple hours at the moment. That's unacceptable for small
+changes."), in place of `npm run full` being green before every merge: the full check had come to
+about 100 minutes on the CPU adapter, and a line of a comment waited as long as a new kind.
+`npm run land` is the quick check and then the checks that hold the files the change touched,
+the ones with the real liquid on the GPU. `tools/touched.js` says which file asks for which
+check, and a file it does not know is held by every one, so the map can make a change slow and
+cannot let one through. A line is added there to make a kind of change quicker, never to get one
+change past a check. Once pushed, whoever pushed starts `npm run full` on `main`, on the CPU
+adapter, in the background with nothing else on that adapter; one run may stand for several
+changes pushed since the last. A full check that comes back red is the next thing mended, before
+anything else lands, and is said to the user with the check's name and its numbers. What this
+gives up: for as long as a full check takes, `main` may hold a change the CPU adapter would have
+refused, and a session that ends before its full check does leaves it unrun, which the report says.
 
 **A full check that fails once and passes when run again is said, not hidden.** The check
 that failed is named in the report and in the plan it belongs to, with its numbers, and the

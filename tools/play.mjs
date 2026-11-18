@@ -15,6 +15,8 @@
 //                                      kept there, and play it and every beat after it
 //   node tools/play.mjs --kept <dir>   where the kept states are, if not tmp/kept
 //   node tools/play.mjs --stale        begin --from a kept state all the same when the level has changed since
+//   node tools/play.mjs --record <dir> and keep the play's own session there, as a player's is kept (plans/watch.md),
+//                                      for `node tools/watch.mjs <dir>/<id>.json` to read
 //
 // A play is a list of beats, each beginning at a stage of the level, with a small set-up before
 // them: tools/beats.js says what a play exports and what its beats are handed. Before each beat the
@@ -71,7 +73,10 @@ if (shots) mkdirSync(shots, { recursive: true });
 console.log(`playing level "${id}" on the ${mode === 'gpu' ? 'GPU' : 'CPU adapter'} at speed ${speed}${from ? `, from "${play.stages[from.at]}" as kept ${from.kept.keptAt} at ${from.kept.at.toFixed(1)}s of the game (${from.file}, ${(from.bytes / 1024).toFixed(0)} KB)` : ''}${keeping ? `, keeping each beat's start in ${dir}/${id}` : ''}`);
 for (const line of from?.say ?? []) console.log(line);
 if (keeping && !from) clearKept(id, dir);
-const game = await open({ mode, level: id, speed });
+// `--record <dir>`: the play's own session is kept there by the page's server, as a player's is
+// (src/record.js), for tools/watch.mjs to read.
+const recordings = arg('--record');
+const game = await open({ mode, level: id, speed, recordings });
 
 let failed = 0;
 const check = (name, ok, detail = '') => {
@@ -105,5 +110,11 @@ const clock = await game.read(() => ({ won: sluice.game.won, at: sluice.game.won
 console.log(`the run's clock: ${clock.won ? `won at ${clock.at.toFixed(1)}s` : `not won, ${clock.time.toFixed(1)}s`} of the game, in ${(performance.now() / 1000).toFixed(0)}s by the wall at speed ${speed}`);
 
 check('no errors on the console', game.errors.length === 0, [...new Set(game.errors)].slice(0, 5).join(' | '));
+if (recordings) {
+  // The last post is asked for where the run ended; the page is left open until it has landed.
+  await game.page.waitForFunction(() => !sluice.record.sending, null, { timeout: 20000 }).catch(() => {});
+  const kept = await game.read(() => ({ id: sluice.record.recording.id, sent: sluice.record.sent, off: sluice.record.off }));
+  console.log(kept.sent && !kept.off ? `recorded as ${recordings}/${kept.id}.json (${kept.sent} posts kept)` : `NOT recorded: ${kept.sent} posts kept${kept.off ? ', and the server stopped taking them' : ''}`);
+}
 await game.close();
 process.exit(failed ? 1 : 0);

@@ -10,48 +10,52 @@ import * as PICTURES from './pictures/index.js';
 import { C } from './palette.js';
 import { drawText, textWidth, centred, eachCell } from './font.js';
 import { sprite, GEM, GEM_KEY, GOLD, GOLD_SMALL, GOLD_KEY, FLOWER, PLANT_KEY } from './draw.js';
-import { SHELL } from './shell.js';
+import { SHELL, PER_PAGE } from './shell.js';
 import { drawScreen, drawEntry } from './settings-screen.js';
 
 // Every number of the screens' look, in canvas pixels and seconds of the shell's clock.
 export const HUD = {
   // The name on the title: the size of one cell of the 3x5 font, where it sits, how long the
   // water takes to rise in its letters and how high it comes.
-  nameCell: 8,
+  nameCell: 7,
   nameY: 30,
   fillTime: 2.4,
-  fillTo: 0.58,
+  fillTo: 0.78,
   // The cleared screen's panel slides up this far as it comes in, over this long, and its
   // clock counts up to the run's over this long.
   slide: 18,
   slideTime: 0.45,
   countTime: 0.9,
-  // A prompt is lit for this share of each blink of this length.
-  blink: 1.1,
-  blinkOn: 0.7,
-  // The list of levels on the title: the band it is centred in, how far apart its lines are, how
-  // tall each line's plate is, and where the list sits across the screen. How many lines are
-  // shown at once is the shell's (`SHELL.rows`), since it keeps the chosen one among them.
-  levelsY: 103,
-  levelsGap: 16,
-  levelsLine: 14,
-  levelsX: 88,
-  levelsW: 300,
-  // On a coarse pointer each line is as tall as a thumb's target (48 CSS pixels is 35 of these at
-  // 667 by 375, and 37 with a notch at the side), and the list begins a little lower, clear of the
-  // words under the name. Its arrows are as large.
-  levelsYTouch: 104,
-  levelsGapTouch: 38,
-  levelsLineTouch: 32,
-  // The best run and the medals' ladder under the list: lower on a coarse pointer, under its taller lines.
-  recordY: 186,
-  recordYTouch: 192,
-  // How tall a thing to be touched is drawn on a coarse pointer, and how far its target reaches
-  // beyond that each way: 38 in all.
-  plateTouch: 30,
-  reachTouch: 4,
+  // How far a button's target reaches beyond what is drawn of it, each way. Every button on the
+  // screens is 38 of these pixels tall in its target or more: 48 CSS pixels at 667 by 375 is 35 of
+  // them, and 37 with a notch at the side.
+  reach: 2,
+  // The title's grid of levels (`SHELL.columns` across, `SHELL.rows` down at most): the top of the
+  // band a full page fills, each button's size and the room between two; the arrows that turn the
+  // page; and the line at the foot.
+  levelsY: 106,
+  levelW: 176,
+  levelH: 40,
+  levelGap: 8,
+  arrowW: 36,
+  arrowH: 40,
+  footY: 250,
   // How long the title says what opens a shut level after a start was asked of it, in seconds.
   shutShown: 1.6,
+  // The pause: where its word sits, and its column of buttons.
+  pausedY: 24,
+  pauseY: 58,
+  pauseW: 150,
+  pauseH: 34,
+  pauseGap: 4,
+  // The cleared screen's panel, and its row of buttons along its foot.
+  panelW: 320,
+  panelY: 58,
+  panelH: 152,
+  clearH: 36,
+  clearGap: 8,
+  nextW: 150,
+  againW: 72,
   // The readouts that parts give run along the top after the gems and the blooms, and onto a
   // second row under them when the first is full: on a phone they keep left of this, clear of
   // the buttons along the top right, and on a desk left of this.
@@ -238,7 +242,7 @@ const tallies = (g) => ({ gems: g.tally?.gems ?? NONE, blooms: g.tally?.blooms ?
 // and settling to a slow swell, read from the shell's clock.
 function drawName(ctx, ui) {
   const s = HUD.nameCell;
-  const word = 'SLUICE';
+  const word = 'AQUACLYSM';
   const w = textWidth(word) * s;
   const x0 = Math.round((ctx.canvas.width - w) / 2);
   const y0 = HUD.nameY;
@@ -247,7 +251,9 @@ function drawName(ctx, ui) {
   const t = ui.motion === 0 ? HUD.fillTime : ui.clock;
   const fill = HUD.fillTo * ease(t / HUD.fillTime) + 0.03 * Math.sin(t * 1.7) * ease(t / HUD.fillTime);
   const cells = [];
-  eachCell(word, (c, r) => cells.push([x0 + c * s, y0 + r * s]));
+  // The name is two words run together, as on the title picture: AQUA holds water, and CLYSM,
+  // from its fifth letter (a letter is four cells across), holds it lit orange.
+  eachCell(word, (c, r) => cells.push([x0 + c * s, y0 + r * s, c >= 16]));
 
   // The name hangs on a sign: a dark riveted plate over a pipe that runs off both sides, with
   // a drip falling from the pipe's seam now and then, so the name belongs to the place.
@@ -289,7 +295,7 @@ function drawName(ctx, ui) {
   ctx.fillStyle = C.pitch;
   for (const [x, y] of cells) ctx.fillRect(x - 1, y - 1, s + 2, s + 2);
 
-  for (const [x, y] of cells) {
+  for (const [x, y, warm] of cells) {
     for (let px = 0; px < s; px++) {
       const gx = x + px;
       // The surface, as a line across the whole name, swelling by the clock.
@@ -304,13 +310,13 @@ function drawName(ctx, ui) {
         ctx.fillRect(gx, top, 1, dry - top);
       }
       if (bottom > dry) {
-        ctx.fillStyle = C.blue;
+        ctx.fillStyle = warm ? C.orange : C.sky;
         ctx.fillRect(gx, dry, 1, bottom - dry);
         if (surface >= top && surface < bottom) {
-          ctx.fillStyle = C.cyan;
+          ctx.fillStyle = C.white;
           ctx.fillRect(gx, surface, 1, 1);
           if (surface + 1 < bottom) {
-            ctx.fillStyle = C.sky;
+            ctx.fillStyle = warm ? C.yellow : C.cyan;
             ctx.fillRect(gx, surface + 1, 1, 1);
           }
         }
@@ -338,140 +344,103 @@ function drawName(ctx, ui) {
   }
 }
 
-// A prompt blinks, but is lit steadily with motion still.
-function blinkOn(ui) {
-  return ui.motion === 0 || ui.clock % HUD.blink < HUD.blink * HUD.blinkOn;
-}
-
-// A padlock, for a level that is shut, and the arrows that turn the title's list. K is the
+// A padlock, for a level that is shut, and the arrows that turn the title's grid. K is the
 // shackle, B the body and H the keyhole.
 const LOCK = ['..KKK..', '.K...K.', '.K...K.', 'BBBBBBB', 'BBBHBBB', 'BBBHBBB', 'BBBBBBB'];
-const ARROW = ['...X...', '..XXX..', '.XXXXX.', 'XXXXXXX'];
-const POINTER = ['X..', 'XX.', 'XXX', 'XX.', 'X..'];
-
-// One of the four marks in a slot 11 pixels wide whose top left is x, y: got, in its own colours;
-// not yet, as a slate shadow of itself; or not there to get, as a dot.
-const MARK_SHAPE = { gems: [GEM, GEM_KEY], blooms: [FLOWER, PLANT_KEY], gold: [GOLD_SMALL, GOLD_KEY] };
+const ARROW_BACK = ['...X', '..XX', '.XXX', 'XXXX', '.XXX', '..XX', '...X'];
+const ARROW_ON = ARROW_BACK.map((r) => [...r].reverse().join(''));
+// The four marks a level is played for, by name, as src/shell.js's `marksOf` gives them.
 export const MARKS = ['gems', 'blooms', 'gold', 'medal'];
-function mark(ctx, which, state, x, y) {
-  if (state !== true && state !== false) {
-    ctx.fillStyle = C.slate;
-    ctx.fillRect(x + 5, y + 4, 1, 1);
-    return;
-  }
-  if (which === 'medal') return drawMedal(ctx, state ? 'gold' : null, x + 2, y - 1, 1, C.steel);
-  const [rows, key] = MARK_SHAPE[which];
-  sprite(ctx, rows, x + Math.floor((11 - rows[0].length) / 2), y + Math.floor((8 - rows.length) / 2), false, state ? key : C.steel);
-}
 
 // The states on the readouts and the screens that a player must tell apart, for tools/shapes.mjs,
 // as a picture's `pairs` are (src/pictures/index.js): each { name, a(game), b(game) }, `a` and `b`
 // each putting a fresh game in one state if it needs to and giving back the `ui` to draw it with.
-// The medals and the marks are drawn where they are smallest, on a line of the title's list.
-const titled = (line) => ({ state: 'title', clock: 0, since: 0, touch: false, best: { time: null }, totals: { gems: 0, blooms: 0 }, medals: [], chosen: -1, list: [{ name: 'one', time: 61.2, medal: null, marks: {}, open: true, ...line }] });
+// The medals are drawn where they are smallest, on a level's button on the title.
+const titled = (line) => ({ state: 'title', clock: 0, since: 0, touch: false, best: { time: null }, totals: { gems: 0, blooms: 0 }, medals: [], chosen: -1, list: [{ name: 'one', time: 61.2, medal: null, open: true, ...line }] });
 const playing = (g, fuel) => ((g.player.fuel = fuel), { state: 'playing' });
 const MEDALS = ['gold', 'silver', 'bronze'];
 export const PAIRS = [
   { name: 'fuel empty and full', a: (g) => playing(g, 0), b: (g) => playing(g, 1) },
   ...MEDALS.flatMap((m, i) => MEDALS.slice(i + 1).map((n) => ({ name: `a ${m} medal and a ${n}`, a: () => titled({ medal: m }), b: () => titled({ medal: n }) }))),
   { name: 'no medal and a bronze', a: () => titled({ medal: null }), b: () => titled({ medal: 'bronze' }) },
-  ...MARKS.map((k) => ({ name: `the ${k} mark earned and not`, a: () => titled({ marks: { [k]: false } }), b: () => titled({ marks: { [k]: true } }) })),
   { name: 'a level shut and open', a: () => titled({ open: false }), b: () => titled({ open: true }) },
 ];
 
-// A riveted plate, as the name hangs on, for the list of levels to sit on.
-function riveted(ctx, x, y, w, h) {
-  ctx.fillStyle = 'rgba(11,12,20,0.8)';
+// A button the screens draw: a dark plate with a rim, lit (a yellow rim on the deep blue) when it
+// is the one chosen or the one to press first, and dim (steel) when it cannot be pressed yet.
+function button(ctx, x, y, w, h, { lit = false, dim = false, rim = null } = {}) {
+  ctx.fillStyle = lit ? C.deep : 'rgba(11,12,20,0.9)';
   ctx.fillRect(x, y, w, h);
-  ctx.fillStyle = C.slate;
+  ctx.fillStyle = rim ?? (dim ? C.slate : lit ? C.yellow : C.steel);
   ctx.fillRect(x, y, w, 1);
   ctx.fillRect(x, y + h - 1, w, 1);
   ctx.fillRect(x, y, 1, h);
   ctx.fillRect(x + w - 1, y, 1, h);
-  ctx.fillStyle = C.steel;
-  for (const [rx, ry] of [[x + 2, y + 2], [x + w - 3, y + 2], [x + 2, y + h - 3], [x + w - 3, y + h - 3]]) ctx.fillRect(rx, ry, 1, 1);
+  // A lit edge along the top, so it reads as a thing to press.
+  if (!dim) {
+    ctx.fillStyle = lit ? C.orange : C.slate;
+    ctx.fillRect(x + 1, y + 1, w - 2, 1);
+  }
+}
+// A button's target, reaching `HUD.reach` beyond what is drawn each way.
+const reach = (on, x, y, w, h) => ({ on, x: x - HUD.reach, y: y - HUD.reach, w: w + 2 * HUD.reach, h: h + 2 * HUD.reach });
+// A key's name, small, at the top right of a button, on a desk.
+function keyTag(ctx, key, x, y, w, color = C.silver) {
+  drawText(ctx, key, x + w - 5 - textWidth(key), y + 4, color);
+}
+// A word on a button, twice the size of the font, across its middle.
+function word(ctx, s, x, y, w, h, color) {
+  say(ctx, s, x + Math.round((w - textWidth(s, 2)) / 2), y + Math.floor((h - 10) / 2), color, 2);
 }
 
-// The levels there are, one to a line under the name, the chosen one lit, each with its medal,
-// its best clock and its four marks, or a padlock if it is shut. When there are more than the
-// shell lists at once, arrows beside the first and last lines turn the list a page. Gives back
-// where each line and arrow was drawn, for a touch to choose it by.
+// The levels, as big buttons in a grid under the name, two across: each with its number and name, a
+// padlock if it is shut, and its medal and best clock once it has been cleared; the chosen one lit.
+// With more levels than a page holds, arrows at the sides turn the page. Records each button, and
+// each arrow, to be touched.
 function drawLevels(ctx, ui, targets) {
-  const list = ui.list ?? (ui.levels ?? []).map((name) => ({ name, time: null, medal: null, marks: {}, open: true }));
+  const list = ui.list ?? (ui.levels ?? []).map((name) => ({ name, time: null, medal: null, open: true }));
   if (!list.length) return;
-  // On a coarse pointer the lines are taller and fewer are listed at once.
-  const touch = !!ui.touch;
-  const most = touch ? SHELL.rowsTouch : SHELL.rows;
-  const gap = touch ? HUD.levelsGapTouch : HUD.levelsGap;
-  const rows = Math.min(list.length, most);
-  const first = Math.max(0, Math.min(list.length - rows, ui.top ?? 0));
-  const x0 = HUD.levelsX;
-  const w = HUD.levelsW;
-  const h = touch ? HUD.levelsLineTouch : HUD.levelsLine;
-  // A short list is centred in the band a full one fills.
-  const top = (touch ? HUD.levelsYTouch : HUD.levelsY) + Math.round(((most - rows) * gap) / 2);
-  const paged = list.length > rows;
-  // The plate under the list, wider on the right when there are arrows on it.
-  riveted(ctx, x0 - 10, top - 3, w + (paged ? (touch ? 52 : 30) : 20), rows * gap + 4);
-  const pad = Math.floor((h - 10) / 2);
-  for (let r = 0; r < rows; r++) {
-    const i = first + r;
-    const l = list[i];
+  const W = ctx.canvas.width;
+  const first = Math.max(0, Math.min(Math.floor((list.length - 1) / PER_PAGE) * PER_PAGE, ui.top ?? 0));
+  const shown = list.slice(first, first + PER_PAGE);
+  const rows = Math.ceil(shown.length / SHELL.columns);
+  const { levelW: w, levelH: h, levelGap: gap } = HUD;
+  const x0 = Math.round((W - (SHELL.columns * w + (SHELL.columns - 1) * gap)) / 2);
+  // The rows there are, in the middle of the band a full page fills.
+  const band = SHELL.rows * (h + gap) - gap;
+  const y0 = HUD.levelsY + Math.round((band - (rows * (h + gap) - gap)) / 2);
+  shown.forEach((l, k) => {
+    const i = first + k;
+    const x = x0 + (k % SHELL.columns) * (w + gap);
+    const y = y0 + Math.floor(k / SHELL.columns) * (h + gap);
     const chosen = i === ui.chosen;
-    // A line's plate sits in the middle of its target.
-    const y = top + r * gap + (touch ? Math.floor((gap - h) / 2) : 0);
-    if (chosen) {
-      ctx.fillStyle = C.deep;
-      ctx.fillRect(x0, y, w, h);
-      ctx.fillStyle = l.open ? C.yellow : C.steel;
-      ctx.fillRect(x0, y, 1, h);
-      sprite(ctx, POINTER, x0 - 6, y + pad + 3, false, l.open ? C.yellow : C.steel);
-    } else if (r > 0) {
-      // A seam between lines, so each reads as a thing to touch.
-      ctx.fillStyle = C.brick;
-      ctx.fillRect(x0 + 4, y - 1, w - 8, 1);
-    }
+    button(ctx, x, y, w, h, { lit: chosen && l.open, rim: chosen && !l.open ? C.silver : null });
+    const number = String(i + 1);
     const label = l.name.toUpperCase();
+    const cleared = l.open && l.time !== null && l.time !== undefined;
+    say(ctx, number, x + 9, y + Math.floor((h - 10) / 2), l.open ? (chosen ? C.yellow : C.white) : C.steel, 2);
+    const tx = x + 28;
     if (!l.open) {
-      sprite(ctx, LOCK, x0 + 5, y + pad + 2, false, { K: C.steel, B: chosen ? C.silver : C.steel, H: C.night });
-      drawText(ctx, label, x0 + 17, y + pad + 3, chosen ? C.silver : C.steel);
+      drawText(ctx, label, tx, y + Math.floor((h - 5) / 2), chosen ? C.silver : C.steel);
+      sprite(ctx, LOCK, x + w - 17, y + Math.floor((h - 7) / 2), false, { K: C.steel, B: chosen ? C.silver : C.steel, H: C.night });
+    } else if (cleared) {
+      drawText(ctx, label, tx, y + 10, chosen ? C.yellow : C.white);
+      if (l.medal) drawMedal(ctx, l.medal, tx, y + h - 15, 1);
+      drawText(ctx, clock(l.time, true), tx + (l.medal ? 11 : 0), y + h - 12, C.silver);
     } else {
-      drawMedal(ctx, l.medal, x0 + 5, y + pad, 1, C.steel);
-      drawText(ctx, label, x0 + 17, y + pad + 3, chosen ? C.yellow : C.white);
-      const best = l.time === null ? '-:--.-' : clock(l.time, true);
-      drawText(ctx, best, x0 + w - 52 - textWidth(best), y + pad + 3, l.time === null ? C.steel : C.silver);
-      MARKS.forEach((k, j) => mark(ctx, k, l.marks?.[k], x0 + w - 46 + j * 11, y + pad + 1));
+      drawText(ctx, label, tx, y + Math.floor((h - 5) / 2), chosen ? C.yellow : C.white);
     }
-    targets.push({ on: { level: i }, x: x0 - 8, y: top + r * gap, w: w + 8, h: gap });
-  }
-  // The arrows that turn the list, beside its first and last lines, where there is more to see:
-  // on a coarse pointer each a target as large as a line is tall.
-  if (touch) {
-    const ax = x0 + w + 2;
-    const tw = HUD.plateTouch + 2 * HUD.reachTouch;
-    const sx = ax + Math.floor((tw - ARROW[0].length) / 2);
-    const sy = (r) => top + r * gap + Math.floor((gap - ARROW.length) / 2);
-    // Lit as the chosen things are, so they read in their large targets.
-    if (first > 0) {
-      sprite(ctx, ARROW, sx, sy(0), false, C.yellow);
-      targets.push({ on: { page: -1 }, x: ax, y: top, w: tw, h: gap });
-    }
-    if (first + rows < list.length) {
-      sprite(ctx, [...ARROW].reverse(), sx, sy(rows - 1), false, C.yellow);
-      targets.push({ on: { page: 1 }, x: ax, y: top + (rows - 1) * gap, w: tw, h: gap });
-    }
-    return;
-  }
-  const ax = x0 + w + 6;
-  if (first > 0) {
-    sprite(ctx, ARROW, ax, top + pad + 3, false, C.silver);
-    targets.push({ on: { page: -1 }, x: ax - 4, y: top - 3, w: 18, h: HUD.levelsGap * 2 });
-  }
-  if (first + rows < list.length) {
-    const y = top + (rows - 1) * HUD.levelsGap;
-    sprite(ctx, [...ARROW].reverse(), ax, y + pad + 3, false, C.silver);
-    targets.push({ on: { page: 1 }, x: ax - 4, y: y - HUD.levelsGap + 3, w: 18, h: HUD.levelsGap * 2 });
-  }
+    targets.push(reach({ level: i }, x, y, w, h));
+  });
+  // The arrows that turn the page, where there is another page that way.
+  const ay = y0 + Math.round((rows * (h + gap) - gap - HUD.arrowH) / 2);
+  const arrow = (shape, x, on) => {
+    button(ctx, x, ay, HUD.arrowW, HUD.arrowH);
+    sprite(ctx, shape, x + Math.floor((HUD.arrowW - 4) / 2), ay + Math.floor((HUD.arrowH - 7) / 2), false, C.yellow);
+    targets.push(reach({ page: on }, x, ay, HUD.arrowW, HUD.arrowH));
+  };
+  if (first > 0) arrow(ARROW_BACK, x0 - gap - HUD.arrowW - HUD.reach, -1);
+  if (first + PER_PAGE < list.length) arrow(ARROW_ON, x0 + SHELL.columns * (w + gap) - gap + gap + HUD.reach, 1);
 }
 
 // What has ever been found, in the bottom left corner of the title: whatever each kind's picture
@@ -498,6 +467,9 @@ function drawFound(ctx, ui, pictures) {
   }
 }
 
+// The title: the name on its sign, the levels as buttons, the way into the settings in a corner,
+// and one line at the foot: on a desk, which keys choose and play; for a shut level chosen, what
+// opens it, shaken for a moment when a start was asked of it.
 function drawTitle(ctx, ui, targets, pictures) {
   const W = ctx.canvas.width;
   const H = ctx.canvas.height;
@@ -517,61 +489,20 @@ function drawTitle(ctx, ui, targets, pictures) {
   centred(ctx, words, 93, C.sky);
   drawLevels(ctx, ui, targets);
 
-  // The best run, and the three medals, the ones won lit; or, for a level that is shut, what
-  // opens it, shaken for a moment when a start was asked of it.
-  const best = ui.best;
-  const y = ui.touch ? HUD.recordYTouch : HUD.recordY;
-  // A plate under the record, since the drifting view can put anything behind it.
-  plate(ctx, Math.round(W / 2) - 112, y - 9, 224, 46, 0.55);
+  const y = HUD.footY;
   const chosen = ui.list?.[ui.chosen];
   if (chosen && !chosen.open) {
     const before = ui.list[ui.chosen - 1]?.name.toUpperCase() ?? '';
     const asked = ui.shutAt !== null && ui.shutAt !== undefined && ui.clock - ui.shutAt < HUD.shutShown;
     const shake = asked && ui.motion !== 0 && ui.clock - ui.shutAt < 0.3 ? (Math.floor((ui.clock - ui.shutAt) * 30) % 2 ? 2 : -2) : 0;
     const line = `CLEAR ${before} TO OPEN IT`;
-    const lw = 16 + textWidth(line);
+    const lw = 12 + textWidth(line);
     const lx = Math.round((W - lw) / 2) + shake;
-    sprite(ctx, LOCK, lx, y + 3, false, { K: C.steel, B: asked ? C.yellow : C.silver, H: C.night });
-    say(ctx, line, lx + 16, y + 4, asked ? C.yellow : C.white);
-    centred(ctx, 'SHUT', y - 5, C.steel);
-  } else if (best.time !== null) {
-    const line = `BEST ${clock(best.time, true)}`;
-    const extra = `GEMS ${best.gems}/${ui.totals.gems}  BLOOMS ${best.blooms}/${ui.totals.blooms}`;
-    // A golden gem found in any run stands beside the best clock, for good.
-    const gold = best.gold === true;
-    const w = 20 + textWidth(line, 2) + (gold ? GOLD[0].length + 6 : 0);
-    const x = Math.round((W - w) / 2);
-    if (ui.medal) drawMedal(ctx, ui.medal, x, y - 5, 2);
-    else drawMedal(ctx, null, x, y - 5, 2);
-    say(ctx, line, x + 20, y, C.white, 2);
-    if (gold) sprite(ctx, GOLD, x + w - GOLD[0].length, y, false, GOLD_KEY);
-    centred(ctx, extra, y + 16, C.silver);
-  } else {
-    centred(ctx, 'NO BEST RUN YET - SET ONE', y + 4, C.silver);
-  }
-  // The ladder: each medal with the clock it asks for.
-  const rungs = (ui.medals ?? []).map((m) => ({ ...m, label: `${m.name.toUpperCase()} ${clock(m.time, false)}` }));
-  const widths = rungs.map((r) => 12 + textWidth(r.label));
-  const total = widths.reduce((a, b) => a + b, 0) + 14 * (rungs.length - 1);
-  let x = Math.round((W - total) / 2);
-  if (!chosen || chosen.open)
-    rungs.forEach((r, i) => {
-      const won = best.time !== null && best.time <= r.time;
-      drawMedal(ctx, won ? r.name : null, x, y + 25, 1);
-      say(ctx, r.label, x + 11, y + 28, won ? C.white : C.steel);
-      x += widths[i] + 14;
-    });
-
-  // How the game is played is shown on the walls of the first level, not said here: with more
-  // than one level, this line says how one is chosen instead.
-  // On a phone a level is chosen and started by one tap on it.
-  const many = (ui.list ?? ui.levels ?? []).length > 1;
-  const call = ui.touch ? (many ? 'TAP A LEVEL' : 'TAP TO START') : 'PRESS ANY KEY';
-  if (many && !ui.touch) centred(ctx, 'UP OR DOWN TO CHOOSE', 230, C.silver);
-  if (!chosen || chosen.open || ui.touch) centred(ctx, call, 243, blinkOn(ui) ? C.yellow : C.orange, 2);
-  if (!ui.touch) {
-    const keys = ui.full ? 'M SOUND  F FULLSCREEN' : 'M SOUND';
-    say(ctx, keys, W - textWidth(keys) - 6, H - 9, ui.muted ? C.steel : C.slate);
+    plate(ctx, lx - 4, y - 3, lw + 8, 11, 0.8);
+    sprite(ctx, LOCK, lx, y - 1, false, { K: C.steel, B: asked ? C.yellow : C.silver, H: C.night });
+    say(ctx, line, lx + 12, y, asked ? C.yellow : C.white);
+  } else if (!ui.touch) {
+    centred(ctx, 'ARROWS CHOOSE - ENTER PLAYS', y, C.silver);
   }
   drawFound(ctx, ui, pictures);
   drawEntry(ctx, 6, 6, ui.touch, targets);
@@ -580,52 +511,48 @@ function drawTitle(ctx, ui, targets, pictures) {
 // What the readouts call a split: the level's name for it, as its `splits` give it.
 const splitName = (g, i) => g.level?.splits?.[i]?.say ?? '';
 
-// A table of splits: this run's clock at each, and how far off the best run's it was.
-function splitTable(ctx, g, x, y, times, against, upTo = times.length) {
-  for (let i = 0; i < upTo; i++) {
-    const t = times[i];
-    const b = against?.[i] ?? null;
-    const row = y + i * 9;
-    drawText(ctx, splitName(g, i), x, row, C.steel);
-    drawText(ctx, t === null ? '-' : clock(t, true), x + 30, row, t === null ? C.slate : C.white);
-    if (t !== null && b !== null) drawText(ctx, delta(t - b), x + 62, row, t - b <= 0 ? C.lime : C.orange);
-  }
-}
-
+// The pause: the word, and a column of buttons, RESUME first and lit; FULLSCREEN only where the
+// browser can do it. On a desk each says its key. Records each, to be touched.
 function drawPause(ctx, g, ui, targets) {
   const W = ctx.canvas.width;
   const H = ctx.canvas.height;
-  ctx.fillStyle = 'rgba(11,12,20,0.62)';
+  ctx.fillStyle = 'rgba(11,12,20,0.72)';
   ctx.fillRect(0, 0, W, H);
-  centred(ctx, 'PAUSED', 64, C.white, 4);
-  const now = clock(g.time, true);
-  centred(ctx, now, 96, C.silver, 2);
-  const reach = ui.reach ? `${ui.reach.toUpperCase()} STILL IN REACH` : 'NO MEDAL IN REACH - FINISH IT ANYWAY';
-  centred(ctx, reach, 114, ui.reach ? C.yellow : C.steel);
-  if (ui.splits.some((t) => t !== null)) {
-    // As tall as the level has splits, nine pixels a row.
-    plate(ctx, 186, 128, 108, ui.splits.length * 9 + 5, 0.7);
-    splitTable(ctx, g, 192, 133, ui.splits, ui.against);
-  }
-  centred(ctx, ui.touch ? 'TAP TO GO ON' : 'ANY KEY TO GO ON', 196, C.yellow, 2);
-  centred(ctx, ui.touch ? 'OR THE ARROW TOP RIGHT TO START AGAIN' : 'R TO START AGAIN - M SOUND', 216, C.silver);
-  drawEntry(ctx, 0, ui.touch ? 230 : 232, ui.touch, targets, true);
+  centred(ctx, 'PAUSED', HUD.pausedY, C.white, 4);
+  const items = [
+    { on: 'resume', say: 'RESUME', key: 'ESC', lit: true },
+    { on: 'restart', say: 'RESTART', key: 'R' },
+    { on: { settings: 'open' }, say: 'SETTINGS', key: 'O' },
+    { on: 'menu', say: 'MENU', key: 'Q' },
+    ...(ui.full ? [{ on: 'full', say: 'FULLSCREEN', key: 'F' }] : []),
+  ];
+  const { pauseW: w, pauseH: h, pauseGap: gap } = HUD;
+  const x = Math.round((W - w) / 2);
+  items.forEach((it, i) => {
+    const y = HUD.pauseY + i * (h + gap);
+    button(ctx, x, y, w, h, { lit: it.lit });
+    word(ctx, it.say, x, y, w, h, it.lit ? C.yellow : C.white);
+    if (!ui.touch) keyTag(ctx, it.key, x, y + Math.floor((h - 13) / 2), w, C.steel);
+    targets.push(reach(it.on, x, y, w, h));
+  });
 }
 
-// The cleared screen: the medal, the clock against the best, the splits, what was found, and
-// the next thing to beat. It comes in over the live level and stays until a key or a tap.
+// The cleared screen: the clock, the medal earned, whether it is a new best, the gems and the blooms
+// taken of how many, and under them a row of buttons: NEXT with the next level's name (none on the
+// last level, and shut with its padlock if it is not open), AGAIN and MENU. It comes in over the
+// live level; its buttons are dim, and do nothing, until it has stood a moment (`ui.ready`). On a
+// desk each says its key. Records each, to be touched.
 function drawCleared(ctx, g, ui, targets) {
   const run = ui.run;
   if (!run) return;
   const W = ctx.canvas.width;
   const H = ctx.canvas.height;
   const k = ease(ui.since / HUD.slideTime);
-  ctx.fillStyle = `rgba(11,12,20,${(0.45 * k).toFixed(3)})`;
+  ctx.fillStyle = `rgba(11,12,20,${(0.55 * k).toFixed(3)})`;
   ctx.fillRect(0, 0, W, H);
-  const pw = 312;
-  const ph = 196;
+  const { panelW: pw, panelH: ph } = HUD;
   const px = Math.round((W - pw) / 2);
-  const py = Math.round(26 + (1 - k) * HUD.slide);
+  const py = Math.round(HUD.panelY + (1 - k) * HUD.slide);
   ctx.fillStyle = 'rgba(26,28,44,0.94)';
   ctx.fillRect(px, py, pw, ph);
   ctx.fillStyle = C.slate;
@@ -637,82 +564,66 @@ function drawCleared(ctx, g, ui, targets) {
   ctx.fillRect(px + 1, py + 1, pw - 2, 22);
   say(ctx, 'LEVEL CLEAR', Math.round((W - textWidth('LEVEL CLEAR', 3)) / 2), py + 5, C.lime, 3);
 
-  // The medal, large, and the clock counting up to the run's.
+  // The medal, large, with its name under it; the clock counting up to the run's; and the best.
   const my = py + 32;
-  drawMedal(ctx, run.medal, px + 18, my, 4);
+  const mx = px + 24;
+  drawMedal(ctx, run.medal, mx, my, 4);
   const medalName = run.medal ? run.medal.toUpperCase() : 'NO MEDAL';
-  drawText(ctx, medalName, px + 32 - Math.round(textWidth(medalName) / 2), my + 44, run.medal ? C.white : C.steel);
-  const shown = run.time * ease(ui.since / HUD.countTime);
-  say(ctx, clock(shown, true), px + 62, my + 2, C.white, 4);
-  let line;
-  let color;
-  if (run.quicker && run.prev.time !== null) [line, color] = [`NEW BEST - ${delta(run.time - run.prev.time)}`, C.yellow];
-  else if (run.quicker) [line, color] = ['FIRST CLEAR - YOUR TIME TO BEAT', C.yellow];
-  else [line, color] = [`${delta(run.time - run.prev.time)} ON YOUR BEST ${clock(run.prev.time, true)}`, C.sky];
-  drawText(ctx, line, px + 62, my + 26, run.quicker && (ui.motion === 0 || (ui.since % 0.5 < 0.25 && ui.since < 3)) ? C.white : color);
-  if (run.next) drawText(ctx, `${run.next.name.toUpperCase()} AT ${clock(run.next.time, false)} - ${run.next.off.toFixed(1)}S OFF`, px + 62, my + 36, C.silver);
-  else drawText(ctx, 'THE BEST MEDAL THERE IS', px + 62, my + 36, C.silver);
+  drawText(ctx, medalName, mx + 14 - Math.round(textWidth(medalName) / 2), my + 44, run.medal ? C.white : C.steel);
+  const tx = px + 76;
+  say(ctx, clock(run.time * ease(ui.since / HUD.countTime), true), tx, my + 2, C.white, 4);
+  const best = run.quicker ? 'NEW BEST!' : `BEST ${clock(run.prev.time, true)}`;
+  const flash = run.quicker && ui.motion !== 0 && ui.since % 0.5 < 0.25 && ui.since < 3;
+  say(ctx, best, tx, my + 28, run.quicker ? (flash ? C.white : C.yellow) : C.sky, run.quicker ? 2 : 1);
 
-  // The splits on the left, what was found on the right.
-  const ty = py + 98;
-  drawText(ctx, 'SPLITS', px + 18, ty, C.silver);
-  drawText(ctx, 'VS BEST', px + 80, ty, C.steel);
-  splitTable(ctx, g, px + 18, ty + 11, run.splits, run.prev.splits);
-  const fx = px + 196;
-  drawText(ctx, 'FOUND', fx, ty, C.silver);
-  sprite(ctx, GEM, fx, ty + 12, false, GEM_KEY);
-  const count = `${run.gems}/${run.totals.gems}`;
-  drawText(ctx, count, fx + 14, ty + 13, run.gems >= run.totals.gems ? C.yellow : C.white, 2);
+  // What was taken, of how many.
+  const fy = my + 46;
+  sprite(ctx, GEM, tx, fy + 1, false, GEM_KEY);
+  const gems = `${run.gems}/${run.totals.gems}`;
+  say(ctx, gems, tx + 13, fy, run.gems >= run.totals.gems ? C.yellow : C.white, 2);
+  let x = tx + 13 + textWidth(gems, 2) + 6;
   if (run.gold) {
-    const gx = fx + 20 + textWidth(count, 2);
-    sprite(ctx, GOLD, gx, ty + 12, false, GOLD_KEY);
-    drawText(ctx, 'GOLD', gx + 12, ty + 15, C.yellow);
+    sprite(ctx, GOLD, x, fy, false, GOLD_KEY);
+    x += GOLD[0].length + 4;
   }
-  sprite(ctx, FLOWER, fx, ty + 30, false, PLANT_KEY);
-  drawText(ctx, `${run.blooms}/${run.totals.blooms}`, fx + 14, ty + 31, run.blooms >= run.totals.blooms ? C.yellow : C.white, 2);
-  // The four marks this run made, as the title shows them, and under each one it added to the
-  // record for the first time, a word that it is new.
-  const marks = run.marks ?? {};
-  MARKS.forEach((k, j) => {
-    const mx = fx + j * 11;
-    mark(ctx, k, marks[k], mx, ty + 46);
-    if (run.added?.[k]) drawText(ctx, 'NEW', mx, ty + 57, blinkOn(ui) ? C.yellow : C.orange);
-  });
-  const all = run.gems >= run.totals.gems && run.blooms >= run.totals.blooms;
-  const left = run.totals.gems - run.gems + run.totals.blooms - run.blooms;
-  drawText(ctx, all ? 'EVERY ONE!' : `${left} LEFT TO FIND`, fx + 50, ty + 49, all ? C.yellow : C.sky);
+  x += 8;
+  sprite(ctx, FLOWER, x, fy + 1, false, PLANT_KEY);
+  say(ctx, `${run.blooms}/${run.totals.blooms}`, x + 13, fy, run.blooms >= run.totals.blooms ? C.yellow : C.white, 2);
 
-  if (ui.ready) centred(ctx, ui.touch ? 'TAP TO GO AGAIN' : 'PRESS ANY KEY TO GO AGAIN', py + ph - 22, blinkOn(ui) ? C.yellow : C.orange, 2);
-  else if (!ui.ready) centred(ctx, run.ghost ? 'YOUR GHOST WILL RACE YOU' : '', py + ph - 18, C.steel);
-
-  // The next level, where there is one: a line of its own at the foot of the panel, to be touched.
-  if (ui.ready && ui.onward) {
-    // A level this run opened is said to be newly open, which is the clear's other reward.
-    const line = `${ui.touch ? 'TAP HERE' : 'N'} - ON TO ${ui.onward.toUpperCase()}${run.opened ? ', NOW OPEN' : ''}`;
-    const w = textWidth(line) + 8;
-    const x = Math.round((W - w) / 2);
-    if (ui.touch) {
-      // On a coarse pointer, a plate a thumb can find, under the panel.
-      const ty = py + ph + 4;
-      const r = HUD.reachTouch;
-      plate(ctx, x, ty, w, HUD.plateTouch, 0.9);
-      ctx.fillStyle = C.green;
-      ctx.fillRect(x, ty, w, 1);
-      ctx.fillRect(x, ty + HUD.plateTouch - 1, w, 1);
-      drawText(ctx, line, x + 4, ty + Math.floor((HUD.plateTouch - 5) / 2), C.lime);
-      targets.push({ on: 'onward', x: x - r, y: ty - r, w: w + 2 * r, h: HUD.plateTouch + 2 * r });
-      return;
-    }
-    const y = py + ph - 9;
-    plate(ctx, x, y - 2, w, 9, 0.9);
-    drawText(ctx, line, x + 4, y, C.lime);
-    targets.push({ on: 'onward', x: x - 4, y: y - 6, w: w + 8, h: 17 });
+  // The buttons, in a row along the foot of the panel.
+  const ready = !!ui.ready;
+  const last = !ui.onward;
+  const shut = !last && ui.nextOpen === false;
+  const { clearH: h, clearGap: gap } = HUD;
+  const items = [
+    ...(last ? [] : [{ on: 'next', w: HUD.nextW, key: 'ENTER' }]),
+    { on: 'again', w: HUD.againW, key: last ? 'ENTER' : 'R', say: 'AGAIN' },
+    { on: 'menu', w: HUD.againW, key: 'ESC', say: 'MENU' },
+  ];
+  const total = items.reduce((n, it) => n + it.w, 0) + gap * (items.length - 1);
+  let bx = Math.round((W - total) / 2);
+  const by = py + ph - h - 8;
+  for (const it of items) {
+    const first = it === items[0];
+    const can = ready && !(it.on === 'next' && shut);
+    button(ctx, bx, by, it.w, h, { lit: can && first, dim: !can });
+    if (it.on === 'next') {
+      // NEXT, and the next level's name under it; newly open if this run opened it.
+      const color = !can ? C.steel : C.yellow;
+      say(ctx, 'NEXT', bx + 8, by + 6, color, 2);
+      const name = `${ui.onward.toUpperCase()}${run.opened && !shut ? ' - NOW OPEN' : ''}`;
+      drawText(ctx, name, bx + 8, by + h - 11, !can ? C.steel : run.opened ? C.lime : C.white);
+      if (shut) sprite(ctx, LOCK, bx + it.w - 15, by + 5, false, { K: C.steel, B: C.steel, H: C.night });
+    } else word(ctx, it.say, bx, by, it.w, h, !can ? C.steel : first ? C.yellow : C.white);
+    if (!ui.touch && !(it.on === 'next' && shut)) keyTag(ctx, it.key, bx, by, it.w, can ? C.silver : C.slate);
+    if (can) targets.push(reach(it.on, bx, by, it.w, h));
+    bx += it.w + gap;
   }
 }
 
 // Everything on the readouts' layer for one frame. `ui` is what the shell knows: { state,
 // clock, since, ready, touch, muted, full, best, medal, medals, totals, reach, split, splits,
-// against, run, levels, chosen, onward, found }, where `found` is the names of the gifts ever
+// against, run, levels, list, top, shutAt, chosen, onward, nextOpen, found }, where `found` is the names of the gifts ever
 // found, and `best.gold` and `run.gold` say whether the golden gem was ever found and found in
 // this run, `medals` are the level's, `levels` the names of the
 // levels there are, `chosen` the place of the one chosen, and `onward` the next one's name or null.

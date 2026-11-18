@@ -13,7 +13,7 @@ import { createLiquid } from './liquid.js';
 import { returnTable } from './returns.js';
 import { createPost, P } from './post.js';
 import { createArt, drawBack, drawFront, DRAW } from './draw.js';
-import { drawHud, HUD } from './hud.js';
+import { drawHud } from './hud.js';
 import { createInput, CONTROLS } from './input.js';
 import { createCamera, CAM } from './camera.js';
 import { createFx, FX } from './fx.js';
@@ -22,11 +22,36 @@ import { collectLights, MAX_LIGHTS, LIGHT_FLOATS, LIGHTS } from './lights.js';
 import { loadSave, saveRun, loadFound, noteFound } from './save.js';
 import { createShell, createGovernor, createSplits, splitDelta, medalFor, nextMedal, buzzFor, progress, marksOf, marksAdded } from './shell.js';
 import { createRecorder, createGhost, drawGhost } from './ghost.js';
+import { createRecording } from './record.js';
 import { controlsShown } from './settings-screen.js';
 import { loadSettings, saveSettings, putBack, nextChoice, withChoice, withKey, motionOf, pictureOf, asksReducedMotion } from './settings.js';
 import { T } from './tuning.js';
+import { LOAD, createLoading, holdFrom } from './loading.js';
+import { skyOf, daylightIn } from './places.js';
 
 const SEED = 1;
+
+// The title's picture over the frame while the game loads. What it does and when is the rule's
+// (`src/loading.js`); this tells it what the page sees, and draws what it says. It is told the
+// frame's own clock, in seconds, never the game's. `?hold=N` is how long it is held, for the tools.
+const picture = document.getElementById('loading');
+const loading = createLoading({ hold: holdFrom(new URLSearchParams(location.search)), fade: LOAD.fade });
+let pic = loading.at(0, 1);
+// The picture taken off for good: a failure, a message over where it was, or a page with no title to fade into.
+const dropPicture = () => {
+  loading.fail();
+  picture?.remove();
+  pic = loading.at(0, 1);
+};
+// Whether a key, tap, pad button or drag is the picture's now, and a press of it for the rule.
+const pictureHasInput = () => loading.at(performance.now() / 1000, motion).input;
+const pressPicture = () => loading.press(performance.now() / 1000);
+if (!picture || new URLSearchParams(location.search).has('play')) dropPicture();
+else if (picture.complete) {
+  if (picture.naturalWidth > 0) loading.seen(performance.now() / 1000);
+  else dropPicture();
+} else picture.addEventListener('load', () => loading.seen(performance.now() / 1000));
+picture?.addEventListener('error', dropPicture);
 const layers = Object.fromEntries(['back', 'water', 'front', 'hud', 'screen'].map((id) => [id, document.getElementById(id)]));
 const backCtx = layers.back.getContext('2d');
 const frontCtx = layers.front.getContext('2d');
@@ -35,6 +60,7 @@ const hudCtx = layers.hud.getContext('2d');
 // `?level=id` plays that level, and one that is not in the registry is refused by name.
 const askedFor = new URLSearchParams(location.search).get('level') ?? LEVELS[0].id;
 if (!LEVELS.some((l) => l.id === askedFor)) {
+  dropPicture();
   const msg = document.getElementById('msg');
   msg.textContent = `There is no level "${askedFor}". The levels are ${LEVELS.map((l) => l.id).join(', ')}.`;
   msg.hidden = false;
@@ -68,6 +94,7 @@ try {
   if (!dry) liquid = await createLiquid(layers.water, { software: query.has('soft') });
   liquid.reset(particles, returns);
 } catch (err) {
+  dropPicture();
   const msg = document.getElementById('msg');
   msg.textContent = `${err.message} This game's liquid needs WebGPU: try a current Chrome, Edge or Safari, on localhost or HTTPS.`;
   msg.hidden = false;
@@ -188,10 +215,13 @@ function switchLevel(id) {
   // The post pass's map of what lets light through is the level's own, made again for this one.
   post?.useLevel(level.tiles);
   save = loadSave(level.id);
-  restart();
+  restart('level');
 }
 
-const restart = () => {
+// Begins the run again on a new game. `by` is what ended the one before, for the recording: the
+// recorder is told of the end before the game is made again and of the beginning after it.
+const restart = (by = 'restart') => {
+  record.end(by, wall());
   game = createGame(level);
   liquid.reset(particles, returns);
   // The post pass keeps a memory of where water has been, and is told that the level has begun again.
@@ -206,6 +236,8 @@ const restart = () => {
   lastSplit = null;
   run = null;
   blend = null;
+  record.begin(game, wall());
+  send();
 };
 
 const buzz = (e) => {
@@ -240,11 +272,18 @@ function toggleFullscreen() {
 
 // Does what the shell said a key or a tap means.
 function act(what) {
+  const was = shell.state;
   const chosen = () => LEVELS[shell.chosen].id;
-  if ((what === 'earlier' || what === 'later') && shell.choose(what === 'later' ? 1 : -1, true)) switchLevel(chosen());
-  else if (what === 'onward' && shell.choose(1, true)) {
+  // The highlight moved on the title: the level chosen is the one shown behind it.
+  if (what && typeof what === 'object' && Number.isInteger(what.choose) && !shell.settings) {
+    if (shell.choose(what.choose)) switchLevel(chosen());
+  } else if (what === 'onward' && shell.nextOpen && shell.choose(shell.chosen + 1)) {
     switchLevel(chosen());
     shell.again();
+  } else if (what === 'menu' && shell.menu()) {
+    // Back to the title, the level reset behind it and left chosen.
+    restart('menu');
+    shutAt = null;
   } else if (what === 'start' && shell.start()) blend = { view: titleView(), at: shell.clock };
   else if (what === 'shut') shutAt = shell.clock;
   else if (what === 'pageOn' || what === 'pageBack') shell.page(what === 'pageOn' ? 1 : -1);
@@ -275,6 +314,12 @@ function act(what) {
   quieten();
   document.body.dataset.shell = shell.state;
   document.body.dataset.settings = shell.settings ? 'open' : '';
+  // The recording is told of a pause and of the going on, and posted at a pause: it is where a
+  // player stops, and a tab left paused may never be played again.
+  if (shell.state === 'paused' && was !== 'paused') {
+    record.mark('pause', wall());
+    send();
+  } else if (was === 'paused' && shell.state === 'playing') record.mark('resume', wall());
 }
 
 // The tuning panel, another part's, mounted on `?panel` or the backtick and taken down by the
@@ -310,9 +355,19 @@ if (query.has('panel')) togglePanel();
 const input = createInput({
   // The backtick is the panel's alone: on the title it does not start the game as other keys do;
   // only a control waiting for a key is told of it, to refuse it.
-  onKey: (code) => (code === 'Backquote' && !shell.settings?.controls?.waiting ? togglePanel() : act(shell.key(code))),
+  onKey: (code) => {
+    if (code === 'Backquote' && !shell.settings?.controls?.waiting) togglePanel();
+    else if (pictureHasInput()) pressPicture();
+    else act(shell.key(code));
+  },
   keysOf: () => settings.keys,
   onTap: (on) => {
+    // While the title's picture is up, a touch is only a press of it.
+    if (pictureHasInput()) {
+      touched = null;
+      pressPicture();
+      return;
+    }
     // A touch on something the readouts drew is on that thing. A level touched on the title is
     // chosen before the touch starts it.
     const target = on === 'screen' ? touched : null;
@@ -324,16 +379,76 @@ const input = createInput({
   },
   onFirstTouch: () => sound.unlock(),
   // A pad's button freshly pressed, as the shell says it means.
-  onPad: (button) => act(shell.pad(button)),
-  // A thumb drawn along the title's list turns it, a line for each line's height it goes.
-  onDrag: (dy, fresh) => shell.drag(dy / (layers.hud.getBoundingClientRect().height / layers.hud.height) / HUD.levelsGapTouch, fresh),
+  onPad: (button) => (pictureHasInput() ? pressPicture() : act(shell.pad(button))),
+  // A thumb drawn across the screen does nothing but while the title's picture is up.
+  onDrag: () => pictureHasInput() && pressPicture(),
 });
+
+// The session's recording (`src/record.js`), posted to the dev server that served the page as it
+// goes (`serve.mjs`). This is the shell's doing and the only place the recorder meets a clock or
+// chance: the wall clock and the session's name are read here and handed in, and the recorder reads
+// neither. The game's rules, the ghost and the proof never read the recording, and it never reads a
+// setting: it is told what the game did, and nothing on the screen shows that it is there.
+const born = Date.now();
+const t0 = performance.now();
+const DIGITS = 'abcdefghijklmnopqrstuvwxyz0123456789';
+const sessionId = `${new Date(born).toISOString().slice(0, 19).replace(/:/g, '-')}-${[...crypto.getRandomValues(new Uint8Array(4))].map((b) => DIGITS[b % DIGITS.length]).join('')}`;
+// Milliseconds of the wall clock since the session began.
+const wall = () => Math.round(performance.now() - t0);
+const whole = (v) => Math.min(20000, Math.max(1, Math.round(v) || 1));
+const facts = { input: input.last, view: [whole(innerWidth), whole(innerHeight)], liquid: dry ? 'dry' : query.has('soft') ? 'soft' : 'gpu', quality };
+const record = createRecording({ id: sessionId, began: born, facts });
+record.begin(game, wall());
+// How many posts the server kept, whether one is in flight, whether another was asked for while it
+// was, and whether the session has stopped posting for good (the server had nowhere to keep it).
+let sent = 0;
+let sending = false;
+let asked = false;
+let off = false;
+// Posts the recording as it stands, with a plain fetch: one kept alive past the page may carry 64 KB
+// at most, so what was played since the last post is lost if the tab is closed outright. Never two
+// at once; one asked for while another is in flight is sent once when that one lands. Anything but
+// `{ kept: true }` (a 204 from a server with no folder, a 404 from a host that is not this one's, a
+// refusal) stops it for good; a server not reached changes nothing, and the next occasion tries again.
+async function send() {
+  if (off) return;
+  if (sending) {
+    asked = true;
+    return;
+  }
+  sending = true;
+  let landed = false;
+  try {
+    facts.input = input.last;
+    facts.quality = quality;
+    const res = await fetch(new URL('recordings', location.href), { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(record.finish()) });
+    landed = true;
+    const said = res.status === 200 ? await res.json().catch(() => null) : null;
+    if (said?.kept === true) sent++;
+    else off = true;
+  } catch {
+    // Not reached, or not answered: nothing is lost that the next post will not carry.
+  } finally {
+    sending = false;
+    if (asked && landed && !off) {
+      asked = false;
+      send();
+    }
+    asked = false;
+  }
+}
+// The game's own steps that were live, for posting every thirty seconds of play and not by a timer.
+let liveSteps = 0;
 // Where a touch landed on the readouts, found before the input is told of it (this listens on the
-// way down, the input on the way back up), in the readouts' own pixels.
+// way down, the input on the way back up), in the readouts' own pixels. It is measured on the frame,
+// which every layer fills, and never on the readouts' own canvas: with the post pass the layers are
+// hidden and drawn onto one screen (src/post.js), and a hidden canvas has no box, so every touch was
+// found on nothing and taken for a touch on the screen.
+const frameBox = document.getElementById('frame');
 addEventListener(
   'pointerdown',
   (e) => {
-    const box = layers.hud.getBoundingClientRect();
+    const box = frameBox.getBoundingClientRect();
     const x = ((e.clientX - box.left) / box.width) * layers.hud.width;
     const y = ((e.clientY - box.top) / box.height) * layers.hud.height;
     touched = targets.find((t) => x >= t.x && x < t.x + t.w && y >= t.y && y < t.y + t.h)?.on ?? null;
@@ -341,8 +456,16 @@ addEventListener(
   },
   { capture: true },
 );
-// A hidden tab is paused, and stays paused when it comes back, for the player to go on.
-document.addEventListener('visibilitychange', () => document.hidden && act('pause'));
+// A hidden tab is paused, and stays paused when it comes back, for the player to go on. It is
+// marked in the recording first, so that the pause that follows reads as the tab's doing. A tab
+// that was paused already has no pause to post at, and is posted here.
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden) return;
+  const was = shell.state;
+  record.mark('hidden', wall());
+  act('pause');
+  if (was === 'paused') send();
+});
 document.body.dataset.shell = shell.state;
 
 // A phone. Its picture starts a tier lower than a desk's, and the governor raises it if the
@@ -371,6 +494,8 @@ const NONE = { got: 0, total: 0, at: null };
 const tallies = () => ({ gems: game.tally.gems ?? NONE, blooms: game.tally.blooms ?? NONE });
 
 function clearRun() {
+  record.end('win', wall());
+  send();
   const prev = { ...save.best };
   const time = game.wonAt;
   const { gems, blooms } = tallies();
@@ -434,6 +559,10 @@ function advance(controls, live) {
   }
   if (log.length > 400) log.splice(0, log.length - 400);
   if (live) recorder.sample(game);
+  if (live) {
+    record.sample(game, controls);
+    if (++liveSteps % 1800 === 0) send();
+  }
   if (live) found = noteFound(found, game.kit, level.assumes);
   world();
   if (won) clearRun();
@@ -494,13 +623,15 @@ function ui() {
     medals: level.medals ?? [],
     totals: { gems: gems.total, blooms: blooms.total },
     levels: LEVELS.map((l) => l.name),
-    // Every level as the title lists it: its name, its best clock and medal, its four marks, and
-    // whether it is open; the first of them listed; and when a start was last refused.
-    list: LEVELS.map((l, i) => ({ name: l.name, time: bests[i].time, medal: medalFor(bests[i].time, FACTS[i].medals), marks: marksOf(bests[i], FACTS[i].totals, FACTS[i].medals, FACTS[i].golden), open: shell.isOpen(i) })),
+    // Every level as the title shows it: its name, its best clock and medal, and whether it is
+    // open; the first of them on the page shown; and when a start was last refused.
+    list: LEVELS.map((l, i) => ({ name: l.name, time: bests[i].time, medal: medalFor(bests[i].time, FACTS[i].medals), open: shell.isOpen(i) })),
     top: shell.top,
     shutAt,
     chosen: shell.chosen,
     onward: shell.onward ? LEVELS[shell.chosen + 1].name : null,
+    // Whether the next level is open, for the cleared screen's NEXT to be shown shut or not.
+    nextOpen: shell.nextOpen,
     reach,
     split: lastSplit,
     splits: splits.times,
@@ -516,9 +647,12 @@ function ui() {
 
 // What the post pass was last passed of the shake and the flashes (see `frame`).
 const passed = { shake: 0, flash: 1, wet: 0, motion: 1 };
+// What the post pass was last handed of the daylight: the level's sky boxes and the share of the view in day.
+const daylight = { boxes: [], share: 0 };
 
 let last = performance.now();
 let owed = 0;
+let pictureReady = false;
 // `?speed=N`, for the tools: N steps are owed for each one, and as many as 3N run in a frame.
 const speed = Math.max(1, Math.floor(Number(query.get('speed'))) || 1);
 function frame(now) {
@@ -569,10 +703,28 @@ function frame(now) {
   passed.motion = motion;
   if (post) {
     const lightCount = collectLights(game, litFx, lights);
-    post.draw({ cam, time: shown, lights, lightCount, shake: passed.shake, wet: passed.wet, motion: passed.motion, quality });
+    // Where the level is open to the sky, and how much of the view is in daylight: read each
+    // frame, as the level can change and a box's light is a live number.
+    daylight.boxes = skyOf(level);
+    daylight.share = daylightIn(level, cam.x, cam.y, 480, 270);
+    post.draw({ cam, time: shown, lights, lightCount, shake: passed.shake, wet: passed.wet, motion: passed.motion, quality, sky: daylight.boxes, day: daylight.share });
   } else {
     liquid.draw(cam.x, cam.y, shown);
   }
+  // The game is ready once it has drawn a frame; the picture then fades by the frame's own clock.
+  if (pic.state !== 'gone') {
+    if (!pictureReady) {
+      pictureReady = true;
+      loading.ready(now / 1000);
+    }
+    pic = loading.at(now / 1000, motion);
+    if (pic.state === 'gone') picture.remove();
+    else picture.style.opacity = String(pic.opacity);
+  }
+  // The test API is published here, after the first frame is drawn and the picture told, and not
+  // at the foot of the module: the sign every tool waits for then means "a frame has been drawn",
+  // so that a key or a tap a tool sends at once is not taken by the title's picture as a press.
+  window.sluice ??= testApi;
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
@@ -587,7 +739,7 @@ liquid.source = (i, e) => ((inlets[i] = e), inlet(i, e));
 // The test API, and the same thing for poking at the game from the console: read the state,
 // move the player, hold a control ({ left, right, jet, down, freeze }), see what has happened, and
 // drive the shell.
-window.sluice = {
+const testApi = {
   get game() {
     return game;
   },
@@ -614,12 +766,22 @@ window.sluice = {
   get posted() {
     return !!post;
   },
+  // The title's picture as the last frame left it: its state ('waiting', 'up', 'going' or 'gone'),
+  // its opacity, and the hold and the fade it runs on, in seconds.
+  get loading() {
+    return { state: pic.state, opacity: pic.opacity, hold: holdFrom(new URLSearchParams(location.search)), fade: LOAD.fade };
+  },
   log,
   tuning: T,
   camera,
   fx,
   sound,
   restart,
+  // What the session has recorded so far (`src/record.js`), as it would be posted, how many posts the
+  // dev server kept, whether one is in flight, and whether posting has stopped for good.
+  get record() {
+    return { recording: record.finish(), sent, sending, off };
+  },
   teleport(x, y) {
     Object.assign(game.player, { x, y, vx: 0, vy: 0 });
     camera.reset();
@@ -655,6 +817,8 @@ window.sluice = {
   pause: () => act('pause'),
   resume: () => act('resume'),
   again: () => act('again'),
+  // Back to the title from the pause or the cleared screen, as the MENU button does.
+  menu: () => act('menu'),
   // The ghost being raced, or null, with `at(time)` giving where it is; whether it was drawn
   // last frame; the saved record; the run as it was at the exit, and its splits so far.
   get ghost() {
@@ -690,6 +854,11 @@ window.sluice = {
   },
   get passed() {
     return { ...passed };
+  },
+  // The daylight the post pass was last handed: the level's sky boxes in level pixels, and the
+  // share of the view in day, from 0 to 1 (`src/places.js`).
+  get daylight() {
+    return { boxes: daylight.boxes.map((b) => ({ ...b })), share: daylight.share };
   },
   // The title's list as it stands: the chosen level's place, the first listed, which levels are
   // open and which cleared, and what the readouts last drew to be touched, each `{ on, x, y, w,

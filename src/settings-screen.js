@@ -367,7 +367,7 @@ function drawControls(ctx, ui, targets, L, px, py, lx) {
 // What the wall picture of the controls is to show (the `mural` kind's `controls` lesson, in
 // src/pictures/mural.js), as src/main.js hands it to the drawing: `{ show, caps }`, `show` the keys
 // ('keys'), a pad's buttons ('pad') or the on-screen buttons ('thumbs'), by what was `last` used to
-// play, and `caps` what is on each of left, right and the jet, as rows of a picture five wide at
+// play, and `caps` what is on each of left, right, the jet, down and the freeze, as rows of a picture five wide at
 // most and five tall ('X' lit, '.' not): a key's own letter or sign, or a pad's d-pad arrows and its
 // A. The picture knows nothing of keys and draws what it is handed. Made again only when the keys
 // or `last` change.
@@ -390,12 +390,12 @@ export function keyCap(code) {
   if (one) eachCell(one, (c, r) => (rows[r][c] = 'X'));
   return rows.map((r) => r.join(''));
 }
-const PAD_CAPS = { left: CAP.ArrowLeft, right: CAP.ArrowRight, jet: keyCap('KeyA'), down: CAP.ArrowDown };
+const PAD_CAPS = { left: CAP.ArrowLeft, right: CAP.ArrowRight, jet: keyCap('KeyA'), down: CAP.ArrowDown, freeze: keyCap('KeyX') };
 let shownBefore = null;
 export function controlsShown(last, keys) {
   if (shownBefore && shownBefore.last === last && shownBefore.keys === keys) return shownBefore.out;
   const show = last === 'pad' ? 'pad' : last === 'touch' ? 'thumbs' : 'keys';
-  const caps = show === 'pad' ? PAD_CAPS : Object.fromEntries(['left', 'right', 'jet', 'down'].map((k) => [k, keyCap(keys?.[k]?.[0])]));
+  const caps = show === 'pad' ? PAD_CAPS : Object.fromEntries(['left', 'right', 'jet', 'down', 'freeze'].map((k) => [k, keyCap(keys?.[k]?.[0])]));
   shownBefore = { last, keys, out: { show, caps } };
   return shownBefore.out;
 }

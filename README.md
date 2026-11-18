@@ -1,6 +1,7 @@
-# Sluice
+# Aquaclysm
 
-A jetpack platformer in pixel art. Fly between platforms, fly into a valve to open a tank,
+A jetpack platformer in bright pixel art. (The game is called Aquaclysm where a player sees its
+name; in its code, its saves and this folder it is still Sluice, and `water`.) Fly between platforms, fly into a valve to open a tank,
 and the liquid that pours out fills something that opens the next part of the level. One
 level, four mechanisms: a bucket whose weight lifts a gate, a well that powers a lift, a
 waterwheel that winds a door open, and a pit that has to be flooded to float across.
@@ -40,7 +41,11 @@ phone on the LAN needs the page put behind HTTPS (a tunnel will do).
   and says what happened each step as a list of events.
 - `src/liquid.js` is the liquid: particles simulated and drawn by WebGPU compute shaders. The
   game sees it only as sensors (particles counted inside a few boxes), a few steps late.
-- `src/draw.js` is the pixel art, on 2D canvases either side of the liquid. `src/fx.js` is
+- `src/draw.js` is the pixel art, on 2D canvases either side of the liquid. A level says where
+  it is open to the sky (`sky`, read by `src/places.js`): there it is a sunny works under a blue
+  sky, and everywhere else the dark cave lit by its lamps. Things in front of the liquid are
+  drawn with a dark outline (`src/ink.js`). `art/title.webp` is shown while it loads
+  (`src/loading.js`). `src/fx.js` is
   the sparks, `src/lights.js` what gives light, `src/post.js` the last pass that lights and
   glows the lot, and `src/sound.js` the sound, all synthesised.
 - `src/main.js` wires them together and owns the clock.

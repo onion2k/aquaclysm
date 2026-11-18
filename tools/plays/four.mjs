@@ -5,9 +5,10 @@
 //      through standing in about a second (hovered over with the jet, as a player who has not found
 //      the down burn would, it takes nearly three), and the player drops into deep water and floats
 //      without touching its floor
-//   2. the first dive: afloat over the bait the magnet does not bring it up; a dive takes it, and let
-//      go the player comes back up; afloat against the cistern's wall they do not get past it, and a
-//      dive under it brings them up on the far side, by the gem under it
+//   2. the first dive: afloat over the bait the magnet does not bring it up, and the wall picture of
+//      the dive beside them beckons; a dive takes it, the picture rests, and let go the player comes
+//      back up; afloat against the cistern's wall they do not get past it, and a dive under it brings
+//      them up on the far side, by the gem under it
 //   3. the plug: the basin's door is shut and its wheel still while the lid holds; a dive onto the
 //      lid, burning on, opens it under water, the basin runs down through the wheel, the door opens,
 //      the player comes down with the water, and the basin's drain waters the first sprout
@@ -16,11 +17,12 @@
 //      the sprout in the chamber beside it
 //   5. the deep: a dive through the window under the line into the chamber, and up its top to the
 //      high corridor; the ice in its floor burnt through standing, straight down into the deep (the
-//      route for the quick, against the walk round); a dive from the surface held to the last drop
-//      does not reach the lid; under the first overhang and then the second the player floats up
-//      against its underside and rests, and the tank comes back; from the second the lid is dived
-//      onto and burnt, the deep runs out through the last wheel, the door opens within thirty
-//      seconds of the lid going, the last sprout is watered and the exit is walked to
+//      route for the quick, against the walk round); under the first overhang and then the second
+//      the player floats up against its underside and rests, and the tank comes back; back up at the
+//      surface, one dive held from there brings the feet to the floor with the tank to spare, and
+//      the lid on it is burnt open in at most two dives from the surface; the deep runs out through
+//      the last wheel, the door opens within thirty seconds of the lid going, the last sprout is
+//      watered and the exit is walked to
 //
 // and off the main line, the golden gem in the sunken chamber under the second overhang. The real
 // controls are held for every walk, burn, dive and flight (`hold({ left, right, jet, down })`, from
@@ -129,10 +131,19 @@ export const beats = [
       await waitGame(1);
       const lying = await read(() => ({ taken: sluice.game.byId.gem2.taken, drifting: sluice.game.byId.gem2.drifting, y: sluice.game.byId.gem2.y }));
       check('afloat over the bait, it stays on the floor: the magnet does not reach ten tiles down', over.met && !lying.taken && !lying.drifting && lying.y === bait.y, JSON.stringify(lying));
+      // The wall picture of the dive, beside where the player floats, beckons while the bait lies there.
+      const mural = () => read(() => {
+        const m = sluice.game.parts.find((p) => p.kind === 'mural' && p.show === 'dive');
+        const p = sluice.game.player;
+        return m && { until: m.until, lit: !(sluice.game.byId[m.until].out > 0), dx: Math.round(m.x + 23 - (p.x + 5)), dy: Math.round(m.y + 17 - (p.y + 7)) };
+      });
+      const beckons = await mural();
+      check('the wall picture of the dive is on the screen while the player floats, beckoning until the bait is taken', beckons?.until === 'gem2' && beckons.lit && Math.abs(beckons.dx) < 240 && Math.abs(beckons.dy) < 135, JSON.stringify(beckons));
       await shot('2-over-bait');
       // Down held: a dive, and the gem.
       const dive = await drive(`arg.most = Math.max(arg.most, g.player.y + 14); return { down: true, right: g.player.x + 5 < ${bait.x - 2}, left: g.player.x + 5 > ${bait.x + 2} };`, 'g.byId.gem2.taken', 3, { most: 0 });
       check('down held in water is a dive, and it takes the bait', dive.met, `in ${f1(dive.t)}s, feet down to ${f1(dive.arg.most)}, ${f1(dive.arg.most - line.cistern)} under the surface`);
+      check('and the wall picture of the dive rests once it has', (await mural())?.lit === false);
       await shot('2-dive');
       // Let go, and the float brings them back up.
       const up = await drive('return {};', `g.player.y + 14 < ${line.cistern + 14} && g.player.wet > 0.4`, 5);
@@ -300,11 +311,6 @@ export const beats = [
       // Afloat over the open water down the right of the deep.
       await drive(`return { right: g.player.x + 5 < ${open - 1}, left: g.player.x + 5 > ${open + 1} };`, `Math.abs(g.player.x + 5 - ${open}) <= 1`, 4);
       await settle();
-      // A dive from the surface held to the last drop: nowhere near the lid on the floor.
-      const deep = await drive(`arg.most = Math.max(arg.most, g.player.y + 14); return { down: true, right: g.player.x + 5 < ${open - 1}, left: g.player.x + 5 > ${open + 1} };`, 'g.player.fuel <= 0', 3, { most: 0 });
-      check('the deep is too deep for one tank: a dive held to the last drop comes nowhere near its floor', deep.met && bed - deep.arg.most > 24, `feet down to ${f1(deep.arg.most)}, ${f1(deep.arg.most - line.deep)} under the surface; the floor at ${bed}, ${f1(bed - deep.arg.most)} under that`);
-      const rose = await drive('return {};', 'g.player.wet > 0.4 && t > 0.5 && Math.abs(g.player.vy) < 12', 6);
-      check('and let go, the float brings the player back up', rose.met && rose.feet < line.deep + 24, `feet ${f1(rose.feet)}`);
       await drive('return {};', 'g.player.fuel >= 1', 4);
       await shot('5-deep-full');
       // A dive, and in under the first overhang; let go, and the float holds the player against its
@@ -336,15 +342,32 @@ export const beats = [
       check('and out of it sideways, and up again under the second overhang', back.met, `top at ${f1(back.feet - 14)}`);
       await drive('return {};', 'g.player.fuel >= 1', 4);
       await shot('5-golden');
-      // From under the second overhang, straight down onto the lid, burning on.
+      // Out from under the overhangs to the open water, and up on the float to the surface, where the
+      // tank is full again: the overhangs are places to rest, and the lid is dived for from the top.
+      const surface = () =>
+        drive(
+          `return { right: g.player.x + 5 < ${open - 1}, left: g.player.x + 5 > ${open + 1} };`,
+          `Math.abs(g.player.x + 5 - ${open}) <= 2 && g.player.wet > 0.4 && Math.abs(g.player.vy) < 12 && g.player.y + 14 < ${line.deep + 24} && g.player.fuel >= 1`,
+          12,
+        );
+      const surfaced = await surface();
+      check('out from under the overhangs, the float brings the player back up to the surface of the deep', surfaced.met, `feet ${f1(surfaced.feet)}, the surface at ${line.deep}`);
+      // From the surface, a dive held straight down the open water, in under the second overhang and
+      // over the lid, burning on; and if the tank runs dry first, up to the surface again and another.
+      const onto = `arg.most = Math.max(arg.most, g.player.y + 14); if (arg.floor < 0 && g.player.y + 14 >= ${bed - 2}) { arg.floor = g.player.fuel; arg.at = t; } arg.phase = arg.phase === 0 && g.player.y >= ${ledges[1] + 4} ? 1 : arg.phase; return arg.phase === 0 ? { down: true } : { down: true, left: g.player.x + 5 > ${under1 + 1}, right: g.player.x + 5 < ${under1 - 1} };`;
       let dives = 0;
       let opened = { met: false, t: 0 };
+      let first = null;
       while (!opened.met && dives < 4) {
         dives++;
-        opened = await drive(`return { down: true, right: g.player.x + 5 < ${under1 - 1}, left: g.player.x + 5 > ${under1 + 1} };`, through('lid2', lid2.x * TILE, (lid2.x + lid2.w) * TILE), 3);
-        if (!opened.met) await drive('return {};', 'g.player.fuel >= 1 && g.player.wet > 0.4 && Math.abs(g.player.vy) < 12', 6);
+        opened = await drive(onto, through('lid2', lid2.x * TILE, (lid2.x + lid2.w) * TILE), 5, { most: 0, phase: 0, floor: -1, at: 0 });
+        first ??= opened;
+        if (!opened.met) await surface();
       }
-      check('and from there the lid on the deep floor is dived onto and burnt open', opened.met, `${dives} dive${dives > 1 ? 's' : ''}`);
+      // What is left of the tank when the feet first come to the floor, in seconds of a dive.
+      const left = first.arg.floor * T.fuelSeconds * (await read(() => sluice.game.pack.fuelSeconds)) * T.diveLasts;
+      check('one dive held from the surface brings the feet to the floor of the deep, with the tank to spare', first.arg.most >= bed - 2 && first.arg.floor > 0, `feet down to ${f1(first.arg.most)}, ${f1(first.arg.most - line.deep)} under the surface, the floor at ${bed}; there in ${f1(first.arg.at)}s with ${(first.arg.floor * 100).toFixed(0)}% of the tank left, about ${f1(left)}s of a dive`);
+      check('and the lid on its floor is burnt open in at most two dives from the surface', opened.met && dives <= 2, `${dives} dive${dives > 1 ? 's' : ''}, the last ${f1(opened.t)}s`);
       check('the last door is shut as the lid goes', await read(() => sluice.game.byId.door2.open < 1));
       await shot('5-lid');
     },

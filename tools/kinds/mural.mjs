@@ -9,7 +9,7 @@
 //   node tools/kinds/mural.mjs
 import '../steady.mjs';
 import { readFileSync } from 'node:fs';
-import { buildLevel, TILE } from '../../src/level.js';
+import { buildLevel, TILE, W, EMPTY } from '../../src/level.js';
 import { createGame, step, snapshot, PROBES } from '../../src/game.js';
 import * as KINDS from '../../src/parts/index.js';
 import * as ALL from '../../src/pictures/index.js';
@@ -23,7 +23,7 @@ import { T } from '../../src/tuning.js';
 import { check, done, play } from './routing/kit.mjs';
 
 const PALETTE = new Set(Object.values(C).map((s) => s.toLowerCase()));
-const SHOWS = ['controls', 'fly', 'valve', 'refuel', 'melt', 'freeze', 'lever', 'fountain', 'bloom', 'down', 'pump'];
+const SHOWS = ['controls', 'fly', 'valve', 'refuel', 'melt', 'freeze', 'lever', 'fountain', 'bloom', 'down', 'dive', 'pump'];
 
 // A canvas that records rectangles and refuses anything else, as tools/drawn.mjs does.
 function recorder() {
@@ -192,6 +192,17 @@ console.log('-- the pictures');
   const downPad = downDrawn(controlsShown('pad', downBound));
   check("handed a pad, its d-pad's down arm is lit and carries the pad's arrow down", [...litD(downPad, C.yellow)].filter((k) => +k.split(',')[0] < 20).length >= 12 && downPad.key !== downKeys.key && downPad.wrong.length === 0, downPad.wrong.join('; '));
   check('handed the touch, it is the round button with its triangle down, whatever the pointer', downDrawn(controlsShown('touch', downBound)).key === downDrawn(null, true).key && downDrawn(null, true).key !== downKeys.key);
+  // The dive, drawn as the down burn is: the same three ways and size, the control pressed at rest.
+  check('the dive is drawn three ways, one size with the controls, so one plaque holds whichever is shown', ['dive', 'divePad', 'diveThumbs'].every((k) => PICTURES[k] && PICTURES[k].w === PICTURES.keys.w && PICTURES[k].h === PICTURES.keys.h));
+  const dv = { ...d, id: 'dv', show: 'dive' };
+  const diveDrawn = (controls, touch = false) => {
+    const g = createGame(room([dv]));
+    g.byId.v.out = 1;
+    return drawnAt(g.byId.dv, g, 0, { touch }, controls);
+  };
+  const diveKeys = diveDrawn(controlsShown('keys', downBound));
+  check("handed the keys as bound, the dive's cap carries the first key bound to down (N here), pressed", sameSet(leftOf(litD(diveKeys, C.night), 20), glyph(keyCap('KeyN'), 9, 15)) && diveKeys.key !== downKeys.key, `${leftOf(litD(diveKeys, C.night), 20).size} pixels of night on the pressed cap`);
+  check("handed a pad or the touch, the dive is the pad's d-pad or the round button, as the down burn's", diveDrawn(controlsShown('pad', downBound)).key !== diveKeys.key && diveDrawn(controlsShown('touch', downBound)).key === diveDrawn(null, true).key && diveDrawn(null, true).key !== diveKeys.key);
   check('the labels follow the keys for down too: the first bound to it', controlsShown('keys', KEYS).caps.down.join() === keyCap('ArrowDown').join() && controlsShown('keys', downBound).caps.down.join() === keyCap('KeyN').join());
 
   // Its rim brightens while it matters, and it takes none of the post pass's lights.
@@ -227,6 +238,25 @@ console.log("-- level four's step down");
   const over = m && slab && m.x <= (slab.x + slab.w / 2) * TILE && m.x + pic.w >= (slab.x + slab.w / 2) * TILE && m.y + pic.h <= slab.y * TILE;
   const near = m && Math.abs(m.x + pic.w / 2 - (level.start.x + T.playerW / 2)) < 240 && Math.abs(m.y + pic.h / 2 - (level.start.y + T.playerH / 2)) < 135;
   check('the down burn is on the wall over the slab of ice it teaches, on the first screen, beckoning until the slab is burnt into', !!over && !!near && slab.kind === 'ice', m ? `at ${m.x},${m.y}` : 'none');
+}
+
+console.log("-- level four's first dive");
+{
+  // On the cistern's wall, where the player floats after the drop through the slab: within half a
+  // screen of where the step down lands, on open wall over the water's line, beckoning until the
+  // bait in the sump is taken, which only a dive gets.
+  const level = buildLevel('four');
+  const m = level.parts.find((p) => p.kind === 'mural' && p.show === 'dive');
+  const afloat = level.stages.find((s) => s.name === 'the first dive')?.from;
+  const pit = level.parts.find((p) => p.id === 'cistern');
+  const bait = level.parts.find((p) => p.id === m?.until);
+  const pic = PICTURES.dive;
+  const near = m && afloat && Math.abs(m.x + pic.w / 2 - (afloat.x + T.playerW / 2)) < 240 && Math.abs(m.y + pic.h / 2 - (afloat.y + T.playerH / 2)) < 135;
+  let open = !!m;
+  for (let ty = Math.floor(m?.y / TILE); m && ty < Math.ceil((m.y + pic.h) / TILE); ty++) for (let tx = Math.floor(m.x / TILE); tx < Math.ceil((m.x + pic.w) / TILE); tx++) open &&= level.tiles[ty * W + tx] === EMPTY;
+  const dry = m && pit && m.y + pic.h <= pit.y * TILE;
+  const inSump = bait && bait.kind === 'gem' && bait.y > (pit.y + pit.h) * TILE;
+  check('the dive is on the wall of the cistern, seen afloat after the drop, over the water, beckoning until the bait in the sump is taken', !!near && open && !!dry && !!inSump, m ? `at ${m.x},${m.y}, until ${m.until}` : 'none');
 }
 
 console.log("-- level one's opening");

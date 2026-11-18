@@ -18,16 +18,21 @@
 //   4. the shaft      a dry shaft too tall for the twin burner, a valve at its foot that lets a
 //                     tank into it, and a window near its top, under the new waterline, into a
 //                     taller chamber that fills to the same line through it
-//   5. the deep       a pool eighteen tiles deep, too deep for a tank, with two overhangs down its
-//                     side to float up against and rest under; a lid of ice on its floor over the
-//                     drain to the last wheel, which opens the door to the exit
+//   5. the deep       a pool eighteen tiles deep, one dive from its surface to its floor, with two
+//                     overhangs down its side to float up against and rest under; a lid of ice on
+//                     its floor over the drain to the last wheel, which opens the door to the exit
 //
-// A dive with the twin burner takes the feet down about 92 pixels before the tank is dry (measured
-// in Node with the made-up liquid of tools/kinds/rig.js, as tools/down.mjs measures the plain pack's
-// 48; 94 on the GPU), and a floating player's feet are 10 to 12 pixels under the surface and their
-// middle 3 to 5. Every depth here is set from those, and from the magnet's reach of 44 pixels: a gem
-// in the water is more than that under a floating player's middle, or it would come up to them
-// without a dive. And water stands lower than it is laid: the real liquid is pressed denser by its
+// The rooms were cut when a dive lasted as long as a tank does in the air, and took the twin
+// burner's feet down about 92 pixels (96 from afloat, in Node; 94 on the GPU). Under water a dive
+// now spends the tank at half the rate (`T.diveLasts`), and with the twin burner takes the feet down
+// about 192 pixels before the tank is dry, in 2.5 seconds (measured in Node with the made-up liquid
+// of tools/kinds/rig.js, as tools/down.mjs measures the plain pack's 104); on the GPU one dive from
+// the deep's surface comes to its floor, 144 pixels down, with about a quarter of the tank left. So
+// no room here asks more than one dive, and each leaves time to spare: what each beat takes is
+// measured by tools/plays/four.mjs. A floating player's feet are 10 to 12 pixels under the surface
+// and their middle 3 to 5, and the magnet reaches 44 pixels: a gem in the water is more than that
+// under a floating player's middle, or it would come up to them without a dive. And water stands
+// lower than it is laid: the real liquid is pressed denser by its
 // own weight, about a tile in eight tiles of water and nine in twenty-seven, so where it stands was
 // measured on the GPU, and that is where the proof is told it stands.
 //
@@ -175,12 +180,12 @@ function build() {
   // tiles down, on the real liquid), so laid to the rim it stands nine tiles under it, at `surface`,
   // eighteen tiles over the floor; every depth here is from there, as it was measured on the GPU.
   // Down its left side two overhangs stand out three tiles, one under the other, with three tiles of
-  // open water beside them to come up by. A dive from the surface (94 pixels for the feet, with the
-  // twin burner) comes in under the first overhang with room to spare, and stops some 38 pixels over
-  // the floor; from under the first, a dive comes in under the second; from under the second, the
-  // floor and the lid in it are 34 pixels down, and the tank has more than half of itself left to
-  // burn with. Off the bottom of its left side, under the second overhang, the sunken chamber with
-  // the golden gem.
+  // open water beside them to come up by. They were cut when a dive from the surface stopped some 38
+  // pixels over the floor, and the way down was a dive in under each in turn. Now one dive held from
+  // the surface goes down the open water and in under the second to the lid on the floor (144 pixels
+  // for the feet, measured on the GPU), with about a quarter of the tank still to burn it with, and
+  // the overhangs are places to rest on the way, no longer the only way down. Off the bottom of its
+  // left side, under the second overhang, the sunken chamber with the golden gem.
   cut(dp.x, AT.rim, dp.x + dp.w - 1, dp.floor - 1);
   for (const y of AT.ledges) fill(dp.x, y, dp.x + 2, y, ROCK);
   const sunk = AT.sunk;
@@ -282,13 +287,22 @@ function build() {
     stages: stages(gems),
     medals: MEDALS,
     splits: SPLITS,
+    // Open to the sky (`src/places.js`): only the last room, so the way out of the flooded
+    // works is the way out into daylight.
+    sky: [{ x: 99, y: 42, w: 15, h: 6 }],
   };
 }
 
 // The wall picture of the down burn, over the slab, where the player stands to read it. It beckons
-// until the slab is burnt into.
+// until the slab is burnt into. And the dive, on the cistern's wall beside the hole the slab leaves,
+// between it and the wall that comes down into the water, a tile over the line the water stands at
+// (clear of its foam) and under the lamp there: where the player floats after the drop. It beckons
+// until the bait in the sump is taken, which only a dive gets.
 function murals() {
-  return [{ kind: 'mural', id: 'mural-down', x: (AT.slab.x + AT.slab.w / 2) * TILE - 23, y: AT.floor * TILE - 34 - 22, show: 'down', until: 'slab' }];
+  return [
+    { kind: 'mural', id: 'mural-down', x: (AT.slab.x + AT.slab.w / 2) * TILE - 23, y: AT.floor * TILE - 34 - 22, show: 'down', until: 'slab' },
+    { kind: 'mural', id: 'mural-dive', x: AT.wall.x * TILE - 46 - 1, y: AT.cistern.line * TILE - 34 - 8, show: 'dive', until: 'gem2' },
+  ];
 }
 
 // Where a run is split, at each of its mechanisms in the order it meets them.
@@ -306,7 +320,9 @@ const SPLITS = [
 // runs in a row reached the exit at 69.8, 70.5 and 70.1 seconds with every gem and every bloom, the
 // golden gem among them; gold a little under that, silver half as long again and bronze twice. That
 // run is moved between the beats rather than flown, and waits on its checks: no person has played
-// against these.
+// against these. Run again the same way on 2026-11-15 once a dive lasted twice as long, the lid now
+// dived for from the surface: 70.2, 70.3 and 70.1 seconds, so the route's time has not moved and the
+// medals stand.
 const MEDALS = [
   { name: 'gold', time: 65 },
   { name: 'silver', time: 105 },
@@ -380,7 +396,7 @@ function lamps() {
     [21, 9],
     [14, 19],
     [26, 31],
-    [20, 21],
+    [20, 19],
     [33, 18],
     [44, 18],
     [45, 38],
