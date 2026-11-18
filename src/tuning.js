@@ -17,6 +17,9 @@ export const T = {
   tankFill: 0.85,
   // Seconds a lone droplet lies on a floor before it dries up.
   dryAfter: 3,
+  // The chance in a substep that a water particle in reach of yellow, or a yellow one in reach of water, or either of green,
+  // turns green. Written into the liquid's shader when the page loads.
+  mix: 0.008,
 
   // Player. Speeds in pixels a second.
   playerW: 10,

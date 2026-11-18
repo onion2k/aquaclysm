@@ -29,8 +29,9 @@ export function band(s) {
   };
 }
 
-// An entry is { x, y, w, h, vx, vy, back, hold, rate } in level pixels and pixels a second, or null
-// for a source that takes nothing back: see `reset` in liquid.js. `rate`, if given, is the most
+// An entry is { x, y, w, h, vx, vy, back, hold, rate, liquid } in level pixels and pixels a second, `liquid`
+// a number from LIQUIDS (the table puts the source's own in, unless it is water's), or null for a source that takes
+// nothing back: see `reset` in liquid.js. `rate`, if given, is the most
 // particles a second it lays back, its own and what cells of the mask that name it swallow for it
 // (LAID_BY in src/levels/grid.js); the rest wait their turn. `kinds` is every kind there
 // is unless a tool hands it others besides, as `createGame` takes them.
@@ -39,6 +40,8 @@ export function returnTable(level, kinds = KINDS) {
   // A kind that gives back nothing (undefined) for a part has the band; null is no inlet at all.
   return sources(level, kinds).map((s) => {
     const said = kinds[s.kind].inlet?.(byId.get(s.id));
-    return said === undefined ? band(s) : said;
+    const entry = said === undefined ? band(s) : said;
+    // Water's entry says nothing of its liquid, as it never did.
+    return entry && s.liquid ? { ...entry, liquid: s.liquid } : entry;
   });
 }

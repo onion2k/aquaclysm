@@ -47,7 +47,7 @@ import four from './four.js';
 import five from './five.js';
 import * as KINDS from '../parts/index.js';
 import { createGame, step, PROBE, PROBES, PACK } from '../game.js';
-import { isSource } from '../level.js';
+import { isSource, LIQUIDS } from '../level.js';
 import { sheet, maskOf, TILE, CELL, CPT, levelSize, ROCK, HATCH, SOLID_WATER, SOLID_PLAYER, DRAIN } from './grid.js';
 import { T } from '../tuning.js';
 import { MAX_SKY } from '../places.js';
@@ -105,6 +105,12 @@ export function checkLevel(entry, most = Infinity) {
   });
   const same = built.splits.filter((s, i) => built.splits.findIndex((t) => t.event === s.event && t.id === s.id) !== i);
   if (same.length) wrong.push(`${name}: two splits are the same event from the same part`);
+  // A liquid is named from the three there are, by a part that pours one: a name not among them, or one said of a part that is no source, is refused by name.
+  for (const p of built.parts) {
+    if (p.liquid === undefined) continue;
+    if (!Object.hasOwn(LIQUIDS, p.liquid)) wrong.push(`${name}: the ${p.kind} "${p.id}" pours "${p.liquid}", and the liquids there are ${Object.keys(LIQUIDS).join(', ')}`);
+    else if (!isSource(KINDS[p.kind], p)) wrong.push(`${name}: the ${p.kind} "${p.id}" says it pours ${p.liquid}, and it is not a source`);
+  }
   built.stages.forEach((s, i) => {
     if (s && s.aside !== undefined && s.aside !== true) wrong.push(`${name}: stage ${i + 1} ("${s.name}") says \`aside: ${JSON.stringify(s.aside) ?? String(s.aside)}\`, and a stage is aside with \`true\` or says nothing`);
   });

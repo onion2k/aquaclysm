@@ -16,7 +16,7 @@
 import './steady.mjs';
 import * as levelModule from '../src/level.js';
 import { buildLevel, seedParticles, sources, sheet, maskOf, TILE, CELL, CPT, W, H, GW, GH, sizeOf, EMPTY, ROCK, GRATE, HATCH, SOLID_WATER, SOLID_PLAYER, DRAIN, ICE } from '../src/level.js';
-import { createGame, step, relay, snapshot, restore, ruleKnobs, listEvents, EVENTS, PACK, probeRects, hits, floatRaft, PROBE, PROBES } from '../src/game.js';
+import { createGame, step, relay, snapshot, restore, ruleKnobs, listEvents, EVENTS, PACK, probeRects, hits, floatRaft, PROBE, PROBES, TINT } from '../src/game.js';
 import { returnTable, band } from '../src/returns.js';
 import { CONTROLS } from '../src/input.js';
 import { explore, met } from './reach.mjs';
@@ -1292,6 +1292,63 @@ console.log("-- a level's size is the level's own");
   const said = checkLevel(asked);
   check('a level whose tiles and mask are not as long as its size says is refused by name', said.length === 2 && said.every((w) => w.startsWith('level "long"')) && /tiles/.test(said[0]) && /mask/.test(said[1]), said.join(' | '));
   check('and every level there is says its size, the size a level has when it says nothing', LEVELS.every((l) => JSON.stringify(l.build().size) === JSON.stringify(sizeOf())), LEVELS.map((l) => `${l.id} ${l.build().size?.w} by ${l.build().size?.h}`).join(', '));
+}
+
+console.log('-- the liquids: a tag says a source and a liquid, a source names its own, and a reading has five numbers');
+{
+  const { LIQUIDS, tagOf, sourceOf: sourceOfTag, liquidOf, TAG_SPAN } = levelModule;
+  const every = [];
+  for (let source = 0; source < 16; source++) for (const liquid of Object.values(LIQUIDS)) every.push([source, liquid]);
+  check(
+    'a tag is its source and liquid and gives them both back, alive or waiting, and a particle gone is neither',
+    every.every(([s, l]) => sourceOfTag(tagOf(s, l)) === s && liquidOf(tagOf(s, l)) === l && sourceOfTag(-tagOf(s, l)) === s && liquidOf(-tagOf(s, l)) === l) && sourceOfTag(0) === -1 && liquidOf(0) === -1,
+    `${every.length} tags`,
+  );
+  check('water\'s tag is what it was: its source plus one', every.filter(([, l]) => l === LIQUIDS.water).every(([s, l]) => tagOf(s, l) === s + 1) && TAG_SPAN >= 16 && Object.keys(LIQUIDS).join() === 'water,yellow,green');
+  // Level one's first tank says it pours yellow: its particles are tagged so, and no other's, and its entry in the table says so and no other's.
+  const lv = { ...real, parts: real.parts.map((p, i) => (i === real.parts.findIndex((q) => levelModule.isSource(kinds[q.kind], q)) ? { ...p, liquid: 'yellow' } : p)) };
+  const first = sources(lv)[0];
+  const laid = seedParticles(lv, 1);
+  const was = seedParticles(real, 1);
+  let wrong = 0;
+  for (let i = 0; i < laid.length / 6; i++) {
+    const tag = laid[i * 6 + 5];
+    const want = was[i * 6 + 5] === 1 ? tagOf(0, LIQUIDS.yellow) : was[i * 6 + 5];
+    if (tag !== want) wrong++;
+  }
+  const table = returnTable(lv);
+  check('a source that says yellow lays yellow particles and no other source does', first.liquid === LIQUIDS.yellow && wrong === 0 && laid.length === was.length && sources(lv).slice(1).every((s) => s.liquid === 0), `${wrong} wrong of ${was.length / 6}`);
+  check('and its entry in the table says yellow, where water\'s entries say nothing, as they did', table[0].liquid === LIQUIDS.yellow && table.slice(1).every((e) => e === null || !('liquid' in e)), JSON.stringify(table.map((e) => e?.liquid ?? null)));
+  const bad = checkLevel({ id: 'purple', name: 'Purple', build: () => ({ ...real, parts: real.parts.map((p, i) => (i === 0 ? { ...p, liquid: 'purple' } : p)) }) });
+  check('a liquid that is not one of the three is refused by name', bad.length === 1 && bad[0].includes('"purple"') && bad[0].includes(real.parts[0].id), bad.join(' | '));
+  const notSource = real.parts.findIndex((q) => !levelModule.isSource(kinds[q.kind], q));
+  const odd = checkLevel({ id: 'odd', name: 'Odd', build: () => ({ ...real, parts: real.parts.map((p, i) => (i === notSource ? { ...p, liquid: 'yellow' } : p)) }) });
+  check('and one said of a part that is no source is refused too', odd.length === 1 && odd[0].includes('not a source'), odd.join(' | '));
+  check('a level with a yellow tank is whole', checkLevel({ id: 'lemon', name: 'Lemon', build: () => lv }).length === 0);
+  // A reading is five numbers, the last two kept beside the others in a longer array of sensors, and nought when the array is not long enough.
+  const seer = { probes: () => [[0, 0, 1, 1]], step(p, ctx) { p.saw = Array.from(ctx.readings[0]); } };
+  const g = createGame(room([{ kind: 'seer', id: 'eye', x: 4, y: 4, w: 1, h: 1 }]), { ...kinds, seer });
+  const slot = g.byId.eye.slot;
+  const plain = nothing();
+  plain.set([5, 6, 7, 8], slot * 4);
+  step(g, {}, plain, nothing(), dt);
+  const bare = g.byId.eye.saw.join();
+  const long = new Float32Array(PROBES * 6);
+  long.set([5, 6, 7, 8], slot * 4);
+  long[TINT + slot * 2] = 3;
+  long[TINT + slot * 2 + 1] = 2;
+  step(g, {}, long, nothing(), dt);
+  const full = g.byId.eye.saw.join();
+  long[TINT + slot * 2] = 1;
+  step(g, {}, long, nothing(), dt);
+  check('a reading is [count, vx, vy, yellow, green], the last two nought for sensors that are four floats each, and live as the sensors change', bare === '5,6,7,0,0' && full === '5,6,7,3,2' && g.byId.eye.saw.join() === '5,6,7,1,2', `${bare}; ${full}; ${g.byId.eye.saw.join()}`);
+  // A part changing its inlet says its liquid on the way to the liquid.
+  const spigot = { source: true, lay: () => {}, step(p, ctx) { ctx.inlet({ x: 1, y: 2, w: 3, h: 4, vx: 0, vy: 0 }); } };
+  const sg = createGame(room([{ kind: 'spigot', id: 'tap', x: 4, y: 4, w: 1, h: 1, liquid: 'yellow' }]), { ...kinds, spigot });
+  const told = [];
+  stepped(sg, 1);
+  relay(sg, { look() {}, source: (i, e) => told.push([i, e.liquid]) });
+  check('and a part that changes its inlet hands on the liquid it pours with it', JSON.stringify(told) === '[[0,1]]', JSON.stringify(told));
 }
 
 console.log(failed ? `\n${failed} failed` : '\nall rules hold');
