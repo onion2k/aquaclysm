@@ -167,6 +167,8 @@ export const HINTS = {
   'rules.gifts.**': { lo: 0.1, note: 'Given to the pack when a gift is taken, and as a level that assumes it is begun: the next gift or restart takes it up.' },
   // The speed water leaves a spout at, the only number of a rule called so.
   'rules.*.speed': { lo: 1, note: 'Told to the liquid as each game is made, and again only when a pump’s turn changes: a restart takes it up.' },
+  // The most a kind lets a level give the player of what it sets (the blocks); held to as each game is made. Said by its number, not its kind: nothing here names one.
+  'rules.*.most': { int: true, lo: 1, min: 1, max: 12, note: 'A level’s count is held to it as each game is made: a restart takes it up.' },
   'rules.heat.near': { lo: 0.01 },
   'rules.heat.far': { lo: 0.01 },
   'rules.heat.cool': { lo: 0.01 },

@@ -39,11 +39,13 @@ export const RECORD = {
   outStep: 1 / 32,
 };
 
-// The controls, in the order of their bits: bit 0 is `left`. tools/watch/check.mjs holds that this is
-// the same set as the controls the settings know. Bit 4 is spare: a fifth control, the freeze tool's,
-// was there once, and recordings already made have it set. It is never written now and never read,
-// so those recordings read as they did, with nothing held in it, and no control may be given it.
-export const HELD = ['left', 'right', 'jet', 'down'];
+// The controls, each with its bit: bit 0 is `left`. tools/watch/check.mjs holds that this is the same
+// set as the controls the settings know. Bit 4 is spare: a control, the freeze tool's, was there once,
+// and recordings already made have it set. It is never written now and never read, so those recordings
+// read as they did, with nothing held in it, and no control may be given it: the placing control,
+// which came after, has the bit after it, 5. A control's bit is `BIT`'s.
+export const HELD = ['left', 'right', 'jet', 'down', 'place'];
+export const BIT = { left: 0, right: 1, jet: 2, down: 3, place: 5 };
 
 const ABC = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
 const VALUE = new Map([...ABC].map((ch, i) => [ch, i]));
@@ -60,12 +62,12 @@ const round3 = (v) => Math.round(v * 1000) / 1000;
 // The controls as bits, and back.
 export function bitsOf(controls) {
   let bits = 0;
-  for (let i = 0; i < HELD.length; i++) if (controls[HELD[i]]) bits |= 1 << i;
+  for (const c of HELD) if (controls[c]) bits |= 1 << BIT[c];
   return bits;
 }
 export function heldAt(bits) {
   const held = {};
-  for (let i = 0; i < HELD.length; i++) held[HELD[i]] = (bits & (1 << i)) !== 0;
+  for (const c of HELD) held[c] = (bits & (1 << BIT[c])) !== 0;
   return held;
 }
 
@@ -97,7 +99,9 @@ function fieldsOf(event) {
 }
 
 // Seven characters, 42 bits, high bits first: x, y, which way the player faces, on the ground and
-// the jet lit; then the burn, swimming, fuel in 32 parts, wet in 16, and the controls held.
+// the jet lit; then the burn, swimming, fuel in 32 parts, wet in 16, and the controls held: the first
+// five bits of them together, and the placing control's, which came after, in the bit under them,
+// which every sample made before it was left empty.
 function sampleOf(p, controls, tall) {
   const pack = tall ? TALL : WIDE;
   const x = clamp(Math.round(p.x) || 0, 0, pack.xMost);
@@ -105,7 +109,7 @@ function sampleOf(p, controls, tall) {
   const a = (x << pack.xAt) | (y << yAt) | (p.facing < 0 ? 4 : 0) | (p.onGround ? 2 : 0) | (p.thrusting ? 1 : 0);
   const fuel = Math.round(clamp(p.fuel, 0, 1) * 31) || 0;
   const wet = Math.round(clamp(p.wet, 0, 1) * 15) || 0;
-  const b = (p.burning ? 1 << 17 : 0) | (p.swimming ? 1 << 16 : 0) | (fuel << 11) | (wet << 7) | (controls << 2);
+  const b = (p.burning ? 1 << 17 : 0) | (p.swimming ? 1 << 16 : 0) | (fuel << 11) | (wet << 7) | ((controls & 31) << 2) | (((controls >> 5) & 1) << 1);
   return ABC[(a >> 18) & 63] + ABC[(a >> 12) & 63] + ABC[(a >> 6) & 63] + ABC[a & 63] + ABC[(b >> 12) & 63] + ABC[(b >> 6) & 63] + ABC[b & 63];
 }
 
@@ -255,7 +259,7 @@ function whatsWrongWith(r, left, size) {
     if (!Array.isArray(r[key])) return `its ${key} are not a list`;
     if (r[key].length > left[key]) return `its ${key} are over the limit for a session`;
   }
-  for (const h of r.held) if (!Array.isArray(h) || h.length !== 2 || !whole(h[0]) || !whole(h[1], 0, 31)) return 'a held entry is not [step, bits]';
+  for (const h of r.held) if (!Array.isArray(h) || h.length !== 2 || !whole(h[0]) || !whole(h[1], 0, 63)) return 'a held entry is not [step, bits]';
   for (const e of r.events) {
     if (!Array.isArray(e) || e.length !== 5 || !whole(e[0]) || !whole(e[1]) || !whole(e[2])) return 'an event is not [step, x, y, type, fields]';
     if (!short(e[3], 1)) return 'an event has a type that is not a short string';
@@ -350,7 +354,7 @@ export function readSamples(run, every = RECORD.every) {
       swim: (b & (1 << 16)) !== 0,
       fuel: ((b >> 11) & 31) / 31,
       wet: ((b >> 7) & 15) / 15,
-      held: heldAt((b >> 2) & 31),
+      held: heldAt(((b >> 2) & 31) | (((b >> 1) & 1) << 5)),
     });
   }
   return out;

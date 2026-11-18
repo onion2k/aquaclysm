@@ -35,7 +35,7 @@
 // settling there; `wet` on a drop lets it end as the player is that wet; `paced` steps the game as at
 // real time while the point is flown to (see `realTime`), for a fall into water a check reads.
 
-const OFF = { left: false, right: false, jet: false, down: false };
+const OFF = { left: false, right: false, jet: false, down: false, place: false };
 const H = 14;
 
 // ---- In the page.

@@ -390,6 +390,11 @@ export function makeLook(level, kinds = KINDS) {
   const tile = (tx, ty) => (tx < 0 || ty < 0 || tx >= size.w || ty >= size.h ? ROCK : level.tiles[ty * size.w + tx]);
   const mask = (cx, cy) => (cx < 0 || cy < 0 || cx >= size.gw || cy >= size.gh ? SOLID_WATER | SOLID_PLAYER : base[cy * size.gw + cx]);
   const open = (cx, cy, solid) => !(mask(cx, cy) & SOLID_WATER) && !solid?.(cx, cy);
+  // More that stops the water than the mask has yet: the cells every kind's `stops` names in the level's
+  // entries (where blocks are planned to be set), which the flood of a source is run through.
+  const planned = new Set();
+  for (const def of level.parts) for (const [cx, cy] of kinds[def.kind]?.stops?.(def) ?? []) planned.add(cy * size.gw + cx);
+  const stopsAt = planned.size ? (cx, cy) => planned.has(cy * size.gw + cx) : null;
   const at = (i) => ({ x: Math.floor((i % size.gw) / CPT), y: Math.floor(Math.floor(i / size.gw) / CPT) });
 
   function flood(from, solid = null) {
@@ -514,7 +519,7 @@ export function makeLook(level, kinds = KINDS) {
   function follow(s, skip = null) {
     const key = `${s.id}\u0000${skip ?? ''}`;
     if (follows.has(key)) return follows.get(key);
-    const went = [flood(s.from)];
+    const went = [flood(s.from, stopsAt)];
     const done = new Set();
     for (let grew = true; grew; ) {
       grew = false;
@@ -522,7 +527,7 @@ export function makeLook(level, kinds = KINDS) {
         if (done.has(c) || c.id === skip || (c.of !== null && c.of !== s.id)) continue;
         if (!went.some((f) => into(f, c.takes))) continue;
         done.add(c);
-        went.push(flood(c.lets));
+        went.push(flood(c.lets, stopsAt));
         grew = true;
       }
     }

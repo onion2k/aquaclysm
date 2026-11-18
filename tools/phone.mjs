@@ -15,10 +15,13 @@
 //   - every on-screen button, at both sizes, with no notch, a notch on the left and one on the
 //     right (the safe area emulated): at least 48 pixels each way, inside the safe area, over no
 //     other button, over none of the readouts (the band they are kept to and every pixel they
-//     drew), and the down burn's middle between 56 and 96 pixels from the jet's, over it; the
+//     drew), the down burn's middle between 56 and 96 pixels from the jet's, over it, and the placing
+//     control's between 72 and 100, level with it and to its left; the
 //     readouts inside the safe area; no button over the player where they stand at the start of
 //     each level; and the share of the picture the buttons cover, said, not judged
-//   - left, right, jet and down held at once by four touches, each let go on its own
+//   - left, right, jet, down and place held at once by five touches, each let go on its own
+//   - the placing control's button not there in a level with no block, there once the game wants it,
+//     and a thumb on it holds the control
 //   - the down burn's button shown only while the game wants it: standing on level two's thin ice
 //     and not on the rock beside it
 //   - the title, the pause and the cleared screen, worked by taps alone at both sizes with the notch
@@ -82,12 +85,14 @@ const FOOT = 21;
 const SIDES = { none: { left: 0, right: 0, top: 0, bottom: 0 }, left: { left: NOTCH, right: 0, top: 0, bottom: FOOT }, right: { left: 0, right: NOTCH, top: 0, bottom: FOOT } };
 const SMALLEST = 48;
 const REACH = [56, 96];
-// Every control the game may want shown, wanted: the down burn held so, since the game works out
-// its own each step from where the player is.
+// The placing control's middle is this far from the jet's, level with it, to its left.
+const BESIDE = [72, 100];
+// Every control the game may want shown, wanted: the down burn and the placing control held so, since
+// the game works out the first each step from where the player is, and the second is a block's to want.
 const WANT = () => {
-  Object.defineProperty(sluice.game.wants, 'down', { get: () => true, set() {}, configurable: true, enumerable: true });
+  for (const name of ['down', 'place']) Object.defineProperty(sluice.game.wants, name, { get: () => true, set() {}, configurable: true, enumerable: true });
 };
-const STEER = ['left', 'right', 'jet', 'down'];
+const STEER = ['left', 'right', 'jet', 'down', 'place'];
 
 const phone = (size, more = {}) => open({ mode: 'dry', viewport: size, context: PHONE, ...more });
 const insets = async (page, inset) => {
@@ -194,7 +199,7 @@ for (const size of SIZES) {
     const at = `${size.width}x${size.height}, notch ${side}`;
     const list = await buttons(page);
     const ids = list.map((b) => b.id).sort().join(',');
-    check(`${at}: in play the steering and pause are the only buttons, with the down burn wanted`, ids === 'down,jet,left,pause,right', ids);
+    check(`${at}: in play the steering and pause are the only buttons, with the down burn and the placing control wanted`, ids === 'down,jet,left,pause,place,right', ids);
     const safe = { x: inset.left, y: inset.top, right: size.width - inset.right, bottom: size.height - inset.bottom };
     for (const b of list) {
       const inside = b.x >= safe.x - 0.01 && b.y >= safe.y - 0.01 && b.x + b.width <= safe.right + 0.01 && b.y + b.height <= safe.bottom + 0.01;
@@ -212,6 +217,10 @@ for (const size of SIZES) {
     const [dx, dy] = middle(list.find((b) => b.id === 'down'));
     const reach = Math.hypot(jx - dx, jy - dy);
     check(`${at}: the down burn's middle is ${REACH[0]} to ${REACH[1]} pixels from the jet's, over it`, reach >= REACH[0] && reach <= REACH[1] && Math.abs(dx - jx) < 1 && dy < jy, `${r1(reach)} pixels, ${r1(jy - dy)} up and ${r1(dx - jx)} across`);
+    const [px, py] = middle(list.find((b) => b.id === 'place'));
+    const beside = Math.hypot(jx - px, jy - py);
+    const [lx, rx] = [list.find((b) => b.id === 'left'), list.find((b) => b.id === 'right')];
+    check(`${at}: the placing control's middle is ${BESIDE[0]} to ${BESIDE[1]} pixels from the jet's, level with it and to its left, and clear of the walk and of the down burn`, beside >= BESIDE[0] && beside <= BESIDE[1] && Math.abs(py - jy) < 1 && px < jx && px > rx.x + rx.width + 40, `${r1(beside)} pixels, ${r1(jy - py)} up and ${r1(jx - px)} to the left; the walk's right edge at ${r1(rx.x + rx.width)}, the placing control's left at ${r1(px - 0)}`);
 
     // The readouts: the band they are kept to on a phone (from the left of the top row to
     // HUD.rowTouch, three rows deep with a split under them), and every pixel they drew.
@@ -229,7 +238,7 @@ for (const size of SIZES) {
     const cover = (b) => Math.max(0, Math.min(b.x + b.width, hud.frame.x + hud.frame.width) - Math.max(b.x, hud.frame.x)) * Math.max(0, Math.min(b.y + b.height, hud.frame.y + hud.frame.height) - Math.max(b.y, hud.frame.y));
     const area = hud.frame.width * hud.frame.height;
     const share = (l) => r1((100 * l.reduce((s, b) => s + cover(b), 0)) / area);
-    say(`${at}: the buttons' boxes cover ${share(list)}% of the picture (${share(list.filter((b) => b.id !== 'down'))}% without the down burn, whose own is ${share(list.filter((b) => b.id === 'down'))}%)`);
+    say(`${at}: the buttons' boxes cover ${share(list)}% of the picture (${share(list.filter((b) => b.id !== 'down' && b.id !== 'place'))}% without the down burn and the placing control, whose own are ${share(list.filter((b) => b.id === 'down'))}% and ${share(list.filter((b) => b.id === 'place'))}%)`);
     await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets: SIDES.none });
     await cdp.detach();
   }
@@ -259,7 +268,7 @@ for (const size of SIZES) {
   }
 }
 
-console.log('\n-- four touches at once');
+console.log('\n-- five touches at once');
 for (const size of SIZES) {
   const tool = await phone(size);
   const { page, read } = tool;
@@ -275,7 +284,7 @@ for (const size of SIZES) {
   const holding = [];
   const touch = (type, points) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: points });
   const seen = [];
-  for (const id of ['left', 'jet', 'right', 'down']) {
+  for (const id of ['left', 'jet', 'right', 'down', 'place']) {
     holding.push(at[id]);
     await touch('touchStart', holding);
     await frames(page);
@@ -283,10 +292,10 @@ for (const size of SIZES) {
     seen.push(`${id} down: ${STEER.filter((k) => h[k]).join('+')}`);
   }
   const all = await held();
-  const four = STEER.every((k) => all[k]);
+  const five = STEER.every((k) => all[k]);
   // Each let go on its own, the others still held. Chromium takes a touch's start as every point
   // now down, and its end as the points lifted.
-  const order = ['jet', 'down', 'left', 'right'];
+  const order = ['jet', 'place', 'down', 'left', 'right'];
   let alone = true;
   for (const id of order) {
     holding.splice(holding.indexOf(at[id]), 1);
@@ -298,8 +307,8 @@ for (const size of SIZES) {
     alone &&= same;
     seen.push(`${id} up: ${STEER.filter((k) => h[k]).join('+') || 'nothing'}`);
   }
-  check(`${size.width}x${size.height}: left, right, jet and down held at once by four touches`, four, seen.slice(0, 4).join('; '));
-  check(`${size.width}x${size.height}: each let go on its own, the rest still held`, alone, seen.slice(4).join('; '));
+  check(`${size.width}x${size.height}: left, right, jet, down and place held at once by five touches`, five, seen.slice(0, 5).join('; '));
+  check(`${size.width}x${size.height}: each let go on its own, the rest still held`, alone, seen.slice(5).join('; '));
   check(`${size.width}x${size.height}: no errors`, tool.errors.length === 0, tool.errors.join(' | '));
   await tool.close();
 }
@@ -338,6 +347,42 @@ for (const size of SIZES) {
   await put(8 * 8);
   const back = await has();
   check(`${size.width}x${size.height}: the down burn's button is not there on rock, is there on ice, burns under a thumb, and goes again on rock`, !onRock && onIce && burnt && !back && (await read(() => sluice.held.down)) === false, `on rock ${onRock}, on the ice ${onIce}, burning under a thumb ${burnt}, back on rock ${back}`);
+  check(`${size.width}x${size.height}: no errors`, tool.errors.length === 0, tool.errors.join(' | '));
+  await tool.close();
+}
+
+console.log('\n-- the placing control shown only while it is wanted');
+for (const size of SIZES) {
+  // Level one has no block, so the game never wants it: no button. Wanted, it is there, and a thumb on it holds the
+  // control; once it is not wanted again the button goes, and lets go of what it held.
+  const tool = await phone(size);
+  const { page, read } = tool;
+  await frames(page, 4);
+  const has = async () => (await buttons(page)).some((b) => b.id === 'place');
+  const never = await has();
+  await read(WANT);
+  await frames(page, 3);
+  const wanted = await has();
+  const box = (await buttons(page)).find((b) => b.id === 'place');
+  let held = false;
+  const cdp = await page.context().newCDPSession(page);
+  if (box) {
+    const [x, y] = middle(box);
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y, id: 1 }] });
+    await frames(page, 3);
+    held = (await read(() => sluice.held.place)) === true;
+  }
+  await read(() => {
+    for (const name of ['down', 'place']) {
+      delete sluice.game.wants[name];
+      sluice.game.wants[name] = false;
+    }
+  });
+  await frames(page, 3);
+  const gone = !(await has());
+  const letGo = (await read(() => sluice.held.place)) === false;
+  await cdp.detach();
+  check(`${size.width}x${size.height}: the placing control's button is not there with no block to set, is there once wanted, holds the control under a thumb, and goes, letting go, when it is not wanted`, !never && wanted && held && gone && letGo, `before ${never}, wanted ${wanted}, held ${held}, then gone ${gone}, let go ${letGo}`);
   check(`${size.width}x${size.height}: no errors`, tool.errors.length === 0, tool.errors.join(' | '));
   await tool.close();
 }

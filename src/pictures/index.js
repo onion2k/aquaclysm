@@ -99,3 +99,4 @@ export { default as mural } from './mural.js';
 export { default as pipe } from './pipe.js';
 export { default as scales } from './scales.js';
 export { default as vine } from './vine.js';
+export { default as block } from './block.js';

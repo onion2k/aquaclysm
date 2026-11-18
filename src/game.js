@@ -191,10 +191,11 @@ export function createGame(level, kinds = KINDS) {
     kit,
     pack: { ...PACK },
     // The controls beyond left, right and jet that the game wants shown, by name: the page shows a
-    // control's button only while it is wanted here. Only `down` is, worked out with the player each
+    // control's button only while it is wanted here. `down` is worked out with the player each
     // step: wanted in water, over ice the burn can reach, and while it burns, so that a thumb on it
-    // is not let go of as the last of the ice melts.
-    wants: { down: false },
+    // is not let go of as the last of the ice melts. `place` is a part's to want (`ctx.want`): the
+    // block's, for as long as the level has one.
+    wants: { down: false, place: false },
     // Where a part asked this step to be shown the liquid, in level pixels { x, y }, or null; and
     // the inlets parts changed this step, each { source, entry }. Both are emptied at the start
     // of every step, and `relay` hands them to the liquid.
@@ -773,8 +774,12 @@ function context(g, wired) {
       g.wonAt = g.time;
       g.events.push({ type: 'win', x: box.x + (box.w ?? 0) / 2, y: box.y + (box.h ?? 0) / 2, id: part.id });
     },
-    // The controls held this step, { left, right, jet, down }, to be read and not written.
+    // The controls held this step, { left, right, jet, down, place }, to be read and not written.
     input: NO_INPUT,
+    // Says a control is wanted shown on the page, or no longer: `name` one of `g.wants`' own.
+    want(name, on) {
+      if (Object.hasOwn(g.wants, name)) g.wants[name] = !!on;
+    },
     // The last window of the liquid's density to land, or null: { x0, y0, w, h, cells, stamp },
     // its corner and size in cells, the particles in each cell row by row, and a count that
     // rises with every window that lands. It is a few steps old, of the place it was asked for,
