@@ -6,12 +6,13 @@
 // Each case is { rule, holder, broke, says, make(broken) }: the lesson, the kind (or 'the level')
 // whose rule holds it, what was done to break it, a pattern the sentence it gives must match, and
 // the level, broken or put right.
-import { sheet, maskOf, TILE, W, H, ROCK, METAL, GRATE, EMPTY } from '../../src/levels/grid.js';
+import { sheet, maskOf, TILE, W, H, ROCK, METAL, GRATE, GLASS, HATCH, EMPTY } from '../../src/levels/grid.js';
 import { T } from '../../src/tuning.js';
 import { PIPE_CASES } from './pipe.js';
 import { CARRY_CASES } from './carry.js';
 import { SCALES_CASES } from './scales.js';
 import { VINE_CASES } from './vine.js';
+import { WIRING_CASES } from './wiring.js';
 
 // A level of rock with one room cut out of it, x 2 to 60 and rows 2 to 55, its floor the top of row
 // 56; `paint` lays the rest. The player stands at its left.
@@ -143,6 +144,16 @@ const wells = (id, n) =>
     return Array.from({ length: n }, (_, i) => ({ kind: 'well', id: `well${i}`, x: 3 + i * 5, y: 46, w: 4, h: 10 }));
   });
 
+// A glass wall with a door of hatch hung in its foot, `tall` tiles of it, and a floor of hatch (one
+// tile tall, which is no door) running off it. Broken, the door is three tiles; a door is two.
+const doorRoom = (id, tall) =>
+  level(id, ({ fill }) => {
+    fill(30, 30, 30, 55 - tall, GLASS);
+    fill(30, 56 - tall, 30, 55, HATCH);
+    fill(31, 55, 40, 55, HATCH);
+    return [];
+  });
+
 // A plain room that says where it is open to the sky.
 const open = (id, sky) => ({ ...level(id, () => []), sky });
 const boxes = (n) => Array.from({ length: n }, (_, i) => ({ x: 2 + i * 6, y: 2, w: 5, h: 10 }));
@@ -178,8 +189,10 @@ export const CASES = [
   { rule: 'sixteen sources at most', holder: 'the level', broke: 'seventeen pools', says: /has 17 sources of water, and the liquid takes 16/, make: (b) => pools('budget-sources', b ? 17 : 16) },
   { rule: 'particles near what has held a frame', holder: 'the level', broke: 'sixteen pools five tiles deep', says: /lays \d+ particles, and a level is held to 20000/, make: (b) => pools('budget-particles', 16, b ? 5 : 4) },
   { rule: 'thirty-two sensors at most', holder: 'the level', broke: 'thirty wells', says: /asks for 33 sensors, three of them the player's, and the liquid counts in 32/, make: (b) => wells('budget-sensors', b ? 30 : 29) },
+  { rule: 'a run of hatch up a wall is a door, two tiles tall at most', holder: 'the level', broke: 'a door of hatch three tiles tall', says: /a door of hatch at tile 30, 53 is 3 tiles tall/, make: (b) => doorRoom('door-tall', b ? 3 : 2) },
   ...PIPE_CASES,
   ...CARRY_CASES,
   ...SCALES_CASES,
   ...VINE_CASES,
+  ...WIRING_CASES,
 ];

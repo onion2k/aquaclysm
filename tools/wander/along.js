@@ -106,7 +106,7 @@ export const isAside = (s) => s?.aside === true;
 // Whose question is asked at the level's stage `i`: its own, unless it is aside; then the main
 // line's, the last stage before it that is not aside. Before it in the play's order where the play
 // has said which stages it came to (`cameFrom`, their indices in the order it came to them, this one
-// left out): level three's play comes to "the well full" after "along the corridor, no frost",
+// left out): level three's play comes to "the well full" after "along the corridor",
 // though the list has "the door wound" between, and asking at the well for the door wound's
 // door would ask for a door the play has not yet wound. With nothing come to, the last before it in
 // the level's list; with none there either, its own.

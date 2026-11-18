@@ -124,42 +124,41 @@ const at = (level, x, y) => {
 }
 
 {
-  // Level three's "frost stood" works the frost, which is no goal, and the pit over the shaft's top
-  // (`column`, the shaft full, which is what the frost's plug does): a stage is come to only when its
-  // frost stands where the stage's proof stands it, which the frost's own field says. At the start
-  // nothing is due, and the first lever, which only frost standing lets the player get to, is not.
+  // Level three's "the shaft full" is worked by the first lever and the pit over the shaft's top
+  // (`column`, the shaft full, which is what the lever's feed does): a stage is come to only when both
+  // read as worked. At the start nothing is due but the gems, and the fork's lever, which only the full
+  // shaft lets the player get to, is not; the lever thrown and the shaft not yet full, it is not; both,
+  // it is.
   const level = buildLevel('three');
   const g = createGame(level);
   const fresh = snapshot(g);
   const start = dueGoals(level, fresh);
-  check('level three at its start: the first lever is not due, since "frost stood" is not come to by a guess', !start.due.includes('lever1') && !start.stages.includes('frost stood'), `${start.stages.join(', ')}: ${start.due.join(', ') || 'nothing due'}`);
-  const k = g.parts.findIndex((p) => p.id === 'frost');
+  check('level three at its start: the fork\'s lever is not due, since "the shaft full" is not come to by a guess', !start.due.includes('lever1') && !start.stages.includes('the shaft full'), `${start.stages.join(', ')}: ${start.due.join(', ') || 'nothing due'}`);
+  const k = g.parts.findIndex((p) => p.id === 'lever0');
   const c = g.parts.findIndex((p) => p.id === 'column');
-  const worked = structuredClone(fresh);
-  KINDS[g.parts[k].kind].work(worked.parts[k]);
+  const thrown = structuredClone(fresh);
+  Object.assign(thrown.parts[k], { on: true, out: 1 });
+  const part = dueGoals(level, thrown);
+  check('with the first lever thrown and the shaft not yet full, "the shaft full" is not come to and the fork\'s lever is not due', !part.due.includes('lever1') && !part.stages.includes('the shaft full'), `${part.stages.join(', ')}: ${part.due.join(', ') || 'nothing due'}`);
+  const worked = structuredClone(thrown);
   // The pit full, as the carry's wait reads a vessel: its `out` at its top.
   Object.assign(worked.parts[c], { out: 1 });
   const stood = dueGoals(level, worked);
-  check('with the frost standing where the proof stands it and the shaft full, "frost stood" is come to and the first lever is due', stood.due.includes('lever1') && stood.stages.includes('frost stood'), `${stood.stages.join(', ')}: ${stood.due.join(', ')}`);
-  const some = structuredClone(worked);
-  const f = some.parts[k].f;
-  f.cells = f.cells.map((c, i) => (i % 2 ? 0 : c));
-  const part = dueGoals(level, some);
-  check("and with half of it gone, as a player's frost would stand, it is not", !part.due.includes('lever1') && !part.stages.includes('frost stood'), `${part.stages.join(', ')}: ${part.due.join(', ') || 'nothing due'}`);
+  check('with the first lever thrown and the shaft full, "the shaft full" is come to and the fork\'s lever is due', stood.due.includes('lever1') && stood.stages.includes('the shaft full'), `${stood.stages.join(', ')}: ${stood.due.join(', ')}`);
 }
 
 {
   // Along a play, what is asked at a stage is from the stage the play names, and those after it as
-  // far as its proof got: level three told it is at its start asks for the coil, and never the first
-  // lever, which the start's proof does not get to; told it is at "frost stood", with the game as
-  // fresh as at the start, it believes the play and asks for the first lever.
+  // far as its proof got: level three told it is at its start asks for the first lever, and never the
+  // fork's, which the start's proof does not get to; told it is at "the shaft full", with the game as
+  // fresh as at the start, it believes the play and asks for the fork's lever.
   const level = buildLevel('three');
   const fresh = snapshot(createGame(level));
   const say = (a) => `${a.by}: ${a.asked.map(nameOf).join(', ') || '-'}`;
-  const a0 = askedAt(level, stageIndex(level, 'start'), fresh, { reached: new Set(['coil']), rested: [], maxX: 0 });
-  check("along the play at level three's start, the coil is asked for, and not the first lever", say(a0) === 'on: coil', say(a0));
-  const a2 = askedAt(level, stageIndex(level, 'frost stood'), fresh, { reached: new Set(['lever1']), rested: [], maxX: 0 });
-  check('and told it is at "frost stood", the first lever is due, though the frost reads as not stood', say(a2) === 'due: lever1', say(a2));
+  const a0 = askedAt(level, stageIndex(level, 'start'), fresh, { reached: new Set(['lever0']), rested: [], maxX: 0 });
+  check("along the play at level three's start, the first lever is asked for, and not the fork's", say(a0) === 'due: lever0', say(a0));
+  const a2 = askedAt(level, stageIndex(level, 'the shaft full'), fresh, { reached: new Set(['lever1']), rested: [], maxX: 0 });
+  check('and told it is at "the shaft full", the fork\'s lever is due, though the shaft reads as not full', say(a2) === 'due: lever1', say(a2));
 }
 
 {
@@ -300,11 +299,12 @@ const at = (level, x, y) => {
   const one = uncarried(buildLevel('one')).map((c) => c.stage);
   const two = uncarried(buildLevel('two')).map((c) => c.stage);
   check('the plain carry comes to all of level one, and to nothing of level two after its start', !one.length && two.join() === 'gate open,the twin burner held,the magnet held,the fall melted, the door open,the route for the quick', `one: ${one.join(', ') || 'none'}; two: ${two.join(', ')}`);
-  // Level three's "frost stood" is worked by frost, which only the player makes and which no wait for
-  // the water can see stand as the proof stands it: the plain carry cannot come to it, nor to what
-  // follows it, and the level is swept along its play.
+  // Level three's "the shaft full" is worked by a lever, a goal the carry sets the player down on, and
+  // the pit the lever's water fills: the plain carry comes to it and to all of level three, which with
+  // the frost it had was swept along its play (the frost it worked is made by the player alone, and no
+  // wait for the water sees it stand as the proof stands it).
   const three = uncarried(buildLevel('three'));
-  check('the plain carry cannot come to level three\'s "frost stood", worked by frost the player alone makes', three.some((c) => c.stage === 'frost stood'), three.map((c) => `${c.stage}: ${c.why}`).join('; ') || 'none');
+  check("the plain carry comes to all of level three now that a lever fills the shaft, where the frost that did it was the player's alone", !three.length, three.map((c) => `${c.stage}: ${c.why}`).join('; ') || 'none');
 }
 
 {
@@ -438,7 +438,7 @@ const at = (level, x, y) => {
   await sweepAlong({ keep: async () => ({ x: quiet.x }), put: async (k) => (quiet.log.push('put'), (quiet.x = k.x)), sweep: async () => (quiet.x = 99) });
   check('a sweep that changed nothing is put back at its end all the same', quiet.log.join() === 'put' && quiet.x === 0, `${quiet.log.join(', ')}; the player at ${quiet.x}`);
   const checks = [
-    { name: 'the coil is taken', ok: true },
+    { name: 'the first lever is thrown', ok: true },
     { name: 'the fountain carries the player up again', ok: false },
     { name: 'the second lever is thrown', ok: false },
   ];
@@ -455,7 +455,7 @@ const at = (level, x, y) => {
   // pixels from where the player stands, the forecast says nothing changes, though the tipper swings
   // in the span; set down on a gem, it says the gem, and not the tipper. The forecast was once taken
   // against the game as it was kept, and said "tipper cells" of 49 places of 85. The gem is the one
-  // high in the coil room's bay: the first gem is in the glass shaft, four pixels from its wall, and a
+  // high in the first room's bay: the first gem is in the glass shaft, four pixels from its wall, and a
   // player set down with their middle on it is in the glass, which is no set-down at all.
   const level = buildLevel('three');
   const g = createGame(level);
@@ -568,12 +568,12 @@ const at = (level, x, y) => {
   );
   const own = askedAlong(level, pumped, fresh, proofs, [0, 1]);
   check('a stage that is not aside asks its own question, and leaves out what an aside after it reaches', own.question === pumped && !own.asked.some((t) => nameOf(t) === 'the top of the golden shaft'), `the question of "${level.stages[own.question]?.name}": ${say(own)}`);
-  // Level three's play comes to "the well full" after "along the corridor, no frost": the main line
+  // Level three's play comes to "the well full" after "along the corridor": the main line
   // before it in the play's order, and not "the door wound", which the list has between.
   const three = buildLevel('three');
   const well = stageIndex(three, 'the well full');
-  const past = stageIndex(three, 'along the corridor, no frost');
-  const q = questionOf(three, well, [0, 1, stageIndex(three, 'frost stood'), past]);
+  const past = stageIndex(three, 'along the corridor');
+  const q = questionOf(three, well, [0, 1, stageIndex(three, 'the shaft full'), past]);
   check('an aside stage asks the question of the main line stage the play came to before it, in the play\'s order', q === past && questionOf(three, well) === stageIndex(three, 'the door wound'), `"${three.stages[q].name}"; with no play, "${three.stages[questionOf(three, well)].name}"`);
   // Carried, the goals due leave an aside stage out: level one with its secret shaft flooded has come
   // to "pit flooded, shaft dry" on the main line, and the way out and the fourth valve are due.

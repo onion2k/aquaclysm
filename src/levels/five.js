@@ -163,7 +163,10 @@ function build() {
   drain(mt.x - 1, mt.x + mt.w - 2, F);
   const leak = { x: mt.x + mt.w - 1, y: F, w: 2, h: 1 };
   cut(leak.x, leak.y, leak.x + leak.w - 1, leak.y);
-  const lever1 = { kind: 'lever', id: 'lever1', ...AT.lever1 };
+  // The line of lamps from the first lever to the first flap goes up the pump room's left wall and
+  // then through the slab's rock, where the worked-out route would climb the middle of the room, over
+  // the mural of the pump (the picture's `wire`, in tiles).
+  const lever1 = { kind: 'lever', id: 'lever1', ...AT.lever1, wire: { flap1: [{ x: 72, y: 55 }, { x: 72, y: 37 }, { x: 79.5, y: 37 }] } };
   // The well, glass in the room and cut through the slab, its top open only to the second flap's
   // pocket; its floor over the passage. Full, it runs over into a drain at the top of its far wall.
   const w2 = AT.well2;
@@ -241,12 +244,22 @@ function build() {
   fill(h2.x - 3, h2.y, h2.x - 3, sl.y1, ROCK);
   fill(h2.x - 2, h2.y + 3, h2.x - 2, sl.y1 + 1, ROCK);
   const flap2 = { kind: 'flap', id: 'flap2', from: 'lever2', x: h2.x, y: h2.y, len: 2, a: 225, b: 315 };
-  const lever2 = { kind: 'lever', id: 'lever2', ...AT.lever2 };
-  // Each stream crosses the upper floor between walls of hatch, so that neither splashes onto the
-  // other's grate, and the player walks through them.
-  fill(sm.o0 - 1, u.roof, sm.o0 - 1, sl.y0 - 1, HATCH);
-  fill(sm.o1 + 1, u.roof + 1, sm.o1 + 1, sl.y0 - 1, HATCH);
-  fill(hd.x0, hd.y1 + 1, hd.x0, sl.y0 - 1, HATCH);
+  // The second lever's line runs through the slab's rock under the upper floor, and not down through
+  // the alcove under it and across the meter's glass (the picture's `wire`, in tiles).
+  const lever2 = { kind: 'lever', id: 'lever2', ...AT.lever2, wire: { flap2: [{ x: 74, y: 32 }, { x: 85.5, y: 32 }] } };
+  // Each stream crosses the upper floor between walls of glass, so that neither splashes onto the
+  // other's grate, and the player walks through them by a door at the foot of each, two tiles tall.
+  // A hatch is a door, and a door is a player's height: the player is 14 px and a tile 8. These
+  // were hatch the whole way up, 7, 6 and 22 tiles of it, each swinging as one plate; the owner
+  // play-tested and said there should never be a place where more than a character height door
+  // opens (2026-11-18), so a run of hatch up a wall is two tiles tall at most (levels' lint).
+  const curtain = (x, y0) => {
+    fill(x, y0, x, sl.y0 - 3, GLASS);
+    fill(x, sl.y0 - 2, x, sl.y0 - 1, HATCH);
+  };
+  curtain(sm.o0 - 1, u.roof);
+  curtain(sm.o1 + 1, u.roof + 1);
+  curtain(hd.x0, hd.y1 + 1);
 
   // Beat 3, the trough: two tiles of water over a floor of hatch, under a low roof, from the lift's
   // top to the far floor. What the small stream brings it runs over onto a drain at the far end;
@@ -370,7 +383,7 @@ function build() {
   ].map(([x, ground], i) => ({ kind: 'sprout', id: `sprout${i + 1}`, x, y: ground - T.sproutH / 2 }));
 
   const valve1 = { kind: 'valve', id: 'valve1', x: AT.riser1 * TILE, y: F * TILE - 16, w: 16, h: 16 };
-  const mains = { kind: 'lever', id: 'mains', ...MAINS, on: true };
+  const mains = { kind: 'lever', id: 'mains', ...MAINS, on: true, wire: false };
   const parts = [
     pipe1,
     lifter,
