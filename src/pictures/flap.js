@@ -85,6 +85,8 @@ export default {
     x.fillStyle = C.silver;
     for (const [rx, ry] of [[-4, -3], [3, -3], [-4, 3], [3, 3]]) x.fillRect(hx + rx, hy + ry, 1, 1);
   },
+  // A wire from a lever ends at the hinge, which is the part of it that does not move.
+  socket: (f) => ({ x: f.x * TILE, y: f.y * TILE }),
   front(ctx, f, game, view) {
     const d = drawn(f, f.at);
     if (!seen(view, d.x, d.y, d.w, d.h)) return;

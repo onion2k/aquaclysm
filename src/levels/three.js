@@ -332,7 +332,7 @@ function build() {
   carve(147, 42, 165, a.low - 1);
 
   const parts = [
-    { kind: 'lever', id: 'mains', x: a.mains.x, y: a.floor + 1, on: true },
+    { kind: 'lever', id: 'mains', x: a.mains.x, y: a.floor + 1, on: true, wire: false },
     // The feed to the shaft (see the feed). A pipe is among the first fifteen sources, so it comes
     // before the tanks.
     {
@@ -353,7 +353,9 @@ function build() {
     upper,
     forkTank,
     pool,
-    { kind: 'lever', id: 'lever1', ...a.lever1 },
+    // The line of lamps from the first lever to the first flap goes up inside the rock, round the well
+    // (the picture's `wire`, in tiles): the worked-out route would run through the well's glass.
+    { kind: 'lever', id: 'lever1', ...a.lever1, wire: { flap1: [{ x: 54, y: 19 }, { x: 56, y: 19 }, { x: 56, y: 11.5 }] } },
     { kind: 'lever', id: 'lever2', ...a.lever2 },
     { kind: 'flap', id: 'flap1', from: 'lever1', ...a.hinge, len: 3, a: 315, b: 225 },
     { kind: 'flap', id: 'flap2', from: 'lever2', ...a.hinge2, len: 2, a: 315, b: 225 },

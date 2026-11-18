@@ -26,6 +26,13 @@
 //                        rgb): `light` is one of its own `knobs.lights`, as `LIGHTS` in
 //                        src/lights.js has them, { radius, strength, rgb, shadow }, its strength
 //                        times `scale` (1 if not said), in its own colour unless `rgb` is given.
+//   socket(part)         where a wire from a lever ends on it, { x, y } in level pixels, asked of the
+//                        level's entry: the larger lamp the lever's line of lamps runs to, so that what
+//                        a lever changes is seen to be it. A part a lever drives must give one, which
+//                        tools/kinds/lever.mjs holds of every real level.
+//   wiredFrom(part)      the ids of the parts it answers beside its `from`, asked of the level's entry:
+//                        `place.driven` has it among what each of them drives, so a lever's wire
+//                        runs to it (a pipe: the part that pumps it).
 //   pours(part)          where liquid falls from it, as [{ x, y }] in level pixels, for whatever
 //                        hangs a lamp or a housing clear of a stream.
 //   keep(part)           the room it keeps clear of the stage's own things, each a list of boxes

@@ -43,6 +43,8 @@ export default {
     drawPlug(ctx, t, game.time, view);
     drawGauge(ctx, t, game.byId[t.from], view);
   },
+  // A wire from a lever ends just under the middle of the plug, where the water will come from.
+  socket: (t) => ({ x: (t.plug.x + t.plug.w / 2) * TILE, y: (t.plug.y + 1) * TILE + 4 }),
   // Water falls from the middle of the plug.
   pours: (t) => [{ x: (t.plug.x + t.plug.w / 2) * TILE, y: t.plug.y * TILE }],
   keep: (t) => ({

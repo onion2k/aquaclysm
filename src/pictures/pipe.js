@@ -174,6 +174,9 @@ export default {
     return [{ x: (p.spout.x + 0.5 + dx * 0.5) * TILE, y: (p.spout.y + 0.5 + dy * 0.5) * TILE }];
   },
   // No chain hangs through it.
+  // A wire from a lever ends at the spout, and a lever that pumps the pipe is wired to it.
+  socket: (p) => ({ x: Math.round((p.spout.x + 0.5) * TILE), y: Math.round((p.spout.y + 0.5) * TILE) }),
+  wiredFrom: (p) => (p.pump !== undefined && p.pump !== null ? [p.pump] : []),
   keep: (p) => ({ chains: runsOf(p).runs.map((r) => around((r.a.x + r.b.x) / 2, (r.a.y + r.b.y) / 2, Math.max(Math.abs(r.b.x - r.a.x), Math.abs(r.b.y - r.a.y)) / 2 + 8)) }),
 };
 
