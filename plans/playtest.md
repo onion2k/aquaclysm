@@ -1,6 +1,6 @@
 # Play test of 18 November: lights from a lever, doors a player's height, and no freeze tool
 
-State: landed 2026-11-18, all eleven parts on `main`. The full check on the CPU adapter runs behind the last push, and its result is in the report of that day.
+State: landed 2026-11-18, all eleven parts on `main`. The full check on the CPU adapter held all twenty stages behind the last push (`32a8c41`, 69 minutes).
 
 ## Context
 
@@ -259,4 +259,4 @@ Out of scope: Pumphouse's trough; any other level's layout; the liquid's window;
   down button under a thumb failed (`true true false true`), and nothing after it was run. The check
   was at fault, not the game: it wrote the want false between two steps, and a frame with no step in
   it dropped the thumb. It now waits on the game (branch `thumb`: 4 runs of 4, and seen failing with
-  the burn taken out of what is wanted). The full check was begun again after that push.
+  the burn taken out of what is wanted). The full check was begun again after that push, every stage run whether or not one before it failed, and all twenty held: 69 minutes, the lens 27 of them, the seven kinds' checks on the liquid 24, level one's play 4. The user then said a full check behind every push is wasteful, and it is now run only when they ask (`CLAUDE.md`, "How a change lands").

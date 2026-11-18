@@ -1,7 +1,7 @@
 // What a change must pass before it lands: from the files it touches to the checks that hold
 // them. tools/land.mjs asks this, runs the quick check and then what is named here, and that is
 // the whole of what a change waits for. The full check (`npm run full`, on the CPU adapter) is run
-// behind it, after the push.
+// only when the user asks for it.
 //
 // The map errs one way only. A file no rule knows is held by every check, so a new file costs
 // time until it is given a line here, and never slips through. A rule is added to make a kind of
