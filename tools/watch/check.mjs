@@ -238,7 +238,7 @@ check('the valve rose, and is in outs on the step it rose', !!rose && !!run && r
   // A made-up part that eases to 0.99 a hundredth a step and stops there: where it rests is written.
   const level = buildLevel('one');
   const part = { id: 'easing', out: 0 };
-  const g = { level, parts: [part], player: { x: 10, y: 10, fuel: 1, wet: 0, facing: 1 }, events: [] };
+  const g = { level, size: level.size, parts: [part], player: { x: 10, y: 10, fuel: 1, wet: 0, facing: 1 }, events: [] };
   const r = createRecording({ id: ID, began: 0, facts: FACTS });
   r.begin(g, 0);
   for (let n = 0; n < 140; n++) {
@@ -386,6 +386,21 @@ if (process.argv.includes('--write-corpus')) {
   const spare = got.recording?.runs[0].held.filter(([, bits]) => bits & 16) ?? [];
   check('the corpus, written with the freeze tool in the game, has its spare bit set and reads with it unused', spare.length > 0 && readSamples(got.recording.runs[0]).every((s) => !('freeze' in s.held)), `${spare.length} entries with bit 16`);
   check("the corpus's first sample is the level start", first?.x === Math.round(level.start.x) && first?.y === Math.round(level.start.y));
+}
+
+// The corpus of a level of another size (tools/tall.mjs --write-corpus): a run of a level taller than it is wide says `tall: true`
+// and keeps y in eleven bits, and every later version must still read it as it did, beside the version-1 corpus that has no such run.
+{
+  let raw = null;
+  try {
+    raw = JSON.parse(readFileSync(new URL('./corpus/v1-tall.json', import.meta.url), 'utf8'));
+  } catch {}
+  const got = raw ? cleanRecording(raw) : { refused: 'the corpus file is missing or is not JSON' };
+  check('the tall corpus is not refused, and its run says it is of a tall level', !!got.recording && got.recording.runs[0].tall === true, got.refused);
+  const read = got.recording ? readSamples(got.recording.runs[0]) : [];
+  check('its samples read back past 1,023 pixels down, from the ledge it began on', read.length === 117 && read[0].x === 240 && read[0].y === 160 && Math.max(...read.map((s) => s.y)) === 1412, `${read.length} samples, the first at ${read[0]?.x}, ${read[0]?.y}, the deepest at ${Math.max(...read.map((s) => s.y))}`);
+  const wide = got.recording ? cleanRecording({ ...raw, runs: [{ ...raw.runs[0], level: 'one' }] }) : { refused: 'none' };
+  check('and held to a wide level\'s size it is refused by name, as is a run that says `tall` of anything but true', /outside the level/.test(wide.refused ?? '') && /its tall is not true/.test(cleanRecording({ ...raw, runs: [{ ...raw.runs[0], tall: 1 }] }).refused ?? ''), wide.refused);
 }
 
 // Its size: a played minute, in bytes, printed and not held to.

@@ -15,14 +15,14 @@ is being grown; _What is not held_ is long.
 
     node serve.mjs            the game at http://localhost:5190 (or $PORT); every session played from it is kept in recordings/
     npm run check             the quick check: every module parses, then steady, rules, lint, golden, jet, down, unstick, slots, sparks, drawn, shapes, reach of every level (its
-                              stages on worker threads), the wander's Node check, the recording's two (tools/watch/check.mjs, server.mjs), the check of the map below, and every kind's Node check, tools/kinds/<k>.mjs
+                              stages on worker threads), the wander's Node check, the recording's two (tools/watch/check.mjs, server.mjs), a level of another size (tools/tall.mjs), the check of the map below, and every kind's Node check, tools/kinds/<k>.mjs
                               (156 s on 2026-11-15, with five levels)
     npm run land              what a change waits for before it lands: the quick check, then the checks that hold the files it touched
                               since origin/main (tools/touched.js says which), the liquid ones on the GPU, with the time each took.
                               --list says what would run and why and runs nothing; --all runs every one (26 min on 2026-11-15);
                               a file named is asked about as if it had changed. Words alone: the quick check. A level: about 8 min.
     npm run full              the full check: the quick check, then house, settings, phone, pad, pilot, kept, the recording in a page (tools/watch/dry.mjs), panel, hear, liquid, lens, every kind's
-                              check on the real liquid (tools/kinds/<k>/liquid.mjs) and level one's play, on the CPU adapter: run only when the user asks
+                              check on the real liquid (tools/kinds/<k>/liquid.mjs), a level of another size on it (tools/tall/liquid.mjs) and level one's play, on the CPU adapter: run only when the user asks
                               for it (69 min on 2026-11-18, 27 of them the lens and 24 the seven kinds' checks on the liquid; about 100 on 2026-11-15)
     node tools/play.mjs --gpu the same play on the machine's GPU, at four times speed (~15 s); --speed 1 is real time;
                               --keep saves the game and its water at each stage, --from "<stage>" begins there (seconds)
@@ -33,6 +33,12 @@ is being grown; _What is not held_ is long.
     node tools/golden.mjs     a recorded trace of level one, in Node; --check fails at the first step that differs
     node tools/down.mjs       the down burn, in Node: standing, falling, diving, and never a way up; with down unpressed
                               the game is step for step what it was
+    node tools/tall.mjs       a level of another size, in Node: a made-up level 64 by 180 (tools/tall/level.js) built and checked, its flood,
+                              its snapshot, a field in the last row, the proof's search to its exit, the two limits on size (11,520 tiles, 255
+                              a side), and what is kept of a run on it: a ghost, a save and a session recording that reach past 1,023 pixels;
+                              --write-corpus writes the recording that tools/watch/check.mjs keeps reading
+    node tools/tall/liquid.mjs  that level on the real liquid (--gpu), in one page between two plays of level one: the liquid, the post pass and
+                              the camera made again for each size, water counted below row 64 and coming back to its tank, the window agreeing
     node tools/unstick.mjs    a solid that moves into the player puts them in the nearest free spot, never through a wall
     node tools/jet.mjs        the jetpack, in Node: for every pack a gift can make, no way of tapping climbs higher
                               than holding, and a caught fall and a hover are what they were
@@ -147,7 +153,11 @@ nothing else running.
   `sluice.save.v2`: `{ v: 2, found: [gift, …], levels: { one: { time, gems, blooms, gold, splits, ghost } } }`
   (`splits` a list of up to sixteen clocks, one for each entry in the level's `splits`), a
   best for each level by its id. The older `sluice.best.v1` still loads into level `one`
-  and is never written. Everything read back is treated as if anyone had written it.
+  and is never written. Everything read back is treated as if anyone had written it. A ghost is
+  held to the size of the level it belongs to, found by the level's id (`sizeOfLevel` in
+  `src/levels/index.js`; a level not in the registry keeps no ghost); one of a level taller than it
+  is wide says `tall: true`, and keeps x in ten bits and y in eleven, where ten bits of y stop at 1,023
+  pixels. A record that says nothing reads as it always did.
 - **The front of house:** `src/shell.js` (title, playing, paused, cleared; medals, splits,
   the governor that sets the post pass's quality) and `src/ghost.js` (the best run's path,
   recorded and replayed). `src/main.js` steps the game only while playing. The title shows
@@ -185,7 +195,8 @@ nothing else running.
   `picture.js` (the map), `made.js` (made-up recordings, by driving the real recorder). A second
   persisted shape: `recordings/<session>.json`, `{ v: 1, id, began, step, facts, runs, full }`, read
   only through `cleanRecording`; `tools/watch/corpus/v1.json` is version 1, kept so that a later
-  version still reads it. `plans/watch.md` says what each field is.
+  version still reads it, and `v1-tall.json` is a run of a tall level, which says `tall: true` as a
+  ghost does (y in eleven bits, held to the size its level id says). `plans/watch.md` says what each field is.
 - **Plans:** `plans/`.
 
 ## Model features
@@ -206,7 +217,7 @@ nothing else running.
 `game.byId[id]`, the counts are `game.tally.gems` and `game.tally.blooms`), `level` and
 `levels`, `sensors`,
 `particles`, `best`, `posted`, `log` (the last 400 events), `tuning`, `camera`, `fx`,
-`sound`, `restart()`, `teleport(x, y)`, `hold({ left, right, jet, down })`, `held`, `window`, `kept` (`take()` and `put(kept)`: the whole game and every particle, for a play begun at a stage), `passed` (what the post pass is handed), `settings`, `snapshot(withLevel)` and `water()` (the whole game and where its water lies, as text, for `tools/wander.mjs` alone); and for the front of
+`sound`, `restart()`, `use(id)` (plays another level of the registry in the page, as choosing it does, for `tools/tall/liquid.mjs`), `teleport(x, y)`, `hold({ left, right, jet, down })`, `held`, `window`, `kept` (`take()` and `put(kept)`: the whole game and every particle, for a play begun at a stage), `passed` (what the post pass is handed), `settings`, `snapshot(withLevel)` and `water()` (the whole game and where its water lies, as text, for `tools/wander.mjs` alone); and for the front of
 house `shell`, `start()`, `pause()`, `resume()`, `again()`, `menu()`, `ghost`, `ghostDrawn`, `save`,
 `run`, `splits`, `quality`, `governor`, and `record` (`{ recording, sent, sending, off }`: the session as it would be posted, the posts the server kept, and whether posting has stopped). `tools/browser.mjs` opens the game for a tool (with `recordings: dir` its server keeps the page's session there; without, as every tool but the recording's own opens it, the one post is answered 204 and the page posts no more),
 straight into play with the quality held at 2 unless asked for `title` or `governor`, and
@@ -246,6 +257,18 @@ The user plays, and says a level is hard in a sentence. What they meant is read 
 ## Edge cases
 
 Every path a new thing can reach:
+
+- **A level says its size, and the liquid, the picture and the camera are made for it.** `level.size`
+  is `{ w, h, gw, gh, pxW, pxH }`; a level that says nothing is 180 by 64. `lintLevel` holds it to
+  `BUDGET.tiles` (11,520: 180 by 64 or 64 by 180) and no side over 255. `liquid.reset(particles, sources,
+  size)` makes the grid, the counts and the mask again when the size is another; the post pass's
+  `useLevel(level)` makes its memory of wetness and its map of what lets light through again, after the liquid
+  is reset (its shaders read the grid's size from the textures they are bound to, never from text);
+  `camera.reset(size)` moves its edges. `createLiquid`, `createPost`, `createCamera`, `createRecorder`,
+  `cleanGhost`, `seeThrough`, `iceField`, `iceInReach` and `surfaceOf` are handed a size and have none of
+  their own to fall back on: one that is not handed it throws. A tall level wants a place to rest at
+  least every flight's length (under three seconds' fall) for the proof, and a drain within a tile
+  run of where its water lands. `tools/tall.mjs` and `tools/tall/liquid.mjs` prove all of this.
 
 - **Holding the jet is the best way up.** Letting go of the jet mid-climb brings the rise
   down to `T.letGo` (0.4) of the pack's full climbing speed; a burn held until the tank is

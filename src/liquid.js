@@ -24,7 +24,7 @@
 // from. The particle stays its own source's: while it waits, its velocity's x holds the source to
 // lay it (plus one, 0 for its own), and once laid, lost again it goes home. A source may say a
 // `rate`, the most particles it lays again a second; the rest wait their turn.
-import { CELL, sizeOf, LAID_SHIFT } from './level.js';
+import { CELL, LAID_SHIFT } from './level.js';
 import { PROBES } from './game.js';
 import { T } from './tuning.js';
 
@@ -508,9 +508,11 @@ fn fsLens() -> Lens {
 
 // `software` asks for the browser's CPU adapter and refuses anything else, so the liquid can
 // be checked on a machine whose GPU is busy. It is far too slow to play on. `size` is the level's
-// (`level.size`): the grid is made for it once, and a level of the same size can use it again.
-export async function createLiquid(canvas, { software = false, size = sizeOf() } = {}) {
-  const { gw, gh } = size;
+// (`level.size`) and is asked for, since a grid made for the wrong one is wrong in silence: the grid is made for it,
+// and made again by `reset` when it is handed the size of a level that is not the same.
+export async function createLiquid(canvas, { software = false, size } = {}) {
+  if (!Number.isInteger(size?.gw) || !Number.isInteger(size?.gh)) throw new Error('The liquid is made for a level size, `{ gw, gh }`, and was given none.');
+  let { gw, gh } = size;
   if (!navigator.gpu) throw new Error('This browser has no WebGPU.');
   const adapter = await navigator.gpu.requestAdapter(software ? { forceFallbackAdapter: true } : {});
   if (!adapter) throw new Error('WebGPU found no graphics adapter.');
@@ -554,16 +556,16 @@ export async function createLiquid(canvas, { software = false, size = sizeOf() }
   const body = render(BODY, 'body', 'triangle-list');
   const points = render(POINTS, 'points', 'triangle-strip');
 
-  const cells = gw * gh;
   const simBuf = device.createBuffer({ size: 64, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
   const viewBuf = device.createBuffer({ size: 32, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
-  const accBuf = device.createBuffer({ size: cells * 12, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST });
-  // The grid can be copied out, so that a window of it can be read back.
-  const gridBuf = device.createBuffer({ size: cells * 16, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_SRC });
+  // What the grid's size decides: the counts and the blurred density, which a window is copied from, and the mask. They are made
+  // again when a level of another size begins (`gridFor`).
+  let accBuf = null;
+  let gridBuf = null;
+  let maskTex = null;
+  let maskView = null;
   const rectBuf = device.createBuffer({ size: PROBES * 16, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
   const sumBuf = device.createBuffer({ size: PROBES * 16, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_SRC });
-  const maskTex = device.createTexture({ size: [gw, gh], format: 'r8uint', usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST });
-  const maskView = maskTex.createView();
   // The table of sources: for each, its inlet and what it does with lost water. All zero, which
   // is no entry for any, until a reset or `source` says otherwise.
   const sourceBuf = device.createBuffer({ size: LQ.sources * 32, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
@@ -601,13 +603,34 @@ export async function createLiquid(canvas, { software = false, size = sizeOf() }
   // The window of density: the request to send next, whether one is being read back, the last
   // that landed, and how many have. Its buffer is made on the first look, so a game that never
   // looks never pays for it.
-  const WIN_W = Math.min(LQ.window, gw);
-  const WIN_H = Math.min(LQ.window, gh);
+  let WIN_W = Math.min(LQ.window, gw);
+  let WIN_H = Math.min(LQ.window, gh);
   let winBuf = null;
   let wanted = null;
   let winBusy = false;
   let lastWindow = null;
   let stamp = 0;
+
+  // The grid, the counts, the mask and the window's buffer, made for a level of this many cells (the buffers of the last are let
+  // go). The mask is written again by the step that follows, since the game gives it with the first step of a level.
+  function gridFor(next) {
+    accBuf?.destroy();
+    gridBuf?.destroy();
+    maskTex?.destroy();
+    winBuf?.destroy();
+    winBuf = null;
+    ({ gw, gh } = next);
+    WIN_W = Math.min(LQ.window, gw);
+    WIN_H = Math.min(LQ.window, gh);
+    accBuf = device.createBuffer({ size: gw * gh * 12, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST });
+    // The grid can be copied out, so that a window of it can be read back.
+    gridBuf = device.createBuffer({ size: gw * gh * 16, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_SRC });
+    maskTex = device.createTexture({ size: [gw, gh], format: 'r8uint', usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST });
+    maskView = maskTex.createView();
+    // A window in flight is read from a buffer that has gone.
+    winBusy = false;
+  }
+  gridFor(size);
 
   const bind = (pipeline, resources) =>
     device.createBindGroup({
@@ -632,8 +655,11 @@ export async function createLiquid(canvas, { software = false, size = sizeOf() }
   }
 
   // `sources` is the table, by the index each particle carries: an array of up to sixteen
-  // entries, any of them null. Left out, no source takes its water back.
-  function reset(particles, sources = []) {
+  // entries, any of them null. Left out, no source takes its water back. `next` is the size of the
+  // level being laid, `level.size`: left out, it is the size the liquid has; and a grid of another size is made again
+  // before the groups that read it.
+  function reset(particles, sources = [], next = { gw, gh }) {
+    if (next.gw !== gw || next.gh !== gh) gridFor(next);
     partBuf?.destroy();
     count = particles.length / 6;
     // The particles can be copied out for a tool to count (`readParticles`); the game never does.
@@ -682,22 +708,27 @@ export async function createLiquid(canvas, { software = false, size = sizeOf() }
     winBusy = true;
     winBuf ??= device.createBuffer({ size: WIN_W * WIN_H * 16, usage: GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST });
     for (let r = 0; r < WIN_H; r++) enc.copyBufferToBuffer(gridBuf, ((at.y0 + r) * gw + at.x0) * 16, winBuf, r * WIN_W * 16, WIN_W * 16);
+    // The buffer and the size it was copied at, kept: a level of another size may make them again before the read lands.
+    const buf = winBuf;
+    const [w, h] = [WIN_W, WIN_H];
     return () => {
       const mine = epoch;
-      winBuf.mapAsync(GPUMapMode.READ).then(
+      buf.mapAsync(GPUMapMode.READ).then(
         () => {
           if (mine === epoch) {
-            const grid = new Float32Array(winBuf.getMappedRange());
-            const cells = new Float32Array(WIN_W * WIN_H);
+            const grid = new Float32Array(buf.getMappedRange());
+            const cells = new Float32Array(w * h);
             // A solid cell is given no water: the blur gives a wall the density beside it, and
             // whatever is frozen in ice is not in the grid at all.
             for (let k = 0; k < cells.length; k++) cells[k] = grid[k * 4 + 3] & 1 ? 0 : grid[k * 4];
-            lastWindow = { x0: at.x0, y0: at.y0, w: WIN_W, h: WIN_H, cells, stamp: ++stamp };
+            lastWindow = { x0: at.x0, y0: at.y0, w, h, cells, stamp: ++stamp };
           }
-          winBuf.unmap();
-          winBusy = false;
+          buf.unmap();
+          if (buf === winBuf) winBusy = false;
         },
-        () => (winBusy = false),
+        () => {
+          if (buf === winBuf) winBusy = false;
+        },
       );
     };
   }
@@ -876,10 +907,17 @@ export async function createLiquid(canvas, { software = false, size = sizeOf() }
     offscreen,
     // The level's mask as the simulation holds it, one byte a cell, for the post pass to cast
     // shadows from. It is the same texture, so a gate that moves takes its shadow with it.
-    mask: maskView,
+    get mask() {
+      return maskView;
+    },
     // The blurred density and velocity of every cell, as the simulation last left them: four
     // floats a cell, the level's size in cells. For a pass that wants to know where water is.
-    gridBuffer: gridBuf,
+    get gridBuffer() {
+      return gridBuf;
+    },
+    get size() {
+      return { gw, gh };
+    },
     get count() {
       return count;
     },

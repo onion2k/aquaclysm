@@ -181,7 +181,8 @@ console.log('-- with nothing moved into them');
   const before = brought ? `${brought}^` : 'HEAD';
   const text = git('show', `${before}:src/game.js`);
   const src = new URL('../src/', import.meta.url);
-  const pointed = text.replace(/from '\.\/([^']+)'/g, (_, f) => `from '${new URL(f, src).href}'`);
+  // That game is older than a level's size, and asks after ice in reach with none: it is handed the size a level says, or 180 by 64.
+  const pointed = text.replace(/from '\.\/([^']+)'/g, (_, f) => `from '${new URL(f, src).href}'`).replace('iceInReach(g.mask, g.level.base, p)', 'iceInReach(g.mask, g.level.base, p, g.level.size ?? { gw: 720, gh: 256 })');
   const dir = mkdtempSync(join(tmpdir(), 'sluice-unstick-'));
   const file = join(dir, 'game-before.mjs');
   writeFileSync(file, pointed);

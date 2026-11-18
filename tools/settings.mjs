@@ -25,7 +25,7 @@ import { T } from '../src/tuning.js';
 import { createCamera, CAM } from '../src/camera.js';
 import { createFx } from '../src/fx.js';
 import { createGame } from '../src/game.js';
-import { buildLevel } from '../src/level.js';
+import { buildLevel, sizeOf } from '../src/level.js';
 import { createShell } from '../src/shell.js';
 import { SETTINGS, CHOICES, KEYS, KEPT, start, loadSettings, saveSettings, putBack, nextChoice, withChoice, withKey, cleanKeys, motionOf, pictureOf, cleanSettings } from '../src/settings.js';
 import { LINES, linesOf, screenKey, screenTouch, openScreen } from '../src/settings-screen.js';
@@ -199,7 +199,7 @@ console.log('-- the camera, with a made-up player');
 const BEFORE = { sha: 'a0522c1974f3c327bc42675748faf1d6a54a0faf1eb768e9fa4a3f0e1e13b3d8', moved: 38, maxShake: 0.51875, sumX: 212492, sumY: 87130 };
 const SCRIPT = { 30: { type: 'land', speed: 280 }, 120: { type: 'splash', speed: 250 }, 210: { type: 'win' }, 300: { type: 'land', speed: 200 } };
 function cameraRun(motion, each = () => {}) {
-  const camera = createCamera(480, 270);
+  const camera = createCamera(480, 270, sizeOf());
   camera.motion = motion;
   const game = { player: { x: 600, y: 300, vx: 0, vy: 0, facing: 1 }, parts: [] };
   const trace = [];
@@ -261,7 +261,7 @@ const sums = (trace) => ({
   check('with less, there is no lurch', lurchFull > 1 && lurchLess === 0, `a landing lurches ${lurchFull.toFixed(2)}px at full, ${lurchLess} at less`);
 
   // Motion changed with nothing stepping, as on the pause in the middle of a shake.
-  const camera = createCamera(480, 270);
+  const camera = createCamera(480, 270, sizeOf());
   const game = { player: { x: 600, y: 300, vx: 0, vy: 0, facing: 1 }, parts: [] };
   camera.follow(game, T.step);
   camera.event({ type: 'land', speed: 280 }, game);

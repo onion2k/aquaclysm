@@ -5,7 +5,6 @@
 // `src/main.js` from the settings); the follow is not motion in that sense and is always shown.
 // It knows no kind of part: how hard each part's events shake it, and which parts tremble it
 // while they move, are said by the kind's effect, in `src/effects/`.
-import { sizeOf } from './level.js';
 import { T } from './tuning.js';
 import { gather, effectsOf } from './effects/index.js';
 
@@ -47,9 +46,17 @@ export const CAM = {
 
 const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v);
 
-export function createCamera(viewW, viewH, size = sizeOf()) {
-  const maxX = Math.max(0, size.pxW - viewW);
-  const maxY = Math.max(0, size.pxH - viewH);
+// `size` is the level's (`level.size`), asked for: a camera that stops at the edges of another size of level
+// would show what is not there. `reset(size)` hands it another level's, as a new level begins.
+export function createCamera(viewW, viewH, size) {
+  let maxX = 0;
+  let maxY = 0;
+  const bound = (to) => {
+    if (!Number.isFinite(to?.pxW) || !Number.isFinite(to?.pxH)) throw new Error('The camera is kept inside a level, and was given no size for it.');
+    maxX = Math.max(0, to.pxW - viewW);
+    maxY = Math.max(0, to.pxH - viewH);
+  };
+  bound(size);
   let leadX = 0;
   let leadY = 0;
   let lurch = 0;
@@ -77,7 +84,8 @@ export function createCamera(viewW, viewH, size = sizeOf()) {
     // and no lurch at a half, neither at 0. The shake itself is counted the same whatever it is.
     motion: 1,
     placed: false,
-    reset() {
+    reset(next) {
+      if (next) bound(next);
       c.placed = false;
       c.shake = 0;
       leadX = leadY = lurch = offX = offY = lurchY = 0;

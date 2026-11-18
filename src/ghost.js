@@ -8,7 +8,12 @@
 // second that is 2,400 characters for a minute of run, as it is written to the store. The down
 // burn's bit was the top bit of x before there was a down burn, and a level is never more than
 // 2,047 pixels wide, so a record saved before it reads as it always did, the burn never lit.
-import { sizeOf } from './level.js';
+//
+// Ten bits of y stop at 1,023 pixels, which is 128 tiles, and a level may be taller than that and
+// narrower than it is tall (64 by 180: 1,440 pixels down). A run of a level taller than it is wide is
+// recorded `{ every, data, tall: true }` and keeps x in ten bits and y in eleven; the budget on a level's
+// tiles (src/levels/index.js) keeps a wide level's y within ten bits and a tall level's x within ten.
+// A record that says nothing of it is read as it always was, and one that says anything but `true` is refused.
 import { T } from './tuning.js';
 import { C } from './palette.js';
 
@@ -27,16 +32,21 @@ export const GHOST = {
   near: 5,
 };
 
-const MAX_X = 2047;
-const MAX_Y = 1023;
+// How a sample is packed: where x and y sit and how far each goes, for a wide level and a tall one.
+const WIDE = { xAt: 12, xMost: 2047, yMost: 1023 };
+const TALL = { xAt: 13, xMost: 1023, yMost: 2047 };
+const yAt = 2;
 const ABC = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
 const VALUE = new Map([...ABC].map((ch, i) => [ch, i]));
 const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v);
 
 // Records a run. `sample` is called after every step of the game with the game.
-export function createRecorder() {
+// `size` is the size of the level the run is of, asked for: it says which packing the run is kept in.
+export function createRecorder(size) {
+  if (!Number.isFinite(size?.pxW) || !Number.isFinite(size?.pxH)) throw new Error('A run is recorded in the packing of its level, and was given no size for it.');
   let steps = 0;
   let count = 0;
+  const tall = size.pxH > size.pxW;
   const parts = [];
   return {
     get samples() {
@@ -47,23 +57,29 @@ export function createRecorder() {
       steps++;
       if (!due || count >= GHOST.most) return;
       const p = game.player;
-      const x = clamp(Math.round(p.x), 0, MAX_X);
-      const y = clamp(Math.round(p.y), 0, MAX_Y);
-      const bits = (p.burning && !p.thrusting ? 1 << 23 : 0) | (x << 12) | (y << 2) | (p.facing < 0 ? 2 : 0) | (p.thrusting ? 1 : 0);
+      const pack = tall ? TALL : WIDE;
+      const x = clamp(Math.round(p.x), 0, pack.xMost);
+      const y = clamp(Math.round(p.y), 0, pack.yMost);
+      const bits = (p.burning && !p.thrusting ? 1 << 23 : 0) | (x << pack.xAt) | (y << yAt) | (p.facing < 0 ? 2 : 0) | (p.thrusting ? 1 : 0);
       parts.push(ABC[(bits >> 18) & 63] + ABC[(bits >> 12) & 63] + ABC[(bits >> 6) & 63] + ABC[bits & 63]);
       count++;
     },
     // The record so far, in the shape that is saved.
-    finish: () => ({ every: GHOST.every, data: parts.join('') }),
+    finish: () => (tall ? { every: GHOST.every, data: parts.join(''), tall: true } : { every: GHOST.every, data: parts.join('') }),
   };
 }
 
 // Checks a record as if anyone had written it, and gives back a clean copy or null: the
 // wrong types, a length that is not whole samples, more than the most there can be, a
-// character from outside the alphabet or a place outside the level are each refused.
-export function cleanGhost(raw, size = sizeOf()) {
+// character from outside the alphabet, a `tall` that is anything but true and a place outside the level
+// are each refused. `size` is the size of the level the record belongs to, asked for: a record is held to
+// its own level's, and one held to another's is refused or let through in silence.
+export function cleanGhost(raw, size) {
   if (!raw || typeof raw !== 'object') return null;
+  if (!Number.isFinite(size?.pxW) || !Number.isFinite(size?.pxH)) throw new Error('A ghost is held to its level, and was given no size for it.');
   const { every, data } = raw;
+  if (raw.tall !== undefined && raw.tall !== true) return null;
+  const pack = raw.tall === true ? TALL : WIDE;
   if (!Number.isInteger(every) || every < 1 || every > 60) return null;
   if (typeof data !== 'string' || data.length === 0 || data.length % 4 !== 0 || data.length > GHOST.most * 4) return null;
   for (let i = 0; i < data.length; i += 4) {
@@ -73,9 +89,9 @@ export function cleanGhost(raw, size = sizeOf()) {
     const d = VALUE.get(data[i + 3]);
     if (a === undefined || b === undefined || c === undefined || d === undefined) return null;
     const bits = (a << 18) | (b << 12) | (c << 6) | d;
-    if (((bits >> 12) & MAX_X) > size.pxW || ((bits >> 2) & 1023) > size.pxH) return null;
+    if (((bits >> pack.xAt) & pack.xMost) > size.pxW || ((bits >> yAt) & pack.yMost) > size.pxH) return null;
   }
-  return { every, data };
+  return raw.tall === true ? { every, data, tall: true } : { every, data };
 }
 
 // The game's clock at a clean record's last sample, in seconds: the run it was taken from
@@ -84,19 +100,20 @@ export const ghostLength = (record, step = T.step) => ((record.data.length / 4 -
 
 // Plays a record back. `at(time)` gives where the ghost is at that reading of the game's
 // clock as { x, y, facing, thrusting, burning }, or null once its run is over. A record that does
-// not pass `cleanGhost` gives no ghost at all.
-export function createGhost(raw, step = T.step) {
-  const record = cleanGhost(raw);
+// not pass `cleanGhost` for the level's `size` gives no ghost at all.
+export function createGhost(raw, size, step = T.step) {
+  const record = cleanGhost(raw, size);
   if (!record) return null;
   const n = record.data.length / 4;
   const xs = new Int16Array(n);
   const ys = new Int16Array(n);
   const flags = new Uint8Array(n);
+  const pack = record.tall ? TALL : WIDE;
   for (let i = 0; i < n; i++) {
     const at = (k) => VALUE.get(record.data[i * 4 + k]);
     const bits = (at(0) << 18) | (at(1) << 12) | (at(2) << 6) | at(3);
-    xs[i] = (bits >> 12) & MAX_X;
-    ys[i] = (bits >> 2) & 1023;
+    xs[i] = (bits >> pack.xAt) & pack.xMost;
+    ys[i] = (bits >> yAt) & pack.yMost;
     flags[i] = (bits & 3) | ((bits >> 21) & 4);
   }
   const out = { x: 0, y: 0, facing: 1, thrusting: false, burning: false };

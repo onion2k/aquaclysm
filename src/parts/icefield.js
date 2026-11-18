@@ -20,7 +20,7 @@
 // A kind that holds ice makes its field with `iceField`, hands it to the game from `field`, and
 // calls `thaw` once a step; `thaw` says where it is melting a few times a second, which the kind
 // says as its `melt` event. Ice never forms here: a cell only ever stops being ice.
-import { CELL, sizeOf, ICE, SOLID_WATER, SOLID_PLAYER } from '../levels/grid.js';
+import { CELL, ICE, SOLID_WATER, SOLID_PLAYER } from '../levels/grid.js';
 import { T } from '../tuning.js';
 
 // What a cell of ice is in the mask: it holds the liquid in it still, and stops the player and the
@@ -64,8 +64,9 @@ const SOLID = SOLID_WATER | SOLID_PLAYER;
 // A field of ice over a box of cells, { x, y, w, h }. `keep(cx, cy)` says whether a cell of the
 // level is ice, all of the box if it is not given; `base` is the level's mask (`level.base`), so
 // that the flame is stopped by the rock. A cell off the level is never ice. `size` is the level's
-// (`level.size`), kept on the field as `gw` and `gh`, since the flame is asked about rock long after.
-export function iceField(box, keep = null, base = null, size = sizeOf()) {
+// (`level.size`), asked for and kept on the field as `gw` and `gh`, since the flame is asked about rock long after.
+export function iceField(box, keep = null, base = null, size) {
+  if (!size) throw new Error('A field of ice is made for a level size, and was given none.');
   const { x, y, w, h } = box;
   const { gw, gh } = size;
   const cells = new Uint8Array(w * h);
@@ -130,7 +131,8 @@ export function cone(player) {
 // Whether there is ice the down burn could melt from where the player is: a cell of ice in its
 // cone, in a column the rock (`base`, the level's mask) does not stop it in first. `mask` is the
 // game's, where every field's ice is.
-export function iceInReach(mask, base, player, size = sizeOf()) {
+export function iceInReach(mask, base, player, size) {
+  if (!size) throw new Error('Ice in reach is asked of a level size, and was given none.');
   const { mid, feet, i0, i1, j0, j1 } = cone({ x: player.x, y: player.y });
   for (let cx = Math.max(0, i0); cx <= Math.min(size.gw - 1, i1); cx++) {
     if (!(Math.abs((cx + 0.5) * CELL - mid) < HEAT.wide)) continue;

@@ -92,7 +92,7 @@ const dry = query.has('dry');
 let liquid = { sensors: new Float32Array(PROBES * 4), seen: new Float32Array(PROBES * 4), count: 0, window: null, reset() {}, step() {}, draw() {}, look() {}, source() {} };
 try {
   if (!dry) liquid = await createLiquid(layers.water, { software: query.has('soft'), size: level.size });
-  liquid.reset(particles, returns);
+  liquid.reset(particles, returns, level.size);
 } catch (err) {
   dropPicture();
   const msg = document.getElementById('msg');
@@ -104,13 +104,15 @@ try {
 let post = null;
 if (!dry && !query.has('flat')) {
   try {
-    post = await createPost(liquid, layers, level.tiles, level.size);
+    post = await createPost(liquid, layers, level);
   } catch (err) {
     // The game is whole without the post pass, so a failure here costs the look and nothing else.
     console.warn('post pass unavailable:', err.message);
   }
 }
 
+// The level the post pass was last handed: another is handed to it when a level is chosen, after the liquid is made for it.
+const postLevel = { now: level };
 const camera = createCamera(layers.front.width, layers.front.height, level.size);
 const fx = createFx();
 // The effects as the lights are gathered from them: their flashes as strong as motion allows.
@@ -171,9 +173,9 @@ let shutAt = null;
 let save = loadSave(level.id);
 // Every gift ever found, in any level, for the title to show.
 let found = loadFound();
-let ghost = createGhost(save.ghost);
+let ghost = createGhost(save.ghost, level.size);
 let ghostDrawn = false;
-let recorder = createRecorder();
+let recorder = createRecorder(level.size);
 let splits = createSplits(level.splits);
 // The best run's splits as they stood when this run began: a run beating them changes the
 // save at the exit, and must not be judged against itself.
@@ -212,8 +214,6 @@ let pressedOn = '';
 function switchLevel(id) {
   if (id === level.id) return;
   useLevel(id);
-  // The post pass's map of what lets light through is the level's own, made again for this one.
-  post?.useLevel(level.tiles);
   save = loadSave(level.id);
   restart('level');
 }
@@ -223,16 +223,21 @@ function switchLevel(id) {
 const restart = (by = 'restart') => {
   record.end(by, wall());
   game = createGame(level);
-  liquid.reset(particles, returns);
-  // The post pass keeps a memory of where water has been, and is told that the level has begun again.
+  liquid.reset(particles, returns, level.size);
+  // The post pass's memory of where water has been and its map of what lets light through are the level's own, made again for
+  // another level (and for another size of one) now that the liquid has its grid; and it is told that the level has begun again.
+  if (postLevel.now !== level) {
+    post?.useLevel(level);
+    postLevel.now = level;
+  }
   post?.reset?.();
-  camera.reset();
+  camera.reset(level.size);
   fx.reset();
   sound.event({ type: 'restart' }, game);
-  recorder = createRecorder();
+  recorder = createRecorder(level.size);
   splits = createSplits(level.splits);
   against = save.best.splits;
-  ghost = createGhost(save.ghost);
+  ghost = createGhost(save.ghost, level.size);
   lastSplit = null;
   run = null;
   blend = null;
@@ -732,7 +737,7 @@ requestAnimationFrame(frame);
 // and every change the game has relayed since.
 let inlets = [...(returns ?? [])];
 const [lay, inlet] = [liquid.reset, liquid.source];
-liquid.reset = (p, s = []) => (inlets = [...s], lay(p, s));
+liquid.reset = (p, s = [], size) => ((inlets = [...s]), lay(p, s, size));
 liquid.source = (i, e) => ((inlets[i] = e), inlet(i, e));
 
 // The test API, and the same thing for poking at the game from the console: read the state,
@@ -813,6 +818,15 @@ const testApi = {
     },
   },
   start: () => act('start'),
+  // Plays another level of the registry as choosing it on the title does, with no reload and in whatever state the
+  // shell is in; for tools/tall/liquid.mjs, which holds that a level of another size is played and that the one before it
+  // is played again after it.
+  use(id) {
+    const at = LEVELS.findIndex((l) => l.id === id);
+    if (at < 0) throw new Error(`there is no level "${id}"`);
+    shell.choose(at);
+    switchLevel(id);
+  },
   pause: () => act('pause'),
   resume: () => act('resume'),
   again: () => act('again'),
@@ -932,7 +946,7 @@ const testApi = {
       const { restore } = await import('./game.js');
       restart();
       restore(game, k.snapshot);
-      liquid.reset(k.particles, k.sources);
+      liquid.reset(k.particles, k.sources, level.size);
       liquid.sensors.set(k.sensors);
       liquid.seen.set(k.seen);
       splits.times.splice(0, splits.times.length, ...k.splits);

@@ -57,6 +57,17 @@ export const LEVELS = [one, two, three, four, five];
 // What every level's `build()` must give back.
 export const LEVEL_HAS = ['tiles', 'base', 'start', 'parts', 'stages', 'medals', 'splits'];
 
+// The size of the level with this id, built once and kept, or null for an id that is not a level of the registry: for what
+// is saved or recorded of a level, which is held to the size of the level it belongs to.
+const sizes = new Map();
+export function sizeOfLevel(id) {
+  if (sizes.has(id)) return sizes.get(id);
+  const entry = LEVELS.find((l) => l.id === id);
+  const size = entry ? levelSize(entry.build()) : null;
+  sizes.set(id, size);
+  return size;
+}
+
 // The level with this id. One that is not there is refused by name, not quietly swapped for another.
 export function levelById(id) {
   const level = LEVELS.find((l) => l.id === id);
@@ -108,7 +119,10 @@ export function checkLevel(entry, most = Infinity) {
 // 20,000, that and a little.
 // The tallest a run of hatch up a wall may be, in tiles: the player is 14 pixels tall and a tile is 8.
 export const DOOR = 2;
-export const BUDGET = { sources: 16, particles: 20000 };
+// The size a level may be: no more tiles than level one's 11,520 (180 by 64, or 64 by 180: what the liquid and the light pass
+// cost goes with the cells, and not with the shape), and no side longer than 255 tiles, which is far more than 11,520 tiles
+// can be laid out in and keeps a ghost's packing, which holds a place in 1,023 or 2,047 pixels, from ever being outrun.
+export const BUDGET = { sources: 16, particles: 20000, tiles: 11520, side: 255 };
 // What a vessel a pumped pipe fills holds, as the rule reckons it (see `lintLevel`): its cells at rest
 // density, a deep body of water being pressed denser than that (1.45 of the shaft's 736 cells, 1.39 of
 // the riser's 800, measured on the GPU, 2026-11-18), and the least that the water laid over what it
@@ -122,6 +136,8 @@ export function lintLevel(level, kinds = KINDS) {
   const size = levelSize(level);
   const look = makeLook(level, kinds);
   const wrong = [];
+  if (size.w * size.h > BUDGET.tiles) wrong.push(`${name} is ${size.w} by ${size.h} tiles, which is ${size.w * size.h}, and a level is held to ${BUDGET.tiles} (180 by 64, or 64 by 180): the liquid's grid and the light pass are made for that many cells at most`);
+  if (size.w > BUDGET.side || size.h > BUDGET.side) wrong.push(`${name} is ${size.w} by ${size.h} tiles, and no side may be longer than ${BUDGET.side}`);
   const sources = look.sources();
   if (sources.length > BUDGET.sources) wrong.push(`${name} has ${sources.length} sources of water, and the liquid takes ${BUDGET.sources}: let one tank feed two things, or make an ice dry`);
   const particles = sources.reduce((n, s) => n + s.holds, 0);
@@ -435,7 +451,7 @@ export function makeLook(level, kinds = KINDS) {
       return { mark, count: list.length, drained: drained || list.length >= 40000 };
     };
     let below = { mark: new Uint8Array(size.gw * size.gh), count: 0 };
-    for (let line = sy; line >= Math.max(0, sy - 128); line--) {
+    for (let line = sy; line >= 0; line--) {
       const r = region(line);
       if (r.drained) return { ...none, surface: (line + 1) * CELL, depth: depthIn(below.mark, line + 1) };
       if (r.count >= cells) {

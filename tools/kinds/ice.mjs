@@ -20,7 +20,7 @@
 // stand; ice the flame never touched stands however thin; what the flame leaves of a pane crumbles
 // from its ends inward over several stamps and is said as melting is.
 import '../steady.mjs';
-import { TILE, CELL, CPT, GW, GH, ICE, seedParticles, sheet, maskOf, mulberry32, ROCK, EMPTY, W, H } from '../../src/level.js';
+import { TILE, CELL, CPT, GW, GH, ICE, seedParticles, sheet, maskOf, mulberry32, ROCK, EMPTY, W, H, sizeOf, levelSize } from '../../src/level.js';
 import { createGame, step, listEvents, PROBES } from '../../src/game.js';
 import * as KINDS from '../../src/parts/index.js';
 import { iceField, thaw, crumble, HEAT, FROZEN } from '../../src/parts/icefield.js';
@@ -230,7 +230,7 @@ const takes = (dy) => HEAT.near + ((HEAT.far - HEAT.near) * Math.max(0, dy)) / H
   const rule = { ...THIN };
   const rime = {
     events: { melt: '{x, y} the made-up ice is melting under the flame' },
-    create: (def, lv) => ({ ...def, f: iceField({ x: def.x * CPT, y: def.y * CPT, w: def.w * CPT, h: def.h * CPT }, null, lv.base) }),
+    create: (def, lv) => ({ ...def, f: iceField({ x: def.x * CPT, y: def.y * CPT, w: def.w * CPT, h: def.h * CPT }, null, lv.base, levelSize(lv)) }),
     field: (p) => p.f,
     step(p, ctx) {
       const fell = crumble(p.f, ctx.solid, ctx.dt, rule);
@@ -489,7 +489,7 @@ const SIX = HEAT.below - 2 * 5 - 2;
   // seconds while another part beside it melts.
   const t = fresh(SLIVERS);
   const p = t.g.byId.pane;
-  p.f = iceField({ x: p.x * CPT, y: p.y * CPT, w: p.w * CPT, h: 1 }, null, SLIVERS.base);
+  p.f = iceField({ x: p.x * CPT, y: p.y * CPT, w: p.w * CPT, h: 1 }, null, SLIVERS.base, sizeOf());
   p.f.stamp = 1;
   burnDown(t, 'one', t.g.byId.one.f.x * CELL + 9, burntThrough(t.g.byId.one.f.x * CELL + 9));
   after(t, 'pane', 3, t.g.time);
@@ -503,7 +503,7 @@ const SIX = HEAT.below - 2 * 5 - 2;
   // goes as melting is said.
   const t = fresh(SLIVERS);
   const p = t.g.byId.pane;
-  p.f = iceField({ x: p.x * CPT, y: p.y * CPT, w: p.w * CPT, h: 1 }, null, SLIVERS.base);
+  p.f = iceField({ x: p.x * CPT, y: p.y * CPT, w: p.w * CPT, h: 1 }, null, SLIVERS.base, sizeOf());
   p.f.stamp = 1;
   const f = p.f;
   const at = { x: f.x * CELL - T.playerW / 2, y: f.y * CELL - T.playerH };

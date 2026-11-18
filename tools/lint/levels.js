@@ -147,7 +147,17 @@ const doorRoom = (id, tall) =>
 const open = (id, sky) => ({ ...level(id, () => []), sky });
 const boxes = (n) => Array.from({ length: n }, (_, i) => ({ x: 2 + i * 6, y: 2, w: 5, h: 10 }));
 
+// A bare room of rock, w tiles by h, the player on its floor: a level of a size of its own, and nothing in it.
+const sized = (id, w, h) => {
+  const s = sheet(w, h);
+  s.fill(0, 0, w - 1, h - 1, ROCK);
+  s.fill(2, 2, w - 3, h - 3, EMPTY);
+  return { id, size: s.size, tiles: s.tiles, base: maskOf(s.tiles, w, h), start: { x: 3 * TILE, y: (h - 2) * TILE - T.playerH }, parts: [], stages: [], medals: [], splits: [] };
+};
+
 export const CASES = [
+  { rule: 'no more tiles than level one has (11,520), in whatever shape', holder: 'the level', broke: 'a level 120 tiles by 100', says: /is 120 by 100 tiles, which is 12000, and a level is held to 11520/, make: (b) => (b ? sized('size-tiles', 120, 100) : sized('size-tiles', 64, 180)) },
+  { rule: 'no side of a level longer than 255 tiles', holder: 'the level', broke: 'a level 256 tiles by 40', says: /is 256 by 40 tiles, and no side may be longer than 255/, make: (b) => (b ? sized('size-side', 256, 40) : sized('size-side', 255, 40)) },
   { rule: 'a box open to the sky lies inside the level', holder: 'the level', broke: 'a box that runs off the level\'s right side', says: /sky box 0 \(170, 2, 20 by 10\) does not lie inside the level/, make: (b) => open('sky-inside', [{ x: 170, y: 2, w: b ? 20 : 10, h: 10 }]) },
   { rule: 'eight boxes open to the sky at most', holder: 'the level', broke: 'nine boxes', says: /has 9 boxes open to the sky, and the light takes 8/, make: (b) => open('sky-count', boxes(b ? 9 : 8)) },
   { rule: 'a sky box\'s light is from 0 to 1', holder: 'the level', broke: 'a light of 1.5', says: /sky box 0 has a light of 1\.5, and it is from 0 to 1/, make: (b) => open('sky-light', [{ x: 2, y: 2, w: 20, h: 10, light: b ? 1.5 : 0.5 }]) },

@@ -23,6 +23,7 @@ import { HUD } from '../src/hud.js';
 import { loadSave, saveRun, readRecord, SAVE } from '../src/save.js';
 import { createRecorder, createGhost, cleanGhost, GHOST } from '../src/ghost.js';
 import { levelById, LEVELS } from '../src/levels/index.js';
+import { sizeOf } from '../src/levels/grid.js';
 import { EFFECTS } from '../src/effects/index.js';
 
 // Level one's medals and splits, which are the level's own.
@@ -200,7 +201,7 @@ console.log('-- the saved record, read as if anyone had written it');
   check('an old v1 record loads, with no splits and no ghost', v1.best.time === 123.4 && v1.best.gems === 3 && v1.best.blooms === 2 && v1.ghost === null && v1.best.splits.length === 0);
   check('the v1 record belongs to the first level only', loadSave('two', fakeStore({ [SAVE.old]: JSON.stringify({ time: 50, gems: 1, blooms: 1 }) })).best.time === null);
 
-  const rec = createRecorder();
+  const rec = createRecorder(sizeOf());
   const g = { player: { x: 48, y: 434, facing: 1, thrusting: false } };
   for (let i = 0; i < 600; i++) {
     g.player.x = 48 + i * 0.5;
@@ -286,7 +287,7 @@ console.log('-- the saved record, read as if anyone had written it');
 
 console.log('-- the ghost, recorded and replayed in Node');
 {
-  const rec = createRecorder();
+  const rec = createRecorder(sizeOf());
   const g = { player: { x: 0, y: 0, facing: 1, thrusting: false } };
   const path = [];
   const steps = 60 / T.step;
@@ -302,7 +303,7 @@ console.log('-- the ghost, recorded and replayed in Node');
   const record = rec.finish();
   const bytes = JSON.stringify(record).length;
   check('a minute of run is stored small', bytes < 2500, `${bytes} bytes for a minute, ${rec.samples} samples`);
-  const ghost = createGhost(record);
+  const ghost = createGhost(record, sizeOf());
   let worst = 0;
   for (const p of path) {
     const at = ghost.at(p.t);
@@ -311,12 +312,12 @@ console.log('-- the ghost, recorded and replayed in Node');
   check('the ghost replays the path it was given to within a pixel', worst <= 1, `${worst.toFixed(2)} px at worst over ${path.length} steps`);
   check('the ghost is gone once its run is over, and is where it started before it began', ghost.at(path.at(-1).t + 1) === null && Math.abs(ghost.at(0)?.x - path[0].x) <= 1);
   check("the ghost lasts to the run's very last step, after its last sample", (steps - 1) % GHOST.every !== 0 && !!ghost.at(path.at(-1).t));
-  check('the same record walks the same path twice', JSON.stringify(createGhost(record).at(17.3)) === JSON.stringify(createGhost(record).at(17.3)));
-  check('a record that is not one is no ghost', [null, 5, { every: 0, data: 'AAAA' }, { every: 6, data: 'AAA' }, { every: 6, data: 'AA!A' }, { every: 6, data: '////' }].every((r) => cleanGhost(r) === null && createGhost(r) === null));
+  check('the same record walks the same path twice', JSON.stringify(createGhost(record, sizeOf()).at(17.3)) === JSON.stringify(createGhost(record, sizeOf()).at(17.3)));
+  check('a record that is not one is no ghost', [null, 5, { every: 0, data: 'AAAA' }, { every: 6, data: 'AAA' }, { every: 6, data: 'AA!A' }, { every: 6, data: '////' }].every((r) => cleanGhost(r, sizeOf()) === null && createGhost(r, sizeOf()) === null));
 
   // The down burn is recorded and shown as the jet is: lit where it was lit, at the far right of the
   // widest level too. And a record saved before there was a down burn loads as it did, never lit.
-  const burner = createRecorder();
+  const burner = createRecorder(sizeOf());
   const b = { player: { x: 1440, y: 300, facing: -1, thrusting: false, burning: false } };
   const lit = [];
   for (let i = 1; i <= 600; i++) {
@@ -326,7 +327,7 @@ console.log('-- the ghost, recorded and replayed in Node');
     burner.sample(b);
     if ((i - 1) % GHOST.every === 0) lit.push({ t: i * T.step, burning: b.player.burning && !b.player.thrusting, thrusting: b.player.thrusting, y: b.player.y });
   }
-  const burnt = createGhost(burner.finish());
+  const burnt = createGhost(burner.finish(), sizeOf());
   const wrongBurn = lit.filter((s) => burnt?.at(s.t)?.burning !== s.burning || burnt.at(s.t).thrusting !== s.thrusting || Math.abs(burnt.at(s.t).x - 1440) > 0.5);
   check('the down burn is recorded and replayed where it was lit, apart from the jet, at the far edge of the level', !!burnt && lit.some((s) => s.burning) && wrongBurn.length === 0, `${lit.filter((s) => s.burning).length} of ${lit.length} samples burning, ${wrongBurn.length} wrong`);
   const ABC = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
@@ -337,7 +338,7 @@ console.log('-- the ghost, recorded and replayed in Node');
     return ABC[(bits >> 18) & 63] + ABC[(bits >> 12) & 63] + ABC[(bits >> 6) & 63] + ABC[bits & 63];
   };
   const old = { every: 6, data: before(40, 300, false, true) + before(700, 120, true, false) + before(1440, 498, false, true) };
-  const back = createGhost(old);
+  const back = createGhost(old, sizeOf());
   const read = [T.step, 7 * T.step, 13 * T.step].map((t) => back?.at(t) && { ...back.at(t) });
   check(
     'a ghost saved before there was a down burn loads, every place and jet as it was, the burn never lit',

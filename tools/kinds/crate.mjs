@@ -9,7 +9,7 @@
 //   node tools/kinds/crate.mjs
 import '../steady.mjs';
 import { hits, listEvents } from '../../src/game.js';
-import { TILE, CELL, GW, W, H, ROCK, SOLID_PLAYER, sheet, maskOf } from '../../src/level.js';
+import { TILE, CELL, GW, W, H, ROCK, SOLID_PLAYER, sheet, maskOf, sizeOf } from '../../src/level.js';
 import { T } from '../../src/tuning.js';
 import { CRATE, surfaceOf } from '../../src/parts/crate.js';
 import PICTURE from '../../src/pictures/crate.js';
@@ -251,8 +251,8 @@ console.log('-- in Node, with a made-up liquid read 2 to 12 steps late');
   const base = built(basin).base;
   const box = [100, 190, 106, 214];
   const n = 6 * 10 * T.rest;
-  const at = surfaceOf(base, n, box);
-  check('a count is read as the surface where its box was read', Math.abs(at - (214 - 10) * CELL) < 2 && surfaceOf(base, 0, box) === null, `${at?.toFixed(1)} for ten rows of water`);
+  const at = surfaceOf(base, n, box, sizeOf());
+  check('a count is read as the surface where its box was read', Math.abs(at - (214 - 10) * CELL) < 2 && surfaceOf(base, 0, box, sizeOf()) === null, `${at?.toFixed(1)} for ten rows of water`);
   check('its one event is said, with its shape', listEvents().some((e) => e.name === 'knock' && e.fields.join() === 'x,y,speed,wet' && e.from.includes('crate')));
 }
 drawnRight(check, 'crate', PICTURE, (g) => g.byId.crate, built(basin), [
