@@ -242,11 +242,19 @@ function build() {
   fill(h2.x - 2, h2.y + 3, h2.x - 2, sl.y1 + 1, ROCK);
   const flap2 = { kind: 'flap', id: 'flap2', from: 'lever2', x: h2.x, y: h2.y, len: 2, a: 225, b: 315 };
   const lever2 = { kind: 'lever', id: 'lever2', ...AT.lever2 };
-  // Each stream crosses the upper floor between walls of hatch, so that neither splashes onto the
-  // other's grate, and the player walks through them.
-  fill(sm.o0 - 1, u.roof, sm.o0 - 1, sl.y0 - 1, HATCH);
-  fill(sm.o1 + 1, u.roof + 1, sm.o1 + 1, sl.y0 - 1, HATCH);
-  fill(hd.x0, hd.y1 + 1, hd.x0, sl.y0 - 1, HATCH);
+  // Each stream crosses the upper floor between walls of glass, so that neither splashes onto the
+  // other's grate, and the player walks through them by a door at the foot of each, two tiles tall.
+  // A hatch is a door, and a door is a player's height: the player is 14 px and a tile 8. These
+  // were hatch the whole way up, 7, 6 and 22 tiles of it, each swinging as one plate; the owner
+  // play-tested and said there should never be a place where more than a character height door
+  // opens (2026-11-18), so a run of hatch up a wall is two tiles tall at most (levels' lint).
+  const curtain = (x, y0) => {
+    fill(x, y0, x, sl.y0 - 3, GLASS);
+    fill(x, sl.y0 - 2, x, sl.y0 - 1, HATCH);
+  };
+  curtain(sm.o0 - 1, u.roof);
+  curtain(sm.o1 + 1, u.roof + 1);
+  curtain(hd.x0, hd.y1 + 1);
 
   // Beat 3, the trough: two tiles of water over a floor of hatch, under a low roof, from the lift's
   // top to the far floor. What the small stream brings it runs over onto a drain at the far end;

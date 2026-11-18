@@ -46,7 +46,7 @@ import five from './five.js';
 import * as KINDS from '../parts/index.js';
 import { createGame, step, PROBE, PROBES, PACK } from '../game.js';
 import { isSource } from '../level.js';
-import { sheet, maskOf, TILE, CELL, CPT, W, H, GW, GH, ROCK, SOLID_WATER, SOLID_PLAYER, DRAIN } from './grid.js';
+import { sheet, maskOf, TILE, CELL, CPT, W, H, GW, GH, ROCK, HATCH, SOLID_WATER, SOLID_PLAYER, DRAIN } from './grid.js';
 import { T } from '../tuning.js';
 import { MAX_SKY } from '../places.js';
 
@@ -98,6 +98,8 @@ export function checkLevel(entry, most = Infinity) {
 // of them the player's), and particles: level one's 18,890 are the most that have been seen to hold
 // a frame (every scene of it read 16.7 ms headless on the GPU, CLAUDE.md), and a level is held to
 // 20,000, that and a little.
+// The tallest a run of hatch up a wall may be, in tiles: the player is 14 pixels tall and a tile is 8.
+export const DOOR = 2;
 export const BUDGET = { sources: 16, particles: 20000 };
 
 // What the levels' builders learnt, asked of a built level: the liquid's budgets, then every part's
@@ -133,6 +135,18 @@ export function lintLevel(level, kinds = KINDS) {
         wrong.push(`${name}: sky box ${i} (${b?.x}, ${b?.y}, ${b?.w} by ${b?.h}) does not lie inside the level, which is ${W} tiles by ${H}`);
       if (b?.light !== undefined && !(b.light >= 0 && b.light <= 1)) wrong.push(`${name}: sky box ${i} has a light of ${b.light}, and it is from 0 to 1`);
     });
+  }
+  // A hatch is a door, and a player is 14 pixels tall to a tile's 8: a run of it up a wall (hatch
+  // with hatch directly above it) is two tiles tall at most, and a floor of it, one tile, is none.
+  if (level.tiles) {
+    for (let x = 0; x < W; x++) {
+      for (let y = 0; y < H; y++) {
+        if (level.tiles[y * W + x] !== HATCH || (y > 0 && level.tiles[(y - 1) * W + x] === HATCH)) continue;
+        let n = 1;
+        while (y + n < H && level.tiles[(y + n) * W + x] === HATCH) n++;
+        if (n > DOOR) wrong.push(`${name}: a door of hatch at tile ${x}, ${y} is ${n} tiles tall, and a door is ${DOOR}, the height of a player: make it glass above its lowest ${DOOR} tiles`);
+      }
+    }
   }
   for (const def of level.parts) {
     const lint = kinds[def.kind]?.lint;
