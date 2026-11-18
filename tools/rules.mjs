@@ -1321,6 +1321,12 @@ console.log('-- the liquids: a tag says a source and a liquid, a source names it
     `${every.length} tags`,
   );
   check('water\'s tag is what it was: its source plus one', every.filter(([, l]) => l === LIQUIDS.water).every(([s, l]) => tagOf(s, l) === s + 1) && TAG_SPAN >= 16 && Object.keys(LIQUIDS).join() === 'water,yellow,green');
+  // The numbers themselves, written by hand: a mistake that goes both ways through `tagOf` and back is not seen by the round trip above.
+  check(
+    'and the tags are these numbers: yellow of the first source 33, green of it 65, green of the sixteenth 80, water of the fourth 4',
+    tagOf(0, 1) === 33 && tagOf(0, 2) === 65 && tagOf(15, 2) === 80 && tagOf(3, 0) === 4 && sourceOfTag(-80) === 15 && liquidOf(-80) === 2 && sourceOfTag(33) === 0 && liquidOf(33) === 1 && TAG_SPAN === 32,
+    [tagOf(0, 1), tagOf(0, 2), tagOf(15, 2), tagOf(3, 0), sourceOfTag(-80), liquidOf(-80)].join(),
+  );
   // Level one's first tank says it pours yellow: its particles are tagged so, and no other's, and its entry in the table says so and no other's.
   const lv = { ...real, parts: real.parts.map((p, i) => (i === real.parts.findIndex((q) => levelModule.isSource(kinds[q.kind], q)) ? { ...p, liquid: 'yellow' } : p)) };
   const first = sources(lv)[0];
