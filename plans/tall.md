@@ -1,6 +1,6 @@
 # Tall: levels that go down, blocks to turn the water, and liquids that mix
 
-State: building, part 2 of 8.
+State: building, part 3 of 8.
 
 Agreed by the user in plan mode on 2026-11-18. Building is a separate go-ahead, on `sonnet`, by
 the `builder` agent. The plan was drawn up from the tree at `3bd264d`; `main` moved 53 commits
@@ -93,7 +93,7 @@ Decided by me, each written so it can be said no to:
 ## Parts, in the order they are built
 
 - [x] P. The user picks from a sheet: a block, the three liquids, and a tall level's outline
-- [ ] G1. A level's size is the level's own, and nothing changes
+- [x] G1. A level's size is the level's own, and nothing changes
 - [ ] G2. A level of another size is played
 - [ ] B. Blocks, and the fifth control
 - [ ] M1. The liquid keeps a colour, mixes it and counts it
@@ -186,6 +186,26 @@ Proved by:
   pixel; `node tools/liquid.mjs`; `node tools/play.mjs --gpu` for each of the five levels.
 
 Out of scope: any level of another size, and any change to what a tool's made-up room looks like.
+
+**Landed on `main` at `518bc3a`, 2026-11-18,** built by the `builder` agent as `438a69f`. The
+rule named the thirty files before the change and none after, and failed again with one import
+put back. `npm run land` held on the branch, all 24 stages, in 26 min 58 s on the GPU, the
+picture the same to the pixel as at `d2643a2` among them. The quick check took 2 min 55 s
+where `main` took 2 min 48 s. Not tried: the CPU adapter, `tools/perf.mjs`, `tools/wander.mjs`.
+
+What it left for G2, each found in the building:
+
+- **Eight functions take the size with a default of 180 by 64:** `createLiquid`, `createPost`,
+  `seeThrough`, `createCamera`, `cleanGhost`, `cleanRecording`, `iceField` and `iceInReach`, and
+  the crate's `surfaceOf`. It keeps the tools' made-up rooms as they were, and it means a caller
+  that forgets to hand a tall level's size on is given the old size in silence. G2's checks
+  reach every one of them with the tall level, or the default goes.
+- **`src/save.js` cleans a ghost with no level in hand,** so it is given the default. In G2 the
+  size is the run's level's, found by its id.
+- **A made-up level says no size** and is taken to be 180 by 64 (`levelSize` in `grid.js`);
+  `buildLevel` always fills one in. A tall made-up level says its size.
+- **`createPost` is handed the size once,** and its `useLevel(tiles)` takes tiles alone.
+- **A picture's `keep` is now `keep(part, size)`.**
 
 ### G2. A level of another size is played
 
