@@ -4,6 +4,15 @@ State: landed on main at b11bcb9, 2026-11-18.
 
 All eleven parts. The full check on the CPU adapter held all twenty stages behind the last push (`32a8c41`, 69 minutes). Since then `unstick`, which this plan left alone, was merged (`02b2498`), and the full check is run only when the user asks (`71e2477`).
 
+**Owed, found on 2026-11-18 by the landing run of `plans/tall.md`'s G2: level three's play wobbles
+at the last door.** Its check "the door is open within thirty seconds of the second lever, and the
+player waits at it five at most" failed once in that landing run (a wait of 5.95 s) and, on `main`
+at `6bec018` before that part, 1 time in 6 run alone on the GPU (5.90 s); 4 in 4 passed alone on
+the branch. When it passes the player is at the door about 14.5 s after the lever and the door
+has opened at 8 to 13 s; when it fails the player sets off early and is there at about 10 s, and
+the door opens at 15 to 16 s. Both go by when the tipper happens to throw. Whether the play should
+set off later, or a person is truly left six seconds at that door, has not been looked into.
+
 ## Context
 
 The user play-tested and said three things. The freeze tool is not useful but in one place and does

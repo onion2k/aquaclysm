@@ -1,6 +1,6 @@
 # Tall: levels that go down, blocks to turn the water, and liquids that mix
 
-State: building, part 3 of 8.
+State: building, part 4 of 8.
 
 Agreed by the user in plan mode on 2026-11-18. Building is a separate go-ahead, on `sonnet`, by
 the `builder` agent. The plan was drawn up from the tree at `3bd264d`; `main` moved 53 commits
@@ -94,7 +94,7 @@ Decided by me, each written so it can be said no to:
 
 - [x] P. The user picks from a sheet: a block, the three liquids, and a tall level's outline
 - [x] G1. A level's size is the level's own, and nothing changes
-- [ ] G2. A level of another size is played
+- [x] G2. A level of another size is played
 - [ ] B. Blocks, and the fifth control
 - [ ] M1. The liquid keeps a colour, mixes it and counts it
 - [ ] M2. The colours are seen, and a vessel may want one
@@ -247,6 +247,42 @@ old packing; a baked size left in the post pass):
 
 Out of scope: a level bigger than today's in tiles; the camera's feel going down, which is
 judged in L6; a tool that says where deep water stands (owed by `plans/faster-levels.md`).
+
+**Landed on `main` at `2fc573a`, 2026-11-18,** built by the `builder` agent as `3a51674` and
+`e5629d2`. Each of the three bugs put back was caught: the liquid left at the old size and a size
+baked into the post pass by `tools/tall/liquid.mjs`, the ghost's old packing by `tools/tall.mjs`.
+The picture of the real levels is the same to the pixel as at `6bec018`.
+
+**The landing run held 24 of its 25 stages** (25 min 42 s on the GPU), and was landed on the user's
+word ("Land G2") with the one that failed said. Level three's play failed once on "the player
+waits at the door five at most": the door opened 16.05 s after the second lever, the player was
+at it at 10.10 s, and waited 5.95 s. Run alone on the branch it passed 4 times in 4 (the door open
+at 7.75 to 12.12 s, the player there at 13.77 to 15.50 s). On `main` at `6bec018`, without this
+part, it failed the same way 1 time in 6 (a wait of 5.90 s). So the fault was on `main` already
+and is level three's play's, not this part's; it is written in `plans/playtest.md`, whose play
+it is, and is not mended.
+
+What differs from what was planned, and what it leaves for the parts after:
+
+- **All nine defaults were taken away,** not reached by checks: each of the nine functions refuses a
+  call that hands it no size, by name.
+- **The save and the recording are handed their levels' sizes** (`sizes`, a function from a
+  level's id to its size) by `src/main.js` and `serve.mjs`, and import no level; a rule in
+  `tools/rules.mjs` holds it, and the tools take theirs from `tools/bound.js`. A level that is
+  not in the registry keeps no ghost.
+- **A tall record is told by `tall: true`,** on a ghost and on a recording's run, with x in ten
+  bits and y in eleven. A record that says nothing reads as it always did.
+- **`sluice.use(id)`** is new in the test API: another level played in place, in one page.
+- **The post pass refuses a level the liquid is not yet made for,** so `restart` resets the liquid
+  first.
+- **For L6 and L7: the proof needs somewhere to rest.** A flight lasts under three seconds, so
+  `explore` could not cross one open shaft 180 tiles deep; the made-up level has a stair of ledges
+  26 tiles apart. A tall level is laid out with a resting place at least that often.
+- **Not measured: what a tall level costs.** `tools/perf.mjs` plays level one's scenes only, where
+  every scene read 16.7 ms and the liquid about 5.8 ms of the GPU's time. That the same count of
+  cells costs the same is still an estimate, and L6 is where it is measured.
+- **Not tried:** the CPU adapter, `tools/wander.mjs`, a real phone. On a phone-sized window the
+  foot's picture has dark bars at its sides, which is the frame and not the level.
 
 ### B. Blocks, and the fifth control
 
