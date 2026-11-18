@@ -72,6 +72,8 @@ export default {
       ctx.fillRect(x + 1 + dx, y - 4 - dy, 1, 1);
     }
   },
+  // A wire from a lever ends on the nozzle's collar.
+  socket: (f) => ({ x: f.x * TILE + TILE / 2, y: f.y * TILE - 1 }),
   lights(f, game, put) {
     const x = f.x * TILE + TILE / 2;
     const y = f.y * TILE - 4;

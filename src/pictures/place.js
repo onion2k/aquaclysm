@@ -5,7 +5,10 @@
 //   at(tx, ty)       the tile there, rock outside the level
 //   parts            the level's entries, in its order
 //   byId             each entry by its id
-//   driven(id)       the ids of the parts wired from that one, in the level's order
+//   driven(id)       the ids of the parts wired from that one, in the level's order: those whose
+//                    `from` it is, and those whose picture says `wiredFrom` it
+//   socket(id)       where a wire to that part ends, level pixels { x, y }, as its picture says, or
+//                    null for a part that is not seen or says none
 //   streams          [{ x, y }]: where liquid falls from, in level pixels, in the level's order
 //   clear            { wall, chains, mushrooms }: every part's `keep`, put together
 //   mushrooms        [{ x, y, seed }]: the middle of a clump and the top of the floor it grows on
@@ -33,6 +36,7 @@ export function placeOf(level) {
     if (p.from !== undefined && p.from !== null) (driven[p.from] ??= []).push(p.id);
     const pic = PICTURES[p.kind];
     if (!pic) continue;
+    for (const id of pic.wiredFrom?.(p) ?? []) if (id !== p.from) (driven[id] ??= []).push(p.id);
     if (pic.pours) streams.push(...pic.pours(p));
     const keep = pic.keep?.(p);
     if (keep) for (const k of Object.keys(clear)) if (keep[k]) clear[k].push(...keep[k]);
@@ -43,6 +47,7 @@ export function placeOf(level) {
     parts,
     byId,
     driven: (id) => driven[id] ?? NONE,
+    socket: (id) => (byId[id] && PICTURES[byId[id].kind]?.socket?.(byId[id])) || null,
     streams,
     clear,
     mushrooms: findMushrooms(level, at, clear.mushrooms),
