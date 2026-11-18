@@ -1,6 +1,6 @@
 // What a change waits for before it lands: the quick check, and then the checks that hold the
 // files it touched (tools/touched.js says which), the ones with the real liquid on the GPU. It
-// says how long each took. The full check, on the CPU adapter, is run behind it after the push.
+// says how long each took. The full check, on the CPU adapter, is run only when the user asks.
 //
 //   node tools/land.mjs               what has changed since origin/main, committed or not, checked
 //   node tools/land.mjs --list        says what would run and which file asked for it, and runs nothing
@@ -88,7 +88,7 @@ for (const t of took) console.log(`   ${t.ok ? 'ok  ' : 'FAIL'} ${span(t.s).padS
 const bad = took.filter((t) => !t.ok);
 const left = took[0].ok ? 0 : asked.runs.length;
 console.log(`   ${span(took.reduce((a, t) => a + t.s, 0))} in all`);
-console.log(bad.length ? `\nFAILED: ${bad.map((t) => t.name).join(', ')}${left ? `; ${left} not run` : ''}` : '\nall held: this may land. The full check runs behind it, after the push.');
+console.log(bad.length ? `\nFAILED: ${bad.map((t) => t.name).join(', ')}${left ? `; ${left} not run` : ''}` : '\nall held: this may land.');
 process.exit(bad.length ? 1 : 0);
 
 // The map, checked with made-up changes and made-up levels, and against the full check's own

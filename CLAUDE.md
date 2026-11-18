@@ -22,8 +22,8 @@ is being grown; _What is not held_ is long.
                               --list says what would run and why and runs nothing; --all runs every one (26 min on 2026-11-15);
                               a file named is asked about as if it had changed. Words alone: the quick check. A level: about 8 min.
     npm run full              the full check: the quick check, then house, settings, phone, pad, pilot, kept, the recording in a page (tools/watch/dry.mjs), panel, hear, liquid, lens, every kind's
-                              check on the real liquid (tools/kinds/<k>/liquid.mjs) and level one's play, on the CPU adapter: run behind a change, after
-                              the push (about 100 min on 2026-11-15, run in two pieces; this file said 16 before, and what grew is not measured)
+                              check on the real liquid (tools/kinds/<k>/liquid.mjs) and level one's play, on the CPU adapter: run only when the user asks
+                              for it (69 min on 2026-11-18, 27 of them the lens and 24 the seven kinds' checks on the liquid; about 100 on 2026-11-15)
     node tools/play.mjs --gpu the same play on the machine's GPU, at four times speed (~15 s); --speed 1 is real time;
                               --keep saves the game and its water at each stage, --from "<stage>" begins there (seconds)
     node tools/rules.mjs      gems and sprouts, in Node, with made-up sensor readings
@@ -96,7 +96,7 @@ twelve (four builders, 2026-11-13) put the load at 95, turned a three-minute pla
 hour and failed timing checks that were right. The tools now queue for it: `open()` in
 `tools/browser.mjs` waits for one of three slots across the machine before it starts a
 CPU-adapter browser. And a part's builder works and verifies on
-the GPU, and the CPU adapter's run of the full check is made once, after the merge, with
+the GPU, and the full check, when the user asks for it, is run on the CPU adapter with
 nothing else running.
 
 ## Layout
@@ -438,7 +438,7 @@ baseline or a tolerance. Each was seen to fail with a bug put back.
 1. Criteria first, as checks in `tools/reach.mjs`, `tools/play.mjs` or a Node tool beside
    them, seen failing.
 2. The edge cases above gone through.
-3. `npm run land` green before it lands, and `npm run full` green behind it ("How a change lands").
+3. `npm run land` green before it lands. `npm run full` is run when the user asks for it ("How a change lands").
 4. `tools/play.mjs` exercises the change through `window.sluice`, holding the real
    controls where it can.
 5. No fuzzer. Nothing stands in.
@@ -512,21 +512,23 @@ merging a finished piece into `main` and pushing `main`. Finished is: merged up 
 date with `main`, and `npm run land` green on it. It allows nothing else: work in progress is not pushed to `main`, and tagging is
 still asked for each time. A builder agent in a worktree never pushes; whoever merges its part does.
 
-**A change lands on `npm run land`, and the full check runs behind it.** Given by the user on
-2026-11-15 ("Building anything takes multiple hours at the moment. That's unacceptable for small
-changes."), in place of `npm run full` being green before every merge: the full check had come to
-about 100 minutes on the CPU adapter, and a line of a comment waited as long as a new kind.
-`npm run land` is the quick check and then the checks that hold the files the change touched,
+**A change lands on `npm run land`, and the full check is run only when the user asks.** Given by
+the user on 2026-11-18 ("Spending an hour or more to run test playthroughs for every change feels a
+bit wasteful."; and, asked how often then, "Only when I ask"), in place of a full check started behind
+every push. That rule was itself given on 2026-11-15 ("Building anything takes multiple hours at the
+moment. That's unacceptable for small changes."), in place of `npm run full` being green before every
+merge. `npm run land` is the quick check and then the checks that hold the files the change touched,
 the ones with the real liquid on the GPU. `tools/touched.js` says which file asks for which
 check, and a file it does not know is held by every one, so the map can make a change slow and
 cannot let one through. A line is added there to make a kind of change quicker, never to get one
-change past a check. Once pushed, whoever pushed starts `npm run full` on `main`, on the CPU
-adapter, in the background with nothing else on that adapter; one run may stand for several
-changes pushed since the last. A full check that comes back red is the next thing mended, before
-anything else lands, and is said to the user with the check's name and its numbers. What this
-gives up: for as long as a full check takes, `main` may hold a change the CPU adapter would have
-refused, and a session that ends before its full check does leaves it unrun, which the report says.
+change past a check. Nothing is started behind a push. When the user asks for the full check it is
+run on `main`, on the CPU adapter, with nothing else on that adapter, every stage run whether or not
+one before it failed, and each stage's result is said; a red one is the next thing mended, before
+anything else lands, and is said to the user with the check's name and its numbers. The last was on 2026-11-18, of `32a8c41`: all twenty stages held, in 69 minutes, 51 of them the lens and the kinds' checks on the liquid, which the landing runs had held on the GPU. The run before it that day stopped at the house check, on a test that raced on a slow machine: that was all the slow machine found. What this
+gives up: `main` may hold a change the CPU adapter would have refused (its readings come 12 steps
+late, and a slow frame may have no step of the game in it) for as long as nobody asks, and a report
+does not say the slow machine was tried unless it was.
 
-**A full check that fails once and passes when run again is said, not hidden.** The check
+**A check that fails once and passes when run again is said, not hidden,** in a landing run or a full one. The check
 that failed is named in the report and in the plan it belongs to, with its numbers, and the
 push waits on the user if the failing check is in what the change touched.
