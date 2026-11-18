@@ -48,6 +48,7 @@ export function catalogue({ kinds = liquidKinds(), levels = LEVELS.map((l) => l.
   for (const [name, file] of Object.entries(PAGE)) all[name] = tool(file);
   all.liquid = tool('liquid.mjs', '--gpu');
   all.lens = tool('lens.mjs', '--gpu');
+  all.tall = tool('tall/liquid.mjs', '--gpu');
   for (const k of kinds) all[`kind:${k}`] = tool(`kinds/${k}/liquid.mjs`, ...(SOFT.includes(k) ? [] : ['--gpu']));
   for (const id of levels) all[`play:${id}`] = tool('play.mjs', '--gpu', '--level', id);
   return all;
@@ -78,7 +79,7 @@ const RULES = [
 
   // A level and its play. The page tools that walk a level are asked for too, as they open the
   // levels by name; the lighting check stands on level five and the liquid's on level one.
-  [/^src\/levels\/(index|grid)\.js$/, () => ['plays', 'page', 'liquid', 'lens'], 'every level'],
+  [/^src\/levels\/(index|grid)\.js$/, () => ['plays', 'page', 'liquid', 'lens', 'tall'], 'every level'],
   [/^src\/levels\/(\w+)\.js$/, (m) => [`play:${m[1]}`, 'house', 'phone', 'pad', 'pilot', 'kept', ...(m[1] === 'five' ? ['lens'] : []), ...(m[1] === 'one' ? ['liquid'] : [])], 'a level'],
   [/^tools\/plays\/pilot\.js$|^tools\/beats\.js$/, () => ['plays', 'pilot'], 'what every play is built on'],
   [/^tools\/plays\/(\w+)\.mjs$/, (m) => [`play:${m[1]}`], 'a play'],
@@ -93,7 +94,11 @@ const RULES = [
 
   // How it looks: the drawing, the colours, the outline, the light and the two places. The
   // drawing's own checks are in the quick check; the lighting check and the pages are asked for.
-  [/^src\/(?:post|places|lights|palette|draw|ink|fx|camera|gputime|font)\.js$/, () => ['lens', 'house', 'phone', 'panel'], 'how it looks'],
+  [/^src\/(?:post|places|lights|palette|draw|ink|fx|camera|gputime|font)\.js$/, () => ['lens', 'house', 'phone', 'panel', 'tall'], 'how it looks'],
+
+  // A level of another size: the made-up level and its check on the real liquid are its own; the check in Node is the quick check's.
+  [/^tools\/tall\/(?:liquid\.mjs|level\.js)$/, () => ['tall'], 'a level of another size, on the liquid'],
+  [/^tools\/tall\.mjs$/, () => [], 'a check in Node, which the quick check runs'],
 
   // The page round the game: menus, settings, the loading picture, touch and pad, the panel.
   [/^index\.html$|^manifest\.json$|^icons\/|^art\/|^src\/(?:hud|shell|settings-screen|settings|loading|panel)\.js$/, () => ['page'], 'the page round the game'],
@@ -106,7 +111,7 @@ const RULES = [
   [/^tools\/watch\/dry\.mjs$/, () => ['watch'], 'a check, which is run'],
   [/^tools\/kept\/(?:keep|page)\.js$/, () => ['kept', 'plays'], 'keeping a game, which the plays do'],
   [/^tools\/play\.mjs$/, () => ['plays'], 'the tool every play runs in'],
-  [/^tools\/(?:steady|loading|rules|lint|golden|jet|down|slots|sparks|drawn|shapes|levels|reach|touched|land)\.m?js$|^tools\/golden\.json$|^tools\/kept\/check\.mjs$|^tools\/wander\/|^tools\/watch\.mjs$|^tools\/watch\//, () => [], 'a check in Node, which the quick check runs'],
+  [/^tools\/(?:steady|bound|loading|rules|lint|golden|jet|down|slots|sparks|drawn|shapes|levels|reach|touched|land)\.m?js$|^tools\/golden\.json$|^tools\/kept\/check\.mjs$|^tools\/wander\/|^tools\/watch\.mjs$|^tools\/watch\//, () => [], 'a check in Node, which the quick check runs'],
   [/^tools\/(?:look|perf|pour|wander)\.mjs$|^tools\/perf\.json$/, () => [], 'a tool no check runs'],
 
   // The recorder (plans/watch.md) is told what the game did on every live step and writes nothing

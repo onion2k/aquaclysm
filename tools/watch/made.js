@@ -23,7 +23,7 @@ export function made(levelId = 'one', { id = SESSION, began = Date.UTC(2026, 10,
   const level = buildLevel(levelId);
   const fresh = createGame(level);
   const rec = createRecording({ id, began, facts: { ...FACTS, ...facts }, step });
-  const game = { level, parts: [], player: null, events: [] };
+  const game = { level, size: level.size, parts: [], player: null, events: [] };
   let wall = began;
   let controls = { ...ZERO };
   let queued = [];

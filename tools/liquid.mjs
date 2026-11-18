@@ -21,10 +21,10 @@ const origin = new URL(page.url()).origin;
 const BENCH = /* html */ `<!doctype html><meta charset="utf-8"><canvas id="c" width="960" height="540"></canvas>
 <script type="module">
 import { createLiquid } from '/src/liquid.js';
-import { GW, GH, CELL } from '/src/level.js';
+import { GW, GH, CELL, sizeOf } from '/src/level.js';
 import { PROBES } from '/src/game.js';
 import { T } from '/src/tuning.js';
-const liquid = await createLiquid(document.getElementById('c'), { software: ${!gpu} });
+const liquid = await createLiquid(document.getElementById('c'), { software: ${!gpu}, size: sizeOf() });
 const mask = new Uint8Array(GW * GH);
 const rects = new Float32Array(PROBES * 4);
 // The player is kept well off the level, so it neither wades nor blows.

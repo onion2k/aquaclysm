@@ -11,7 +11,10 @@
 // A recording is bounded, so a tab left open all night cannot grow without end, and `cleanRecording`
 // checks one as if anyone had written it, since the server keeps what a browser posts to it and
 // the report is read from what the server kept.
-import { sizeOf } from './level.js';
+//
+// A sample keeps x in 11 bits and y in 10, which stops at 1,023 pixels, 128 tiles: a run of a level taller than it
+// is wide says `tall: true` and keeps x in ten bits and y in eleven, as a ghost does (src/ghost.js). A run that
+// says nothing of it is read as it always was.
 import { T } from './tuning.js';
 
 export const RECORD = {
@@ -46,8 +49,10 @@ const ABC = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
 const VALUE = new Map([...ABC].map((ch, i) => [ch, i]));
 const SAMPLE = 7;
 const SHORT = 24;
-const MAX_X = 2047;
-const MAX_Y = 1023;
+// How a sample's first 24 bits are packed, for a wide level and a tall one: where x sits and how far it and y go (y is at bit 3 in both).
+const WIDE = { xAt: 13, xMost: 2047, yMost: 1023 };
+const TALL = { xAt: 14, xMost: 1023, yMost: 2047 };
+const yAt = 3;
 const ENDS = ['win', 'restart', 'menu', 'level', 'full'];
 const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v);
 const round3 = (v) => Math.round(v * 1000) / 1000;
@@ -93,10 +98,11 @@ function fieldsOf(event) {
 
 // Seven characters, 42 bits, high bits first: x, y, which way the player faces, on the ground and
 // the jet lit; then the burn, swimming, fuel in 32 parts, wet in 16, and the controls held.
-function sampleOf(p, controls) {
-  const x = clamp(Math.round(p.x) || 0, 0, MAX_X);
-  const y = clamp(Math.round(p.y) || 0, 0, MAX_Y);
-  const a = (x << 13) | (y << 3) | (p.facing < 0 ? 4 : 0) | (p.onGround ? 2 : 0) | (p.thrusting ? 1 : 0);
+function sampleOf(p, controls, tall) {
+  const pack = tall ? TALL : WIDE;
+  const x = clamp(Math.round(p.x) || 0, 0, pack.xMost);
+  const y = clamp(Math.round(p.y) || 0, 0, pack.yMost);
+  const a = (x << pack.xAt) | (y << yAt) | (p.facing < 0 ? 4 : 0) | (p.onGround ? 2 : 0) | (p.thrusting ? 1 : 0);
   const fuel = Math.round(clamp(p.fuel, 0, 1) * 31) || 0;
   const wet = Math.round(clamp(p.wet, 0, 1) * 15) || 0;
   const b = (p.burning ? 1 << 17 : 0) | (p.swimming ? 1 << 16 : 0) | (fuel << 11) | (wet << 7) | (controls << 2);
@@ -147,7 +153,7 @@ export function createRecording({ id, began, facts, step = T.step, limits = RECO
       const last = [];
       // Each part's `out` as it was on the step before, to tell one that has come to rest.
       const prev = game.parts.map((part) => part.out);
-      open = { level: game.level.id, shape: shapeOf(game), at, n: 0, chunks: [], held: [], events: [], outs: [], marks: [], bits: 0, last, prev };
+      open = { level: game.level.id, shape: shapeOf(game), tall: game.size.pxH > game.size.pxW, at, n: 0, chunks: [], held: [], events: [], outs: [], marks: [], bits: 0, last, prev };
       game.parts.forEach((part, i) => {
         if (full || typeof part.out !== 'number' || part.out === 0 || typeof part.id !== 'string') return;
         if (!take('outs')) return;
@@ -189,7 +195,7 @@ export function createRecording({ id, began, facts, step = T.step, limits = RECO
       }
       if ((n - 1) % L.every === 0) {
         if (!take('samples')) return void stop();
-        run.chunks.push(sampleOf(p, bits));
+        run.chunks.push(sampleOf(p, bits, run.tall));
       }
     },
     mark(what, at) {
@@ -207,6 +213,7 @@ export function createRecording({ id, began, facts, step = T.step, limits = RECO
     finish() {
       const copy = (run) => {
         const out = { level: run.level, shape: run.shape, at: run.at, samples: run.chunks.join(''), held: run.held.slice(), events: run.events.slice(), outs: run.outs.slice(), marks: run.marks.slice() };
+        if (run.tall) out.tall = true;
         if (run.end) out.end = { ...run.end };
         return out;
       };
@@ -222,11 +229,14 @@ const whole = (v, lo = 0, hi = Infinity) => Number.isInteger(v) && v >= lo && v 
 const short = (v, lo = 0) => typeof v === 'string' && v.length >= lo && v.length <= SHORT;
 const plain = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 
-// What is wrong with one run, as a sentence, or null. `left` is what the session still has room for.
+// What is wrong with one run, as a sentence, or null. `left` is what the session still has room for, and `size` the size of
+// the level the run is of, or null where it is of no level there is: it is then held to what a sample can say and no more.
 function whatsWrongWith(r, left, size) {
   if (!plain(r)) return 'it is not an object';
   if (typeof r.level !== 'string' || !/^[a-z0-9-]{1,24}$/.test(r.level)) return 'its level is not a level id';
   if (!whole(r.shape, 0, 4294967295)) return 'its shape is not a whole number';
+  if (r.tall !== undefined && r.tall !== true) return 'its tall is not true, and a run that is not of a tall level says nothing of it';
+  const pack = r.tall === true ? TALL : WIDE;
   if (!finite(r.at)) return 'its at is not a number';
   if (typeof r.samples !== 'string') return 'its samples are not a string';
   if (r.samples.length % SAMPLE !== 0) return `its samples are ${r.samples.length} characters long, which is not whole samples of ${SAMPLE}`;
@@ -239,7 +249,7 @@ function whatsWrongWith(r, left, size) {
       v.push(c);
     }
     const a = (v[0] << 18) | (v[1] << 12) | (v[2] << 6) | v[3];
-    if (((a >> 13) & MAX_X) > size.pxW || ((a >> 3) & MAX_Y) > size.pxH) return `sample ${i / SAMPLE} is outside the level`;
+    if (size && (((a >> pack.xAt) & pack.xMost) > size.pxW || ((a >> yAt) & pack.yMost) > size.pxH)) return `sample ${i / SAMPLE} is outside the level`;
   }
   for (const key of ['held', 'events', 'outs', 'marks']) {
     if (!Array.isArray(r[key])) return `its ${key} are not a list`;
@@ -270,8 +280,11 @@ function whatsWrongWith(r, left, size) {
 }
 
 // Checks a recording as if anyone had written it, and gives back `{ recording }`, a clean copy of
-// only the known fields, or `{ refused }`, a sentence that names what was wrong.
-export function cleanRecording(raw, size = sizeOf()) {
+// only the known fields, or `{ refused }`, a sentence that names what was wrong. `sizes(id)` is the size of the
+// level a run says it is of, or null for one not known (`sizeOfLevel` in src/levels/index.js is the registry's, which `src/main.js`
+// and the tools hand in: this module imports no level). Handed none, it throws, naming it.
+export function cleanRecording(raw, sizes) {
+  if (typeof sizes !== 'function') throw new Error('A recording is held to the size of the levels it is of, and was handed no `sizes`, a function from a level id to its size.');
   const refuse = (refused) => ({ refused });
   if (!plain(raw)) return refuse('the recording is not an object');
   if (raw.v !== 1) return refuse(`the recording is version ${JSON.stringify(raw.v)}, and only version 1 is known`);
@@ -291,7 +304,7 @@ export function cleanRecording(raw, size = sizeOf()) {
   const runs = [];
   for (let i = 0; i < raw.runs.length; i++) {
     const r = raw.runs[i];
-    const wrong = whatsWrongWith(r, left, size);
+    const wrong = whatsWrongWith(r, left, typeof r?.level === 'string' ? sizes(r.level) : null);
     if (wrong) return refuse(`run ${i + 1}: ${wrong}`);
     left.samples -= r.samples.length / SAMPLE;
     for (const key of ['events', 'held', 'outs', 'marks']) left[key] -= r[key].length;
@@ -305,6 +318,7 @@ export function cleanRecording(raw, size = sizeOf()) {
       outs: r.outs.map(([s, o, v]) => [s, o, v]),
       marks: r.marks.map(([s, w, what]) => [s, w, what]),
     };
+    if (r.tall === true) run.tall = true;
     if (r.end !== undefined) run.end = { step: r.end.step, wall: r.end.wall, by: r.end.by };
     runs.push(run);
   }
@@ -320,14 +334,15 @@ export function cleanRecording(raw, size = sizeOf()) {
 export function readSamples(run, every = RECORD.every) {
   const out = [];
   const s = run.samples;
+  const pack = run.tall === true ? TALL : WIDE;
   for (let i = 0, k = 0; i < s.length; i += SAMPLE, k++) {
     const v = (j) => VALUE.get(s[i + j]);
     const a = (v(0) << 18) | (v(1) << 12) | (v(2) << 6) | v(3);
     const b = (v(4) << 12) | (v(5) << 6) | v(6);
     out.push({
       step: k * every + 1,
-      x: (a >> 13) & MAX_X,
-      y: (a >> 3) & MAX_Y,
+      x: (a >> pack.xAt) & pack.xMost,
+      y: (a >> yAt) & pack.yMost,
       facing: a & 4 ? -1 : 1,
       ground: (a & 2) !== 0,
       jet: (a & 1) !== 0,

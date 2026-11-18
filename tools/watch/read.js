@@ -5,7 +5,8 @@
 import { buildLevel } from '../../src/level.js';
 import { createGame } from '../../src/game.js';
 import { LEVELS } from '../../src/levels/index.js';
-import { cleanRecording, readSamples, HELD } from '../../src/record.js';
+import { readSamples, HELD } from '../../src/record.js';
+import { cleanRecording } from '../bound.js';
 import { loadPlay } from '../beats.js';
 import { workedIn, readingsOf } from '../wander/ask.js';
 import { WATCH, findings } from './find.js';

@@ -44,7 +44,7 @@ import { open } from './browser.mjs';
 import { readPng } from './kinds/png.js';
 import { seeThrough } from '../src/post.js';
 import { buildLevel } from '../src/level.js';
-import { GRATE } from '../src/levels/grid.js';
+import { GRATE, levelSize } from '../src/levels/grid.js';
 import glass from './kinds/glass.js';
 
 let failed = 0;
@@ -66,7 +66,8 @@ mkdirSync(OUT, { recursive: true });
 const narrow = arg('--scene') !== null || arg('--tier') !== null;
 if (!narrow) {
   console.log('-- the map of what lets light through');
-  const want = { glass: seeThrough(glass.build().tiles), one: seeThrough(buildLevel('one').tiles) };
+  const one = buildLevel('one');
+  const want = { glass: seeThrough(glass.build().tiles, levelSize(glass.build())), one: seeThrough(one.tiles, one.size) };
   const differ = (a, b) => a.reduce((n, v, i) => n + (v !== b[i] ? 1 : 0), 0);
   check('the made-up level lets light through where level one does not', differ(want.glass, want.one) > 1000, `${differ(want.glass, want.one)} cells differ`);
 

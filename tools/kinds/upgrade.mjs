@@ -21,7 +21,8 @@ import { T } from '../../src/tuning.js';
 import { C } from '../../src/palette.js';
 import { drawHud } from '../../src/hud.js';
 import { explore, exploreEach, met } from '../reach.mjs';
-import { readRecord, loadSave, saveRun, loadFound, noteFound, SAVE } from '../../src/save.js';
+import { SAVE } from '../../src/save.js';
+import { readRecord, loadSave, saveRun, loadFound, noteFound } from '../bound.js';
 
 let failed = 0;
 const check = (name, ok, detail = '') => {

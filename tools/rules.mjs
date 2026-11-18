@@ -22,7 +22,8 @@ import { CONTROLS } from '../src/input.js';
 import { explore, met } from './reach.mjs';
 import * as kinds from '../src/parts/index.js';
 import { LEVELS, LEVEL_HAS, checkLevel, levelById } from '../src/levels/index.js';
-import { SAVE, loadFound, loadSave } from '../src/save.js';
+import { SAVE } from '../src/save.js';
+import { loadFound, loadSave } from './bound.js';
 import { cleanSettings, cleanKeys, CONTROLS as KEPT_CONTROLS } from '../src/settings.js';
 import { readSaved, listKnobs } from '../src/panel.js';
 import { T } from '../src/tuning.js';
@@ -1276,6 +1277,16 @@ console.log("-- a level's size is the level's own");
     if (said.length) found.push(`src/${f}: ${said.join(', ')}`);
   }
   check("no file under src/ but src/levels/grid.js takes one of the six size constants", !found.length, found.length ? `${found.length} files: ${found.join('; ')}` : 'none');
+  // What is kept of a run (the save, the ghost, the recording) is held to the size of the level it belongs to, which each is handed
+  // by its caller as `sizes`, a function from a level's id: none of the three imports the registry, or `src/level.js`, which brings
+  // it in. Only the grid (`src/levels/grid.js`) may be named. The wiring in `src/main.js` is the one place that hands the registry in.
+  const keeping = [];
+  for (const f of ['save.js', 'record.js', 'ghost.js']) {
+    const text = readFileSync(new URL(f, src), 'utf8').replace(/\/\*[\s\S]*?\*\//g, (c) => c.replace(/[^\n]/g, ' ')).split('\n').map((l) => l.replace(/(^|\s)\/\/.*$/, '')).join('\n');
+    const named = [...text.matchAll(/(?:from\s*|import\(\s*)'([^']*)'/g)].map((m) => m[1]).filter((m) => (/(^|\/)levels\//.test(m) && !/(^|\/)grid\.js$/.test(m)) || /(^|\/)level\.js$/.test(m));
+    if (named.length) keeping.push(`src/${f}: ${named.join(', ')}`);
+  }
+  check('the save, the ghost and the recording import nothing of the registry: only the grid, and a size handed in', !keeping.length, keeping.join('; ') || 'none');
   // A level says its size, and `checkLevel` refuses one whose tiles or mask are not that long, by name.
   const asked = { id: 'long', name: 'Long', build: () => ({ ...levelById('one').build(), size: sizeOf(100, 64) }) };
   const said = checkLevel(asked);

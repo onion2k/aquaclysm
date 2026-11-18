@@ -10,7 +10,8 @@
 //   node tools/watch/dry.mjs
 import '../steady.mjs';
 import { open } from '../browser.mjs';
-import { cleanRecording, readSamples } from '../../src/record.js';
+import { readSamples } from '../../src/record.js';
+import { cleanRecording } from '../bound.js';
 import { mkdtempSync, readdirSync, readFileSync, existsSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';

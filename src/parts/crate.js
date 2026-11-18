@@ -10,7 +10,7 @@
 // at them stops short of them, so they always have room to walk into it and shove it away, or to
 // fly off; it does not come down on them, and it does not rise under them unless they have room
 // over their head to be lifted into. A shove is always away from the player.
-import { CELL, sizeOf, SOLID_WATER, SOLID_PLAYER } from '../levels/grid.js';
+import { CELL, SOLID_WATER, SOLID_PLAYER } from '../levels/grid.js';
 import { T } from '../tuning.js';
 
 // Its numbers. Lengths in pixels, speeds in pixels a second.
@@ -101,7 +101,9 @@ function slide(c, ctx, own, dx, dy, kept) {
 // when it was read, which is where it still is, near enough, wherever the crate has gone since:
 // so a late reading of a box that has moved is still a reading of the water. Null for none; the
 // top of the box if the box is full.
-export function surfaceOf(base, count, [x0, y0, x1, y1], size = sizeOf()) {
+// `size` is the level's, asked for.
+export function surfaceOf(base, count, [x0, y0, x1, y1], size) {
+  if (!size) throw new Error('A surface is read off the level, and was given its size for none.');
   if (count < CRATE.dry) return null;
   let left = count;
   for (let cy = y1 - 1; cy >= y0; cy--) {
