@@ -304,6 +304,17 @@ Every path a new thing can reach:
   tank or another picture's drawing); both are the picture's alone, and the rule only refuses a malformed one. The
   line's own lights are given while it is on and not at all while it is off, are the weakest there are so a busy
   scene drops them first, and each state of a line is painted once to a canvas and copied, which costs no rectangle.
+- **A hatch up a wall is a door.** No run of hatch up a wall is taller than two tiles, the height of a player
+  (`DOOR` in `src/levels/index.js`): `lintLevel` says so of a taller one, and a wall that must hold water is glass
+  above its door. A floor of hatch is not a door and may be as wide as it needs.
+- **Anything solid in a pit is stood on.** A tank fills while the player stands, so a pit meant to be too wide
+  to fly is crossed by any wall top, sill or floor in the middle of it, of glass as of rock: the proof says so. What
+  must hold water there and give no footing is hatch all through (Floodgate's cistern), four tiles deep, since
+  two tiles of water do not stop a player who lands in it.
+- **A pumped pipe that is still keeps what comes into its mouth,** so a tank left open over one runs dry into
+  it. A tank that feeds a vessel through a pumped pipe is shut by the same lever (`from`), a circuit of its own,
+  and lays 1.4 times what its vessel keeps (`VESSEL`, in `lintLevel`). A vessel filled so stands a tile's sill
+  over its way out, a two-tile hatch with one open tile over it, so that it carries a floater out fed or not.
 - **A sweep leaves the game as it found it.** The stuck hunt keeps the whole game at the start
   of a stage's sweep and puts it back after it, and after any set-down that changes what the
   play depends on (a lever turns each time it is walked into, met or not). A stage the play's

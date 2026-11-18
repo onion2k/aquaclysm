@@ -1,6 +1,9 @@
 # The freeze tool and Floodgate's first room, for a person
 
-State: planned, 2026-11-14, on branch `juice`. The user played level three (they called it
+State: parked 2026-11-18. The freeze tool was removed and Floodgate's first room rebuilt without it, by
+`plans/playtest.md`: what follows is what was planned for the tool while the game had it.
+
+Planned 2026-11-14, on branch `juice`. The user played level three (they called it
 Coldstore; it is Floodgate, the frost coil's level) and said: "unplayable. The storage
 tanks in the first part of the level are broken and the sides keep opening, the freeze tool
 does nothing, and it's unclear what to actually do." All three are true, and none of them
