@@ -1,0 +1,460 @@
+# Tall: levels that go down, blocks to turn the water, and liquids that mix
+
+State: building, part 2 of 8.
+
+Agreed by the user in plan mode on 2026-11-18. Building is a separate go-ahead, on `sonnet`, by
+the `builder` agent. The plan was drawn up from the tree at `3bd264d`; `main` moved 53 commits
+that day while it was being written (the freeze tool was taken out, the game has four controls),
+and after it was agreed every fact under _What was found_ was checked again at `f9b534a` and
+what had changed was put right here: the control is the fifth and not the sixth, it takes the
+keys the freeze tool gave up, and a part lands on `npm run land`. No decision of the user's moved.
+
+## Context
+
+The game's inspiration is Cataclysm (The 4th Dimension, Acorn Archimedes, 1991): water let go at
+the top of a tall level and worked down it into a vessel, with a handful of blocks the player
+drops to turn it. On 2026-11-18 the user looked at what the game lacks of Cataclysm's kit and
+said:
+
+- "I don't want Aquaclysm to be a direct copy, so it's fine that there are differences."
+- "I do like the placeable blocks mechanics, and the mixing mechanics though."
+- "I also thing the later levels (after the first 5) need to be a lot more vertical to capture
+  the vibe of Cataclysm."
+
+Decided by the user, asked the same day:
+
+- **A block stops water and not the player,** as Cataclysm's did. The player flies through their
+  own blocks and takes one back by flying over it.
+- **Blocks are taught in level six and mixing in level seven.** The five levels planned in
+  `plans/more-levels.md` (Counterweight, Greenhouse, Glacier, Tidewater, Sluice) follow as eight
+  to twelve, each laid out tall. They stay that plan's, and stay paused.
+- **Mixed liquid that drains comes back to its tank as its own colour.**
+
+Decided by me, each written so it can be said no to:
+
+- **A block may be set down in water.** Cataclysm refused that, but its water ran out and its
+  hero's body stopped a stream. Here an open tap runs for ever and the player's body does not
+  stop water, so a block could never be set in a running stream and a wrong guess could not be
+  put right. The liquid already moves out of the way of a solid that lands on it (a gate, a flap).
+- **With none in hand, a press brings the oldest block here.** So the player is never short of
+  one left out of reach, and no level can be made unfinishable by where blocks were left.
+- **Ordinary water is the blue.** One new liquid, yellow, and water and yellow make green. A
+  second blue liquid beside blue water would not read. The engine keeps two bits, so a tank of
+  ready green is free, and a third colour is not in this plan.
+- **A tall level has no more tiles than a wide one:** 64 across and 180 down, where every level
+  today is 180 by 64. The view is 60 tiles across, so a tall level fills the screen side to side
+  and is five and a third screens deep.
+- **Nothing punishes the wrong liquid.** A vessel that wants green does not count yellow or
+  water, and that is all. Nothing hurts, as `plans/levels.md` holds.
+
+## What was found (2026-11-18, on `main` at `f9b534a`)
+
+- **A level's size is six constants** (`W`, `H`, `GW`, `GH`, `PX_W`, `PX_H` in
+  `src/levels/grid.js`), imported by 30 files under `src/` and most tools. No level says its
+  own size and `checkLevel` never checks one.
+- **The liquid is nearly ready for another size.** Its shaders read the grid's size from a
+  uniform written every step. What is made once at page load is `accBuf`, `gridBuf` and
+  `maskTex` in `createLiquid`; `reset` already rebuilds every bind group.
+- **The post pass is not.** `src/post.js` bakes `GW` and `GH` into shader text on six lines
+  (every `${GW` and `${GH` in it) and sizes the wet memory and the light map from them once.
+- **A level is switched in place,** with no reload (`switchLevel` in `src/main.js`): the liquid,
+  the post pass and the camera are never made again.
+- **The ghost keeps height in ten bits** (`MAX_Y = 1023` in `src/ghost.js`): 128 tiles. All 24
+  bits of a sample are used. The session recording (`src/record.js`, `plans/watch.md`, still
+  building) has the same `MAX_Y`, and keeps the controls held as bits in the order of `HELD`.
+- **There are four controls:** left, right, jet and down. The freeze tool was taken out on
+  2026-11-18 and `plans/freeze.md` parked, so X, Shift, the pad's X and its left trigger are
+  free, and a block is the only thing the player sets in the water's way.
+- **A level may be open to the sky** (`sky` boxes, `src/places.js`, `plans/bright.md`): the same
+  thing is seen in the sun and in the cave. What is in front of the water has an outline
+  (`src/ink.js`), and the drawing's ceiling of rectangles is nearly reached: 680 of 700 at the most.
+- **A particle has no spare float,** but its last one (`source + 1`) has room above the sixteen
+  sources. A source's table entry has an unused eighth float (`encodeSource`). A sensor's
+  reading has a spare fourth float. A cell of `grid` keeps the mask byte in `.w` as a float, and
+  every reader of it masks the low bits.
+- **Nothing tells one source's water from another's** in a sensor, the window, the drawing, the
+  effects or the post pass. Every water colour is a constant: in `BODY` and `POINTS`
+  (`src/liquid.js`), `P` (`src/post.js`), the ramps in `src/fx.js`, the pipe's glass.
+- **Green and water-blue are the same lightness** in the palette (`C.green`, `C.sky`), and
+  `tools/shapes.mjs` holds that states differ by 10 L* through three kinds of colour-blindness.
+- **Water-only solids exist only as a tile** (`HATCH`, `SOLID_WATER` alone). No part puts one in
+  the mask, but `placeSolids`, the player's `hits` (which reads `SOLID_PLAYER`) and the liquid's
+  embedded branch (which reads `SOLID_WATER`) all take the flags apart already.
+- **The proof never presses a tool** and has no liquid. A block that does not stop the player
+  changes nothing it searches. The rules' flood (`makeLook` in `src/levels/index.js`) walks the
+  level's tiles and takes an optional `solid(cx, cy)`.
+- **A kind's name may not appear as a key or a string elsewhere in `src/`** (`tools/rules.mjs`),
+  and a control's name is a key in `src/settings.js` and `src/input.js`. So the kind is `block`
+  and the control is `place`.
+- **A change lands on `npm run land`** (the quick check, then the checks `tools/touched.js` names
+  for the files touched, the liquid ones on the GPU), and is then merged and pushed without
+  asking. The full check is run only when the user asks.
+
+## Parts, in the order they are built
+
+- [x] P. The user picks from a sheet: a block, the three liquids, and a tall level's outline
+- [ ] G1. A level's size is the level's own, and nothing changes
+- [ ] G2. A level of another size is played
+- [ ] B. Blocks, and the fifth control
+- [ ] M1. The liquid keeps a colour, mixes it and counts it
+- [ ] M2. The colours are seen, and a vessel may want one
+- [ ] L6. Level six, tall, teaching blocks
+- [ ] L7. Level seven, tall, teaching mixing
+
+P first, since it is made in minutes and B, M2 and the levels are built to what is chosen. G1
+then G2, in turn: both go through `src/liquid.js` and `src/post.js`. Then B and M1 side by side,
+each in a worktree (B does not touch the liquid; M1 is nearly all of it), M2 after M1. L6 needs
+G2 and B; L7 needs G2 and M2 and uses blocks. Each part is cut from `main` once the part before
+it has landed. G2 touches `src/record.js`, and waits for `plans/watch.md` to land if it has not.
+
+Each part is held to its own checks, seen failing first, and lands on `npm run land` green,
+merged and pushed by whoever merges; a builder in a worktree never pushes. Each new check is
+given its line in `tools/touched.js` and, where it opens a page, its place in `npm run full`.
+A builder works and verifies on the GPU. The full check, on the CPU adapter, is run only when
+the user asks, so no part here is tried on the slow machine unless they do.
+
+### P. Shown first
+
+A matter of taste is shown before it is built. One sheet, `plans/pictures/tall-sheet.png`, made
+with `tools/look.mjs --lab` from a made-up level and a throwaway patch that is not committed:
+
+Each is shown in the sun and in the cave, since a level may have both.
+
+1. **A block** set in a gap, two choices of drawing, with the readout of blocks in hand and set.
+2. **The three liquids** side by side and pouring together, in two or three choices of colour.
+   Each choice is put through `tools/shapes.mjs`'s measure first, and one that fails it is not
+   shown. Yellow light, water as it is, green dark is the likely answer.
+3. **A tall level's outline:** level six's rooms as plain tiles, top to bottom, at the game's
+   scale, to judge whether 64 by 180 feels right before a level is drawn in it.
+
+Out of scope: anything kept. The user's choice is written into this plan under this heading.
+
+**The user chose A1 and B1 on 2026-11-18:** the block is planks in the crate's colours, and the
+liquids are gold and jade. B and M2 are built to those. Of C's size they said "Yes, 64 by 180"
+the same day, so a tall level is 64 tiles across and 180 down, and this part is done.
+
+**The sheet was made on 2026-11-18:** `plans/pictures/tall-sheet.png`,
+on the GPU, from a worktree that was removed afterwards. Nothing of the patch is in the tree.
+
+- **A1** planks in the crate's colours; **A2** steel with a rust band. Each in the sun and by
+  lamplight, with the readout (a square a block, solid in hand, hollow once set).
+- **B1** gold and jade (`#ffcd75` and `#f0cc50`, `#0c947c` and `#0f4f3c`); **B2** lemon and jade
+  (`#f7e26b` and `#eccb4a`, `#009670` and `#0b5238`); **B3** gold and grass, flecked (`#2c9440`
+  and `#16502c`, flecks `#a7f070`). Water is as it is in all three.
+- **C** level six's five rooms drawn as plain tiles, 64 by 180, beside a level of today's size.
+
+What making it found, measured with `tools/shapes.mjs`'s own measure:
+
+- **No green can sit between water's two tones** (L* 66 and 43) and clear both by 10 to all four
+  eyes, unless it is a blue-green: the jades of B1 and B2 clear every tone of every other liquid
+  by 10.1. A grass green is 8.0 from deep water to a tritan eye, so B3 is told by its flecks,
+  33 L* lighter than the green, and not by its lightness.
+- **Yellow's deep tone must stay light** (L* 80 or more) to clear water's body, so a yellow pool
+  darkens little with depth.
+- **What the sheet does not show:** mixing (the colours are placed by where the liquid stands),
+  a block being set or taken, anything moving, and a phone.
+
+### G1. A level's size is the level's own, and nothing changes
+
+A refactor, landed by itself. Every level is still 180 by 64 after it.
+
+- **`src/levels/grid.js`:** `sheet(w = W, h = H)` and `maskOf(tiles, w, h)`. `W`, `H`, `GW`, `GH`,
+  `PX_W`, `PX_H` stay exported as the size a level has when it says nothing, for the tools'
+  made-up rooms.
+- **A built level says its size:** `level.size = { w, h, gw, gh, pxW, pxH }`, filled in by
+  `build` from its sheet (`sizeOf(w, h)` in `grid.js`, said once). `checkLevel` refuses a level
+  whose `tiles` or `base` is not that long, by name.
+- **Nothing else in `src/` reads the six constants.** The game keeps `game.size` and hands it to
+  parts as `ctx.size`; a kind that needs it outside a step keeps what it needs in `create`
+  (plain data on the part). `makeLook`, `ROOM`, `createArt`, `createCamera`, `seeThrough`,
+  `cleanGhost`, `fx`'s `solid`, `sluice.water()` and the pictures that scan to the floor take it
+  from the level or the game they are handed. The thirty files: `game.js`, `liquid.js`,
+  `ink.js`, `post.js`, `main.js`, `ghost.js`, `fx.js`, `camera.js`, `draw.js`, `record.js`,
+  `levels/index.js`, `levels/one.js` to `five.js`, the pictures `place`, `lift`, `wheel` and
+  `tank`, the parts `scales`, `icefield`, `flap`, `vine`, `tipper`, `crate`, `ice`, `pipe` and
+  `fountain`, and the effect `ice`.
+- **Tools** that work a real level (`reach.mjs`, `wander/along.js`, `wander/check.mjs`,
+  `kept/keep.js`, `drawn.mjs`, `sparks.mjs`, the plays) read the level's size. A tool whose
+  level is its own made-up 180 by 64 room may keep the constants.
+
+Proved by:
+
+- A new rule in `tools/rules.mjs`: no file under `src/` but `src/levels/grid.js` names one of
+  the six. Seen failing before the change, on every file listed.
+- Nothing changed: `npm run check` green (the recorded trace of level one step for step, drawn,
+  sparks, reach of all five); `node tools/lens.mjs --gpu --against <parent>` the same to the
+  pixel; `node tools/liquid.mjs`; `node tools/play.mjs --gpu` for each of the five levels.
+
+Out of scope: any level of another size, and any change to what a tool's made-up room looks like.
+
+### G2. A level of another size is played
+
+- **Budget:** `BUDGET.tiles = 11520` in `src/levels/index.js`, and a side no longer than 255
+  tiles. `lintLevel` holds both, with a made-up level that breaks each (`tools/lint/levels.js`).
+- **`src/liquid.js`:** `reset(particles, sources, size)` makes `accBuf`, `gridBuf` and `maskTex`
+  again when the size differs from the last, before the bind groups it already rebuilds. The
+  window's clamp and copy, the mask upload and the dispatch counts read the size in hand.
+- **`src/post.js`:** `useLevel(level)` makes the wet memory and the light map again for the
+  level's size. The baked sizes become a uniform or `textureDimensions`, or `override`
+  constants whose pipeline is rebuilt, which is how the last pass's numbers already go.
+- **`src/camera.js`:** `reset(size)` sets `maxX` and `maxY`; `src/main.js` hands the size on in
+  `switchLevel` and `restart`, and the title's drift reads it.
+- **`src/ghost.js`:** a record of a level taller than it is wide says `tall: true` and keeps x in
+  ten bits and y in eleven. A record that says nothing reads as it always did. `cleanGhost`
+  takes the level's size and refuses a place outside it. The save's shape is otherwise the same.
+- **`src/record.js`:** a session's samples are brought to the level's size in the same way. Every
+  recording in `tools/watch/corpus/` still reads, and the new shape joins the corpus.
+- **`makeLook`:** `stands` fills at most 128 cells up today; it reads the level's height.
+- **`plans/more-levels.md`:** its levels six to ten are renumbered eight to twelve and each said
+  to be laid out tall, start at the top and exit at the foot. Its state line is not touched.
+
+Proved by, each seen failing with its bug put back (the liquid left at the old size; the ghost's
+old packing; a baked size left in the post pass):
+
+- `tools/tall.mjs`, in Node, in the quick check: a made-up level 64 by 180 with a tank at the top
+  and an exit at the foot is built, checked, floods to its drain, is snapshot and restored, a
+  field is stamped in its last row, and `explore` reaches the exit. A ghost recorded to the foot
+  reads back with y past 1,023, and a record kept before this still loads. `tools/watch/check.mjs`
+  holds the same of a recording.
+- `tools/tall/liquid.mjs`, on the real liquid through `openLab`, in the full check: water let go
+  at the top is counted by a sensor below row 64 and comes back to its tank; the window asked
+  for at the foot agrees with that sensor; level one, then the tall one, then level one again in
+  one page, each right (the play's own checks for level one's first room pass the second time).
+- `node tools/look.mjs --gpu --lab` at the top, middle and foot of the tall level, at 960x540 and
+  `--phone --size 844x390`: lit, wet where water has been, nothing drawn from outside the level.
+- `node tools/perf.mjs` against the parent commit. That the liquid costs the same at the same
+  count of cells is an estimate until this says so.
+
+Out of scope: a level bigger than today's in tiles; the camera's feel going down, which is
+judged in L6; a tool that says where deep water stands (owed by `plans/faster-levels.md`).
+
+### B. Blocks, and the fifth control
+
+A new kind, `block`, in the three files and three lines `plans/toys.md` gives ("Adding a kind").
+
+- **The entry,** one in a level: `{ kind: 'block', id, count, plan }`. `count` is how many the
+  player has, 1 to `BLOCK.most` (6). `plan` is a list of groups of tiles `[tx, ty]`, each group
+  the blocks the level is built to have set at one time. `begin` refuses two in a level.
+- **The rule,** `src/parts/block.js`, all state on the part: `set`, a list of `{ tx, ty, at,
+  armed }`, and `held` for the press.
+  - It wants the control every step: `ctx.want('place', true)`.
+  - On the step `ctx.input.place` goes down, the tile under the player's middle is the place.
+    It is refused, with `blockNo`, where `ctx.solid` is true of any cell of the tile (rock, a
+    hatch, a gate, ice, another block) or the tile is a drain.
+  - With one in hand it is set there (`blockSet {x, y, left}`). With none, the oldest set one is
+    taken from where it is and set there (the same event).
+  - A set block is armed once the player's box has stopped touching it. In `after`, an armed
+    block the player touches is taken back (`blockTaken {x, y, left}`).
+  - `solids(part, put)`: each set block, one tile, `SOLID_WATER` alone.
+  - `stops(def)`, a new optional member documented in `src/parts/index.js`: the cells of every
+    tile in `plan`. `makeLook` gathers every kind's `stops` and hands them to its flood as
+    `solid`, so `feeds` sees the water where the level means it to go. The flood knows no kind.
+  - `lint`: every tile of `plan` is open air in the level's tiles; no group is bigger than `count`.
+  - `knobs: { block: BLOCK }`; `sample` with `one: true`, a block set in a gap over a drain.
+- **The picture,** `src/pictures/block.js`, to P's choice: the blocks, snapped to tiles, outlined
+  as everything in front of the water is; `readout(part, game)`, a square for each block, in
+  hand or set; `pairs` for those two states. Six blocks set must fit under `tools/drawn.mjs`'s
+  ceiling of rectangles, which has 20 to spare: if they do not, that is said before the ceiling
+  is touched.
+- **The effect,** `src/effects/block.js`: a sound and a few sparks for each of the three events,
+  in the style of what is there. Nothing that exists is retuned. Its line goes at the end of
+  `EFFECTS`.
+- **The control, `place`, in all four places** and wherever `down` went (commit `7a4579d`):
+  - `src/settings.js`: `CONTROLS` gains `place`; `KEYS.place: ['KeyX', 'ShiftLeft']`, the keys
+    the freeze tool gave up. Every map `cleanKeys` reads today still reads, and one kept
+    before `place` gains it with whichever of its first keys are still free.
+  - `src/input.js`: `PAD_HOLDS.place: [2, 6]` (X, or the left trigger).
+  - `index.html`: `<button id="place" data-hold="place" hidden>`, 48 CSS pixels or more, inside
+    the safe area, clear of the jet and of down with both showing.
+  - `src/settings-screen.js`: `CONTROL_NAMES.place` ("BLOCK"), a fifth row in the list, and
+    `place` in `controlsShown` so a wall picture can show its key as bound.
+  - `src/game.js`: `wants.place` begins false. `src/main.js`: `input.show('place', …)`.
+  - `src/record.js`: `HELD` gains `place` as its next bit, so a recording kept before reads as
+    it did.
+  - `tools/plays/pilot.js`: `place` in `OFF`. `tools/wander/player.js`: `place` in `NONE`, pressed
+    with a small chance where the game wants it.
+- **`CLAUDE.md`:** four controls become five; the test API's `hold` lists `place`; an edge
+  case for the block (set in water, taken by touch, brought by a press with none in hand).
+
+Proved by, each seen failing first:
+
+- `tools/kinds/block.mjs`, in Node: a press sets one in the tile under the player; a block stops
+  nothing of the player (their path with blocks set is step for step their path without); it is
+  not taken until they have left it, and is taken when they come back; a press on rock, on a
+  drain, on another block is refused and nothing is spent; with none in hand the oldest comes;
+  a restart and a `restore` put the blocks back as they were; `stops` gives the plan's cells.
+- `tools/kinds/block/liquid.mjs`, on the liquid: a stream falling through a gap to a drain reads
+  nothing in the bucket beyond it; with a block set in the gap the bucket fills; set into the
+  running stream, the same; taken back, the bucket's feed stops. No particle is lost (census).
+- `tools/lint/block.js`: a made-up level breaks each rule and is silent put right.
+- `tools/rules.mjs`: there are five controls, `place` the last (its check of four is moved); the
+  game wants only `down` and `place` shown, and neither in level one before its time; holding
+  `place` through level one's recorded trace changes nothing.
+- `tools/settings.mjs` (the default map; a four-control map kept today loads and gains `place`;
+  the fifth row is on the panel), `tools/pad.mjs`, `tools/phone.mjs` (the button's size and place
+  at both sizes and both notch sides, with down showing; five touches at once),
+  `tools/house.mjs` (hidden on a desk, hidden on a phone until wanted), `tools/pilot.mjs`
+  (a `place` pressed on its step), `tools/watch/check.mjs` (the corpus still reads; `place` held
+  is kept and read back), `tools/hear.mjs`, `tools/shapes.mjs`, `tools/drawn.mjs`,
+  `tools/sparks.mjs`, `tools/panel.mjs`.
+
+Out of scope: a block that stops the player; a block that falls or floats; blocks shown on the
+ghost; bringing the freeze tool back.
+
+### M1. The liquid keeps a colour, mixes it and counts it
+
+All in `src/liquid.js`, `src/level.js`, `src/returns.js` and `src/game.js`. Nothing is drawn
+differently yet, and a level with no yellow source runs as it did.
+
+- **Three liquids,** said once in `src/level.js`: `LIQUIDS = { water: 0, yellow: 1, green: 2 }`,
+  with `sourceOf(tag)` and `liquidOf(tag)`.
+- **A source says its liquid** on its entry: `liquid: 'yellow'` (water if it says nothing), on
+  any kind that is a source. `checkLevel` refuses a name it does not know.
+- **A particle's last float** is `source + 1 + 32 * liquid` (negative while it waits, 0 when
+  gone). Water's is what it was. `seedParticles` writes it; every decode in the shaders and the
+  tools' census (`tools/kinds/lab.js`, `tools/liquid.mjs`, `tools/pour.mjs`, `tools/kept/`) goes
+  through the two helpers.
+- **A source's liquid** is the eighth float of its table entry (`encodeSource`). A particle laid
+  back is laid as `source + 1 + 32 * (its source's liquid)`: its own colour again.
+- **Mixing:** `SPLAT` adds a particle's weight to one more word a cell, yellow and green apart.
+  `SMOOTH` works out over its 3 by 3 which of yellow and blue are in reach (green is both) and
+  writes two bits above the mask byte in `grid.w`. `UPDATE` reads its own cell's bits, never
+  interpolated: a water or yellow particle in reach of the other, or of green, turns green with
+  chance `T.mix` a substep (a new number in `src/tuning.js`, baked into the shader as
+  `T.dryAfter` is, read-only in the panel with a line in `HINTS`). Particles held in ice are not
+  splatted, so nothing mixes in ice.
+- **A reading** is five numbers, `[count, vx, vy, yellow, green]`: `PROBE` sums the two new
+  counts and the sums' buffer grows to fit. `ctx.readings[j]` grows from three to five, and
+  every kind that reads the first three is untouched. `tools/reach.mjs` pads a `work`'s
+  readings with noughts.
+
+Proved by a new section of `tools/liquid.mjs`, each check seen failing with its line taken out:
+
+- Yellow and water laid apart stay as laid for 300 steps; poured into one basin they are all
+  green within a few seconds; the count by source never changes.
+- Green that drains comes back as its tank's colour.
+- A sensor's yellow and green agree with the census inside its box.
+- With no yellow source every reading's fourth and fifth numbers are 0, and every section the
+  tool had before passes unchanged.
+- `node tools/lens.mjs --gpu --against <parent>`: level one's picture the same to the pixel.
+- `node tools/perf.mjs` against the parent, and the cost on the CPU adapter said.
+
+Out of scope: any drawing; a third colour; colour in the window (`liquid.look`) or in
+`sluice.water()`, so a finding asked again in Node by `tools/wander.mjs --load` sees no colour.
+
+### M2. The colours are seen, and a vessel may want one
+
+- **The colours,** to P's choice, said once in `src/palette.js` as `LIQUID = { water, yellow,
+  green }`, each with the handful of tones `BODY` uses. `src/liquid.js` builds its shader
+  constants from it, and water's come out the numbers they are today.
+- **`BODY`** picks its tones by the cell's two bits; **`POINTS`** by the particle's own liquid.
+- **`src/post.js`:** what tints the wall behind the water, its glow and the cool of the lens
+  under water (`shallow`, `deep`, `waterGlow`, `cool` in `P`) is one set for each liquid, picked
+  by the cell's bits from the grid buffer the wet memory already reads. In all three tiers:
+  the colour is the meaning. With no post pass the colour is `BODY`'s.
+- **`src/fx.js`:** `drop`, `mist` and `bubble` each have a ramp for each liquid; `stream` and the
+  player's splashes pick by which of the reading's counts is the most.
+- **`src/pictures/pipe.js`:** the glass shows what the pipe's sensor says is in it.
+- **A vessel may want a liquid:** `wants: 'green' | 'yellow' | 'water'` on a `bucket`, a `well`
+  or a `wheel`. `src/parts/liquids.js`, a helper beside the parts as `icefield.js` is, gives
+  `amount(reading, wants)`: the count as it is today when the entry says nothing. A wheel's fall
+  is scaled by the share that is wanted. Ice in a vessel counts only for one that wants nothing.
+  Each `work` gives readings with its liquid in them. The scales weigh everything, as now.
+- **Its picture says so:** a plate on the vessel in the liquid's tone and a shape of its own,
+  and a `pairs` entry (wants this, wants any) for each of the three pictures.
+- **Lint,** in each of the three kinds, through one helper: a vessel that wants green is fed
+  (`look.feeds`) by a yellow source and by a water one, or by a green one. Made-up levels that
+  break it in `tools/lint/liquids.js`.
+- **`CLAUDE.md`:** an edge case for the liquids (three of them, what a reading is, that water
+  comes back its own colour, that a new thing which counts water says what it wants).
+
+Proved by, each seen failing first:
+
+- `tools/shapes.mjs`: `LIQUID`'s three, every two of them, differ in lightness alone and through
+  the three kinds of colour-blindness; the three new picture pairs.
+- `tools/kinds/bucket.mjs`, `well.mjs`, `wheel.mjs`, in Node: with `wants: 'green'` a reading of
+  water alone fills nothing and the same count of green fills it; with no `wants`, as before.
+- `tools/mixing.mjs`, on the liquid, in the full check: a lab with a yellow tank and a water
+  tank over one basin, and a bucket that wants green wired to a gate. One valve open, the gate
+  is shut after 20 seconds of the game's clock; both, it opens.
+- `tools/lint.mjs` with the new made-up levels; `tools/hear.mjs` (no new event is expected).
+- Looked at: `tools/look.mjs --gpu --lab` of the lab, each liquid still and pouring, the join,
+  under water in each (the lens), in the sun and in the cave, at tiers 0, 1 and 2, `?flat`, and
+  `--phone --size 844x390`.
+  `tools/lens.mjs --gpu --against <parent>`: level one the same to the pixel.
+
+Out of scope: the scales, sprouts, vines, rafts and crates telling liquids apart; a sound that
+differs by liquid.
+
+### L6. Level six: blocks, in the first tall level
+
+Built as `plans/levels.md` and `plans/faster-levels.md` say a level is: never stuck, nothing
+hurts, shown working before it must be worked, first use safe and alone, taught on the wall
+without words. `src/levels/six.js`, 64 by 180, id `six`, assuming the twin burner and the magnet
+as level five does. The name is the user's to give; "Spillway" until they do. Three blocks. Open
+to the sky at the top (a `sky` box) and the cave below, so going down is seen as well as flown.
+
+One tank at the top, one stream worked down the level, the exit at the foot. Every leak falls
+to a drain and goes home, so a wrong block costs time and nothing else. Top to bottom:
+
+1. **Met alone.** The stream runs along a floor with one gap and is lost through it. A wall
+   picture shows the key as bound and a block in a gap. Plugged, the stream reaches a bucket
+   and its gate opens the way down.
+2. **Asked for.** A fork with two gaps; two blocks send the stream to a wheel that winds a door.
+3. **Taken back.** Three gaps and one block in hand: the two above must come down, by going
+   back for them or by a press with none in hand.
+4. **Combined.** A block plugs a basin's outlet so it fills and floats the player, or a raft,
+   to a ledge. The golden gem is off this room, and the route for the quick.
+5. **The foot.** The last gate, and the exit.
+
+With it: `stages` for the proof, `plan` groups for each room, `splits`, `medals`,
+`tools/plays/six.mjs` in beats flown with `pilotFor(kit)`, each beat setting its blocks with
+`steer.press('place', …)` at tiles the play checks are in `plan`.
+
+Proved by: `checkLevel` silent; `node tools/reach.mjs` (finishable, not skippable, every gem at
+its stage, nowhere stuck); `node tools/play.mjs --gpu --level six` at `--speed 4` and `--speed 1`;
+`node tools/wander.mjs --gpu --level six` with its table read; `tools/look.mjs` at each room, at
+both sizes; then `npm run land`. What only a person can say (whether going down reads, whether
+the camera shows enough below) is put to the user with the level to play.
+
+### L7. Level seven: mixing
+
+The same rules. `src/levels/seven.js`, 64 by 180, id `seven`; "Dyeworks" until named. A yellow
+tank and a water tank at the top, left and right. Three blocks.
+
+1. **Shown working.** Both streams already fall into one basin over a bucket that wants green;
+   opening both valves opens the gate. Opening one shows the bucket not filling.
+2. **Asked for.** The streams run in channels of their own; a lever's flap joins them over a
+   wheel that wants green.
+3. **With blocks.** Yellow is carried across to the water by plugging the gaps of a gutter.
+4. **Kept apart.** A well that wants water, below a place where the two would meet: a block
+   keeps the yellow out. The golden gem is past a vessel that wants yellow.
+5. **The foot.** The exit.
+
+Proved as L6 is, with `tools/plays/seven.mjs`, and `tools/pour.mjs` run by hand if a tank's
+mouth is not one already measured.
+
+## Out of scope, for the whole plan
+
+- Cataclysm's pressure clock, nasties, guns, acid, filters, drip valves, dissolving blocks and
+  points. The player's body stopping water.
+- Levels eight to twelve, which are `plans/more-levels.md`'s and paused by the user's word.
+- Renaming the game. The user calls it Aquaclysm; the repo says Sluice, and nobody has asked.
+
+## What will not be known when this is built
+
+- **How it feels,** going down a tall level with the camera as it is; whether blocks are fun.
+- **How the new sounds sound.** `node tools/hear.mjs --wav tmp/hear.wav` writes them out for the
+  user to hear; the three block sounds are a change they have not heard.
+- **Any phone's frame rate,** and motion, which every picture here leaves unseen.
+- **Mixing's speed** (`T.mix`) is tuned by eye on the GPU and is a guess until P and M2 are seen.
+- **The slow machine.** Every part is verified on the GPU. The CPU adapter, whose readings come
+  12 steps late, tries none of it until the user asks for the full check.
+
+## Verification, end to end
+
+After the last part lands: `npm run land` green on `main`; `npm run full` if the user asks for it;
+`node tools/play.mjs --gpu --level <id>` for all seven levels at `--speed 1`; the title lists
+seven levels with six and seven shut until the one before is cleared; a best run on level six
+replays its ghost to the foot; `node tools/perf.mjs` on the GPU for a played minute of six and
+of seven, against the budget in `tools/perf.json`.
