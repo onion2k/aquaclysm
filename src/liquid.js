@@ -8,6 +8,10 @@
 // The game never reads a particle. It asks for sums inside a few boxes (the sensors), which
 // come back from the GPU a frame or two late, and now and then for a window of the density.
 //
+// A liquid with only water in it pays nothing for the colours: the shaders are told each step whether anything is
+// tinted (`Sim.tinted`, decided in `tint()` below, from the sources' liquids and the tags of the particles it was reset with),
+// and with nothing tinted they read, write and test no colour. Only the colour word's room in each cell is still paid for.
+//
 // A particle's last float says what it is: its tag, `source + 1 + 32 * liquid` while it lives, where `source`
 // is the tank or pool it was laid in and `liquid` is water (0), yellow (1) or green (2) (`LIQUIDS` in
 // src/level.js, which says how a tag is made and read); the negative of that while it waits
@@ -27,7 +31,7 @@
 // from. The particle stays its own source's: while it waits, its velocity's x holds the source to
 // lay it (plus one, 0 for its own), and once laid, lost again it goes home. A source may say a
 // `rate`, the most particles it lays again a second; the rest wait their turn.
-import { CELL, LAID_SHIFT, LIQUIDS, TAG_SHIFT, TAG_SPAN } from './level.js';
+import { CELL, LAID_SHIFT, LIQUIDS, TAG_SHIFT, TAG_SPAN, liquidOf } from './level.js';
 import { PROBES, TINT } from './game.js';
 import { T } from './tuning.js';
 
@@ -51,6 +55,8 @@ const LQ = {
   // Where a cell's two bits of which liquids are in reach sit in `grid.w`, above the mask's byte.
   reachShift: 8,
 };
+// The bytes of the `Sim` uniform: its fields are sixteen words and the one after them (`tinted`), rounded up to sixteen bytes.
+const SIM_BYTES = 80;
 // What a source with no `rate` may lay in a step: more than there are particles.
 const UNLIMITED = 1 << 30;
 
@@ -73,6 +79,8 @@ struct Sim {
   playerVel: vec2f,
   thrust: f32,
   visc: f32,
+  // 1 when anything in the liquid is not water, 0 when nothing is: the shaders do none of the colour work then.
+  tinted: u32,
 };
 struct Particle { pos: vec2f, vel: vec2f, dry: f32, alive: f32 };
 // A tag is the particle's last float: its source and liquid, whichever its sign (see the top of this file). These are the
@@ -123,7 +131,8 @@ fn main(@builtin(global_invocation_id) id: vec3u) {
   }
   let at = own - b;
   if ((cells[at.x + 2 * at.y] & ICE) != 0u) { return; }
-  let liquid = liquidOf(p.alive);
+  let tinted = sim.tinted != 0u;
+  let liquid = select(WATER, liquidOf(p.alive), tinted);
   for (var j = 0; j < 4; j++) {
     let o = vec2i(j & 1, j >> 1u);
     let w = select(1.0 - f.x, f.x, o.x == 1) * select(1.0 - f.y, f.y, o.y == 1);
@@ -162,6 +171,7 @@ fn main(@builtin(global_invocation_id) id: vec3u) {
   var whole = 0;
   var yellow = 0;
   var green = 0;
+  let tinted = sim.tinted != 0u;
   for (var dy = -1; dy <= 1; dy++) {
     for (var dx = -1; dx <= 1; dx++) {
       let n = c + vec2i(dx, dy);
@@ -175,7 +185,7 @@ fn main(@builtin(global_invocation_id) id: vec3u) {
       wsum += w;
       whole += count;
       // Most cells of a level are empty, and an empty cell has no colour to read.
-      if (count != 0) {
+      if (tinted && count != 0) {
         let colour = u32(atomicLoad(&acc[k + 3u]));
         yellow += i32(colour & 0xffffu);
         green += i32(colour >> 16u);
@@ -188,8 +198,8 @@ fn main(@builtin(global_invocation_id) id: vec3u) {
   if (dsum > 0.001) { vel = vsum / dsum; }
   // Yellow is in reach with any yellow or green; blue, with whatever is not yellow, which is water and green.
   let reach = ${LQ.reach};
-  let yellowIn = select(0u, 1u, yellow + green >= reach);
-  let blueIn = select(0u, 1u, whole - yellow >= reach);
+  let yellowIn = select(0u, 1u, tinted && yellow + green >= reach);
+  let blueIn = select(0u, 1u, tinted && whole - yellow >= reach);
   grid[id.y * sim.grid.x + id.x] = vec4f(rho, vel, f32(m | (yellowIn << ${LQ.reachShift}u) | (blueIn << ${LQ.reachShift + 1}u)));
 }
 `;
@@ -360,7 +370,7 @@ fn main(@builtin(global_invocation_id) id: vec3u) {
   // blended with its neighbours'. Its chance is for one substep, drawn from where the particle is as well as when, since a
   // step's substeps share a frame.
   let liquid = liquidOf(p.alive);
-  if (liquid != GREEN) {
+  if (sim.tinted != 0u && liquid != GREEN) {
     let reach = (u32(here.w) >> ${LQ.reachShift}u) & 3u;
     if ((reach & select(2u, 1u, liquid == WATER)) != 0u) {
       let roll = hash((i * 2654435761u) ^ (sim.frame * 0x27d4eb2fu) ^ bitcast<u32>(p.pos.x) ^ (bitcast<u32>(p.pos.y) * 0x9e3779b1u));
@@ -440,6 +450,7 @@ fn main(@builtin(local_invocation_index) i: u32) {
   var sy = 0;
   var yellow = 0;
   var green = 0;
+  let tinted = sim.tinted != 0u;
   for (var y = lo.y; y < hi.y; y++) {
     for (var x = lo.x; x < hi.x; x++) {
       let k = (u32(y) * sim.grid.x + u32(x)) * WORDS;
@@ -448,7 +459,7 @@ fn main(@builtin(local_invocation_index) i: u32) {
       sx += atomicLoad(&acc[k + 1u]);
       sy += atomicLoad(&acc[k + 2u]);
       // The colour word is taken apart cell by cell: two halves of a sum of words would carry into each other. An empty cell has none.
-      if (count != 0) {
+      if (tinted && count != 0) {
         let colour = u32(atomicLoad(&acc[k + 3u]));
         yellow += i32(colour & 0xffffu);
         green += i32(colour >> 16u);
@@ -628,7 +639,7 @@ export async function createLiquid(canvas, { software = false, size } = {}) {
   const body = render(BODY, 'body', 'triangle-list');
   const points = render(POINTS, 'points', 'triangle-strip');
 
-  const simBuf = device.createBuffer({ size: 64, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
+  const simBuf = device.createBuffer({ size: SIM_BYTES, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
   const viewBuf = device.createBuffer({ size: 32, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
   // What the grid's size decides: the counts and the blurred density, which a window is copied from, and the mask. They are made
   // again when a level of another size begins (`gridFor`).
@@ -648,6 +659,9 @@ export async function createLiquid(canvas, { software = false, size } = {}) {
   const rates = new Float64Array(LQ.sources);
   // The liquid each source pours, kept when an entry says none: a part changing its inlet while the game runs does not say.
   const liquids = new Uint8Array(LQ.sources);
+  // Whether anything in the liquid is not water, which the shaders are told each step (`Sim.tinted`): decided here, by `tint()`.
+  let tinted = false;
+  let particlesTinted = false;
   const owed = new Float64Array(LQ.sources);
   const budgetData = new Int32Array(LQ.sources);
 
@@ -659,7 +673,7 @@ export async function createLiquid(canvas, { software = false, size } = {}) {
   const sensors = new Float32Array(PROBES * 6);
   // The boxes the present readings were taken in. They are a few steps old, like the readings.
   const seenRects = new Float32Array(PROBES * 4);
-  const simData = new ArrayBuffer(64);
+  const simData = new ArrayBuffer(SIM_BYTES);
   const simU = new Uint32Array(simData);
   const simF = new Float32Array(simData);
   const viewData = new ArrayBuffer(32);
@@ -732,6 +746,12 @@ export async function createLiquid(canvas, { software = false, size } = {}) {
     sourceData[o + 7] = liquids[i];
   }
 
+  // The one place it is decided whether the liquid is tinted: any source that pours a liquid but water, or any particle handed to the last
+  // `reset` that is one. Run again whenever a source's entry changes, since a part may turn a source's liquid on while the game runs.
+  function tint() {
+    tinted = particlesTinted || liquids.some((l) => l !== 0);
+  }
+
   // `sources` is the table, by the index each particle carries: an array of up to sixteen
   // entries, any of them null. Left out, no source takes its water back. `next` is the size of the
   // level being laid, `level.size`: left out, it is the size the liquid has; and a grid of another size is made again
@@ -746,6 +766,9 @@ export async function createLiquid(canvas, { software = false, size } = {}) {
     if (sources.length > LQ.sources) throw new Error(`The liquid takes ${LQ.sources} sources at most, not ${sources.length}.`);
     liquids.fill(0);
     for (let i = 0; i < LQ.sources; i++) encodeSource(i, sources[i]);
+    particlesTinted = false;
+    for (let i = 5; i < particles.length && !particlesTinted; i += 6) particlesTinted = liquidOf(particles[i]) > 0;
+    tint();
     device.queue.writeBuffer(sourceBuf, 0, sourceData);
     owed.fill(0);
     groups = {
@@ -768,6 +791,7 @@ export async function createLiquid(canvas, { software = false, size } = {}) {
   function source(i, entry) {
     if (!Number.isInteger(i) || i < 0 || i >= LQ.sources) throw new Error(`No source ${i}: the table has ${LQ.sources}.`);
     encodeSource(i, entry);
+    tint();
     device.queue.writeBuffer(sourceBuf, i * 32, sourceData, i * 8, 8);
   }
 
@@ -845,6 +869,7 @@ export async function createLiquid(canvas, { software = false, size } = {}) {
     simF[13] = s.player.vy;
     simF[14] = s.player.thrusting ? 1 : 0;
     simF[15] = T.viscosity;
+    simU[16] = tinted ? 1 : 0;
     device.queue.writeBuffer(simBuf, 0, simData);
     device.queue.writeBuffer(rectBuf, 0, s.rects);
     // What each source may lay again in this step's substeps: its rate's share of the step, the
@@ -1005,6 +1030,10 @@ export async function createLiquid(canvas, { software = false, size } = {}) {
     },
     get count() {
       return count;
+    },
+    // Whether anything in the liquid is not water, as the shaders are told (see the top of this file).
+    get tinted() {
+      return tinted;
     },
     // Water that returns: the table of sources is given to `reset`, and one entry changed here.
     source,

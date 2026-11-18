@@ -464,7 +464,8 @@ const apartScene = () =>
       b.rects.set([...THREE.flatMap((t) => [t.x0, t.y0, t.x1, t.y1]), 100, 100, 230, 140], 0);
       return laid;
     },
-    { THREE, entries: THREE.map((t, i) => ({ ...inlet(t), liquid: i })) },
+    // The sources say no liquid: what is tinted is only the particles, which is enough.
+    { THREE, entries: THREE.map((t) => inlet(t)) },
   );
 
 {
@@ -502,7 +503,7 @@ const apartScene = () =>
 // Water and yellow poured into one basin, side by side, each half the basin: they are all green within a few seconds, every
 // particle counted once all the while, none made or lost. `trace` is the share that was green every half second.
 const POOL = { x0: 300, y0: 100, x1: 360, y1: 140 };
-const poolScene = (seconds) =>
+const poolScene = (tintedSources) =>
   read(
     ({ POOL, entries }) => {
       const b = window.bench;
@@ -518,11 +519,11 @@ const poolScene = (seconds) =>
       b.rects.set([POOL.x0, POOL.y0, POOL.x1, POOL.y1], 0);
       return n;
     },
-    { POOL, entries: [{ ...inlet(TANK_A), liquid: 0 }, { ...inlet(TANK_B), liquid: 1 }] },
+    { POOL, entries: [{ ...inlet(TANK_A), liquid: 0 }, tintedSources ? { ...inlet(TANK_B), liquid: 1 } : inlet(TANK_B)] },
   );
 let mixedAt = null;
 {
-  const [nw, ny] = await poolScene();
+  const [nw, ny] = await poolScene(false);
   const trace = [];
   let kept = true;
   let said = '';
@@ -551,7 +552,7 @@ let mixedAt = null;
 // Green that drains is laid back as its source's own colour: the basin mixed, its floor made a drain, and its water and its
 // yellow come back to the two tanks (A and B, as above), water to A and yellow to B, with none green in either.
 {
-  const [nw, ny] = await poolScene();
+  const [nw, ny] = await poolScene(true);
   await read(() => {
     const b = window.bench;
     for (const t of [{ x0: 100, y0: 20, x1: 160, y1: 200 }, { x0: 200, y0: 20, x1: 240, y1: 200 }]) {
@@ -588,6 +589,37 @@ let mixedAt = null;
     mixed[2] === nw + ny && waitedAtMost > 0 && wrongWaiting === 0 && home[0].length + home[1].length >= 0.995 * (nw + ny) && home[0].every((p) => p.liquid === 0) && home[1].every((p) => p.liquid === 1) && list.filter((p) => p.tag < 0).length === 0,
     `${mixed[2]} of ${nw + ny} green at the drain; at most ${waitedAtMost} waiting, ${wrongWaiting} of them not their source's; back in tank A ${liquidsOf(home[0]).join('/')}, in tank B ${liquidsOf(home[1]).join('/')} (water/yellow/green); ${strays} left in the pool`,
   );
+}
+
+// Whether the liquid is tinted follows what it is given: no tinted source and no tinted particle, it says not, and the shaders do no
+// colour work; either one, it says so, and it mixes as above. It follows a reset, and a source's inlet changed while it runs.
+{
+  const state = (parts, entries) =>
+    read(
+      ({ parts, entries }) => {
+        const b = window.bench;
+        b.start(parts, entries);
+        return b.liquid.tinted;
+      },
+      { parts, entries },
+    );
+  const pot = (liquid, source) => read(({ POOL, liquid, source }) => window.bench.lay([], POOL.x0, POOL.y0 + 12, POOL.x1, POOL.y1, source, 0, 0, liquid), { POOL, liquid, source });
+  const water = await pot(0, 0);
+  const yellow = await pot(1, 1);
+  const plain = [{ ...inlet(TANK_A), liquid: 0 }, { ...inlet(TANK_B) }];
+  const lemon = [{ ...inlet(TANK_A), liquid: 0 }, { ...inlet(TANK_B), liquid: 1 }];
+  const none = await state(water, plain);
+  const bySource = await state(water, lemon);
+  const byParticle = await state(yellow, plain);
+  const again = await state(water, plain);
+  check('a liquid with no tinted source and no tinted particle says it is not tinted, and with either it says it is', !none && bySource && byParticle && !again, `water alone ${none}, a yellow source ${bySource}, yellow particles ${byParticle}, water alone again ${again}`);
+  // Reset with water alone, then a source is given a yellow inlet while it runs: the colour work is on, and a reset to water alone puts it off.
+  await state(water, plain);
+  const before = await read(() => window.bench.liquid.tinted);
+  await read((e) => window.bench.liquid.source(1, e), { ...inlet(TANK_B), liquid: 1 });
+  const after = await read(() => window.bench.liquid.tinted);
+  const reset = await state(water, plain);
+  check('a source given a yellow inlet while it runs turns the colour work on, and a reset to water alone turns it off', !before && after && !reset, `before ${before}, after ${after}, after a reset ${reset}`);
 }
 
 // With no yellow in the level, every reading's fourth and fifth numbers are nought.
