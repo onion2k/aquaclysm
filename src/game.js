@@ -517,8 +517,8 @@ function walled(g, x, y) {
 // passes through what moved, which is what they are inside, but never through a wall of the level:
 // a way is given up where it first meets one, so a wall a tile thick with open space behind it is
 // not the nearest free spot. With none in reach the player stays where they are. A player who is in
-// a wall already, which nothing in the game does and a tool's set-down can (the golden trace's, the
-// frost check's), is searched out of it as they always were.
+// a wall already, which nothing in the game does and a tool's set-down can (the golden trace's),
+// is searched out of it as they always were.
 function unstick(g) {
   const p = g.player;
   if (!hits(g, p.x, p.y)) return;
