@@ -1,6 +1,8 @@
 # Kit: the ground for everything after
 
-State: landed, 2026-11-13, on branch `juice`: groundwork, K1, K2a, K2b, K3, L, P and W.
+State: landed on main at 5e8c2cd, 2026-11-13.
+
+Groundwork, K1, K2a, K2b, K3, L, P and W, built on the branch `juice`, which was brought to `main` on 2026-11-14 at the user's word (`27e7a05`) and then deleted.
 
 Every mechanism in the game is one of a kind: `level.bucket`, `game.gate`, one well, one
 wheel. Every rule lives in `src/game.js`, every picture in `src/draw.js`, and the sound,

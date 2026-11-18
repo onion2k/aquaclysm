@@ -1,8 +1,8 @@
 # Finish: comfort, access, and a phone
 
-State: landed, 2026-11-14, on branch `juice`, but for a speed baseline to be recorded on a quiet machine and what only a phone in the user's hand can say. The user set the order the same day: this
-pass first, then `plans/faster-levels.md`. Parts A, B and D are being built side by side
-while level three is finished; C follows A, and E comes last. Pass 5 of `plans/great.md`.
+State: landed on main at 271e9a2, 2026-11-14.
+
+All five parts, but for a speed baseline to be recorded on a quiet machine (`tools/perf.json` still has none) and what only a phone in the user's hand can say. Pass 5 of `plans/great.md`, built on the branch `juice`, since brought to `main` and deleted. Read against `main` on 2026-11-18: what is said below of the freeze tool and its button is how it was, since the tool was taken out that day (`089523c`) and there are four controls; and the game is named Aquaclysm since `plans/bright.md`.
 
 What this pass is for: anyone can play it. A player who is made ill by a shaking screen,
 who cannot tell red from green, who holds a gamepad, who wants the jet on another key, or

@@ -1,6 +1,8 @@
 # Depth: shadows, a front of house, a livelier picture, and a raft
 
-State: landed, 2026-11-13, on branch `juice`: E, F, G, H and the tidy-up of what fell between them.
+State: landed on main at 5e9c178, 2026-11-12.
+
+E, F, G, H and the tidy-up of what fell between them, built on the branch `juice`, which was brought to `main` on 2026-11-14 at the user's word (`27e7a05`) and then deleted. The last box, the merge and the pass, was ticked on 2026-11-18 from the commits that did it: the four merges (`e99571e` the first) and `5e9c178`, which checked them together.
 
 The game is lit, loud and has things to do, but it starts cold, ends flat, is drawn
 sparely, and its lights pass through walls. This makes the one level a finished thing: light
@@ -57,7 +59,7 @@ a fixed frame on a desk and landscape on a phone; particle liquid on the GPU.
 - [x] **F. Front of house** (`src/main.js`, `src/hud.js`, `src/font.js`, `src/save.js`, `src/input.js`, `index.html`, `tools/browser.mjs`, new `src/shell.js`, `src/ghost.js`, `tools/house.mjs`, and a web manifest)
 - [x] **G. A livelier picture** (`src/draw.js`, `src/palette.js`, `src/lights.js`, new `tools/drawn.mjs`)
 - [x] **H. A raft and a secret** (`src/game.js`, `src/level.js`, `src/tuning.js`, `tools/reach.mjs`, `tools/play.mjs`, `tools/rules.mjs`)
-- [ ] **Merge and pass:** the four branches merged into `juice`, played through, looked at, and what they find fixed.
+- [x] **Merge and pass:** the four branches merged into `juice`, played through, looked at, and what they find fixed.
 
 Frozen this pass: `src/fx.js`, `src/camera.js`, `src/sound.js`, `tools/hear.mjs`,
 `tools/sparks.mjs`, `tools/look.mjs`, `serve.mjs`, `package.json`, `CLAUDE.md`, `README.md`.

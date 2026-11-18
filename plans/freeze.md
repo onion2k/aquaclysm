@@ -1,7 +1,8 @@
 # The freeze tool and Floodgate's first room, for a person
 
-State: parked 2026-11-18. The freeze tool was removed and Floodgate's first room rebuilt without it, by
-`plans/playtest.md`: what follows is what was planned for the tool while the game had it.
+State: parked, the freeze tool was removed on 2026-11-18 and Floodgate's first room rebuilt without it.
+
+That was done by `plans/playtest.md` (`089523c`): what follows is what was planned for the tool while the game had it. Parts A and B are marked dropped, the tool being gone and the room rebuilt another way. Part C, a newcomer's look at the rest of level three and at levels four and five, was not done, and nothing has taken it up.
 
 Planned 2026-11-14, on branch `juice`. The user played level three (they called it
 Coldstore; it is Floodgate, the frost coil's level) and said: "unplayable. The storage
@@ -136,8 +137,8 @@ puff. Level two, which has no freeze tool and whose ice the user has played.
 
 ## Order
 
-- [ ] A. The tool: the rule, its picture and sound, its checks in Node and on the liquid.
-- [ ] B. The first room, the murals, the lint rule, and the level proved and played again.
+- [-] A. The tool: the rule, its picture and sound, its checks in Node and on the liquid.
+- [-] B. The first room, the murals, the lint rule, and the level proved and played again.
 - [ ] C. The newcomer's look at the rest of level three, then four and five.
 
 A and B are one builder's, A first: B's numbers are A's. Done is: the quick check and the

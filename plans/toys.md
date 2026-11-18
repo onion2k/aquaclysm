@@ -1,6 +1,8 @@
 # Toys: new things to do, each a part in the kit
 
-State: landed, 2026-11-13, on branch `juice`: S, I, U, R, T, Z and Y. Pass 3 of `plans/great.md`.
+State: landed on main at 831d81a, 2026-11-13.
+
+S, I, U, R, T, Z and Y: pass 3 of `plans/great.md`, built on the branch `juice`, since brought to `main` and deleted. Z, the freeze tool, was taken out again on 2026-11-18 (`089523c`, `plans/playtest.md`): its section below is kept as what was built, and the fourth control is now `down`.
 
 New things to do, each a kind (or a few) in the kit. None of them builds a level: each
 proves itself in a small made-up level in its own check, and pass 4 builds the levels that

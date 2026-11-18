@@ -1,6 +1,8 @@
 # Juice: light, sound, things to do, and sparks
 
-State: landed on branch `juice`, 2026-11-12; not yet merged to `main`, which waits on the user.
+State: landed on main at cbaf47a, 2026-11-12.
+
+It was built on the branch `juice`, which was brought to `main` on 2026-11-14 at the user's word (`27e7a05`) and then deleted.
 
 The prototype plays through and is quiet, flat and empty. This makes it a game worth
 playing: a lit, glowing picture, sound, things to collect and grow, and everything that
