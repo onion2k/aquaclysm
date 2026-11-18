@@ -27,8 +27,8 @@ import { createFx } from '../src/fx.js';
 import { createGame } from '../src/game.js';
 import { buildLevel, sizeOf } from '../src/level.js';
 import { createShell } from '../src/shell.js';
-import { SETTINGS, CHOICES, KEYS, KEPT, start, loadSettings, saveSettings, putBack, nextChoice, withChoice, withKey, cleanKeys, motionOf, pictureOf, cleanSettings } from '../src/settings.js';
-import { LINES, linesOf, screenKey, screenTouch, openScreen } from '../src/settings-screen.js';
+import { SETTINGS, CHOICES, CONTROLS, KEYS, KEPT, start, loadSettings, saveSettings, putBack, nextChoice, withChoice, withKey, cleanKeys, motionOf, pictureOf, cleanSettings } from '../src/settings.js';
+import { LINES, linesOf, screenKey, screenTouch, openScreen, CONTROL_NAMES, SCREEN, SCREEN_TOUCH } from '../src/settings-screen.js';
 
 let failed = 0;
 const check = (name, ok, detail = '') => {
@@ -91,7 +91,7 @@ console.log('-- the keys, from made-up settings');
 {
   const base = start();
   const keysOf = (r) => JSON.stringify(r.settings.keys);
-  check('the keys at first, as they always were: arrows or A and D to walk, up, W or space for the jet, and down or S for the down burn, and no more', same(base.keys, { left: ['ArrowLeft', 'KeyA'], right: ['ArrowRight', 'KeyD'], jet: ['ArrowUp', 'KeyW', 'Space'], down: ['ArrowDown', 'KeyS'] }));
+  check('the keys at first, as they always were: arrows or A and D to walk, up, W or space for the jet, down or S for the down burn, and X or Shift to set a block, and no more', same(base.keys, { left: ['ArrowLeft', 'KeyA'], right: ['ArrowRight', 'KeyD'], jet: ['ArrowUp', 'KeyW', 'Space'], down: ['ArrowDown', 'KeyS'], place: ['KeyX', 'ShiftLeft'] }));
   const bound = withKey(base, 'jet', 1, 'KeyK');
   check('a key is given to a control and a slot', !bound.refused && same(bound.settings.keys.jet, ['ArrowUp', 'KeyK', 'Space']) && same(base.keys, KEYS), keysOf(bound));
   const swap = withKey(base, 'jet', 0, 'KeyA');
@@ -110,7 +110,7 @@ console.log('-- the keys, from made-up settings');
   const shift = withKey(base, 'jet', 1, 'ShiftRight');
   const shifted = withKey(shift.settings, 'left', 0, 'ShiftRight');
   check('either Shift is the one Shift: given, it is kept as the left one, and the other Shift swaps with it', same(shift.settings.keys.jet, ['ArrowUp', 'ShiftLeft', 'Space']) && same(shift.settings.keys.left, KEYS.left) && same(shifted.settings.keys.left, ['ShiftLeft', 'KeyA']) && same(shifted.settings.keys.jet, ['ArrowUp', 'ArrowLeft', 'Space']), `${keysOf(shift)}; ${keysOf(shifted)}`);
-  const one = { ...base, keys: { ...KEYS, jet: ['KeyJ'], right: ['KeyX'] } };
+  const one = { ...base, keys: { ...KEYS, jet: ['KeyJ'], right: ['KeyU'] } };
   const last = withKey(one, 'right', 1, 'KeyJ');
   const into = withKey({ ...base, keys: { ...KEYS, right: ['KeyL'] } }, 'right', 1, 'KeyK');
   check("a control's last key is not taken from it, and a second slot left empty takes one", last.refused === 'last' && into.settings.keys.right.join() === 'KeyL,KeyK', `${last.refused}; ${keysOf(into)}`);
@@ -138,25 +138,38 @@ console.log('-- the keys, from made-up settings');
   const takeLast = withKey({ ...base, keys: { ...KEYS, down: ['KeyS'] } }, 'left', 2, 'KeyS');
   check("the down burn's last key is not taken from it", takeLast.refused === 'last' && onlyOne.refused === 'unknown', `${takeLast.refused}; ${onlyOne.refused}`);
   // A map kept before there was a down burn (the three controls, and the freeze tool's, which is gone
-  // from the game and is dropped) keeps its keys, and the down burn has whichever of its own they
-  // leave free; one that took both of them is no map, and is the default.
+  // from the game and is dropped) keeps its keys, and the down burn and the placing control have
+  // whichever of their own they leave free; one that took both of the down burn's is no map, and is the
+  // default. So is a map of the four kept before the placing control, which keeps its four.
   const before = (keys) => loadSettings(fakeStore({ [SETTINGS.key]: JSON.stringify({ v: 1, motion: 'less', keys }) })).keys;
   const four = { left: ['KeyA'], right: ['KeyD'], jet: ['KeyW', 'Space'], freeze: ['KeyX'] };
   const three_ = { left: ['KeyA'], right: ['KeyD'], jet: ['KeyW', 'Space'] };
   const tookS = { ...four, left: ['KeyA', 'KeyS'] };
   const tookBoth = { ...four, left: ['KeyA', 'KeyS'], jet: ['ArrowDown'] };
   const five = { ...four, down: ['ArrowDown', 'KeyS'], left: ['KeyJ'] };
+  const own = { down: ['ArrowDown', 'KeyS'], place: ['KeyX', 'ShiftLeft'] };
   check(
-    'a map of keys kept before the down burn keeps its keys, and the burn has its own that are free',
-    same(before(four), { ...three_, down: ['ArrowDown', 'KeyS'] }) && same(before(tookS), { ...three_, left: ['KeyA', 'KeyS'], down: ['ArrowDown'] }) && same(before(tookBoth), KEYS),
+    'a map of keys kept before the down burn keeps its keys, and the burn and the placing control have their own that are free',
+    same(before(four), { ...three_, ...own }) && same(before(tookS), { ...three_, left: ['KeyA', 'KeyS'], down: ['ArrowDown'], place: own.place }) && same(before(tookBoth), KEYS),
     `${JSON.stringify(before(four))}; ${JSON.stringify(before(tookS))}; ${JSON.stringify(before(tookBoth))}`,
   );
-  check('a map kept while there was a freeze tool, with its keys beside the others, is read with its other keys and without it', same(before(five), { ...three_, left: ['KeyJ'], down: ['ArrowDown', 'KeyS'] }), JSON.stringify(before(five)));
+  check('a map kept while there was a freeze tool, with its keys beside the others, is read with its other keys and without it', same(before(five), { ...three_, left: ['KeyJ'], ...own }), JSON.stringify(before(five)));
+  // A four-control map kept today, before the placing control: its four are kept and it gains the placing control.
+  const today = { left: ['KeyJ'], right: ['KeyL'], jet: ['KeyI', 'Space'], down: ['KeyK'] };
+  const takenX = { ...today, jet: ['KeyX', 'Space'] };
+  const takenBoth = { ...today, jet: ['KeyX', 'Space'], left: ['ShiftLeft'] };
+  check(
+    'a map of the four controls kept today is read, and gains the placing control with whichever of X and Shift are free',
+    same(before(today), { ...today, place: ['KeyX', 'ShiftLeft'] }) && same(before(takenX), { ...takenX, place: ['ShiftLeft'] }) && same(before(takenBoth), KEYS) && same(before(KEYS), KEYS) && same(before({ ...today, place: ['KeyU'] }), { ...today, place: ['KeyU'] }),
+    `${JSON.stringify(before(today))}; ${JSON.stringify(before(takenX))}; ${JSON.stringify(before(takenBoth))}`,
+  );
   const damaged = [
     'not a map',
     [],
     { left: ['KeyA'], right: ['KeyD'] },
     { left: ['KeyA'], right: ['KeyD'], jet: ['KeyW'], freeze: ['KeyX'], fly: ['KeyF'] },
+    { left: ['KeyA'], right: ['KeyD'], jet: ['KeyW'], place: ['KeyU'] },
+    { ...KEYS, place: [] },
     { ...KEYS, jet: [] },
     { ...KEYS, jet: ['KeyW', 'KeyE', 'KeyQ', 'KeyZ'] },
     { ...KEYS, jet: ['KeyW', 'Nonsense'] },
@@ -181,6 +194,15 @@ console.log('-- the keys, from made-up settings');
   check('Enter on the controls line opens the list, and a tap on it does', same(opened, { screen: { controls: { row: 0, slot: 0, waiting: false, said: null } } }) && same(screenTouch(desk, { settings: 'controls' }), opened));
   const list = { ...desk, controls: { row: 0, slot: 0, waiting: false, said: 'KeyP' } };
   check('down and right choose a control and its next slot, to the third and no further, and clear what was said', screenKey(list, 'ArrowDown').screen.controls.row === 1 && screenKey(list, 'ArrowRight').screen.controls.slot === 1 && screenKey({ ...list, controls: { ...list.controls, slot: 1 } }, 'ArrowRight').screen.controls.slot === 2 && screenKey({ ...list, controls: { ...list.controls, slot: 2 } }, 'ArrowRight') === null && screenKey({ ...list, controls: { ...list.controls, slot: 2 } }, 'ArrowLeft').screen.controls.slot === 1 && screenKey(list, 'ArrowDown').screen.controls.said === null && screenKey(list, 'ArrowUp') === null && screenKey(list, 'ArrowLeft') === null);
+  const lastRow = CONTROLS.length - 1;
+  check('the list has a fifth row, the placing control, which down reaches and goes no further than', CONTROLS.length === 5 && CONTROL_NAMES.place === 'BLOCK' && screenKey({ ...list, controls: { ...list.controls, row: 3 } }, 'ArrowDown').screen.controls.row === lastRow && screenKey({ ...list, controls: { ...list.controls, row: lastRow } }, 'ArrowDown') === null && same(screenTouch(list, { settings: { control: 'place', slot: 0 } }), { screen: { controls: { row: lastRow, slot: 0, waiting: true, said: null } } }));
+  // Every row fits the panel with room for its note and the way back, on a desk and on a thumb's.
+  for (const [name, L] of [['desk', SCREEN], ['touch', SCREEN_TOUCH]]) {
+    const rowsEnd = L.firstLine + (CONTROLS.length - 1) * L.gap - 3 + L.plateH;
+    const noteAt = L.firstLine + CONTROLS.length * L.gap - (name === 'touch' ? 3 : 4);
+    const backAt = L.y + L.h - (name === 'touch' ? L.plateH + 3 : 22);
+    check(`on a ${name}, the five rows of the list, the note under them and the way back all fit the panel, one over the next`, rowsEnd + 2 <= noteAt && noteAt + 7 <= backAt && L.y + L.h <= 270, `rows end ${rowsEnd}, the note at ${noteAt}, back at ${backAt}, the panel's foot ${L.y + L.h}`);
+  }
   const waiting = screenKey({ ...list, controls: { ...list.controls, row: 2, slot: 1 } }, 'Enter').screen.controls;
   check('Enter waits for a key, and the next key, a kept one too, is the one given', waiting.waiting && same(screenKey({ ...list, controls: waiting }, 'KeyK'), { bind: { control: 'jet', slot: 1, code: 'KeyK' } }) && same(screenKey({ ...list, controls: waiting }, 'Escape'), { bind: { control: 'jet', slot: 1, code: 'Escape' } }));
   check('a tap on a slot waits for a key for it; back leaves the list', same(screenTouch(list, { settings: { control: 'down', slot: 1 } }), { screen: { controls: { row: 3, slot: 1, waiting: true, said: null } } }) && same(screenTouch(list, { settings: 'controlsBack' }), { screen: { controls: null } }) && same(screenKey(list, 'Escape'), { screen: { controls: null } }));
@@ -636,9 +658,12 @@ const reload = async (tool) => {
   await press('ArrowRight', 'Enter', 'KeyZ');
   s = await st();
   check('and the empty third slot given a third', same(s.keys.down, ['KeyQ', 'KeyE', 'KeyZ']), JSON.stringify(s.keys.down));
+  await press('ArrowDown', 'Enter', 'KeyV');
+  s = await st();
+  check('the fifth row is the placing control, X and Shift to begin with, and a third key given to it', s.controls.row === 4 && same(s.keys.place, ['KeyX', 'ShiftLeft', 'KeyV']) && same(s.keys.down, ['KeyQ', 'KeyE', 'KeyZ']), JSON.stringify(s.keys.place));
   await press('ArrowDown', 'Enter', 'KeyN');
   s = await st();
-  check('there is no row past it, and a kept key given it is refused', s.controls.row === 3 && s.controls.said === 'KeyN' && same(s.keys.down, ['KeyQ', 'KeyE', 'KeyZ']), JSON.stringify(s.controls));
+  check('there is no row past it, and a kept key given it is refused', s.controls.row === 4 && s.controls.said === 'KeyN' && same(s.keys.place, ['KeyX', 'ShiftLeft', 'KeyV']), JSON.stringify(s.controls));
   if (shots) await tool.shot(`${shots}/controls-960.png`);
   check('the list was drawn, and changed as keys were given', listHash !== (await hudHash(read)));
   await press('Escape');
@@ -653,8 +678,8 @@ const reload = async (tool) => {
     await page.waitForTimeout(60);
     return Object.keys(h).filter((k) => h[k]).join('+') || 'nothing';
   };
-  const answers = { KeyK: await holds('KeyK'), ArrowRight: await holds('ArrowRight'), KeyQ: await holds('KeyQ'), KeyE: await holds('KeyE'), KeyZ: await holds('KeyZ'), KeyX: await holds('KeyX'), ShiftLeft: await holds('ShiftLeft'), KeyW: await holds('KeyW'), Space: await holds('Space'), ArrowUp: await holds('ArrowUp'), KeyG: await holds('KeyG'), ArrowDown: await holds('ArrowDown'), KeyS: await holds('KeyS') };
-  check('in play the game answers the new keys and no longer the old', answers.KeyK === 'right' && answers.ArrowRight === 'jet' && answers.KeyQ === 'down' && answers.KeyE === 'down' && answers.KeyZ === 'down' && answers.KeyX === 'nothing' && answers.ShiftLeft === 'nothing' && answers.KeyW === 'nothing' && answers.Space === 'jet' && answers.ArrowUp === 'jet', JSON.stringify(answers));
+  const answers = { KeyK: await holds('KeyK'), ArrowRight: await holds('ArrowRight'), KeyQ: await holds('KeyQ'), KeyE: await holds('KeyE'), KeyZ: await holds('KeyZ'), KeyX: await holds('KeyX'), ShiftLeft: await holds('ShiftLeft'), KeyV: await holds('KeyV'), KeyW: await holds('KeyW'), Space: await holds('Space'), ArrowUp: await holds('ArrowUp'), KeyG: await holds('KeyG'), ArrowDown: await holds('ArrowDown'), KeyS: await holds('KeyS') };
+  check('in play the game answers the new keys and no longer the old, and the placing control is answered by X, Shift and its third key', answers.KeyK === 'right' && answers.ArrowRight === 'jet' && answers.KeyQ === 'down' && answers.KeyE === 'down' && answers.KeyZ === 'down' && answers.KeyX === 'place' && answers.ShiftLeft === 'place' && answers.KeyV === 'place' && answers.KeyW === 'nothing' && answers.Space === 'jet' && answers.ArrowUp === 'jet', JSON.stringify(answers));
   check('and the keys the down burn had are answered no more', answers.KeyG === 'nothing' && answers.ArrowDown === 'nothing' && answers.KeyS === 'nothing', JSON.stringify(answers));
   await page.keyboard.down('KeyQ');
   await page.keyboard.down('KeyE');
@@ -670,7 +695,7 @@ const reload = async (tool) => {
   check('a tap on put back puts the keys back too', (await tap(tool, (t) => t.on.settings === 'putBack')) && same((await st()).keys, KEYS));
   // Escape leaves the settings for the pause, and Escape again goes on.
   await press('Escape', 'Escape');
-  check('and the old keys answer again, W among them', (await holds('Space')) === 'jet' && (await holds('KeyW')) === 'jet' && (await holds('KeyK')) === 'nothing' && (await holds('ArrowDown')) === 'down' && (await holds('ShiftRight')) === 'nothing');
+  check('and the old keys answer again, W among them', (await holds('Space')) === 'jet' && (await holds('KeyW')) === 'jet' && (await holds('KeyK')) === 'nothing' && (await holds('ArrowDown')) === 'down' && (await holds('ShiftRight')) === 'place' && (await holds('KeyV')) === 'nothing');
   await read(() => localStorage.setItem('sluice.settings.v1', JSON.stringify({ v: 1, motion: 'less', keys: { left: ['KeyA'], right: ['KeyA'], jet: ['KeyW'], freeze: ['KeyX'] } })));
   await reload(tool);
   s = await st();
@@ -678,7 +703,7 @@ const reload = async (tool) => {
   await read(() => localStorage.setItem('sluice.settings.v1', JSON.stringify({ v: 1, motion: 'still', keys: { left: ['KeyJ'], right: ['KeyL'], jet: ['KeyI'], freeze: ['KeyX', 'ShiftLeft'], down: ['KeyK'] } })));
   await reload(tool);
   s = await st();
-  check('a map kept with the freeze tool\'s keys in it is read in the page with the others kept', same(s.keys, { left: ['KeyJ'], right: ['KeyL'], jet: ['KeyI'], down: ['KeyK'] }) && s.motion === 'still' && (await holds('KeyX')) === 'nothing' && (await holds('KeyK')) === 'down', JSON.stringify(s.keys));
+  check('a map kept with the freeze tool\'s keys in it is read in the page with the others kept, and the placing control has those keys', same(s.keys, { left: ['KeyJ'], right: ['KeyL'], jet: ['KeyI'], down: ['KeyK'], place: ['KeyX', 'ShiftLeft'] }) && s.motion === 'still' && (await holds('KeyX')) === 'place' && (await holds('KeyK')) === 'down', JSON.stringify(s.keys));
   check('no errors with the keys', tool.errors.length === 0, tool.errors.join(' | '));
   await tool.close();
 }

@@ -30,7 +30,8 @@ is being grown; _What is not held_ is long.
     node tools/lint.mjs       the kit's lessons as rules, in Node: each made-up level breaks one rule and is silent put
                               right. A real level meets the same rules through `checkLevel`, in about a twentieth of a second
     node tools/pour.mjs       what a tank's mouth pours, measured on the GPU; by hand, when the liquid's numbers change
-    node tools/golden.mjs     a recorded trace of level one, in Node; --check fails at the first step that differs
+    node tools/golden.mjs     a recorded trace of level one, in Node; --check fails at the first step that differs, and
+                              again with the placing control held through it
     node tools/down.mjs       the down burn, in Node: standing, falling, diving, and never a way up; with down unpressed
                               the game is step for step what it was
     node tools/tall.mjs       a level of another size, in Node: a made-up level 64 by 180 (tools/tall/level.js) built and checked, its flood,
@@ -50,7 +51,7 @@ is being grown; _What is not held_ is long.
     node tools/settings.mjs   the settings screen and the still screen, in Node and dry mode: every choice kept, read
                               back as if anyone wrote it, and no shake, flash or blink with motion still
     node tools/phone.mjs      an emulated phone with touch, in dry mode: every button's size and place at two sizes and
-                              both notch sides, four touches at once, every screen by thumb, upright and back
+                              both notch sides, five touches at once, every screen by thumb, upright and back
     node tools/shapes.mjs     every pair of states a picture says must be told apart, drawn in Node: they differ in
                               lightness, plainly and through three kinds of colour-blindness
     node tools/steady.mjs     every tool turns Node's background compiler off first (a tool could hang in exit otherwise)
@@ -218,7 +219,7 @@ nothing else running.
 `game.byId[id]`, the counts are `game.tally.gems` and `game.tally.blooms`), `level` and
 `levels`, `sensors`,
 `particles`, `best`, `posted`, `log` (the last 400 events), `tuning`, `camera`, `fx`,
-`sound`, `restart()`, `use(id)` (plays another level of the registry in the page, as choosing it does, for `tools/tall/liquid.mjs`), `teleport(x, y)`, `hold({ left, right, jet, down })`, `held`, `window`, `kept` (`take()` and `put(kept)`: the whole game and every particle, for a play begun at a stage), `passed` (what the post pass is handed), `settings`, `snapshot(withLevel)` and `water()` (the whole game and where its water lies, as text, for `tools/wander.mjs` alone); and for the front of
+`sound`, `restart()`, `use(id)` (plays another level of the registry in the page, as choosing it does, for `tools/tall/liquid.mjs`), `teleport(x, y)`, `hold({ left, right, jet, down, place })`, `held`, `window`, `kept` (`take()` and `put(kept)`: the whole game and every particle, for a play begun at a stage), `passed` (what the post pass is handed), `settings`, `snapshot(withLevel)` and `water()` (the whole game and where its water lies, as text, for `tools/wander.mjs` alone); and for the front of
 house `shell`, `start()`, `pause()`, `resume()`, `again()`, `menu()`, `ghost`, `ghostDrawn`, `save`,
 `run`, `splits`, `quality`, `governor`, and `record` (`{ recording, sent, sending, off }`: the session as it would be posted, the posts the server kept, and whether posting has stopped). `tools/browser.mjs` opens the game for a tool (with `recordings: dir` its server keeps the page's session there; without, as every tool but the recording's own opens it, the one post is answered 204 and the page posts no more),
 straight into play with the quality held at 2 unless asked for `title` or `governor`, and
@@ -350,9 +351,9 @@ Every path a new thing can reach:
   `checkLevel` gathers them. When a level's builder finds a new limit of the kit by
   experiment, it is written as a rule with a made-up level that breaks it (`tools/lint/`),
   not as a paragraph.
-- **The controls are the player's.** Left, right, jet and down each keep up to three
+- **The controls are the player's.** Left, right, jet, down and place each keep up to three
   keys in the settings (`settings.keys`; the defaults are the arrows, A and D, W and Space,
-  the down arrow and S), a pad is a third source beside keys and thumbs, and the wall pictures show the
+  the down arrow and S, X and Shift), a pad is a third source beside keys and thumbs, and the wall pictures show the
   controls as bound (`cam.controls`). A new control is added in all four places: the keys,
   the pad, a button on a phone, the list on the settings screen. A touch on the screen acts
   when the finger lifts, so a thumb can scroll; a touch on a button acts as it lands.
@@ -426,10 +427,21 @@ Every path a new thing can reach:
   twin burner a dive held from afloat goes about 192 pixels on one tank (the plain pack, about 104); in the air it
   costs what the jet does. A tank fills afloat faster than a float undoes a dive, so diving again and again goes
   deeper without limit: no room may rest on water being too deep to dive.
-- **Four controls.** The fourth, `down` (the down arrow or S), has a touch button shown
-  only while the game wants it (`game.wants.down`). A settings record kept with a control that has
+- **Five controls.** The fourth, `down` (the down arrow or S), has a touch button shown
+  only while the game wants it (`game.wants.down`); so has the fifth, `place` (X or Shift, the pad's X or
+  left trigger), which a level's `block` part wants (`ctx.want`) and no level before it does.
+  A recording keeps `place` in the bit after the spare one (`BIT` in `src/record.js`). A settings record kept with a control that has
   since gone has the name dropped and keeps its other keys (`cleanKeys`); a save that lists a gift the
   game no longer has loads; a panel record naming a knob that is gone opens the panel.
+- **A block stops water and not the player.** `{ kind: 'block', id, count, plan }`, one in a level: the
+  player holds `count` (1 to 6) and a press of `place` sets one in the tile under the middle of their
+  body, in air or in water, solid to the liquid alone (`SOLID_WATER`), so they fly through their own
+  blocks. A block just set is not taken back, since they stand in it: it is armed once their body has left it,
+  and then a touch takes it back. With none in hand a press brings the oldest set one to where they are. A
+  press is refused (`blockNo`, nothing spent) where any cell of the tile is solid to anything or is a drain.
+  `plan` is where the level means blocks to be set, in groups of tiles each no bigger than `count`: the rule's
+  `stops` gives their cells, and `makeLook`'s flood of a source runs through them, so `feeds` sees the
+  water go where the blocks send it. The proof stands no block.
 - **What the player holds.** `game.kit` (gifts) and `game.pack` (the jetpack's numbers as
   multiples of `T`'s). A level's `assumes` and a stage's `holds` change what
   `tools/reach.mjs` proves.

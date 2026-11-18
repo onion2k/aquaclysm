@@ -684,8 +684,9 @@ function frame(now) {
   stats.quality = quality;
   stats.gpu = post ? post.gpu() : { none: dry ? 'no GPU in dry mode' : 'no post pass' };
 
-  // The down burn has its button only while the game wants it.
+  // The down burn and the placing control have their buttons only while the game wants them.
   input.show('down', game.wants.down);
+  input.show('place', game.wants.place);
   // The picture is handed its clock with the view, so that what flickers in it runs on the title.
   // And what the wall picture of the controls is to show: the keys as they are bound, a pad's
   // buttons when a pad was the last thing used, or the on-screen buttons on a phone.
@@ -741,7 +742,7 @@ liquid.reset = (p, s = [], size) => ((inlets = [...s]), lay(p, s, size));
 liquid.source = (i, e) => ((inlets[i] = e), inlet(i, e));
 
 // The test API, and the same thing for poking at the game from the console: read the state,
-// move the player, hold a control ({ left, right, jet, down }), see what has happened, and
+// move the player, hold a control ({ left, right, jet, down, place }), see what has happened, and
 // drive the shell.
 const testApi = {
   get game() {

@@ -75,6 +75,20 @@ for (const speed of [1, 4]) {
     const burnEnd = held.find((r) => r[2] <= start - 40);
     check(`at speed ${speed}, a chain of tasks loses no step between them`, !!burnEnd && pressed.k > 0 && steps(burnEnd[0], pressed.at) === pressed.k, `the burn met at ${f2(burnEnd?.[0])}s, the press ${pressed.k} steps on at ${f2(pressed.at)}s`);
 
+    // The placing control, a control like the others: pressed on the step a thing first holds, held for that step alone, and off the step after.
+    await read(async () => {
+      const m = await import('/tools/plays/pilot.js');
+      window.__placed = [];
+      m.watch('placed', (g) => window.__placed.push([g.time, sluice.held.place]));
+    });
+    const placing = await pilot.press('place', 'k >= 5', 3);
+    await waitGame(0.2);
+    const placed = await read(() => window.__placed);
+    await read(async () => (await import('/tools/plays/pilot.js')).unwatch('placed'));
+    const on = placed.findIndex((r) => Math.abs(r[0] - placing.at) < T.step / 2);
+    const placeFor = (k) => placed[k + 1]?.[1];
+    check(`at speed ${speed}, the placing control is pressed on the step asked for, held for that step alone, and let go the step after`, placing.met && placing.k === 5 && on > 0 && placeFor(on) === true && placeFor(on - 1) === false && placeFor(on + 1) === false, `${placing.k} steps on; held ${[on - 1, on, on + 1].map(placeFor).join(', ')} for the steps before, on and after`);
+
     // A flight from where the player stands, to a hover and down again.
     await waitFor(() => sluice.game.player.onGround && Math.abs(sluice.game.player.vx) < 0.01 && sluice.game.player.fuel >= 1, 6);
     const from = await read(() => ({ x: sluice.game.player.x, y: sluice.game.player.y }));

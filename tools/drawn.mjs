@@ -819,6 +819,31 @@ function frontLog(art, g, cam) {
   check('two of everything: each part that gives light is lit by its own, at its own place', unlit.length === 0 && lit >= 16, unlit.length ? `no light of its own for ${unlit.join(', ')}` : `${lit} parts lit`);
 }
 
+// The most blocks a level may give the player, all set at once in view, cost the frame this many rectangles
+// (their planks are copied from a canvas painted once, so a block is one copy and the ink round them
+// a few rectangles for all), and that, added to the busiest frame there is, is still under the ceiling.
+{
+  const twos = levels.find((lv) => lv.rooms.some((r) => r.kind === 'block'));
+  const room = twos?.rooms.find((r) => r.kind === 'block');
+  if (room) {
+    const art = createArt(twos);
+    const cam = { x: Math.max(0, Math.min(SIZE.pxW - VIEW_W, room.x0 - 40)), y: Math.max(0, Math.min(SIZE.pxH - VIEW_H, room.y0 - 100)) };
+    const rectsOf = (moved) => {
+      const g = createGame(twos);
+      if (moved) move(twos, g.byId[room.id]);
+      g.time = 90;
+      frame(art, g, cam, `${twos.id}, six blocks ${moved ? 'set' : 'in hand'}: camera at ${cam.x},${cam.y}`);
+      return back.state.rects + front.state.rects;
+    };
+    const [none, six] = [rectsOf(false), rectsOf(true)];
+    const set = createGame(twos).byId[room.id];
+    check(
+      'six blocks set, the most there may be, cost the frame few rectangles, and on top of the busiest frame there is the ceiling still holds',
+      set.count === 6 && six - none >= 1 && six - none <= 30 && frames.maxRects + (six - none) <= DRAW.rectsAFrame,
+      `${none} rectangles with none set, ${six} with six: ${six - none} more; the busiest frame ${frames.maxRects} and that is ${frames.maxRects + (six - none)} of ${DRAW.rectsAFrame}`,
+    );
+  }
+}
 const ceiling = DRAW.rectsAFrame;
 check(
   `no frame draws more rectangles than the ceiling`,

@@ -101,8 +101,9 @@ const SCRIPT = [
   { name: 'a gem after the exit', steps: 20, at: [1190, 150] },
 ];
 
-// Plays the script and gives back the trace.
-function play() {
+// Plays the script and gives back the trace. `held` is controls held through all of it, over what
+// each part of the script holds: the replay holds the placing control so, which level one has no use for.
+function play(held = {}) {
   const level = buildLevel();
   const g = createGame(level);
   const sensors = new Float32Array(PROBES * 4);
@@ -133,7 +134,7 @@ function play() {
   };
   for (const part of SCRIPT) {
     if (part.at) Object.assign(g.player, { x: part.at[0], y: part.at[1], vx: 0, vy: 0 });
-    const input = part.input ?? {};
+    const input = { ...(part.input ?? {}), ...held };
     for (let s = 0; s < part.steps; s++, n++) {
       // The water as it lies this step: a rising body's surface climbs from its foot.
       const water = (part.water ?? []).map((b) => {
@@ -255,18 +256,28 @@ const byStep = (list) => {
   for (const [s, v] of list) m.set(s, [...(m.get(s) ?? []), v]);
   return m;
 };
-const [eventsWas, eventsNow, masksWas, masksNow] = [byStep(gold.events), byStep(events), byStep(gold.masks), byStep(masks)];
-const steps = Math.max(gold.trace.length, trace.length);
-let first = null;
-for (let i = 0; i < steps && !first; i++) {
-  const [a, b] = [gold.trace[i], trace[i]];
-  if (JSON.stringify(a) !== JSON.stringify(b)) first = { i, what: 'the player', was: a, now: b };
-  else if (JSON.stringify(eventsWas.get(i) ?? []) !== JSON.stringify(eventsNow.get(i) ?? [])) first = { i, what: 'the events', was: eventsWas.get(i) ?? [], now: eventsNow.get(i) ?? [] };
-  else if (JSON.stringify(masksWas.get(i) ?? []) !== JSON.stringify(masksNow.get(i) ?? [])) first = { i, what: 'the mask', was: masksWas.get(i) ?? [], now: masksNow.get(i) ?? [] };
+function differs(run) {
+  const [eventsWas, eventsNow, masksWas, masksNow] = [byStep(gold.events), byStep(run.events), byStep(gold.masks), byStep(run.masks)];
+  const steps = Math.max(gold.trace.length, run.trace.length);
+  for (let i = 0; i < steps; i++) {
+    const [a, b] = [gold.trace[i], run.trace[i]];
+    if (JSON.stringify(a) !== JSON.stringify(b)) return { i, what: 'the player', was: a, now: b };
+    if (JSON.stringify(eventsWas.get(i) ?? []) !== JSON.stringify(eventsNow.get(i) ?? [])) return { i, what: 'the events', was: eventsWas.get(i) ?? [], now: eventsNow.get(i) ?? [] };
+    if (JSON.stringify(masksWas.get(i) ?? []) !== JSON.stringify(masksNow.get(i) ?? [])) return { i, what: 'the mask', was: masksWas.get(i) ?? [], now: masksNow.get(i) ?? [] };
+  }
+  return null;
 }
+const first = differs(run);
 if (first) {
   console.log(`\nFAIL step ${first.i} (in "${partAt(first.i) ?? 'past the end'}"): ${first.what} differs\n  was ${JSON.stringify(first.was)}\n  now ${JSON.stringify(first.now)}`);
   process.exit(1);
 }
-console.log(`\nthe trace is the same, all ${steps} steps`);
+console.log(`\nthe trace is the same, all ${Math.max(gold.trace.length, trace.length)} steps`);
+// The placing control, held through the same trace: level one has no block to set, so it changes nothing.
+const placed = differs(play({ place: true }));
+if (placed) {
+  console.log(`\nFAIL holding the placing control through level one changes it: step ${placed.i} (in "${partAt(placed.i) ?? 'past the end'}"): ${placed.what} differs\n  was ${JSON.stringify(placed.was)}\n  now ${JSON.stringify(placed.now)}`);
+  process.exit(1);
+}
+console.log('and the same with the placing control held through all of it');
 process.exit(short.length ? 1 : 0);

@@ -5,7 +5,7 @@
 import { buildLevel } from '../../src/level.js';
 import { createGame } from '../../src/game.js';
 import { LEVELS } from '../../src/levels/index.js';
-import { readSamples, HELD } from '../../src/record.js';
+import { readSamples, HELD, BIT } from '../../src/record.js';
 import { cleanRecording } from '../bound.js';
 import { loadPlay } from '../beats.js';
 import { workedIn, readingsOf } from '../wander/ask.js';
@@ -80,11 +80,12 @@ export function readRun(run, level, dt) {
   const presses = [];
   let before = 0;
   for (const h of held) {
-    for (let i = 0; i < HELD.length; i++) {
-      if (!(h.bits & (1 << i)) || before & (1 << i)) continue;
+    for (const control of HELD) {
+      const bit = 1 << BIT[control];
+      if (!(h.bits & bit) || before & bit) continue;
       const k = Math.max(0, at(samples, h.step));
       const s = samples[k];
-      presses.push({ step: h.step, t: h.step * dt, control: HELD[i], x: s?.x ?? 0, y: s?.y ?? 0 });
+      presses.push({ step: h.step, t: h.step * dt, control, x: s?.x ?? 0, y: s?.y ?? 0 });
     }
     before = h.bits;
   }

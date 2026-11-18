@@ -1347,7 +1347,7 @@ console.log('-- the menus, by click and by key, on a desk');
   await last.close();
 }
 
-console.log('-- the four controls');
+console.log('-- the five controls');
 {
   const tool = await open({ mode: 'dry' });
   const { page, read } = tool;
@@ -1367,17 +1367,24 @@ console.log('-- the four controls');
     kept.push(`${key} ${JSON.stringify(await read(() => Object.keys(sluice.held).filter((k) => sluice.held[k])))}`);
     await page.keyboard.up(key);
   }
-  check('X and either Shift, which held a tool the game no longer has, hold nothing', kept.every((k) => k.endsWith('[]')), kept.join('; '));
-  check('the controls are left, right, jet and down, and no more', Object.keys(await read(() => sluice.held)).join() === 'left,right,jet,down');
+  check('X and either Shift hold the placing control, and nothing else', kept.every((k) => k.endsWith('["place"]')), kept.join('; '));
+  check('and letting go of them lets go of it', !(await held('place')));
+  check('the controls are left, right, jet, down and place, and no more', Object.keys(await read(() => sluice.held)).join() === 'left,right,jet,down,place');
+  await tool.hold({ place: true });
+  const byPlace = await held('place');
+  await tool.hold({ place: false });
+  check('sluice.hold({ place }) holds it and lets it go', byPlace && !(await held('place')));
   await tool.hold({ down: true });
   const byHold = await held('down');
   await tool.hold({ down: false });
   check('sluice.hold({ down }) holds it and lets it go', byHold && !(await held('down')));
   check('a key for down does nothing to the shell while playing', (await read(() => sluice.shell.state)) === 'playing');
-  const unwanted = !(await page.locator('[data-hold="down"]').isVisible());
-  await read(() => Object.defineProperty(sluice.game.wants, 'down', { get: () => true, set() {}, configurable: true, enumerable: true }));
+  const unwanted = !(await page.locator('[data-hold="down"]').isVisible()) && !(await page.locator('[data-hold="place"]').isVisible());
+  await read(() => {
+    for (const name of ['down', 'place']) Object.defineProperty(sluice.game.wants, name, { get: () => true, set() {}, configurable: true, enumerable: true });
+  });
   await page.waitForTimeout(300);
-  check('on a desk the down button is not shown, wanted or not', unwanted && !(await page.locator('[data-hold="down"]').isVisible()));
+  check('on a desk the down button and the placing control\'s are not shown, wanted or not', unwanted && !(await page.locator('[data-hold="down"]').isVisible()) && !(await page.locator('[data-hold="place"]').isVisible()));
   check('there is no button for a control the game no longer has', (await page.locator('[data-hold="freeze"], #freeze').count()) === 0);
   check('no errors with the controls', tool.errors.length === 0, tool.errors.join(' | '));
   await tool.close();
@@ -1450,8 +1457,30 @@ console.log('-- on a phone');
   await page.waitForTimeout(300);
   const gone = !(await down.isVisible()) && (await read(() => sluice.held.down !== true));
   check('held, it holds down and stays shown while it burns; lifted, it lets go and is hidden when nothing wants it', pressed && lifted && kept && gone, `${pressed} ${lifted} ${kept} ${gone}; under the thumb: ${JSON.stringify(under)}`);
+  // The placing control's button: hidden until the game wants it, beside the jet, clear of it and of the down burn's, and held like the others.
+  const place = page.locator('[data-hold="place"]');
+  const wantPlace = (on) => read((on) => (on ? Object.defineProperty(sluice.game.wants, 'place', { get: () => true, set() {}, configurable: true, enumerable: true }) : (delete sluice.game.wants.place, (sluice.game.wants.place = false))), on);
+  const placeHidden = !(await place.isVisible());
+  await wantPlace(true);
   await want(true);
-  check('a restart is a game that wants nothing', await read(() => (sluice.restart(), sluice.game.wants.down === false)));
+  await page.waitForTimeout(300);
+  const pbox = await place.boundingBox();
+  const dbox2 = await down.boundingBox();
+  const jbox2 = await page.locator('[data-hold="jet"]').boundingBox();
+  const clear = (a, b) => a.x + a.width <= b.x || b.x + b.width <= a.x || a.y + a.height <= b.y || b.y + b.height <= a.y;
+  check('the placing control\'s button is hidden until the game wants it, then shown beside the jet, clear of it and of the down burn', placeHidden && (await place.isVisible()) && clear(pbox, jbox2) && clear(pbox, dbox2) && pbox.x + pbox.width < jbox2.x && Math.abs(middle(pbox)[1] - middle(jbox2)[1]) < 1, JSON.stringify({ pbox, jbox2, dbox2 }));
+  await page.mouse.move(...middle(pbox));
+  await page.mouse.down();
+  const placed = await read(() => sluice.held.place === true);
+  await page.mouse.up();
+  const placeLifted = await read(() => sluice.held.place !== true);
+  await wantPlace(false);
+  await want(false);
+  await page.waitForTimeout(300);
+  check('held, it holds the placing control; lifted, it lets go; and it is hidden when the game no longer wants it', placed && placeLifted && !(await place.isVisible()), `${placed} ${placeLifted}`);
+  await want(true);
+  await wantPlace(true);
+  check('a restart is a game that wants nothing', await read(() => (sluice.restart(), sluice.game.wants.down === false && sluice.game.wants.place === false)));
   const manifest = await read(async () => {
     const link = document.querySelector('link[rel=manifest]');
     const m = link && (await (await fetch(link.href)).json());

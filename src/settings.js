@@ -3,17 +3,19 @@
 // never in them (`src/save.js` is not touched by it):
 //
 //   { v: 1, motion: 'full' | 'less' | 'still', picture: 'auto' | 'low' | 'middle' | 'high', sound: 'on' | 'off',
-//     keys: { left: [code, code?, code?], right: [...], jet: [...], down: [...] } }
+//     keys: { left: [code, code?, code?], right: [...], jet: [...], down: [...], place: [...] } }
 //
 // Every setting but the keys is one of a few choices, said in `CHOICES` in the order the settings
 // screen lists them (`src/settings-screen.js`). A new setting is a new entry there and in `start`,
 // and the screen finds it. The keys are each control's one to three keys, by the browser's key codes
 // (`KeyA`, `ArrowUp`, `Space`), as `src/input.js` reads them; a map that is not the five controls
 // with one to three known keys each, no key given twice and none the shell keeps, is the default map,
-// but for one kept before there was a down burn, which has the other three: it keeps them, and
-// `down` is given whichever of its own keys they leave free (and if they leave none, it is no map).
-// A map kept while the game had a fifth control, the freeze tool's, names it: the name is dropped
-// before the rest is cleaned, so the other keys are kept and none of the record is thrown away.
+// but for one kept before there was a down burn, which has the first three, or before there was a placing
+// control, which has the first four: it keeps them, and each control it lacks is given whichever of its own
+// keys they leave free (and if they leave none of one's, it is no map).
+// A map kept while the game had a control that has gone, the freeze tool's, names it: the name is dropped
+// before the rest is cleaned, so the other keys are kept and none of the record is thrown away. The
+// placing control takes its keys, X and Shift, where the map leaves them free.
 //
 // It is the picture's and the sound's, never the game's: the game, the ghost and the proof do not
 // read it, so nothing here can change a run.
@@ -43,10 +45,12 @@ export const MOTION = { full: 1, less: 0.5, still: 0 };
 export const PICTURE = { auto: null, low: 0, middle: 1, high: 2 };
 
 // The controls, in the order the settings screen lists them, and the keys each has at first.
-export const CONTROLS = ['left', 'right', 'jet', 'down'];
-export const KEYS = { left: ['ArrowLeft', 'KeyA'], right: ['ArrowRight', 'KeyD'], jet: ['ArrowUp', 'KeyW', 'Space'], down: ['ArrowDown', 'KeyS'] };
-// The control that came after the others, which a map kept before it may lack.
-const LATEST = 'down';
+export const CONTROLS = ['left', 'right', 'jet', 'down', 'place'];
+// The placing control has the keys another control, long gone from the game, gave up.
+export const KEYS = { left: ['ArrowLeft', 'KeyA'], right: ['ArrowRight', 'KeyD'], jet: ['ArrowUp', 'KeyW', 'Space'], down: ['ArrowDown', 'KeyS'], place: ['KeyX', 'ShiftLeft'] };
+// The controls that came after the first three, in the order they came: a map kept before one of them
+// came lacks it and each after it.
+const LATER = ['down', 'place'];
 // How many keys a control may have.
 export const MOST_KEYS = 3;
 // Keys that are kept for something else, and so never given to a control, each with what it is for.
@@ -66,16 +70,24 @@ const isRecord = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
 // A control that was once in the game and is not now, and so is dropped from a map that names it.
 const GONE = ['freeze'];
 
-// A map of keys as written, or null if it is not one: the four controls and nothing else, each with
+// A map of keys as written, or null if it is not one: the five controls and nothing else, each with
 // one to three keys that are known and not kept, and no key given twice. A map of the three kept
-// before the down burn came is that map with `down` given its own keys that are still free.
+// before the down burn came, or of the four kept before the placing control came, is that map with each
+// control it lacks given its own keys that are still free.
 export function cleanKeys(whole) {
   if (!isRecord(whole)) return null;
   const raw = Object.fromEntries(Object.entries(whole).filter(([c]) => !GONE.includes(c)));
-  if (!Object.hasOwn(raw, LATEST) && Object.keys(raw).length === CONTROLS.length - 1) {
-    const taken = new Set(CONTROLS.filter((c) => c !== LATEST).flatMap((c) => (Array.isArray(raw[c]) ? raw[c].map(sameKey) : [])));
-    const free = KEYS[LATEST].filter((k) => !taken.has(k));
-    return free.length ? cleanKeys({ ...raw, [LATEST]: free }) : null;
+  const lacks = LATER.filter((c) => !Object.hasOwn(raw, c));
+  if (lacks.length && lacks.join() === LATER.slice(LATER.length - lacks.length).join() && Object.keys(raw).length === CONTROLS.length - lacks.length) {
+    const taken = new Set(CONTROLS.filter((c) => !lacks.includes(c)).flatMap((c) => (Array.isArray(raw[c]) ? raw[c].map(sameKey) : [])));
+    const given = {};
+    for (const c of lacks) {
+      const free = KEYS[c].filter((k) => !taken.has(k));
+      if (!free.length) return null;
+      given[c] = free;
+      for (const k of free) taken.add(k);
+    }
+    return cleanKeys({ ...raw, ...given });
   }
   const names = Object.keys(raw);
   if (names.length !== CONTROLS.length || !CONTROLS.every((c) => Object.hasOwn(raw, c))) return null;
