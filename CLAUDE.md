@@ -297,6 +297,17 @@ Every path a new thing can reach:
   in another says so (`carries(def, level, look)`: a pipe, a tipper's throw, a fountain, a
   flap), and the rules' flood goes on from where it is let go, so what feeds a wheel or a
   bucket is what any such chain brings. A new kind that moves water says its `carries`.
+- **A lever shows what it drives.** The lever's picture lays a line of lamps from its mount to each part it
+  drives (`place.driven`: the parts whose `from` it is, and those whose picture says `wiredFrom`, a pipe its
+  `pump`), ending in a larger lamp on that part, dark while it is off and green and glowing while it is on, the
+  change running down the line from the lever through its `rest`. A kind a lever can drive must say where a wire
+  ends on it, `socket(def)` in its picture (tank: under its plug; flap: its hinge; fountain: its nozzle; pipe:
+  its spout), or `tools/kinds/lever.mjs` fails over the five levels by the lever's and the part's names. `wire:
+  false` on a lever's entry is for one the player does not throw (the mains), and `wire: { <id>: [{ x, y }] }`
+  gives corners in tiles (a half is the middle of a tile) for a route that reads badly (through a room's air, a
+  tank or another picture's drawing); both are the picture's alone, and the rule only refuses a malformed one. The
+  line's own lights are given while it is on and not at all while it is off, are the weakest there are so a busy
+  scene drops them first, and each state of a line is painted once to a canvas and copied, which costs no rectangle.
 - **A sweep leaves the game as it found it.** The stuck hunt keeps the whole game at the start
   of a stage's sweep and puts it back after it, and after any set-down that changes what the
   play depends on (a lever turns each time it is walked into, met or not). A stage the play's

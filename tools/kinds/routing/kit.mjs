@@ -143,11 +143,29 @@ export function recorder() {
         if (!(w > 0 && h > 0)) wrong.add(`fillRect(${x}, ${y}, ${w}, ${h}) is empty`);
         canvas.rects.push([x + tx, y + ty, w, h, fill]);
       },
+      // A whole canvas at a place, or a piece of one copied unscaled and inside it, as tools/drawn.mjs
+      // lets it be: `drawImage(src, sx, sy, sw, sh, dx, dy, sw, sh)`, which keeps what of the
+      // source's rectangles lies in the piece.
       drawImage(src, x, y, ...rest) {
         if (!src?.recording) wrong.add('drawImage of something that is not a canvas the drawing made');
-        if (rest.length) wrong.add('drawImage that scales or cuts');
-        if (![x + tx, y + ty].every(Number.isInteger)) wrong.add(`drawImage at ${x}, ${y}, not whole pixels`);
-        for (const [rx, ry, rw, rh, c] of src?.rects ?? []) canvas.rects.push([rx + x + tx, ry + y + ty, rw, rh, c]);
+        const cut = rest.length === 6;
+        if (rest.length && !cut) wrong.add('drawImage with a number of numbers that is not a place or a piece');
+        const [sw, sh, dx, dy, dw, dh] = rest;
+        if (cut && (sw !== dw || sh !== dh)) wrong.add('drawImage that scales');
+        if (cut && (x < 0 || y < 0 || x + sw > src.width || y + sh > src.height)) wrong.add('drawImage that reads outside its source');
+        const [at, bt] = cut ? [dx, dy] : [x, y];
+        if (![at + tx, bt + ty].every(Number.isInteger)) wrong.add(`drawImage at ${at}, ${bt}, not whole pixels`);
+        for (const [rx, ry, rw, rh, c] of src?.rects ?? []) {
+          if (!cut) {
+            canvas.rects.push([rx + at + tx, ry + bt + ty, rw, rh, c]);
+            continue;
+          }
+          const x0 = Math.max(rx, x);
+          const y0 = Math.max(ry, y);
+          const x1 = Math.min(rx + rw, x + sw);
+          const y1 = Math.min(ry + rh, y + sh);
+          if (x1 > x0 && y1 > y0) canvas.rects.push([x0 - x + at + tx, y0 - y + bt + ty, x1 - x0, y1 - y0, c]);
+        }
       },
       save: () => stack.push([tx, ty, fill]),
       restore: () => ([tx, ty, fill] = stack.pop() ?? [tx, ty, fill]),

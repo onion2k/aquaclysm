@@ -88,8 +88,8 @@ function build() {
   // fill: slow enough for the raft to keep its rider out of the water, and long enough to be a ride.
   held(5, tank(119, 1, 140, 6, 134, 134));
   fill(131, 23, 141, 23, METAL);
-  fill(137, 7, 137, 19, GLASS);
-  fill(137, 20, 137, 22, HATCH);
+  fill(137, 7, 137, 20, GLASS);
+  fill(137, 21, 137, 22, HATCH);
   fill(131, 11, 131, 22, GLASS);
   fill(125, 10, 131, 10, METAL);
 

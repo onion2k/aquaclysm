@@ -26,8 +26,9 @@ function rig(b, place) {
   });
 }
 
-// The first part the bucket hauls, which its rope runs over to.
-const hauls = (b, byId, place) => byId[place.driven(b.id)[0]];
+// The first part the bucket hauls, which its rope runs over to: one placed in tiles, so not a pipe
+// that it pumps, which is wired from it as well.
+const hauls = (b, byId, place) => place.driven(b.id).map((id) => byId[id]).find((p) => Number.isFinite(p?.x) && Number.isFinite(p?.y));
 
 export default {
   knobs: { lights: LIGHTS },

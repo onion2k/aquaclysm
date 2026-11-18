@@ -617,12 +617,29 @@ const within = (v, to, by) => Math.abs(v - to) <= by;
   check('from: "the first dive" is come to when the player is first near its from, and "the plug" after it', dive.from !== null && !dive.guessed && within(dive.from * (1 / 60), 5, 0.3) && plug.from > dive.from && within(plug.from / 60, 10, 0.4), J([dive, plug]));
   check('from: "start" took the time to it', within(s[0].seconds, 5, 0.3));
   check('from: the words give the stages and the ones never come to', /the first dive +0:05/.test(r.text) && /the plug +0:04/.test(r.text) && /"the basin drained, the door open"[^\n]*never come to/.test(r.text), r.text);
-  const three = await rep(made('three').stand(5).gift('frost').stand(5).work('frost').work('column').stand(3).work('lever1').work('fountain').stand(3).work('lever2').work('wheel').stand(3).end('menu'));
+  // "Guessed": a stage that adds nothing a recording can read and begins nowhere of its own is not told
+  // apart from the one before it. The real levels have none now (Floodgate's was worked by frost, which
+  // a recording cannot read, and a lever fills its shaft instead), so the rule is held on level three
+  // made up with one more stage, worked by a wall lamp, which has no reading.
+  const base = LEVELS.find((l) => l.id === 'three');
+  LEVELS.push({
+    id: 'three-lit',
+    name: 'Floodgate, with a lamp',
+    build() {
+      const l = base.build();
+      const at = l.stages.findIndex((st) => st.name === 'the fountain running');
+      l.stages.splice(at + 1, 0, { name: 'the lamp lit', holds: l.stages[at].holds, worked: [...l.stages[at].worked, 'lamp1'], reach: [], not: [] });
+      return l;
+    },
+  });
+  const three = await rep(made('three-lit').stand(5).work('lever0').work('column').stand(5).work('lever1').work('fountain').stand(3).work('lever2').work('wheel').stand(3).end('menu'));
+  LEVELS.pop();
   const ts = three.runs[0].stages;
-  const along = ts.find((e) => e.name === 'along the corridor, no frost');
+  const along = ts.find((e) => e.name === 'the shaft full');
   const fountain = ts.find((e) => e.name === 'the fountain running');
-  check('guessed: on level three "the fountain running" adds only frost standing, which cannot be read: guessed, no time, at the stage before', fountain.guessed === true && fountain.seconds === 0 && fountain.from === along.from && along.seconds > 0, J([along, fountain]));
-  check('guessed: the words name the two together', /"along the corridor, no frost" and "the fountain running" are not told apart/.test(three.text) && /along the corridor, no frost and the fountain running +0:03/.test(three.text), three.text);
+  const lit = ts.find((e) => e.name === 'the lamp lit');
+  check('guessed: on level three made up with a stage that works only a lamp, it adds nothing a recording can read: guessed, no time, at the stage before', lit.guessed === true && lit.seconds === 0 && lit.from === fountain.from && fountain.seconds > 0 && along.seconds > 0, J([along, fountain, lit]));
+  check('guessed: the words name the two together', /"the fountain running" and "the lamp lit" are not told apart/.test(three.text) && /the fountain running and the lamp lit +0:0\d/.test(three.text), three.text);
 }
 
 // A jump is a tool's doing, and is counted in nothing.

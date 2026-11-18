@@ -98,7 +98,8 @@ export default {
   },
   // The shaft from the axle to each thing it winds, turning as the wheel does.
   back(ctx, wl, game, view) {
-    for (const id of view.place.driven(wl.id)) shaft(ctx, wl, game.byId[id], view);
+    // Only what is placed in tiles is wound: a pipe the wheel pumps is wired from it too, and has no shaft.
+    for (const id of view.place.driven(wl.id)) if (Number.isFinite(game.byId[id]?.x)) shaft(ctx, wl, game.byId[id], view);
   },
   // The lamp on its housing, brightening as the wheel gets going.
   lights(wl, game, put, place) {

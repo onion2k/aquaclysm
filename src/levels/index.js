@@ -46,7 +46,7 @@ import five from './five.js';
 import * as KINDS from '../parts/index.js';
 import { createGame, step, PROBE, PROBES, PACK } from '../game.js';
 import { isSource } from '../level.js';
-import { sheet, maskOf, TILE, CELL, CPT, W, H, GW, GH, ROCK, SOLID_WATER, SOLID_PLAYER, DRAIN } from './grid.js';
+import { sheet, maskOf, TILE, CELL, CPT, W, H, GW, GH, ROCK, HATCH, SOLID_WATER, SOLID_PLAYER, DRAIN } from './grid.js';
 import { T } from '../tuning.js';
 import { MAX_SKY } from '../places.js';
 
@@ -98,7 +98,14 @@ export function checkLevel(entry, most = Infinity) {
 // of them the player's), and particles: level one's 18,890 are the most that have been seen to hold
 // a frame (every scene of it read 16.7 ms headless on the GPU, CLAUDE.md), and a level is held to
 // 20,000, that and a little.
+// The tallest a run of hatch up a wall may be, in tiles: the player is 14 pixels tall and a tile is 8.
+export const DOOR = 2;
 export const BUDGET = { sources: 16, particles: 20000 };
+// What a vessel a pumped pipe fills holds, as the rule reckons it (see `lintLevel`): its cells at rest
+// density, a deep body of water being pressed denser than that (1.45 of the shaft's 736 cells, 1.39 of
+// the riser's 800, measured on the GPU, 2026-11-18), and the least that the water laid over what it
+// keeps leaves a stream going round (1.26 failed to fill the riser; 1.53 filled both).
+export const VESSEL = { dense: 1.45, margin: 1.4 };
 
 // What the levels' builders learnt, asked of a built level: the liquid's budgets, then every part's
 // kind's `lint`. Each sentence names the level; a kind's names its part and the place in tiles.
@@ -133,6 +140,86 @@ export function lintLevel(level, kinds = KINDS) {
         wrong.push(`${name}: sky box ${i} (${b?.x}, ${b?.y}, ${b?.w} by ${b?.h}) does not lie inside the level, which is ${W} tiles by ${H}`);
       if (b?.light !== undefined && !(b.light >= 0 && b.light <= 1)) wrong.push(`${name}: sky box ${i} has a light of ${b.light}, and it is from 0 to 1`);
     });
+  }
+  // The proof stands a pit's water by its `work`, whatever turns the pipe that brings it, so a stage that
+  // works a pit whose only water comes through a pipe pumped by a part the player works (a lever, which
+  // is a goal), and not that part, proves the water is there with the pump still: level three's shaft was
+  // "full" at a stage where its lever was not worked, and the level passed its proof with the lever
+  // unwired from the pipe.
+  for (const pit of level.parts.filter((p) => p.kind === 'pit')) {
+    const box = [pit.x * CPT, pit.y * CPT, (pit.x + pit.w) * CPT, (pit.y + pit.h) * CPT];
+    for (const pipe of level.parts) {
+      const turner = typeof pipe.pump === 'string' ? level.parts.find((p) => p.id === pipe.pump) : null;
+      if (pipe.kind !== 'pipe' || !pipe.spout || !kinds[turner?.kind]?.goal) continue;
+      if (look.feeds(box, pipe.id).sources.length) continue;
+      // Whether water let out of the spout would stand in the pit: the cells open to water from the
+      // spout's tile, falling and running but never climbing over the pit's top row (water fills up
+      // from the floor), take in a cell of the pit.
+      const seen = new Set();
+      const queue = [];
+      const put = (cx, cy) => {
+        const k = cy * GW + cx;
+        if (seen.has(k) || !look.open(cx, cy)) return;
+        seen.add(k);
+        queue.push([cx, cy]);
+      };
+      for (let cy = pipe.spout.y * CPT; cy < (pipe.spout.y + 1) * CPT; cy++) for (let cx = pipe.spout.x * CPT; cx < (pipe.spout.x + 1) * CPT; cx++) put(cx, cy);
+      let reached = false;
+      for (let q = 0; q < queue.length && !reached && q < 60000; q++) {
+        const [cx, cy] = queue[q];
+        reached = cx >= box[0] && cx < box[2] && cy >= box[1] && cy < box[3];
+        put(cx - 1, cy);
+        put(cx + 1, cy);
+        put(cx, cy + 1);
+        if (cy - 1 >= box[1]) put(cx, cy - 1);
+      }
+      if (!reached) continue;
+      for (const stage of level.stages ?? [])
+        if ((stage.worked ?? []).includes(pit.id) && !stage.worked.includes(pipe.pump))
+          wrong.push(`${name}: the pit "${pit.id}" at tile ${pit.x}, ${pit.y} is filled only by the pipe "${pipe.id}", which is pumped by "${pipe.pump}", and the stage "${stage.name}" works the pit and not "${pipe.pump}": it stands water that nothing has brought; work "${pipe.pump}" in the stage too`);
+    }
+  }
+  // A pipe pumped by a part the player works keeps every drop that comes into its mouth while it is still,
+  // and what its vessel holds once it is full is out of the stream for good, so the water that feeds the
+  // pipes of one source must hold what all their vessels hold, with a stream's worth over. Measured on
+  // level three's GPU: a header laying 3379 and a gold tank 2032 under a shaft of 2130 and a riser of 2225
+  // (1.26 times as much water as the vessels hold, as the rule reckons it) filled the riser to 1000 of its
+  // 2225 and stopped; the header made taller, 1.73 times, filled both and left 2300 going round. Each
+  // vessel's tank is now a circuit of its own, shut until its lever (the header 4578 for the shaft's 2350, the
+  // gold tank 3302 for the riser's 2340, measured), and the rule asks of each source as it did of both.
+  const vessels = new Map();
+  for (const pipe of level.parts) {
+    const turner = typeof pipe.pump === 'string' ? level.parts.find((p) => p.id === pipe.pump) : null;
+    if (pipe.kind !== 'pipe' || !pipe.spout || !pipe.mouth || !kinds[turner?.kind]?.goal) continue;
+    const m = pipe.mouth;
+    const fed = look.feeds([m.x * CPT, m.y * CPT, (m.x + m.w) * CPT, (m.y + m.h) * CPT]);
+    if (!fed.sources.length) continue;
+    const from = [];
+    for (let cy = pipe.spout.y * CPT; cy < (pipe.spout.y + 1) * CPT; cy++) for (let cx = pipe.spout.x * CPT; cx < (pipe.spout.x + 1) * CPT; cx++) from.push([cx, cy]);
+    const stood = look.stands(from, 1e9);
+    if (stood.surface === null) continue;
+    let cells = 0;
+    for (let cx = 0; cx < GW; cx++) cells += stood.depth(cx) / CELL;
+    const key = fed.sources.map((f) => f.id).sort().join(', ');
+    const group = vessels.get(key) ?? { holds: fed.holds, pipes: [], keeps: 0 };
+    group.pipes.push(pipe.id);
+    group.keeps += cells * T.rest * VESSEL.dense;
+    vessels.set(key, group);
+  }
+  for (const [key, group] of vessels)
+    if (group.holds < group.keeps * VESSEL.margin)
+      wrong.push(`${name}: the pipes ${group.pipes.map((id) => `"${id}"`).join(' and ')} are pumped by levers, and keep for good what their vessels hold when full, about ${Math.round(group.keeps)} particles; "${key}" lay ${group.holds}, and want ${VESSEL.margin} times that (${Math.round(group.keeps * VESSEL.margin)}) for a stream to be left going round: lay more water (a taller or wider tank) or make a vessel smaller`);
+  // A hatch is a door, and a player is 14 pixels tall to a tile's 8: a run of it up a wall (hatch
+  // with hatch directly above it) is two tiles tall at most, and a floor of it, one tile, is none.
+  if (level.tiles) {
+    for (let x = 0; x < W; x++) {
+      for (let y = 0; y < H; y++) {
+        if (level.tiles[y * W + x] !== HATCH || (y > 0 && level.tiles[(y - 1) * W + x] === HATCH)) continue;
+        let n = 1;
+        while (y + n < H && level.tiles[(y + n) * W + x] === HATCH) n++;
+        if (n > DOOR) wrong.push(`${name}: a door of hatch at tile ${x}, ${y} is ${n} tiles tall, and a door is ${DOOR}, the height of a player: make it glass above its lowest ${DOOR} tiles`);
+      }
+    }
   }
   for (const def of level.parts) {
     const lint = kinds[def.kind]?.lint;

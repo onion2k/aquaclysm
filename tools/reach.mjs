@@ -32,6 +32,7 @@ import { buildLevel, mulberry32, TILE, CELL, W, H, ROCK, METAL, GLASS, GRATE, DR
 import { createGame, step, snapshot, restore, probeRects, PROBE, PROBES } from '../src/game.js';
 import * as KINDS from '../src/parts/index.js';
 import { T } from '../src/tuning.js';
+import { lintLevel } from '../src/levels/index.js';
 
 const dt = T.step;
 
@@ -464,6 +465,12 @@ async function main() {
   const asked = new Set(stages.flatMap((s) => s.reach));
   const unasked = takes.filter((id) => !asked.has(id));
   report('every gem has a stage', !unasked.length, unasked.length ? `none asks for ${unasked.join(', ')}` : `${takes.length} of them`);
+
+  // The kit's rules asked of the level as it stands (tools/lint.mjs breaks each on a made-up one): among them
+  // that a lever drives something, and that a stage which works a pit a pump fills works the pump's part, so
+  // that a proof cannot pass with a lever unwired from the pipe it is said to turn.
+  const lessons = lintLevel(level);
+  report("the level meets the kit's rules, and its stages work what they depend on", !lessons.length, lessons.join(' / '));
 
   const rise = maxRise(level);
   console.log(`one tank of fuel lifts the player ${rise.toFixed(1)}px (${(rise / TILE).toFixed(1)} tiles)\n`);
