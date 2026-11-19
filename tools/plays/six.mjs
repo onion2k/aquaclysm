@@ -171,7 +171,7 @@ export const beats = [
       const t0 = await read(() => sluice.game.time);
       const wound = await waitFor(() => sluice.game.byId.wheel2.out >= 1, 30);
       const t1 = await read(() => sluice.game.time);
-      check('with both gaps plugged the stream runs the length of the stair and falls through the wheel, which is wound', wound, `${f1(t1 - t0)}s after the last block`);
+      check('with both gaps plugged the stream runs the length of the stair and falls through the wheel, which is wound within sixteen seconds (a trickle past an open gap takes thirty)', wound && t1 - t0 < 16, `${f1(t1 - t0)}s after the last block`);
       const door = await waitFor(() => sluice.game.byId.door2.open >= 1, 12);
       check('and the wheel winds the door open', door);
       await shot('2-door');
@@ -213,7 +213,7 @@ export const beats = [
       check('the three are set in the stair and none is left in hand', a0.after.left === 0 && ['8,90', '20,98', '32,106'].every((k) => a0.after.set.includes(k)), `${a0.after.set.join(' ')}`);
       const full = await waitFor(() => sluice.game.byId.bucket3.full, 40);
       const t1 = await read(() => sluice.game.time);
-      check('with the three plugged the stream runs the length of the stair into the bucket, which fills', full, `${f1(t1 - t0)}s after the last block`);
+      check('with the three plugged the stream runs the length of the stair into the bucket, which fills within twenty seconds', full && t1 - t0 < 20, `${f1(t1 - t0)}s after the last block`);
       const gate = await waitFor(() => sluice.game.byId.gate3.open >= 1, 12);
       check('and its gate opens', gate);
       await shot('3-gate');
