@@ -100,6 +100,14 @@ async function blocks() {
     // Set into the running stream: the player hovers in each half of the gap and presses.
     await t.press(GAP.x, GAP.y);
     await t.touch(away, FLOOR - 2);
+    // A block set onto the stream moves the particles it lands on to the nearest free cell: each is set at a place of its own, and not all at the
+    // cell's middle, where particles at one exact place get the same forces for ever and are one drop (a drop of eight yellow, landed whole on a wheel,
+    // turned the water green, in about one play in a hundred). Read a moment after the press: no two live particles share one exact place.
+    const placed = await t.census();
+    const groups = new Map();
+    for (const p of placed) if (p[4] > 0.5) groups.set(`${p[0]},${p[1]}`, (groups.get(`${p[0]},${p[1]}`) ?? 0) + 1);
+    const clumps = [...groups.values()].filter((n) => n > 1).sort((x, y) => y - x);
+    check('the particles a block lands on are each left at a place of their own: no two live particles at one exact place', clumps.length === 0, `${clumps.length} groups at one exact place${clumps.length ? ', of ' + clumps.join(' ') : ''}, of ${placed.length} particles`);
     const set = await t.set();
     check('a press from a hover in the gap, with the stream running, sets one block that fills it', set === `${GAP.x},${GAP.y}` && (await t.left()) === 0, `set: ${set}`);
     await t.shoot('block-stream-set');
