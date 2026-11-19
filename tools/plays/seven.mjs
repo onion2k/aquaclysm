@@ -204,11 +204,9 @@ export const beats = [
       // Out of the second shaft's pocket, which is roofed: (the stream stands in it, so the player floats there) up through the hatch in the roof onto the walkway over the
       // run, to the gem on it, and off its end over the wheel and down to the floor. Back down the gap would take the block back.
       const g7 = byId.gem7;
-      // The hatch is two tiles wide and the body ten pixels: its middle must be within 3 of the hatch's, so the jet is held only while it is, and the
-      // body steered to it from either side.
-      const up = await steer.drive(`const px = g.player.x + 5; return { left: px > 129, right: px < 127, jet: Math.abs(px - 128) <= 2.5 };`, `g.player.y + 14 <= ${106 * TILE - 3}`, 10);
-      check('the player leaves the pocket up through the hatch in the roof, onto the walkway', up.met, `feet at ${f1(up.feet)}`);
-      await fly('along the walkway', [{ x: g7.x, feet: 106 * TILE - 3, tol: 4 }, { x: 19.5 * TILE, land: true }], 8);
+      // The hatch is two tiles wide and the body ten pixels: the body's middle is brought to the hatch's, within two pixels, before the burn.
+      await steer.drive('const px = g.player.x + 5; return { left: px > 129.5, right: px < 126.5 };', 'Math.abs(g.player.x + 5 - 128) <= 2', 4);
+      await fly('up through the hatch onto the walkway', [{ x: 16 * TILE, feet: 106 * TILE - 3, tol: 3 }, { x: g7.x, feet: 106 * TILE - 3, tol: 4 }, { x: 19.5 * TILE, land: true }], 8);
       await walk(22 * TILE, 4);
       await fly('off the walkway over the wheel and down', [{ x: 36 * TILE, land: true }], 12);
       check('the second block is set in the gap the run falls into, from inside it', setC.set && (await blocks()).length === 2, `${JSON.stringify(await blocks())}`);
