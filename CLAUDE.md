@@ -438,7 +438,8 @@ Every path a new thing can reach:
 - **Late sensors:** a reading is 2 to 12 steps old. Anything that uses one with the
   player's position must use `seen` for where it was read.
 - **A moving solid** can land on the player (`unstick`) or on liquid (the embedded branch
-  of `UPDATE`). A new one goes through `placeSolids` and is drawn snapped to cells.
+  of `UPDATE`: each particle it moves is set at a place of its own in the nearest free cell, since particles at one exact place get the same forces for ever and
+  never part, one drop, and `tools/kinds/block/liquid.mjs` holds that none are left so). A new one goes through `placeSolids` and is drawn snapped to cells.
 - **The level's proof:** a new platform, wall or number in `tuning.js` can make the level
   skippable or unfinishable. `tools/reach.mjs` after either.
 - **Thirty-two sensors**, in one uniform array: `PROBES`. Twelve are used (four of them the

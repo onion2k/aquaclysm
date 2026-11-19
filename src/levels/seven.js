@@ -48,12 +48,18 @@
 //     never opened its gate in 3 runs in 10. A wheel counts only the yellow that falls through it and the green that passes is gone: it opened
 //     it in 10 in 10, 12.7 s after the block. So the vessel of the aside is a wheel, and so is the gutter's: its bucket of water turned all green
 //     from a few yellow particles with a block short and filled (one run in twenty-five), and the wheel under it never did in 180 s.
-//   - A weir stops a run and not a splash. With one block set the gutter's wheel still turned a few hundredths in about one start in a hundred
-//     and a half, and once wound: a trace of every particle (fifteen times a second) showed yellow leaving the second shaft's door, flying up to
-//     rows 104-105, coming down at rows 106-107 and landing past the shelf's end, an arc five tiles high clean over both weirs, and yellow
-//     standing against the first shelf's end wall two rows under its top. A run that must not leak through the air is roofed and baffled, and a
-//     wall a surge piles against has no top. Roofed and baffled, 300 real starts of the beat with the trace, run four at a time,
-//     turned the wheel not at all and sent nothing past the end or over the roof; with both blocks it winds 11.7 to 14.6 s after them.
+//   - A weir stops a run and not a splash, and a drop the liquid itself made is the last of it. With one block set the gutter's wheel still turned a
+//     few hundredths in about one start in a hundred and a half, and once wound. A trace of every particle (fifteen times a second) showed yellow
+//     leaving the second shaft's door, flying up to rows 104-105, coming down at rows 106-107 and landing past the shelf's end, an arc five tiles
+//     high clean over both weirs, and yellow standing against the first shelf's end wall two rows under its top: a run that must not leak through
+//     the air is roofed and baffled, and a wall a surge piles against has no top, so the first shelf's end wall has none, and the second shelf's
+//     run is a tunnel (a roof, a tile hanging from it between the weirs, the walkway over it). That cured the arcs: 300 starts of the beat with the
+//     trace turned the wheel not at all. What was left, seen on a quiet machine one play at a time and never with the trace or four at a time,
+//     was in the liquid: a block set onto the stream moves the particles it lands on to the nearest free cell, and it put them all at the cell's
+//     middle, where particles at one exact place get the same forces for ever and are one drop (groups of up to eight, still together three seconds
+//     later, going down the second shaft as one and landing whole on the wheel, where eight yellow at once turn the water green). It is cured in
+//     src/liquid.js, and tools/kinds/block/liquid.mjs holds it. The covered run's pocket by the shaft's door is a river, but it can be left: with both
+//     blocks set, jet and right held leaves it in one burn every time, and the tank is full again three seconds after a burn.
 //   - The flap room's wheel read a quarter wound with the lever off in 3 plays in 45, the lever never thrown and the flap at its first place; the
 //     burst of a tank over the flap alone, 20 starts in a probe, never did it. A gate across the cup's way in, on the lever too, has held it since.
 //
