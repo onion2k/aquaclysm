@@ -4,7 +4,7 @@
 // game's clock is, and wiped when the clock goes back, as it does on a restart.
 import { TILE } from '../level.js';
 import { C } from '../palette.js';
-import { seen, snap, inTiles } from './common.js';
+import { seen, snap, inTiles, wantsPlate, wantsPairs } from './common.js';
 
 // Its number of the drawing, kept here and lent to `DRAW` in src/draw.js, where the tuning panel
 // finds it: how quickly the well's float is eased to its level.
@@ -28,6 +28,7 @@ export default {
   pairs: [
     { name: 'empty and half full', a: (w) => void (w.out = 0), b: (w) => void (w.out = 0.5) },
     { name: 'half full and full', a: (w) => void (w.out = 0.5), b: (w) => void (w.out = 1) },
+    ...wantsPairs,
   ],
   front(ctx, wl, game, view) {
     const full = wl.out;
@@ -37,7 +38,9 @@ export default {
     const span = wl.h * TILE - 14;
     const y = bottom - 6 - snap(Math.max(0, Math.min(1, view.own.float ?? 0)) * span);
     const x = wl.x * TILE + Math.floor(inside / 2) - 5;
-    if (!seen(view, x, y - 12, 12, 20)) return;
+    if (!seen(view, x, y - 21, 12, 29)) return;
+    // What it wants, if it wants one liquid, on the top of its mast, over the flag.
+    if (wl.wants) wantsPlate(ctx, wl.wants, x + 1, y - 19);
     ctx.fillStyle = C.silver;
     ctx.fillRect(x + 5, y - 9, 1, 9);
     ctx.fillStyle = full >= 1 ? C.lime : full > 0 ? C.yellow : C.red;

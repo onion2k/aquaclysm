@@ -19,7 +19,7 @@ import { createGame, step, raftTop, PROBES } from '../src/game.js';
 import { twoOfEverything, move } from './kinds/samples.js';
 import { placeOf } from '../src/pictures/place.js';
 import { T } from '../src/tuning.js';
-import { C } from '../src/palette.js';
+import { C, LIQUID } from '../src/palette.js';
 import * as drawModule from '../src/draw.js';
 import { drawHud, HUD } from '../src/hud.js';
 import * as KINDS from '../src/parts/index.js';
@@ -41,7 +41,7 @@ const check = (name, ok, detail = '') => {
 // The palette as numbers, so a colour is known however it is written: '#rrggbb', or rgba() of a
 // palette colour with some of it let through, as glass is drawn.
 const hex = (s) => [1, 3, 5].map((i) => parseInt(s.slice(i, i + 2), 16)).join(',');
-const PALETTE = new Set(Object.values(C).map((s) => hex(s.toLowerCase())));
+const PALETTE = new Set([...Object.values(C), ...Object.values(LIQUID).flatMap((tones) => Object.values(tones))].map((s) => hex(s.toLowerCase())));
 function inPalette(s) {
   if (typeof s !== 'string') return false;
   if (/^#[0-9a-f]{6}$/i.test(s)) return PALETTE.has(hex(s.toLowerCase()));
@@ -843,6 +843,33 @@ function frontLog(art, g, cam) {
       `${none} rectangles with none set, ${six} with six: ${six - none} more; the busiest frame ${frames.maxRects} and that is ${frames.maxRects + (six - none)} of ${DRAW.rectsAFrame}`,
     );
   }
+}
+// A vessel that wants a liquid wears a plate saying so (a bucket, a well, a wheel), a rectangle and a row of runs a row of its shape: each costs
+// the frame this many rectangles at the most, whichever of the three liquids it wants, and the three kinds with all three wearing them on top of the
+// busiest frame there is is still under the ceiling.
+{
+  const MOST = 24;
+  let all = 0;
+  const said = [];
+  for (const kind of ['bucket', 'well', 'wheel']) {
+    const twos = levels.find((lv) => lv.rooms.some((r) => r.kind === kind));
+    const room = twos?.rooms.find((r) => r.kind === kind);
+    if (!room) continue;
+    const art = createArt(twos);
+    const cam = { x: Math.max(0, Math.min(SIZE.pxW - VIEW_W, Math.round((room.x0 + room.x1) / 2 - VIEW_W / 2))), y: Math.max(0, Math.min(SIZE.pxH - VIEW_H, Math.round((room.y0 + room.y1) / 2 - VIEW_H / 2))) };
+    const rectsOf = (wants) => {
+      const g = createGame(twos);
+      g.time = 90;
+      g.byId[room.id].wants = wants;
+      frame(art, g, cam, `${twos.id}, the ${kind} wants ${wants ?? 'nothing'}: camera at ${cam.x},${cam.y}`);
+      return back.state.rects + front.state.rects;
+    };
+    const none = rectsOf(undefined);
+    const costs = ['water', 'yellow', 'green'].map((w) => rectsOf(w) - none);
+    all += Math.max(...costs);
+    said.push(`${kind} ${costs.join('/')}`);
+  }
+  check(`a plate on each kind of vessel that wants a liquid costs the frame ${MOST} rectangles at the most, and all three on top of the busiest frame there is the ceiling still holds`, said.length === 3 && all > 0 && all <= 3 * MOST && frames.maxRects + all <= DRAW.rectsAFrame, `water/yellow/green: ${said.join(', ')}; the busiest frame ${frames.maxRects} and ${all} more is ${frames.maxRects + all} of ${DRAW.rectsAFrame}`);
 }
 const ceiling = DRAW.rectsAFrame;
 check(

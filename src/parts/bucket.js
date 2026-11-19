@@ -3,13 +3,15 @@
 // is its outside, in tiles; its inside, one tile in on three sides, is where its water is
 // counted, and it sinks `drop` pixels.
 //
-//   { kind: 'bucket', id, x, y, w, h, drop, need? }
+//   { kind: 'bucket', id, x, y, w, h, drop, need?, wants? }
 //
 // `need` is how many particles it must hold to fill, `T.bucketNeed` if the entry says nothing; a
 // bucket under one hole's worth of meltwater wants fewer than one under a tank's whole stream. One
-// that is not a positive number is refused by name.
+// that is not a positive number is refused by name. `wants` is the one liquid it counts, 'water',
+// 'yellow' or 'green' (src/parts/liquids.js); it counts them all if the entry says nothing.
 import { TILE, CELL, CPT, SOLID_WATER, SOLID_PLAYER, EMPTY } from '../levels/grid.js';
 import { T } from '../tuning.js';
+import { amount, iceCounts, refuse, reads, fedBy } from './liquids.js';
 
 const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v);
 // Where its walls are, in cells, as far as it has sunk: it is solid on a cell.
@@ -54,20 +56,22 @@ export default {
     if (!fed.sources.length) said.push(`the bucket "${b.id}" at tile ${b.x}, ${b.y} is fed by nothing: no source's water, let go, comes into it; put it under a tank's mouth, or under where water runs`);
     else if (need > fed.holds) said.push(`the bucket "${b.id}" at tile ${b.x}, ${b.y} needs ${need} particles, and what feeds it (${by}) holds ${fed.holds}: give it a smaller \`need\`, or a bigger tank`);
     else if (fed.gives !== null && need > fed.gives) said.push(`the bucket "${b.id}" at tile ${b.x}, ${b.y} needs ${need} particles, and what feeds it (${by}) gives ${fed.gives} in thirty seconds through its mouths: widen a mouth, or give it a smaller \`need\``);
+    if (fed.sources.length) said.push(...fedBy(b, 'bucket', fed, `tile ${b.x}, ${b.y}`));
     return said;
   },
   create(def, level) {
     if (def.need !== undefined && !(typeof def.need === 'number' && Number.isFinite(def.need) && def.need > 0))
       throw new Error(`level "${level?.id ?? 'unnamed'}": the bucket "${def.id}" needs ${typeof def.need === 'string' ? `"${def.need}"` : String(def.need)} particles, and a bucket's need is a positive number`);
+    refuse(def, level);
     return { ...def, dy: 0, held: 0, full: false, fill: 0 };
   },
   // The box moves down with the bucket, so it is always its inside that is counted.
   probes: (b) => [inside(b)],
   // It has to hold its fill for a moment, so a splash passing through does not count as full.
   // Water frozen in it weighs what it did, though no sensor counts a frozen particle: each cell of
-  // ice in its inside is a resting cell of water.
+  // ice in its inside is a resting cell of water, for a bucket that wants nothing in particular.
   step(b, ctx) {
-    b.fill = clamp((ctx.readings[0][0] + ctx.ice(inside(b)) * T.rest) / (b.need ?? T.bucketNeed), 0, 1);
+    b.fill = clamp((amount(ctx.readings[0], b.wants) + (iceCounts(b.wants) ? ctx.ice(inside(b)) * T.rest : 0)) / (b.need ?? T.bucketNeed), 0, 1);
     if (!b.full) {
       b.held = b.fill >= 1 ? b.held + ctx.dt : 0;
       if (b.held > 0.4) {
@@ -88,9 +92,11 @@ export default {
     put((b.x + b.w - 1) * CPT, by, CPT, b.h * CPT, flags);
     put(b.x * CPT, by + (b.h - 1) * CPT, b.w * CPT, CPT, flags);
   },
-  // Worked without the liquid, as tools/reach.mjs needs: full and sunk all the way.
+  // Worked without the liquid, as tools/reach.mjs needs: full and sunk all the way, and reading what
+  // it holds of the liquid it wants.
   work(b) {
     b.full = true;
     b.dy = b.drop;
+    return { readings: [reads(b.need ?? T.bucketNeed, b.wants)] };
   },
 };

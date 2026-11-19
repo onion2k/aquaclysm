@@ -3,7 +3,7 @@
 // down to it and over to what it hauls, which pay out as it sinks.
 import { TILE, EMPTY } from '../level.js';
 import { C } from '../palette.js';
-import { sprite, seen, snap, inTiles, LANTERN, LANTERN_KEY } from './common.js';
+import { sprite, seen, snap, inTiles, wantsPlate, wantsPairs, LANTERN, LANTERN_KEY } from './common.js';
 
 // Its light, kept here and lent to `LIGHTS` in src/lights.js, where the tuning panel finds it:
 // a work lamp hung over the bucket from its beam, so it reads in the dark.
@@ -38,6 +38,7 @@ export default {
     { name: 'empty and half full', a: (b) => Object.assign(b, { fill: 0, full: false, dy: 0, out: 0 }), b: (b) => Object.assign(b, { fill: 0.5, full: false, dy: 0, out: 0 }) },
     { name: 'half full and full', a: (b) => Object.assign(b, { fill: 0.5, full: false, dy: 0, out: 0 }), b: (b) => Object.assign(b, { fill: 1, full: true, dy: 0, out: 0 }) },
     { name: 'full and sunk', a: (b) => Object.assign(b, { fill: 1, full: true, dy: 0, out: 0 }), b: (b) => Object.assign(b, { fill: 1, full: true, dy: b.drop, out: 1 }) },
+    ...wantsPairs,
   ],
   // The beam, under what is above the bucket, out to what it hauls, and the bracket its lamp hangs from.
   paint({ back: x }, b, level, place) {
@@ -148,6 +149,8 @@ export default {
       ctx.fillStyle = b.full ? C.lime : C.sky;
       ctx.fillRect(bx + 5, by + TILE + room - mark, 2, mark);
     }
+    // What it wants, on the face of its right wall between the hoops, if it wants one liquid.
+    if (b.wants) wantsPlate(ctx, b.wants, bx + w - 9, by + Math.round((h - TILE - 9) / 2));
   },
   // The work lamp over it, wavering a little.
   lights(b, game, put, place) {

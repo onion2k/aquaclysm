@@ -8,7 +8,7 @@
 import { buildLevel, seedParticles } from './level.js';
 import { LEVELS, sizeOfLevel } from './levels/index.js';
 import * as KINDS from './parts/index.js';
-import { createGame, step, relay, probeRects, ruleKnobs, PROBES } from './game.js';
+import { createGame, step, relay, probeRects, ruleKnobs, PROBES, PROBE, TINT } from './game.js';
 import { createLiquid } from './liquid.js';
 import { returnTable } from './returns.js';
 import { createPost, P } from './post.js';
@@ -651,7 +651,7 @@ function ui() {
 }
 
 // What the post pass was last passed of the shake and the flashes (see `frame`).
-const passed = { shake: 0, flash: 1, wet: 0, motion: 1 };
+const passed = { shake: 0, flash: 1, wet: 0, motion: 1, yellow: 0, green: 0 };
 // What the post pass was last handed of the daylight: the level's sky boxes and the share of the view in day.
 const daylight = { boxes: [], share: 0 };
 
@@ -705,6 +705,14 @@ function frame(now) {
   // under only over the last quarter, as the head does. Under, the picture is tinted whatever the
   // motion, and wobbles and splits its colour as much as motion allows.
   passed.wet = Math.max(0, (game.player.wet - 0.75) * 4);
+  // Which liquid they are under: the shares of what their body's sensor counts that are yellow and that are green, kept as they last were
+  // while it counts next to nothing, so that the tint does not slip back to water as the player surfaces. A liquid with only water in it
+  // reads nought of each.
+  const around = liquid.sensors[PROBE.PLAYER * 4];
+  if (around > 4 && liquid.sensors.length >= TINT + PROBES * 2) {
+    passed.yellow = Math.min(1, liquid.sensors[TINT + PROBE.PLAYER * 2] / around);
+    passed.green = Math.min(1, liquid.sensors[TINT + PROBE.PLAYER * 2 + 1] / around);
+  }
   passed.motion = motion;
   if (post) {
     const lightCount = collectLights(game, litFx, lights);
@@ -712,7 +720,7 @@ function frame(now) {
     // frame, as the level can change and a box's light is a live number.
     daylight.boxes = skyOf(level);
     daylight.share = daylightIn(level, cam.x, cam.y, 480, 270);
-    post.draw({ cam, time: shown, lights, lightCount, shake: passed.shake, wet: passed.wet, motion: passed.motion, quality, sky: daylight.boxes, day: daylight.share });
+    post.draw({ cam, time: shown, lights, lightCount, shake: passed.shake, wet: passed.wet, motion: passed.motion, quality, sky: daylight.boxes, day: daylight.share, liquidShare: passed });
   } else {
     liquid.draw(cam.x, cam.y, shown);
   }
