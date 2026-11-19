@@ -59,7 +59,7 @@ export const AT = {
   lever2: { x: 40, y: 78 },
   door2: { x: 14, y: 77, w: 2, h: 3 },
   ledge2: { x0: 50, x1: 61, y: 58 },
-  hole2: { x0: 8, x1: 11 },
+  hole2: { x0: 10, x1: 11 },
   // 3. The gutter. A shelf two tiles thick across the left of the room with two gaps in it, a block's size, the first under the
   // yellow tank's shaft and the second further along; the shelf runs on to the bucket, which the water tank pours into too.
   shelf3: { x0: 2, x1: 16, y: 102 },
@@ -77,18 +77,18 @@ export const AT = {
   // gate, the well with the gate it opens at the left, and the lever that opens the well's floor.
   tankW4: { x0: 4, y0: 129, x1: 20, y1: 138, o0: 12, o1: 13 },
   tankY4: { x0: 20, y0: 129, x1: 28, y1: 138, o0: 21, o1: 22 },
-  lid4: { x0: 9, x1: 38, y: 148 },
+  lid4: { x0: 9, x1: 37, y: 148 },
   holeW: { x: 12, y: 148 },
   gapC4: { x: 21, y: 148 },
   well4: { x: 10, y: 150, w: 16, h: 7 },
   floorGate4: { x: 10, y: 157, w: 16, h: 1 },
-  bucketY: { x: 38, y: 150, w: 10, h: 8 },
-  gateY: { x: 50, y: 156, w: 2, h: 8 },
-  block4: { x0: 50, x1: 61, y0: 142, y1: 149 },
+  bucketY: { x: 37, y: 150, w: 10, h: 8 },
+  gateY: { x: 52, y: 156, w: 2, h: 8 },
+  block4: { x0: 52, x1: 61, y0: 142, y1: 149 },
   gateW: { x: 7, y: 158, w: 2, h: 6 },
   hole4: { x0: 2, x1: 5 },
-  lever4: { x: 30, y: 162 },
-  ledge4: { x0: 50, x1: 61, y: 142 },
+  lever4: { x: 52, y: 148 },
+  ledge4: { x0: 52, x1: 61, y: 142 },
   exit: { x: 20 },
 };
 
@@ -132,6 +132,7 @@ function build() {
   const d2 = AT.door2;
   fill(d2.x, T2, d2.x + d2.w - 1, d2.y - 1, ROCK);
   fill(2, T2, d2.x - 1, 70, ROCK);
+  fill(2, 71, AT.hole2.x0 - 2, F2 - 1, ROCK);
   drain(d2.x, 49, F2);
   const w2 = AT.tankW2;
   const y2 = AT.tankY2;
@@ -238,13 +239,16 @@ function build() {
   const well4 = { kind: 'well', id: 'well4', ...wl, wants: 'water' };
   const fg = AT.floorGate4;
   cut(fg.x, fg.y, fg.x + fg.w - 1, fg.y);
-  const lever4 = { kind: 'lever', id: 'lever4', ...AT.lever4, wire: { flush: [{ x: AT.lever4.x + 1, y: 160 }, { x: fg.x + fg.w / 2, y: 160 }] } };
+  const lever4 = { kind: 'lever', id: 'lever4', ...AT.lever4, wire: { flush: [{ x: 51, y: 150 }, { x: 51, y: 160 }, { x: fg.x + fg.w / 2, y: 160 }] } };
   const flush = { kind: 'bars', id: 'flush', flavour: 'gate', from: 'lever4', ...fg };
   // The right of the room: the block the player lands on, with the golden gem's alcove under it behind its gate, and the bucket
   // that wants yellow at the shelf's end, hauling that gate.
   const bk = AT.block4;
   fill(bk.x0, bk.y0, bk.x1, bk.y1, ROCK);
-  cut(52, 150, 61, F4 - 1);
+  // The lever is in a niche in the face of the rock over the golden gem's alcove, off every way the player goes, so that it is thrown on
+  // purpose: on the floor it stood on it was thrown going to the alcove and back, and let the well run out under them.
+  cut(AT.lever4.x, AT.lever4.y - 1, AT.lever4.x + 1, AT.lever4.y + 1);
+  cut(54, 150, 61, F4 - 1);
   const gy = AT.gateY;
   fill(gy.x, 150, gy.x + gy.w - 1, gy.y - 1, ROCK);
   fill(gy.x, gy.y, gy.x + gy.w - 1, F4 - 1, EMPTY);
@@ -274,19 +278,19 @@ function build() {
     // The join: on the ledge the fall lands on, in the passage under the wheel, and in the little room past the door.
     [56 * TILE, 56 * TILE, 1],
     [36 * TILE, 78 * TILE, 1],
-    [6 * TILE, 77 * TILE, 2],
+    [11 * TILE, 74 * TILE, 2],
     // The gutter: on the first shelf, under the second, and in the vestibule past the gate.
     [9 * TILE, 100 * TILE, 2],
-    [18 * TILE, 119 * TILE, 2],
+    [19 * TILE, 107.5 * TILE, 2],
     [50 * TILE, 119 * TILE, 3],
     // Kept apart: on the ledge the fall lands on, on the shelf, and in the passage under the well.
     [55 * TILE, 140 * TILE, 3],
     [32 * TILE, 146 * TILE, 3],
     [16 * TILE, 162 * TILE, 3],
     // The foot.
-    [12 * TILE, (FT + 5) * TILE, 5],
+    [12 * TILE, (FT + 5) * TILE, 4],
     // The golden gem, in the alcove past the gate the bucket that wants yellow opens.
-    [56 * TILE, 161 * TILE, 4, true],
+    [58 * TILE, 161 * TILE, 5, true],
   ].map(([x, y, stage, gold], i) => ({ kind: 'gem', id: `gem${i + 1}`, x, y, ...(gold ? { gold } : {}), stage }));
 
   // The lessons, as pictures on the walls: what the dyes make, what a block does to a stream, and what a vessel wears when it wants one.
@@ -320,6 +324,9 @@ const DEBUG_PITS = () =>
     { id: 'dbgRun', x: 8, y: 100, w: 5, h: 2 },
     { id: 'dbgCup', x: 23, y: 64, w: 8, h: 4 },
     { id: 'dbgPocket', x: 20, y: 56, w: 4, h: 2 },
+    { id: 'dbgShelf4', x: 24, y: 146, w: 14, h: 2 },
+    { id: 'dbgShaft4', x: 21, y: 139, w: 2, h: 9 },
+    { id: 'dbgWH', x: 12, y: 146, w: 2, h: 2 },
   ].map((p) => ({ kind: 'pit', ...p }));
 
 // Where a run is split, at each of its mechanisms in the order it meets them.
@@ -333,9 +340,9 @@ const SPLITS = [
 
 // The clock a run has to beat for each medal, in seconds, best first: a first guess, to be set from a clean run of the play.
 const MEDALS = [
-  { name: 'gold', time: 120 },
-  { name: 'silver', time: 180 },
-  { name: 'bronze', time: 240 },
+  { name: 'gold', time: 80 },
+  { name: 'silver', time: 125 },
+  { name: 'bronze', time: 165 },
 ];
 
 function stages(gems) {
@@ -345,13 +352,13 @@ function stages(gems) {
   const stand = (x, row) => ({ x: x * TILE, y: row * TILE - T.playerH });
   const vest1 = { say: 'the vestibule past the first gate', rest: box(AT.vest1.x0, AT.vest1.y0, AT.vest1.x1, floor(0)) };
   const ledge2 = { say: 'the ledge the join is dropped to', rest: box(AT.ledge2.x0, AT.ledge2.y - 2, AT.ledge2.x1, AT.ledge2.y) };
-  const little = { say: 'the little room past the door', rest: box(2, 71, AT.door2.x - 1, floor(1)) };
+  const little = { say: 'the little room past the door', rest: box(9, 71, AT.door2.x - 1, floor(1)) };
   const shelf1 = { say: 'the first shelf of the gutter', rest: box(8, 99, 11, 102) };
   const vest3 = { say: 'the vestibule past the gutter', rest: box(AT.vest3.x0, AT.vest3.y0, AT.vest3.x1, floor(2)) };
   const ledge4 = { say: 'the ledge over the well', rest: box(AT.ledge4.x0, AT.ledge4.y - 2, AT.ledge4.x1, AT.ledge4.y) };
   const under = { say: 'under the well', rest: box(9, 158, 25, floor(3)) };
   const foot = { say: 'the foot', rest: box(2, top(4), 40, top(4) + 6) };
-  const alcove = { say: 'the golden alcove', rest: box(52, 150, 61, floor(3)) };
+  const alcove = { say: 'the golden alcove', rest: box(54, 150, 61, floor(3)) };
   const DYED = ['valveY', 'valveW', 'tankY1', 'tankW1', 'bucket1'];
   const JOINED = [...DYED, 'lever2', 'flap2', 'wheel2'];
   const CARRIED = [...JOINED, 'bucket3'];
@@ -365,11 +372,11 @@ function stages(gems) {
     { name: 'the wheel wound', worked: JOINED, from: stand(AT.ledge2.x0 + 2, AT.ledge2.y), reach: [little, shelf1, ...at(2)], not: [vest3, ledge4, ...later(2)] },
     // The yellow carried to the bucket, the gate open: the vestibule and down to the ledge over the well, and the valve in the shaft.
     { name: 'the yellow carried', worked: CARRIED, from: stand(9, 102), reach: [vest3, ledge4, under, 'valveY4', 'lever4', ...at(3)], not: [foot, alcove, ...later(3)] },
-    // Off the main line: the valve opened with the block in the gap, so that the yellow runs on to the bucket that wants yellow, full, its
-    // gate open, and the golden gem past it. (The well is full too: the one valve does both.)
-    { name: 'the golden alcove', aside: true, worked: [...KEPT, 'bucketY'], from: stand(AT.ledge4.x0 + 2, AT.ledge4.y), reach: [alcove, ...at(4)], not: [] },
-    // The well full of water alone and its gate open: down the hole to the foot, and the exit.
-    { name: 'kept apart', worked: KEPT, from: stand(AT.ledge4.x0 + 2, AT.ledge4.y), reach: [foot, 'exit', ...at(5)], not: [alcove] },
+    // The well full of water alone and its gate open, with the block in the gap and the valve opened: down the hole to the foot, and the exit.
+    { name: 'kept apart', worked: KEPT, from: stand(AT.ledge4.x0 + 2, AT.ledge4.y), reach: [foot, 'exit', ...at(4)], not: [alcove] },
+    // Off the main line: the same valve and block have run the yellow on along the shelf to the bucket that wants yellow, full, its gate
+    // open, and the golden gem is past it. (The one valve does both.)
+    { name: 'the golden alcove', aside: true, worked: [...KEPT, 'bucketY'], from: stand(AT.ledge4.x0 + 2, AT.ledge4.y), reach: [alcove, ...at(5)], not: [] },
   ];
 }
 
