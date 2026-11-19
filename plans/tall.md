@@ -1,6 +1,6 @@
 # Tall: levels that go down, blocks to turn the water, and liquids that mix
 
-State: building, part 7 of 8.
+State: building, part 8 of 8.
 
 Agreed by the user in plan mode on 2026-11-18. Building is a separate go-ahead, on `sonnet`, by
 the `builder` agent. The plan was drawn up from the tree at `3bd264d`; `main` moved 53 commits
@@ -107,7 +107,7 @@ Decided by me, each written so it can be said no to:
 - [x] B. Blocks, and the fifth control
 - [x] M1. The liquid keeps a colour, mixes it and counts it
 - [x] M2. The colours are seen, and a vessel may want one
-- [ ] L6. Level six, tall, teaching blocks
+- [x] L6. Level six, tall, teaching blocks
 - [ ] L7. Level seven, tall, teaching mixing
 
 P first, since it is made in minutes and B, M2 and the levels are built to what is chosen. G1
@@ -616,6 +616,83 @@ its stage, nowhere stuck); `node tools/play.mjs --gpu --level six` at `--speed 4
 `node tools/wander.mjs --gpu --level six` with its table read; `tools/look.mjs` at each room, at
 both sizes; then `npm run land`. What only a person can say (whether going down reads, whether
 the camera shows enough below) is put to the user with the level to play.
+
+**Landed on `main` at `1beb765`, 2026-11-19.** Built by a builder in a worktree, in two rounds
+(`77e209d` to `c90a948`, then `4db5e15` after it was sent back over the leak below). `npm run
+land` held on the branch, all 19 stages, in 29 min 2 s on the GPU with level seven's builder
+beside it. (The merge commit's message says 17 stages; it was 19.) The level's header in
+`src/levels/six.js` says what building it found, and `CLAUDE.md` has the same in one bullet.
+
+What was built: a terrace in the sun with the tank on it, 26 tiles wide and grated over its
+mouth, and five rooms down through the cave. 11,520 tiles, 4 sources (the tank and three pipes),
+11,310 particles, 13 gems and 3 sprouts, 3 blocks. The floor of each room is the mouth of a pipe
+that lays its water at the head of the next room's shaft, so whichever way a block sends the
+stream it goes on down, and a block taken back starves nothing below. The way down is a chute in
+each room's floor past its gate or door. The play, `tools/plays/six.mjs`, is six beats and 55
+checks: three runs at speed 4 won at 187.0 to 188.1 s and one at speed 1 at 186.7, each with 13
+of 13 gems. Medals from those: gold 170, silver 280, bronze 375. No person has played it.
+
+Where it differs from what is written above, and why:
+
+- **Rooms 2 and 3 are stairs of gaps, not forks:** two gaps running left over a wheel, three
+  running right over a bucket, each gap under the hole the one before sends the water to. A
+  stream drags the player (the game takes half the mean speed of the water in their box), so a
+  gap under a stream that has fallen only a short way cannot be hovered into, and a stair is
+  plugged from its last gap to its first.
+- **An open gap leaked a fifth to a third of the stream, and the first build passed with a block
+  short.** A wheel sums and a bucket keeps everything that reaches them. Measured as first drawn,
+  in the game's seconds from the last block to the door or gate opening: room 2 with both gaps
+  plugged 4.3 s, with the upper alone 18.1 s, with the lower alone 74.4 s; room 3 with all three
+  6.3 s, the upper two 15.2 s, the upper and the lowest 18.6 s, the upper alone 42.9 s, the lower
+  two 95.6 s. The first report called the leak "about a hundredth" and had loosened the play's
+  bound to fit it; it was sent back.
+- **The cure is in the drawing:** a weir beside each gap and a second five tiles on, and the hole
+  that feeds a gap one tile wide over the half of the gap furthest from its weir. After it, all
+  eleven wrong sets across the two rooms leave the vessel at 0.00 and nothing open in 180 s; with
+  all set room 2 opens in 9.7 s and room 3 in 11.9. The play waits thirty seconds twice with a
+  block short and holds the wheel and the bucket under 0.05 and the door and gate exactly shut;
+  run on the level before the cure, the wheel's check fails.
+- **The weirs are parts, not tiles:** a door of `bars` that nothing opens (driven `from` the exit).
+  The rules' flood reads the tiles and cannot follow water rising over a wall, so weirs drawn in
+  tiles had every vessel below called fed by nothing. This is a way round the lint, and it is
+  owed a mend: see below.
+- **No last gate, no route for the quick, no raft.** The rules' flood cannot see a basin fill and
+  run over, so a bucket under the column's overflow cannot pass `checkLevel`; for the same reason
+  the column's foot is not in the block's `plan`, and the play checks that one place apart. The
+  player floats up the column themselves; it is four tiles wide, since at two their own body
+  displaces the water and drags them down.
+- **A block is taken back at a touch,** so a player who sets one from a hover and flies up into the
+  water it holds lets that water go: they rise out of its square and stand on the ledge beside it.
+
+The stuck hunt, run by the session that merged it after the last change (`node tools/wander.mjs
+--gpu --level six --minutes 0`, 6 min): 362 places asked along the play, every stage come to; no
+finding at the first four stages; two findings, at "the column full" and "the top of the column",
+each "exit cannot be got to" from five places on the floor of the room under the column. Both are
+the tool's: the kept game in each has two blocks set and the column 0.01 and 0.03 full, because a
+set-down in the column touched the block and took it back, and the hunt cannot press `place`. A
+player there has a block in hand and sets it. 98 and 12 places of those two stages were not asked.
+
+What it costs, measured before the cure with the first tank of 7,488 particles and another
+builder on the GPU: the liquid 4.16 to 4.25 ms a frame and the post pass 0.60 to 0.68, against
+level one's 6.15 to 6.18 and 0.63 to 0.66 in the same session. The liquid's cost follows the
+particles, not the shape. Not measured again with 11,310.
+
+Owed, found here and not mended:
+
+- **The rules' flood should follow water that fills and runs over** (`makeLook`'s `stands` already
+  stands water). Then the weirs are tiles, the column's foot is in `plan`, and a gate at the foot
+  can be had.
+- **The stuck hunt cannot press `place`,** and a set-down that takes a block back is not put back
+  for the askings after it.
+- **`tools/perf.mjs` plays level one's scenes only.** The cost above came from a script that was
+  not kept.
+- **`TALL_LEVELS` in `tools/rules.mjs` and the `six` in `tools/touched.js` are lists by hand.**
+
+For the user, with the level to play: whether hovering into a gap and the swim up the column feel
+right; whether the weirs read as what they are; the camera on the long drops (it leads 34 pixels
+down, so a fall of thirty rows at up to 280 pixels a second shows the landing about four tiles
+ahead: judged from the code and stills, never seen moving); the name. Not tried: the CPU adapter,
+any phone, motion, the block's three sounds by ear, a ghost and a kept best on this level end to end.
 
 ### L7. Level seven: mixing
 
