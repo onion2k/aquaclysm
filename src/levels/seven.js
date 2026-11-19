@@ -129,7 +129,9 @@ function build() {
   // 1. The dyes.
   const F1 = floor(0);
   cut(2, top(0), 61, F1 - 1);
-  drain(2, AT.gate1.x + AT.gate1.w - 1, F1);
+  // The floor is drain right on to the hole down, past the gate: what a full room's water spills through the gate once it is open ran over the
+  // vestibule's floor and down the hole into the next room (a quarter wound on the flap room's wheel, lever off, about one play in twelve).
+  drain(2, AT.hole.x0 - 1, F1);
   const ty = AT.tankY1;
   const tw = AT.tankW1;
   const g1 = AT.gate1;
@@ -229,7 +231,7 @@ function build() {
   // (a door the player walks into, and the way the yellow runs out when the gap is plugged).
   fill(y3.o0 - 1, y3.y1 + 1, y3.o0 - 1, gA.y - 1, ROCK);
   fill(y3.o1 + 1, y3.y1 + 1, y3.o1 + 1, gA.y - 3, ROCK);
-  drain(2, AT.gate3.x + AT.gate3.w - 1, F3);
+  drain(2, AT.hole.x0 - 1, F3);
   // A wheel that wants green under the shelf's end and not a bucket: a bucket's water, once a few yellow particles reached it, turned green
   // all at once and filled it (a block short, one run in twenty-five); a wheel counts only what falls through it as it falls.
   const wh3 = AT.wheel3;
