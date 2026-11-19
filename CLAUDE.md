@@ -16,7 +16,7 @@ is being grown; _What is not held_ is long.
     node serve.mjs            the game at http://localhost:5190 (or $PORT); every session played from it is kept in recordings/
     npm run check             the quick check: every module parses, then steady, rules, lint, golden, jet, down, unstick, slots, sparks, drawn, shapes, reach of every level (its
                               stages on worker threads), the wander's Node check, the recording's two (tools/watch/check.mjs, server.mjs), a level of another size (tools/tall.mjs), the check of the map below, and every kind's Node check, tools/kinds/<k>.mjs
-                              (156 s on 2026-11-15, with five levels)
+                              (156 s on 2026-11-15, with five levels; 200 s on 2026-11-19, with six, level six's proof 13 s of it)
     npm run land              what a change waits for before it lands: the quick check, then the checks that hold the files it touched
                               since origin/main (tools/touched.js says which), the liquid ones on the GPU, with the time each took.
                               --list says what would run and why and runs nothing; --all runs every one (26 min on 2026-11-15);
@@ -464,7 +464,9 @@ Every path a new thing can reach:
   no gate at its own foot. **A block is taken back at a touch,** so a player who sets one from a hover and flies up into the water
   it holds lets that water go: they rise out of its square and stand beside it. **A column the player floats up is four tiles
   wide**: at two their own body displaces the water and drags them down. A play sets each block from a hover begun at a landing,
-  which fills the tank, and lands on a ledge from over it, never flying to it from under it.
+  which fills the tank, and lands on a ledge from over it, never flying to it from under it. **A stage's `reach` names where the level
+  goes on, not the room a one-way drop has left behind** (the stuck hunt asks every place a stage names from every place of the stage,
+  and a chute is not flown back up), and **a tank over a shaft is grated over its mouth**, or a player can fly up into it once it is open.
 - **What the player holds.** `game.kit` (gifts) and `game.pack` (the jetpack's numbers as
   multiples of `T`'s). A level's `assumes` and a stage's `holds` change what
   `tools/reach.mjs` proves.
