@@ -188,15 +188,15 @@ export const beats = [
       await waitGame(4);
       const midway = await liquid('bucket3');
       check('with one block set it is not enough: the yellow runs down the second gap to the drain and the bucket still holds no yellow', midway.yellow === 0 && (await part('bucket3', 'p.fill')) === 0, `${midway.n} in it, ${midway.yellow} yellow`);
+      const tC = await read(() => sluice.game.time);
       const setC = await into(c[0], c[1], 109 * TILE - 2, 17 * TILE);
       await walk(22 * TILE, 6);
       await fly('over the bucket and down', [{ x: 36 * TILE, feet: 109 * TILE - 4, tol: 10, pass: true }, { x: 36 * TILE, land: true }], 12);
       check('the second block is set in the gap the run falls into, from inside it', setC.set && (await blocks()).length === 2, `${JSON.stringify(await blocks())}`);
-      const t0 = await read(() => sluice.game.time);
       const full = await waitFor(() => sluice.game.byId.bucket3.full, 30);
       const t1 = await read(() => sluice.game.time);
       const m = await liquid('bucket3');
-      check('the yellow runs the length of the shelves into the bucket, where it meets the water and turns green, and fills it', full, `${f1(t1 - t0)}s after the second block; ${m.n} in it, ${m.yellow} yellow, ${m.green} green`);
+      check('the yellow runs the length of the shelves into the bucket, where it meets the water and turns green, and fills it', full, `${f1(t1 - tC)}s after the descent into the second gap began; ${m.n} in it, ${m.yellow} yellow, ${m.green} green`);
       const gate = await waitFor(() => sluice.game.byId.gate3.open >= 1, 20);
       check('and the gate opens', gate);
       await shot('3-carried');
@@ -227,12 +227,12 @@ export const beats = [
       const set = await into(k[0], k[1], 148 * TILE - 2, 25 * TILE);
       check('a block is set in the gap over the well, from inside it', set.set && (await blocks()).some(([x, y]) => x === k[0] && y === k[1]), `${JSON.stringify(await blocks())}`);
       // Up the shaft, above the block, to the valve, which opens both tanks.
-      const up = await steer.drive(`return { left: g.player.x + 5 > ${cx + 2}, right: g.player.x + 5 < ${cx - 2} && g.player.x + 5 < 184, jet: g.player.x + 5 < 186 && g.player.y + 14 > ${139 * TILE + 14} };`, 'g.byId.valveY4.open', 10);
+      const up = await steer.drive(`return { left: g.player.x + 5 > ${cx + 2}, right: g.player.x + 5 < ${cx - 2} && g.player.x + 5 < 184, jet: g.player.x + 5 < 186 && g.player.y + 14 > ${140 * TILE + 14} };`, 'g.byId.valveY4.open', 10);
       check("the valve in the yellow's shaft is flown to, and opens both tanks", up.met && (await part('tankY4', 'p.open')) && (await part('tankW4', 'p.open')));
+      const t0 = await read(() => sluice.game.time);
       await shot('4-valve');
       await fly('down the shaft and out of its door', [{ x: cx, feet: 148 * TILE - 6 }, { x: 25 * TILE, feet: 148 * TILE - 6, tol: 6 }, { x: 28 * TILE, land: true }], 12);
       // The yellow runs along the shelf into the bucket that wants yellow, and the well fills with water alone.
-      const t0 = await read(() => sluice.game.time);
       const yfull = await waitFor(() => sluice.game.byId.bucketY.full, 30);
       const t1 = await read(() => sluice.game.time);
       const y = await liquid('bucketY');

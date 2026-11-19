@@ -1307,7 +1307,9 @@ console.log("-- a level's size is the level's own");
   const asked = { id: 'long', name: 'Long', build: () => ({ ...levelById('one').build(), size: sizeOf(100, 64) }) };
   const said = checkLevel(asked);
   check('a level whose tiles and mask are not as long as its size says is refused by name', said.length === 2 && said.every((w) => w.startsWith('level "long"')) && /tiles/.test(said[0]) && /mask/.test(said[1]), said.join(' | '));
-  check('and every level there is says its size, the size a level has when it says nothing', LEVELS.every((l) => JSON.stringify(l.build().size) === JSON.stringify(sizeOf())), LEVELS.map((l) => `${l.id} ${l.build().size?.w} by ${l.build().size?.h}`).join(', '));
+  // (It was held to 180 by 64, the size a level has when it says nothing, until the first level of another size: it is held now to saying its
+  // own sides whole, with the cells and pixels they make.)
+  check('and every level there is says its size: its own sides, with the cells and pixels they make', LEVELS.every((l) => { const z = l.build().size; return !!z && JSON.stringify(z) === JSON.stringify(sizeOf(z.w, z.h)); }), LEVELS.map((l) => `${l.id} ${l.build().size?.w} by ${l.build().size?.h}`).join(', '));
 }
 
 console.log('-- the liquids: a tag says a source and a liquid, a source names its own, and a reading has five numbers');

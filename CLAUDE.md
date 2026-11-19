@@ -420,6 +420,17 @@ Every path a new thing can reach:
   lint's, and the vessel wears a plate (a drop, a diamond or a disc) and its `work` reads its liquid. A new
   thing that counts water says what it wants; one that moves it hands its liquid on (`ctx.inlet` and `relay` do).
   The scales, vines, sprouts, rafts and crates weigh every liquid alike, and the sound does not tell them apart.
+- **A level of the dyes is drawn to what level seven measured** (`src/levels/seven.js`, its header says each with its numbers).
+  Green turns water green as yellow does, so a little of either that reaches a stream or a pool of the other spoils all of it:
+  streams that must stay apart are kept apart by rock (a rib along a slab, a pillar down a cup's side), since the burst of a tank
+  runs along any surface to the other's grate. A vessel gone green is put right only by emptying it altogether with the
+  inflow let through or shut out, so one that can be spoiled has a floor as wide as itself that a lever opens
+  (a gate four tiles wide left 440 green in a well that stayed green); a vessel that wants a liquid and was spoiled stays
+  spoiled (a bucket that wants yellow, filled with green, is not put right), so what is worth having is had before a mistake
+  is made. A run along a shelf stops at 20 tiles (`RUN` in `lintLevel`); a gap it runs past takes only part of it (a first try
+  at a gutter's second gap let the yellow through to the bucket with it open), and all of what falls into it from above or piles
+  against a wall by it: a second gap in a gutter is made so, and a
+  block's gap is under a fall.
 - **Late sensors:** a reading is 2 to 12 steps old. Anything that uses one with the
   player's position must use `seen` for where it was read.
 - **A moving solid** can land on the player (`unstick`) or on liquid (the embedded branch

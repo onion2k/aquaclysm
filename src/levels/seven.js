@@ -1,28 +1,47 @@
 // Level seven, Dyeworks: the first level that teaches mixing. Water and yellow poured into one place turn
 // green, and a vessel that wants green (a bucket, a wheel) is worked by nothing else; one that wants water
-// is not worked by water that has met the yellow. It is 64 tiles across and 180 down, a tall level, and it
-// is built as level six is: the player goes down, room by room, and each room is a band of the same height
-// with a floor, a way down to the next, and a place to rest, so that no fall is longer than 26 tiles. It
-// assumes the twin burner and the magnet as level five does, and the player holds three blocks.
+// is not worked by water that has met the yellow, and one that wants yellow is not worked by yellow that has.
+// It is 64 tiles across and 180 down, a tall level, built as level six is: the player goes down, room by
+// room, each room a band of the same height with a floor, a way down to the next, and a place to land, so that
+// no fall is longer than 26 tiles. It assumes the twin burner and the magnet as level five does, and the
+// player holds three blocks.
 //
-// The rooms, top to bottom. A room's tanks pour once the way into it is open (a tank is wired to the gate
-// or door before it, which opens it as it opens), so that no lever of the level's own starts any water:
+// The rooms, top to bottom. A room's tanks pour once the way into it is open (a tank is wired to the gate or
+// door before it, which opens it as it opens), so that no lever of the level's own starts any water; the last
+// room's two tanks wait for a valve of its own, which is the point of it:
 //
-//   1. the dyes      a yellow tank and a water tank over one bucket that wants green. Each has its valve on the
-//                    floor, one in the way of the other, so that the bucket is seen to take the yellow alone
-//                    and not fill, and take both and fill. Its gate opens the way on to the hole down.
-//   2. the join      the two streams run in channels of their own. A lever, walked into, swings a flap that
-//                    sends the water across to the yellow's cup, where they meet and run out over a wheel
-//                    that wants green, which winds a door.
-//   3. the gutter    the yellow tank is at one end of a shelf with two gaps in it, each as big as a block,
-//                    and the water at the other. Plugging the gaps (a block in each) carries the yellow along the
-//                    shelf and off its end into the bucket that wants green, which the water falls into too.
-//   4. kept apart    the yellow falls through a gap into the well that wants water, over which the water falls
-//                    too: green, and the well is not filled. A block in the gap sends the yellow along the shelf
-//                    to a bucket that wants yellow, which opens the way to the golden gem, and the well fills with
-//                    water alone and opens the gate to the way down. A lever opens the well's floor, to let
-//                    out a mistake and start again.
+//   1. the dyes      a yellow tank and a water tank over one bucket that wants green, each with its valve on the
+//                    floor, the water's beyond the bucket, so that the bucket is seen to take the yellow alone and
+//                    not fill, and both and fill. Its gate opens the way to the hole down.
+//   2. the join      the two streams run in channels of their own, the water's through a flap. A lever, walked
+//                    into, swings the flap and sends the water across to the yellow's cup, where they meet and
+//                    run out over a wheel that wants green, which winds a door.
+//   3. the gutter    the yellow tank over a shelf with a gap in it, a block's size, which the yellow is lost
+//                    through; a block in it sends the yellow along the shelf to a wall, where it falls down a
+//                    second gap that is not for a block, onto a second shelf with a gap in it that is: a block
+//                    there sends it on along that shelf and off its end into the bucket that wants green, which
+//                    the water tank pours into too. Both blocks, or the yellow does not arrive.
+//   4. kept apart    a valve in the yellow's shaft, over a gap in the lid of a well that wants water, opens both
+//                    tanks. With no block in the gap the yellow falls into the well, over which the water falls
+//                    too: green, and the well fills with nothing it wants. A block in the gap sends the yellow
+//                    along the shelf to a bucket that wants yellow, which opens the way to the golden gem, and
+//                    the well fills with water alone and opens the gate to the way down. A lever in a niche
+//                    opens the whole floor of the well, to let a mistake out, and shuts it to start again.
 //   5. the foot      the exit.
+//
+// What the liquid showed, for whoever draws a level of the dyes (measured on the GPU, 2026-11-19):
+//   - A little yellow turns all the water it touches green: green turns water green as yellow does. So two
+//     streams that must stay apart are kept apart by rock, not by distance: yellow burst along the top of a
+//     slab to the water's grate, and a few drops of it that splashed out of a cup into the water's stream
+//     turned the whole stream green. A rib on the slab and a pillar down the cup's side hold it.
+//   - A fork's second gap takes what the first leaves it when the run ends in a wall; a gap a run goes
+//     past, with nothing past it to stop it, takes only part (with the first shelf's second gap so, the bucket
+//     filled with the gap open), and so does a gap the run falls into from the side at speed. So the gutter's second gap is under a wall, and its stream falls to a gap under it.
+//   - A well that has gone green goes on turning what comes into it green for as long as anything comes in,
+//     whatever drains: only emptying it all, with the water shut out or let straight through, puts it right.
+//     The floor of the well is one gate, as wide as the well (a gate four tiles wide left 440 green in it).
+//   - A well fills in about six seconds and is put right in about twenty, and the green a mistake splashes onto the
+//     shelf and into the bucket that wants yellow is not put right: a bucket stays what it was filled with.
 //
 // Content only, as the levels before are: its tiles, its parts in the order the game steps them, and the
 // `stages` that tools/reach.mjs proves.
@@ -60,8 +79,9 @@ export const AT = {
   door2: { x: 14, y: 77, w: 2, h: 3 },
   ledge2: { x0: 50, x1: 61, y: 58 },
   hole2: { x0: 10, x1: 11 },
-  // 3. The gutter. A shelf two tiles thick across the left of the room with two gaps in it, a block's size, the first under the
-  // yellow tank's shaft and the second further along; the shelf runs on to the bucket, which the water tank pours into too.
+  // 3. The gutter. A shelf two tiles thick across the left of the room with a gap in it, a block's size, under the yellow tank's shaft
+  // (A); it ends in a wall, with a second gap in it by the wall (B, not for a block) over a shaft that falls onto a second shelf with a
+  // gap in it for a block (C, under B); that shelf runs on to the bucket, which the water tank pours into too.
   shelf3: { x0: 2, x1: 16, y: 102 },
   shelf3b: { x0: 8, x1: 22, y: 109 },
   gapA: { x: 4, y: 102 },
@@ -228,6 +248,11 @@ function build() {
   // the two rows over the lid.
   fill(y4t.o0 - 1, y4t.y1 + 1, y4t.o0 - 1, gC4.y - 1, ROCK);
   fill(y4t.o1 + 1, y4t.y1 + 1, y4t.o1 + 1, gC4.y - 3, ROCK);
+  // A grate under each tank's mouth, which water goes through and the player does not: with the valve open, the tanks' mouths are
+  // ways in, and a player afloat in a tank is a place the proof knows and the stuck hunt, setting them down with the valve shut, finds
+  // shut in (the wander's four findings, 2026-11-19).
+  fill(y4t.o0, y4t.y1 + 1, y4t.o1, y4t.y1 + 1, GRATE);
+  fill(w4t.o0, w4t.y1 + 1, w4t.o1, w4t.y1 + 1, GRATE);
   // The well under the lid: walls of glass at each side, a floor of metal with the flush gate in it, and a drain at the top of
   // the right wall, which is how full it stands.
   const wl = AT.well4;
@@ -263,7 +288,7 @@ function build() {
   const blocks = { kind: 'block', id: 'blocks', count: 3, plan: [[[gA.x, gA.y], [gC.x, gC.y]], [[gC4.x, gC4.y]]] };
   // The valve for both tanks is in the yellow's shaft, over the gap, so that the way to it is by the gap: a player who goes up the shaft
   // to open it has been where the block is set.
-  const valveY4 = { kind: 'valve', id: 'valveY4', x: gC4.x * TILE, y: (y4t.y1 + 1) * TILE, w: 16, h: 16 };
+  const valveY4 = { kind: 'valve', id: 'valveY4', x: gC4.x * TILE, y: (y4t.y1 + 2) * TILE, w: 16, h: 16 };
   parts.push(valveY4, tankW4, tankY4, well4, lever4, flush, bucketY, gateY, gateW, blocks);
   // The foot: the room under the hole, with the exit.
   const FT = top(4);
@@ -295,14 +320,12 @@ function build() {
 
   // The lessons, as pictures on the walls: what the dyes make, what a block does to a stream, and what a vessel wears when it wants one.
   const murals = [
-    { kind: 'mural', id: 'mural-valve', x: 6 * TILE, y: 24 * TILE, show: 'valve', until: 'valveY' },
-    { kind: 'mural', id: 'mural-mix', x: 4 * TILE, y: 12 * TILE, show: 'mix', until: 'bucket1' },
+    { kind: 'mural', id: 'mural-valve', x: 10 * TILE, y: 28 * TILE, show: 'valve', until: 'valveY' },
+    { kind: 'mural', id: 'mural-mix', x: 3 * TILE, y: 28 * TILE, show: 'mix', until: 'bucket1' },
     { kind: 'mural', id: 'mural-lever', x: 42 * TILE, y: 60 * TILE, show: 'lever', until: 'lever2' },
     { kind: 'mural', id: 'mural-plug', x: 10 * TILE, y: 89 * TILE, show: 'plug', until: 'bucket3' },
     { kind: 'mural', id: 'mural-keep', x: 30 * TILE, y: 130 * TILE, show: 'plug', until: 'well4' },
   ];
-
-  if (globalThis.location?.search.includes('l7debug')) parts.push(...DEBUG_PITS());
 
   return {
     tiles,
@@ -316,18 +339,6 @@ function build() {
     splits: SPLITS,
   };
 }
-
-// Pits laid over the places the water was measured in, for the probes in tmp/ (the address says `?l7debug`).
-const DEBUG_PITS = () =>
-  [
-    { id: 'dbgShaft', x: 12, y: 104, w: 2, h: 5 },
-    { id: 'dbgRun', x: 8, y: 100, w: 5, h: 2 },
-    { id: 'dbgCup', x: 23, y: 64, w: 8, h: 4 },
-    { id: 'dbgPocket', x: 20, y: 56, w: 4, h: 2 },
-    { id: 'dbgShelf4', x: 24, y: 146, w: 14, h: 2 },
-    { id: 'dbgShaft4', x: 21, y: 139, w: 2, h: 9 },
-    { id: 'dbgWH', x: 12, y: 146, w: 2, h: 2 },
-  ].map((p) => ({ kind: 'pit', ...p }));
 
 // Where a run is split, at each of its mechanisms in the order it meets them.
 const SPLITS = [
