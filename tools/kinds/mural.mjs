@@ -205,6 +205,23 @@ console.log('-- the pictures');
   check("handed a pad or the touch, the dive is the pad's d-pad or the round button, as the down burn's", diveDrawn(controlsShown('pad', downBound)).key !== diveKeys.key && diveDrawn(controlsShown('touch', downBound)).key === diveDrawn(null, true).key && diveDrawn(null, true).key !== diveKeys.key);
   check('the labels follow the keys for down too: the first bound to it', controlsShown('keys', KEYS).caps.down.join() === keyCap('ArrowDown').join() && controlsShown('keys', downBound).caps.down.join() === keyCap('KeyN').join());
 
+  // The block, drawn as the down burn is: the control for placing it on the left as it is worked, and on the right a shelf with a
+  // gap in it and the block set there. At rest the control is pressed, and the stream is held on the block and runs into a bucket.
+  const bl = { kind: 'mural', id: 'bl', x: 100, y: 200, show: 'block', until: 'v' };
+  const blockDrawn = (controls, touch = false) => {
+    const g = createGame(room([bl]));
+    g.byId.v.out = 1;
+    return drawnAt(g.byId.bl, g, 0, { touch }, controls);
+  };
+  check('the block is drawn three ways, one size with the controls, so one plaque holds whichever is shown', ['block', 'blockPad', 'blockThumbs'].every((k) => PICTURES[k] && PICTURES[k].w === PICTURES.keys.w && PICTURES[k].h === PICTURES.keys.h));
+  const placeBound = { ...KEYS, place: ['KeyB', 'KeyX'] };
+  const blockKeys = blockDrawn(controlsShown('keys', placeBound));
+  check("handed the keys as bound, the block's cap carries the first key bound to place (B here), pressed", sameSet(leftOf(litD(blockKeys, C.night), 20), glyph(keyCap('KeyB'), 9, 15)) && blockKeys.key !== blockDrawn(controlsShown('keys', KEYS)).key, `${leftOf(litD(blockKeys, C.night), 20).size} pixels of night on the pressed cap`);
+  check('handed nothing, its cap carries a square, the outline of a block', sameSet(leftOf(litD(blockDrawn(null), C.night), 20), glyph(['XXXXX', 'X...X', 'X...X', 'X...X', 'XXXXX'], 8, 15)));
+  const blockPad = blockDrawn(controlsShown('pad', placeBound));
+  check("handed a pad, its X is lit and carries the pad's own label, and the touch is the round button, whatever the pointer", blockPad.key !== blockKeys.key && blockPad.wrong.length === 0 && blockDrawn(controlsShown('touch', placeBound)).key === blockDrawn(null, true).key && blockDrawn(null, true).key !== blockKeys.key, blockPad.wrong.join('; '));
+  check('the labels follow the keys for place too: the first bound to it', controlsShown('keys', KEYS).caps.place.join() === keyCap('KeyX').join() && controlsShown('keys', placeBound).caps.place.join() === keyCap('KeyB').join());
+
   // Its rim brightens while it matters, and it takes none of the post pass's lights.
   const lv = room([{ kind: 'mural', id: 'm', x: 100, y: 200, show: 'valve', until: 'v' }]);
   const g = createGame(lv);
@@ -257,6 +274,21 @@ console.log("-- level four's first dive");
   const dry = m && pit && m.y + pic.h <= pit.y * TILE;
   const inSump = bait && bait.kind === 'gem' && bait.y > (pit.y + pit.h) * TILE;
   check('the dive is on the wall of the cistern, seen afloat after the drop, over the water, beckoning until the bait in the sump is taken', !!near && open && !!dry && !!inSump, m ? `at ${m.x},${m.y}, until ${m.until}` : 'none');
+}
+
+console.log("-- level six's first chamber");
+{
+  // On the wall by the gap the stream falls through, within half a screen of where the player stands to set the block, over the
+  // floor of the chamber and not in rock, beckoning until the first bucket is full.
+  const level = buildLevel('six');
+  const m = level.parts.find((p) => p.kind === 'mural' && p.show === 'block');
+  const gap = level.parts.find((p) => p.kind === 'block').plan[0][0];
+  const pic = PICTURES.block;
+  const near = m && Math.abs(m.x + pic.w / 2 - (gap[0] + 1) * TILE) < 240 && Math.abs(m.y + pic.h / 2 - (gap[1] + 1) * TILE) < 135;
+  let open = !!m;
+  const { w: size } = level.size;
+  for (let ty = Math.floor(m?.y / TILE); m && ty < Math.ceil((m.y + pic.h) / TILE); ty++) for (let tx = Math.floor(m.x / TILE); tx < Math.ceil((m.x + pic.w) / TILE); tx++) open &&= level.tiles[ty * size + tx] === EMPTY;
+  check('the block is on the wall of the first chamber, beside the gap, in open air, beckoning until the first bucket is full', !!near && open && m.until === 'bucket1', m ? `at ${m.x},${m.y}, until ${m.until}` : 'none');
 }
 
 console.log("-- level one's opening");
