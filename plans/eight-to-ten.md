@@ -1,0 +1,294 @@
+# Eight to ten: three tall levels, down, up, and down and back
+
+State: agreed 2026-11-19.
+
+Agreed by the user in plan mode on 2026-11-19. Agreeing it is not a go-ahead to build: building
+is asked for apart, on `sonnet`, by the `builder` agent, a part at a time. Drawn up from `main` at
+`18a34f4`, with level seven read in its worktree at `82c21d4` (not landed).
+
+## Context
+
+Six levels are on `main` and the seventh, Dyeworks, which teaches mixing, is being built
+(`plans/tall.md`, part 8 of 8). The user asked on 2026-11-19 for three more:
+
+- "They should be vertical"
+- "By the time they're implemented the dye combination feature will be done, so that can be used"
+- "One should be vertical starting from the top and working downwards"
+- "I think two should have secret areas, maybe accessed via a hidden passage"
+- "The last one should combine multiple mechanics in it's puzzles"
+
+Decided by the user, asked the same day:
+
+- **Eight goes down, nine climbs, ten goes down and comes back up,** its exit beside its start.
+- **They are new levels that take the scales and the vine,** which are built and which no level
+  uses. Counterweight and Greenhouse of `plans/more-levels.md` are folded into eight and nine;
+  Glacier, Tidewater and Sluice stay parked behind them. No float valve, no sluice board.
+- **A secret area holds the level's golden gem,** with a few gems beside it. Nothing new is saved.
+- **A hidden passage is a false wall:** rock the player can go through. Not a way behind a fall,
+  and not a wall opened by a liquid nobody asked for.
+
+Decided by me, each written so it can be said no to:
+
+- **The secrets are in eight and ten.** Eight's is the easy one to find; ten's is seen through
+  glass long before its way in is. Nine's golden gem is in plain sight and hard to get to.
+- **A false wall holds water and not the player,** as a hatch does: under it the level's tiles
+  are hatch, so the mask, the proof, the rules' flood and the two-tile rule for a door already
+  know it, and no water ever shows where it is or lies still inside.
+- **A false wall, once found, stays open for that run,** and is shut again by a restart.
+- **Every level is 64 by 180,** assumes the twin burner and the magnet, and has three blocks.
+- **Dyes are used where they do a job:** in eight to show whose water is in which pan, in nine
+  for one gate, and all through ten.
+- **Ten is a U:** two shafts side by side, down the left and up the right, a wall between them
+  that is glass where a room is meant to be seen from the other side.
+- **The names** Counterweight, Greenhouse and Confluence stand until the user gives others.
+
+## What was found (2026-11-19, on `main` at `18a34f4`)
+
+- **Used by no level:** scales, vine, crate. By one: raft (one), fountain and tipper (three).
+- **No level's main direction is up.** What lifts a player past a held burn (158.4 px with the
+  twin burner): a vine's leaves, a pan ridden, a column four tiles wide filled and floated, a
+  lift, a raft, a fountain (to 55 tiles, in a shaft nine wide).
+- **A wall the twin burner must not clear stands 40 px over its reach,** so a climb that needs a
+  vine or a ride is 25 tiles or more with nowhere to stand (`CLIMB` in `src/parts/upgrade.js`).
+- **Bars are as far open as their `from` says** (`src/parts/bars.js`), and the scales' `out` is
+  their tilt, 0 to 1: a door wired from a pair of scales is their needle.
+- **The proof sees a pan only at rest at either end,** and cannot ride a crate. A ride wants a
+  stage that begins on the pan (`from`).
+- **A vine** costs one sensor, never shrinks, wants a drain under the three tiles of its foot,
+  and its `out` is how much has grown, so a door can be wired from it. Its leaves stand a tile
+  either side of the stem, so water falling down the stem's column falls on the climber, and
+  **a stream drags the player** (level six).
+- **Nothing in the game looks solid and is not,** and the player is drawn after every part
+  (`drawFront` in `src/draw.js`). Hatches are drawn from the tiles before the parts' `front`.
+- **The magnet pulls a gem within 44 px if the player's box has a clear line to it,** and hatch
+  is clear to the player: a gem near a false wall comes out through it.
+- **The camera leads 12 px up and 34 down,** with the player 0.55 down the screen: about 18
+  tiles are seen overhead. A climb's top is not seen from its foot.
+- **Tall levels, from six and seven:** somewhere to rest every 26 tiles; a gap for a block is two
+  tiles square in a floor two thick, under the stream; an open gap leaks, cured by weirs, and a
+  weir is a `bars` nothing opens, since the rules' flood cannot see water rise; a little yellow
+  turns all the water it meets green, so streams are kept apart by rock; a vessel that keeps
+  what falls in it is spoiled by a mistake's green, so a vessel that wants a colour is a wheel.
+- **Not known:** whether a liquid keeps its colour through a pipe (never tried on the liquid);
+  how the post pass lights a picture of rock drawn over open air.
+- **A new level is registered in four places:** `src/levels/index.js`, `tools/plays/<id>.mjs`,
+  `TALL_LEVELS` in `tools/rules.mjs`, and the `tall` line of `tools/touched.js`. Every level
+  needs one `aside` stage (`tools/wander/check.mjs`). The title pages past six levels already.
+- **Budgets:** 16 sources, 32 sensors (the player has three), 20,000 particles, 11,520 tiles.
+
+## Parts, in the order they are built
+
+- [ ] P. The user picks from a sheet: a false wall's look, and level ten's outline
+- [ ] F. The false wall, a new kind
+- [ ] L8. Level eight, Counterweight: down, the scales, the first secret
+- [ ] L9. Level nine, Greenhouse: up, the vine
+- [ ] L10. Level ten, Confluence: down and back, everything, the second secret
+
+Level seven lands first: a level is opened by the one before it, and its worktree holds mends
+these need (`tools/kinds/lever.mjs` drawing a tall level whole). P is made in minutes and waits
+on nothing. F follows P. L8 needs F; L9 needs neither and is built beside L8, each in a worktree
+cut from `main`. L10 is cut once both have landed and is built to what they found.
+
+Each part is held to its own checks, seen failing first, and lands on `npm run land` green,
+merged and pushed by whoever merges; a builder never pushes. A builder works on the GPU. The
+full check is run only when the user asks, so nothing here is tried on the CPU adapter.
+
+### P. Shown first
+
+One sheet, `plans/pictures/secret-sheet.png`, made with `tools/look.mjs --gpu --lab` from a
+made-up level and a throwaway patch that is not committed. Each choice in the sun and in the cave.
+
+1. **The tell,** on a false wall two tiles tall in a rock face: A1 a damp stain and a slow drip
+   from its lintel; A2 mortar a tone lighter with a hairline crack; A3 no mark at all, found
+   only by a trail of gems that runs into the rock.
+2. **What is covered:** B1 the way in alone, the nook seen beyond it; B2 the whole nook, as
+   rock, until the player is inside. Each with a golden gem inside, so its light is seen (or
+   not) through the cover: what the post pass does here is not known until this is made.
+3. **Level ten's outline:** the U as plain tiles at the game's scale, two shafts 30 tiles wide,
+   beside level six's 64, to judge whether half the width is room enough before it is drawn.
+
+Out of scope: anything kept. The user's choice is written under this heading.
+
+### F. The false wall
+
+A new kind, `falsewall`, in the three files and three lines `plans/toys.md` gives.
+
+- **The entry:** `{ kind: 'falsewall', id, x, y, w, h }`, a box in tiles: what is drawn as rock.
+  The level's own tiles inside it are the way in (hatch, two tall at most) and the nook (air).
+- **The rule,** `src/parts/falsewall.js`, all state on the part: `found`, false until the
+  player's box first touches a cell of the box, then true for the run; `out` 0 then 1; one
+  event, `wallFound {x, y}`. No sensor, no source, no solid: it stops nothing, and the proof
+  and the stuck hunt go through its hatch as they go through any.
+  - `lint`: the box is inside the level; it holds a hatch tile with open air outside the box
+    beside it (a way in); it holds no source and no drain; every gem inside it is further than
+    `MAGNET.reach` from the open air outside its way in (or the magnet gives it away).
+  - `knobs`, and `sample` (a nook in a wall of its room, one gem in it).
+- **The picture,** `src/pictures/falsewall.js`, to P's choice: the box painted once as rock, by
+  the function that paints the level's rock tiles (handed to pictures through `art`, so rock is
+  drawn by one thing), and copied in `front` while not found, which costs no rectangle; faded
+  over `fade` seconds of the game's clock once found, and cut at once with motion still. Its
+  depth is the highest, so it covers the gems inside. The tell. No ink of its own.
+- **The effect,** `src/effects/falsewall.js`: a sound and a little dust for `wallFound`. Its
+  line goes at the end of `EFFECTS`. Nothing that exists is retuned.
+- **`CLAUDE.md`:** an edge case for it (hatch under it; found for a run; gems kept clear of the
+  magnet; what was decided about light under P).
+
+Proved by, each seen failing first:
+
+- `tools/kinds/falsewall.mjs`, in Node: the player's path through the wall is step for step
+  their path through a plain hatch; `found` and the event come once, on the step they touch the
+  box; `snapshot` and `restore` keep it and a restart clears it; `explore` reaches the gem
+  inside; a gem inside is not pulled while the player stands outside.
+- `tools/kinds/falsewall/liquid.mjs`, on the liquid: a tank poured against the wall for twenty
+  seconds leaves no particle inside the box (census), and the player goes in dry.
+- `tools/lint/falsewall.js`: a made-up level breaks each rule and is silent put right.
+- `tools/rules.mjs` (the kind named nowhere else), `tools/drawn.mjs`, `tools/sparks.mjs`,
+  `tools/shapes.mjs` (it says no states), `tools/hear.mjs`, `tools/panel.mjs`,
+  `tools/settings.mjs` (no fade with motion still).
+- Looked at with `tools/look.mjs --gpu --lab`: covered, half faded and found, in the sun and in
+  the cave, at tiers 0, 1 and 2 and `?flat`, at 960x540 and `--phone --size 844x390`.
+
+Out of scope: a false floor or ceiling wider than a door; a wall that shuts again; a mark on
+the title or a field in the save; a false wall that lets water through.
+
+### What holds for all three levels
+
+As `plans/levels.md` says a level is: never stuck, nothing hurts, a thing shown working before
+it must be worked, first use safe and alone, taught on the wall without words. Each has
+`stages` for the proof (one `aside` at least), `splits`, `medals` from its builder's runs, 12 or
+more gems with one golden, three sprouts, a `block` with `plan` groups, and a play in beats
+flown with `pilotFor(kit)`. Each room's water is its own (a tank wired to the gate before it, as
+seven's are) unless said otherwise, and every drop that leaves a room finds a drain.
+
+Each is proved by: `checkLevel` silent; `node tools/reach.mjs --level <id>`; `node tools/play.mjs
+--gpu --level <id>` at `--speed 4` three times and `--speed 1` once; in every room that wants
+more than one thing done, the play does one short and holds for thirty seconds that nothing
+opens (level six was sent back for want of this); `node tools/wander.mjs --gpu --level <id>`
+with its table read; `tools/look.mjs` at every room at both sizes; the liquid's and the post
+pass's GPU time for a played minute, said beside level six's; then `npm run land`. Its file's
+header says what building it found, and `CLAUDE.md` gains a bullet only for what the next
+level's builder must know.
+
+### L8. Level eight, Counterweight: the scales, going down
+
+`src/levels/eight.js`, `tools/plays/eight.mjs`. The terrace at the top is in the sun. One stream
+goes down it room to room by pipes, as six's does, with a yellow tank added in room four. In
+every room the way down is shut by a door wired `from` that room's scales: **the door is the
+needle.** A new mural, `scales` (water in one pan, the other rising, a door lifting with it).
+
+1. **Met alone.** A valve opens the tank; its stream falls into the right pan; the pan sinks and
+   the door rises as it does, in one screen. Nothing else to do.
+2. **Asked for.** The stream falls through a gap into the left pan, which leaks: the door stays
+   shut. A block in the gap carries the stream on to a hole over the right pan. The left pan
+   empties, the right fills, the door opens. Taking the block back shuts it: the scales answer.
+3. **Ridden.** A wide pair, and the way on a ledge 26 tiles up. A block fills the far pan; the
+   near pan carries the player up. The pan goes four tiles higher than the ledge it is ridden
+   for, and a trail of gems goes up with it: at the very top, in the wall, **the false wall,**
+   and behind it the golden gem. Only a ride to the top reaches it.
+4. **Two colours.** Yellow falls into the left pan from the first, and blue into the right once
+   the valve is open: the pans are level and the door half shut. A block in the gap over the
+   left pan sends the yellow on into the right. The door opens, and the right pan turns green,
+   which is how the player sees that both streams are in it.
+5. **The foot.** The exit.
+
+Estimates: 4 pairs of scales (8 sensors), 4 pipes, 3 sprouts: 18 of 32 sensors; 6 sources.
+Its own risks, each measured before the room is drawn round it: how far open a two-tile door
+must be to pass a player and whether a level pair leaves it shut; what a pan's `travel` and
+`arm` can be in 64 tiles for a ride of 30 (the lab's was 12 each way); whether a leaking pan
+comes level fast enough to read (22 s in the lab) or wants a wider leak.
+
+Out of scope: two pairs of scales chained; a pan held by ice; a crate as a weight.
+
+### L9. Level nine, Greenhouse: the vine, going up
+
+`src/levels/nine.js`, `tools/plays/nine.mjs`. The start is at the foot, in the cave; the exit
+is at the top, in the sun under a glass roof. Each climb is a shaft 26 to 30 tiles tall with
+nowhere to stand in it until its vine grows. **Water comes to a vine's foot along the floor from
+a spout low at the side, never down the shaft the player climbs.** Falling back is always safe:
+a vine never shrinks. A new mural, `vine` (water at a shoot's foot, leaves, a figure climbing).
+
+1. **Met alone.** A valve at the foot. The first vine grows in sight as its foot is wetted, and
+   the player climbs it leaf by leaf.
+2. **Asked for.** The stream runs past the shoot and down a gap to a drain. A block in the gap
+   sends it on to the foot.
+3. **Chosen.** One stream, a lever and its flap, two vines: one to the way on, one to a ledge of
+   gems and a sprout. Both can be grown, one after the other, and nothing is lost by the order.
+   The golden gem is in sight in an alcove above and between them, reached only from the top
+   leaf of the second once both are grown (the `aside` stage).
+4. **Mixed.** A door in the shaft's roof wants green: a yellow stream and a blue one are joined
+   by a block over a wheel that wants green, and the same water runs on to the vine's foot. One
+   stream, two uses: the door winds open while the vine grows up to it.
+5. **The roof.** The last vine pushes the glasshouse's hatch open as it grows (a door wired
+   `from` the vine). Out into the sun, and the exit.
+
+Estimates: 6 vines, a wheel, 3 sprouts: 13 of 32 sensors; 7 sources.
+Its own risks: a vine's `need` for a climb of 28 tiles in about fifteen seconds; whether a
+gutter along the floor keeps enough water under the foot's three tiles over a drain; whether a
+climb reads with 18 tiles seen overhead, which is the user's to say with the level to play (the
+camera's `leadUp` is a number in `CAM`, and changing it is not this plan's).
+
+Out of scope: a vine that shuts a way when grown too soon; meltwater and ice; a pumped pipe.
+
+### L10. Level ten, Confluence: down and back
+
+`src/levels/ten.js`, `tools/plays/ten.mjs`. The start is at the top left in the sun and the
+exit at the top right, a glass wall between them. Down the left shaft, across the foot, up the
+right. **The rooms are in pairs across the wall:** what a left room's work lets go is piped to
+the head of its twin on the right, so each room solved going down is seen, through the glass,
+to start its twin running, and the climb home is made on water the player sent there. If a
+liquid does not keep its colour through a pipe (the first thing measured, in a lab), each twin
+has tanks of its own wired to its left room's door instead. Every puzzle uses two kinds or more.
+
+Going down:
+
+1. **Dyes, blocks, a wheel.** Yellow and blue in gutters of their own; a block joins them over a
+   wheel that wants green; the door. Across the glass the top room's fountain is seen to wake.
+2. **Scales, blocks, dyes.** Yellow in one pan and blue in the other, level: both are sent into
+   one pan and the door, the needle, rises. On the way down a pane in the dividing wall shows a
+   golden gem inside the wall, with no way in from this side.
+3. **A lever, a flap, a pipe.** The lever's flap chooses which of two pipes takes the stream
+   across: one to a vine's foot, one to a pan. Either is right, and the other is wanted later.
+
+4. **The foot.** One room the whole width. The two colours arrive apart; a well that wants green
+   turns the pump that lifts the foot's water to the head of the first climb.
+
+Coming up:
+
+5. **A vine, a wheel, dyes.** The vine grown from across the wall stops short of the ledge: its
+   last tiles grow only when the door above, which wants green, is wound and lets the water by.
+6. **A ride and a vine.** A vine to the light pan; a block fills the far pan; the pan carries the
+   player past **the second false wall,** in the dividing wall, fainter than eight's. Behind it
+   is the gem seen through the pane on the way down.
+7. **The fountain.** A lever, and a ride of thirty tiles up into the sun. It asks nothing: it is
+   the level's moment of plain joy, as the magnet's hall is in level two. The exit.
+
+Estimates: 2 pairs of scales, 2 vines, 2 wheels, a well, a pit, 3 pipes, a fountain, 3 sprouts:
+21 of 32 sensors; about 12 sources; particles held under 20,000 by sharing each pair's water.
+Its own risks: the pump (level five spent an hour making one turn and stop: it is turned by a
+well, never a wheel); the rule for a vessel fed by a pumped pipe (`VESSEL`); a fountain's shaft
+nine tiles wide in a shaft of thirty; half-width rooms, which P shows first.
+
+Out of scope: ice, the tipper, the raft, the crate, a lift; a way through the dividing wall.
+
+## Out of scope, for the whole plan
+
+- Glacier, Tidewater and Sluice, the float valve and the sluice board, which stay parked.
+- The mends `plans/tall.md` says are owed: the rules' flood following water that fills and runs
+  over (so weirs stay parts and no bucket sits under an overflow), the stuck hunt pressing
+  `place`, `tools/perf.mjs` playing more than level one, the hand lists of tall levels.
+- The camera, a third dye, a new gift, a mark for a secret on the title.
+
+## What will not be known when this is built
+
+- **Whether a secret is found,** by a person who is not told there is one, and whether a climb
+  and a U read. Only a person playing can say.
+- **How the new sound sounds,** and anything moving: every picture is a still.
+- **Any phone,** and the CPU adapter, until the user asks for the full check.
+- **The medals** are a script's.
+
+## Verification, end to end
+
+After L10 lands: `npm run land` green on `main`; `node tools/play.mjs --gpu --level <id>` for
+all ten levels at `--speed 1`; the title lists ten over two pages, each shut until the one
+before is cleared; a best run of nine replays its ghost to the top and of ten round the U; each
+golden gem taken in a play lights its mark on the title; `npm run full` if the user asks.

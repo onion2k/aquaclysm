@@ -2,7 +2,7 @@
 
 State: parked, paused after level five by the user's word of 2026-11-14.
 
-Read against `main` on 2026-11-18. Built: the down burn, level four (`ede2775`) and level five (`83349e5`), and the kinds the next two levels here teach, the scales and the vine. Level five's stuck hunt was finished (`2f7c457`); its route for the quick is still owed. Not started: the five levels below, the float valve and the sluice board. Since `plans/tall.md` was agreed on 2026-11-18, levels six and seven are that plan's (blocks, then mixing), and the five below follow as eight to twelve, each laid out tall, 64 tiles by 180, with the start at the top and the exit at the foot: they are numbered so here. Glacier and Tidewater were designed around the freeze tool, which was taken out on 2026-11-18, and want designing again before they are built.
+Read against `main` on 2026-11-18. Built: the down burn, level four (`ede2775`) and level five (`83349e5`), and the kinds the next two levels here teach, the scales and the vine. Level five's stuck hunt was finished (`2f7c457`); its route for the quick is still owed. Not started: the five levels below, the float valve and the sluice board. Since `plans/tall.md` was agreed on 2026-11-18, levels six and seven are that plan's (blocks, then mixing), and the five below follow as eight to twelve, each laid out tall, 64 tiles by 180, with the start at the top and the exit at the foot: they are numbered so here. Glacier and Tidewater were designed around the freeze tool, which was taken out on 2026-11-18, and want designing again before they are built. Since `plans/eight-to-ten.md` was agreed on 2026-11-19, levels eight to ten are that plan's: Counterweight and Greenhouse are folded into its eight and nine (the scales going down, the vine going up), its ten is a new level, and the three left here, Glacier, Tidewater and Sluice, follow as eleven to thirteen and are numbered so below.
 
 Planned 2026-11-13 on the branch `juice`, since brought to `main` and deleted. The user wants at least ten levels and, while away, gave leave to invent mechanics, tools and effects for them. This is the plan they come back to: every invention here is written so it can be said no to. It follows `plans/faster-levels.md`, whose tools each level here is built with.
 
@@ -111,7 +111,7 @@ its own (`plans/faster-levels.md`).
 
 ## The levels
 
-Seven more were planned here, to make ten. With the two of `plans/tall.md` before them, the last five are eight to twelve. Each is one idea, met alone, then asked for, then combined; each
+Seven more were planned here, to make ten. With the two of `plans/tall.md` and the three of `plans/eight-to-ten.md` before them, the last three are eleven to thirteen; Counterweight and Greenhouse are kept below as they were first written, and are built as that plan says. Each is one idea, met alone, then asked for, then combined; each
 has a golden gem off the main line and a route for the quick. The names are the user's to
 change.
 
@@ -122,20 +122,20 @@ change.
 5. **Pumphouse.** The pipe and the pump. Water lifted from the bottom of the level to a
    tank at the top by a pump the player must first get turning; the same water then used
    three times on its way back down. The first level where the player plans a loop.
-8. **Counterweight.** The scales. Platforms raised by filling the far pan; a pan frozen to
+8. **Counterweight** (now `plans/eight-to-ten.md`'s level eight). The scales. Platforms raised by filling the far pan; a pan frozen to
    hold a platform up while the player rides it; two scales in a row where draining the
    first to come down raises the second.
-9. **Greenhouse.** The vine, and ice as irrigation. Meltwater sent down one gutter or the
+9. **Greenhouse** (now `plans/eight-to-ten.md`'s level nine, without the ice). The vine, and ice as irrigation. Meltwater sent down one gutter or the
    other chooses which vine grows; a vine grown too soon blocks a way that must be taken
    first, and the level is built so that it can always still be finished the long way.
-10. **Glacier.** A level that is mostly ice, laid wet. There is no route but the one the
+11. **Glacier.** A level that is mostly ice, laid wet. There is no route but the one the
    player cuts: down by the down burn, sideways by melting from above and letting
    slivers go, with meltwater pooling where they have been and floating them back up.
    The freeze tool builds what was cut away. The one level with nearly no machinery.
-11. **Tidewater.** The float valve and the tide. The level's lower half floods and drains
+12. **Tidewater.** The float valve and the tide. The level's lower half floods and drains
    every forty seconds. Low tide opens the floor; high tide carries crates and the raft
    to the upper ledges; the freeze tool holds a moment of the tide in place.
-12. **Sluice.** The last: the board and the treadle, and everything before it. One long
+13. **Sluice.** The last: the board and the treadle, and everything before it. One long
     channel from the top of the level to the exit, in pieces, that the player joins up
     room by room with every tool they have, and then opens from the top and rides down.
 
@@ -160,11 +160,11 @@ time to build written here.
 - [x] The down burn, and levels one and two proved with it (three when it lands)
 - [x] Level four: Undertow (landed 2026-11-14)
 - [x] The pipe and the pump (the kind landed 2026-11-14); level five: Pumphouse (landed 2026-11-14; its stuck hunt was finished the same day, and a route for the quick is still owed)
-- [ ] The scales (the kind landed 2026-11-14); level eight: Counterweight
-- [ ] The vine (the kind landed 2026-11-14); level nine: Greenhouse
-- [ ] Level ten: Glacier
-- [ ] The float valve; level eleven: Tidewater
-- [ ] The sluice board; level twelve: Sluice
+- [-] The scales (the kind landed 2026-11-14); level eight: Counterweight (taken up by `plans/eight-to-ten.md`, 2026-11-19)
+- [-] The vine (the kind landed 2026-11-14); level nine: Greenhouse (taken up by `plans/eight-to-ten.md`, 2026-11-19)
+- [ ] Level eleven: Glacier
+- [ ] The float valve; level twelve: Tidewater
+- [ ] The sluice board; level thirteen: Sluice
 
 ## What each level took
 
