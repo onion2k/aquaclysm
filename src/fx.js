@@ -207,7 +207,7 @@ const HIT = { none: 0, die: 1, bounce: 2, settle: 3 };
 const TAU = Math.PI * 2;
 // A drop, a bit of mist or a bubble in the liquid it is thrown of: `as(K.drop, 1)` is a yellow one. Water's is the kind itself.
 const OF = { [K.drop]: [K.drop, K.dropYellow, K.dropGreen], [K.mist]: [K.mist, K.mistYellow, K.mistGreen], [K.bubble]: [K.bubble, K.bubbleYellow, K.bubbleGreen] };
-// Which liquid is the most of what a sensor counts, 0 water, 1 yellow or 2 green (`LIQUIDS` in src/level.js): water when the reading says no
+// Which liquid is the most of what a sensor counts, 0 water, 1 yellow or 2 green (`LIQUIDS` in src/levels/grid.js): water when the reading says no
 // colour, as a level with only water in it does not, and wherever it is the most of them or ties for it.
 function mostIn(sensors, slot) {
   if (!sensors || sensors.length < TINT + PROBES * 2) return 0;

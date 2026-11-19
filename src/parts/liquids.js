@@ -3,7 +3,7 @@
 // `icefield.js` is what the kinds that hold ice share, so that "wants green" is one rule and not three.
 //
 // A vessel's entry may say `wants: 'water' | 'yellow' | 'green'` (the names of `LIQUIDS` in
-// src/level.js). It then counts only that liquid of what its sensor reads, and nothing else: the wrong
+// src/levels/grid.js). It then counts only that liquid of what its sensor reads, and nothing else: the wrong
 // liquid does not hurt, it is simply not counted. An entry that says nothing counts every liquid, and
 // its count is the reading's first number exactly, as it was before there was more than one.
 //
@@ -11,8 +11,7 @@
 // are how many of them are yellow and how many are green, so water is what is left. A reading from a
 // hand-made sensor array or from a level with only water in it has no colours (they read as nought),
 // and is all water.
-// `src/level.js` reads the kinds, which read this: `LIQUIDS` is asked only when a part is made, never as this file loads.
-import { LIQUIDS } from '../level.js';
+import { LIQUIDS } from '../levels/grid.js';
 
 const COLUMN = { yellow: 3, green: 4 };
 
@@ -60,13 +59,15 @@ export function refuse(def, level) {
 }
 
 // What the lint says of a vessel that wants a liquid, from what feeds it (`look.feeds`): green comes
-// of a green source, or of a yellow one and a water one meeting; yellow, of a yellow source. `name`
+// of a green source, or of a yellow one and a water one meeting; yellow, of a yellow source; water, of a
+// water one, and whether another liquid that reaches it too is kept out is the level's to see to. `name`
 // is how the kind is said ("bucket") and `where` where it is ("tile 33, 44"), for the sentence.
 export function fedBy(def, name, fed, where = '') {
-  if (def.wants === undefined || def.wants === 'water') return [];
+  if (def.wants === undefined) return [];
   const has = (liquid) => fed.sources.some((s) => (s.def?.liquid ?? 'water') === liquid);
   const by = fed.sources.map((s) => `"${s.id}"`).join(' and ');
   const at = where ? ` at ${where}` : '';
+  if (def.wants === 'water' && !has('water')) return [`the ${name} "${def.id}"${at} wants water, and what feeds it (${by}) pours none: feed it from a source that pours water`];
   if (def.wants === 'yellow' && !has('yellow')) return [`the ${name} "${def.id}"${at} wants yellow, and what feeds it (${by}) pours none: let a source of it pour \`liquid: 'yellow'\``];
   if (def.wants === 'green' && !has('green') && !(has('yellow') && has('water')))
     return [`the ${name} "${def.id}"${at} wants green, and what feeds it (${by}) does not bring both yellow and water, or green: feed it from a yellow source and a water one that meet over it, or from a green one`];

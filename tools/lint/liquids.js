@@ -1,7 +1,7 @@
 // The made-up levels the liquids' lessons are broken in, for tools/lint.mjs, as tools/lint/levels.js
 // has the rest: for each rule, a level built to break it and the same level put right. A vessel that
 // wants a liquid must be fed it: green by a green source, or by a yellow one and a water one that meet
-// over it; yellow by a yellow one. Each is cut out of solid rock, x 2 to 60 and rows 2 to 55, its floor
+// over it; yellow by a yellow one; water by a water one. Each is cut out of solid rock, x 2 to 60 and rows 2 to 55, its floor
 // the top of row 56. Not a check, which is why it is not an .mjs.
 import { sheet, maskOf, TILE, W, H, ROCK, EMPTY } from '../../src/levels/grid.js';
 import { T } from '../../src/tuning.js';
@@ -42,8 +42,8 @@ const room = (id, kind, wants, [left, right]) =>
     return [...out, ...VESSEL[kind]({ wants })];
   });
 
-// For each kind of vessel, three rules: what wants green is fed yellow with water or green, and not
-// yellow alone, nor water alone; what wants yellow is fed some.
+// For each kind of vessel, four rules: what wants green is fed yellow with water or green, and not
+// yellow alone, nor water alone; what wants yellow is fed some; and what wants water is fed some.
 const cases = (kind) => [
   {
     rule: `a ${kind} that wants green is fed green, or yellow and water together`,
@@ -65,6 +65,13 @@ const cases = (kind) => [
     broke: 'a water tank and a green one over it',
     says: new RegExp(`the ${kind} "vessel" at tile \\d+, \\d+ wants yellow, and what feeds it \\("left" and "right"\\) pours none`),
     make: (b) => room(`${kind}-yellow`, kind, 'yellow', b ? ['water', 'green'] : ['water', 'yellow']),
+  },
+  {
+    rule: `a ${kind} that wants water is fed water`,
+    holder: kind,
+    broke: 'a yellow tank and a green one over it, and no water',
+    says: new RegExp(`the ${kind} "vessel" at tile \\d+, \\d+ wants water, and what feeds it \\("left" and "right"\\) pours none`),
+    make: (b) => room(`${kind}-water`, kind, 'water', b ? ['yellow', 'green'] : ['yellow', 'water']),
   },
 ];
 

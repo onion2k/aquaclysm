@@ -398,7 +398,7 @@ Every path a new thing can reach:
 - **Water comes back.** A drain or a dried film is not the end of a particle: a few
   seconds later it is back in its tank, so an open tap runs for as long as its water finds
   a drain. A new thing that counts water must be right with a flow that never stops.
-- **There are three liquids: water, yellow and green.** `LIQUIDS` in `src/level.js` says them once and
+- **There are three liquids: water, yellow and green.** `LIQUIDS` in `src/levels/grid.js` says them once and
   `LIQUID` in `src/palette.js` the tones each is drawn in (its body, its deep, and the pale band under its
   surface; water's are the blue it has always been). A source says its liquid on its entry (`liquid:
   'yellow'`; water if it says nothing), and `checkLevel` refuses a name that is none. A particle's tag is
