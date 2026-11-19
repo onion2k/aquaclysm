@@ -262,9 +262,9 @@ const SPLITS = [
   { event: 'win', id: 'exit', say: 'EXIT' },
 ];
 // The clock a run has to beat for each medal, in seconds, best first, set as plans/levels.md says from the builder's own clean run:
-// tools/plays/six.mjs on the GPU, 2026-11-19, four runs in a row reached the exit at 137.3, 137.1 and 137.2 seconds at speed 4 and
-// 135.8 at speed 1, with every gem and every bloom, the golden gem among them; gold a little under that, silver half as long
-// again and bronze twice. No person has played against these.
+// tools/plays/six.mjs on the GPU, 2026-11-19, eight runs in a row reached the exit, six at speed 4 in 137.1 to 137.9 seconds and two
+// at speed 1 in 135.8 and 136.2, with every gem and every bloom, the golden gem among them; gold a little under that, silver half
+// as long again and bronze twice. No person has played against these.
 const MEDALS = [
   { name: 'gold', time: 125 },
   { name: 'silver', time: 205 },
