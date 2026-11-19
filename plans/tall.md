@@ -868,6 +868,13 @@ Owed from this, beside what the levels' sections owe:
   the player keeps two pixels clear of the block. Whole plays at real speed: 18 of 18
   after, where 15 of 18 held before; 3 of 3 at speed 4. A person on that ledge has six pixels to
   spare of sixteen, and a block brushed is in hand again: whether that is fair is theirs to say.
-- **Two checks fail a landing run now and then and hold alone:** `tools/kinds/ice/liquid.mjs` at its
-  bar of 0.3, and `tools/watch/dry.mjs`, which reads the page's count of posts before the page has
-  had the server's answer.
+- **Two checks failed a landing run now and then and held alone, and are mended** (2026-11-19, after
+  this plan landed). Each fault was in the check. `tools/kinds/ice/liquid.mjs` stopped its dive at
+  the first reading of wetness under 0.3, said it to two places, and asked the bar again of what
+  it had said: a 0.297 failed as "0.3". It asks the reading itself now: 10 of 10 on the GPU, four
+  of them readings the old check would have failed, and 3 of 3 on the CPU adapter; three seconds
+  on, the wetness is 0.00 every time, so the player was never near being held under. The landing
+  run plays it on the GPU now. `tools/watch/dry.mjs` read the page's count of posts as soon as the
+  server had kept the file, which is before the page has the server's answer. With the answer
+  held back 0.6 s the old check failed every time, as it had in the landing run; it now waits for
+  the answer, five seconds at most, and still fails if none comes. 6 of 6 after.

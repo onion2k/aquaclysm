@@ -255,7 +255,8 @@ await tool.close();
             // that is the pool draining, and they are asked to be out of it once it has gone.
             rel.drained ||= out.opened !== null;
             if (rel.drained ? p.wet < 0.3 || t - rel.at >= 8 : t - rel.at >= 1.5) {
-              out.releases.push({ after: rel.after, dived: rel.dived, rose: +(rel.y - rel.low).toFixed(1), wet: +rel.wet.toFixed(2), wetLow: +rel.wetLow.toFixed(2), drained: rel.drained });
+              // `out` is asked of the reading itself: the two places it is said to are for reading, and a 0.297 said as 0.3 is not a player held under.
+              out.releases.push({ after: rel.after, dived: rel.dived, rose: +(rel.y - rel.low).toFixed(1), wet: +rel.wet.toFixed(2), wetLow: +rel.wetLow.toFixed(2), out: rel.wetLow < 0.3, drained: rel.drained });
               if (rel.drained) {
                 out.end = t;
                 return done(out);
@@ -288,8 +289,8 @@ await tool.close();
     'every time they let go they rise, and once the pool drains they are out of the water: never held under',
     // Three dives let go of before the lid gives: it gave on the fifth dive while ice left thinner than
     // three cells stood, and gives on the fourth now that ice thinner than a tile crumbles.
-    early.length >= 3 && early.every((r) => r.rose >= 4) && late.length >= 1 && late.every((r) => r.wetLow < 0.3) && after.wet < 0.3,
-    dive.releases.map((r) => `${r.drained ? 'drained' : `let go after ${r.after}s ${r.dived}px down`}: up ${r.rose}px, wet ${r.wet} to ${r.wetLow}`).join('; '),
+    early.length >= 3 && early.every((r) => r.rose >= 4) && late.length >= 1 && late.every((r) => r.out) && after.wet < 0.3,
+    dive.releases.map((r) => `${r.drained ? 'drained' : `let go after ${r.after}s ${r.dived}px down`}: up ${r.rose}px, wet ${r.wet} to ${r.wetLow}${r.drained ? (r.out ? ', under 0.3' : ', never under 0.3 in eight seconds') : ''}`).join('; ') + `; three seconds on, wet ${f2(after.wet)}`,
   );
   console.log(`     the dive: sinking at up to ${f2(dive.sank)} px/s, let go and rising ${early.map((r) => r.rose).join(', ')} px in a second and a half`);
 
