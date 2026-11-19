@@ -160,8 +160,8 @@ export const beats = [
       const a1 = await setBlock(42, 64, [{ x: 320, land: true }]);
       wherePlanned(check, 'a block is set in the second gap of the stair, which is dry', a1, planned, foot);
       check('and it is the second of the three, one left in hand', a1.after.left === left0 - 1 && a1.after.left === 1, `${a1.after.left} left`);
-      await waitGame(8);
-      check('with the second gap plugged and the first open the stream falls through the first and the wheel is not wound', (await val('wheel2')) < 0.25, `the wheel at ${(await val('wheel2')).toFixed(2)}`);
+      await waitGame(30);
+      check('with the second gap plugged and the first open the stream falls through the first: for thirty seconds the wheel reads nothing and the door is shut', (await val('wheel2')) < 0.05 && (await val('door2', 'open')) === 0, `the wheel at ${(await val('wheel2')).toFixed(2)}`);
       await shot('2-second');
       // The first gap, in the stream, from the ledge over the floor.
       await fly([{ x: 344, feet: 550 }, { x: 395, feet: 548 }, { x: 395, land: true }], 14);
@@ -171,7 +171,7 @@ export const beats = [
       const t0 = await read(() => sluice.game.time);
       const wound = await waitFor(() => sluice.game.byId.wheel2.out >= 1, 30);
       const t1 = await read(() => sluice.game.time);
-      check('with both gaps plugged the stream runs the length of the stair and falls through the wheel, which is wound within sixteen seconds (a trickle past an open gap takes thirty)', wound && t1 - t0 < 16, `${f1(t1 - t0)}s after the last block`);
+      check('with both gaps plugged the stream runs the length of the stair and falls through the wheel, which is wound within twenty seconds', wound && t1 - t0 < 20, `${f1(t1 - t0)}s after the last block`);
       const door = await waitFor(() => sluice.game.byId.door2.open >= 1, 12);
       check('and the wheel winds the door open', door);
       await shot('2-door');
@@ -202,8 +202,8 @@ export const beats = [
       check('the gem over the second ledge is taken', await read(() => sluice.game.byId.gem7.taken));
       const a1 = await setBlock(20, 98);
       wherePlanned(check, 'a press with none in hand sets the next oldest in the middle gap', a1, planned, foot);
-      await waitGame(8);
-      check('with the lower two plugged and the first gap open the stream falls through it and the bucket at the end is not filled', (await val('bucket3', 'fill')) < 0.3, `the bucket read ${(await val('bucket3', 'fill')).toFixed(2)}`);
+      await waitGame(30);
+      check('with the lower two plugged and the first gap open the stream falls through it: for thirty seconds the bucket at the end reads nothing and the gate is shut', (await val('bucket3', 'fill')) < 0.05 && (await val('gate3', 'open')) === 0, `the bucket read ${(await val('bucket3', 'fill')).toFixed(2)}`);
       // The first gap, in the stream, from the ledge over the chute: and the gem over that ledge.
       await fly([{ x: 168, feet: 880, drop: true }, { x: 152, land: true }, { x: 152, feet: 880 }, { x: 120, land: true }, { x: 88, feet: 795 }, { x: 120, land: true }], 30);
       check('the gem over the first ledge is taken', await read(() => sluice.game.byId.gem8.taken));

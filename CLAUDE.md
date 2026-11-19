@@ -481,11 +481,13 @@ Every path a new thing can reach:
   room's shaft, so whichever way a block sends the stream it goes on, a wrong block costs time, and a block taken back or brought
   by a press with none in hand starves nothing below. **A stream drags the player** (the game takes half the mean speed of the
   water in their box), so a gap met under a stream that has come only a short way cannot be hovered into: a stair of gaps is
-  plugged from its last gap to its first. **An open gap leaks** about a hundredth of the stream over to the next, so a vessel
-  fed through a stair asks for more than a trickle gives (550 and 900 there, the plugged stair reading 640 to 830). **The rules'
-  flood cannot see water rise over a wall or fill a basin and run over**: a weir beside each gap stopped most of the leak and
-  every vessel below it was called fed by nothing, and the column the player floats up has its foot out of the block's `plan` and
-  no gate at its own foot. **A block is taken back at a touch,** so a player who sets one from a hover and flies up into the water
+  plugged from its last gap to its first. **An open gap leaks** a fifth to a third of the stream (a wheel winds in 74 s with only the second gap of its stair plugged, a bucket
+  fills in 43 s with only the first of three), and a wheel sums and a bucket keeps all that falls on them. It is cured in the drawing:
+  a weir beside every gap and a second five tiles on, each hole that feeds a gap one tile wide over the half furthest from its weir, so
+  that nothing opens in 180 s with a block short (level six's file has the table). **A weir is stamped by a part**, a door of `bars`
+  that nothing opens: **the rules' flood cannot see water rise over a wall or fill a basin and run over**, so a weir drawn in tiles
+  made every vessel below it "fed by nothing". The column the player floats up has its foot out of the block's `plan` and no gate at
+  its own foot, for the same reason. **A block is taken back at a touch,** so a player who sets one from a hover and flies up into the water
   it holds lets that water go: they rise out of its square and stand beside it. **A column the player floats up is four tiles
   wide**: at two their own body displaces the water and drags them down. A play sets each block from a hover begun at a landing,
   which fills the tank, and lands on a ledge from over it, never flying to it from under it. **A stage's `reach` names where the level

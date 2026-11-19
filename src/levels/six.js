@@ -33,11 +33,18 @@
 //     from its last gap to its first, and the first gap, under a stream that has fallen the length of a shaft, can be.
 //   - A gap is hovered into from below, from a ledge or the floor that gives the player a full tank: a climb to it that begins
 //     with a hover leaves nothing to hold the press with. Every press in the play is made from a landing.
-//   - An open gap leaks: about a hundredth of the stream splashes and creeps over it to the next one (one gap open in a stair of
-//     three, the bucket at its end read 0.84 of 350 in eighteen seconds). So what a stair feeds asks for more than a trickle
-//     gives: 550 for the bucket, 900 for the wheel; the plugged stair reads 640 to 830 in its bucket within ten seconds. A weir a
-//     tile high next to each gap cut the leak to a fifth, but the rules' flood cannot see water rise over a wall, so `checkLevel`
-//     called every vessel below it fed by nothing, and they were taken out.
+//   - An open gap leaks, and a wheel sums and a bucket keeps all that ever falls on them. Measured on the GPU with the gaps as first drawn
+//     (the game's seconds until the door or gate opened, from the last block, at most 180): room 2, with no block it did not open in
+//     180 s (the wheel read 0.97), with the first gap alone 18 s, with the second alone 74 s, with both 4.3 s; room 3, with the first
+//     gap alone 43 s, the third gap alone and the second alone never, the first and second 15 s, the first and third 19 s, the second
+//     and third 96 s, all three 6.3 s. That is a fifth to a third of the stream, not a trickle. The cure is in the drawing: a weir a
+//     tile or four high beside every gap, and a second one five tiles on, so that what is splashed over the first is held between them,
+//     and each hole that feeds a gap one tile wide over the half of the gap furthest from its weir, so that the stream lands in the
+//     gap's middle and not against the weir. A weir is stamped by a part (a door of `bars` that nothing opens), not drawn in tiles,
+//     because the rules' flood reads the tiles and cannot see water rise over a wall: drawn in tiles, every vessel below was called
+//     fed by nothing. With the cure, in the same terms: with no block, or any one or two blocks short, nothing opens in 180 s and the
+//     vessel reads 0.00; with all of them, room 2 opens in 9.7 s and room 3 in 11.9. The weirs park water, so the tank is 26 tiles wide and
+//     lays 11,310 particles (the first, of 7,488, starved the column, which read 0.35 full after thirty seconds).
 //   - The rules' flood cannot see a basin fill and run over. The foot of the column is therefore not in the block's `plan`
 //     (planned, it would stand the water on the block for ever and everything below it would be fed by nothing), and the level
 //     has no gate at its foot: a bucket under the column's overflow cannot pass the rules, and one under what the open gap lets
@@ -58,8 +65,10 @@ import { T } from '../tuning.js';
 const SHAFT = 6; // the rows of the shaft above the first slab
 const POCKET = 6; // the rows between one slab and the next
 const RUN = 12; // the tiles from a gap to its hole
+const GUTTER = 4; // the rows of the tunnel over the first slab
+const WEIR_GAP = 1; // the rows left over a weir
 
-function stairs({ cut }, { x, t, dir, n }) {
+function stairs({ cut }, { x, t, dir, n, weirs }) {
   const stages = [];
   let xa = x;
   for (let k = 0; k < n; k++) {
@@ -69,21 +78,28 @@ function stairs({ cut }, { x, t, dir, n }) {
     xa = xb;
   }
   cut(x, t, x + 1, t + SHAFT - 1);
-  // The tunnel along the first slab, as high as the last two rows of the shaft.
+  // A hole that feeds the gap of the next slab is one tile wide, over the half of that gap furthest from its weir: the stream that falls
+  // out of it lands in the gap's middle, and not against the weir, where an open gap would throw it over. The last hole is wide, over a vessel.
+  stages.forEach((s, k) => {
+    const last = k === stages.length - 1;
+    s.hole = last ? [s.b.x, s.b.x + 1] : dir > 0 ? [s.b.x, s.b.x] : [s.b.x + 1, s.b.x + 1];
+  });
+  // The tunnel along the first slab, as high as the last rows of the shaft.
   const first = stages[0];
-  if (dir > 0) cut(x + 2, first.a.y - 2, first.b.x + 1, first.a.y - 1);
-  else cut(first.b.x, first.a.y - 2, x - 1, first.a.y - 1);
+  if (dir > 0) cut(x + 2, first.a.y - GUTTER, first.hole[1], first.a.y - 1);
+  else cut(first.hole[0], first.a.y - GUTTER, x - 1, first.a.y - 1);
   stages.forEach((s, k) => {
     cut(s.a.x, s.a.y, s.a.x + 1, s.a.y + 1);
-    cut(s.b.x, s.b.y, s.b.x + 1, s.b.y + 1);
+    cut(s.hole[0], s.b.y, s.hole[1], s.b.y + 1);
     // The pocket over the slab, for every slab but the first.
-    if (k > 0) cut(Math.min(s.a.x, s.b.x), s.a.y - POCKET, Math.max(s.a.x, s.b.x) + 1, s.a.y - 1);
+    if (k > 0) cut(Math.min(s.a.x, s.hole[0]), s.a.y - POCKET, Math.max(s.a.x + 1, s.hole[1]), s.a.y - 1);
+    for (const off of [0, 5]) weirs.push({ x: dir > 0 ? s.a.x + 2 + off : s.a.x - 1 - off, h: (k > 0 ? POCKET : GUTTER) - WEIR_GAP, y: s.a.y });
   });
   return stages;
 }
 
 export const AT = {
-  tank: { x0: 4, y0: 3, x1: 21, y1: 19, o0: 8, o1: 9 },
+  tank: { x0: 4, y0: 3, x1: 29, y1: 19, o0: 8, o1: 9 },
   ground: 20,
   hole0: { x0: 32, x1: 37 },
   // Band one.
@@ -147,8 +163,9 @@ function build() {
   cut(A.mouth1.x, A.mouth1.y, A.mouth1.x + A.mouth1.w - 1, A.mouth1.y);
   cut(A.chute1.x0, A.c1.floor, A.chute1.x1, 61);
 
+  const weirs = [{ x: A.gap1.x + 2, y: A.gap1.y, h: 1 }];
   // Band two: a stair of two running left, and a wheel under its end.
-  const st2 = stairs({ cut }, { x: A.s2.x, t: A.s2.t, dir: -1, n: 2 });
+  const st2 = stairs({ cut }, { x: A.s2.x, t: A.s2.t, dir: -1, n: 2, weirs });
   cut(46, 58, 61, 79);
   cut(20, 66, 45, 79);
   cut(2, 58, 17, 79);
@@ -159,7 +176,7 @@ function build() {
   cut(A.chute2.x0, A.c2.floor, A.chute2.x1, 91);
 
   // Band three: a stair of three running right, and a bucket under its end.
-  const st3 = stairs({ cut }, { x: A.s3.x, t: A.s3.t, dir: 1, n: 3 });
+  const st3 = stairs({ cut }, { x: A.s3.x, t: A.s3.t, dir: 1, n: 3, weirs });
   cut(2, 92, 17, 121);
   cut(18, 100, 29, 121);
   cut(30, 108, 61, 121);
@@ -199,7 +216,7 @@ function build() {
   const place = (s) => [s.a.x, s.a.y];
   // Each gem's stage is the first of the stages below at which it is meant to be reachable.
   const gems = [
-    [28.5 * TILE, 18 * TILE, 0],
+    [30.5 * TILE, 17 * TILE, 0],
     [35 * TILE, 14 * TILE, 0],
     [14.5 * TILE, 36 * TILE, 0],
     [52 * TILE, 44 * TILE, 1],
@@ -235,6 +252,7 @@ function build() {
     { kind: 'block', id: 'blocks', count: 3, plan: [[[A.gap1.x, A.gap1.y]], st2.map(place), st3.map(place)] },
     ...gems.map(({ stage, ...m }) => m),
     ...sprouts,
+    ...weirs.map((w, i) => ({ kind: 'bars', id: `weir${i + 1}`, flavour: 'door', from: 'exit', x: w.x, y: w.y - w.h, w: 1, h: w.h })),
     { kind: 'exit', id: 'exit', x: A.exit.x * TILE, y: A.exit.y * TILE - 40, w: 24, h: 40 },
     // The lesson of the block, on the first chamber's wall by the gap the stream falls through, beckoning until the bucket is full.
     { kind: 'mural', id: 'mural-block', x: 14 * TILE, y: 31 * TILE, show: 'block', until: 'bucket1' },
@@ -244,7 +262,7 @@ function build() {
     tiles,
     size,
     base: maskOf(tiles, size.w, size.h),
-    start: { x: 24 * TILE, y: A.ground * TILE - T.playerH },
+    start: { x: 31 * TILE, y: A.ground * TILE - T.playerH },
     parts,
     assumes: ['twin', 'magnet'],
     stages: stages(gems),
@@ -262,13 +280,14 @@ const SPLITS = [
   { event: 'win', id: 'exit', say: 'EXIT' },
 ];
 // The clock a run has to beat for each medal, in seconds, best first, set as plans/levels.md says from the builder's own clean run:
-// tools/plays/six.mjs on the GPU, 2026-11-19, eight runs in a row reached the exit, six at speed 4 in 137.1 to 137.9 seconds and two
-// at speed 1 in 135.8 and 136.2, with every gem and every bloom, the golden gem among them; gold a little under that, silver half
-// as long again and bronze twice. No person has played against these.
+// tools/plays/six.mjs on the GPU, 2026-11-19, with the blocks' leak cured (and the play waiting thirty seconds twice to see that nothing
+// opens with a block short), four runs in a row reached the exit, three at speed 4 in 187.0 to 188.1 seconds and one at speed 1 in 186.7,
+// with every gem and every bloom, the golden gem among them; gold a little under that, silver half as long again and bronze twice. No
+// person has played against these.
 const MEDALS = [
-  { name: 'gold', time: 125 },
-  { name: 'silver', time: 205 },
-  { name: 'bronze', time: 275 },
+  { name: 'gold', time: 170 },
+  { name: 'silver', time: 280 },
+  { name: 'bronze', time: 375 },
 ];
 
 function stages(gems) {
