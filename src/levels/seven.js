@@ -48,12 +48,18 @@
 //     never opened its gate in 3 runs in 10. A wheel counts only the yellow that falls through it and the green that passes is gone: it opened
 //     it in 10 in 10, 12.7 s after the block. So the vessel of the aside is a wheel, and so is the gutter's: its bucket of water turned all green
 //     from a few yellow particles with a block short and filled (one run in twenty-five), and the wheel under it never did in 180 s.
+//   - A weir stops a run and not a splash. With one block set the gutter's wheel still turned a few hundredths in about one start in a hundred
+//     and a half, and once wound: a trace of every particle (fifteen times a second) showed yellow leaving the second shaft's door, flying up to
+//     rows 104-105, coming down at rows 106-107 and landing past the shelf's end, an arc five tiles high clean over both weirs, and yellow
+//     standing against the first shelf's end wall two rows under its top. A run that must not leak through the air is roofed and baffled, and a
+//     wall a surge piles against has no top. Roofed and baffled, 300 real starts of the beat with the trace, run four at a time,
+//     turned the wheel not at all and sent nothing past the end or over the roof; with both blocks it winds 11.7 to 14.6 s after them.
 //   - The flap room's wheel read a quarter wound with the lever off in 3 plays in 45, the lever never thrown and the flap at its first place; the
 //     burst of a tank over the flap alone, 20 starts in a probe, never did it. A gate across the cup's way in, on the lever too, has held it since.
 //
 // Content only, as the levels before are: its tiles, its parts in the order the game steps them, and the
 // `stages` that tools/reach.mjs proves.
-import { sheet, maskOf, TILE, ROCK, METAL, GLASS, GRATE, DRAINPIT, EMPTY } from './grid.js';
+import { sheet, maskOf, TILE, ROCK, HATCH, METAL, GLASS, GRATE, DRAINPIT, EMPTY } from './grid.js';
 import { T } from '../tuning.js';
 
 // A room is a band 36 rows tall (interior), its floor a grate over a drain at the row under it, four rows
@@ -219,9 +225,18 @@ function build() {
   // the second shelf, as A's is.
   const sb = AT.shelf3b;
   fill(sb.x0, sb.y, sb.x1, sb.y + 1, ROCK);
-  fill(sh.x1 + 1, sh.y - 8, sh.x1 + 1, sh.y + 1, ROCK);
   fill(gB.x - 1, sh.y + 2, gB.x - 1, gC.y - 1, ROCK);
   fill(gB.x + 2, sh.y + 2, gB.x + 2, gC.y - 3, ROCK);
+  // A weir stops a run and not a splash, so what must not leak is closed to the air as well. The first shelf's end wall, which a surge piles
+  // against, goes up to the room's top (it has no top to go over) with a door of hatch two tiles tall at the shelf for the player. The second
+  // shelf's run is a tunnel two tiles high: a roof a tile thick over it (hatch over the pocket by the shaft's door, so the player leaves the pocket
+  // upward onto the roof, which is a walkway), and a tile hanging from the roof between the two weirs with its foot level with their tops. From the
+  // door a particle must go over a weir, under the hanging tile and over a weir again, and no arc does under-then-over.
+  fill(sh.x1 + 1, T3, sh.x1 + 1, sh.y + 1, ROCK);
+  fill(sh.x1 + 1, sh.y - 2, sh.x1 + 1, sh.y - 1, HATCH);
+  fill(gB.x + 3, gC.y - 3, sb.x1, gC.y - 3, ROCK);
+  fill(gB.x + 3, gC.y - 3, gB.x + 4, gC.y - 3, HATCH);
+  fill(gC.x + 7, gC.y - 2, gC.x + 7, gC.y - 2, ROCK);
   for (const g of [gA, gB, gC]) fill(g.x, g.y, g.x + 1, g.y + 1, EMPTY);
   const y3 = AT.tankY3;
   const w3 = AT.tankW3;
@@ -335,7 +350,7 @@ function build() {
     [11 * TILE, 74 * TILE, 2],
     // The gutter: on the first shelf, under the second, and in the vestibule past the gate.
     [9 * TILE, 100 * TILE, 2],
-    [19 * TILE, 107.5 * TILE, 2],
+    [19 * TILE, 105 * TILE, 2],
     [50 * TILE, 119 * TILE, 3],
     // Kept apart: on the ledge the fall lands on, on the shelf, and in the passage under the well.
     [55 * TILE, 140 * TILE, 3],

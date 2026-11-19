@@ -196,20 +196,17 @@ export const beats = [
         return { time: g.time, progress: w.progress, out: w.out, gateOpen: gate.open, gateOut: gate.out, n: Math.round(sluice.sensors[k * 4]), yellow: Math.round(sluice.sensors[TINT + k * 2]), green: Math.round(sluice.sensors[TINT + k * 2 + 1]) };
       });
       const said = `at ${mid.time.toFixed(2)}s: ${mid.n} in the wheel's box, ${mid.yellow} yellow, ${mid.green} green; wheel progress ${mid.progress}, out ${mid.out}; gate open ${mid.gateOpen}, out ${mid.gateOut}`;
-      check('with one block set it is not enough: the wheel that wants green is not wound', mid.progress < 1 && mid.progress < 0.3, said);
-      // Shut is what the game stamps: bars are solid on whole cells, rounded from how far they are open (`solids` in src/parts/bars.js), so a gate
-      // lifted a hundredth (a few strays through the wheel) still stands on every cell it had, and one lifted a cell has opened.
-      const g3 = byId.gate3;
-      const cells = (open) => Math.round(g3.h * 4 * (1 - open));
-      check('and its gate is shut: it stands on every cell it was drawn on', cells(mid.gateOpen) === g3.h * 4, `${said}; ${cells(mid.gateOpen)} of ${g3.h * 4} cells`);
+      // With the leak shut there are no strays to forgive: at one block the wheel has turned not at all and its gate has not moved.
+      check('with one block set it is not enough: the wheel that wants green has not turned at all', mid.progress === 0 && mid.out === 0, said);
+      check('and its gate has not moved', mid.gateOpen === 0 && mid.gateOut === 0, said);
       const tC = await read(() => sluice.game.time);
-      const setC = await into(c[0], c[1], 109 * TILE - 2, 15.5 * TILE);
-      // To the gem on the second shelf (flown to, not left to a walk's hops over the weirs, one of which once cleared it), then on to the shelf's end.
-      await walk(16 * TILE, 4);
+      const setC = await into(c[0], c[1], 109 * TILE - 2, 16 * TILE);
+      // Out of the second shaft's pocket, which is roofed: (the stream stands in it, so the player floats there) up through the hatch in the roof onto the walkway over the
+      // run, to the gem on it, and off its end over the wheel and down to the floor. Back down the gap would take the block back.
       const g7 = byId.gem7;
-      await fly('to the gem on the second shelf', [{ x: g7.x, feet: g7.y + 10, tol: 4 }], 6);
-      await walk(22 * TILE, 6);
-      await fly('over the bucket and down', [{ x: 36 * TILE, feet: 109 * TILE - 4, tol: 10, pass: true }, { x: 36 * TILE, land: true }], 12);
+      await fly('up through the hatch onto the walkway', [{ x: 16 * TILE, feet: 106 * TILE - 3, tol: 3 }, { x: g7.x, feet: 106 * TILE - 3, tol: 4 }, { x: 19.5 * TILE, land: true }], 8);
+      await walk(22 * TILE, 4);
+      await fly('off the walkway over the wheel and down', [{ x: 36 * TILE, land: true }], 12);
       check('the second block is set in the gap the run falls into, from inside it', setC.set && (await blocks()).length === 2, `${JSON.stringify(await blocks())}`);
       const full = await waitFor(() => sluice.game.byId.wheel3.progress >= 1, 30);
       const t1 = await read(() => sluice.game.time);

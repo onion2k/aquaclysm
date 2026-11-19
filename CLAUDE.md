@@ -432,7 +432,9 @@ Every path a new thing can reach:
   vestibule floor is drain to the hole. A run along a shelf stops at 20 tiles (`RUN` in `lintLevel`); a gap it runs past takes only part of it (a first try
   at a gutter's second gap let the yellow through to the bucket with it open), and all of what falls into it from above or piles
   against a wall by it: a second gap in a gutter is made so, and a
-  block's gap is under a fall.
+  block's gap is under a fall. **A weir stops a run and not a splash** (a trace of every particle showed yellow clear two weirs in an arc five
+  tiles high, one start in about a hundred and fifty): a run that must not leak through the air is roofed and baffled (a tunnel with a tile
+  hanging between its weirs, the player over its roof), and a wall a surge piles against has no top.
 - **Late sensors:** a reading is 2 to 12 steps old. Anything that uses one with the
   player's position must use `seen` for where it was read.
 - **A moving solid** can land on the player (`unstick`) or on liquid (the embedded branch
