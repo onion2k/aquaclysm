@@ -838,8 +838,8 @@ of seven, against the budget in `tools/perf.json`.
   block is set at the foot of the column, and thirty seconds later the column is 0.06 full and
   nothing past it is reached. It is not the liquid's change of that day: on the engine as it was
   before it, nine runs failed the same way once, and a line added to the play said why, `blockTaken`
-  at the block just set. The play's pilot, rising out of the block's square onto the ledge beside
-  it, is dragged back into it and takes it back. At speed 4 the play held every time it was run
+  at the block just set. (It was put down here to the stream dragging the pilot back into the
+  block; what it was is under Owed, below, with its mend.) At speed 4 the play held every time it was run
   that day, nine times. It is owed a mend, below.
 - **The title,** in dry mode with made-up records: with nothing cleared only level one is open;
   with one to five cleared six is open and seven shut; with six cleared seven is open. The grid
@@ -853,10 +853,21 @@ of seven, against the budget in `tools/perf.json`.
 
 Owed from this, beside what the levels' sections owe:
 
-- **Level six's play is not steady at real speed,** about one run in five: its step out of the block
-  at the column's foot (`steer.fly` to the ledge, in the beat "the third gate open") lets the stream
-  drag the pilot back into the block. Whether a person is dragged back the same way is not known;
-  if they are, they have the block in hand again and it costs them time.
+- **Level six's play was not steady at real speed,** about one run in five, **and is mended**
+  (2026-11-19, after this plan landed). It was not the stream dragging the pilot, as first said
+  above. A block is armed as soon as the body is out of its square, and a touch then takes it back.
+  The play rose out of the block at the column's foot and came down as it crossed to the ledge
+  beside it, landing on the ledge's edge with most of its body still over the block and its feet
+  exactly level with the block's top: 0.000 pixels between them, in 6 starts of 6. Nothing but
+  that exactness kept the block, and when the first water reached the player a fifth of a second
+  after the landing and lifted them (wet 0.5 to 0.8, where runs that kept it read 0.2 to 0.4) it
+  was taken. Two mends that left the landing as it was did not hold: walked into the wall after
+  landing, 1 whole play of 3 lost it; held against the wall while the column filled as well, 1 of
+  18. The play now crosses at height and comes down only when clear, so the feet are never nearer
+  the block's top than ten pixels while the body is over it (8 starts of 8), and it checks that
+  the player keeps two pixels clear of the block. Whole plays at real speed: 18 of 18
+  after, where 15 of 18 held before; 3 of 3 at speed 4. A person on that ledge has six pixels to
+  spare of sixteen, and a block brushed is in hand again: whether that is fair is theirs to say.
 - **Two checks fail a landing run now and then and hold alone:** `tools/kinds/ice/liquid.mjs` at its
   bar of 0.3, and `tools/watch/dry.mjs`, which reads the page's count of posts before the page has
   had the server's answer.
