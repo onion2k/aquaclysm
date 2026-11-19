@@ -14,8 +14,8 @@
 // with the view: `{ show: 'keys' | 'pad' | 'thumbs', caps: { left, right, jet } }`, each cap rows of
 // a picture five wide at most and five tall); handed nothing, the keys carry arrows. The picture
 // names no key itself. They are kept to whole pixels in the palette, as everything in the level is.
-import { C } from '../palette.js';
-import { sprite, seen, around } from './common.js';
+import { C, LIQUID } from '../palette.js';
+import { sprite, seen, around, wantsPlate } from './common.js';
 
 // The picture's own numbers, lent to `DRAW` in src/draw.js. `muralRate` is how many moves of a
 // picture are played a second while it matters.
@@ -66,6 +66,10 @@ function pen(ctx, ox, oy) {
     },
     spr(rows, x, y, key = KEY, flip = false) {
       sprite(ctx, rows, ox + x, oy + y, flip, key);
+    },
+    // The plate a vessel wears when it wants one liquid.
+    plate(wants, x, y) {
+      wantsPlate(ctx, wants, ox + x, oy + y);
     },
   };
 }
@@ -420,6 +424,90 @@ export const PICTURES = {
       if (well) p.rect(34, 30 - well, 8, well, C.blue);
       // The platform, as far up as the well is full.
       p.rect(44, 28 - well, 1, 2, C.yellow);
+    },
+  },
+  // The dyes: a yellow tank and a blue one pour into one basin; the yellow and the blue lie side by side, and then are green; and the plate
+  // a vessel wears when it wants green is over the basin. Yellow and blue make green, and the vessel that wants it takes nothing else.
+  mix: {
+    w: 46,
+    h: 32,
+    moves: 4,
+    still: 3,
+    base(p) {
+      for (const [x, fill] of [[3, C.yellow], [33, C.blue]]) {
+        p.rect(x, 2, 11, 1, C.steel);
+        p.rect(x, 3, 1, 5, C.steel);
+        p.rect(x + 10, 3, 1, 5, C.steel);
+        p.rect(x + 1, 4, 9, 4, fill);
+        p.rect(x, 8, 11, 1, C.steel);
+      }
+      // The basin, a bowl with a rim.
+      p.rect(3, 24, 1, 5, C.steel);
+      p.rect(42, 24, 1, 5, C.steel);
+      p.rect(3, 29, 40, 1, C.steel);
+    },
+    move(p, m) {
+      p.plate('green', 18, 11);
+      if (m === 1) {
+        p.rect(7, 9, 1, 12, C.yellow);
+        p.rect(37, 9, 1, 12, C.sky);
+        p.rect(7, 22, 3, 1, C.yellow);
+        p.rect(36, 22, 3, 1, C.sky);
+      }
+      if (m === 2) {
+        p.rect(4, 26, 19, 3, C.yellow);
+        p.rect(23, 26, 19, 3, C.sky);
+        p.rect(22, 25, 2, 4, LIQUID.green.body);
+      }
+      if (m === 3) {
+        p.rect(4, 25, 38, 4, LIQUID.green.body);
+        p.rect(4, 25, 38, 1, LIQUID.green.band);
+      }
+    },
+  },
+  // A block in a gap: a stream falls through a gap in a shelf and is lost; the figure flies into the gap and presses the key, the block is
+  // set, and the stream stands on it and runs on along the shelf into the bucket.
+  plug: {
+    w: 46,
+    h: 34,
+    moves: 4,
+    still: 3,
+    base(p) {
+      p.rect(18, 2, 14, 1, C.steel);
+      p.rect(18, 3, 1, 6, C.steel);
+      p.rect(31, 3, 1, 6, C.steel);
+      p.rect(19, 5, 12, 4, C.yellow);
+      // The shelf, with its gap, and the bucket at its end.
+      p.rect(2, 22, 18, 3, C.steel);
+      p.rect(2, 22, 18, 1, C.silver);
+      p.rect(28, 22, 16, 3, C.steel);
+      p.rect(28, 22, 16, 1, C.silver);
+      p.rect(36, 26, 1, 7, C.steel);
+      p.rect(43, 26, 1, 7, C.steel);
+      p.rect(36, 32, 8, 1, C.steel);
+    },
+    move(p, m) {
+      cap(p, 3, 3, ['.....', '.XXX.', '.XXX.', '.XXX.', '.....'], m === 2);
+      if (m === 2) p.spr(FINGER, 6, 0);
+      if (m < 2) {
+        p.rect(24, 9, 2, 22, C.yellow);
+        p.rect(23, 31, 4, 1, C.yellow);
+      }
+      if (m === 1) figure(p, 'fly', 21, 12);
+      if (m === 2) {
+        figure(p, 'fly', 21, 14);
+        p.rect(20, 21, 8, 4, C.silver);
+        p.rect(20, 22, 8, 3, C.slate);
+      }
+      if (m === 3) {
+        p.rect(20, 21, 8, 4, C.silver);
+        p.rect(20, 22, 8, 3, C.slate);
+        p.rect(24, 9, 2, 11, C.yellow);
+        p.rect(20, 20, 16, 1, C.yellow);
+        p.rect(36, 20, 2, 12, C.yellow);
+        p.rect(37, 28, 6, 4, C.yellow);
+        p.spr(RIGHT, 30, 13);
+      }
     },
   },
   down: downBy('keys', burning),
