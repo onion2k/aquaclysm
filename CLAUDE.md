@@ -165,7 +165,7 @@ nothing else running.
 - **The front of house:** `src/shell.js` (title, playing, paused, cleared; medals, splits,
   the governor that sets the post pass's quality) and `src/ghost.js` (the best run's path,
   recorded and replayed). `src/main.js` steps the game only while playing. The title shows
-  every level in the registry as a big button in a grid (its number, name, padlock, or medal
+  every level in the registry as a big button in a grid, six to a page, turned by its arrows (its number, name, padlock, or medal
   and best clock); a level is shut until the one before it has been cleared once, and
   `?level=id` opens any of them for the tools. Every screen is worked by its drawn buttons
   alone (the pause: RESUME, RESTART, SETTINGS, MENU, FULLSCREEN; the cleared screen: NEXT,

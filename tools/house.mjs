@@ -1281,9 +1281,9 @@ console.log('-- the menus, by click and by key, on a desk');
   s = await st();
   check('a click on nothing on the title does nothing', s.shell === 'title' && s.chosen === 0 && s.level === 'one', JSON.stringify(s));
   const shown = (await targets()).map((t) => JSON.stringify(t.on)).join(' ');
-  // A button for each level in the registry, however many it has, and the settings.
-  const want = [...LEVELS.map((_, i) => JSON.stringify({ level: i })), '{"settings":"open"}'].join(' ');
-  check('the title draws a button for each level and one for the settings, and nothing else to press', shown === want, shown);
+  // A button for each level of the first page (`PER_PAGE` of them), the arrow on to the next page when the registry has more than a page holds, and the settings.
+  const want = [...LEVELS.slice(0, PER_PAGE).map((_, i) => JSON.stringify({ level: i })), ...(LEVELS.length > PER_PAGE ? ['{"page":1}'] : []), '{"settings":"open"}'].join(' ');
+  check('the title draws a button for each level of its first page, the arrow on when there is more than a page, and one for the settings, and nothing else to press', shown === want, shown);
   check('a click on a shut level chooses it and does not start it', (await click((t) => t.on.level === 1)) && ((s = await st()), s.shell === 'title' && s.chosen === 1), JSON.stringify(s));
   check('a click on an open level starts it', (await click((t) => t.on.level === 0)) && ((s = await st()), s.shell === 'playing' && s.level === 'one'), JSON.stringify(s));
 
