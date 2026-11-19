@@ -34,7 +34,7 @@ function stairs({ cut }, { x, t, dir, n }) {
 }
 
 export const AT = {
-  tank: { x0: 4, y0: 5, x1: 17, y1: 19, o0: 8, o1: 9 },
+  tank: { x0: 4, y0: 3, x1: 21, y1: 19, o0: 8, o1: 9 },
   ground: 20,
   hole0: { x0: 32, x1: 37 },
   // Band one.
@@ -54,24 +54,20 @@ export const AT = {
   // Band three.
   s3: { x: 8, t: 84 },
   c3: { floor: 122 },
-  bucket3: { x: 42, y: 111, w: 8, h: 6 },
+  bucket3: { x: 42, y: 109, w: 8, h: 6 },
   gate3: { x: 52, y: 108, w: 2, h: 14 },
   mouth3: { x: 3, y: 122, w: 49, h: 1 },
   chute3: { x0: 57, x1: 60 },
-  // Band four: a column two tiles wide, with a block in the gap at its foot, and a doorway at its top.
-  column: { x: 54, y0: 126, y1: 151, sill: 130 },
+  // Band four: a column four tiles wide, with a block in the gap at its foot, and a doorway at its top.
+  column: { x: 52, w: 4, y0: 126, y1: 151, sill: 128 },
   gap4: { x: 54, y: 152 },
-  door4: { x0: 52, x1: 53, y0: 128, y1: 129 },
-  corridor: { x0: 4, x1: 51, y0: 128, y1: 129 },
-  vent4: { x0: 48, x1: 51, y0: 130, y1: 153 },
+  door4: { x0: 50, x1: 51, y0: 126, y1: 127 },
+  corridor: { x0: 4, x1: 49, y0: 126, y1: 127 },
+  drain4: { x0: 44, x1: 47, y: 128 },
   c4: { x0: 12, x1: 61, y0: 154, y1: 160, floor: 161 },
-  mouth4: { x: 12, y: 161, w: 49, h: 1 },
-  chute4: { x0: 4, x1: 9, y0: 130, y1: 165 },
+  chute4: { x0: 4, x1: 9, y0: 128, y1: 165 },
   // Band five.
   c5: { y0: 166, y1: 175, floor: 176 },
-  bucket5: { x: 18, y: 168, w: 8, h: 6 },
-  gate5: { x: 34, y: 166, w: 2, h: 10 },
-  spout5: { x: 20, y: 166 },
   exit: { x: 50, y: 176 },
 };
 
@@ -106,6 +102,7 @@ function build() {
   cut(2, 58, 17, 79);
   cut(A.door2.x, A.door2.y, A.door2.x + 1, A.door2.y + 3);
   fill(46, 70, 52, 70, ROCK);
+  fill(38, 74, 41, 74, ROCK);
   cut(A.mouth2.x, A.mouth2.y, A.mouth2.x + A.mouth2.w - 1, A.mouth2.y);
   cut(A.chute2.x0, A.c2.floor, A.chute2.x1, 91);
 
@@ -117,33 +114,35 @@ function build() {
   fill(12, 102, 17, 102, ROCK);
   fill(12, 112, 17, 112, ROCK);
   fill(22, 112, 29, 112, ROCK);
+  fill(34, 116, 41, 116, ROCK);
   cut(A.mouth3.x, A.mouth3.y, A.mouth3.x + A.mouth3.w - 1, A.mouth3.y);
   cut(A.chute3.x0, A.c3.floor, A.chute3.x1, 153);
 
-  // Band four: the column, the doorway at its top and the corridor away from it, the vent the overflow falls down, and
+  // Band four: the column, the doorway at its top and the corridor away from it, the drain its overflow runs to, and
   // the chamber under the column's foot.
   const col = A.column;
-  cut(col.x, col.y0, col.x + 1, col.y1);
+  cut(col.x, col.y0, col.x + col.w - 1, col.y1);
   cut(A.gap4.x, A.gap4.y, A.gap4.x + 1, A.gap4.y + 1);
   cut(A.door4.x0, A.door4.y0, A.door4.x1, A.door4.y1);
   cut(A.corridor.x0, A.corridor.y0, A.corridor.x1, A.corridor.y1);
-  cut(A.vent4.x0, A.vent4.y0, A.vent4.x1, A.vent4.y1);
+  // What runs over the column's sill, a film along the corridor's floor, is swallowed by a grate in it and goes home.
+  drain(A.drain4.x0, A.drain4.x1, A.drain4.y);
   cut(A.chute4.x0, A.chute4.y0, A.chute4.x1, A.chute4.y1);
   cut(A.c4.x0, A.c4.y0, A.c4.x1, A.c4.y1);
-  cut(A.mouth4.x, A.mouth4.y, A.mouth4.x + A.mouth4.w - 1, A.mouth4.y);
+  // What falls through the foot of the column, goes down a drain and home: nothing in the level waits on it.
+  drain(A.c4.x0, A.c4.x1, A.c4.floor);
 
   // Band five: the last chamber, its floor a grate over a drain.
   const c5 = A.c5;
   cut(2, c5.y0, 61, c5.y1);
-  drain(2, 61, c5.floor);
+  fill(2, c5.floor, 61, c5.floor, ROCK);
 
   const w2 = A.wheel2;
-  const wheel2 = { kind: 'wheel', id: 'wheel2', cx: (w2.x + 3) * TILE, cy: (w2.y + 4) * TILE, r: 24, zone: { ...w2 }, need: 600 };
+  const wheel2 = { kind: 'wheel', id: 'wheel2', cx: (w2.x + 3) * TILE, cy: (w2.y + 4) * TILE, r: 24, zone: { ...w2 }, need: 900 };
   const pipes = [
     { kind: 'pipe', id: 'pipe1', mouth: { ...A.mouth1 }, spout: { x: 55, y: 50, to: 'down' }, path: [{ x: 4, y: 47 }, { x: 55, y: 47 }, { x: 55, y: 50 }] },
     { kind: 'pipe', id: 'pipe2', mouth: { ...A.mouth2 }, spout: { x: 8, y: 84, to: 'down' }, path: [{ x: 60, y: 81 }, { x: 8, y: 81 }, { x: 8, y: 84 }] },
     { kind: 'pipe', id: 'pipe3', mouth: { ...A.mouth3 }, spout: { x: 55, y: 126, to: 'down' }, path: [{ x: 3, y: 123 }, { x: 55, y: 123 }, { x: 55, y: 126 }] },
-    { kind: 'pipe', id: 'pipe4', mouth: { ...A.mouth4 }, spout: { ...A.spout5, to: 'down' }, path: [{ x: 60, y: 162 }, { x: 20, y: 162 }, { x: 20, y: 166 }] },
   ];
   const place = (s) => [s.a.x, s.a.y];
   // Each gem's stage is the first of the stages below at which it is meant to be reachable.
@@ -156,15 +155,15 @@ function build() {
     [10 * TILE, 78 * TILE, 2],
     [26 * TILE, 110 * TILE, 2],
     [14.5 * TILE, 100 * TILE, 2],
-    [58 * TILE, 120 * TILE, 3],
+    [54.5 * TILE, 120 * TILE, 3],
     [40 * TILE, 159 * TILE, 3],
-    [30 * TILE, 129 * TILE, 4],
-    [50 * TILE, 174 * TILE, 5],
-    [55 * TILE, 127.5 * TILE, 4, true],
+    [30 * TILE, 127 * TILE, 4],
+    [50 * TILE, 174 * TILE, 6],
+    [53.5 * TILE, 126.5 * TILE, 4, true],
   ].map(([x, y, stage, gold], i) => ({ kind: 'gem', id: `gem${i + 1}`, x, y, ...(gold ? { gold } : {}), stage }));
   const ground = (tx, row) => [tx * TILE + TILE / 2, row * TILE - T.sproutH / 2];
-  const sprouts = [ground(9, A.c1.floor), ground(21, A.c3.floor), ground(16, A.c5.floor)].map(([x, y], i) => ({ kind: 'sprout', id: `sprout${i + 1}`, x, y }));
-  const lamps = [[12, 31], [34, 31], [50, 31], [26, 60], [50, 60], [10, 60], [10, 94], [24, 102], [40, 110], [57, 110], [30, 129], [20, 155], [40, 155], [58, 155], [10, 167], [28, 167], [46, 167]].map(([tx, ty], i) => ({
+  const sprouts = [ground(9, A.c1.floor), ground(9, A.c3.floor), ground(54, A.c4.floor)].map(([x, y], i) => ({ kind: 'sprout', id: `sprout${i + 1}`, x, y }));
+  const lamps = [[12, 31], [34, 31], [50, 31], [26, 60], [50, 60], [10, 60], [10, 94], [24, 102], [40, 110], [57, 110], [30, 127], [20, 155], [40, 155], [58, 155], [10, 167], [28, 167], [46, 167]].map(([tx, ty], i) => ({
     kind: 'lamp',
     id: `lamp${i + 1}`,
     x: tx * TILE + TILE / 2,
@@ -172,7 +171,7 @@ function build() {
   }));
   const parts = [
     ...pipes,
-    { kind: 'valve', id: 'valve1', x: 36 * TILE, y: 46 * TILE - 16, w: 16, h: 16 },
+    { kind: 'valve', id: 'valve1', x: 16 * TILE, y: 38 * TILE - 16, w: 16, h: 16 },
     tank1,
     { kind: 'bucket', id: 'bucket1', ...A.bucket1, drop: 3 * TILE, need: 450 },
     { kind: 'bars', id: 'gate1', flavour: 'gate', from: 'bucket1', ...A.gate1 },
@@ -180,9 +179,7 @@ function build() {
     { kind: 'bars', id: 'door2', flavour: 'door', from: 'wheel2', ...A.door2 },
     { kind: 'bucket', id: 'bucket3', ...A.bucket3, drop: 3 * TILE, need: 550 },
     { kind: 'bars', id: 'gate3', flavour: 'gate', from: 'bucket3', ...A.gate3 },
-    { kind: 'pit', id: 'column', x: col.x, y: col.sill, w: 2, h: col.y1 - col.sill + 1 },
-    { kind: 'bucket', id: 'bucket5', ...A.bucket5, drop: 2 * TILE, need: 450 },
-    { kind: 'bars', id: 'gate5', flavour: 'gate', from: 'bucket5', ...A.gate5 },
+    { kind: 'pit', id: 'column', x: col.x, y: col.sill, w: col.w, h: col.y1 - col.sill + 1 },
     { kind: 'block', id: 'blocks', count: 3, plan: [[[A.gap1.x, A.gap1.y]], st2.map(place), st3.map(place)] },
     ...gems.map(({ stage, ...m }) => m),
     ...sprouts,
@@ -210,7 +207,6 @@ const SPLITS = [
   { event: 'gateOpen', id: 'gate1', say: 'BLOCK' },
   { event: 'doorOpen', id: 'door2', say: 'WHEEL' },
   { event: 'gateOpen', id: 'gate3', say: 'STAIR' },
-  { event: 'gateOpen', id: 'gate5', say: 'COLUMN' },
   { event: 'win', id: 'exit', say: 'EXIT' },
 ];
 const MEDALS = [
@@ -231,23 +227,25 @@ function stages(gems) {
   const chamber3 = { say: 'the third chamber', rest: box(2, 92, 52, 122) };
   const alcove3 = { say: 'the alcove past the third gate', rest: box(54, 108, 62, 122) };
   const chamber4 = { say: 'the fourth chamber', rest: box(12, 154, 62, 161) };
-  const corridor = { say: 'the corridor over the fourth chamber', rest: box(4, 128, 52, 130) };
-  const chamber5 = { say: 'the last chamber', rest: box(2, 166, 34, 176) };
-  const beyond = { say: 'the last chamber past its gate', rest: box(36, 166, 62, 176) };
+  const corridor = { say: 'the corridor over the fourth chamber', rest: box(4, 126, 50, 128) };
+  const foot = { say: 'the foot of the level', rest: box(2, 166, 62, 176) };
   const W1 = ['valve1', 'tank', 'bucket1'];
   const W2 = [...W1, 'wheel2'];
   const W3 = [...W2, 'bucket3'];
   const W4 = [...W3, 'column'];
-  const W5 = [...W4, 'bucket5'];
+  // The corridor over the fourth chamber, on its floor at the doorway.
+  const sill = { x: 44 * TILE, y: AT.column.sill * TILE - T.playerH };
   return [
-    { name: 'start', worked: [], reach: ['valve1', chamber1, ...at(0)], not: [alcove1, chamber2, alcove2, chamber3, alcove3, chamber4, corridor, chamber5, beyond, 'exit', ...later(0)] },
-    { name: 'the first gate open', worked: W1, reach: [alcove1, chamber2, ...at(1)], not: [alcove2, chamber3, alcove3, chamber4, corridor, chamber5, beyond, 'exit', ...later(1)] },
-    { name: 'the second door open', worked: W2, reach: [alcove2, chamber3, ...at(2)], not: [alcove3, chamber4, corridor, chamber5, beyond, 'exit', ...later(2)] },
-    { name: 'the third gate open', worked: W3, reach: [alcove3, chamber4, ...at(3)], not: [corridor, chamber5, beyond, 'exit', ...later(3)] },
-    { name: 'the column full', worked: W4, reach: [corridor, chamber5, ...at(4)], not: [beyond, 'exit', ...later(4)] },
-    { name: 'the last gate open', worked: W5, reach: [beyond, 'exit', ...at(5)], not: [] },
+    { name: 'start', worked: [], reach: ['valve1', chamber1, ...at(0)], not: [alcove1, chamber2, alcove2, chamber3, alcove3, chamber4, corridor, foot, 'exit', ...later(0)] },
+    { name: 'the first gate open', worked: W1, reach: [alcove1, chamber2, ...at(1)], not: [alcove2, chamber3, alcove3, chamber4, corridor, foot, 'exit', ...later(1)] },
+    { name: 'the second door open', worked: W2, reach: [alcove2, chamber3, ...at(2)], not: [alcove3, chamber4, corridor, foot, 'exit', ...later(2)] },
+    { name: 'the third gate open', worked: W3, reach: [alcove3, chamber4, ...at(3)], not: [corridor, foot, 'exit', ...later(3)] },
+    // The column full: floated up in it, out through the doorway at its top and along the corridor.
+    { name: 'the column full', worked: W4, reach: [corridor, ...at(4)], not: [] },
     // Off the main line: the top of the column, flown to from the corridor once the water is up.
-    { name: 'the top of the column', aside: true, worked: W5, reach: gems.filter((m) => m.gold).map((m) => m.id), not: [] },
+    { name: 'the top of the column', aside: true, worked: W4, from: sill, reach: gems.filter((m) => m.gold).map((m) => m.id), not: [] },
+    // And on down the chute at the corridor's end to the foot, and the exit.
+    { name: 'the way down', worked: W4, from: sill, reach: [foot, 'exit', ...at(6)], not: [] },
   ];
 }
 
