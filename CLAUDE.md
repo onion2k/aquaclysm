@@ -16,7 +16,7 @@ is being grown; _What is not held_ is long.
     node serve.mjs            the game at http://localhost:5190 (or $PORT); every session played from it is kept in recordings/
     npm run check             the quick check: every module parses, then steady, rules, lint, golden, jet, down, unstick, slots, sparks, drawn, shapes, reach of every level (its
                               stages on worker threads), the wander's Node check, the recording's two (tools/watch/check.mjs, server.mjs), a level of another size (tools/tall.mjs), the check of the map below, and every kind's Node check, tools/kinds/<k>.mjs
-                              (156 s on 2026-11-15, with five levels)
+                              (200 s on 2026-11-19, with six levels: one to five, and seven, which is 64 by 180)
     npm run land              what a change waits for before it lands: the quick check, then the checks that hold the files it touched
                               since origin/main (tools/touched.js says which), the liquid ones on the GPU, with the time each took.
                               --list says what would run and why and runs nothing; --all runs every one (26 min on 2026-11-15);
@@ -118,8 +118,8 @@ nothing else running.
   It sees the liquid only as sensors (particles counted in boxes), which arrive a few
   steps late with the boxes they were read in. What happened in a step is in `game.events`.
 - **Content:** `src/levels/` (a registry; `one.js` is the level: its tiles, its parts in
-  order, and the `stages` that `tools/reach.mjs` proves), `src/level.js` (what a level is
-  built with), and `src/tuning.js` (every game and liquid number). Light, lens, sound,
+  order, and the `stages` that `tools/reach.mjs` proves; `seven.js`, Dyeworks, is the level of the dyes, the first built tall, and its header says what
+  the liquid showed of it), `src/level.js` (what a level is built with), and `src/tuning.js` (every game and liquid number). Light, lens, sound,
   effects, camera and the picture each keep their knobs in one object at the top of their
   own file (`LIGHTS`, `P`, `S`, `FX`, `CAM`, `DRAW`).
 - **Everything a part is lives on the part, as plain data.** `tools/reach.mjs` saves and

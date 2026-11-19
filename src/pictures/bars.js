@@ -6,6 +6,8 @@ import { seen, snap, inTiles } from './common.js';
 
 export default {
   depth: 40,
+  // Where a wire from a lever ends on it, if a lever drives it (level seven's, which opens the floor of its well): the middle of the bars.
+  socket: (r) => ({ x: Math.round((r.x + r.w / 2) * TILE), y: Math.round((r.y + r.h / 2) * TILE) }),
   // The states a player must tell apart, for tools/shapes.mjs: shut, on its way, and open.
   pairs: [
     { name: 'shut and moving', a: (r) => Object.assign(r, { open: 0, out: 0 }), b: (r) => Object.assign(r, { open: 0.5, out: 0.5 }) },

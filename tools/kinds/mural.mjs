@@ -18,11 +18,12 @@ import picture, { PICTURES } from '../../src/pictures/mural.js';
 import { drawHud } from '../../src/hud.js';
 import { controlsShown, keyCap } from '../../src/settings-screen.js';
 import { KEYS } from '../../src/settings.js';
-import { C } from '../../src/palette.js';
+import { C, LIQUID } from '../../src/palette.js';
 import { T } from '../../src/tuning.js';
 import { check, done, play } from './routing/kit.mjs';
 
-const PALETTE = new Set(Object.values(C).map((s) => s.toLowerCase()));
+// The palette, and the tones the liquids are drawn in (`LIQUID`), which the plate a vessel wears and a picture of the dyes are drawn in, as tools/drawn.mjs holds the pictures of the level to.
+const PALETTE = new Set([...Object.values(C), ...Object.values(LIQUID).flatMap((tones) => Object.values(tones))].map((s) => s.toLowerCase()));
 const SHOWS = ['controls', 'fly', 'valve', 'refuel', 'melt', 'lever', 'fountain', 'bloom', 'down', 'dive', 'pump'];
 
 // A canvas that records rectangles and refuses anything else, as tools/drawn.mjs does.
