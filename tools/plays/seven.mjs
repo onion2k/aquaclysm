@@ -186,9 +186,22 @@ export const beats = [
       check('and the plan names that tile', byId.blocks.plan.flat().some(([x, y]) => x === a[0] && y === a[1]));
       // The yellow runs along the first shelf, piles against its wall and goes down the second gap, onto the first block's twin.
       await waitGame(4);
-      const midway = await liquid('wheel3');
-      const midFill = await part('wheel3', 'p.progress');
-      check('with one block set it is not enough: the yellow runs down the second gap to the drain, and the wheel that wants green is not filled and its gate is shut', !(await part('wheel3', 'p.progress >= 1')) && midFill < 0.3 && (await part('gate3', 'p.open')) === 0, `${midway.n} in it, ${midway.yellow} yellow, ${midway.green} green, fill ${midFill.toFixed(2)}`);
+      // One read, so that everything said of the wheel and its gate is of one step.
+      const mid = await read(async () => {
+        const { TINT } = await import('/src/game.js');
+        const g = sluice.game;
+        const w = g.byId.wheel3;
+        const k = w.slot;
+        const gate = g.byId.gate3;
+        return { time: g.time, progress: w.progress, out: w.out, gateOpen: gate.open, gateOut: gate.out, n: Math.round(sluice.sensors[k * 4]), yellow: Math.round(sluice.sensors[TINT + k * 2]), green: Math.round(sluice.sensors[TINT + k * 2 + 1]) };
+      });
+      const said = `at ${mid.time.toFixed(2)}s: ${mid.n} in the wheel's box, ${mid.yellow} yellow, ${mid.green} green; wheel progress ${mid.progress}, out ${mid.out}; gate open ${mid.gateOpen}, out ${mid.gateOut}`;
+      check('with one block set it is not enough: the wheel that wants green is not wound', mid.progress < 1 && mid.progress < 0.3, said);
+      // Shut is what the game stamps: bars are solid on whole cells, rounded from how far they are open (`solids` in src/parts/bars.js), so a gate
+      // lifted a hundredth (a few strays through the wheel) still stands on every cell it had, and one lifted a cell has opened.
+      const g3 = byId.gate3;
+      const cells = (open) => Math.round(g3.h * 4 * (1 - open));
+      check('and its gate is shut: it stands on every cell it was drawn on', cells(mid.gateOpen) === g3.h * 4, `${said}; ${cells(mid.gateOpen)} of ${g3.h * 4} cells`);
       const tC = await read(() => sluice.game.time);
       const setC = await into(c[0], c[1], 109 * TILE - 2, 15.5 * TILE);
       await walk(22 * TILE, 6);
