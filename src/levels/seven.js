@@ -14,12 +14,12 @@
 //                    floor, the water's beyond the bucket, so that the bucket is seen to take the yellow alone and
 //                    not fill, and both and fill. Its gate opens the way to the hole down.
 //   2. the join      the two streams run in channels of their own, the water's through a flap. A lever, walked
-//                    into, swings the flap and sends the water across to the yellow's cup, where they meet and
+//                    into, swings the flap and opens a gate, and sends the water across to the yellow's cup, where they meet and
 //                    run out over a wheel that wants green, which winds a door.
 //   3. the gutter    the yellow tank over a shelf with a gap in it, a block's size, which the yellow is lost
 //                    through; a block in it sends the yellow along the shelf to a wall, where it falls down a
 //                    second gap that is not for a block, onto a second shelf with a gap in it that is: a block
-//                    there sends it on along that shelf and off its end into the bucket that wants green, which
+//                    there sends it on along that shelf and off its end over the wheel that wants green, which
 //                    the water tank pours into too. Both blocks, or the yellow does not arrive.
 //   4. kept apart    a valve in the yellow's shaft, over a gap in the lid of a well that wants water, opens both
 //                    tanks. With no block in the gap the yellow falls into the well, over which the water falls
@@ -35,7 +35,7 @@
 //     slab to the water's grate, and a few drops of it that splashed out of a cup into the water's stream
 //     turned the whole stream green. A rib on the slab and a pillar down the cup's side hold it.
 //   - A fork's second gap takes what the first leaves it when the run ends in a wall; a gap a run goes
-//     past, with nothing past it to stop it, takes only part (with the first shelf's second gap so, the bucket
+//     past, with nothing past it to stop it, takes only part (with the first shelf's second gap so, the gutter's bucket
 //     filled with the gap open), and so does a gap the run falls into from the side at speed. So the gutter's second gap is under a wall, and its stream falls to a gap under it.
 //   - A well that has gone green goes on turning what comes into it green for as long as anything comes in,
 //     whatever drains: only emptying it all, with the water shut out or let straight through, puts it right.
@@ -46,7 +46,10 @@
 //     flush (twenty flushes in twenty left it green).
 //   - A vessel that keeps what falls into it is spoiled for good by the green of a mistake: a bucket that wants yellow, after the mistake put right,
 //     never opened its gate in 3 runs in 10. A wheel counts only the yellow that falls through it and the green that passes is gone: it opened
-//     it in 10 in 10, 12.7 s after the block. So the vessel of the aside is a wheel.
+//     it in 10 in 10, 12.7 s after the block. So the vessel of the aside is a wheel, and so is the gutter's: its bucket of water turned all green
+//     from a few yellow particles with a block short and filled (one run in twenty-five), and the wheel under it never did in 180 s.
+//   - The flap room's wheel read a quarter wound with the lever off in 3 plays in 45, the lever never thrown and the flap at its first place; the
+//     burst of a tank over the flap alone, 20 starts in a probe, never did it. A gate across the cup's way in, on the lever too, has held it since.
 //
 // Content only, as the levels before are: its tiles, its parts in the order the game steps them, and the
 // `stages` that tools/reach.mjs proves.
@@ -86,7 +89,7 @@ export const AT = {
   hole2: { x0: 10, x1: 11 },
   // 3. The gutter. A shelf two tiles thick across the left of the room with a gap in it, a block's size, under the yellow tank's shaft
   // (A); it ends in a wall, with a second gap in it by the wall (B, not for a block) over a shaft that falls onto a second shelf with a
-  // gap in it for a block (C, under B); that shelf runs on to the bucket, which the water tank pours into too.
+  // gap in it for a block (C, under B); that shelf runs on to the wheel, which the water tank pours over too.
   shelf3: { x0: 2, x1: 16, y: 102 },
   shelf3b: { x0: 8, x1: 22, y: 109 },
   gapA: { x: 4, y: 102 },
@@ -161,7 +164,7 @@ function build() {
   drain(d2.x, 49, F2);
   const w2 = AT.tankW2;
   const y2 = AT.tankY2;
-  const tankW2 = { kind: 'tank', id: 'tankW2', from: 'gate1', ...tank(w2.x0, w2.y0, w2.x1, w2.y1, w2.o0, w2.o1) };
+  const tankW2 = { kind: 'tank', id: 'tankW2', from: 'lever2', ...tank(w2.x0, w2.y0, w2.x1, w2.y1, w2.o0, w2.o1) };
   const tankY2 = { kind: 'tank', id: 'tankY2', from: 'gate1', liquid: 'yellow', ...tank(y2.x0, y2.y0, y2.x1, y2.y1, y2.o0, y2.o1) };
   // The slab: grates under the two mouths; the water's goes into the flap's pocket, the pocket's left way out
   // down to the floor's drain and its right way out down into the cup, the yellow's straight down into the cup.
@@ -197,7 +200,7 @@ function build() {
   // this holds it there if a burst goes over it (the wheel read a quarter wound with the lever off in about one run in twelve, and wound for ever
   // by every such burst, a room that opens by itself).
   const inlet2 = { kind: 'bars', id: 'inlet2', flavour: 'gate', from: 'lever2', x: h2.x + 1, y: h2.y, w: 2, h: 1 };
-  parts.push(tankW2, tankY2, lever2, flap2, inlet2, wheel2, door2);
+  parts.push(lever2, tankW2, tankY2, flap2, inlet2, wheel2, door2);
 
   // 3. The gutter.
   const T3 = top(2);
