@@ -1,6 +1,6 @@
 # Tall: levels that go down, blocks to turn the water, and liquids that mix
 
-State: building, part 8 of 8.
+State: landed on main at 9c304aa, 2026-11-19.
 
 Agreed by the user in plan mode on 2026-11-18. Building is a separate go-ahead, on `sonnet`, by
 the `builder` agent. The plan was drawn up from the tree at `3bd264d`; `main` moved 53 commits
@@ -108,7 +108,7 @@ Decided by me, each written so it can be said no to:
 - [x] M1. The liquid keeps a colour, mixes it and counts it
 - [x] M2. The colours are seen, and a vessel may want one
 - [x] L6. Level six, tall, teaching blocks
-- [ ] L7. Level seven, tall, teaching mixing
+- [x] L7. Level seven, tall, teaching mixing
 
 P first, since it is made in minutes and B, M2 and the levels are built to what is chosen. G1
 then G2, in turn: both go through `src/liquid.js` and `src/post.js`. Then B and M1 side by side,
@@ -712,6 +712,95 @@ blocks.
 Proved as L6 is, with `tools/plays/seven.mjs`, and `tools/pour.mjs` run by hand if a tank's
 mouth is not one already measured.
 
+**Landed on `main` at `9c304aa`, 2026-11-19.** Built by a builder in a worktree and sent back four
+times: over the golden gate, the flush and a wheel turned with its lever off; over a leak in the
+blocks room; over a stray that was the liquid's own; and over a check of the title. The level's
+header in `src/levels/seven.js` says what building it found, and `CLAUDE.md` has the engine's part
+in one sentence.
+
+What was built: five rooms down through the cave, no `sky`. 11,520 tiles, 8 sources (a yellow tank
+and a water tank in each of four rooms), 14,760 particles, 13 gems, 3 blocks, 5 pictures on the
+wall. A room's tanks pour once the way into it is open, and the last room's wait for a valve of
+its own. The play, `tools/plays/seven.mjs`, is six beats and 53 checks: at speed 4 it won at 111
+to 119 s, at speed 1 at 112.5 and 114.8, each with 13 of 13 gems. Medals: gold 80, silver 125,
+bronze 165. No person has played it.
+
+Where it differs from what is written above, and why:
+
+- **Room 1's valves are on the floor, the water's beyond the bucket,** so the yellow alone is seen
+  in the bucket first, counted as nothing, and then both.
+- **Room 3 is two blocks and a covered run.** The yellow falls through a gap in a shelf; a block
+  there sends it along the shelf to a wall and down a shaft onto a second gap; a block there sends
+  it out of the shaft's door, along a run with two weirs, a roof and a tile hanging between the
+  weirs, and off its end onto a wheel that wants green, which the water tank pours over too. The
+  player leaves the pocket by the door up through a hatch in the roof, which is a walkway.
+- **Room 4's one valve opens both tanks, and the mistake can be made and put right.** The valve is
+  up the yellow's shaft, so the likely first play opens it with no block in the gap, and the well
+  goes green. A lever opens the whole floor of the well and shuts it again. The golden gem is past
+  a wheel that wants yellow, not a bucket: a bucket that keeps what falls into it was spoiled for
+  good by the green of a mistake (never opened, 3 runs in 10), and the wheel opened in 10 of 10.
+- **Every vessel beside open air is a wheel but the first.** A little yellow turns all the water it
+  touches green, and green turns water green as yellow does, so a bucket of water with a block
+  short filled from a few drops (one run in twenty-five); a wheel counts only what falls through.
+- **The title pages.** Level seven is the seventh and the grid holds six, so it is on the second
+  page, by the arrow. `src/shell.js` was already built so; `tools/house.mjs` had a check that
+  wanted every level on one page, and now wants the first page, the arrow on and the settings.
+
+What the blocks room found, in the order it was found:
+
+- **A weir stops a run and not a splash.** With one block set the wheel still turned in a few
+  plays in a hundred, and twice wound. A trace of every particle showed yellow leaving the
+  shaft's door in an arc five tiles high, clean over both weirs, and a surge standing two rows
+  under the top of the first shelf's end wall. So the run is roofed and baffled and that wall goes
+  to the ceiling, with a door of hatch. That cured the arcs.
+- **The liquid made drops that never part,** and this was in `src/liquid.js`, not the level. A solid
+  that moved onto particles set every one of them at the middle of the nearest free cell, and
+  particles at one exact place get the same forces for ever. A block set on the running stream
+  left five groups of up to eight, still exactly together three seconds on; about one play in
+  eighty, one of them went through the covered run whole and landed on the wheel. It showed only
+  in plays run one at a time: four at a time, or with the trace, never (0 in 240 plays). Each
+  particle is now set at a place of its own in the cell. `tools/kinds/block/liquid.mjs` holds that
+  none share a place, and failed on the engine as it was, 2 runs in 2. Counted one at a time: 3
+  strays in 242 runs before, none in 250 in a scratch copy with the line, and the play 50 of 50 on
+  the committed tree. That count does not prove a fault this rare gone; the mechanism is the case.
+- **The pocket by the shaft's door can be left.** With both blocks set it is a river under a roof.
+  Measured: the tank is full again three seconds after a burn; jet and right held leaves it in one
+  burn every time, from its middle and from against the weir; the jet alone rises until the head
+  meets the shelf above (feet at 846, the walkway at 848) and falls back.
+
+`npm run land` was run twice on the branch, 29 stages each, in 41 min 45 s and 41 min 50 s on the
+GPU, and neither was green throughout. The house check failed in the first (the title, above) and
+held once mended. The ice kind's check on the CPU adapter failed once in the first ("once the pool
+drains they are out of the water" read a wetness of 0.3 at a bar of 0.3), held alone, 21 of 21,
+and held in the second. The recording's page check failed once in the second (`sluice.record` read
+`sent` 0 with a post in flight, after the server had kept the file), held alone 6 times in 6, and
+had held in the first. Every other stage held in both. The push was the user's word, told of the
+first run's failures. The landing runs were of the branch as it stood on `18a34f4`; `main` had gone
+on by plans and pictures alone, and the quick check was run on the merge itself and held.
+
+The stuck hunt, run on `main` after it landed (`node tools/wander.mjs --gpu --level seven --minutes
+0`, 4 min 49 s): 306 places asked along the play, every stage come to, the play's 53 checks held,
+and it found nothing. 13 places of "kept apart" were left alone, 12 sealed off by a gate that is
+shut at that stage and 1 inside it. The water never lay still at five of the six stages (the tanks
+run), so each was swept at the 45-second limit with 3 to 8 parts in a hundred of it moving.
+
+Owed, found here and not mended:
+
+- **The ice check's bar and the recording check's race.** `tools/kinds/ice/liquid.mjs` reads 0.3 at
+  a bar of 0.3 now and then, on the GPU and on the CPU adapter; `tools/watch/dry.mjs` reads the
+  page's count of posts before the page has had the answer. Each fails a landing run about once
+  in a few.
+- **`tools/perf.mjs` still plays level one only,** so what level seven costs is not measured.
+- What level six's section owes is owed still: the rules' flood, the stuck hunt's `place`, the
+  lists by hand (`TALL_LEVELS` now names `seven` too).
+
+For the user, with the level to play: whether yellow and green read in the cave; how fast they mix
+(`T.mix`); whether the covered run and its walkway read, and whether leaving the pocket up and to
+the right is found; whether opening the last room's valve before setting the block reads as a
+mistake to be put right or as a trap; the medals, which are a script's times; the name. Not tried:
+the CPU adapter beyond the ice and pipe checks, any phone, motion, a ghost and a kept best on this
+level end to end.
+
 ## Out of scope, for the whole plan
 
 - Cataclysm's pressure clock, nasties, guns, acid, filters, drip valves, dissolving blocks and
@@ -736,3 +825,38 @@ After the last part lands: `npm run land` green on `main`; `npm run full` if the
 seven levels with six and seven shut until the one before is cleared; a best run on level six
 replays its ghost to the foot; `node tools/perf.mjs` on the GPU for a played minute of six and
 of seven, against the budget in `tools/perf.json`.
+
+**Run on `main` at `9c304aa`, 2026-11-19,** on the GPU, by the session that merged level seven:
+
+- **`npm run land`:** the two runs on level seven's branch that its section tells of, 29 stages
+  each, and the quick check on the merge itself, which held. No run of all 29 was green
+  throughout: the ice kind's check failed once in the first and the recording's page check once in
+  the second, and each held alone and in the other run. `npm run full` was not asked for.
+- **Every level's play at `--speed 1`,** one at a time: one won at 55.0 s, two at 66.4, three at
+  120.7, four at 70.9, five at 111.3, seven at 113.9, each with no check failed. **Six failed
+  once in the first five runs and twice in nine in all** (the others won at 183.8 to 186.5 s): a
+  block is set at the foot of the column, and thirty seconds later the column is 0.06 full and
+  nothing past it is reached. It is not the liquid's change of that day: on the engine as it was
+  before it, nine runs failed the same way once, and a line added to the play said why, `blockTaken`
+  at the block just set. The play's pilot, rising out of the block's square onto the ledge beside
+  it, is dragged back into it and takes it back. At speed 4 the play held every time it was run
+  that day, nine times. It is owed a mend, below.
+- **The title,** in dry mode with made-up records: with nothing cleared only level one is open;
+  with one to five cleared six is open and seven shut; with six cleared seven is open. The grid
+  shows six and an arrow on, so seven is on the second page.
+- **Level six's ghost:** a run played to the exit (188.8 s) kept a ghost, marked `tall`, of 1,888
+  samples; its deepest y is 1,394, past the 1,023 a wide record holds, in a level 1,440 deep.
+  Played again, it is drawn as it leaves the start, and in its last seconds, with the player set
+  down at the foot, it is drawn walking to the exit, last seen at 368, 1394 beside the exit at 400.
+- **`tools/perf.mjs` was not run for six or seven:** it plays level one's scenes only, as level
+  six's section says. What either level costs with the particles it now has is not measured.
+
+Owed from this, beside what the levels' sections owe:
+
+- **Level six's play is not steady at real speed,** about one run in five: its step out of the block
+  at the column's foot (`steer.fly` to the ledge, in the beat "the third gate open") lets the stream
+  drag the pilot back into the block. Whether a person is dragged back the same way is not known;
+  if they are, they have the block in hand again and it costs them time.
+- **Two checks fail a landing run now and then and hold alone:** `tools/kinds/ice/liquid.mjs` at its
+  bar of 0.3, and `tools/watch/dry.mjs`, which reads the page's count of posts before the page has
+  had the server's answer.
