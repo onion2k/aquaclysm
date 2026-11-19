@@ -16,7 +16,7 @@ is being grown; _What is not held_ is long.
     node serve.mjs            the game at http://localhost:5190 (or $PORT); every session played from it is kept in recordings/
     npm run check             the quick check: every module parses, then steady, rules, lint, golden, jet, down, unstick, slots, sparks, drawn, shapes, reach of every level (its
                               stages on worker threads), the wander's Node check, the recording's two (tools/watch/check.mjs, server.mjs), a level of another size (tools/tall.mjs), the check of the map below, and every kind's Node check, tools/kinds/<k>.mjs
-                              (200 s on 2026-11-19, with six levels: one to five, and seven, which is 64 by 180)
+                              (156 s on 2026-11-15, with five levels; 200 s on 2026-11-19, with six, level six's proof 13 s of it)
     npm run land              what a change waits for before it lands: the quick check, then the checks that hold the files it touched
                               since origin/main (tools/touched.js says which), the liquid ones on the GPU, with the time each took.
                               --list says what would run and why and runs nothing; --all runs every one (26 min on 2026-11-15);
@@ -268,7 +268,7 @@ Every path a new thing can reach:
   size)` makes the grid, the counts and the mask again when the size is another; the post pass's
   `useLevel(level)` makes its memory of wetness and its map of what lets light through again, after the liquid
   is reset (its shaders read the grid's size from the textures they are bound to, never from text);
-  `camera.reset(size)` moves its edges. `createLiquid`, `createPost`, `createCamera`, `createRecorder`,
+  `camera.reset(size)` moves its edges. Level six is the first level of 64 by 180. `createLiquid`, `createPost`, `createCamera`, `createRecorder`,
   `cleanGhost`, `seeThrough`, `iceField`, `iceInReach` and `surfaceOf` are handed a size and have none of
   their own to fall back on: one that is not handed it throws. A tall level wants a place to rest at
   least every flight's length (under three seconds' fall) for the proof, and a drain within a tile
@@ -486,6 +486,24 @@ Every path a new thing can reach:
   (a particle count under each gap: 140 to 209 under A and 0 under B before, 0 under A and 119 to 132 under B after, in
   `tools/kinds/block/liquid.mjs`). Water also skips a gap it runs along a shelf to at speed: put a gap under the stream, not
   down a run from it. Nothing checks that a gap in a level is block-sized: that is the level's builder's. The proof stands no block.
+- **Level six, Spillway, is the first tall level** (`src/levels/six.js`, 64 by 180: a terrace in the sun with the tank, and five
+  rooms down, three blocks), and its file's header says what building it found, each on the GPU, for the next level with blocks or
+  of that shape. One stream goes down it: every room's floor is the mouth of a pipe that lays its water at the head of the next
+  room's shaft, so whichever way a block sends the stream it goes on, a wrong block costs time, and a block taken back or brought
+  by a press with none in hand starves nothing below. **A stream drags the player** (the game takes half the mean speed of the
+  water in their box), so a gap met under a stream that has come only a short way cannot be hovered into: a stair of gaps is
+  plugged from its last gap to its first. **An open gap leaks** a fifth to a third of the stream (a wheel winds in 74 s with only the second gap of its stair plugged, a bucket
+  fills in 43 s with only the first of three), and a wheel sums and a bucket keeps all that falls on them. It is cured in the drawing:
+  a weir beside every gap and a second five tiles on, each hole that feeds a gap one tile wide over the half furthest from its weir, so
+  that nothing opens in 180 s with a block short (level six's file has the table). **A weir is stamped by a part**, a door of `bars`
+  that nothing opens: **the rules' flood cannot see water rise over a wall or fill a basin and run over**, so a weir drawn in tiles
+  made every vessel below it "fed by nothing". The column the player floats up has its foot out of the block's `plan` and no gate at
+  its own foot, for the same reason. **A block is taken back at a touch,** so a player who sets one from a hover and flies up into the water
+  it holds lets that water go: they rise out of its square and stand beside it. **A column the player floats up is four tiles
+  wide**: at two their own body displaces the water and drags them down. A play sets each block from a hover begun at a landing,
+  which fills the tank, and lands on a ledge from over it, never flying to it from under it. **A stage's `reach` names where the level
+  goes on, not the room a one-way drop has left behind** (the stuck hunt asks every place a stage names from every place of the stage,
+  and a chute is not flown back up), and **a tank over a shaft is grated over its mouth**, or a player can fly up into it once it is open.
 - **What the player holds.** `game.kit` (gifts) and `game.pack` (the jetpack's numbers as
   multiples of `T`'s). A level's `assumes` and a stage's `holds` change what
   `tools/reach.mjs` proves.

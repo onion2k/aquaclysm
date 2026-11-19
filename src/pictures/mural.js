@@ -36,6 +36,8 @@ const VALVE = ['..XXX..', '.X.X.X.', 'X..X..X', 'XXXWXXX', 'X..X..X', '.X.X.X.',
 const BURST = ['Y...Y', '.Y.Y.', '..W..', '.Y.Y.', 'Y...Y'];
 const SPROUT = ['M...M', '.M.M.', '..G..', '..G..', '..G..'];
 const FLOWER = ['..RRR..', '.RYYYR.', '.RYWYR.', '.RYYYR.', '..RRR..', '...G...', '.MMG...', '...GMM.', '...G...'];
+// A block, as a key cap carries it when it is handed no key: a square outline, five by five.
+const BLOCK_CAP = ['XXXXX', 'X...X', 'X...X', 'X...X', 'XXXXX'];
 // A key cap's arrow, five by five, pointing up; the others are it turned.
 const ARROW_UP = ['..X..', '.XXX.', 'XXXXX', '..X..', '..X..'];
 const ARROW_LEFT = ['..X..', '.XX..', 'XXXXX', '.XX..', '..X..'];
@@ -92,7 +94,7 @@ function cap(p, x, y, face, down = false) {
   p.spr(face, x + 2 + Math.floor((5 - face[0].length) / 2), y + 1, down ? C.night : C.white);
 }
 // What the caps carry when the drawing is handed nothing: arrows.
-const ARROWS = { left: ARROW_LEFT, right: ARROW_RIGHT, jet: ARROW_UP, down: ARROW_DOWN };
+const ARROWS = { left: ARROW_LEFT, right: ARROW_RIGHT, jet: ARROW_UP, down: ARROW_DOWN, place: BLOCK_CAP };
 // The rows a cap is to carry: what was handed, if it is a picture that fits, or the arrow.
 const capOf = (caps, k) => {
   const r = caps?.[k];
@@ -513,6 +515,12 @@ export const PICTURES = {
   down: downBy('keys', burning),
   downPad: downBy('pad', burning),
   downThumbs: downBy('thumbs', burning),
+  // A block set in a gap: the control for it on the left as it is worked, and on the right the figure going into the gap
+  // in a shelf that a stream falls through, the block set there, and the stream held on it and sent along the shelf into
+  // a bucket. Drawn three ways, as the down burn is, and one size with it.
+  block: blockBy('keys'),
+  blockPad: blockBy('pad'),
+  blockThumbs: blockBy('thumbs'),
   // The dive: the figure afloat in water, then the control for down as bound pressed, the flame lit
   // over the pack, and the figure going down under the water, deeper with each move. Drawn three
   // ways, as the down burn is, and one size with it.
@@ -558,6 +566,74 @@ function downBy(way, doing) {
     move(p, m, caps) {
       DOWN_CONTROL[way](p, m, caps);
       doing(p, m);
+    },
+  };
+}
+
+// The control for placing a block on the left of a picture, as it is worked: a key cap, the pad's X (its face carries what it
+// was handed) or the round button carrying a block. Pressed from move 1 on.
+const BLOCK_ROUND = ['XXX', 'X.X', 'XXX'];
+const BLOCK_CONTROL = {
+  keys(p, m, caps) {
+    cap(p, 6, 14, capOf(caps, 'place'), m > 0);
+    if (m > 0) p.spr(FINGER, 9, 10);
+  },
+  pad(p, m, caps) {
+    // The pad's body, its d-pad on the left, and its X on the right, lit while it is pressed.
+    p.rect(2, 7, 18, 20, C.slate);
+    p.rect(2, 7, 18, 1, C.steel);
+    p.rect(5, 15, 7, 3, C.night);
+    p.rect(7, 13, 3, 7, C.night);
+    p.rect(13, 14, 5, 5, m > 0 ? C.yellow : C.night);
+    p.spr(capOf(caps, 'place'), 13, 14, m > 0 ? C.night : C.silver);
+    if (m > 0) p.spr(FINGER, 13, 10);
+  },
+  thumbs(p, m) {
+    round(p, ROUND11, 4, 10, BLOCK_ROUND, m > 0);
+    if (m > 0) p.spr(THUMB, 6, 22);
+  },
+};
+
+// A picture of the lesson of the block: the control on the left as it is worked, and on the right a shelf with a gap in it and a
+// stream falling through the gap (move 0), the figure flying into the gap and the control pressed (1), the block set there and the
+// figure gone, the stream held on it and running along the shelf (2), and the water falling into a bucket (3), where it rests.
+function blockBy(way) {
+  return {
+    w: 46,
+    h: 34,
+    moves: 4,
+    still: 3,
+    controls: true,
+    base() {},
+    move(p, m, caps) {
+      BLOCK_CONTROL[way](p, m, caps);
+      // The shelf, with its gap, and the spout the stream falls from.
+      for (const [x, w] of [[24, 8], [38, 6]]) {
+        p.rect(x, 16, w, 1, C.green);
+        p.rect(x, 17, w, 2, C.steel);
+      }
+      p.rect(31, 0, 8, 3, C.steel);
+      const stream = (y0, y1, x = 34) => {
+        p.rect(x, y0, 2, y1 - y0, C.sky);
+        p.rect(x + 1, y0, 1, y1 - y0, C.cyan);
+      };
+      if (m < 2) stream(3, 34);
+      if (m === 0) figure(p, 'stand', 26, 8);
+      if (m === 1) figure(p, 'fly', 32, 13);
+      if (m >= 2) {
+        // The block in the gap: planks.
+        p.rect(32, 15, 6, 4, C.orange);
+        p.rect(32, 17, 6, 1, C.red);
+        stream(3, 15);
+        p.rect(38, 15, 5, 1, C.sky);
+        figure(p, 'stand', 26, 8);
+      }
+      if (m === 3) {
+        p.rect(43, 15, 1, 13, C.sky);
+        p.rect(40, 28, 5, 6, C.red);
+        p.rect(41, 29, 3, 4, C.blue);
+        p.rect(41, 29, 3, 1, C.cyan);
+      }
     },
   };
 }
@@ -611,6 +687,7 @@ const WAYS = {
   controls: { keys: 'keys', pad: 'pad', thumbs: 'thumbs' },
   down: { keys: 'down', pad: 'downPad', thumbs: 'downThumbs' },
   dive: { keys: 'dive', pad: 'divePad', thumbs: 'diveThumbs' },
+  block: { keys: 'block', pad: 'blockPad', thumbs: 'blockThumbs' },
 };
 const pictureOf = (m, touch, shown) => {
   const ways = WAYS[m.show];
