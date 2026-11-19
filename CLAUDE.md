@@ -266,7 +266,7 @@ Every path a new thing can reach:
   size)` makes the grid, the counts and the mask again when the size is another; the post pass's
   `useLevel(level)` makes its memory of wetness and its map of what lets light through again, after the liquid
   is reset (its shaders read the grid's size from the textures they are bound to, never from text);
-  `camera.reset(size)` moves its edges. `createLiquid`, `createPost`, `createCamera`, `createRecorder`,
+  `camera.reset(size)` moves its edges. Level six is the first level of 64 by 180. `createLiquid`, `createPost`, `createCamera`, `createRecorder`,
   `cleanGhost`, `seeThrough`, `iceField`, `iceInReach` and `surfaceOf` are handed a size and have none of
   their own to fall back on: one that is not handed it throws. A tall level wants a place to rest at
   least every flight's length (under three seconds' fall) for the proof, and a drain within a tile
@@ -451,6 +451,20 @@ Every path a new thing can reach:
   (a particle count under each gap: 140 to 209 under A and 0 under B before, 0 under A and 119 to 132 under B after, in
   `tools/kinds/block/liquid.mjs`). Water also skips a gap it runs along a shelf to at speed: put a gap under the stream, not
   down a run from it. Nothing checks that a gap in a level is block-sized: that is the level's builder's. The proof stands no block.
+- **Level six, Spillway, is the first tall level** (`src/levels/six.js`, 64 by 180: a terrace in the sun with the tank, and five
+  rooms down, three blocks), and its file's header says what building it found, each on the GPU, for the next level with blocks or
+  of that shape. One stream goes down it: every room's floor is the mouth of a pipe that lays its water at the head of the next
+  room's shaft, so whichever way a block sends the stream it goes on, a wrong block costs time, and a block taken back or brought
+  by a press with none in hand starves nothing below. **A stream drags the player** (the game takes half the mean speed of the
+  water in their box), so a gap met under a stream that has come only a short way cannot be hovered into: a stair of gaps is
+  plugged from its last gap to its first. **An open gap leaks** about a hundredth of the stream over to the next, so a vessel
+  fed through a stair asks for more than a trickle gives (550 and 900 there, the plugged stair reading 640 to 830). **The rules'
+  flood cannot see water rise over a wall or fill a basin and run over**: a weir beside each gap stopped most of the leak and
+  every vessel below it was called fed by nothing, and the column the player floats up has its foot out of the block's `plan` and
+  no gate at its own foot. **A block is taken back at a touch,** so a player who sets one from a hover and flies up into the water
+  it holds lets that water go: they rise out of its square and stand beside it. **A column the player floats up is four tiles
+  wide**: at two their own body displaces the water and drags them down. A play sets each block from a hover begun at a landing,
+  which fills the tank, and lands on a ledge from over it, never flying to it from under it.
 - **What the player holds.** `game.kit` (gifts) and `game.pack` (the jetpack's numbers as
   multiples of `T`'s). A level's `assumes` and a stage's `holds` change what
   `tools/reach.mjs` proves.

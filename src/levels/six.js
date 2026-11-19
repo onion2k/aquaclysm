@@ -1,5 +1,54 @@
-// Level six, Spillway: blocks, in the first tall level. WORK IN PROGRESS.
-import { sheet, maskOf, TILE, ROCK, METAL, GLASS, GRATE, DRAINPIT, HATCH, EMPTY } from './grid.js';
+// Level six, Spillway: blocks, in the first tall level (64 tiles across and 180 down, as plans/tall.md says a tall level is). A
+// block is two tiles square, stops water and not the player, and a gap meant for one is the same size, in a floor two tiles
+// thick. It assumes the twin burner and the magnet, as level five does, and is finishable with the jet, the down burn and
+// walking alone. Content only, as the levels before it are: its tiles, its parts in the order the game steps them (the pipes
+// first, since a pipe names itself in the mask's four high bits), and the `stages` that tools/reach.mjs proves.
+//
+// One tank on a terrace in the sun at the top and one stream worked down the level, through five rooms. Every room is a cave
+// with its machine in the rock over it and, for a floor, a long grate that is the mouth of the pipe laying the room's water at
+// the head of the next room's shaft. So whichever way a block sends the stream it goes on down the level: a wrong block costs
+// time and nothing else, and a block taken back, or brought by a press with none in hand, never starves a room below. The way
+// down for the player is the chute at the end of each room, a hole in its floor past the gate or door the room's water opens.
+//
+//   1. met alone    the valve on the ledge in the first chamber opens the tank on the terrace, and its stream falls through a gap in
+//                   the chamber's roof and is lost. A wall picture shows the key as bound and a block in a gap. One block in the
+//                   gap stands the stream on it and sends it along a tunnel into a bucket, whose gate opens the way on
+//   2. asked for    a stair of two gaps running left, the second under the hole the first sends the water to, and a wheel under
+//                   the second's hole that winds a door. Plugged from the second to the first, the stream runs down the stair
+//                   and winds the wheel. The first gap is a stream's, and a stream falling through a gap drags the player down
+//                   with it, so the lower gap is plugged first, while it is dry
+//   3. taken back   a stair of three running right, a bucket at its end under the last hole. Every block is set above by now,
+//                   and a press with none in hand brings the oldest to where the player hovers: three presses plug the three
+//                   gaps, lower first, and the stream runs the length of the stair into the bucket, which opens its gate
+//   4. combined     a column four tiles wide and twenty-four rows deep with a gap at its foot, which the stream falls the length
+//                   of. A block in the gap stands the water in the column, which lifts the player, on the ledge beside the
+//                   block, to a doorway at its top, a sill 192 pixels over the foot (a held climb is 158), and out along a
+//                   corridor. The golden gem is at the top of the column, off the way on
+//   5. the foot     a chute at the corridor's end drops the player to the foot of the level, and the exit
+//
+// What building it found, each on the real liquid on the GPU, for the next level with blocks and a tall one:
+//
+//   - A stream drags the player (the game takes half the mean speed of the water in their box). A gap met under a stream that
+//     has only come a short way, the second of a stair under the first's hole, cannot be hovered into: so a stair is plugged
+//     from its last gap to its first, and the first gap, under a stream that has fallen the length of a shaft, can be.
+//   - A gap is hovered into from below, from a ledge or the floor that gives the player a full tank: a climb to it that begins
+//     with a hover leaves nothing to hold the press with. Every press in the play is made from a landing.
+//   - An open gap leaks: about a hundredth of the stream splashes and creeps over it to the next one (one gap open in a stair of
+//     three, the bucket at its end read 0.84 of 350 in eighteen seconds). So what a stair feeds asks for more than a trickle
+//     gives: 550 for the bucket, 900 for the wheel; the plugged stair reads 640 to 830 in its bucket within ten seconds. A weir a
+//     tile high next to each gap cut the leak to a fifth, but the rules' flood cannot see water rise over a wall, so `checkLevel`
+//     called every vessel below it fed by nothing, and they were taken out.
+//   - The rules' flood cannot see a basin fill and run over. The foot of the column is therefore not in the block's `plan`
+//     (planned, it would stand the water on the block for ever and everything below it would be fed by nothing), and the level
+//     has no gate at its foot: a bucket under the column's overflow cannot pass the rules, and one under what the open gap lets
+//     through fills long before the player comes.
+//   - A block is taken back at a touch, so a player who sets one from a hover in its gap and flies up into the water it holds
+//     touches it again and lets the water go. They rise out of its square, and stand on the ledge of the column's floor beside it.
+//   - A column the player floats up is four tiles wide: at two, their own body displaces the water, the mean speed the game reads
+//     in their box is downward, and the water drags them down at the foot however long the jet is held.
+//   - A flight begins with a landing, which fills the tank: a pilot that is asked for a hover or a climb from a hover burns the
+//     tank to nothing in the first of them and falls back, and a ledge is landed on from over it, never flown to from under it.
+import { sheet, maskOf, TILE, ROCK, EMPTY } from './grid.js';
 import { T } from '../tuning.js';
 
 // A staircase of gaps for blocks. A stream falls down a shaft two tiles wide onto the gap `A` of the first slab; with a
@@ -209,14 +258,17 @@ const SPLITS = [
   { event: 'gateOpen', id: 'gate3', say: 'STAIR' },
   { event: 'win', id: 'exit', say: 'EXIT' },
 ];
+// The clock a run has to beat for each medal, in seconds, best first, set as plans/levels.md says from the builder's own clean run:
+// tools/plays/six.mjs on the GPU, 2026-11-19, four runs in a row reached the exit at 137.3, 137.1 and 137.2 seconds at speed 4 and
+// 135.8 at speed 1, with every gem and every bloom, the golden gem among them; gold a little under that, silver half as long
+// again and bronze twice. No person has played against these.
 const MEDALS = [
-  { name: 'gold', time: 100 },
-  { name: 'silver', time: 150 },
-  { name: 'bronze', time: 200 },
+  { name: 'gold', time: 125 },
+  { name: 'silver', time: 205 },
+  { name: 'bronze', time: 275 },
 ];
 
 function stages(gems) {
-  const due = (n) => gems.filter((m) => m.stage <= n).map((m) => m.id);
   const at = (n) => gems.filter((m) => m.stage === n && !m.gold).map((m) => m.id);
   const later = (n) => gems.filter((m) => m.stage > n).map((m) => m.id);
   const box = (x0, y0, x1, y1) => [x0 * TILE, y0 * TILE, x1 * TILE, y1 * TILE];

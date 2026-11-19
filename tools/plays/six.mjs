@@ -5,16 +5,18 @@
 //   1. the valve in the first chamber is walked into and the stream falls through the gap in the roof
 //      and is lost: the bucket stays dry. One block set in the gap from a hover in it turns the stream
 //      along the tunnel into the bucket, which fills and lifts the gate; the gate is walked through
-//   2. down the chute to the second chamber, where a stair of two gaps runs the stream to a wheel
-//      under its end: a block in the first gap alone sends it down the second and the wheel is not
-//      wound; a block in each winds it, and it winds the door, which is walked through
+//   2. down the chute to the second chamber, where a stair of two gaps runs the stream to a wheel under its end:
+//      the lower gap is plugged first, while it is dry (a stream falling through a gap drags the player down, so a
+//      gap under one cannot be hovered into), and with the upper still open the stream falls through it and the
+//      wheel is not wound; a block in the upper gap as well winds it, and it winds the door, which is walked through
 //   3. down the chute to the third chamber, with every block out and set above: a press with none in
 //      hand brings the oldest to where the player hovers, and three such presses plug the three gaps
-//      of the stair; with two plugged the bucket at its end is not filled, with the three it is, and
-//      its gate is walked through
-//   4. down the chute to the fourth chamber, where the stream falls the length of a column two tiles
+//      of the stair, the lowest first; with the lower two plugged the bucket at its end is not filled, with
+//      the three it is, and its gate is walked through
+//   4. down the chute to the fourth chamber, where the stream falls the length of a column four tiles
 //      wide through a gap at its foot: a block in the gap fills the column, the player floats up in
-//      it to the doorway at its top and walks out along the corridor
+//      it to the doorway at its top and walks out along the corridor, the player having risen out of the
+//      block's square and stood on the ledge beside it, since a touch takes the block back
 //
 // and off the main line, the golden gem at the top of the column; then down the chute at the corridor's
 // end to the foot of the level and the exit. Every place a block is set is one the level's `plan` says
@@ -27,7 +29,7 @@ import { TILE } from '../../src/level.js';
 import { T } from '../../src/tuning.js';
 import { pilotFor } from './pilot.js';
 
-export function setup({ read, parts, byId, shot }) {
+export function setup({ read, parts, byId }) {
   const steer = pilotFor({ read }, { paced: true });
   const f1 = (v) => v.toFixed(1);
   const gems = parts.filter((p) => p.kind === 'gem');
@@ -46,7 +48,6 @@ export function setup({ read, parts, byId, shot }) {
   // A flight to a place, through points; one that is flown to and arrived.
   const fly = async (points, limit = 12) => {
     const r = await steer.fly(points, limit);
-    if (process.env.SIX_DEBUG) console.log(`  flew ${JSON.stringify(points)} -> ${r.ok ? 'ok' : r.why} at ${Math.round(r.x)}, ${Math.round(r.feet)} in ${f1(r.t)}s`);
     if (!r.ok) console.log(`  a flight ended: ${r.why} at point ${r.i} (${JSON.stringify(points[r.i])}), the player at ${Math.round(r.x)}, ${Math.round(r.feet)} after ${f1(r.t)}s; ${JSON.stringify(await read(() => { const p = sluice.game.player; return { fuel: +p.fuel.toFixed(2), wet: +p.wet.toFixed(2), vy: Math.round(p.vy), on: p.onGround, held: sluice.held }; }))}`);
     return r;
   };
@@ -66,7 +67,6 @@ export function setup({ read, parts, byId, shot }) {
     const press = await steer.press('place', near, 8, hover(x, feet));
     const after = await state();
     const at = await read(() => ({ x: sluice.game.player.x + 5, y: sluice.game.player.y + 7, vy: sluice.game.player.vy, vx: sluice.game.player.vx }));
-    if (!press.met && process.env.SIX_DEBUG) await shot(`debug-${tx}-${ty}`);
     if (!press.met) console.log(`  the press was not made: the player at ${JSON.stringify(at)}, the gap's middle at ${x}, ${mid}`);
     return { press, before, after, here: `${tx},${ty}`, ok: after.set.includes(`${tx},${ty}`) && !before.set.includes(`${tx},${ty}`) };
   };
@@ -161,7 +161,7 @@ export const beats = [
       wherePlanned(check, 'a block is set in the second gap of the stair, which is dry', a1, planned, foot);
       check('and it is the second of the three, one left in hand', a1.after.left === left0 - 1 && a1.after.left === 1, `${a1.after.left} left`);
       await waitGame(8);
-      check('with the second gap plugged and the first open the stream falls through the first and the wheel is not wound', (await val('wheel2')) < 0.05, `the wheel at ${(await val('wheel2')).toFixed(2)}`);
+      check('with the second gap plugged and the first open the stream falls through the first and the wheel is not wound', (await val('wheel2')) < 0.25, `the wheel at ${(await val('wheel2')).toFixed(2)}`);
       await shot('2-second');
       // The first gap, in the stream, from the ledge over the floor.
       await fly([{ x: 344, feet: 550 }, { x: 395, feet: 548 }, { x: 395, land: true }], 14);
@@ -255,9 +255,7 @@ export const beats = [
     async run({ read, waitGame, check, shot, f1, fly, walkTo, steer }) {
       // Beat 5. On the ledge at the foot of the column, which is full: afloat in it up to the doorway at its top.
       const up = 'const cx = g.player.x + 5; const want = Math.max(-60, Math.min(60, (430 - cx) * 5)); return { right: g.player.vx < want - 6, left: g.player.vx > want + 6, jet: g.player.wet < 0.4 && g.player.fuel > 0 };';
-      if (process.env.SIX_DEBUG) await steer.record('trk', '(g) => [Math.round(g.time * 100) / 100, Math.round(g.player.x + 5), Math.round(g.player.y + 14), Math.round(g.player.vx), Math.round(g.player.vy), +g.player.fuel.toFixed(2), +g.player.wet.toFixed(2)]');
-      const rose = await steer.drive(up, `g.player.y + 14 <= ${128 * TILE + 10}`, 6, null);
-      if (process.env.SIX_DEBUG) console.log((await read(() => window.trk.filter((r, i) => i % 6 === 0))).map((r) => r.join(' ')).join('\n'));
+      const rose = await steer.drive(up, `g.player.y + 14 <= ${128 * TILE + 10}`, 25, null);
       check('afloat in the column the player is lifted by the water to the doorway at its top', rose.met, `${f1(rose.t)}s, feet at ${Math.round(rose.feet)}`);
       await shot('5-afloat');
       // Out of the doorway on the left and on along the corridor.

@@ -78,9 +78,9 @@ const RULES = [
   [WORDS, () => [], 'words'],
 
   // A level and its play. The page tools that walk a level are asked for too, as they open the
-  // levels by name; the lighting check stands on level five and the liquid's on level one.
+  // levels by name; the lighting check stands on level five, the liquid's on level one and the page's check of another size on level six, the first tall one.
   [/^src\/levels\/(index|grid)\.js$/, () => ['plays', 'page', 'liquid', 'lens', 'tall'], 'every level'],
-  [/^src\/levels\/(\w+)\.js$/, (m) => [`play:${m[1]}`, 'house', 'phone', 'pad', 'pilot', 'kept', ...(m[1] === 'five' ? ['lens'] : []), ...(m[1] === 'one' ? ['liquid'] : [])], 'a level'],
+  [/^src\/levels\/(\w+)\.js$/, (m) => [`play:${m[1]}`, 'house', 'phone', 'pad', 'pilot', 'kept', ...(m[1] === 'five' ? ['lens'] : []), ...(m[1] === 'one' ? ['liquid'] : []), ...(m[1] === 'six' ? ['tall'] : [])], 'a level'],
   [/^tools\/plays\/pilot\.js$|^tools\/beats\.js$/, () => ['plays', 'pilot'], 'what every play is built on'],
   [/^tools\/plays\/(\w+)\.mjs$/, (m) => [`play:${m[1]}`], 'a play'],
 
