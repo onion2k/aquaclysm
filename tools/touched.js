@@ -15,9 +15,10 @@ import { readdirSync } from 'node:fs';
 import { LEVELS } from '../src/levels/index.js';
 import { buildLevel } from '../src/level.js';
 
-// The liquid checks that are not steady on the GPU (CLAUDE.md, "What is not held"): a bar read a
-// hundredth out, four runs in five for the ice and one in five for the pipe.
-export const SOFT = ['ice', 'pipe'];
+// The liquid checks that are not steady on the GPU (CLAUDE.md, "What is not held"): the pipe's, one
+// run in five. The ice's was here too, four runs in five, until its fault was found in the check
+// (a reading under its bar said to two places and then asked again) and mended.
+export const SOFT = ['pipe'];
 
 // A kind whose check on the real liquid is another's: the flap and the tipper are worked
 // together at a fork, and a field of ice is the ice's.

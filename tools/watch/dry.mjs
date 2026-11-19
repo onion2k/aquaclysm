@@ -53,6 +53,9 @@ const said = (run, type) => !!run?.events.some((e) => e[3] === type);
 const sid = (tool) => tool.read(() => sluice.record.recording.id);
 const keyboard = (tool) => tool.page.keyboard;
 const state = (tool) => tool.read(() => sluice.shell.state);
+// The page counts a post as sent when the server's answer has come back to it, and the server keeps the file before it answers: a count read as
+// soon as the file is there may be of a post still in flight. This waits until none is, for five seconds at most.
+const answered = (tool) => tool.page.waitForFunction(() => !sluice.record.sending, null, { timeout: 5000 }).then(() => true, () => false);
 
 const a = await open({ mode: 'dry', level: 'one', recordings: dir });
 const extra = [];
@@ -77,8 +80,9 @@ try {
   check('held has an entry with the right bit', heldWith(one, 'right'));
   check('and the samples hold the right control as held', !!one && readSamples(one).some((s) => s.held.right));
   check('there is a pause mark', marks(one).includes('pause'), marks(one).join());
+  await answered(a);
   const api = await a.read(() => ({ sent: sluice.record.sent, off: sluice.record.off, sending: sluice.record.sending }));
-  check('sluice.record says it has sent, and is not off', api.sent >= 1 && api.off === false, JSON.stringify(api));
+  check('sluice.record says it has sent, once the server has answered, and is not off', api.sent >= 1 && api.off === false && api.sending === false, JSON.stringify(api));
 
   // Resume, a hop with the jet, a pause.
   await keyboard(a).press('Escape');
@@ -156,6 +160,7 @@ try {
   const idB = await sid(b);
   const sent0 = await b.read(() => sluice.record.sent);
   await b.waitGame(31);
+  await answered(b);
   const quiet = await b.read(() => ({ sent: sluice.record.sent, state: sluice.shell.state, off: sluice.record.off }));
   check('thirty seconds of play with nothing pressed posts by itself', sent0 === 0 && quiet.sent >= 1 && quiet.state === 'playing' && quiet.off === false, `sent ${sent0} then ${quiet.sent}`);
   r = await until(idB, (r) => r.runs[0]?.samples.length >= 7 * 100);

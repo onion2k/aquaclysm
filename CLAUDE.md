@@ -589,9 +589,12 @@ baseline or a tolerance. Each was seen to fail with a bug put back.
   leaves little room under the rectangle ceiling: 680 of 700 at the most. Level five has no
   sky. The sparks still keep a palette of their own (`src/fx.js`), and a few colours are
   written as `rgba()` where they are used: "colours said once" in `plans/bright.md` is not built.
-- **Two liquid checks are not steady on the GPU,** on `main` as here: `tools/kinds/ice/liquid.mjs
-  --gpu` failed 4 runs in 5 (a bar of 0.3 read as 0.29 or 0.3), and `tools/kinds/pipe/liquid.mjs
-  --gpu` 1 in 5. `npm run full` runs them on the CPU adapter.
+- **One liquid check is not steady on the GPU:** `tools/kinds/pipe/liquid.mjs --gpu` failed 1 run in 5, and the
+  landing run plays it on the CPU adapter (`SOFT` in `tools/touched.js`), as `npm run full` does. The ice's was the
+  other, 4 runs in 5, and its fault was in the check: the dive stops at the first reading of the player's wetness under
+  0.3, said it to two places, and asked the bar again of what it had said, so a 0.297 failed as "0.3". It asks the
+  reading itself now (2026-11-19: 10 of 10 on the GPU, four of them readings the old check would have failed, and 3
+  of 3 on the CPU adapter), and the landing run plays it on the GPU.
 - **Motion is unseen.** Every picture looked at was a still.
 - **The report's thresholds were set on made-up recordings and two real sessions** (2026-11-15: a
   clean play of level one, and one with a dry tank burnt five times by the first valve). What a
