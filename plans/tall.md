@@ -1,6 +1,6 @@
 # Tall: levels that go down, blocks to turn the water, and liquids that mix
 
-State: building, part 4 of 8.
+State: building, part 6 of 8.
 
 Agreed by the user in plan mode on 2026-11-18. Building is a separate go-ahead, on `sonnet`, by
 the `builder` agent. The plan was drawn up from the tree at `3bd264d`; `main` moved 53 commits
@@ -29,6 +29,14 @@ Decided by the user, asked the same day:
   `plans/more-levels.md` (Counterweight, Greenhouse, Glacier, Tidewater, Sluice) follow as eight
   to twelve, each laid out tall. They stay that plan's, and stay paused.
 - **Mixed liquid that drains comes back to its tank as its own colour.**
+- **A block is two tiles square, and a gap meant for one is the same size.** Said on 2026-11-18,
+  on seeing a block one tile square built: "The block should be big enough to plug a gap and
+  redirect the flow, else it's not going to be possible to use them to control where the water
+  goes. Note that gaps where the player is meant to stop the water and the blocks the player
+  places to do that should be the same size." Two tiles square, the size of the hole the body
+  can fly into, was my reading of it, and they said "2x2 is good".
+- **A press sets the block at the middle of the body,** not under the feet: asked which on
+  2026-11-18, they said "As built". It is still taken back by flying through it.
 
 Decided by me, each written so it can be said no to:
 
@@ -67,7 +75,8 @@ Decided by me, each written so it can be said no to:
   free, and a block is the only thing the player sets in the water's way.
 - **A level may be open to the sky** (`sky` boxes, `src/places.js`, `plans/bright.md`): the same
   thing is seen in the sun and in the cave. What is in front of the water has an outline
-  (`src/ink.js`), and the drawing's ceiling of rectangles is nearly reached: 680 of 700 at the most.
+  (`src/ink.js`). The drawing's ceiling of rectangles is 995 a frame, with the busiest frame at 795:
+  this line first said 680 of 700, from the project file, which was out of date.
 - **A particle has no spare float,** but its last one (`source + 1`) has room above the sixteen
   sources. A source's table entry has an unused eighth float (`encodeSource`). A sensor's
   reading has a spare fourth float. A cell of `grid` keeps the mask byte in `.w` as a float, and
@@ -95,8 +104,8 @@ Decided by me, each written so it can be said no to:
 - [x] P. The user picks from a sheet: a block, the three liquids, and a tall level's outline
 - [x] G1. A level's size is the level's own, and nothing changes
 - [x] G2. A level of another size is played
-- [ ] B. Blocks, and the fifth control
-- [ ] M1. The liquid keeps a colour, mixes it and counts it
+- [x] B. Blocks, and the fifth control
+- [x] M1. The liquid keeps a colour, mixes it and counts it
 - [ ] M2. The colours are seen, and a vessel may want one
 - [ ] L6. Level six, tall, teaching blocks
 - [ ] L7. Level seven, tall, teaching mixing
@@ -310,8 +319,7 @@ A new kind, `block`, in the three files and three lines `plans/toys.md` gives ("
 - **The picture,** `src/pictures/block.js`, to P's choice: the blocks, snapped to tiles, outlined
   as everything in front of the water is; `readout(part, game)`, a square for each block, in
   hand or set; `pairs` for those two states. Six blocks set must fit under `tools/drawn.mjs`'s
-  ceiling of rectangles, which has 20 to spare: if they do not, that is said before the ceiling
-  is touched.
+  ceiling of rectangles: if they do not, that is said before the ceiling is touched.
 - **The effect,** `src/effects/block.js`: a sound and a few sparks for each of the three events,
   in the style of what is there. Nothing that exists is retuned. Its line goes at the end of
   `EFFECTS`.
@@ -357,6 +365,51 @@ Proved by, each seen failing first:
 Out of scope: a block that stops the player; a block that falls or floats; blocks shown on the
 ghost; bringing the freeze tool back.
 
+**Landed on `main` at `92135fc`, 2026-11-18,** built by the `builder` agent as `47fc531`,
+`3dec0da` and `193c62b`. `npm run land` held on the branch, all 26 stages, in 27 min 54 s on
+the GPU. Twelve bugs put back were each caught, the block made solid to the player, the size put
+back to one tile and the block's water flag taken off among them.
+
+What was built differently from what is written above, and why:
+
+- **A block is two tiles square** (`BLOCK.tiles`, said once), set on the two-by-two of tiles
+  centred on the middle of the body. It was first built one tile square, as written above, and
+  that could not plug a gap: the body is 10 pixels by 14 and a tile is 8, so the body's middle
+  cannot be got into a gap one tile wide. The user chose the size (see Context). `plan` names a
+  place by its top-left tile, and `lint` holds that all four tiles are open air and that no two
+  places of a group overlap. Nothing holds that a gap is the size of a block: a level's intent
+  cannot be read from its tiles, so that is its builder's to keep.
+- **`ctx.want` had gone with the freeze tool** and was put back.
+- **In a recording `place` is bit 5,** not the next bit: old recordings have bit 4 set, the
+  freeze tool's. `tools/watch/corpus/v1-place.json` is the new shape.
+- **A key map kept before the down burn** (three controls) loads as one kept before `place` does.
+- **Six blocks cost four rectangles** a frame and six copies of a sprite: 799 of the 995 ceiling.
+- **One check was taken out and not mended:** "taken back, the bucket is fed no more" in the
+  one-gap scene, which compared two windowed counts and passed by a hair. The fork proves a feed
+  stops and comes back.
+
+What the liquid showed, for whoever draws a level with blocks:
+
+- **A flow is turned by plugging a gap.** A fork is two gaps: with none plugged everything went
+  down the first (143 to 190 particles falling in at each look, none down the second), and with
+  one block in the first, none went down it and 113 to 136 went down the second, five runs in
+  five. A block standing in the open under a tank's whole stream turned only part of it (the far
+  basin held 132 where it had held 186).
+- **Water skips a gap at speed.** A stream running along a shelf flies across a gap two tiles
+  wide: a gap catches a stream that falls onto it from above, or comes to it slowly.
+- **Water on a ledge lingers,** and creeps on for some seconds after a block is lifted.
+- **A block in the player's way is taken back by walking through it,** so a block sits off the
+  route, or is set again.
+- **A gap for a block wants a floor or a wall exactly two tiles thick.** In one a tile thick the
+  square overlaps the rock under it and the press is refused.
+- **A press is refused if any tile of the square is rock, a hatch or a drain,** and a gap is
+  filled only when the body's middle is within 4 pixels of the gap's.
+- **The proof stands no block:** a stage that needs one says so in its `worked`, as any stage
+  whose water must be worked does.
+
+Not tried: the CPU adapter (the liquid check presses by frame and was run on the GPU alone), how
+the button comes to a thumb, the three new sounds by ear.
+
 ### M1. The liquid keeps a colour, mixes it and counts it
 
 All in `src/liquid.js`, `src/level.js`, `src/returns.js` and `src/game.js`. Nothing is drawn
@@ -397,6 +450,38 @@ Proved by a new section of `tools/liquid.mjs`, each check seen failing with its 
 
 Out of scope: any drawing; a third colour; colour in the window (`liquid.look`) or in
 `sluice.water()`, so a finding asked again in Node by `tools/wander.mjs --load` sees no colour.
+
+**Landed on `main` at `5137817`, 2026-11-19,** built by the `builder` agent as `9426d1a` and
+`77907b0`, brought up to the blocks, with one check made stronger by the session that merged it
+(`59b01d8`). `npm run land` held on that branch, all 26 stages, in 27 min 56 s on the GPU. Four
+bugs put back in the liquid were each caught, and the picture of the real levels is the same to
+the pixel as at `41d58e8`.
+
+What was built, where it differs from what is written above:
+
+- **The tag** is `source + 1 + 32 * liquid` (`tagOf`, `sourceOf`, `liquidOf` in `src/level.js`,
+  and their twins in the shaders, built from the same numbers). A tool's census gives the
+  source-only tag it always gave, and the liquid beside it.
+- **A reading is five numbers,** `[count, vx, vy, yellow, green]`, as planned, but the sensors'
+  floats keep their stride of four: each sensor's yellow and green are a tail of two floats from
+  `TINT` on. A sensors array without the tail reads them as nought, so every hand-made reading
+  in the tools works as it did.
+- **The accumulator has a fourth word a cell,** yellow's weight in its low half and green's in its
+  high. `grid.w` has two bits above the mask byte: yellow in reach, blue in reach.
+- **`T.mix` is 0.008** a substep, a guess until the colours are seen: a basin of water and yellow
+  side by side was 81 per cent green after a second and all of it by three.
+- **A liquid with only water in it does none of the colour work.** It knows whether anything in
+  it is tinted (`tint()` in `src/liquid.js`: any source's liquid, or any particle laid), and the
+  shaders are told. This was asked for after the first build, which cost every level more.
+- **What it costs, on a quiet machine:** the liquid's GPU time on level one is 6.16 to 6.19 ms a
+  frame in every scene, where `main` before it read 5.79 to 5.81. The 0.36 ms is the fourth
+  word, cleared and stepped over each substep; taking it away for water alone would want two
+  pipelines. Landed with that said, on the user's word to commit and push when it was done.
+
+For M2: the sentences `CLAUDE.md` needs are the six above and that a new thing which moves
+liquid or changes an inlet hands its liquid on (`ctx.inlet` and `relay` do). Not tried: the CPU
+adapter; a yellow tank poured through a pipe or a fountain; `tools/kept` and `tools/wander.mjs
+--load` on a level with yellow in it; any real level, since none has a yellow source.
 
 ### M2. The colours are seen, and a vessel may want one
 
@@ -450,13 +535,21 @@ without words. `src/levels/six.js`, 64 by 180, id `six`, assuming the twin burne
 as level five does. The name is the user's to give; "Spillway" until they do. Three blocks. Open
 to the sky at the top (a `sky` box) and the cave below, so going down is seen as well as flown.
 
+Drawn to what parts G2 and B found (their sections say each with its numbers): a gap meant for
+a block is two tiles square, in a floor or a wall two tiles thick, and one block plugs it; a
+stream falls onto a gap from above or comes to it slowly, never along a shelf at speed; a block
+sits off the player's way; a flow is turned at a fork of two gaps, not by a block standing in the
+open; and there is somewhere to rest at least every 26 tiles down, since a flight lasts under
+three seconds and the proof must cross the level.
+
 One tank at the top, one stream worked down the level, the exit at the foot. Every leak falls
 to a drain and goes home, so a wrong block costs time and nothing else. Top to bottom:
 
-1. **Met alone.** The stream runs along a floor with one gap and is lost through it. A wall
+1. **Met alone.** The stream falls onto a shelf with one gap under it and is lost through it. A wall
    picture shows the key as bound and a block in a gap. Plugged, the stream reaches a bucket
    and its gate opens the way down.
-2. **Asked for.** A fork with two gaps; two blocks send the stream to a wheel that winds a door.
+2. **Asked for.** Two forks, one under the other, each of two gaps; a block in the first gap of
+   each sends the stream on to a wheel that winds a door.
 3. **Taken back.** Three gaps and one block in hand: the two above must come down, by going
    back for them or by a press with none in hand.
 4. **Combined.** A block plugs a basin's outlet so it fills and floats the player, or a raft,
@@ -475,8 +568,9 @@ the camera shows enough below) is put to the user with the level to play.
 
 ### L7. Level seven: mixing
 
-The same rules. `src/levels/seven.js`, 64 by 180, id `seven`; "Dyeworks" until named. A yellow
-tank and a water tank at the top, left and right. Three blocks.
+The same rules, and drawn to the same findings as level six. `src/levels/seven.js`, 64 by 180, id
+`seven`; "Dyeworks" until named. A yellow tank and a water tank at the top, left and right. Three
+blocks.
 
 1. **Shown working.** Both streams already fall into one basin over a bucket that wants green;
    opening both valves opens the gate. Opening one shows the bucket not filling.
