@@ -217,65 +217,44 @@ export const beats = [
       check('the hole drops the player onto the ledge', landed.met && landed.feet < 143 * TILE, `feet at ${f1(landed.feet)}`);
       await walk(55 * TILE + 2, 3);
       check('and the gem on the ledge is taken', await part('gem9', 'p.taken'));
-      const before = await read(() => ({ valve: sluice.game.byId.valveY4.open, well: sluice.game.byId.well4.out, gate: sluice.game.byId.gateW.open }));
-      check('the well is empty, its gate shut, and the valve for the tanks not yet opened', !before.valve && before.well === 0 && before.gate === 0);
-      // Over the bucket that wants yellow to the shelf, and along it to the yellow's shaft.
+      const before = await read(() => ({ valve: sluice.game.byId.valveY4.open, well: sluice.game.byId.well4.out, gate: sluice.game.byId.gateW.open, gold: sluice.game.byId.gateY.open }));
+      check('the well is empty, its gates shut, and the valve for the tanks not yet opened', !before.valve && before.well === 0 && before.gate === 0 && before.gold === 0);
       await fly('to the shelf', [{ x: 44 * TILE, feet: 140 * TILE }, { x: 34 * TILE, feet: 144 * TILE, tol: 6 }, { x: 33 * TILE, land: true }], 12);
       check('and the gem on the shelf is taken', await part('gem10', 'p.taken'));
-      // A block in the gap first, from inside it, and out of the shaft by its door.
-      const k = byId.blocks.plan[1][0];
+      // The likely first play: the valve in the yellow's shaft, flown to with no block in the gap, which opens both tanks.
       const cx = (AT.gapC4.x + 1) * TILE;
-      const set = await into(k[0], k[1], 148 * TILE - 2, 25 * TILE);
-      check('a block is set in the gap over the well, from inside it', set.set && (await blocks()).some(([x, y]) => x === k[0] && y === k[1]), `${JSON.stringify(await blocks())}`);
-      // Up the shaft, above the block, to the valve, which opens both tanks.
       const up = await steer.drive(`return { left: g.player.x + 5 > ${cx + 2}, right: g.player.x + 5 < ${cx - 2} && g.player.x + 5 < 184, jet: g.player.x + 5 < 186 && g.player.y + 14 > ${140 * TILE + 14} };`, 'g.byId.valveY4.open', 10);
-      check("the valve in the yellow's shaft is flown to, and opens both tanks", up.met && (await part('tankY4', 'p.open')) && (await part('tankW4', 'p.open')));
-      const t0 = await read(() => sluice.game.time);
-      await shot('4-valve');
+      check("the valve in the yellow's shaft is flown to with no block in the gap, and opens both tanks", up.met && (await part('tankY4', 'p.open')) && (await part('tankW4', 'p.open')));
       await fly('down the shaft and out of its door', [{ x: cx, feet: 148 * TILE - 6 }, { x: 25 * TILE, feet: 148 * TILE - 6, tol: 6 }, { x: 28 * TILE, land: true }], 12);
-      // The yellow runs along the shelf into the bucket that wants yellow, and the well fills with water alone.
-      const yfull = await waitFor(() => sluice.game.byId.bucketY.full, 30);
-      const t1 = await read(() => sluice.game.time);
-      const y = await liquid('bucketY');
-      check('the yellow, kept out of the well, runs along the shelf into the bucket that wants yellow, which fills', yfull && y.green === 0, `${f1(t1 - t0)}s after the valve; ${JSON.stringify(y)}`);
-      const full = await waitFor(() => sluice.game.byId.well4.out >= 1, 30);
-      const t2 = await read(() => sluice.game.time);
-      const w = await liquid('well4');
-      check('and the well, which wants water, fills with water alone: none of it green, and its gate opens', full && w.green === 0 && w.yellow === 0 && (await waitFor(() => sluice.game.byId.gateW.open >= 1, 10)), `${f1(t2 - t0)}s after the valve; ${w.n} in it, ${w.yellow} yellow, ${w.green} green`);
-      await shot('4-kept');
+      await waitGame(9);
+      const bad = await liquid('well4');
+      const out = await part('well4', 'p.out');
+      check('the yellow falls through the gap into the well, which is green: it counts none of it as water, and its gate is shut', bad.green > 1500 && out < 0.05 && (await part('gateW', 'p.open')) < 0.05, `${bad.n} in it, ${bad.yellow} yellow, ${bad.green} green, ${out.toFixed(2)} full`);
+      check('and the gate to the golden gem is shut', (await part('gateY', 'p.open')) === 0);
+      await shot('4-mistake');
+      // Put right: a block in the gap, from inside it, and out by the door.
+      const k = byId.blocks.plan[1][0];
+      const set = await into(k[0], k[1], 148 * TILE - 2, 25 * TILE);
+      check('a block is set in the gap, from inside it', set.set && (await blocks()).some(([x, y]) => x === k[0] && y === k[1]), `${JSON.stringify(await blocks())}`);
+      await fly('onto the shelf', [{ x: 28 * TILE, land: true }], 6);
     },
   },
   {
     stage: 'kept apart',
-    async run({ read, waitFor, waitGame, check, shot, byId, steer, walk, fly, liquid, part, blocks, into, take, f1 }) {
-      // What a mistake costs, and how it is put right. From the shelf, into the gap over the well to take the block back: the touch takes
-      // it, and the yellow falls through into the well.
-      const t00 = await read(() => sluice.game.time);
-      const k = byId.blocks.plan[1][0];
-      const taken = await take(k[0], k[1], 148 * TILE - 2, 25 * TILE);
-      check('the block in the gap is taken back by flying through it', taken.set && !(await blocks()).some(([x, y]) => x === k[0] && y === k[1]), `${JSON.stringify(await blocks())}`);
-      await waitGame(9);
-      const bad = await liquid('well4');
-      const out = await part('well4', 'p.out');
-      check('with no block the yellow falls into the well, which is green: it counts none of it as water, and its gate shuts', bad.green > 1500 && out < 0.05 && (await part('gateW', 'p.open')) < 0.05, `${bad.n} in it, ${bad.yellow} yellow, ${bad.green} green, ${out.toFixed(2)} full`);
-      await shot('5-mistake');
-      // Put right: the block set again, and the well's floor opened by the lever and shut again.
-      const set = await into(k[0], k[1], 148 * TILE - 2, 25 * TILE);
-      check('the block is set again in the gap', set.set && (await blocks()).some(([x, y]) => x === k[0] && y === k[1]));
-      await walk(33 * TILE, 4);
+    async run({ read, waitFor, waitGame, check, shot, byId, steer, walk, fly, liquid, part, f1 }) {
+      // The well is still green with the block set: down to the lever in its niche, which opens the well's floor and shuts it again.
       await fly('down to the floor', [{ x: 36 * TILE, feet: 146 * TILE, tol: 8 }, { x: 50.5 * TILE, feet: 146 * TILE, tol: 5, pass: true }, { x: 50.5 * TILE, land: true }], 16);
       const still = await liquid('well4');
       check('the well is still green with the block set: what is in it turns what comes in green', still.green > 1000 && (await part('well4', 'p.out')) < 0.05, `${still.n} in it, ${still.green} green`);
-      // The lever is in a niche in the rock over the alcove: flown into from the column, and out again, and in again to throw it back.
       const niche = [{ x: 50.5 * TILE, feet: 150 * TILE - 8, tol: 4 }, { x: 53 * TILE, feet: 150 * TILE - 1, tol: 3 }];
       await fly('into the niche', niche, 10);
       check("the lever in the niche is flown into and thrown: the well's floor opens", await part('lever4', 'p.on'));
-      const drained = await waitFor(() => sluice.sensors[sluice.game.byId.well4.slot * 4] < 100, 10);
-      const d = await liquid('well4');
-      check('and the well drains, green and all', drained && d.green < 50, `${d.n} left in it, ${d.green} green`);
+      // Waited for on the well itself: its count under a hundred, none green, within ten seconds of the game's clock.
+      const clear = await waitFor(() => { const k = sluice.game.byId.well4.slot; return sluice.sensors[k * 4] < 100; }, 10);
       await waitGame(2);
+      const d = await liquid('well4');
+      check('and the well drains, green and all', clear && d.green < 50, `${d.n} in it, ${d.green} green`);
       await fly('out of the niche', [{ x: 50.5 * TILE, feet: 150 * TILE - 8, tol: 4 }], 6);
-      await waitGame(1);
       await fly('into the niche again', niche, 10);
       check('the lever is flown into again and thrown back: the floor shuts', !(await part('lever4', 'p.on')));
       await fly('down to the floor', [{ x: 50.5 * TILE, feet: 150 * TILE - 8, tol: 4 }, { x: 50.5 * TILE, land: true }], 8);
@@ -283,18 +262,20 @@ export const beats = [
       const refilled = await waitFor(() => sluice.game.byId.well4.out >= 1, 40);
       const t2 = await read(() => sluice.game.time);
       const good = await liquid('well4');
-      check('the well fills with water alone again, and its gate opens', refilled && good.green === 0 && good.yellow === 0 && (await waitFor(() => sluice.game.byId.gateW.open >= 1, 10)), `${f1(t2 - t1)}s after the floor shut; ${good.n} in it, ${good.green} green`);
-      console.log(`  the mistake and putting it right took ${f1(t2 - t00)}s of the game`);
+      check('the well fills with water alone, and its gate opens', refilled && good.green === 0 && good.yellow === 0 && (await waitFor(() => sluice.game.byId.gateW.open >= 1, 10)), `${f1(t2 - t1)}s after the floor shut; ${good.n} in it, ${good.green} green`);
+      // And the gate to the golden gem opens too, after the mistake and its putting right: the wheel that wants yellow takes only the yellow
+      // that falls through it, and the green that passed is gone.
+      const gold = await waitFor(() => sluice.game.byId.gateY.open >= 1, 60);
+      const t3 = await read(() => sluice.game.time);
+      check('the gate to the golden gem opens after the mistake has been put right', gold, `${f1(t3 - t1)}s after the floor shut; the vessel that wants yellow reads ${(await read(() => { const v = sluice.game.byId.wheelY ?? sluice.game.byId.bucketY; return v.progress ?? v.fill; })).toFixed(2)}`);
       await shot('5-kept');
     },
   },
   {
     stage: 'the golden alcove',
     async run({ read, waitFor, check, shot, byId, steer, walk, part, f1 }) {
-      // Through the gate the bucket that wants yellow opened, to the golden gem; then back under the well to its gate, which the well,
-      // full of water alone, has opened, and down the hole to the foot and the exit.
-      const open = await part('gateY', 'p.open');
-      check('the bucket that wants yellow has opened its gate, and the yellow in it is still the yellow', open >= 1 && (await part('bucketY', 'p.full')));
+      // Through the gate the wheel that wants yellow opened, to the golden gem; then back under the well to its gate, which the well, full
+      // of water alone, has opened, and down the hole to the foot and the exit.
       const go = await walk(58 * TILE, 14);
       check('the golden gem in the alcove is taken', go.met && (await part('gem13', 'p.taken')), `${f1(go.t)}s`);
       await shot('6-gold');

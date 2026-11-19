@@ -102,7 +102,7 @@ export const AT = {
   gapC4: { x: 21, y: 148 },
   well4: { x: 10, y: 150, w: 16, h: 7 },
   floorGate4: { x: 10, y: 157, w: 16, h: 1 },
-  bucketY: { x: 37, y: 150, w: 10, h: 8 },
+  wheelY: { cx: 41, cy: 154, zone: { x: 38, y: 150, w: 6, h: 8 } },
   gateY: { x: 52, y: 156, w: 2, h: 8 },
   block4: { x0: 52, x1: 61, y0: 142, y1: 149 },
   gateW: { x: 7, y: 158, w: 2, h: 6 },
@@ -250,6 +250,10 @@ function build() {
   const gC4 = AT.gapC4;
   fill(hw.x, hw.y, hw.x + 1, hw.y + 1, EMPTY);
   fill(gC4.x, gC4.y, gC4.x + 1, gC4.y + 1, EMPTY);
+  // Drains in the lid either side of the water's hole: the green a mistake splashes up onto the lid's left part has nowhere to go but down that
+  // hole, and ran into the well all through a flush and spoiled the refill (twenty flushes in twenty). A film now goes home instead.
+  drain(hw.x - 3, hw.x - 1, ld.y);
+  drain(hw.x + 2, gC4.x - 2, ld.y);
   // The yellow's shaft under its tank: its left wall the tank's own wall carried down, its right wall shut but for a door in
   // the two rows over the lid.
   fill(y4t.o0 - 1, y4t.y1 + 1, y4t.o0 - 1, gC4.y - 1, ROCK);
@@ -283,9 +287,12 @@ function build() {
   const gy = AT.gateY;
   fill(gy.x, 150, gy.x + gy.w - 1, gy.y - 1, ROCK);
   fill(gy.x, gy.y, gy.x + gy.w - 1, F4 - 1, EMPTY);
-  const bY = AT.bucketY;
-  const bucketY = { kind: 'bucket', id: 'bucketY', ...bY, drop: 3 * TILE, need: 150, wants: 'yellow' };
-  const gateY = { kind: 'bars', id: 'gateY', flavour: 'gate', from: 'bucketY', ...gy };
+  // A wheel that wants yellow under the shelf's end, and not a bucket: a bucket keeps what falls into it, and the green a mistake splashes onto the
+  // shelf spoiled it for good (3 runs in 10 never opened the gate after a mistake put right); a wheel counts only the yellow that falls through it,
+  // and the green that passes is gone.
+  const wY = AT.wheelY;
+  const wheelY = { kind: 'wheel', id: 'wheelY', cx: wY.cx * TILE, cy: wY.cy * TILE, r: 22, zone: { ...wY.zone }, need: 700, wants: 'yellow' };
+  const gateY = { kind: 'bars', id: 'gateY', flavour: 'gate', from: 'wheelY', ...gy };
   // The gate on the way down, at the left under the well, and the hole past it.
   const gw = AT.gateW;
   cut(gw.x, gw.y, gw.x + gw.w - 1, gw.y + gw.h - 1);
@@ -295,7 +302,7 @@ function build() {
   // The valve for both tanks is in the yellow's shaft, over the gap, so that the way to it is by the gap: a player who goes up the shaft
   // to open it has been where the block is set.
   const valveY4 = { kind: 'valve', id: 'valveY4', x: gC4.x * TILE, y: (y4t.y1 + 2) * TILE, w: 16, h: 16 };
-  parts.push(valveY4, tankW4, tankY4, well4, lever4, flush, bucketY, gateY, gateW, blocks);
+  parts.push(valveY4, tankW4, tankY4, well4, lever4, flush, wheelY, gateY, gateW, blocks);
   // The foot: the room under the hole, with the exit.
   const FT = top(4);
   cut(2, FT, 40, FT + 5);
@@ -333,6 +340,7 @@ function build() {
     { kind: 'mural', id: 'mural-keep', x: 30 * TILE, y: 130 * TILE, show: 'plug', until: 'well4' },
   ];
 
+  if (globalThis.location?.search.includes('l7debug')) parts.push({ kind: 'pit', id: 'dbgLid', x: 9, y: 146, w: 14, h: 2 }, { kind: 'pit', id: 'dbgShelf', x: 24, y: 146, w: 14, h: 2 }, { kind: 'pit', id: 'dbgWH', x: 12, y: 140, w: 2, h: 8 });
   return {
     tiles,
     size,
@@ -393,7 +401,7 @@ function stages(gems) {
     { name: 'kept apart', worked: KEPT, from: stand(AT.ledge4.x0 + 2, AT.ledge4.y), reach: [foot, 'exit', ...at(4)], not: [alcove] },
     // Off the main line: the same valve and block have run the yellow on along the shelf to the bucket that wants yellow, full, its gate
     // open, and the golden gem is past it. (The one valve does both.)
-    { name: 'the golden alcove', aside: true, worked: [...KEPT, 'bucketY'], from: stand(AT.ledge4.x0 + 2, AT.ledge4.y), reach: [alcove, ...at(5)], not: [] },
+    { name: 'the golden alcove', aside: true, worked: [...KEPT, 'wheelY'], from: stand(AT.ledge4.x0 + 2, AT.ledge4.y), reach: [alcove, ...at(5)], not: [] },
   ];
 }
 
