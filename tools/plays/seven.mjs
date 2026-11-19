@@ -1,12 +1,12 @@
 // Level seven, Dyeworks, played through by tools/play.mjs on the real liquid: each of its rooms worked in order, and the water seen to
 // do what each room teaches.
 //
-//   1. the dyes: the yellow tank's valve is walked into, and what pours into the bucket that wants green is the yellow alone: after a
+//   1. the dyes: the yellow tank's valve is walked into, and what pours into the wheel that wants green is the yellow alone: after a
 //      fair wait the bucket holds more than its need of it and is not filled by a fraction, and the gate is shut; the water tank's valve
 //      is walked into, the two meet in the bucket, which fills, and the gate opens
 //   2. the join: dropped to the ledge, along the floor under the join to the lever, with only the yellow in the cup and the wheel
 //      still; the lever is walked into, the flap sends the water across, the cup turns green, the wheel winds and the door opens
-//   3. the gutter: the water in the bucket that wants green and no yellow in it, with no block set; a block is set in the gap under the
+//   3. the gutter: the water in the wheel that wants green and no yellow in it, with no block set; a block is set in the gap under the
 //      yellow tank and another in the gap the run falls into, and the yellow runs the length of the shelves into the bucket, which
 //      fills and opens the gate
 //   4. kept apart: with no block set, the valve in the yellow's shaft is opened, and the well, which wants water, is green and empty of
@@ -103,7 +103,7 @@ export const beats = [
       await waitGame(9);
       const y = await liquid('bucket1');
       const fill = await part('bucket1', 'p.fill');
-      check('the yellow alone is poured into the bucket that wants green: after nine seconds it holds more than its need of yellow, counts none of it, and is not filled by a fraction', y.yellow >= 150 && y.green === 0 && fill === 0, `${y.n} in it, ${y.yellow} yellow, ${y.green} green, fill ${fill}`);
+      check('the yellow alone is poured into the wheel that wants green: after nine seconds it holds more than its need of yellow, counts none of it, and is not filled by a fraction', y.yellow >= 150 && y.green === 0 && fill === 0, `${y.n} in it, ${y.yellow} yellow, ${y.green} green, fill ${fill}`);
       check('and the gate is shut', (await part('gate1', 'p.open')) === 0);
       await shot('1-yellow');
       // The water tank's valve, on the far side of the bucket: the two meet.
@@ -142,7 +142,7 @@ export const beats = [
       await waitGame(6);
       const cup = await liquid('wheel2');
       const prog = await part('wheel2', 'p.progress');
-      check('with the lever off the wheel is turned by none of it: yellow falls through its zone and no green, the wheel unwound, the door shut', cup.green === 0 && prog === 0 && (await part('door2', 'p.open')) === 0, `${cup.n} in its zone, ${cup.yellow} yellow, ${cup.green} green, wound ${prog}`);
+      check('with the lever off the wheel is turned by none of it: yellow falls through its zone and no green, the wheel unwound, the door shut', cup.green === 0 && prog === 0 && (await part('door2', 'p.open')) === 0, `${cup.n} in its zone, ${cup.yellow} yellow, ${cup.green} green, wound ${prog}; the lever thrown ${await read(() => sluice.log.filter((e) => e.type === 'lever').length)} times, the flap at ${await part('flap2', 'p.at')}, the player at ${JSON.stringify(await where())}`);
       await shot('2-yellow');
       // The lever in the way: walked into, and the flap sends the water across to the cup.
       const lv = await walk((byId.lever2.x - 2) * TILE, 6);
@@ -173,8 +173,8 @@ export const beats = [
       check('the hole drops the player onto the first shelf of the gutter', landed.met && landed.feet < 102 * TILE + 2 && landed.feet > 100 * TILE, `feet at ${f1(landed.feet)}`);
       // With no block set the yellow is lost through the first gap, and the bucket holds water alone.
       await waitGame(6);
-      const dry = await liquid('bucket3');
-      check('with no block set the bucket that wants green is fed water alone: no yellow in it, none counted, not filled', dry.yellow === 0 && dry.green === 0 && (await part('bucket3', 'p.fill')) === 0, `${dry.n} in it, ${dry.yellow} yellow, ${dry.green} green`);
+      const dry = await liquid('wheel3');
+      check('with no block set the wheel that wants green is fed water alone: no yellow in it, none counted, not filled', dry.yellow === 0 && dry.green === 0 && (await part('wheel3', 'p.progress')) === 0, `${dry.n} in it, ${dry.yellow} yellow, ${dry.green} green`);
       check('and the gem on the shelf is taken', await part('gem6', 'p.taken'));
       await shot('3-lost');
       // A block in the first gap, under the yellow tank.
@@ -186,17 +186,17 @@ export const beats = [
       check('and the plan names that tile', byId.blocks.plan.flat().some(([x, y]) => x === a[0] && y === a[1]));
       // The yellow runs along the first shelf, piles against its wall and goes down the second gap, onto the first block's twin.
       await waitGame(4);
-      const midway = await liquid('bucket3');
-      const midFill = await part('bucket3', 'p.fill');
-      check('with one block set it is not enough: the yellow runs down the second gap to the drain, and the bucket that wants green is not filled and its gate is shut', !(await part('bucket3', 'p.full')) && midFill < 0.3 && (await part('gate3', 'p.open')) === 0, `${midway.n} in it, ${midway.yellow} yellow, ${midway.green} green, fill ${midFill.toFixed(2)}`);
+      const midway = await liquid('wheel3');
+      const midFill = await part('wheel3', 'p.progress');
+      check('with one block set it is not enough: the yellow runs down the second gap to the drain, and the wheel that wants green is not filled and its gate is shut', !(await part('wheel3', 'p.progress >= 1')) && midFill < 0.3 && (await part('gate3', 'p.open')) === 0, `${midway.n} in it, ${midway.yellow} yellow, ${midway.green} green, fill ${midFill.toFixed(2)}`);
       const tC = await read(() => sluice.game.time);
       const setC = await into(c[0], c[1], 109 * TILE - 2, 15.5 * TILE);
       await walk(22 * TILE, 6);
       await fly('over the bucket and down', [{ x: 36 * TILE, feet: 109 * TILE - 4, tol: 10, pass: true }, { x: 36 * TILE, land: true }], 12);
       check('the second block is set in the gap the run falls into, from inside it', setC.set && (await blocks()).length === 2, `${JSON.stringify(await blocks())}`);
-      const full = await waitFor(() => sluice.game.byId.bucket3.full, 30);
+      const full = await waitFor(() => sluice.game.byId.wheel3.progress >= 1, 30);
       const t1 = await read(() => sluice.game.time);
-      const m = await liquid('bucket3');
+      const m = await liquid('wheel3');
       check('the yellow runs the length of the shelves into the bucket, where it meets the water and turns green, and fills it', full, `${f1(t1 - tC)}s after the descent into the second gap began; ${m.n} in it, ${m.yellow} yellow, ${m.green} green`);
       const gate = await waitFor(() => sluice.game.byId.gate3.open >= 1, 20);
       check('and the gate opens', gate);

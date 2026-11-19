@@ -425,9 +425,9 @@ Every path a new thing can reach:
   streams that must stay apart are kept apart by rock (a rib along a slab, a pillar down a cup's side), since the burst of a tank
   runs along any surface to the other's grate. A vessel gone green is put right only by emptying it altogether with the
   inflow let through or shut out, so one that can be spoiled has a floor as wide as itself that a lever opens
-  (a gate four tiles wide left 440 green in a well that stayed green); a vessel that wants a liquid and was spoiled stays
-  spoiled (a bucket that wants yellow, filled with green, is not put right), so what is worth having is had before a mistake
-  is made. A run along a shelf stops at 20 tiles (`RUN` in `lintLevel`); a gap it runs past takes only part of it (a first try
+  (a gate four tiles wide left 440 green in a well that stayed green); a vessel that keeps what falls into it (a bucket) stays
+  spoiled (one that wants yellow, filled with green, never opened in 3 runs in 10), so what a mistake may spoil is a wheel, which counts
+  only what falls through it; and a film of the green on a ledge that drains into the vessel spoils the flush (drain it away from the hole). A run along a shelf stops at 20 tiles (`RUN` in `lintLevel`); a gap it runs past takes only part of it (a first try
   at a gutter's second gap let the yellow through to the bucket with it open), and all of what falls into it from above or piles
   against a wall by it: a second gap in a gutter is made so, and a
   block's gap is under a fall.

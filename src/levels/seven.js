@@ -24,7 +24,7 @@
 //   4. kept apart    a valve in the yellow's shaft, over a gap in the lid of a well that wants water, opens both
 //                    tanks. With no block in the gap the yellow falls into the well, over which the water falls
 //                    too: green, and the well fills with nothing it wants. A block in the gap sends the yellow
-//                    along the shelf to a bucket that wants yellow, which opens the way to the golden gem, and
+//                    along the shelf to a wheel that wants yellow, which opens the way to the golden gem, and
 //                    the well fills with water alone and opens the gate to the way down. A lever in a niche
 //                    opens the whole floor of the well, to let a mistake out, and shuts it to start again.
 //   5. the foot      the exit.
@@ -40,8 +40,13 @@
 //   - A well that has gone green goes on turning what comes into it green for as long as anything comes in,
 //     whatever drains: only emptying it all, with the water shut out or let straight through, puts it right.
 //     The floor of the well is one gate, as wide as the well (a gate four tiles wide left 440 green in it).
-//   - A well fills in about six seconds and is put right in about twenty, and the green a mistake splashes onto the
-//     shelf and into the bucket that wants yellow is not put right: a bucket stays what it was filled with.
+//   - A well fills in about six seconds, and is put right in about eight: the floor open 1 s leaves under 60 in it and none green, the floor shut
+//     again at 5 s fills it pure in 3.7 to 4.3 s (twenty flushes, twenty pure). That needed the lid drained either side of the water's hole:
+//     the green a mistake splashes up onto the lid's left part had nowhere to go but down that hole, and ran into the well all through a
+//     flush (twenty flushes in twenty left it green).
+//   - A vessel that keeps what falls into it is spoiled for good by the green of a mistake: a bucket that wants yellow, after the mistake put right,
+//     never opened its gate in 3 runs in 10. A wheel counts only the yellow that falls through it and the green that passes is gone: it opened
+//     it in 10 in 10, 12.7 s after the block. So the vessel of the aside is a wheel.
 //
 // Content only, as the levels before are: its tiles, its parts in the order the game steps them, and the
 // `stages` that tools/reach.mjs proves.
@@ -89,11 +94,11 @@ export const AT = {
   gapC: { x: 12, y: 109 },
   tankY3: { x0: 3, y0: 88, x1: 9, y1: 96, o0: 4, o1: 5 },
   tankW3: { x0: 25, y0: 95, x1: 33, y1: 103, o0: 27, o1: 29 },
-  bucket3: { x: 22, y: 111, w: 12, h: 8 },
+  wheel3: { cx: 28, cy: 114, zone: { x: 23, y: 111, w: 10, h: 8 } },
   gate3: { x: 38, y: 115, w: 2, h: 8 },
   vest3: { x0: 40, x1: 61, y0: 108 },
   // 4. Kept apart. The lid over the well (a shelf two tiles thick, with a hole in it for the water and a gap for the yellow), the
-  // tanks over the holes, the yellow's shaft, the shelf on to the bucket that wants yellow, the golden gem's alcove behind its
+  // tanks over the holes, the yellow's shaft, the shelf on to the wheel that wants yellow, the golden gem's alcove behind its
   // gate, the well with the gate it opens at the left, and the lever that opens the well's floor.
   tankW4: { x0: 4, y0: 129, x1: 20, y1: 138, o0: 12, o1: 13 },
   tankY4: { x0: 20, y0: 129, x1: 28, y1: 138, o0: 21, o1: 22 },
@@ -188,7 +193,11 @@ function build() {
   cut(d2.x, d2.y, d2.x + d2.w - 1, d2.y + d2.h - 1);
   // Past the door, the hole down from the little room.
   cut(AT.hole2.x0, F2, AT.hole2.x1, top(2) - 1);
-  parts.push(tankW2, tankY2, lever2, flap2, wheel2, door2);
+  // A gate across the way the water takes to the cup, opened by the same lever as the flap: with the lever off the flap sends the water left, and
+  // this holds it there if a burst goes over it (the wheel read a quarter wound with the lever off in about one run in twelve, and wound for ever
+  // by every such burst, a room that opens by itself).
+  const inlet2 = { kind: 'bars', id: 'inlet2', flavour: 'gate', from: 'lever2', x: h2.x + 1, y: h2.y, w: 2, h: 1 };
+  parts.push(tankW2, tankY2, lever2, flap2, inlet2, wheel2, door2);
 
   // 3. The gutter.
   const T3 = top(2);
@@ -218,21 +227,23 @@ function build() {
   fill(y3.o0 - 1, y3.y1 + 1, y3.o0 - 1, gA.y - 1, ROCK);
   fill(y3.o1 + 1, y3.y1 + 1, y3.o1 + 1, gA.y - 3, ROCK);
   drain(2, AT.gate3.x + AT.gate3.w - 1, F3);
-  const b3 = AT.bucket3;
-  const bucket3 = { kind: 'bucket', id: 'bucket3', ...b3, drop: 3 * TILE, need: 150, wants: 'green' };
+  // A wheel that wants green under the shelf's end and not a bucket: a bucket's water, once a few yellow particles reached it, turned green
+  // all at once and filled it (a block short, one run in twenty-five); a wheel counts only what falls through it as it falls.
+  const wh3 = AT.wheel3;
+  const wheel3 = { kind: 'wheel', id: 'wheel3', cx: wh3.cx * TILE, cy: wh3.cy * TILE, r: 22, zone: { ...wh3.zone }, need: 450, wants: 'green' };
   const g3 = AT.gate3;
   fill(g3.x, T3, g3.x + g3.w - 1, g3.y - 1, ROCK);
   fill(AT.vest3.x0, T3, AT.vest3.x1, AT.vest3.y0 - 1, ROCK);
   fill(g3.x, g3.y, g3.x + g3.w - 1, F3, EMPTY);
   fill(g3.x, F3, g3.x + g3.w - 1, F3, GRATE);
   fill(g3.x, F3 + 1, g3.x + g3.w - 1, F3 + 1, DRAINPIT);
-  const gate3 = { kind: 'bars', id: 'gate3', flavour: 'gate', from: 'bucket3', ...g3 };
+  const gate3 = { kind: 'bars', id: 'gate3', flavour: 'gate', from: 'wheel3', ...g3 };
   cut(AT.hole.x0, F3, AT.hole.x1, top(3) - 1);
   // Weirs on the second shelf, one tile high, beside the door and five tiles on, stamped by a part (a door of `bars` nothing opens) and not
   // drawn in tiles, since the rules' flood cannot follow water over a wall: with the first gap plugged and the second open the bucket still
   // filled in 57 s, for the splash that goes out of the shaft's door and along the shelf.
   const weirs = [gC.x + 5, gC.x + 9].map((x, i) => ({ kind: 'bars', id: `weir${i + 1}`, flavour: 'door', from: 'exit', x, y: gC.y - 1, w: 1, h: 1 }));
-  parts.push(tankY3, tankW3, bucket3, gate3, ...weirs);
+  parts.push(tankY3, tankW3, wheel3, gate3, ...weirs);
 
   // 4. Kept apart.
   const T4 = top(3);
@@ -327,7 +338,7 @@ function build() {
     [16 * TILE, 162 * TILE, 3],
     // The foot.
     [12 * TILE, (FT + 5) * TILE, 4],
-    // The golden gem, in the alcove past the gate the bucket that wants yellow opens.
+    // The golden gem, in the alcove past the gate the wheel that wants yellow opens.
     [58 * TILE, 161 * TILE, 5, true],
   ].map(([x, y, stage, gold], i) => ({ kind: 'gem', id: `gem${i + 1}`, x, y, ...(gold ? { gold } : {}), stage }));
 
@@ -336,11 +347,10 @@ function build() {
     { kind: 'mural', id: 'mural-valve', x: 10 * TILE, y: 28 * TILE, show: 'valve', until: 'valveY' },
     { kind: 'mural', id: 'mural-mix', x: 3 * TILE, y: 28 * TILE, show: 'mix', until: 'bucket1' },
     { kind: 'mural', id: 'mural-lever', x: 42 * TILE, y: 60 * TILE, show: 'lever', until: 'lever2' },
-    { kind: 'mural', id: 'mural-plug', x: 10 * TILE, y: 89 * TILE, show: 'plug', until: 'bucket3' },
+    { kind: 'mural', id: 'mural-plug', x: 10 * TILE, y: 89 * TILE, show: 'plug', until: 'wheel3' },
     { kind: 'mural', id: 'mural-keep', x: 30 * TILE, y: 130 * TILE, show: 'plug', until: 'well4' },
   ];
 
-  if (globalThis.location?.search.includes('l7debug')) parts.push({ kind: 'pit', id: 'dbgLid', x: 9, y: 146, w: 14, h: 2 }, { kind: 'pit', id: 'dbgShelf', x: 24, y: 146, w: 14, h: 2 }, { kind: 'pit', id: 'dbgWH', x: 12, y: 140, w: 2, h: 8 });
   return {
     tiles,
     size,
@@ -386,7 +396,7 @@ function stages(gems) {
   const alcove = { say: 'the golden alcove', rest: box(54, 150, 61, floor(3)) };
   const DYED = ['valveY', 'valveW', 'tankY1', 'tankW1', 'bucket1'];
   const JOINED = [...DYED, 'lever2', 'flap2', 'wheel2'];
-  const CARRIED = [...JOINED, 'bucket3'];
+  const CARRIED = [...JOINED, 'wheel3'];
   const KEPT = [...CARRIED, 'valveY4', 'tankW4', 'tankY4', 'well4'];
   return [
     // The dyes: the start room, shut by its gate, and nothing past it.
@@ -399,7 +409,7 @@ function stages(gems) {
     { name: 'the yellow carried', worked: CARRIED, from: stand(9, 102), reach: [vest3, ledge4, under, 'valveY4', 'lever4', ...at(3)], not: [foot, alcove, ...later(3)] },
     // The well full of water alone and its gate open, with the block in the gap and the valve opened: down the hole to the foot, and the exit.
     { name: 'kept apart', worked: KEPT, from: stand(AT.ledge4.x0 + 2, AT.ledge4.y), reach: [foot, 'exit', ...at(4)], not: [alcove] },
-    // Off the main line: the same valve and block have run the yellow on along the shelf to the bucket that wants yellow, full, its gate
+    // Off the main line: the same valve and block have run the yellow on along the shelf to the wheel that wants yellow, wound, its gate
     // open, and the golden gem is past it. (The one valve does both.)
     { name: 'the golden alcove', aside: true, worked: [...KEPT, 'wheelY'], from: stand(AT.ledge4.x0 + 2, AT.ledge4.y), reach: [alcove, ...at(5)], not: [] },
   ];
