@@ -71,7 +71,7 @@ export const AT = {
   // the channels where they meet, the wheel under the cup, the lever in the way across the floor, and the door.
   tankW2: { x0: 18, y0: 45, x1: 26, y1: 52, o0: 21, o1: 22 },
   tankY2: { x0: 28, y0: 45, x1: 36, y1: 52, o0: 29, o1: 30 },
-  slab2: { x0: 18, x1: 32, y0: 55, y1: 60 },
+  slab2: { x0: 16, x1: 32, y0: 55, y1: 60 },
   hinge2: { x: 22, y: 58 },
   cup2: { x0: 22, x1: 31, y0: 64, floor: 68, mouth: { x0: 25, x1: 26 } },
   wheel2: { cx: 26, cy: 72, zone: { x: 24, y: 69, w: 4, h: 7 } },
@@ -164,8 +164,10 @@ function build() {
   fill(sl.x0, sl.y0, sl.x1, sl.y1, ROCK);
   const h2 = AT.hinge2;
   fill(w2.o0, sl.y0, w2.o1, sl.y0, GRATE);
-  cut(h2.x - 2, sl.y0 + 1, h2.x + 1, h2.y - 1);
-  cut(h2.x - 2, h2.y, h2.x - 1, sl.y1);
+  // The pocket and the water's way out of it to the left are four tiles wide, twice the stream: a tank's first burst, through a way out
+  // as wide as the stream, piled up in the pocket and went over the flap's far side into the cup, with the lever off (two runs of the play in nine).
+  cut(h2.x - 4, sl.y0 + 1, h2.x + 1, h2.y - 1);
+  cut(h2.x - 4, h2.y, h2.x - 1, sl.y1);
   cut(h2.x + 1, h2.y, h2.x + 2, sl.y1);
   fill(y2.o0, sl.y0, y2.o1, sl.y0, GRATE);
   cut(y2.o0, sl.y0 + 1, y2.o1, sl.y1);
