@@ -15,9 +15,10 @@
 // `event`, never by drawing, so the same steps make the same picture however many frames
 // were drawn between them.
 import { CELL, sizeOf, SOLID_WATER, mulberry32 } from './level.js';
-import { PROBE } from './game.js';
+import { PROBE, PROBES, TINT } from './game.js';
 import { T } from './tuning.js';
 import { gather, effectsOf, partOf, answer } from './effects/index.js';
+import { LIQUID } from './palette.js';
 
 // The Sweetie 16 colours the pixel art in draw.js is drawn with. They are said again here
 // because draw.js keeps its own to itself, and a particle that is not one of them looks pasted on.
@@ -40,6 +41,15 @@ const P = {
   slate: '#333c57',
   deep: '#232840',
 };
+
+// The ramp of each particle water throws up (a drop, mist, a bubble) in a liquid's tones (`LIQUID` in src/palette.js): white, the pale band, the
+// body and the deep, as `drop`, `mist` and `bubble` have always gone in water's. They are said here once, for all three liquids.
+const wet = (t) => ({
+  drop: [P.white, t.band, t.band, t.body, t.body, t.deep],
+  mist: [P.white, P.white, t.band, t.body, t.deep],
+  bubble: [P.white, t.band, t.band, t.body],
+});
+const WET = { water: wet(LIQUID.water), yellow: wet(LIQUID.yellow), green: wet(LIQUID.green) };
 
 const WARM = [1, 0.6, 0.25];
 const COOL = [0.45, 0.95, 1];
@@ -130,9 +140,16 @@ export const FX = {
       swayRate: 5,
     },
     dust: { layer: 'front', gravity: 30, drag: 4, hit: 'none', ramp: [P.white, P.silver, P.silver, P.steel, P.steel, P.slate], big: 0.3, fat: 0.3 },
-    drop: { layer: 'front', gravity: 420, drag: 0.4, hit: 'die', tail: true, ramp: [P.white, P.cyan, P.cyan, P.sky, P.sky, P.blue], big: 0.5, fat: 0.3 },
-    mist: { layer: 'front', gravity: 160, drag: 3, hit: 'die', ramp: [P.white, P.white, P.cyan, P.sky, P.blue] },
-    bubble: { layer: 'front', gravity: -90, drag: 3.5, hit: 'die', ramp: [P.white, P.cyan, P.cyan, P.sky], big: 1, fat: 0.35, sway: 12, swayRate: 7 },
+    drop: { layer: 'front', gravity: 420, drag: 0.4, hit: 'die', tail: true, ramp: WET.water.drop, big: 0.5, fat: 0.3 },
+    mist: { layer: 'front', gravity: 160, drag: 3, hit: 'die', ramp: WET.water.mist },
+    bubble: { layer: 'front', gravity: -90, drag: 3.5, hit: 'die', ramp: WET.water.bubble, big: 1, fat: 0.35, sway: 12, swayRate: 7 },
+    // The same three in yellow and in green, thrown where that is what the water is (`as` below).
+    dropYellow: { layer: 'front', gravity: 420, drag: 0.4, hit: 'die', tail: true, ramp: WET.yellow.drop, big: 0.5, fat: 0.3 },
+    mistYellow: { layer: 'front', gravity: 160, drag: 3, hit: 'die', ramp: WET.yellow.mist },
+    bubbleYellow: { layer: 'front', gravity: -90, drag: 3.5, hit: 'die', ramp: WET.yellow.bubble, big: 1, fat: 0.35, sway: 12, swayRate: 7 },
+    dropGreen: { layer: 'front', gravity: 420, drag: 0.4, hit: 'die', tail: true, ramp: WET.green.drop, big: 0.5, fat: 0.3 },
+    mistGreen: { layer: 'front', gravity: 160, drag: 3, hit: 'die', ramp: WET.green.mist },
+    bubbleGreen: { layer: 'front', gravity: -90, drag: 3.5, hit: 'die', ramp: WET.green.bubble, big: 1, fat: 0.35, sway: 12, swayRate: 7 },
     steam: {
       layer: 'front',
       gravity: -60,
@@ -188,6 +205,18 @@ const KINDS = NAMES.map((name) => FX.kinds[name]);
 const K = Object.fromEntries(NAMES.map((name, i) => [name, i]));
 const HIT = { none: 0, die: 1, bounce: 2, settle: 3 };
 const TAU = Math.PI * 2;
+// A drop, a bit of mist or a bubble in the liquid it is thrown of: `as(K.drop, 1)` is a yellow one. Water's is the kind itself.
+const OF = { [K.drop]: [K.drop, K.dropYellow, K.dropGreen], [K.mist]: [K.mist, K.mistYellow, K.mistGreen], [K.bubble]: [K.bubble, K.bubbleYellow, K.bubbleGreen] };
+// Which liquid is the most of what a sensor counts, 0 water, 1 yellow or 2 green (`LIQUIDS` in src/level.js): water when the reading says no
+// colour, as a level with only water in it does not, and wherever it is the most of them or ties for it.
+function mostIn(sensors, slot) {
+  if (!sensors || sensors.length < TINT + PROBES * 2) return 0;
+  const yellow = sensors[TINT + slot * 2];
+  const green = sensors[TINT + slot * 2 + 1];
+  const water = sensors[slot * 4] - yellow - green;
+  if (yellow > water && yellow >= green) return 1;
+  return green > water && green > yellow ? 2 : 0;
+}
 const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v);
 
 export function createFx() {
@@ -309,14 +338,15 @@ export function createFx() {
   // how high the surface it lands on is. `cells` is how many cells the box holds.
   function stream(slot, x0, x1, top, bottom, cells) {
     const sensors = kit.sensors;
+    const as = (k) => OF[k][mostIn(sensors, slot)];
     const power = clamp(sensors[slot * 4 + 2] / FX.streamFull, 0, 1);
     if (power < 0.03) return;
     const full = clamp(sensors[slot * 4] / (cells * T.rest), 0, 1);
     const sy = bottom - full * (bottom - top);
     if (!kit.near((x0 + x1) / 2, sy, 40)) return;
     const reach = Math.sqrt(power);
-    for (let i = times(power * FX.spray); i > 0; i--) emit(K.mist, range(x0, x1), sy - 1, range(-1, 1) * (15 + 50 * reach), -range(15, 30 + 95 * reach), range(0.2, 0.55));
-    if (rnd() < power * 0.5) emit(K.drop, range(x0, x1), sy - 1, range(-1, 1) * (25 + 60 * reach), -range(40, 70 + 80 * reach), range(0.35, 0.7));
+    for (let i = times(power * FX.spray); i > 0; i--) emit(as(K.mist), range(x0, x1), sy - 1, range(-1, 1) * (15 + 50 * reach), -range(15, 30 + 95 * reach), range(0.2, 0.55));
+    if (rnd() < power * 0.5) emit(as(K.drop), range(x0, x1), sy - 1, range(-1, 1) * (25 + 60 * reach), -range(40, 70 + 80 * reach), range(0.35, 0.7));
   }
 
   // What a part's effect is handed to throw things with (see `src/effects/index.js`). `near` and
@@ -348,6 +378,9 @@ export function createFx() {
     const feetX = p.x + T.playerW / 2;
     const feetY = p.y + T.playerH;
     const here = Number.isFinite(e.x) && Number.isFinite(e.y);
+    // What the player throws up is the liquid they are in, or have just left.
+    const own = mostIn(kit.sensors, PROBE.PLAYER);
+    const as = (k) => OF[k][own];
     if (e.type === 'land') {
       // Nothing is kicked up from under water.
       if (p.wet > 0.3) return;
@@ -368,36 +401,36 @@ export function createFx() {
         const side = i % 2 ? 1 : -1;
         const lean = range(0.15, 1.1);
         const s = range(60, 105 + speed * 0.5) * (1.15 - lean * 0.4);
-        emit(K.drop, sx + side * range(3, 8), sy, side * Math.sin(lean) * s + p.vx * 0.3, -Math.cos(lean) * s, range(0.45, 0.9));
+        emit(as(K.drop), sx + side * range(3, 8), sy, side * Math.sin(lean) * s + p.vx * 0.3, -Math.cos(lean) * s, range(0.45, 0.9));
       }
-      spill(K.mist, sx - 8, sx + 8, sy, 8, 35, -60, -10, 0.25, 0.5);
-      spill(K.bubble, sx - 5, sx + 5, sy + 6, 7, 12, 10, 50, 0.3, 0.7);
+      spill(as(K.mist), sx - 8, sx + 8, sy, 8, 35, -60, -10, 0.25, 0.5);
+      spill(as(K.bubble), sx - 5, sx + 5, sy + 6, 7, 12, 10, 50, 0.3, 0.7);
     } else if (e.type === 'surface') {
       const sx = here ? e.x : feetX;
       const sy = (here ? e.y : feetY) - 2;
-      spill(K.drop, sx - 6, sx + 6, sy, 9, 45, -85, -30, 0.35, 0.6);
-      spill(K.mist, sx - 6, sx + 6, sy, 4, 25, -40, -10, 0.2, 0.4);
+      spill(as(K.drop), sx - 6, sx + 6, sy, 9, 45, -85, -30, 0.35, 0.6);
+      spill(as(K.mist), sx - 6, sx + 6, sy, 4, 25, -40, -10, 0.2, 0.4);
       dripping = FX.dripSeconds;
     } else if (e.type === 'jetOn') {
       const nx = p.x + (p.facing < 0 ? 9 : 1);
-      if (p.wet > FX.bubbleFrom) return void spill(K.bubble, nx - 2, nx + 2, feetY, 6, 14, 10, 50, 0.3, 0.6);
+      if (p.wet > FX.bubbleFrom) return void spill(as(K.bubble), nx - 2, nx + 2, feetY, 6, 14, 10, 50, 0.3, 0.6);
       spill(K.ember, nx - 1, nx + 1, feetY, 6, 45, 40, 150, 0.25, 0.55);
       spill(K.smoke, nx - 2, nx + 2, feetY + 2, 2, 10, 5, 25, 0.5, 0.9);
       flash(nx, feetY + 3, 34, 0.9, WARM, 0.15);
     } else if (e.type === 'jetOff') {
       const nx = p.x + (p.facing < 0 ? 9 : 1);
-      spill(p.wet > FX.bubbleFrom ? K.bubble : K.smoke, nx - 2, nx + 2, feetY + 1, 3, 8, 0, 20, 0.5, 1);
+      spill(p.wet > FX.bubbleFrom ? as(K.bubble) : K.smoke, nx - 2, nx + 2, feetY + 1, 3, 8, 0, 20, 0.5, 1);
     } else if (e.type === 'burnOn') {
       // The pack lit turned over: under water a ring of bubbles driven down from the feet; in the
       // air embers thrown up from the top of the pack, a puff of smoke, and a flash there.
       const nx = p.x + (p.facing < 0 ? 9 : 1);
-      if (p.wet > FX.bubbleFrom) return void spill(K.bubble, feetX - FX.burnRing, feetX + FX.burnRing, feetY, 8, 20, 60, 140, 0.3, 0.6);
+      if (p.wet > FX.bubbleFrom) return void spill(as(K.bubble), feetX - FX.burnRing, feetX + FX.burnRing, feetY, 8, 20, 60, 140, 0.3, 0.6);
       spill(K.ember, nx - 1, nx + 1, p.y + 4, 6, 45, -150, -40, 0.25, 0.55);
       spill(K.smoke, nx - 2, nx + 2, p.y + 2, 2, 10, -25, -5, 0.5, 0.9);
       flash(nx, p.y + 3, 34, 0.9, WARM, 0.15);
     } else if (e.type === 'burnOff') {
       const nx = p.x + (p.facing < 0 ? 9 : 1);
-      spill(p.wet > FX.bubbleFrom ? K.bubble : K.smoke, nx - 2, nx + 2, p.y + 3, 3, 8, -20, 0, 0.5, 1);
+      spill(p.wet > FX.bubbleFrom ? as(K.bubble) : K.smoke, nx - 2, nx + 2, p.y + 3, 3, 8, -20, 0, 0.5, 1);
     } else if (e.type === 'fuelOut') {
       // The pack coughs: a clot of smoke and the last embers falling out of it.
       const nx = p.x + (p.facing < 0 ? 9 : 1);
@@ -469,6 +502,8 @@ export function createFx() {
       const p = game.player;
       const feetX = p.x + T.playerW / 2;
       const feetY = p.y + T.playerH;
+      const own = mostIn(sensors, PROBE.PLAYER);
+      const as = (k) => OF[k][own];
 
       // Where the screen is. Before the first frame, and in a tool that never draws, it is
       // taken to be centred on the player.
@@ -486,7 +521,7 @@ export function createFx() {
       const nx = p.x + (p.facing < 0 ? 9 : 1);
       const ny = p.y + 13;
       if (p.thrusting && p.wet > FX.bubbleFrom) {
-        for (let i = 0; i < 2; i++) emit(K.bubble, nx + range(-2, 2), ny + 2, range(-25, 25), range(20, 90), range(0.35, 0.8));
+        for (let i = 0; i < 2; i++) emit(as(K.bubble), nx + range(-2, 2), ny + 2, range(-25, 25), range(20, 90), range(0.35, 0.8));
       } else if (p.thrusting) {
         for (let i = 0; i < FX.flame; i++)
           emit(K.flame, nx + range(-0.5, 1.5), ny + rnd() * 2, p.vx * 0.3 + range(-22, 22), range(70, 160) + Math.max(0, p.vy * 0.4), range(0.08, 0.22));
@@ -505,7 +540,7 @@ export function createFx() {
       // top of the pack, embers and smoke, and where the feet are on something, sparks thrown out
       // along it from under them, where the burn plays.
       if (p.burning && p.wet > FX.bubbleFrom) {
-        for (let i = 0; i < FX.burnBubbles; i++) emit(K.bubble, feetX + range(-FX.burnRing, FX.burnRing), feetY + range(0, 2), range(-20, 20), range(60, 150), range(0.3, 0.7));
+        for (let i = 0; i < FX.burnBubbles; i++) emit(as(K.bubble), feetX + range(-FX.burnRing, FX.burnRing), feetY + range(0, 2), range(-20, 20), range(60, 150), range(0.3, 0.7));
       } else if (p.burning) {
         const ty = p.y + 4;
         for (let i = 0; i < FX.flame; i++) emit(K.flame, nx + range(-0.5, 1.5), ty - rnd() * 2, p.vx * 0.3 + range(-22, 22), -range(70, 160) + Math.min(0, -p.vy * 0.4), range(0.08, 0.22));
@@ -521,17 +556,17 @@ export function createFx() {
 
       // Under, the player breathes; just out, they drip.
       if (p.wet > FX.bubbleFrom && rnd() < FX.bubbleChance + Math.abs(p.vx) * 0.002)
-        emit(K.bubble, feetX + range(-3, 3), p.y + 3, range(-6, 6), -8, range(0.3, 0.4 + 0.5 * p.wet));
+        emit(as(K.bubble), feetX + range(-3, 3), p.y + 3, range(-6, 6), -8, range(0.3, 0.4 + 0.5 * p.wet));
       if (dripping > 0) {
         dripping -= dt;
         if (p.wet < 0.3 && rnd() < (FX.dripChance * dripping) / FX.dripSeconds)
-          emit(K.drop, p.x + rnd() * T.playerW, feetY - rnd() * 5, p.vx * 0.3, range(0, 20), range(0.4, 0.7));
+          emit(as(K.drop), p.x + rnd() * T.playerW, feetY - rnd() * 5, p.vx * 0.3, range(0, 20), range(0.4, 0.7));
       }
 
       // A stream on the player's head breaks into spray.
       const on = sensors[PROBE.PLAYER * 4];
       if (on >= FX.showerCount && p.wet < 0.45 && sensors[PROBE.PLAYER * 4 + 2] / on > FX.showerFall && rnd() < on / 20) {
-        emit(K.drop, p.x + rnd() * T.playerW, p.y + 1, either() * range(20, 70), -range(10, 60), range(0.3, 0.55));
+        emit(as(K.drop), p.x + rnd() * T.playerW, p.y + 1, either() * range(20, 70), -range(10, 60), range(0.3, 0.55));
       }
 
       // What every part sprays, throws off as it moves, and gives off as it stands.

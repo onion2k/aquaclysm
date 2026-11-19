@@ -49,6 +49,7 @@ export function catalogue({ kinds = liquidKinds(), levels = LEVELS.map((l) => l.
   all.liquid = tool('liquid.mjs', '--gpu');
   all.lens = tool('lens.mjs', '--gpu');
   all.tall = tool('tall/liquid.mjs', '--gpu');
+  all.mixing = tool('mixing.mjs', '--gpu');
   for (const k of kinds) all[`kind:${k}`] = tool(`kinds/${k}/liquid.mjs`, ...(SOFT.includes(k) ? [] : ['--gpu']));
   for (const id of levels) all[`play:${id}`] = tool('play.mjs', '--gpu', '--level', id);
   return all;
@@ -87,6 +88,8 @@ const RULES = [
   // A kind of part: its rules, its picture and its sound. Its own check on the real liquid, and
   // the play of every level that has one.
   [/^src\/(?:parts|pictures|effects)\/(?:index|common|place|where)\.js$/, () => ['kinds', 'plays', 'lens'], 'the kit every kind is built on'],
+  // What the vessels that want a liquid share: it is no kind, and every kind that uses it is asked for, with the colours' own check.
+  [/^src\/parts\/liquids\.js$/, () => ['kinds', 'plays', 'mixing'], 'what the vessels that want a liquid share'],
   [/^src\/(?:parts|pictures|effects)\/(\w+)\.js$/, (m, { has, kinds }) => forKind(m[1], has, kinds), 'a kind of part'],
   [/^tools\/kinds\/(\w+)\/[^/]+$/, (m) => [`kind:${m[1]}`], "a kind's check on the liquid"],
   [/^tools\/kinds\/\w+\.mjs$|^tools\/lint\/\w+\.js$/, () => [], "a kind's check in Node, which the quick check runs"],
@@ -94,7 +97,10 @@ const RULES = [
 
   // How it looks: the drawing, the colours, the outline, the light and the two places. The
   // drawing's own checks are in the quick check; the lighting check and the pages are asked for.
-  [/^src\/(?:post|places|lights|palette|draw|ink|fx|camera|gputime|font)\.js$/, () => ['lens', 'house', 'phone', 'panel', 'tall'], 'how it looks'],
+  [/^src\/(?:post|places|lights|palette|draw|ink|fx|camera|gputime|font)\.js$/, () => ['lens', 'house', 'phone', 'panel', 'tall', 'mixing'], 'how it looks'],
+
+  // The colours of the liquids, seen on the real liquid in a made-up level of their own.
+  [/^tools\/mixing\.mjs$|^tools\/mixing\/\w+\.js$/, () => ['mixing'], 'a check, which is run'],
 
   // A level of another size: the made-up level and its check on the real liquid are its own; the check in Node is the quick check's.
   [/^tools\/tall\/(?:liquid\.mjs|level\.js)$/, () => ['tall'], 'a level of another size, on the liquid'],

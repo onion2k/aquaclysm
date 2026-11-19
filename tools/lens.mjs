@@ -149,9 +149,12 @@ async function held({ tier = 2, files = {}, query = '', init = null, level = 'on
   await page.addInitScript(HOLD);
   if (init) await page.addInitScript(init);
   const base = new URL(page.url());
+  // What the address says beside the rest, which a scene may change for the games it starts (`ask`): the made-up liquid a level is served with.
+  let asked = query;
+  tool.ask = (q) => void (asked = [query, q].filter(Boolean).join('&'));
   tool.go = async (to = level) => {
     const at = new URL(base.href);
-    at.search = `?${[gpu ? '' : 'soft', 'play', `level=${to}`, `quality=${tier}`, query].filter(Boolean).join('&')}`;
+    at.search = `?${[gpu ? '' : 'soft', 'play', `level=${to}`, `quality=${tier}`, asked].filter(Boolean).join('&')}`;
     tool.errors.length = 0;
     await page.goto(at.href);
     // The test API is published at the end of the first frame, and the frames are the tool's: so
@@ -369,8 +372,12 @@ if (!narrow) {
   })());
   // Level five under the sky: its own module, with one box over the whole of the level.
   const SKY_TWO = /sky: \[\s*\{ x: 3, y: 9, w: 28, h: 13 \},\s*\{ x: 132, y: 4, w: 35, h: 14 \},\s*\],/;
+  // Level five served so that its first tank pours the liquid the address names (`liquid=yellow`), where the address names one, and as it is
+  // where it does not: the lens's numbers for yellow and green are seen where the water is yellow or green.
+  const poured = (text) => text.replace("id: 'tank1', from: 'valve1',", "id: 'tank1', from: 'valve1', ...Object.fromEntries([...new URLSearchParams(location.search)].filter(([k]) => k === 'liquid')),");
+  check('level five can be served with its first tank pouring a liquid the address names', poured(real('src/levels/five.js')) !== real('src/levels/five.js'));
   const sunny = {
-    'src/levels/five.js': real('src/levels/five.js').replace("assumes: ['twin', 'magnet'],", "assumes: ['twin', 'magnet'], sky: [{ x: 0, y: 0, w: 180, h: 64 }],"),
+    'src/levels/five.js': poured(real('src/levels/five.js').replace("assumes: ['twin', 'magnet'],", "assumes: ['twin', 'magnet'], sky: [{ x: 0, y: 0, w: 180, h: 64 }],")),
     'src/levels/two.js': real('src/levels/two.js').replace(SKY_TWO, 'sky: [{ x: 0, y: 0, w: 180, h: 64 }],'),
   };
   check('levels five and two can be served under the sky', sunny['src/levels/five.js'] !== real('src/levels/five.js') && sunny['src/levels/two.js'] !== real('src/levels/two.js'));
@@ -384,7 +391,7 @@ if (!narrow) {
   // A number not the day's that the cave did not show is one the cave and the day share (where a
   // glint begins to show, say): it is carried on and tried in the sun, and then at dusk.
   const WORLDS = [
-    { name: 'the cave', files: {}, mine: (id) => !DAY.test(id), sky: (d) => d.boxes.length === 0 && d.share === 0, says: 'no sky and none of the view in daylight' },
+    { name: 'the cave', files: { 'src/levels/five.js': poured(real('src/levels/five.js')) }, mine: (id) => !DAY.test(id), sky: (d) => d.boxes.length === 0 && d.share === 0, says: 'no sky and none of the view in daylight' },
     { name: 'the sun', files: sunny, mine: (id) => DAY.test(id), sky: (d) => d.boxes.length === 1 && d.share === 1, says: 'the sky, and all of the view in daylight' },
     { name: 'the dusk', files: dusky, carriedOnly: true, mine: () => false, sky: (d) => d.boxes.length === 1 && d.share > 0 && d.share < 1, says: 'the sky over some of the view' },
   ];
@@ -432,6 +439,14 @@ if (!narrow) {
       },
       shows: 'the flame lit, and ice', is: () => sluice.game.player.thrusting && sluice.game.mask.reduce((n, m) => n + (m & 8 ? 1 : 0), 0),
     },
+    // The first tank poured yellow, and green: the wall seen through each, its light and its caustic lines, and held deep in each, the lens's
+    // cool. Made-up liquids, since no real level has a yellow source (the made-up tank is level five's with a word more).
+    ...Object.fromEntries(
+      ['yellow', 'green'].flatMap((liquid) => [
+        [`${liquid} pour`, { query: `liquid=${liquid}`, play: (t) => SCENES.pour(t, P5), shows: `the first valve opened, and its tank ${liquid}`, is: (liquid) => sluice.game.byId.valve1.open && sluice.game.byId.tank1.liquid === liquid, arg: liquid }],
+        [`${liquid} under`, { query: `liquid=${liquid}`, play: async (t) => { await t.frames(30); await t.frames(120, P5.tank); }, shows: `the lens under ${liquid}`, is: (liquid) => sluice.passed.wet === 1 && sluice.game.byId.tank1.liquid === liquid, arg: liquid }],
+      ]),
+    ),
     // A hard landing, a frame or two after it: the shake, which jolts the picture and parts its colour.
     landing: {
       play: async (t) => {
@@ -485,8 +500,9 @@ if (!narrow) {
   // A row of numbers, a colour, is put back whole, by its one button.
   const reset = (t, k) => t.page.locator(`#sluice-panel [data-reset="${k.id.replace(/\.\d+$/, '')}"]`).click();
   // A fresh game with the panel open, nothing in it changed, and nothing kept from before.
-  const fresh = async (t, level) => {
+  const fresh = async (t, level, query) => {
     await t.read(() => localStorage.removeItem('sluice.panel.v1'));
+    t.ask(query);
     await t.go(level);
     await t.page.waitForSelector('#sluice-panel', { timeout: 10000 });
   };
@@ -580,21 +596,21 @@ if (!narrow) {
     let still2 = left.filter(() => gpu || !cave);
     const seenAs = {};
     for (const by of [0.5, 2]) {
-      for (const [name, { play, shows, is, level }] of Object.entries(PLAYED)) {
+      for (const [name, { play, shows, is, level, query, arg }] of Object.entries(PLAYED)) {
         if (!still2.length) break;
         if (!seenAs[name]) {
-          await fresh(t, level);
+          await fresh(t, level, query);
           await play(t);
           seenAs[name] = await t.picture(`live-${world.name.slice(4)}-${name.replace(/ /g, '-')}`);
-          await fresh(t, level);
+          await fresh(t, level, query);
           await play(t);
           const same = compare(seenAs[name], await t.picture());
-          const there = await t.read(is);
+          const there = await t.read(is, arg);
           check(`${name}, played twice from fresh games as it is, is the same picture, and shows ${shows}`, same.pixels === 0 && !!there, `${same.pixels} pixels differ; ${shows}: ${there}`);
         }
         const next = [];
         for (const k of still2) {
-          await fresh(t, level);
+          await fresh(t, level, query);
           await set(t, k, by);
           await play(t);
           if (compare(seenAs[name], await t.picture()).pixels > 0) where[k.id] = `${name}${by === 2 ? ', doubled' : ''}`;

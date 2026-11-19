@@ -148,7 +148,7 @@ const PICTURES = await import('../src/pictures/index.js');
 const { createGame } = await import('../src/game.js');
 const { buildLevel, TILE, PX_W, PX_H } = await import('../src/level.js');
 const { twoOfEverything } = await import('./kinds/samples.js');
-const { C } = await import('../src/palette.js');
+const { C, LIQUID } = await import('../src/palette.js');
 
 // --- Colour and lightness ------------------------------------------------------------------
 const lin = (v) => {
@@ -401,6 +401,30 @@ for (const w of wrong) {
   failed++;
   console.log(`FAIL  ${w}`);
 }
+
+// --- The liquids -----------------------------------------------------------------------------
+// The three liquids are told by their tones (`LIQUID` in src/palette.js), and a player who cannot tell
+// two colours apart must tell them by lightness: so the same tone of any two liquids, body against body
+// and deep against deep, differs by STEP or more in L*, seen plainly and through each of the three
+// kinds of colour-blindness. Those are the tones that fill the liquid and say what it is. The pale
+// bands (the edge under the surface line, the spray) are printed and held to nothing: each is lighter
+// than any body, they lie nearer one another (yellow's and water's are 7 apart, water's and green's 3),
+// and what they edge is told by the body under them.
+const HELD = ['body', 'deep'];
+const hexOf = (s) => [1, 3, 5].map((i) => parseInt(s.slice(i, i + 2), 16));
+const names = Object.keys(LIQUID);
+console.log(`\nthe liquids' tones, the gap in L* between the same tone of two liquids (${STEP} or more is held for ${HELD.join(' and ')}):`);
+console.log(`${pad('', 6)}${pad('tone', 24)}${['L', 'protan', 'deutan', 'tritan'].map((v) => pad(v, 8)).join('')}`);
+for (const tone of Object.keys(LIQUID.water))
+  for (let i = 0; i < names.length; i++)
+    for (let j = i + 1; j < names.length; j++) {
+      const gaps = Object.values(VIEWS).map((m) => Math.abs(lightness(...hexOf(LIQUID[names[i]][tone]), m) - lightness(...hexOf(LIQUID[names[j]][tone]), m)));
+      const held = HELD.includes(tone);
+      const ok = gaps.every((g) => g >= STEP);
+      if (held && !ok) failed++;
+      console.log(`${held ? (ok ? 'ok    ' : 'FAIL  ') : 'seen  '}${pad(`${tone}: ${names[i]} and ${names[j]}`, 24)}${gaps.map((g) => pad(g.toFixed(1), 8)).join('')}`);
+    }
+
 console.log(`\n${rows.length} pairs from ${new Set(rows.map((r) => r.who)).size} pictures and the readouts`);
 console.log(`says no states: ${silent.join(', ') || 'none'}`);
 if (failed) {

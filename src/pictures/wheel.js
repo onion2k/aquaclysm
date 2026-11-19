@@ -4,7 +4,7 @@
 // from that, under the tiles so that its lower edge tucks into the grate.
 import { TILE, EMPTY } from '../level.js';
 import { C } from '../palette.js';
-import { sprite, seen, fract, line, canvasOf, inTiles, LANTERN, LANTERN_KEY } from './common.js';
+import { sprite, seen, fract, line, canvasOf, inTiles, wantsPlate, wantsPairs, LANTERN, LANTERN_KEY } from './common.js';
 import { inked } from '../ink.js';
 
 // Its light, kept here and lent to `LIGHTS` in src/lights.js, where the tuning panel finds it:
@@ -37,6 +37,7 @@ export default {
   pairs: [
     { name: 'unwound and half wound', a: (w) => Object.assign(w, { angle: 1, omega: 4, progress: 0, out: 0 }), b: (w) => Object.assign(w, { angle: 1, omega: 4, progress: 0.5, out: 0.5 }) },
     { name: 'half wound and wound', a: (w) => Object.assign(w, { angle: 1, omega: 4, progress: 0.5, out: 0.5 }), b: (w) => Object.assign(w, { angle: 1, omega: 4, progress: 1, out: 1 }) },
+    ...wantsPairs,
   ],
   paint({ back, front }, wl, level, place) {
     // The stand: two legs from its axle down to whatever is under it.
@@ -89,6 +90,8 @@ export default {
   // sight glass does: how far it has wound is read on the wheel itself, and not only far off at
   // the door it hauls.
   front(ctx, wl, game, view) {
+    // What it wants, if it wants one liquid, on a plate on the wheel below its axle.
+    if (wl.wants && seen(view, wl.cx - 4, wl.cy + 7, 9, 9)) wantsPlate(ctx, wl.wants, wl.cx - 4, wl.cy + 7);
     const rows = Math.round(Math.max(0, Math.min(1, wl.progress ?? 0)) * 5);
     if (!rows || !seen(view, wl.cx - 2, wl.cy - 2, 5, 5)) return;
     ctx.fillStyle = C.yellow;

@@ -58,6 +58,8 @@ is being grown; _What is not held_ is long.
     node tools/panel.mjs      the tuning panel, in dry mode: every knob listed, changed, kept, reset, refused when rubbish
     node tools/perf.mjs       a fixed minute on the GPU against the budget in tools/perf.json; --update records a baseline
     node tools/liquid.mjs     the liquid alone, on a page of its own: water returns, ice holds, the window agrees (~1 min)
+    node tools/mixing.mjs     the colours on the liquid, in a made-up level: a bucket that wants green stays shut for yellow alone and for
+                              water alone and opens for both, and each liquid is seen in its own colour (~1 min on the GPU)
     node tools/hear.mjs       the sound rendered offline: every event heard, nothing clipping (--wav writes it out)
     node tools/play.mjs       a level played in a real browser with the real liquid (~7 min on the CPU adapter);
                               --level <id> plays that level's script, tools/plays/<id>.mjs
@@ -396,6 +398,28 @@ Every path a new thing can reach:
 - **Water comes back.** A drain or a dried film is not the end of a particle: a few
   seconds later it is back in its tank, so an open tap runs for as long as its water finds
   a drain. A new thing that counts water must be right with a flow that never stops.
+- **There are three liquids: water, yellow and green.** `LIQUIDS` in `src/level.js` says them once and
+  `LIQUID` in `src/palette.js` the tones each is drawn in (its body, its deep, and the pale band under its
+  surface; water's are the blue it has always been). A source says its liquid on its entry (`liquid:
+  'yellow'`; water if it says nothing), and `checkLevel` refuses a name that is none. A particle's tag is
+  `source + 1 + 32 * liquid`, read only through `sourceOf` and `liquidOf` (the shaders have twins), never
+  as `round(tag) - 1`. A reading is five numbers, `[count, vx, vy, yellow, green]`, the sensors' yellow
+  and green kept in a tail from `TINT`; a hand-made one has no colour and is all water. Water and yellow in
+  reach of each other turn green (`T.mix`), nothing mixes in ice, and a drain lays a particle back as its own
+  source's liquid, so green that drains comes back yellow and water. A liquid with only water in it pays
+  nothing for any of it (`tint()` in `src/liquid.js`) and is drawn as water.
+- **The picture picks its tones from the liquid, never from where it stands.** `BODY` by the two bits above
+  the mask byte in `grid.w`, `POINTS` by the particle's own tag, the post pass's wall seen through the liquid
+  (its tint, glow and caustic lines) by the same bits from the grid it already reads, and its cool by the
+  liquid the player's head is in (`P.liquid`); the sparks of a stream and of the player by which of a reading's
+  counts is the most. `?flat` shows `BODY`'s own colour. A new thing drawn in the liquid's colour reads
+  `LIQUID`.
+- **A vessel may want one liquid.** `wants: 'water' | 'yellow' | 'green'` on a bucket, a well or a wheel
+  (`src/parts/liquids.js`, which is no kind) counts only that liquid, and not ice, and nothing punishes the
+  wrong one; a `wants` that is none of the three is refused by name, a vessel fed no way to its liquid is the
+  lint's, and the vessel wears a plate (a drop, a diamond or a disc) and its `work` reads its liquid. A new
+  thing that counts water says what it wants; one that moves it hands its liquid on (`ctx.inlet` and `relay` do).
+  The scales, vines, sprouts, rafts and crates weigh every liquid alike, and the sound does not tell them apart.
 - **Late sensors:** a reading is 2 to 12 steps old. Anything that uses one with the
   player's position must use `seen` for where it was read.
 - **A moving solid** can land on the player (`unstick`) or on liquid (the embedded branch
