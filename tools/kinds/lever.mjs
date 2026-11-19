@@ -5,7 +5,7 @@
 //
 //   node tools/kinds/lever.mjs
 import '../steady.mjs';
-import { sheet, maskOf, TILE, W, H, ROCK } from '../../src/level.js';
+import { sheet, maskOf, TILE, W, H, ROCK, levelSize } from '../../src/level.js';
 import { LEVELS } from '../../src/levels/index.js';
 import { createGame } from '../../src/game.js';
 import { REST } from '../../src/parts/lever.js';
@@ -266,8 +266,10 @@ console.log('-- the wire, over the five real levels');
     const g = createGame(lv);
     for (const part of lv.parts.filter((p) => p.kind === 'lever')) {
       levers++;
-      const c = make(W * TILE, H * TILE);
-      PICTURES.front(c.getContext('2d'), g.byId[part.id], g, { x: 0, y: 0, w: W * TILE, h: H * TILE, clock: 1, place });
+      // The view is the whole level, whatever size it says: a lamp a tall level's lever draws is far down it.
+      const size = levelSize(lv);
+      const c = make(size.pxW, size.pxH);
+      PICTURES.front(c.getContext('2d'), g.byId[part.id], g, { x: 0, y: 0, w: size.pxW, h: size.pxH, clock: 1, place });
       if (part.wire === false) {
         // The mains draw none: nothing of them is far from the lever.
         const far = c.rects.filter(([x, y]) => Math.abs(x - part.x * TILE) > 24 || Math.abs(y - part.y * TILE) > 24);

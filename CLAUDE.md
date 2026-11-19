@@ -16,7 +16,7 @@ is being grown; _What is not held_ is long.
     node serve.mjs            the game at http://localhost:5190 (or $PORT); every session played from it is kept in recordings/
     npm run check             the quick check: every module parses, then steady, rules, lint, golden, jet, down, unstick, slots, sparks, drawn, shapes, reach of every level (its
                               stages on worker threads), the wander's Node check, the recording's two (tools/watch/check.mjs, server.mjs), a level of another size (tools/tall.mjs), the check of the map below, and every kind's Node check, tools/kinds/<k>.mjs
-                              (156 s on 2026-11-15, with five levels; 200 s on 2026-11-19, with six, level six's proof 13 s of it)
+                              (156 s on 2026-11-15, with five levels; 201 s on 2026-11-19, with seven levels, one to seven
     npm run land              what a change waits for before it lands: the quick check, then the checks that hold the files it touched
                               since origin/main (tools/touched.js says which), the liquid ones on the GPU, with the time each took.
                               --list says what would run and why and runs nothing; --all runs every one (26 min on 2026-11-15);
@@ -118,8 +118,8 @@ nothing else running.
   It sees the liquid only as sensors (particles counted in boxes), which arrive a few
   steps late with the boxes they were read in. What happened in a step is in `game.events`.
 - **Content:** `src/levels/` (a registry; `one.js` is the level: its tiles, its parts in
-  order, and the `stages` that `tools/reach.mjs` proves), `src/level.js` (what a level is
-  built with), and `src/tuning.js` (every game and liquid number). Light, lens, sound,
+  order, and the `stages` that `tools/reach.mjs` proves; `seven.js`, Dyeworks, is the level of the dyes, the first built tall, and its header says what
+  the liquid showed of it), `src/level.js` (what a level is built with), and `src/tuning.js` (every game and liquid number). Light, lens, sound,
   effects, camera and the picture each keep their knobs in one object at the top of their
   own file (`LIGHTS`, `P`, `S`, `FX`, `CAM`, `DRAW`).
 - **Everything a part is lives on the part, as plain data.** `tools/reach.mjs` saves and
@@ -165,7 +165,7 @@ nothing else running.
 - **The front of house:** `src/shell.js` (title, playing, paused, cleared; medals, splits,
   the governor that sets the post pass's quality) and `src/ghost.js` (the best run's path,
   recorded and replayed). `src/main.js` steps the game only while playing. The title shows
-  every level in the registry as a big button in a grid (its number, name, padlock, or medal
+  every level in the registry as a big button in a grid, six to a page, turned by its arrows (its number, name, padlock, or medal
   and best clock); a level is shut until the one before it has been cleared once, and
   `?level=id` opens any of them for the tools. Every screen is worked by its drawn buttons
   alone (the pause: RESUME, RESTART, SETTINGS, MENU, FULLSCREEN; the cleared screen: NEXT,
@@ -420,10 +420,26 @@ Every path a new thing can reach:
   lint's, and the vessel wears a plate (a drop, a diamond or a disc) and its `work` reads its liquid. A new
   thing that counts water says what it wants; one that moves it hands its liquid on (`ctx.inlet` and `relay` do).
   The scales, vines, sprouts, rafts and crates weigh every liquid alike, and the sound does not tell them apart.
+- **A level of the dyes is drawn to what level seven measured** (`src/levels/seven.js`, its header says each with its numbers).
+  Green turns water green as yellow does, so a little of either that reaches a stream or a pool of the other spoils all of it:
+  streams that must stay apart are kept apart by rock (a rib along a slab, a pillar down a cup's side), since the burst of a tank
+  runs along any surface to the other's grate. A vessel gone green is put right only by emptying it altogether with the
+  inflow let through or shut out, so one that can be spoiled has a floor as wide as itself that a lever opens
+  (a gate four tiles wide left 440 green in a well that stayed green); a vessel that keeps what falls into it (a bucket) stays
+  spoiled (one that wants yellow, filled with green, never opened in 3 runs in 10; one that wants green and holds water went all green from a few
+  yellow particles, 1 run in 25), so a vessel a wrong move may reach is a wheel, which counts only what falls through it; a film of the green on a ledge that drains into the vessel spoils a flush (twenty in twenty did: drain it away from the hole);
+  and a room's overflow through its open gate runs over the vestibule floor and down the hole into the next room (one play in twelve), so a
+  vestibule floor is drain to the hole. A run along a shelf stops at 20 tiles (`RUN` in `lintLevel`); a gap it runs past takes only part of it (a first try
+  at a gutter's second gap let the yellow through to the bucket with it open), and all of what falls into it from above or piles
+  against a wall by it: a second gap in a gutter is made so, and a
+  block's gap is under a fall. **A weir stops a run and not a splash** (a trace of every particle showed yellow clear two weirs in an arc five
+  tiles high, one start in about a hundred and fifty): a run that must not leak through the air is roofed and baffled (a tunnel with a tile
+  hanging between its weirs, the player over its roof), and a wall a surge piles against has no top.
 - **Late sensors:** a reading is 2 to 12 steps old. Anything that uses one with the
   player's position must use `seen` for where it was read.
 - **A moving solid** can land on the player (`unstick`) or on liquid (the embedded branch
-  of `UPDATE`). A new one goes through `placeSolids` and is drawn snapped to cells.
+  of `UPDATE`: each particle it moves is set at a place of its own in the nearest free cell, since particles at one exact place get the same forces for ever and
+  never part, one drop, and `tools/kinds/block/liquid.mjs` holds that none are left so). A new one goes through `placeSolids` and is drawn snapped to cells.
 - **The level's proof:** a new platform, wall or number in `tuning.js` can make the level
   skippable or unfinishable. `tools/reach.mjs` after either.
 - **Thirty-two sensors**, in one uniform array: `PROBES`. Twelve are used (four of them the

@@ -355,7 +355,10 @@ fn main(@builtin(global_invocation_id) id: vec3u) {
       for (var d = 0; d < 4; d++) {
         let c = own + dirs[d] * r;
         if ((maskAt(c) & 1u) == 0u) {
-          p.pos = (vec2f(c) + 0.5) * CELL;
+          // Each somewhere of its own in the free cell, and not all at its middle: particles at one exact place get the same forces for ever and
+          // never part, one drop that does not spread, pool or dry, and one that lands whole somewhere far off turns what it lands in (a block set
+          // on a running stream left groups of up to eight so, still together three seconds on).
+          p.pos = (vec2f(c) + 0.1 + 0.8 * vec2f(hash(i ^ (sim.frame * 0x9e3779b9u)), hash(i ^ (sim.frame * 0x85ebca6bu) ^ 0xc2b2ae35u))) * CELL;
           p.vel = vec2f(dirs[d]) * 10.0;
           found = true;
           break;
