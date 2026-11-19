@@ -1,6 +1,6 @@
 # Eight to ten: three tall levels, down, up, and down and back
 
-State: agreed 2026-11-19.
+State: building, part 2 of 5.
 
 Agreed by the user in plan mode on 2026-11-19. Agreeing it is not a go-ahead to build: building
 is asked for apart, on `sonnet`, by the `builder` agent, a part at a time. Drawn up from `main` at
@@ -78,7 +78,7 @@ Decided by me, each written so it can be said no to:
 
 ## Parts, in the order they are built
 
-- [ ] P. The user picks from a sheet: a false wall's look, and level ten's outline
+- [x] P. The user picks from a sheet: a false wall's look, and level ten's outline
 - [ ] F. The false wall, a new kind
 - [ ] L8. Level eight, Counterweight: down, the scales, the first secret
 - [ ] L9. Level nine, Greenhouse: up, the vine
@@ -109,6 +109,44 @@ made-up level and a throwaway patch that is not committed. Each choice in the su
 
 Out of scope: anything kept. The user's choice is written under this heading.
 
+**The user chose A1, B2 with the gem's glow held until the wall is found, and the U, on
+2026-11-19.** So a false wall's tell is a damp stain and a slow drip; the whole nook is rock
+until the player is inside, and what is inside gives no light and no sparks until then; and
+level ten is two shafts 30 tiles wide. F and the levels are built to those.
+
+**The sheet was made the same day:** `plans/pictures/secret-sheet.png` (1800 by 4565) and each
+panel beside it as `plans/pictures/secret-*.png`, on the GPU at quality 2, by a builder in a
+worktree (`2ccde0f`). Nothing of the patch is in the tree.
+
+- **A1** a dark dithered stain with three streaks over the way in, and a pale drop that forms at
+  the lintel and runs down the face about every 4.2 seconds; **A2** a one-pixel joint a tone
+  lighter on three sides and a one-pixel crack; **A3** plain rock and four gems across the room
+  that end at it. Each in the sun and by lamplight.
+- **B1** the two-by-two over the hatch alone covered; **B2** the way in and the nook, nine tiles
+  by three. Each as it stands and found, in the sun and in the cave.
+- **C1** the U as plain tiles beside level six and a level of today's size; **C2** the game at a
+  room of the U's left shaft, its twin through the glass, at 960x540 and at a phone's 844x390.
+
+What making it found:
+
+- **The cover cannot be told from the rock.** Painted by the game's own rock painting on a twin
+  of the level with the box filled in, it is lit as the rock beside it is, in the sun and in the
+  cave: no seam, no shadow, no outline.
+- **A gem's light and sparks come through it.** In the cave the golden gem lit a soft disc of
+  the rock about twenty tiles across, with its three sparks drawn over the cover; in the sun only
+  the sparks showed, faintly. The gems' own pictures were covered. This is what the user's
+  choice holds back.
+- **The cover is a tile wider than its box on every side:** the real tiles draw a steel line and
+  a shade on the rock over a hatch, and a cover cut to the box leaves them showing.
+- **The magnet pulled nothing through** with the gems 48 px or more from the room's open air.
+- **A picture cannot import `src/draw.js`,** which imports the pictures: the rock's painting is
+  handed to it.
+
+What the sheet does not show: the drip moving, the fade as a wall is found, how easily each
+tell is missed at a run, a sun version of C2, and any phone but an emulated one. The sizes of
+the stain and the joint were the builder's, and A1's stain is a smudge at the game's own size
+in the cave.
+
 ### F. The false wall
 
 A new kind, `falsewall`, in the three files and three lines `plans/toys.md` gives.
@@ -127,18 +165,30 @@ A new kind, `falsewall`, in the three files and three lines `plans/toys.md` give
   the function that paints the level's rock tiles (handed to pictures through `art`, so rock is
   drawn by one thing), and copied in `front` while not found, which costs no rectangle; faded
   over `fade` seconds of the game's clock once found, and cut at once with motion still. Its
-  depth is the highest, so it covers the gems inside. The tell. No ink of its own.
+  depth is the highest, so it covers the gems inside. The tell is A1's, in the palette's
+  colours for the sun and for the cave, the drop moving by the picture's clock and still with
+  motion still. No ink of its own. The cover is the box and a tile more on every side.
+- **What is inside gives no light until it is found.** A new optional member of a rule,
+  `hides(part)`: a box in level pixels, or null. The false wall's is its box while not found.
+  The game gathers them each step as plain data; `src/lights.js` takes no light whose place is
+  inside one and `src/fx.js` throws nothing up from inside one, and neither names a kind. It is
+  documented in `src/parts/index.js`. A level that wants a hidden gem's glint seen (ten's,
+  through its pane) covers the way in alone and leaves the gem outside the box. This is my
+  design for the user's choice, made without reading how the lights are gathered: its builder
+  says so if the code wants it another way.
 - **The effect,** `src/effects/falsewall.js`: a sound and a little dust for `wallFound`. Its
   line goes at the end of `EFFECTS`. Nothing that exists is retuned.
 - **`CLAUDE.md`:** an edge case for it (hatch under it; found for a run; gems kept clear of the
-  magnet; what was decided about light under P).
+  magnet; nothing inside gives light until it is found, and a new thing that glows or sparks
+  is held to that).
 
 Proved by, each seen failing first:
 
 - `tools/kinds/falsewall.mjs`, in Node: the player's path through the wall is step for step
   their path through a plain hatch; `found` and the event come once, on the step they touch the
   box; `snapshot` and `restore` keep it and a restart clears it; `explore` reaches the gem
-  inside; a gem inside is not pulled while the player stands outside.
+  inside; a gem inside is not pulled while the player stands outside; a golden gem inside an
+  unfound box gives no light to the lights' gathering and no sparks, and gives both once found.
 - `tools/kinds/falsewall/liquid.mjs`, on the liquid: a tank poured against the wall for twenty
   seconds leaves no particle inside the box (census), and the player goes in dry.
 - `tools/lint/falsewall.js`: a made-up level breaks each rule and is silent put right.
@@ -146,7 +196,8 @@ Proved by, each seen failing first:
   `tools/shapes.mjs` (it says no states), `tools/hear.mjs`, `tools/panel.mjs`,
   `tools/settings.mjs` (no fade with motion still).
 - Looked at with `tools/look.mjs --gpu --lab`: covered, half faded and found, in the sun and in
-  the cave, at tiers 0, 1 and 2 and `?flat`, at 960x540 and `--phone --size 844x390`.
+  the cave (covered, with a golden gem inside, beside `plans/pictures/secret-B2-cave.png`: no
+  glow and no sparks on the rock), at tiers 0, 1 and 2 and `?flat`, at 960x540 and `--phone --size 844x390`.
 
 Out of scope: a false floor or ceiling wider than a door; a wall that shuts again; a mark on
 the title or a field in the save; a false wall that lets water through.
