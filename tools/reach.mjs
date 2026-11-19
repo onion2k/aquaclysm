@@ -29,7 +29,7 @@ import { pathToFileURL } from 'node:url';
 import { availableParallelism } from 'node:os';
 import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
 import { buildLevel, mulberry32, TILE, CELL, levelSize, ROCK, METAL, GLASS, GRATE, DRAINPIT, LIP, ICE } from '../src/level.js';
-import { createGame, step, snapshot, restore, probeRects, PROBE, PROBES } from '../src/game.js';
+import { createGame, step, snapshot, restore, probeRects, PROBE, PROBES, TINT } from '../src/game.js';
 import * as KINDS from '../src/parts/index.js';
 import { T } from '../src/tuning.js';
 import { lintLevel } from '../src/levels/index.js';
@@ -60,13 +60,17 @@ function maxRise(level, kinds = KINDS) {
 function stage(level, kinds, worked, holds) {
   const kindOf = (part) => kinds[part.kind];
   const g = gameOf(level, kinds, holds);
-  const sensors = new Float32Array(PROBES * 4);
+  // Long enough to hold each sensor's yellow and green too, which a `work`'s reading may say, and which are nought when it says none.
+  const sensors = new Float32Array(PROBES * 6);
   const seen = new Float32Array(PROBES * 4);
   const waters = [];
   for (const id of worked) {
     const part = g.byId[id];
     const done = kindOf(part).work?.(part) ?? {};
-    (done.readings ?? []).forEach(([count, vx, vy], j) => sensors.set([count, vx, vy], (part.slot + j) * 4));
+    (done.readings ?? []).forEach(([count, vx, vy, yellow = 0, green = 0], j) => {
+      sensors.set([count, vx, vy], (part.slot + j) * 4);
+      sensors.set([yellow, green], TINT + (part.slot + j) * 2);
+    });
     if (done.water) waters.push(done.water);
   }
   // Still water stood in for by its surface: the player's three sensors read as if each box were

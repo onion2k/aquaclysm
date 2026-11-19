@@ -61,6 +61,7 @@ export const HINTS = {
   'game.tankDensity': { fixed: 'The tanks are filled by it once, when the page loads; a restart lays the same particles again.' },
   'game.tankFill': { fixed: 'The tanks are filled by it once, when the page loads; a restart lays the same particles again.' },
   'game.dryAfter': { fixed: 'Written into the liquid’s shader when the page loads.' },
+  'game.mix': { fixed: 'Written into the liquid’s shader when the page loads.' },
   'game.substeps': { int: true, lo: 1, hi: 24, min: 1, max: 16, note: 'Read every step: more is steadier, and costs the GPU more.' },
   'game.rest': { lo: 0.1, note: 'The liquid feels it at once; the tanks were laid for the file’s value when the page loaded.' },
   'game.stiffness': { lo: 0, note: 'Higher is less squashy and wants more substeps.' },

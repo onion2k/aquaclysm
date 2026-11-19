@@ -5,7 +5,7 @@
 // sensor readings (how many particles are in a box, and how fast they move), so it can be
 // stepped in Node with made-up readings, and the liquid can lag a frame or two behind without
 // the rules noticing.
-import { CELL, levelSize, SOLID_WATER, SOLID_PLAYER, ICE, isSource } from './level.js';
+import { CELL, levelSize, SOLID_WATER, SOLID_PLAYER, ICE, isSource, liquidOfPart } from './level.js';
 import * as KINDS from './parts/index.js';
 import { T } from './tuning.js';
 import { iceInReach } from './parts/icefield.js';
@@ -90,6 +90,9 @@ export const PACK = Object.freeze({
 // them, and each part is told its first as `slot`, which is the only way a part's sensor is found.
 export const PROBE = { PLAYER: 0, ABOVE: 1, BELOW: 2 };
 export const PROBES = 32;
+// Where a sensors array holds each sensor's yellow and green, two floats a sensor, after the four floats a sensor has always had. An array
+// that is only `PROBES * 4` long, as a tool's made-up readings are, has none: they read nought.
+export const TINT = PROBES * 4;
 const PLAYER_PROBES = 3;
 
 const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v);
@@ -197,7 +200,7 @@ export function createGame(level, kinds = KINDS) {
     // block's, for as long as the level has one.
     wants: { down: false, place: false },
     // Where a part asked this step to be shown the liquid, in level pixels { x, y }, or null; and
-    // the inlets parts changed this step, each { source, entry }. Both are emptied at the start
+    // the inlets parts changed this step, each { source, entry, liquid } (the liquid the part pours). Both are emptied at the start
     // of every step, and `relay` hands them to the liquid.
     looking: null,
     inlets: [],
@@ -735,7 +738,7 @@ const NO_INPUT = Object.freeze({});
 // make a source take its water back that was meant to lose it. What is handed is let go of.
 export function relay(g, liquid, returns = true) {
   if (g.looking) liquid.look(g.looking.x, g.looking.y);
-  if (returns) for (const { source, entry } of g.inlets) liquid.source(source, entry);
+  if (returns) for (const { source, entry, liquid: pours } of g.inlets) liquid.source(source, entry && { ...entry, liquid: pours });
   g.looking = null;
   g.inlets.length = 0;
 }
@@ -745,7 +748,7 @@ export function relay(g, liquid, returns = true) {
 // onto the sensors, made again only when the game is handed another array to read.
 function context(g, wired) {
   let at = -1;
-  let views = { sensors: null, boxes: null, readings: [], seen: [] };
+  let views = { sensors: null, boxes: null, readings: [], reads: [], seen: [] };
   const ctx = {
     dt: 0,
     time: 0,
@@ -832,12 +835,32 @@ function context(g, wired) {
     inlet(entry) {
       const source = wired.source[at];
       if (source < 0) throw new Error(`part "${g.parts[at].id}" changed its inlet, and its kind is not a source`);
-      g.inlets.push({ source, entry: entry ?? null });
+      g.inlets.push({ source, entry: entry ?? null, liquid: liquidOfPart(g.level.parts[at]) });
     },
     read(sensors, seen) {
-      if (views.sensors === sensors && views.boxes === seen) return;
-      const each = (array, floats) => g.parts.map((p, i) => (wired.sensors[i] ? Array.from({ length: wired.sensors[i] }, (_, j) => array.subarray((p.slot + j) * 4, (p.slot + j) * 4 + floats)) : NONE));
-      views = { sensors, boxes: seen, readings: each(sensors, 3), seen: each(seen, 4) };
+      if (views.sensors !== sensors || views.boxes !== seen) {
+        const each = (array, floats) => g.parts.map((p, i) => (wired.sensors[i] ? Array.from({ length: wired.sensors[i] }, (_, j) => array.subarray((p.slot + j) * 4, (p.slot + j) * 4 + floats)) : NONE));
+        // A reading is five numbers, [count, vx, vy, yellow, green]: its own array, since its five are not side by side in the sensors.
+        const reads = [];
+        const readings = g.parts.map((p, i) =>
+          wired.sensors[i]
+            ? Array.from({ length: wired.sensors[i] }, (_, j) => {
+                const reading = new Float32Array(5);
+                reads.push([reading, p.slot + j]);
+                return reading;
+              })
+            : NONE,
+        );
+        views = { sensors, boxes: seen, readings, reads, seen: each(seen, 4) };
+      }
+      const tint = sensors.length >= TINT + PROBES * 2;
+      for (const [r, slot] of views.reads) {
+        r[0] = sensors[slot * 4];
+        r[1] = sensors[slot * 4 + 1];
+        r[2] = sensors[slot * 4 + 2];
+        r[3] = tint ? sensors[TINT + slot * 2] : 0;
+        r[4] = tint ? sensors[TINT + slot * 2 + 1] : 0;
+      }
     },
     aim(i) {
       at = i;

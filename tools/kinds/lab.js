@@ -17,8 +17,10 @@
 //             said) puts it straight into play, past the title
 //
 // Beside what tools/browser.mjs gives (read, waitGame, waitFor, teleport, hold, shot, close and
-// errors), the lab has `census()`, every particle as [x, y, vx, vy, tag] (`tag` its source plus
-// one while it lives, the negative of that while it waits to come back, 0 once gone for good), and
+// errors), the lab has `census()`, every particle as [x, y, vx, vy, tag, liquid] (`tag` its source plus
+// one while it lives, the negative of that while it waits to come back, 0 once gone for good: the liquid
+// is not in it, so a check that counts by source reads what it always did; `liquid` is a number from
+// LIQUIDS, or -1 for a particle that is gone), and
 // `record(body)` and `stop()`, which note what a function of the game gives every frame the game's
 // clock moves, where a look from the tool now and then would miss what one frame does.
 import { readFileSync } from 'node:fs';
@@ -73,9 +75,10 @@ export async function openLab({ levels = [], kinds = {}, pictures = {}, effects 
   await page.waitForFunction((id) => window.sluice?.game && (!id || sluice.level.id === id), level ?? null, { timeout: 60000 });
   tool.census = () =>
     tool.read(async () => {
+      const { sourceOf, liquidOf } = await import('/src/level.js');
       const f = await window.__liquid.readParticles();
       const out = [];
-      for (let i = 0; i < f.length; i += 6) out.push([f[i], f[i + 1], f[i + 2], f[i + 3], f[i + 5]]);
+      for (let i = 0; i < f.length; i += 6) out.push([f[i], f[i + 1], f[i + 2], f[i + 3], f[i + 5] === 0 ? 0 : Math.sign(f[i + 5]) * (sourceOf(f[i + 5]) + 1), liquidOf(f[i + 5])]);
       return out;
     });
   tool.record = (body) =>
