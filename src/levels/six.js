@@ -48,7 +48,7 @@
 //     in their box is downward, and the water drags them down at the foot however long the jet is held.
 //   - A flight begins with a landing, which fills the tank: a pilot that is asked for a hover or a climb from a hover burns the
 //     tank to nothing in the first of them and falls back, and a ledge is landed on from over it, never flown to from under it.
-import { sheet, maskOf, TILE, ROCK, EMPTY } from './grid.js';
+import { sheet, maskOf, TILE, ROCK, GRATE, EMPTY } from './grid.js';
 import { T } from '../tuning.js';
 
 // A staircase of gaps for blocks. A stream falls down a shaft two tiles wide onto the gap `A` of the first slab; with a
@@ -130,6 +130,9 @@ function build() {
   cut(2, 2, 61, A.ground - 1);
   cut(A.tank.x0 + 1, A.tank.y0 + 1, A.tank.x1 - 1, A.tank.y1 - 1);
   const held = tank(A.tank.x0, A.tank.y0, A.tank.x1, A.tank.y1, A.tank.o0, A.tank.o1);
+  // A grate in its mouth lets the water through and stops the player: opened, a tank is an empty box a player could fly up into
+  // through the gap and the shaft under it, and only the mouth lets them out again.
+  fill(A.tank.o0, A.tank.y1, A.tank.o1, A.tank.y1, GRATE);
   const tank1 = { kind: 'tank', id: 'tank', from: 'valve1', ...held };
 
   // Band one: the shaft, the tunnel along the slab, the gap, and the catch over the bucket.
@@ -207,7 +210,7 @@ function build() {
     [54.5 * TILE, 120 * TILE, 3],
     [40 * TILE, 159 * TILE, 3],
     [30 * TILE, 127 * TILE, 4],
-    [50 * TILE, 174 * TILE, 6],
+    [50 * TILE, 174 * TILE, 4],
     [53.5 * TILE, 126.5 * TILE, 4, true],
   ].map(([x, y, stage, gold], i) => ({ kind: 'gem', id: `gem${i + 1}`, x, y, ...(gold ? { gold } : {}), stage }));
   const ground = (tx, row) => [tx * TILE + TILE / 2, row * TILE - T.sproutH / 2];
@@ -289,15 +292,14 @@ function stages(gems) {
   const sill = { x: 44 * TILE, y: AT.column.sill * TILE - T.playerH };
   return [
     { name: 'start', worked: [], reach: ['valve1', chamber1, ...at(0)], not: [alcove1, chamber2, alcove2, chamber3, alcove3, chamber4, corridor, foot, 'exit', ...later(0)] },
-    { name: 'the first gate open', worked: W1, reach: [alcove1, chamber2, ...at(1)], not: [alcove2, chamber3, alcove3, chamber4, corridor, foot, 'exit', ...later(1)] },
-    { name: 'the second door open', worked: W2, reach: [alcove2, chamber3, ...at(2)], not: [alcove3, chamber4, corridor, foot, 'exit', ...later(2)] },
-    { name: 'the third gate open', worked: W3, reach: [alcove3, chamber4, ...at(3)], not: [corridor, foot, 'exit', ...later(3)] },
-    // The column full: floated up in it, out through the doorway at its top and along the corridor.
-    { name: 'the column full', worked: W4, reach: [corridor, ...at(4)], not: [] },
+    { name: 'the first gate open', worked: W1, reach: [chamber2, ...at(1)], not: [alcove2, chamber3, alcove3, chamber4, corridor, foot, 'exit', ...later(1)] },
+    { name: 'the second door open', worked: W2, reach: [chamber3, ...at(2)], not: [alcove3, chamber4, corridor, foot, 'exit', ...later(2)] },
+    { name: 'the third gate open', worked: W3, reach: [chamber4, ...at(3)], not: [corridor, foot, 'exit', ...later(3)] },
+    // The column full: floated up in it, out through the doorway at its top, along the corridor, down the chute at its end to the foot of
+    // the level, and the exit. A place left behind is not asked for, since the way down is one way: the foot is reachable only by the corridor.
+    { name: 'the column full', worked: W4, reach: [foot, 'exit', ...at(4), ...at(6)], not: [] },
     // Off the main line: the top of the column, flown to from the corridor once the water is up.
     { name: 'the top of the column', aside: true, worked: W4, from: sill, reach: gems.filter((m) => m.gold).map((m) => m.id), not: [] },
-    // And on down the chute at the corridor's end to the foot, and the exit.
-    { name: 'the way down', worked: W4, from: sill, reach: [foot, 'exit', ...at(6)], not: [] },
   ];
 }
 

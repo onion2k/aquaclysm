@@ -268,21 +268,16 @@ export const beats = [
   },
   {
     stage: 'the top of the column',
-    async run({ read, check, shot, f1, fly }) {
-      // Beat 6, off the main line. From the corridor along it to the doorway and up the top of the column, to the golden gem.
+    async run({ read, check, shot, f1, fly, walkTo }) {
+      // Beat 6, off the main line, and the way on, which has no stage of its own. From the corridor along it to the doorway and up the top
+      // of the column, to the golden gem; back along the corridor to the chute at its end and down it to the foot of the level, and the exit.
       const to = await fly([{ x: 408, feet: 1022 }, { x: 428, feet: 1019, tol: 5, pass: true }], 12);
       check('the golden gem at the top of the column is flown to', await read(() => sluice.game.byId.gem13.taken), `${to.why} at ${Math.round(to.x)}, ${Math.round(to.feet)}`);
       await shot('6-gold');
       const back = await fly([{ x: 408, feet: 1020 }, { x: 350, land: true }], 14);
       check('and back along the corridor', back.ok, `at ${Math.round(back.x)}, ${Math.round(back.feet)}`);
-    },
-  },
-  {
-    stage: 'the way down',
-    async run({ read, waitGame, check, shot, f1, fly, walkTo }) {
-      // Beat 7. Along the corridor to the chute at its end and down it to the foot of the level, and to the exit.
       const fell = await fly([{ x: 56, feet: 1250, drop: true }, { x: 56, land: true }], 14);
-      check('the chute at the corridor\'s end drops the player to the foot of the level', fell.ok && fell.feet > 174 * TILE, `at ${Math.round(fell.x)}, ${Math.round(fell.feet)}`);
+      check("the chute at the corridor's end drops the player to the foot of the level", fell.ok && fell.feet > 174 * TILE, `at ${Math.round(fell.x)}, ${Math.round(fell.feet)}`);
       await shot('7-foot');
       const win = await walkTo(412, 14);
       const end = await read(() => ({ won: sluice.game.won, gems: sluice.game.tally.gems, blooms: sluice.game.tally.blooms, left: sluice.game.parts.filter((p) => p.kind === 'gem' && !p.taken).map((p) => p.id) }));
