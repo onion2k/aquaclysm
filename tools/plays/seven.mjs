@@ -190,7 +190,7 @@ export const beats = [
       const midFill = await part('bucket3', 'p.fill');
       check('with one block set it is not enough: the yellow runs down the second gap to the drain, and the bucket that wants green is not filled and its gate is shut', !(await part('bucket3', 'p.full')) && midFill < 0.3 && (await part('gate3', 'p.open')) === 0, `${midway.n} in it, ${midway.yellow} yellow, ${midway.green} green, fill ${midFill.toFixed(2)}`);
       const tC = await read(() => sluice.game.time);
-      const setC = await into(c[0], c[1], 109 * TILE - 2, 17 * TILE);
+      const setC = await into(c[0], c[1], 109 * TILE - 2, 15.5 * TILE);
       await walk(22 * TILE, 6);
       await fly('over the bucket and down', [{ x: 36 * TILE, feet: 109 * TILE - 4, tol: 10, pass: true }, { x: 36 * TILE, land: true }], 12);
       check('the second block is set in the gap the run falls into, from inside it', setC.set && (await blocks()).length === 2, `${JSON.stringify(await blocks())}`);

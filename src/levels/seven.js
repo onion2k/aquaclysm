@@ -69,7 +69,7 @@ export const AT = {
   hole: { x0: 54, x1: 59 },
   // 2. The join. The two tanks over a slab with a channel for each stream, the water's through a flap, the cup under
   // the channels where they meet, the wheel under the cup, the lever in the way across the floor, and the door.
-  tankW2: { x0: 18, y0: 45, x1: 26, y1: 52, o0: 21, o1: 22 },
+  tankW2: { x0: 18, y0: 47, x1: 26, y1: 52, o0: 21, o1: 22 },
   tankY2: { x0: 28, y0: 45, x1: 36, y1: 52, o0: 29, o1: 30 },
   slab2: { x0: 16, x1: 32, y0: 55, y1: 60 },
   hinge2: { x: 22, y: 58 },
@@ -183,7 +183,7 @@ function build() {
   fill(cu.x0, cu.floor, cu.x1, cu.floor, ROCK);
   fill(cu.mouth.x0, cu.floor, cu.mouth.x1, cu.floor, EMPTY);
   const wh = AT.wheel2;
-  const wheel2 = { kind: 'wheel', id: 'wheel2', cx: wh.cx * TILE, cy: wh.cy * TILE, r: 22, zone: { ...wh.zone }, need: 2400, wants: 'green' };
+  const wheel2 = { kind: 'wheel', id: 'wheel2', cx: wh.cx * TILE, cy: wh.cy * TILE, r: 22, zone: { ...wh.zone }, need: 1800, wants: 'green' };
   const door2 = { kind: 'bars', id: 'door2', flavour: 'door', from: 'wheel2', ...d2 };
   cut(d2.x, d2.y, d2.x + d2.w - 1, d2.y + d2.h - 1);
   // Past the door, the hole down from the little room.
@@ -228,7 +228,11 @@ function build() {
   fill(g3.x, F3 + 1, g3.x + g3.w - 1, F3 + 1, DRAINPIT);
   const gate3 = { kind: 'bars', id: 'gate3', flavour: 'gate', from: 'bucket3', ...g3 };
   cut(AT.hole.x0, F3, AT.hole.x1, top(3) - 1);
-  parts.push(tankY3, tankW3, bucket3, gate3);
+  // Weirs on the second shelf, one tile high, beside the door and five tiles on, stamped by a part (a door of `bars` nothing opens) and not
+  // drawn in tiles, since the rules' flood cannot follow water over a wall: with the first gap plugged and the second open the bucket still
+  // filled in 57 s, for the splash that goes out of the shaft's door and along the shelf.
+  const weirs = [gC.x + 5, gC.x + 9].map((x, i) => ({ kind: 'bars', id: `weir${i + 1}`, flavour: 'door', from: 'exit', x, y: gC.y - 1, w: 1, h: 1 }));
+  parts.push(tankY3, tankW3, bucket3, gate3, ...weirs);
 
   // 4. Kept apart.
   const T4 = top(3);
