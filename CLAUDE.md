@@ -506,7 +506,8 @@ Every path a new thing can reach:
   its own foot, for the same reason. **A block is taken back at a touch,** so a player who sets one from a hover and flies up into the water
   it holds lets that water go: they rise out of its square and stand beside it. **A column the player floats up is four tiles
   wide**: at two their own body displaces the water and drags them down. A play sets each block from a hover begun at a landing,
-  which fills the tank, and lands on a ledge from over it, never flying to it from under it. **A stage's `reach` names where the level
+  which fills the tank, and lands on a ledge from over it, never flying to it from under it, and stands two pixels or more clear of a block it has
+  set: a body that still touches one has not armed it, and one that leaves it and brushes it takes it back. **A stage's `reach` names where the level
   goes on, not the room a one-way drop has left behind** (the stuck hunt asks every place a stage names from every place of the stage,
   and a chute is not flown back up), and **a tank over a shaft is grated over its mouth**, or a player can fly up into it once it is open.
 - **What the player holds.** `game.kit` (gifts) and `game.pack` (the jetpack's numbers as

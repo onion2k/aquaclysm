@@ -240,13 +240,26 @@ export const beats = [
       const o = await setBlock(54, 152);
       wherePlanned(check, 'a block is set in the gap at the foot of the column, in the stream', o, planned, foot);
       check('and it is the oldest of the three, the first of the stair, that came', before.set[0] === '32,106' && !o.after.set.includes('32,106') && o.after.left === 0, `${before.set.join(' ')} then ${o.after.set.join(' ')}`);
-      // Up out of the block's square (the block is not armed until the body has left it, and taken back at a touch) and onto the
-      // ledge of the column's floor beside it, where the water rises around the player.
-      await steer.fly([{ x: 440, feet: 1205 }, { x: 424, land: true }], 2.5);
+      // Up out of the block's square, which arms it (from then a touch takes it back), across to over the ledge of the column's floor at that
+      // height, and only then down onto it; then into the column's wall, and held there while the column fills. The play used to come down as it
+      // crossed, and landed on the ledge's edge with most of its body still over the block and its feet exactly level with the block's top: nought
+      // pixels between them, in every one of six starts measured. Nothing but that exactness kept the block, and about one run in five at real
+      // speed lost it, a fifth of a second after the landing, as the first water reached the player and lifted them. Crossing at height, the feet
+      // are never nearer the block's top than ten pixels while the body is over it (eight starts measured).
+      await steer.fly([{ x: 440, feet: 1200 }, { x: 421, feet: 1200, tol: 2 }, { x: 421, land: true }], 5);
+      // Walked into the wall, so that where they stand does not hang on where a flight happened to set them down.
+      await steer.drive(`return { left: g.player.x > ${52 * TILE + 0.5} };`, `g.player.x <= ${52 * TILE + 1.5}`, 2);
+      // The ledge is two tiles and the body ten pixels: against the wall there are six pixels between the body and the block, and two or more
+      // are asked for (the water is already rising, and they may be afloat).
+      const stood = await read(() => sluice.game.player.x);
+      check('and the player is over the ledge clear of the block, by two pixels or more', stood + T.playerW <= 54 * TILE - 2, `their right side at ${f1(stood + T.playerW)}, the block's left at ${54 * TILE}`);
       const t0 = await read(() => sluice.game.time);
-      const full = await waitFor(() => sluice.game.byId.column.out >= 0.9, 30);
+      // Held against the wall for as long as the column fills, so that afloat beside the falling stream the body is not left to drift over the block.
+      const full = (await steer.drive(`return { left: g.player.x > ${52 * TILE + 0.5} };`, 'g.byId.column.out >= 0.9', 30)).met;
       const t1 = await read(() => sluice.game.time);
-      check('the column fills with the stream standing on the block', full, `${f1(t1 - t0)}s after the block, ${(await val('column')).toFixed(2)} full`);
+      const blocksNow = await state();
+      const lastBlock = await read(() => sluice.log.filter((e) => e.type.startsWith('block')).slice(-1).map((e) => `${e.type} at ${e.x}, ${e.y}`)[0]);
+      check('the column fills with the stream standing on the block', full, `${f1(t1 - t0)}s after the block, ${(await val('column')).toFixed(2)} full; set ${blocksNow.set.join(' ')}; the last said of a block: ${lastBlock}`);
       await shot('4-full');
     },
   },
