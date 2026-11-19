@@ -1,6 +1,6 @@
 # Tall: levels that go down, blocks to turn the water, and liquids that mix
 
-State: building, part 6 of 8.
+State: building, part 7 of 8.
 
 Agreed by the user in plan mode on 2026-11-18. Building is a separate go-ahead, on `sonnet`, by
 the `builder` agent. The plan was drawn up from the tree at `3bd264d`; `main` moved 53 commits
@@ -106,7 +106,7 @@ Decided by me, each written so it can be said no to:
 - [x] G2. A level of another size is played
 - [x] B. Blocks, and the fifth control
 - [x] M1. The liquid keeps a colour, mixes it and counts it
-- [ ] M2. The colours are seen, and a vessel may want one
+- [x] M2. The colours are seen, and a vessel may want one
 - [ ] L6. Level six, tall, teaching blocks
 - [ ] L7. Level seven, tall, teaching mixing
 
@@ -158,6 +158,8 @@ What making it found, measured with `tools/shapes.mjs`'s own measure:
   eyes, unless it is a blue-green: the jades of B1 and B2 clear every tone of every other liquid
   by 10.1. A grass green is 8.0 from deep water to a tritan eye, so B3 is told by its flecks,
   33 L* lighter than the green, and not by its lightness.
+  ("Every tone" here was the body and the deep. The pale bands were chosen later and are
+  nearer one another: see M2.)
 - **Yellow's deep tone must stay light** (L* 80 or more) to clear water's body, so a yellow pool
   darkens little with depth.
 - **What the sheet does not show:** mixing (the colours are placed by where the liquid stands),
@@ -526,6 +528,55 @@ Proved by, each seen failing first:
 
 Out of scope: the scales, sprouts, vines, rafts and crates telling liquids apart; a sound that
 differs by liquid.
+
+**Landed on `main` at `19702fe`, 2026-11-19.** Built by a builder in a worktree (`7fb0c74`), with
+two mends by the session that merged it (`b16e3bc`). `npm run land` held on the branch, all 27
+stages (the mixing check is the new one), in 40 min 18 s on the GPU with level six's builder beside
+it; 15 min 18 s of that is the lens, which has four scenes more. Three bugs put back were each
+caught: `BODY` drawing every liquid as water, `amount` counting everything, and the green's body
+moved to `#20a8a4`.
+
+What was built, where it differs from what is written above:
+
+- **The tones** are `LIQUID` in `src/palette.js`: body, deep and the pale band under the surface,
+  which also dresses droplets and spray. Yellow `#ffcd75`, `#f0cc50`, `#fff1c2`; green `#0c947c`,
+  `#0f4f3c`, `#8fe6c8`; water the blue it was. The line where a liquid meets air is one white.
+- **The bands are not apart in lightness, and this plan was wrong to say every tone is.** Body
+  against body and deep against deep, any two liquids differ by 10.4 L* or more to all four eyes
+  (the least is water's body and green's, to a deutan eye), and `tools/shapes.mjs` holds that. The
+  bands differ by 7.2 (water and yellow; 3.0 to a protan eye), 2.7 (water and green) and 9.9, and
+  are printed and held to nothing. A thin falling stream is mostly droplets, drawn in the band.
+- **`LIQUIDS` is said in `src/levels/grid.js`,** not `src/level.js`, which passes it on: a part
+  reads it without importing a module that imports the parts.
+- **The lens:** `P.liquid.yellow` and `P.liquid.green` each hold shallow, deep, caustic, waterGlow,
+  cool and a `day` set, all live in the panel. The scene reads the liquid's grid for the cell's
+  bits; the cool is blended by the shares of the player's body reading, eased over a fifth of a
+  second. `tools/lens.mjs` serves level five with a tank poured yellow or green for its scenes.
+- **The pipe keeps `p.liquid`,** the most of its spout's reading, for its glass.
+- **The plate** is a dark square nine pixels a side with a drop for water, a diamond for yellow and
+  a disc for green, 11 to 14 rectangles each; three pairs a picture, nine in all.
+- **The lint speaks for water too:** a vessel that wants water and is fed none is told. Whether
+  another liquid that reaches it is kept out is the level's to see to.
+- **The mixing check,** `tools/mixing.mjs --gpu`, 13 of 13 in 15 s: the bucket's fill is exactly 0
+  and its gate shut after 20 s of water alone (2,154 counted) and of yellow alone (2,164); with both
+  the gate opens at 4.0 s; a bucket that wants nothing is filled by yellow alone at 3.6 s. The
+  picture is read by hue in `?flat`: 9,720 yellow pixels in the yellow tank and none of the others,
+  16,724 green and no yellow in the bucket where both poured.
+- **Cost:** with level six's builder on the GPU, the liquid at a steady clock read 6.16 to 6.19 ms
+  a frame on level one on the branch and 6.13 to 6.17 on its parent, and the post pass 0.62 to 0.75
+  on both. Nothing measurable, and not measured on a quiet machine. The busiest frame with all three
+  plates is 836 rectangles of 995.
+
+Looked at (`plans/pictures/tall-m2-*.png`): in the sun yellow is bright gold and green a clear
+jade; in the cave yellow leans amber and brown where the wall shows through it, which is
+`P.liquid.yellow` and the user's to shift. Falling streams keep their colour and the pool turns
+green within about a second of their meeting: `T.mix` at 0.008 reads as a front, a touch quick,
+and was left. The pictures were sent to the user on 2026-11-19.
+
+Not done, and not tried: the spray other parts throw (a tipper, a pipe's spout, a fountain, a
+crate, ice) is water's colour from any source; a yellow tank through a pipe or a fountain on the
+real liquid, so the pipe's glass has never been seen yellow; `T.mix` at another value; the CPU
+adapter; motion, since every picture is a still.
 
 ### L6. Level six: blocks, in the first tall level
 
