@@ -3,7 +3,7 @@
 // one load to the next, the riveted plate a vessel is backed with, and the work lamp's lantern.
 // It is not a kind of part, so `src/pictures/index.js` does not list it.
 import { TILE, CELL } from '../level.js';
-import { C } from '../palette.js';
+import { C, LIQUID } from '../palette.js';
 import { inkSprite } from '../ink.js';
 
 // Draws rows of letters as pixels, a run of one colour in a row as one rectangle. In the ink
@@ -126,6 +126,32 @@ export function plate(x, t) {
     x.fillRect(x0 + w - (long ? 6 : 4), py, long ? 5 : 3, 1);
   }
 }
+
+// The mark on a vessel that wants one liquid (`wants` on the entry, src/parts/liquids.js): a dark
+// plate nine pixels square with the liquid's shape on it in the liquid's own tones (`LIQUID`), a
+// drop for water, a diamond for yellow and a disc for green, so that it is told by its shape and not
+// by its colour alone, and by being there at all: a vessel that wants nothing has no plate. `B` is
+// the liquid's body and `H` the pale band of it, one lit pixel down the shape's left. The plate is
+// a rectangle and a row of runs a row of the shape, about fifteen of them.
+const MARKS = {
+  water: ['....B....', '...BBB...', '..HBBBB..', '..HBBBB..', '.HBBBBBB.', '.HBBBBBB.', '..BBBBB..'],
+  yellow: ['....B....', '...HBB...', '..HBBBB..', '.HBBBBBB.', '..BBBBB..', '...BBB...', '....B....'],
+  green: ['..BBBBB..', '.HBBBBBB.', '.HBBBBBB.', '.BBBBBBB.', '.BBBBBBB.', '.BBBBBBB.', '..BBBBB..'],
+};
+export function wantsPlate(ctx, wants, x, y) {
+  const liquid = LIQUID[wants];
+  if (!liquid) return;
+  ctx.fillStyle = C.night;
+  ctx.fillRect(x, y, 9, 9);
+  sprite(ctx, MARKS[wants], x, y + 1, false, { B: liquid.body, H: liquid.band });
+}
+// What a vessel's picture says of the states a player must tell apart, when it has a plate: wanting
+// one liquid against wanting any, and each liquid against another. For `pairs` in the picture.
+export const wantsPairs = [
+  { name: 'wants green and wants any', a: (v) => void (v.wants = undefined), b: (v) => void (v.wants = 'green') },
+  { name: 'wants green and wants yellow', a: (v) => void (v.wants = 'green'), b: (v) => void (v.wants = 'yellow') },
+  { name: 'wants green and wants water', a: (v) => void (v.wants = 'green'), b: (v) => void (v.wants = 'water') },
+];
 
 // A box in tiles as a box in level pixels.
 export const inTiles = (x, y, w, h) => ({ x: x * TILE, y: y * TILE, w: w * TILE, h: h * TILE });

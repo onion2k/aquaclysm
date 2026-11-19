@@ -47,8 +47,8 @@ import four from './four.js';
 import five from './five.js';
 import * as KINDS from '../parts/index.js';
 import { createGame, step, PROBE, PROBES, PACK } from '../game.js';
-import { isSource, LIQUIDS } from '../level.js';
-import { sheet, maskOf, TILE, CELL, CPT, levelSize, ROCK, HATCH, SOLID_WATER, SOLID_PLAYER, DRAIN } from './grid.js';
+import { isSource } from '../level.js';
+import { sheet, maskOf, TILE, CELL, CPT, levelSize, LIQUIDS, ROCK, HATCH, SOLID_WATER, SOLID_PLAYER, DRAIN } from './grid.js';
 import { T } from '../tuning.js';
 import { MAX_SKY } from '../places.js';
 

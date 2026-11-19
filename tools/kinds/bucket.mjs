@@ -1,11 +1,12 @@
 // The bucket's own check, in Node, with made-up readings: a bucket fills, and sinks, when it holds
 // as many particles as it needs, `T.bucketNeed` unless its entry says `need`; a `need` that is not
 // a positive number is refused by name as the game is made; and a bucket that says nothing (level
-// one's) fills as it always did.
+// one's) fills as it always did. One whose entry says `wants` counts only that liquid of its reading: water alone fills a
+// bucket that wants green nothing, and as much green fills it; a `wants` that is none of the three is refused by name.
 //
 //   node tools/kinds/bucket.mjs
 import '../steady.mjs';
-import { createGame, step, PROBES } from '../../src/game.js';
+import { createGame, step, PROBES, TINT } from '../../src/game.js';
 import { buildLevel, sheet, maskOf, TILE, W, H, ROCK, EMPTY } from '../../src/level.js';
 import { T } from '../../src/tuning.js';
 
@@ -55,6 +56,40 @@ function hold(level, n) {
     }
     check(`a need of ${typeof bad === 'string' ? `"${bad}"` : String(bad)} is refused, by the bucket's name`, said.includes('bucket') && said.includes('"bucket"'), said || 'not refused');
   }
+}
+// The same, with the colours of the reading too: [n, 0, 0, yellow, green] in the sensors' tail, as the liquid hands them over.
+function hold5(level, n, yellow, green) {
+  const g = createGame(level);
+  const sensors = new Float32Array(PROBES * 6);
+  const seen = new Float32Array(PROBES * 4);
+  const b = g.byId.bucket;
+  sensors.set([n, 0, 0], b.slot * 4);
+  sensors.set([yellow, green], TINT + b.slot * 2);
+  for (let i = 0; i < 60; i++) step(g, {}, sensors, seen, T.step);
+  return b.full;
+}
+{
+  const need = T.bucketNeed;
+  check('a bucket that wants green is not filled by its need of water, and is by as much green', !hold5(room({ wants: 'green' }), need, 0, 0) && hold5(room({ wants: 'green' }), need, 0, need), `a need of ${need}`);
+  check('nor by yellow, nor by half water and half green', !hold5(room({ wants: 'green' }), need, need, 0) && !hold5(room({ wants: 'green' }), need, 0, need / 2));
+  check('one that wants yellow is filled by yellow and by no other', hold5(room({ wants: 'yellow' }), need, need, 0) && !hold5(room({ wants: 'yellow' }), need, 0, need) && !hold5(room({ wants: 'yellow' }), need, 0, 0));
+  check('one that wants water is filled by water that is neither, and not by green', hold5(room({ wants: 'water' }), need, 0, 0) && !hold5(room({ wants: 'water' }), need, 0, need));
+  check('one that says nothing counts every liquid alike', hold5(room(), need, 0, 0) && hold5(room(), need, need, 0) && hold5(room(), need, 0, need));
+  check('a fill is read against its own need, of the colour it wants', (() => {
+    const g = createGame(room({ wants: 'green', need: 400 }));
+    const sensors = new Float32Array(PROBES * 6);
+    sensors.set([400, 0, 0], g.byId.bucket.slot * 4);
+    sensors.set([0, 100], TINT + g.byId.bucket.slot * 2);
+    step(g, {}, sensors, new Float32Array(PROBES * 4), T.step);
+    return g.byId.bucket.fill === 0.25;
+  })());
+  let said = '';
+  try {
+    createGame(room({ wants: 'purple' }));
+  } catch (e) {
+    said = e.message;
+  }
+  check('a bucket that wants a liquid there is not is refused, by its name', said.includes('bucket') && said.includes('"bucket"') && said.includes('purple'), said || 'not refused');
 }
 {
   // Level one's bucket says nothing, and fills as it always did: the golden trace holds the rest.

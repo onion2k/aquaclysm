@@ -34,6 +34,7 @@
 import { CELL, LAID_SHIFT, LIQUIDS, TAG_SHIFT, TAG_SPAN, liquidOf } from './level.js';
 import { PROBES, TINT } from './game.js';
 import { T } from './tuning.js';
+import { LIQUID } from './palette.js';
 
 // The liquid's own knobs for what it learnt in pass 2. They belong in `src/tuning.js` beside
 // the rest of the liquid's numbers, and are kept here only until that file can take them.
@@ -472,6 +473,24 @@ fn main(@builtin(local_invocation_index) i: u32) {
 }
 `;
 
+// The colours of the three liquids (`LIQUID` in src/palette.js), as the drawing's shaders have them: one tone of each, and `pick`, which
+// chooses the one of the liquid it is asked for. A tone is written to three places, which is all that is wanted of it, and water's
+// come out the numbers they have always been (0.255, 0.651, 0.965 for the body).
+const rgb = (hex) => `vec3f(${[1, 3, 5].map((i) => (parseInt(hex.slice(i, i + 2), 16) / 255).toFixed(3)).join(', ')})`;
+const tone = (name) => `pick(liquid, ${rgb(LIQUID.water[name])}, ${rgb(LIQUID.yellow[name])}, ${rgb(LIQUID.green[name])})`;
+const PICK = /* wgsl */ `
+fn pick(liquid: u32, water: vec3f, yellow: vec3f, green: vec3f) -> vec3f { return select(select(water, yellow, liquid == ${LIQUIDS.yellow}u), green, liquid == ${LIQUIDS.green}u); }
+`;
+// Which liquid a cell of the grid holds, from the two bits SMOOTH wrote above its mask byte: yellow in reach and blue in reach. Yellow alone
+// is yellow, both are green, and neither, or blue alone, is water, which is also what a liquid with only water in it writes. The post pass
+// is handed this text and reads the grid with it, so the picture of the wall seen through the liquid is the colour the liquid is drawn.
+export const LIQUID_IN = /* wgsl */ `
+fn liquidIn(here: vec4f) -> u32 {
+  let reach = (u32(here.w) >> ${LQ.reachShift}u) & 3u;
+  return select(${LIQUIDS.water}u, select(${LIQUIDS.yellow}u, ${LIQUIDS.green}u, reach == 3u), (reach & 1u) != 0u);
+}
+`;
+
 const VIEW = /* wgsl */ `
 const CELL: f32 = ${CELL}.0;
 struct View { cam: vec2f, res: vec2f, rest: f32, time: f32, grid: vec2u };
@@ -505,18 +524,20 @@ const EDGE: f32 = 0.4;
 // The colour of a pixel known to be liquid, and which part it is: 0.5 for the body, 0.75 for
 // the pale band and the broken white of fast water, 1 for the line where it meets air.
 struct Look { col: vec3f, kind: f32, vel: vec2f };
+${PICK}${LIQUID_IN}
 fn look(wp: vec2f) -> Look {
   let here = cellAt(vec2i(floor(wp / CELL)));
   let speed = length(here.yz);
-  var col = vec3f(0.255, 0.651, 0.965);
+  let liquid = liquidIn(here);
+  var col = ${tone('body')};
   var kind = 0.5;
   // Deep water is told by the still water above it. Its own density is too noisy to draw with.
   if (speed < 60.0 && rho(wp - vec2f(0.0, 9.0)) >= EDGE && rho(wp - vec2f(0.0, 18.0)) >= EDGE) {
-    col = vec3f(0.231, 0.365, 0.788);
+    col = ${tone('deep')};
   }
   let checker = (i32(wp.x) + i32(wp.y)) % 2 == 0;
-  if (speed > 170.0 && checker) { col = vec3f(0.451, 0.937, 0.965); kind = 0.75; }
-  if (rho(wp - vec2f(0.0, 3.0)) < EDGE) { col = vec3f(0.451, 0.937, 0.965); kind = 0.75; }
+  if (speed > 170.0 && checker) { col = ${tone('band')}; kind = 0.75; }
+  if (rho(wp - vec2f(0.0, 3.0)) < EDGE) { col = ${tone('band')}; kind = 0.75; }
   if (rho(wp - vec2f(0.0, 1.0)) < EDGE) { col = vec3f(0.957, 0.957, 0.957); kind = 1.0; }
   return Look(col, kind, here.yz);
 }
@@ -566,26 +587,34 @@ const ICE: u32 = ${ICE}u;
 @group(0) @binding(1) var<storage, read> parts: array<Particle>;
 @group(0) @binding(2) var mask: texture_2d<u32>;
 
+${PICK}
+// A particle's liquid, from its tag: the twin of \`liquidOf\` in src/level.js, as the simulation's own is. A particle that is gone is culled
+// below, and never read; its answer is held to a liquid there is.
+fn liquidOf(tag: f32) -> u32 { return min(${LIQUIDS.green}u, (u32(round(abs(tag))) - 1u) >> ${TAG_SHIFT}u); }
+struct Drop { @builtin(position) pos: vec4f, @location(0) @interpolate(flat) liquid: u32 };
 @vertex
-fn vs(@builtin(vertex_index) vi: u32, @builtin(instance_index) ii: u32) -> @builtin(position) vec4f {
+fn vs(@builtin(vertex_index) vi: u32, @builtin(instance_index) ii: u32) -> Drop {
   let p = parts[ii];
   let corner = vec2f(f32(vi & 1u), f32((vi >> 1u) & 1u));
   let px = floor(p.pos - view.cam) + corner;
   var clip = vec2f(px.x / view.res.x * 2.0 - 1.0, 1.0 - px.y / view.res.y * 2.0);
   let cell = clamp(vec2i(floor(p.pos / CELL)), vec2i(0), vec2i(textureDimensions(mask)) - vec2i(1));
   if (p.alive < 0.5 || (textureLoad(mask, cell, 0).r & ICE) != 0u) { clip = vec2f(-4.0); }
-  return vec4f(clip, 0.0, 1.0);
+  return Drop(vec4f(clip, 0.0, 1.0), liquidOf(p.alive));
 }
+// A droplet is the pale band of its liquid's tones, which is where the body's edge goes pale too.
 @fragment
-fn fs() -> @location(0) vec4f {
+fn fs(d: Drop) -> @location(0) vec4f {
   let a = 0.9;
-  return vec4f(vec3f(0.451, 0.937, 0.965) * a, a);
+  let liquid = d.liquid;
+  return vec4f(${tone('band')} * a, a);
 }
 // For the post pass a droplet is its colour, with no velocity or depth, marked 0.25: spray.
 struct Lens { @location(0) col: vec4f, @location(1) lens: vec4f };
 @fragment
-fn fsLens() -> Lens {
-  return Lens(vec4f(0.451, 0.937, 0.965, 1.0), vec4f(0.5, 0.5, 0.0, 0.25));
+fn fsLens(d: Drop) -> Lens {
+  let liquid = d.liquid;
+  return Lens(vec4f(${tone('band')}, 1.0), vec4f(0.5, 0.5, 0.0, 0.25));
 }
 `;
 

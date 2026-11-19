@@ -63,3 +63,15 @@ export const C = {
   rime: '#cfe7f3',
   rimeShade: '#9dbfd6',
 };
+
+// The three liquids, each in the tones the liquid's drawing uses (`BODY` and `POINTS` in src/liquid.js): its body, its deep (the colour
+// of still water under nine and eighteen pixels of itself) and the pale band under its surface, which also dresses its spray and its
+// droplets. The line where it meets the air is the same white for all of them. Water is the blue it has always been, the Sweetie 16's
+// sky, blue and cyan; yellow and green are gold and jade (plans/tall.md, B1 of the sheet). Body against body and deep against deep, any two
+// of the liquids differ by 10 or more in L*, to an ordinary eye and through the three kinds of colour-blindness (tools/shapes.mjs
+// holds it); the bands, being the pale edge of each, lie nearer one another, and are told by the body under them.
+export const LIQUID = {
+  water: { body: C.sky, deep: C.blue, band: C.cyan },
+  yellow: { body: C.yellow, deep: '#f0cc50', band: '#fff1c2' },
+  green: { body: '#0c947c', deep: '#0f4f3c', band: '#8fe6c8' },
+};

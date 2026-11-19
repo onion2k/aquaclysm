@@ -19,6 +19,7 @@
 // passes, as fast as water comes in, or at `rate` if the entry says one. Its `out` is how fast it is
 // passing, from 0 to 1 of its rate, read from a sensor over its spout.
 import { TILE, CPT, levelSize, SOLID_WATER, SOLID_PLAYER, DRAIN, LAID_SHIFT, LAID_MOST } from '../levels/grid.js';
+import { most } from './liquids.js';
 
 // Its numbers, lent to the tuning panel under `rules.pipe`.
 export const PIPE = {
@@ -165,6 +166,8 @@ export default {
       // Particles a second its sensor saw leave the spout, smoothed; whether it is passing; the
       // seconds to its next gurgle; and how far its pump's wheel has turned, for the picture.
       flow: 0,
+      // Which liquid its sensor last saw leave the spout, a number from LIQUIDS, for the glass.
+      liquid: 0,
       running: false,
       glug: 0,
       turn: 0,
@@ -184,6 +187,7 @@ export default {
     p.turn += p.drive * PIPE.spin * ctx.dt;
     const [dx, dy] = TO[p.spout.to];
     const r = ctx.readings[0];
+    if (r[0] > 1) p.liquid = most(r);
     const flow = Math.max(0, dx * r[1] + dy * r[2]) / RUN;
     p.flow += (flow - p.flow) * Math.min(1, PIPE.smooth * ctx.dt);
     p.out = clamp(p.flow / capOf(p), 0, 1);

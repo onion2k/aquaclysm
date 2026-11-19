@@ -1,9 +1,13 @@
 // A well: a box of tiles whose water is counted, and whose `out` is how full it is, from 0 to 1
 // between `T.wellEmpty` and `T.wellFull`. It drives a lift in level one. The box is in tiles.
 //
-//   { kind: 'well', id, x, y, w, h }
+//   { kind: 'well', id, x, y, w, h, wants? }
+//
+// `wants` is the one liquid it counts, 'water', 'yellow' or 'green' (src/parts/liquids.js); it counts
+// them all if the entry says nothing.
 import { CPT } from '../levels/grid.js';
 import { T } from '../tuning.js';
+import { amount, iceCounts, refuse, reads, fedBy } from './liquids.js';
 
 const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v);
 
@@ -20,13 +24,22 @@ export default {
     ],
     move: (w, k) => (w.out = k),
   },
+  // What its builders learnt of what it wants, from what feeds its box: the one rule the bucket and the wheel keep too.
+  lint(w, level, look) {
+    const fed = look.feeds(boxOf(w));
+    return fed.sources.length ? fedBy(w, 'well', fed, `tile ${w.x}, ${w.y}`) : [];
+  },
+  create(def, level) {
+    refuse(def, level);
+    return { ...def };
+  },
   probes: (w) => [boxOf(w)],
   // The well does not move, so a late reading is still a reading of the right box. Water frozen
   // in it is as full as it was, though no sensor counts a frozen particle: each cell of ice in the
-  // box is a resting cell of water.
+  // box is a resting cell of water, for a well that wants nothing in particular.
   step(w, ctx) {
-    w.out = clamp((ctx.readings[0][0] + ctx.ice(boxOf(w)) * T.rest - T.wellEmpty) / (T.wellFull - T.wellEmpty), 0, 1);
+    w.out = clamp((amount(ctx.readings[0], w.wants) + (iceCounts(w.wants) ? ctx.ice(boxOf(w)) * T.rest : 0) - T.wellEmpty) / (T.wellFull - T.wellEmpty), 0, 1);
   },
-  // Worked without the liquid, as tools/reach.mjs needs: its box reads full, step after step.
-  work: () => ({ readings: [[T.wellFull, 0, 0]] }),
+  // Worked without the liquid, as tools/reach.mjs needs: its box reads full of the liquid it wants, step after step.
+  work: (w) => ({ readings: [reads(T.wellFull, w.wants)] }),
 };

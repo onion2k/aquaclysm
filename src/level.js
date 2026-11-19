@@ -4,7 +4,7 @@
 // on from here as they always were.
 import { levelById } from './levels/index.js';
 import * as KINDS from './parts/index.js';
-import { levelSize } from './levels/grid.js';
+import { levelSize, LIQUIDS } from './levels/grid.js';
 
 export * from './levels/grid.js';
 
@@ -28,13 +28,12 @@ export function buildLevel(id = 'one') {
   return { id: entry.id, name: entry.name, ...built, size: levelSize(built) };
 }
 
-// The liquids there are, said once, and what a particle's last float says of them. It is `source + 1 + TAG_SPAN * liquid` while the
+// What a particle's last float says of the liquids there are (`LIQUIDS`, said once in src/levels/grid.js, where a part can read it). It is `source + 1 + TAG_SPAN * liquid` while the
 // particle lives, and the negative of that while it waits to be laid back: so water's is what it
 // always was, and `source` is the low five bits of what is left when one is taken off. There are
 // sixteen sources at most, and the span is the next power of two over them, which the shaders
 // are told as a shift (`TAG_SHIFT`). A tag of 0 is a particle that is gone. EVERY reader of a tag, in a
 // tool or a shader (whose twins of these two are in `src/liquid.js`), goes through `sourceOf` and `liquidOf`, never `round(tag) - 1`.
-export const LIQUIDS = { water: 0, yellow: 1, green: 2 };
 export const TAG_SHIFT = 5;
 export const TAG_SPAN = 1 << TAG_SHIFT;
 // The tag of a living particle of this source (its place in `sources(level)`) and liquid (a number from LIQUIDS).

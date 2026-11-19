@@ -5,8 +5,8 @@
 // seen running when it passes; and, if it is pumped, a wheel-house on it whose wheel turns with what
 // turns it and whose window lights while it does. Where water runs, the glass and the spout give a
 // little light. Its water is the liquid's, not this picture's.
-import { TILE } from '../level.js';
-import { C } from '../palette.js';
+import { TILE, LIQUIDS } from '../level.js';
+import { C, LIQUID } from '../palette.js';
 import { seen, fract, around } from './common.js';
 
 // Its light, lent to `LIGHTS` in src/lights.js: the water seen in its glass, and at its spout.
@@ -198,13 +198,15 @@ function glassCase(x, g) {
   rect(L, -1, 2, 9);
 }
 
-// Inside the glass: dark when it is empty, and blue water with broken white running through it
-// the way the pipe runs while it passes.
+// Inside the glass: dark when it is empty, and the liquid that is passing, as its sensor reads it
+// (`p.liquid`, water unless the spout's reading says yellow or green), with broken white running through
+// it the way the pipe runs while it passes.
 function drawGlass(x, p, g, time) {
   const L = DRAW.pipeGlass;
   const rect = onGlass(x, g);
   const on = passing(p);
-  x.fillStyle = on ? C.sky : C.navy;
+  const tones = LIQUID[Object.keys(LIQUIDS)[p.liquid ?? 0]] ?? LIQUID.water;
+  x.fillStyle = on ? tones.body : C.navy;
   rect(0, 1, L, 5);
   if (on) {
     const off = Math.floor(fract((time * DRAW.pipeRun * (0.4 + 0.6 * p.out)) / 5) * 5);
@@ -214,7 +216,7 @@ function drawGlass(x, p, g, time) {
       rect(k, 2, Math.min(2, L - k), 1);
       rect((k + 2) % L, 4, 1, 1);
     }
-    x.fillStyle = C.cyan;
+    x.fillStyle = tones.band;
     rect(0, 1, L, 1);
   } else {
     x.fillStyle = C.steel;

@@ -5,6 +5,11 @@
 export const TILE = 8;
 export const CELL = 2;
 export const CPT = TILE / CELL;
+
+// The liquids there are, said once: the name a level's entry says (`liquid: 'yellow'`, `wants: 'green'`) and the number the liquid keeps
+// for it. They are here, with what every part and every level is built on, so that a part reads them without reaching up to src/level.js,
+// which reads the parts; what a particle's tag says of them is there (`tagOf`, `sourceOf`, `liquidOf`).
+export const LIQUIDS = { water: 0, yellow: 1, green: 2 };
 export const W = 180;
 export const H = 64;
 export const PX_W = W * TILE;

@@ -96,6 +96,7 @@ import { GLASS, GRATE, ICE, CELL, CPT } from './level.js';
 import { T } from './tuning.js';
 import { createGpuTime } from './gputime.js';
 import { DAY, MAX_SKY } from './places.js';
+import { LIQUID_IN } from './liquid.js';
 
 // What each kind of tile does to light, where it would otherwise stop it: glass lets it all by
 // (1) and a grate some of it (2). Every other solid tile stops it.
@@ -235,6 +236,29 @@ export const P = {
   // and foam take extra from the lights so that they are what the glow picks up.
   waterGlow: [0.1, 0.18, 0.28],
   crestShine: 1.35,
+
+  // The other two liquids' own of what the water has above (`shallow`, `deep`, `caustic`, `waterGlow` and `cool`), and the same of the
+  // day's (`day.shallow`, `day.deep`, `day.waterGlow`): the wall seen through yellow is amber and through green jade, the caustic lines
+  // on it and the light the liquid gives of its own take the liquid's hue, and the whole picture is cooled by the liquid the player's head
+  // is in. Water's are the numbers written above, and the colours the liquid is drawn in are in `LIQUID` in src/palette.js.
+  liquid: {
+    yellow: {
+      shallow: [1.08, 0.98, 0.78],
+      deep: [0.9, 0.5, 0.3],
+      caustic: [0.5, 0.42, 0.2],
+      waterGlow: [0.28, 0.18, 0.1],
+      cool: [1.1, 0.98, 0.8],
+      day: { shallow: [1.08, 1.0, 0.92], deep: [1.0, 0.74, 0.5], waterGlow: [0.06, 0.05, 0.03] },
+    },
+    green: {
+      shallow: [0.78, 1.08, 0.98],
+      deep: [0.3, 0.9, 0.5],
+      caustic: [0.2, 0.5, 0.42],
+      waterGlow: [0.1, 0.28, 0.18],
+      cool: [0.8, 1.1, 0.98],
+      day: { shallow: [0.92, 1.08, 1.0], deep: [0.5, 1.0, 0.74], waterGlow: [0.03, 0.06, 0.05] },
+    },
+  },
 
   // Glow. Anything brighter than `threshold` bleeds, coming in fully over `knee` above it.
   threshold: 0.85,
@@ -534,6 +558,19 @@ const LOOK = [
   ['daySheenGlint', 'f', ofDay('sheenGlint')],
   ['dayIceLit', 'v3', ofDay('iceLit')],
   ['dayIceMost', 'v3', ofDay('iceMost')],
+  // The other liquids' own, the wall seen through them: yellowShallow, dayYellowShallow, greenDeep and so on.
+  ...['yellow', 'green'].flatMap((liquid) => {
+    const Name = liquid[0].toUpperCase() + liquid.slice(1);
+    return [
+      [`${liquid}Shallow`, 'v3', () => P.liquid[liquid].shallow],
+      [`${liquid}Deep`, 'v3', () => P.liquid[liquid].deep],
+      [`${liquid}Caustic`, 'v3', () => P.liquid[liquid].caustic],
+      [`${liquid}WaterGlow`, 'v3', () => P.liquid[liquid].waterGlow],
+      [`day${Name}Shallow`, 'v3', () => P.liquid[liquid].day.shallow],
+      [`day${Name}Deep`, 'v3', () => P.liquid[liquid].day.deep],
+      [`day${Name}WaterGlow`, 'v3', () => P.liquid[liquid].day.waterGlow],
+    ];
+  }),
 ].map(([name, type, get = () => P[name]]) => ({ name, type, get }));
 // Where each lies in the uniform, in floats, as WGSL lays out a struct: a colour on a boundary of
 // four, a number wherever the last ended.
@@ -553,7 +590,8 @@ const COMMON = /* wgsl */ `
 // picture's clock has gone since the last frame, \`shift\` how many light texels the light
 // texture's corner has moved since the mist was last made, and the two \`keep\` flags whether
 // the mist and the memory of wetness carry on from last frame or start again from nothing.
-// \`day\` is how much of the view is in daylight.
+// \`day\` is how much of the view is in daylight. \`yellow\` and \`green\` are the shares of the liquid the player's head is in that are each
+// of them (water is the rest), which the lens's cool is blended by.
 struct Frame {
   cam: vec2f, res: vec2f, origin: vec2f, lightRes: vec2f,
   time: f32, shake: f32, wet: f32, lightCount: u32,
@@ -562,6 +600,7 @@ struct Frame {
   reflect: f32, mist: f32, damp: f32, dt: f32,
   shift: vec2f, keepMist: f32, keepWet: f32,
   parity: f32, day: f32,
+  yellow: f32, green: f32,
 };
 // The numbers of P, as LOOK lists them.
 struct Look {
@@ -883,6 +922,15 @@ const SCENE = /* wgsl */ `${COMMON}
 @group(0) @binding(10) var mistTex: texture_2d<f32>;
 @group(0) @binding(11) var mask: texture_2d<u32>;
 @group(0) @binding(12) var<uniform> look: Look;
+@group(0) @binding(13) var<storage, read> grid: array<vec4f>;
+${LIQUID_IN}
+// The liquid at this place, from the liquid's own grid, which is a cell of ${f(CELL)} pixels: the one the body of the liquid is drawn as
+// there, so that the wall seen through it is tinted as it is.
+fn liquidAt(wp: vec2f) -> u32 {
+  let dim = vec2i(textureDimensions(mask));
+  let c = clamp(vec2i(floor(wp / ${f(CELL)})), vec2i(0), dim - vec2i(1));
+  return liquidIn(grid[u32(c.y * dim.x + c.x)]);
+}
 
 // The lights as the water throws them back at a place: \`mirror\` as a still surface does, each
 // light's image straight under it and wider the higher it hangs, and \`rough\` as broken water
@@ -959,11 +1007,28 @@ fn fs(in: V) -> @location(0) vec4f {
       let qr = clamp(p + vec2i(round(bend * mix(1.0, look.disperse, frame.disperse))), vec2i(0), top);
       wall.r = textureLoad(backTex, qr, 0).r;
     }
-    wall *= mix(mix(look.shallow, look.dayShallow, day), mix(look.deep, look.dayDeep, day), depth);
-    let lit = light + mix(look.waterGlow, look.dayWaterGlow, day);
+    // What the liquid here lets through of the wall, how it glows and the lines of light on the wall: water's, unless the cell is
+    // yellow or green, which have their own (\`P.liquid\`).
+    let liquid = liquidAt(wp);
+    var shallow = look.shallow;
+    var deep = look.deep;
+    var glow = look.waterGlow;
+    var lines3 = look.caustic;
+    var dayShallow = look.dayShallow;
+    var dayDeep = look.dayDeep;
+    var dayGlow = look.dayWaterGlow;
+    if (liquid == 1u) {
+      shallow = look.yellowShallow; deep = look.yellowDeep; glow = look.yellowWaterGlow; lines3 = look.yellowCaustic;
+      dayShallow = look.dayYellowShallow; dayDeep = look.dayYellowDeep; dayGlow = look.dayYellowWaterGlow;
+    } else if (liquid == 2u) {
+      shallow = look.greenShallow; deep = look.greenDeep; glow = look.greenWaterGlow; lines3 = look.greenCaustic;
+      dayShallow = look.dayGreenShallow; dayDeep = look.dayGreenDeep; dayGlow = look.dayGreenWaterGlow;
+    }
+    wall *= mix(mix(shallow, dayShallow, day), mix(deep, dayDeep, day), depth);
+    let lit = light + mix(glow, dayGlow, day);
     let still = 1.0 - smoothstep(look.causticFrom, look.causticStill, length(vel));
     let lines = caustic(wp + bend, frame.time * look.causticRate) * (1.0 - 0.75 * depth) * still * frame.bend;
-    wall = (wall + look.caustic * lines) * lit;
+    wall = (wall + lines3 * lines) * lit;
 
     var cover = mix(mix(look.bodyTop, look.dayBodyTop, day), mix(look.bodyDeep, look.dayBodyDeep, day), depth);
     var shine = 1.0;
@@ -1111,6 +1176,12 @@ const FINAL_KNOBS = {
   coolR: () => P.cool[0],
   coolG: () => P.cool[1],
   coolB: () => P.cool[2],
+  ...Object.fromEntries(
+    ['yellow', 'green'].flatMap((liquid) => {
+      const Name = liquid[0].toUpperCase() + liquid.slice(1);
+      return ['R', 'G', 'B'].map((c, i) => [`cool${Name}${c}`, () => P.liquid[liquid].cool[i]]);
+    }),
+  ),
   vignette: () => P.vignette,
   vignetteWet: () => P.vignetteWet,
   dayVignette: () => P.day.vignette,
@@ -1152,7 +1223,14 @@ fn fs(in: V) -> @location(0) vec4f {
     let glow = textureSampleLevel(glowTex, soft, uv, 0.0).rgb;
     col = col * (1.0 - soften * frame.wet * frame.bloom) + glow * bloom * frame.bloom * scene.a;
   }
-  col *= mix(vec3f(1.0), vec3f(coolR, coolG, coolB), frame.wet);
+  // Under the liquid the player's head is in: water's cool as it has always been, or, where some of it is yellow or green, the three blended by
+  // their shares. The first branch is the one that was there, left as it was written.
+  if (frame.yellow + frame.green > 0.0) {
+    let cool = vec3f(coolR, coolG, coolB) * (1.0 - frame.yellow - frame.green) + vec3f(coolYellowR, coolYellowG, coolYellowB) * frame.yellow + vec3f(coolGreenR, coolGreenG, coolGreenB) * frame.green;
+    col *= mix(vec3f(1.0), cool, frame.wet);
+  } else {
+    col *= mix(vec3f(1.0), vec3f(coolR, coolG, coolB), frame.wet);
+  }
 
   let edge = smoothstep(0.35, 1.0, length(centre * vec2f(1.0, 0.8)) * 1.6);
   // In day the corners darken less, by the share of the view in it.
@@ -1281,6 +1359,8 @@ export async function createPost(liquid, layers, level) {
     rebind();
   }
 
+  // The scene reads the liquid's grid to know which liquid it is looking through; a liquid that does not hand its grid out is read as water.
+  const spare = device.createBuffer({ size: 16, usage: GPUBufferUsage.STORAGE });
   const soft = device.createSampler({ magFilter: 'linear', minFilter: 'linear', addressModeU: 'clamp-to-edge', addressModeV: 'clamp-to-edge' });
   const hard = device.createSampler({ magFilter: 'nearest', minFilter: 'nearest' });
   // The frame's numbers, laid out as the Frame struct is: four pairs, then one number a slot
@@ -1397,7 +1477,7 @@ export async function createPost(liquid, layers, level) {
   rebind = () => {
     wetGroups = memory ? wetViews.map((v) => bind(wetPipe, [frameBuf, liquid.gridBuffer, v, soft, lookBuf])) : [];
     sceneGroups = wetViews.map((w) =>
-      mistViews.map((m) => bind(scene, [frameBuf, back.view, water.color, water.lens, front.view, lightView, soft, shaftView, lightBuf, w, m, liquid.mask, lookBuf])),
+      mistViews.map((m) => bind(scene, [frameBuf, back.view, water.color, water.lens, front.view, lightView, soft, shaftView, lightBuf, w, m, liquid.mask, lookBuf, liquid.gridBuffer ?? spare])),
     );
     shadowGroup = bind(shadow, [frameBuf, lightBuf, liquid.mask, seeView, lookBuf]);
     lightGroup = bind(light, [frameBuf, lightBuf, shadowView, liquid.mask, seeView, lookBuf, skyBuf]);
@@ -1595,7 +1675,10 @@ export async function createPost(liquid, layers, level) {
     before = order.map((i) => [lights[i * LIGHT_FLOATS], lights[i * LIGHT_FLOATS + 1]]);
   }
 
-  function draw({ cam, time, lights, lightCount, shake, wet, motion = 1, quality = 2, sky = [], day = 0 }) {
+  // The share of the liquid the player's head is in that is yellow and that is green, eased so that a step from water into another liquid
+  // tints the picture over a fifth of a second and not in a frame.
+  const inLiquid = { yellow: 0, green: 0 };
+  function draw({ cam, time, lights, lightCount, shake, wet, motion = 1, quality = 2, sky = [], day = 0, liquidShare = null }) {
     motionNow = Math.max(0, Math.min(1, Number.isFinite(motion) ? motion : 1));
     for (const layer of [back, front, hud]) {
       device.queue.copyExternalImageToTexture({ source: layer.canvas }, { texture: layer.tex, premultipliedAlpha: true }, [W, H]);
@@ -1607,7 +1690,8 @@ export async function createPost(liquid, layers, level) {
     const tier = Math.max(0, Math.min(P.tiers.length - 1, Math.round(Number.isFinite(asked) ? asked : 2)));
     hook.tier = tier;
     const now = performance.now();
-    const moved = started ? Math.min(0.1, (now - lastDraw) / 1000) / P.fade : 1;
+    const wallDt = started ? Math.min(0.1, (now - lastDraw) / 1000) : 1;
+    const moved = started ? wallDt / P.fade : 1;
     lastDraw = now;
     started = true;
     for (const part of parts) {
@@ -1674,6 +1758,13 @@ export async function createPost(liquid, layers, level) {
     frameF[28] = frames++ & 1;
     share = Math.max(0, Math.min(1, Number.isFinite(day) ? day : 0));
     frameF[29] = share;
+    const toward = 1 - Math.exp(-wallDt / 0.2);
+    for (const k of ['yellow', 'green']) {
+      const goal = Math.max(0, Math.min(1, Number.isFinite(liquidShare?.[k]) ? liquidShare[k] : 0));
+      inLiquid[k] = Math.abs(goal - inLiquid[k]) < 1e-3 ? goal : inLiquid[k] + (goal - inLiquid[k]) * toward;
+    }
+    frameF[30] = inLiquid.yellow;
+    frameF[31] = inLiquid.green;
     device.queue.writeBuffer(frameBuf, 0, frameData);
     writeSky(sky);
     device.queue.writeBuffer(lightBuf, 0, ordered);
