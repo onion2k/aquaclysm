@@ -676,6 +676,12 @@ function twins() {
   const kept = readdirSync(new URL('parts/', src)).filter((f) => /new WeakMap/.test(readFileSync(new URL(`parts/${f}`, src), 'utf8')));
   check('no rule keeps a part\'s state off the part, where a copy of the game would not reach it', !kept.length, kept.join(', ') || `${readdirSync(new URL('parts/', src)).length} files`);
 
+  // A play steers and watches once a step of the game, through the pilot, never once a frame: what a frame sees is as late as the frame is long,
+  // and the plays of levels two and five, steered by the frame, failed in spells (a frame of twelve steps where four was meant).
+  const plays = readdirSync(new URL('./plays/', import.meta.url)).filter((f) => f.endsWith('.mjs'));
+  const byFrame = plays.filter((f) => /requestAnimationFrame/.test(readFileSync(new URL(`./plays/${f}`, import.meta.url), 'utf8')));
+  check('no play asks the page for a frame: it steers and watches once a step, through the pilot', plays.length > 0 && !byFrame.length, byFrame.join(', ') || `${plays.length} plays`);
+
   // One name, one thing: no tile is called what a kind is called, in the grid or anywhere that
   // reads it, so that a hatch the player walks through is never taken for the flap at a fork.
   const tiles = Object.keys(levelModule).filter((k) => /^[A-Z]+$/.test(k) && Number.isInteger(levelModule[k]) && levelModule[k] <= 16 && !['TILE', 'CELL', 'CPT', 'W', 'H', 'GW', 'GH'].includes(k) && !/^SOLID|DRAIN$|^ICE$/.test(k));

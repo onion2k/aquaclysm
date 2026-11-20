@@ -29,6 +29,7 @@
 // kept at its stage (`node tools/play.mjs --from "<stage>"`).
 import { TILE, CPT } from '../../src/level.js';
 import { T } from '../../src/tuning.js';
+import { pilotFor } from './pilot.js';
 
 export function setup({ read, teleport, parts, byId }) {
   const { thin, store, fall, lid, exit } = byId;
@@ -42,32 +43,18 @@ export function setup({ read, teleport, parts, byId }) {
   const foot = { x: gem(6).x, feet: 56 * TILE };
   const hallFloor = byId.magnet.y + 14;
 
-  // Drives the real controls from inside the page, every frame, until `until` (a line of script
-  // about `g`, the game, and `t`, the seconds since it began) is true or `most` seconds of the
-  // game's clock have gone. `body` gives the controls for a frame; the burn is feathered as a
-  // player feathers it, the jet held `on` steps in twenty, since a held jet lifts the player off
-  // the ice before the flame has done its work. Gives back how long it took and where the player is.
-  const drive = (body, until, most, arg = null) =>
-    read(
-      ([body, until, most, arg]) =>
-        new Promise((done) => {
-          const t0 = sluice.game.time;
-          const test = new Function('g', 't', 'arg', `return ${until}`);
-          const pick = new Function('g', 't', 'arg', 'k', body);
-          const tick = () => {
-            const g = sluice.game;
-            const t = g.time - t0;
-            if (test(g, t, arg) || t > most) {
-              sluice.hold({ left: false, right: false, jet: false });
-              return done({ t, met: !!test(g, t, arg), x: g.player.x, feet: g.player.y + sluice.tuning.playerH, arg });
-            }
-            sluice.hold({ left: false, right: false, jet: false, ...pick(g, t, arg, Math.floor(t / sluice.tuning.step)) });
-            requestAnimationFrame(tick);
-          };
-          tick();
-        }),
-      [body, until, most, arg],
-    );
+  // Every control is the plays' pilot's (tools/plays/pilot.js): decided once every step of the game, in the page, so that a burn is feathered,
+  // a flight steered and a thing first seen on its own step at four times speed as at one. `body` is the text of what gives the controls for a
+  // step, from `g` the game, `t` the seconds since it began, `arg`, and `k` the steps since it began; it goes on until `until` (the text of an
+  // expression of the same) holds or `most` seconds of the game's clock have gone, and gives back how long it took, where the player is, and
+  // `arg`, which `body` may keep things in. The burn is feathered as a player feathers it, the jet held `on` steps in twenty, since a held jet
+  // lifts the player off the ice before the flame has done its work.
+  //
+  // It was steered once a frame until 2026-11-20, as level five's play was, and what a frame sees is late by as many steps as the frame is long:
+  // in a slow frame the magnet was seen "taken" at x 831 to 845, where it stands at 770 to 786, and the quick flight missed the fall. Counted
+  // turn about on the GPU at four times speed, the old play held 11 of 18 and this one 18 of 18, the magnet at 770 to 772 every time.
+  const steer = pilotFor({ read });
+  const drive = (body, until, most, arg = null) => steer.drive(body, until, most, arg);
   const burn = (until, most, on = 8) => drive(`return { jet: k % 20 < ${on} };`, until, most);
   // Whether the ice of a field is gone right through a column of cells anywhere between two x, in
   // level pixels: a hole the water can fall through.
@@ -156,7 +143,7 @@ export const beats = [
       const far = await burn(through('store', 59 * TILE, 75 * TILE), 25);
       check('the store is burnt through over the far grate', far.met, `in ${f1(far.t)}s`);
       // One hole is enough: nothing more is burnt, and what that hole lets through fills the bucket.
-      // How much it holds is watched every frame for as long as the gate takes, or would have taken.
+      // How much it holds is watched every step for as long as the gate takes, or would have taken.
       const need = byId.bucket.need ?? T.bucketNeed;
       const one = await drive("const n = sluice.sensors[g.byId.bucket.slot * 4]; arg.most = Math.max(arg.most, n); arg.at = n; return {};", 'g.byId.gate.open >= 1', 30, { most: 0, at: 0 });
       check('one hole burnt over the far grate fills the bucket, and the gate opens', one.met, `the bucket held as many as ${Math.round(one.arg.most)} (${Math.round(one.arg.at)} at the end) of the ${need} it needs, gate open ${f1(one.t)}s after the hole`);
@@ -206,7 +193,7 @@ export const beats = [
       check('held straight up from the foot, the feet peak at least 24 pixels over the hall floor', hallFloor - up.arg.top >= 24, `${f1(hallFloor - up.arg.top)}px over it, ${f1(foot.feet - up.arg.top)}px climbed`);
 
       // Beat 4, the magnet, at the mouth of the hall: walked into, and the hall walked through. Each
-      // gem of the cloud is watched every frame of the walk, from the step off the chimney's lip, for
+      // gem of the cloud is watched every step of the walk, from the step off the chimney's lip, for
       // whether the magnet has it: nothing else is done between, since the gems come while it is. One
       // may be walked into before the magnet is seen to have it, and one hangs out of its reach.
       const cloud = gems.slice(8, 13).map((m) => m.id);
@@ -263,17 +250,16 @@ export const beats = [
       await feetAt((fall.x + fall.w / 2) * TILE, fall.y * TILE);
       await shot('5-fall-top');
       // The clock of the game when water first reaches the wheel, and when the door is all the way
-      // open, kept by the page every frame from here on, whatever the script is waiting on.
-      await read(() => {
+      // open, kept by the page every step from here on (a watcher of the pilot's), whatever the script is waiting on.
+      await read(async () => {
+        const m = await import('/tools/plays/pilot.js');
         const k = (sluice.wheelClock = { first: null, open: null, wound: [] });
-        const tick = () => {
-          const g = sluice.game;
+        m.watch('wheelClock', (g) => {
           if (k.first === null && sluice.sensors[g.byId.wheel.slot * 4] > 0) k.first = g.time;
           if (k.first !== null && k.wound.length < 200 && g.time - k.first >= k.wound.length) k.wound.push(+g.byId.wheel.progress.toFixed(3));
           if (k.open === null && g.byId.door.open >= 1) k.open = g.time;
-          if (k.open === null) requestAnimationFrame(tick);
-        };
-        tick();
+          if (k.open !== null) m.unwatch('wheelClock');
+        });
       });
       const cut = await burn(`g.byId.wheel.progress > 0.02`, 40);
       check('burnt from the top, the frozen fall lets the reservoir run over it, through the wheel', cut.met, `in ${f1(cut.t)}s, ${await read(() => sluice.game.byId.fall.f.total - sluice.game.byId.fall.f.left)} cells melted`);

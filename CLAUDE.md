@@ -636,21 +636,18 @@ baseline or a tolerance. Each was seen to fail with a bug put back.
   the vine shut off half way (4 of 4 alone), and level three's play, at a different beat each time (the gold
   stair, the fountain's ride). A check that fails in a landing run is run again alone before it is believed
   either way, and both results are said.
-- **A play is steady from the main checkout and not from a worktree, and why is not known.** Counted on 2026-11-20 on a quiet
-  machine, twelve at a time and turn about, on the GPU at four times speed: level two's play of `main`'s own code held 24 of 24
-  from the main checkout, 27 of 36 from a worktree under `.claude/worktrees/` and 7 of 12 from one outside the repo. It fails at
-  one of four beats (the gem under the thin ice, the first sprout's meltwater, the magnet, the flight to the frozen fall). So
-  a builder's landing run, which is in a worktree, fails on that play about one time in four by no fault of its change: a play
-  that fails there is counted beside `main`'s own code played from a worktree too, before it is believed, and both are said. The other
-  levels' plays were not counted.
-- **Level two's play is still steered once a frame, as level five's was, and level one's by `hold` and a wait.** Level five's failed
-  about one run in five, in spells (24 of 114 on 2026-11-20, at any commit and from any checkout), 22 of them at its trough. Traced: a
-  frame at four times speed is four steps, and in a spell it was twelve (something else had the GPU), so the player was through the
-  trough's two tiles of water and its hatch floor before a frame saw them wet; and a count made once a frame read a quarter of what the
-  pump passed (3,500 to 4,500 for 17,000 to 18,400). On the pilot, paced, it held 18 of 18 while the old play, turn about with it, held
-  11 of 18. Level two's play may fail for the same reason: it has not been traced, and its count above was by place, not by spell.
-  **Two things are counted turn about, or not compared:** 24 plays of the old play held in a row over eleven minutes between spells that
-  failed one in three, which looked like a commit's doing and was not.
+- **The plays of levels two and five were steered once a frame until 2026-11-20, and failed in spells; level one's is still worked by
+  `hold` and a wait.** A frame at four times speed is four steps, and in a spell it was twelve (something else had the GPU), and what a
+  frame sees is as late as the frame is long. Level five's player was through the trough's two tiles of water and its hatch floor before a
+  frame saw them wet (traced; 24 of 114 plays failed, at any commit and from any checkout), and its count of what the pump passed, made
+  once a frame, read a quarter of it. Level two's magnet was "taken" 60 pixels late and its quick flight to the frozen fall was missed.
+  On the pilot, counted turn about with the old play, level five's held 18 of 18 beside 11 of 18, and level two's 18 of 18 beside 11 of
+  18, both from worktrees. `tools/rules.mjs` now holds that no play asks the page for a frame.
+- **Two things are counted turn about, or not compared.** 24 plays of level five's old play held in a row over eleven minutes between
+  spells that failed one in three, which looked like a commit's doing and was not. And an earlier count the same day said level two's old
+  play was steady from the main checkout and not from a worktree (24 of 24 against 27 of 36 and 7 of 12, turn about): that is not
+  explained, and the play on the pilot has not been counted from the main checkout. A play that fails in a builder's landing run is
+  still run again alone, and both are said.
 - **Undertow has not been finished by a person since its dive was changed.** A script now reaches the deep's
   floor in one dive with a quarter of the tank left and burns the lid in one; the two overhangs are rests no
   one needs, and the golden gem under them is no harder than the floor. Whether the level is now too easy, or
