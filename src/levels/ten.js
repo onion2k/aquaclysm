@@ -64,7 +64,7 @@ export const AT = {
   wheel5: { cx: 44, cy: 87.5, zone: { x: 43, y: 86, w: 3, h: 4 } },
   door6: { x: 52, y: 79, w: 3, h: 2 },
   // 6. Scales, a vine, a block and a secret.
-  tankA6: { x0: 38, y0: 64, x1: 44, y1: 73, o0: 40, o1: 41 },
+  tankA6: { x0: 38, y0: 58, x1: 43, y1: 73, o0: 40, o1: 41 },
   tankB6: { x0: 43, y0: 48, x1: 54, y1: 53, o0: 48, o1: 49 },
   gap6: { x: 48, t: 54 },
   scales6: { kind: 'scales', id: 'scales6', x: 54, y: 67, arm: 5, pan: { w: 4, h: 3 }, travel: 2, need: 250, leak: 'left', heavy: 'right' },
@@ -252,6 +252,8 @@ function build() {
   // run along the floor to the vine's foot), the shaft of the vine against the wall, and the hatch at the wall's side higher than a burn reaches.
   cut(45, R.r6 - 17, 61, R.r6 - 1);
   cut(38, R.r6 - 5, 44, R.r6 - 1);
+  // The strip beside the tank over the crawl, two tiles wide with the pan's west wall at its east side: where the player flies up to the pan's wall.
+  cut(44, R.r6 - 17, 44, R.r6 - 6);
   const v6 = A.vine6.x;
   cut(v6 - 1, R.r7, v6 + 1, R.r6 - 1);
   drain(v6 - 1, v6 + 1, R.r6);

@@ -391,15 +391,12 @@ export const beats = [
       held(w.door < 0.6 && w.tilt <= 0.55, JSON.stringify(w));
       check(`with no block set the stream falls through the gap into the left pan: the needle does not rise and the door stays shut for ${HOLD} seconds`, w.door < 0.6 && w.tilt <= 0.55, `the pans hold ${w.weight}, tilt ${w.tilt.toFixed(2)}, door ${w.door.toFixed(2)} after ${f1((await read(() => sluice.game.time)) - t0)}s`);
       await shot('5-lost');
-      // The block, from a hover in the gap over the left pan, reached between the pans and over the left one to its west wall.
-      await walk(px(50), 30);
+      // The block, from a hover in the gap over the left pan, reached from the strip beside the vine's tank: up the strip to the pan's west wall.
+      await walk(px(44.5), 30);
       const g = byId.blocks.plan[3][0];
-      // Between the pans there is no floor (the shaft of the first vine comes up there), so the player flies over it and lands on the pan's west wall.
-      const a = await setBlock(g[0], g[1], [{ x: px(53.5), feet: px(R.r6) - 6, tol: 6, pass: true }, { x: px(53.5), feet: px(R.r6 - 14), tol: 4, pass: true }, { x: px(46.5), feet: px(R.r6 - 14), tol: 7, pass: true }, { x: px(46.5), land: true, tol: 3 }], { x: px(51), feet: px(R.r6 - 12) });
+      const a = await setBlock(g[0], g[1], [{ x: px(44.5), feet: px(R.r6 - 14), tol: 7, pass: true }, { x: px(46.5), feet: px(R.r6 - 14), tol: 7, pass: true }, { x: px(46.5), land: true, tol: 3 }], { x: px(45), feet: px(R.r6 - 14) });
       wherePlanned(check, 'a block is set in the gap over the left pan', a, planned);
-      await fly([{ x: px(51), land: true }], 14);
-      await waitGame(2);
-      await fly([{ x: px(52.5), feet: px(R.r6) - 6, tol: 6, pass: true }, { x: px(50), land: true }], 14);
+      await fly([{ x: px(44.5), land: true }], 14);
       const t1 = await read(() => sluice.game.time);
       const opened = await waitFor(() => sluice.game.byId.door7.open >= 0.94, 60);
       check('the stream is carried along the tunnel to the right pan, the needle rises and the door over the vine opens', opened, `${f1((await read(() => sluice.game.time)) - t1)}s after the block; ${JSON.stringify(await read(() => { const q = sluice.game.byId.scales6; return { tilt: +q.tilt.toFixed(2), weight: q.weight.map(Math.round), door: +sluice.game.byId.door7.open.toFixed(2) }; }))}`);
@@ -449,7 +446,10 @@ export const beats = [
       }
       check('walked into the pillar beside the nozzle, the fountain carries the player up to its head', rode, tries.join('; '));
       await shot('7-ride');
-      check('the gems at its head are taken, and the ledge is walked off onto', (await take(18, 10)) && (await take(19, 10)));
+      // Off the column onto the ledge (the player steps off as it carries them up), and along it, the gems on the way.
+      await walk(px(55) + 2, 12);
+      await walk(px(58) + 2, 12);
+      check('the gems on the ledge in the sun are taken', (await part('gem18', 'p.taken')) && (await part('gem19', 'p.taken')));
       const exit = await walk(byId.exit.x + 12, 20);
       check('the exit is walked to', exit.met || (await read(() => sluice.game.won)));
       const end = await read(() => ({ won: sluice.game.won, gems: sluice.game.tally.gems, blooms: sluice.game.tally.blooms, left: sluice.game.parts.filter((p) => p.kind === 'gem' && !p.taken).map((p) => p.id) }));
