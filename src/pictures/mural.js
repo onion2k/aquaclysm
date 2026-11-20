@@ -552,8 +552,10 @@ export const PICTURES = {
       }
       // The door, lifted by as much as the pan has gone down; and the figure through it at the end.
       const lift = [3, 5, 8, 11][m];
-      p.rect(42, 19, 3, 11 - lift, C.steel);
-      p.rect(42, 19, 3, 1, C.silver);
+      if (lift < 11) {
+        p.rect(42, 19, 3, 11 - lift, C.steel);
+        p.rect(42, 19, 3, 1, C.silver);
+      }
       if (m === 3) figure(p, 'stand', 40, 23);
     },
   },
