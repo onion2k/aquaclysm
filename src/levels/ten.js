@@ -11,8 +11,10 @@ import { T } from '../tuning.js';
 // The rows that matter, each the first row of rock under a room's open air (its floor): the terrace, the three rooms down, the foot, and the
 // two floors of the climb home (the sixth room's, and the fountain's, whose nozzle stands on its floor).
 export const R = { terrace: 15, r1: 32, r2: 66, r3: 90, foot: 114, r6: 79, r7: 44 };
-// What a vine needs to drink, in particles times seconds a tile (nine's number: a tank 8 by 8 at the mouth of a run of 14 gives it its gulp).
+// What a vine needs to drink, in particles times seconds a tile: nine's number for a vine fed by a tank's own stream along the floor, and a smaller one
+// for the vine fed through a pipe, whose stream is thinner at its foot (about 15 particles a second there on the average, where a tank's gives 48).
 const NEED = 24;
+const NEED_PIPED = 14;
 // The fountain's rise: its feet are held 30 tiles over the floor, a tile under the ledge it is walked off onto.
 const RISE = R.r7 - R.terrace + 1;
 // The rock between the two halves.
@@ -55,7 +57,7 @@ export const AT = {
   well: { x: 28, y: 119, w: 8, h: 4 },
   rimF: { x: 36, y: 119, w: 1, h: 4 },
   pump: { mouth: { x: 37, y: 122, w: 2, h: 1 }, spout: { x: 44, y: 83, to: 'down' } },
-  spout3: { x: 58, y: 113, to: 'left' },
+  spout3: { x: 41, y: 113, to: 'right' },
   // 5. The climb home: the vine's shaft, the gallery the pump pours in, the door over the vine's top.
   vine5: { x: 53 },
   gallery: { x0: 34, x1: 51, y0: 82, y1: 89 },
@@ -237,13 +239,13 @@ function build() {
   const w5 = A.wheel5;
   parts.push({ kind: 'wheel', id: 'wheel5', cx: w5.cx * TILE, cy: w5.cy * TILE, r: 16, zone: { ...w5.zone }, need: 900, wants: 'green' });
   parts.push({ kind: 'bars', id: 'door6', flavour: 'door', from: 'wheel5', ...A.door6 });
-  parts.push({ kind: 'vine', id: 'vine5', x: v5, y: F - 1, height: R.foot - R.r6, lean: 'left', need: NEED });
+  parts.push({ kind: 'vine', id: 'vine5', x: v5, y: F - 1, height: R.foot - R.r6, lean: 'left', need: NEED_PIPED });
   parts.push({
     kind: 'pipe',
     id: 'pipe3',
     mouth: { ...A.mouth3 },
     spout: { ...A.spout3 },
-    path: [{ x: 18, y: 91 }, { x: 62, y: 91 }, { x: 62, y: 113 }, { x: 58, y: 113 }],
+    path: [{ x: 18, y: 91 }, { x: 62, y: 91 }, { x: 62, y: 116 }, { x: 41, y: 116 }, { x: 41, y: 113 }],
   });
 
   // ---- 6. Scales, a vine, a block and a secret. The tall cave of the pans at the east, the low one at the west (the vine's tank over it, its stream
@@ -268,7 +270,7 @@ function build() {
   const gt6 = gutter({ cut, fill }, { x: A.gap6.x, t: A.gap6.t, weirs: wr6, run: 11 });
   parts.push(...weirsOf(wr6, 'weir6-'));
   parts.push({ ...A.scales6 });
-  parts.push({ kind: 'vine', id: 'vine6', x: v6, y: R.r6 - 1, height: R.r6 - R.r7, lean: 'right', need: NEED });
+  parts.push({ kind: 'vine', id: 'vine6', x: v6, y: R.r6 - 1, height: R.r6 - R.r7, lean: 'left', need: NEED });
   parts.push({ kind: 'bars', id: 'door7', flavour: 'door', from: 'scales6', ...A.door7 });
   // The secret: a chamber in the wall seen through a pane from the second room, its way in a hatch two tiles tall in the wall's face on the shaft.
   const ch = A.chamber;
@@ -308,7 +310,7 @@ function build() {
     [20.5, 87, 2],
     [10, 111, 3],
     [48, 111, 3],
-    [40, 88, 3],
+    [49, 88, 3],
     [53, 76, 4],
     [40, 77, 4],
     [36, 62, 4],
