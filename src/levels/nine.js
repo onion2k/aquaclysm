@@ -1,9 +1,71 @@
 // Level nine, Greenhouse: the vine, and the first level whose way is up. 64 tiles across and 180 down, a tall level as six and seven
-// are; it assumes the twin burner and the magnet, and the player holds blocks. The start is at the foot, in the cave, and the exit is
-// at the top, on a terrace in the sun under a glass roof. Content only, as the levels before it are: its tiles, its parts in the order
-// the game steps them, and the `stages` that tools/reach.mjs proves.
+// are; it assumes the twin burner and the magnet, and the player holds two blocks. The start is at the foot, in the cave, and the exit
+// is at the top, on a terrace in the sun under a glass roof. Content only, as the levels before it are: its tiles, its parts in the
+// order the game steps them, and the `stages` that tools/reach.mjs proves.
 //
-// (header to be written from what building it found)
+// Each climb is a shaft 28 tiles tall (224 pixels, where a held burn of the twin pack is 158.4) with nowhere to stand in it until its
+// vine has grown: three tiles wide (the stem's and one either side), drained under all three, the vine leaning to the side of the
+// room it leads to. Each room is a low cave nine rows tall with its machinery hung in the rock over it, and the room's floor is the top
+// of the shaft under it. Each room's tank is wired to the room before it (a vine's `out` is 1 when it is full), so that no lever of
+// the level's own starts any water but the valve at the foot.
+//
+//   1. met alone    a valve at the foot opens a tank to the right of the first vine, its mouth four rows over the floor with a wall behind
+//                   its stream, and the stream is laid along the floor to the vine's foot: 16 seconds to grow, in sight of the valve
+//   2. asked for    a tank over a gap in the floor: with no block the stream falls through and is lost; a block set in the gap from inside
+//                   it (the shaft has a hatch the player comes in by and a door the stream goes out by) stands the stream on it, and it
+//                   runs on over a weir to the second vine's foot
+//   3. chosen       one stream falls on a flap, and a lever swings it: left to the vine that is the way on, right to the vine of a
+//                   chamber of gems, and over the chamber a hole to the alcove with the golden gem. Either can be grown, then the other
+//   4. mixed        a yellow stream falls through the roof of a corridor onto a gap, runs on over two weirs and off the corridor's end
+//                   through a wheel that wants yellow, which opens the water tank; the water falls through a wheel that wants green beside
+//                   it, the two meet, the green winds the door in the shaft's roof, and the water runs on along the pit floor to the
+//                   foot of the vine that grows up to it
+//   5. the roof     the last vine lifts the hatch of the glasshouse as it grows, and the terrace and the exit are beyond it
+//
+// What building it found, each on the real liquid on the GPU (2026-11-20), for the next level that climbs:
+//
+//   - What a vine drinks. A tank 8 tiles wide and 8 deep (2,016 particles) with a mouth of two tiles, its floor four tiles over the
+//     ground and a wall behind its stream, drinks a vine at its gulp (48 particles a second) for twenty seconds, over a run of 18 tiles
+//     (45.9 a second, 89 looks in 100 at the gulp); a tank 9 by 10 over a run of 12 gave 91.6 particles at the foot, never under 65.6.
+//     The same tank over the same ground with no wall behind its stream lost half of it the wrong way (a foot reading of 53 and 71 in
+//     100 at the gulp), and 7 by 8 with the mouth two wide starved at 21 a second. So a vine's `need` is 24, which is 28 tiles in 14 to
+//     15 seconds of a full stream (16 s from the valve of the first room, 23 in the second, where the run is 17 tiles and a weir, 20
+//     in the third), and the tanks are 8 by 8. Shut off, a vine drank 49 to 107 particles times seconds more and stopped: the foot's
+//     reading was 0 ten seconds on.
+//   - A climb is not a ladder to the next floor if anything in its room stands high. A thing the player can stand on h tiles over the
+//     floor leaves (28 - h) * 8 - 158.4 pixels of the climb, so nothing in a room stands more than four tiles up that is not in rock
+//     (the first build had its tank on the floor, thirteen tiles tall, and the proof flew the shaft from its top). A room is nine
+//     rows tall, every tank is carved into the rock over it with its mouth four rows or more over the floor and a grate in the mouth
+//     (the player flew into an open one), and a slab, a pillar or a shaft that reaches from floor to ceiling is passed through a hatch
+//     two tiles tall at the floor: a hatch holds the water and not the player.
+//   - A weir behind a two-row door is three tiles out: a body fourteen pixels tall cannot hop it from inside the door, and the proof's
+//     player stopped at one two tiles out.
+//   - A leaf waits for a body in its way, and a leaf is four pixels thick and a body fourteen tall, so a player stood on leaf k holds
+//     leaves k + 1 and k + 2 shut: climbing a vine as it grows is done from two leaves under the top of what is grown (the pilot's
+//     `climb`, in the play), or the vine stops growing leaves under their feet. The shaft is 24 pixels wide and a body ten, so the
+//     middle of a body on the leaf column, the shaft's edge, is seven pixels off the wall: centred on the leaf it is in the rock.
+//   - Yellow turns the water it meets green, and a wheel that wants green cannot tell a few drops from a stream. With both tanks of the
+//     fourth room wired to the vine like the yellow, the wheel that wanted green wound with no block in 31 seconds (a corridor four
+//     tiles tall with a weir a tile high at each end of it, once a shaft with a door as the second room's); a census of every particle
+//     found a stagnant pool of green between the weirs, which crept over the yellow's first weir as drops and was kept green by the
+//     water's own splash from the other end, and spilled all the time into the water's fall. It wound at 21 s and 45 s of two starts
+//     with the player in another room, and held for 150 s with the player in the nook: it is not steady. A drain between the weirs is
+//     not seen by the rules' flood, which stops at a drain, and cannot be used. So the water tank is opened by the wheel that wants
+//     yellow, under the corridor's end: with the block short no yellow comes in any number, the water never runs, and nothing is
+//     green: that held for 120 s and 150 s in the probes and for the counts below.
+//   - A vine grows on any liquid: with no block the second vine drank none of the stream in 60 seconds, since the gap is in a shaft
+//     with one door, as the second room's is; a vine at the foot of a pit fed by one stream grows with the stream's first seconds, so the
+//     fourth room's vine waits for the block as the door does.
+//
+//   - Held for 180 seconds of the game with one thing short, each begun alone from the beat's kept start (`NINE_HOLD=180
+//     NINE_HOLD_ONLY=1`, tmp/holds.sh): the fourth room with no block, 20 starts in 20, the wheel that wants yellow at 0.002 to 0.010 of
+//     its need, the water tank shut, the wheel that wants green and the door at nought, the vine at the pit's foot not drinking; the third
+//     with the lever left alone, 3 in 3, the first vine full and the second drinking nothing; the second with no block, 3 in 3, the
+//     vine at its far end not drinking.
+//
+// Medals are from the play (tools/plays/nine.mjs, GPU, 2026-11-20): four runs at speed 4 won in 226.5 to 230.4 seconds and one at
+// speed 1 in 228.7, every gem and the golden one, three of them waiting thirty seconds to see that nothing opens; gold is a little under
+// that, silver half as long again and bronze twice. No person has played against them.
 import { sheet, maskOf, TILE, ROCK, HATCH, GLASS, GRATE, EMPTY } from './grid.js';
 import { T } from '../tuning.js';
 
@@ -92,8 +154,9 @@ function build() {
   fill(AT.vine2.x + 2, F[2] - 4, AT.vine2.x + 2, F[2] - 1, ROCK);
   const t2 = AT.tank2;
   const g2 = AT.gap2;
-  // The stream's shaft under the tank's mouth, shut on its left and open on its right in the two rows over the floor, where the stream
-  // runs out and the player walks in; the gap in the floor, two tiles square, over a pit with a drain at its foot.
+  // The stream's shaft under the tank's mouth, shut on its left but for a hatch the player walks in by (a hatch holds water and not the player)
+  // and open on its right in the two rows over the floor, where the stream runs out and the player walks out; the gap in the floor, two tiles
+  // square, over a pit with a drain at its foot.
   fill(g2.x - 1, t2.y1 + 1, g2.x - 1, g2.y - 3, ROCK);
   fill(g2.x - 1, g2.y - 2, g2.x - 1, g2.y - 1, HATCH);
   fill(g2.x + 2, t2.y1 + 1, g2.x + 2, g2.y - 3, ROCK);
@@ -214,6 +277,13 @@ function build() {
     { kind: 'mural', id: 'mural-lever', x: 46 * TILE, y: (F[3] - 8) * TILE, show: 'lever', until: 'lever3' },
     { kind: 'mural', id: 'mural-mix', x: 3 * TILE, y: (F[4] - 4) * TILE, show: 'mix', until: 'wheel4' },
   ];
+  // The caves are lit by lamps on the walls, a few to a room and one half way up each shaft, so that the climbs are seen.
+  const lamps = [[10, 166], [40, 166], [58, 166], [14, 158], [10, 138], [44, 138], [58, 138], [52, 130], [10, 111], [22, 111], [56, 110], [12, 102], [44, 102], [8, 85], [26, 86], [40, 78], [10, 58], [22, 58], [50, 58], [14, 50]].map(([tx, ty], i) => ({
+    kind: 'lamp',
+    id: `lamp${i + 1}`,
+    x: tx * TILE + TILE / 2,
+    y: ty * TILE + TILE / 2,
+  }));
   const blocks = { kind: 'block', id: 'blocks', count: 2, plan: [[[g2.x, g2.y]], [[g4.x, g4.y]]] };
 
   return {
@@ -221,7 +291,7 @@ function build() {
     size,
     base: maskOf(tiles, size.w, size.h),
     start: { x: 4 * TILE, y: F[1] * TILE - T.playerH },
-    parts: [...parts, blocks, ...sprouts, ...gems.map(({ stage, ...m }) => m), exit, ...murals],
+    parts: [...parts, blocks, ...sprouts, ...gems.map(({ stage, ...m }) => m), exit, ...murals, ...lamps],
     assumes: ['twin', 'magnet'],
     stages: stages(gems),
     medals: MEDALS,
@@ -242,9 +312,9 @@ const SPLITS = [
 
 // The clock a run has to beat for each medal, in seconds, best first: a first guess, to be set from a clean run of the play.
 const MEDALS = [
-  { name: 'gold', time: 200 },
-  { name: 'silver', time: 300 },
-  { name: 'bronze', time: 400 },
+  { name: 'gold', time: 205 },
+  { name: 'silver', time: 340 },
+  { name: 'bronze', time: 450 },
 ];
 
 function stages(gems) {

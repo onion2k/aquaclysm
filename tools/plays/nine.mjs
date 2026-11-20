@@ -98,7 +98,6 @@ export function setup({ read, byId, waitGame }) {
         continue;
       }
       const top = floor - target * TILE;
-      if (process.env.NINE_DEBUG) console.log(`       ${id}: on leaf ${s.k}, out ${s.out}, flying to leaf ${target}, x ${f1(s.x)}, ground ${s.on}`);
       // Under the leaf's column first, if the player is not there: along the floor.
       if (s.k === 0 && Math.abs(s.x - cx) > 3) await walk(cx, 8);
       const r = await steer.fly([{ x: cx, feet: top - 6, tol: 2 }, { x: cx, land: true, tol: 2 }], 12);
@@ -129,6 +128,15 @@ export async function opening({ read, waitGame, shot }) {
 }
 
 const px = (tile) => tile * TILE;
+
+// How long a room that wants more than one thing is held with one short, in seconds of the game: thirty in a play, and a hundred and eighty
+// when a beat is begun alone to be held (`NINE_HOLD=180`; `NINE_HOLD_ONLY=1` ends the play there, with the hold's result as its status).
+const HOLD = Number(process.env.NINE_HOLD ?? 30);
+const held = (ok, what) => {
+  if (!process.env.NINE_HOLD_ONLY) return;
+  console.log(`HELD ${HOLD}s: ${ok ? 'nothing opened' : 'SOMETHING OPENED'}: ${what}`);
+  process.exit(ok ? 0 : 1);
+};
 
 export const beats = [
   {
@@ -169,9 +177,10 @@ export const beats = [
       await fly('down to the floor', [{ x: px(24), land: true }], 8);
       // Through the hatch in the shaft's wall: with no block the stream is lost through the gap, and the vine at the far end does not drink.
       const t0 = await read(() => sluice.game.time);
-      await waitGame(30);
+      await waitGame(HOLD);
       const dry = await vine('vine2');
-      check('with no block in the gap the second vine drinks none of the stream in thirty seconds', dry.grown === 0 && dry.foot < 3, `${dry.grown} tiles, the foot reads ${dry.foot}, ${f1((await read(() => sluice.game.time)) - t0)}s`);
+      held(dry.grown === 0, JSON.stringify(dry));
+      check(`with no block in the gap the second vine drinks none of the stream in ${HOLD} seconds`, dry.grown === 0 && dry.foot < 3, `${dry.grown} tiles, the foot reads ${dry.foot}, ${f1((await read(() => sluice.game.time)) - t0)}s`);
       await shot('2-lost');
       // The block, from inside the gap; out of the shaft by its door on the right, and on over the weir.
       const g = byId.blocks.plan[0][0];
@@ -199,9 +208,10 @@ export const beats = [
       check('the gem on the far side of the room is taken', await take('gem8', 10));
       await fly('down to the floor', [{ x: px(49), land: true }], 8);
       const t0 = await read(() => sluice.game.time);
-      await waitGame(30);
+      await waitGame(HOLD);
       const a = await vine('vineA');
       const b = await vine('vineB');
+      held(b.grown === 0 && a.grown > 20, JSON.stringify({ a, b }));
       check('the lever left alone, the stream goes to the first vine, which drinks it and grows, and the second drinks none', a.grown > 20 && b.grown === 0 && b.foot < 3, `${a.grown} and ${b.grown} tiles after ${f1((await read(() => sluice.game.time)) - t0)}s`);
       await shot('3-left');
       // The lever, flown into from the right and above the second vine's wall: the flap swings.
@@ -249,16 +259,16 @@ export const beats = [
     stage: 'the way on grown',
     async run({ read, waitFor, waitGame, check, shot, byId, f1, part, fly, walk, steer, vine, into, blocks, take, climb, where }) {
       // Room four. The yellow tank runs, into the gap; the water tank waits for the wheel that wants yellow.
-      if (process.env.NINE_DEBUG) console.log('       room four at the start:', JSON.stringify(await read(() => { const g = sluice.game; return { tY: g.byId.tankY4.open, tW: g.byId.tankW4.open, wy: g.byId.wheelY4.progress, w: g.byId.wheel4.progress, d: g.byId.door4.open, t: g.time }; })));
       check('the fourth room: the yellow tank is open, the water tank shut, both wheels unturned, the door shut', (await part('tankY4', 'p.open')) && !(await part('tankW4', 'p.open')) && (await part('wheelY4', 'p.progress')) < 0.02 && (await part('wheel4', 'p.progress')) === 0 && (await part('door4', 'p.open')) === 0);
       check('the gem in the nook is taken', await take('gem9', 10));
       await fly('over the hole of the first vine and down to the floor', [{ x: px(13), feet: px(F[4]) - 12, tol: 6, pass: true }, { x: px(15), land: true }], 10);
       const t0 = await read(() => sluice.game.time);
-      await waitGame(30);
+      await waitGame(HOLD);
       const dry = await read(() => {
         const g = sluice.game;
         return { yellow: g.byId.wheelY4.progress, water: g.byId.tankW4.open, wheel: g.byId.wheel4.progress, door: g.byId.door4.open, vine: g.byId.vine4.grown };
       });
+      held(dry.yellow < 0.02 && !dry.water && dry.wheel === 0 && dry.door === 0, JSON.stringify(dry));
       check('with no block the yellow is lost through the gap: neither wheel is turned, the water tank is still shut, the door is shut, the vine at the pit\'s foot has drunk nothing', dry.yellow < 0.02 && !dry.water && dry.wheel === 0 && dry.door === 0 && dry.vine === 0, `after ${f1((await read(() => sluice.game.time)) - t0)}s: yellow wheel ${dry.yellow}, wheel ${dry.wheel}, vine ${dry.vine}`);
       await shot('5-lost');
       // The block, from inside the gap, out of its shaft by the door on its right, and on over the weirs to the end of the corridor.
@@ -267,7 +277,7 @@ export const beats = [
       const set = await into(g[0], g[1], F[4] * TILE - 2, px(AT.gap4.x + 4) + 4, 18);
       check('a block is set in the gap from inside it, and the plan names that place', set.set && (await blocks()).some(([x, y]) => x === g[0] && y === g[1]), `${JSON.stringify(await blocks())}`);
       const tSet = await read(() => sluice.game.time);
-      await fly('along the corridor and off its end into the pit', [{ x: px(25), feet: px(F[4]) - 4, tol: 6, pass: true }, { x: px(29), feet: px(F[4]) - 2, tol: 6, pass: true }, { x: px(36), land: true }], 14);
+      await fly('along the corridor and off its end into the pit', [{ x: px(25), feet: px(F[4]) - 4, tol: 6, pass: true }, { x: px(29), feet: px(F[4]) - 2, tol: 6, pass: true }, { x: px(33) + 4, feet: px(PIT) - 10, tol: 8, pass: true }], 14);
       await shot('5-set');
       const yw = await waitFor(() => sluice.game.byId.wheelY4.progress >= 1, 30);
       check('with the block the yellow runs the length of the corridor over the weirs and falls through the wheel that wants yellow, which opens the water tank', yw && (await part('tankW4', 'p.open')), `${f1((await read(() => sluice.game.time)) - tSet)}s after the block`);

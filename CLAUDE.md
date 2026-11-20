@@ -535,6 +535,18 @@ Every path a new thing can reach:
   (`view.motion`). It paints nothing into the level's art, which `tools/drawn.mjs` allows a part whose `own` has `frames`, `x`
   and `y`; it has no ink of its own, and a metal tile beside it shows a pixel of the cover's ink. A level that wants a hidden
   gem's glint seen covers the way in alone and leaves the gem outside the box. No level uses it yet.
+- **Level nine, Greenhouse, is the first level whose way is up** (`src/levels/nine.js`, 64 by 180: five rooms, each a low cave and the
+  shaft of its vine, and a terrace in the sun with the exit; its header says each with its numbers). A climb is 28 tiles with nothing to
+  stand on in it until its vine has grown (`need` 24, a tank 8 by 8 with a wall behind its stream, a run of 18 tiles at the most), and
+  **a room is built so that nothing in it is a step**: a thing the player can stand on h tiles up leaves (28 - h) * 8 - 158.4 pixels,
+  so nothing stands more than four tiles over a floor but rock, a room is nine rows tall, every tank is carved into the rock over it
+  with a grate in its mouth, and anything that reaches from floor to ceiling is passed by a hatch two tiles tall at the floor. A weir
+  behind a two-row door is three tiles out, or a body cannot hop it. **A leaf waits for a body in its way, and a player on leaf k holds
+  k + 1 and k + 2 shut**: a play climbs a growing vine from two leaves under the top of what is grown (`climb` in
+  `tools/plays/nine.mjs`), with the middle of the body seven pixels off the shaft's wall. **A wheel that wants green cannot tell a few
+  drops of yellow from a stream** (a few turn all the water they meet green): the water of the fourth room is opened by the wheel that wants
+  yellow, so with the block short nothing is green, where a water tank wired like the yellow's turned the wheel in 21 and 45 seconds of two
+  starts. A hold of 180 seconds is `NINE_HOLD=180 NINE_HOLD_ONLY=1 node tools/play.mjs --gpu --level nine --from "<stage>"`.
 - **What the player holds.** `game.kit` (gifts) and `game.pack` (the jetpack's numbers as
   multiples of `T`'s). A level's `assumes` and a stage's `holds` change what
   `tools/reach.mjs` proves.
