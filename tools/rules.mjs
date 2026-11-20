@@ -642,6 +642,15 @@ function twins() {
   }
   check(`nothing outside src/${KIT.join(', src/')} names a kind of part`, files.length >= 15 && names.length >= 14 && found.length === 0, found.slice(0, 6).join('; ') || `${files.length} files, ${names.length} kinds`);
 
+  // No part imports another kind's file: parts speak only through `out`, and what they share is in files that are no kind
+  // (`liquids.js`, `icefield.js`). Comments are left out.
+  const imported = [];
+  for (const f of readdirSync(new URL('parts/', src)).filter((f) => f.endsWith('.js') && f !== 'index.js')) {
+    const code = readFileSync(new URL(`parts/${f}`, src), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').split('\n').map((l) => l.replace(/(^|\s)\/\/.*$/, '')).join('\n');
+    for (const m of code.matchAll(/from\s+'\.\/(\w+)\.js'/g)) if (names.includes(m[1]) && m[1] !== f.replace(/\.js$/, '')) imported.push(`src/parts/${f} imports ${m[1]}.js`);
+  }
+  check('no part imports the file of another kind of part', imported.length === 0, imported.join('; ') || `${names.length} kinds`);
+
   // Where a level is open to the sky is the picture's alone: the game, the parts and the proof
   // never read a level's `sky` or ask src/places.js, so that daylight can never change what
   // happens. Comments are left out, as above.

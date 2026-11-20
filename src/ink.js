@@ -334,6 +334,8 @@ function boxes(grid, W2, H2) {
 // What of the tiles is drawn solid, and so has a line round it. Glass is seen through, and a
 // grate and a lip are too thin to want one.
 const SOLID = new Set([ROCK, METAL, DRAINPIT]);
+// Whether a tile has ink round it, for a picture that paints rock of its own (`art.rock` in src/draw.js).
+export const inkOf = (t) => SOLID.has(t);
 
 // Onto the tiles' canvas, before the tiles are: each solid tile with anything not solid round it
 // is inked as a square a pixel bigger on every side. Its own art and its solid neighbours' then

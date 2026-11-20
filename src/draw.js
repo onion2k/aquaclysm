@@ -25,7 +25,7 @@ import * as PICTURES from './pictures/index.js';
 import { placeOf } from './pictures/place.js';
 import { skyOf, sunny } from './places.js';
 import { sprite, hash, fract, canvasOf, seen as onScreen, lend } from './pictures/common.js';
-import { inked, paintInk } from './ink.js';
+import { inked, paintInk, inkOf } from './ink.js';
 
 // Kept here for whatever drew with them from here: the readouts draw the gems and the flower.
 export { sprite } from './pictures/common.js';
@@ -513,6 +513,62 @@ function order(parts) {
   return list;
 }
 
+// A tile of rock, in the sun or in the cave: what the level's own rock is painted with, and what a
+// picture is handed (`art.rock`) to paint rock that is not the level's yet.
+function paintRock(x, at, sun, tx, ty, px, py, h) {
+  if (sun(tx, ty)) return paintStone(x, at, tx, ty, px, py, h);
+  const open = (dx, dy) => at(tx + dx, ty + dy) !== ROCK;
+  const buried = !open(0, -1) && !open(0, 1) && !open(-1, 0) && !open(1, 0) && !open(-1, -1) && !open(1, -1) && !open(-1, 1) && !open(1, 1);
+  x.fillStyle = buried ? C.deep : C.slate;
+  x.fillRect(px, py, TILE, TILE);
+  x.fillStyle = buried ? C.brick : C.deep;
+  x.fillRect(px + (h % 7), py + ((h >> 3) % 7), 2, 1);
+  if (h % 5 === 0) x.fillRect(px + ((h >> 2) % 6), py + (h % 6), 1, 2);
+  // A crack across an exposed face, here and there.
+  if (!buried && h % 9 === 0) {
+    x.fillStyle = C.night;
+    x.fillRect(px + 1, py + 2 + (h % 3), 2, 1);
+    x.fillRect(px + 3, py + 3 + (h % 3), 1, 2);
+    x.fillRect(px + 4, py + 5 + (h % 3) - 1, 2, 1);
+  }
+  if (open(1, 0)) {
+    x.fillStyle = C.deep;
+    x.fillRect(px + 7, py, 1, TILE);
+  }
+  if (open(-1, 0)) {
+    x.fillStyle = C.steel;
+    x.fillRect(px, py, 1, TILE);
+  }
+  if (open(0, 1)) {
+    x.fillStyle = C.night;
+    x.fillRect(px, py + 7, TILE, 1);
+    // Moss hangs from a roof in strands, longer where it is damp enough to grow.
+    if (at(tx, ty + 1) === EMPTY && h % 3 === 0) {
+      const len = 2 + (h % 5);
+      x.fillStyle = C.teal;
+      x.fillRect(px + (h % 6), py + 8, 1, len);
+      x.fillRect(px + ((h >> 2) % 7), py + 8, 1, Math.max(1, len - 2));
+      x.fillStyle = C.green;
+      x.fillRect(px + (h % 6), py + 8, 1, 1);
+    }
+  }
+  // Moss on anything that can be stood on, with a tuft standing up from it now and then.
+  if (open(0, -1)) {
+    x.fillStyle = C.green;
+    x.fillRect(px, py, TILE, 1);
+    x.fillStyle = C.teal;
+    x.fillRect(px, py + 1, TILE, 1);
+    x.fillRect(px + (h % 6), py + 2, 2, 1);
+    if (at(tx, ty - 1) === EMPTY && h % 4 === 1) {
+      x.fillStyle = C.green;
+      x.fillRect(px + (h % 7), py - 1, 1, 1);
+      x.fillRect(px + ((h >> 1) % 7), py - 2, 1, 2);
+      x.fillStyle = C.lime;
+      x.fillRect(px + ((h >> 1) % 7), py - 2, 1, 1);
+    }
+  }
+}
+
 // The static level is painted once, at full size, and blitted by the camera each frame.
 export function createArt(level) {
   const place = placeOf(level);
@@ -555,59 +611,8 @@ export function createArt(level) {
       const px = tx * TILE;
       const py = ty * TILE;
       const h = hash(tx, ty);
-      if (t === ROCK && sun(tx, ty)) {
-        paintStone(x, at, tx, ty, px, py, h);
-      } else if (t === ROCK) {
-        const open = (dx, dy) => at(tx + dx, ty + dy) !== ROCK;
-        const buried = !open(0, -1) && !open(0, 1) && !open(-1, 0) && !open(1, 0) && !open(-1, -1) && !open(1, -1) && !open(-1, 1) && !open(1, 1);
-        x.fillStyle = buried ? C.deep : C.slate;
-        x.fillRect(px, py, TILE, TILE);
-        x.fillStyle = buried ? C.brick : C.deep;
-        x.fillRect(px + (h % 7), py + ((h >> 3) % 7), 2, 1);
-        if (h % 5 === 0) x.fillRect(px + ((h >> 2) % 6), py + (h % 6), 1, 2);
-        // A crack across an exposed face, here and there.
-        if (!buried && h % 9 === 0) {
-          x.fillStyle = C.night;
-          x.fillRect(px + 1, py + 2 + (h % 3), 2, 1);
-          x.fillRect(px + 3, py + 3 + (h % 3), 1, 2);
-          x.fillRect(px + 4, py + 5 + (h % 3) - 1, 2, 1);
-        }
-        if (open(1, 0)) {
-          x.fillStyle = C.deep;
-          x.fillRect(px + 7, py, 1, TILE);
-        }
-        if (open(-1, 0)) {
-          x.fillStyle = C.steel;
-          x.fillRect(px, py, 1, TILE);
-        }
-        if (open(0, 1)) {
-          x.fillStyle = C.night;
-          x.fillRect(px, py + 7, TILE, 1);
-          // Moss hangs from a roof in strands, longer where it is damp enough to grow.
-          if (at(tx, ty + 1) === EMPTY && h % 3 === 0) {
-            const len = 2 + (h % 5);
-            x.fillStyle = C.teal;
-            x.fillRect(px + (h % 6), py + 8, 1, len);
-            x.fillRect(px + ((h >> 2) % 7), py + 8, 1, Math.max(1, len - 2));
-            x.fillStyle = C.green;
-            x.fillRect(px + (h % 6), py + 8, 1, 1);
-          }
-        }
-        // Moss on anything that can be stood on, with a tuft standing up from it now and then.
-        if (open(0, -1)) {
-          x.fillStyle = C.green;
-          x.fillRect(px, py, TILE, 1);
-          x.fillStyle = C.teal;
-          x.fillRect(px, py + 1, TILE, 1);
-          x.fillRect(px + (h % 6), py + 2, 2, 1);
-          if (at(tx, ty - 1) === EMPTY && h % 4 === 1) {
-            x.fillStyle = C.green;
-            x.fillRect(px + (h % 7), py - 1, 1, 1);
-            x.fillRect(px + ((h >> 1) % 7), py - 2, 1, 2);
-            x.fillStyle = C.lime;
-            x.fillRect(px + ((h >> 1) % 7), py - 2, 1, 1);
-          }
-        }
+      if (t === ROCK) {
+        paintRock(x, at, sun, tx, ty, px, py, h);
       } else if (t === METAL) {
         // Riveted plate: lit on its top and left, shadowed on its bottom and right.
         x.fillStyle = C.steel;
@@ -676,7 +681,29 @@ export function createArt(level) {
 
   // Then each part paints what of it never moves, onto the wall and over the tiles, and keeps
   // what else it made for itself.
-  const layers = { back: backdrop.getContext('2d'), front: tiles.getContext('2d') };
+  // `rock` is what a picture covers a place with: the box's tiles (and `margin` tiles round it) painted as
+  // the level's own rock is, with the box taken as rock, onto `x`, a context whose corner is the corner of
+  // the box less the margin. Only rock is painted, so what lies in the margin that is not rock stays as it is.
+  const rock = (x, box, margin = 1) => {
+    const twin = (tx, ty) => (tx >= box.x && tx < box.x + box.w && ty >= box.y && ty < box.y + box.h ? ROCK : at(tx, ty));
+    const x0 = box.x - margin;
+    const y0 = box.y - margin;
+    const tw = box.w + margin * 2;
+    const th = box.h + margin * 2;
+    const solid = (tx, ty) => inkOf(twin(tx, ty));
+    x.fillStyle = C.ink;
+    for (let ty = y0; ty < y0 + th; ty++)
+      for (let tx = x0; tx < x0 + tw; tx++) {
+        if (twin(tx, ty) !== ROCK) continue;
+        let edge = false;
+        for (let dy = -1; dy <= 1 && !edge; dy++) for (let dx = -1; dx <= 1 && !edge; dx++) edge = !solid(tx + dx, ty + dy);
+        if (edge) x.fillRect((tx - x0) * TILE - 1, (ty - y0) * TILE - 1, TILE + 2, TILE + 2);
+      }
+    for (let ty = y0; ty < y0 + th; ty++)
+      for (let tx = x0; tx < x0 + tw; tx++) if (twin(tx, ty) === ROCK) paintRock(x, twin, sun, tx, ty, (tx - x0) * TILE, (ty - y0) * TILE, hash(tx, ty));
+    return { x: x0 * TILE, y: y0 * TILE, w: tw * TILE, h: th * TILE };
+  };
+  const layers = { back: backdrop.getContext('2d'), front: tiles.getContext('2d'), rock };
   const own = {};
   for (const part of order(place.parts)) own[part.id] = PICTURES[part.kind]?.paint?.(layers, part, level, place) ?? {};
 
@@ -721,7 +748,7 @@ function findChains(size, at, keep, sun) {
 // What is on screen this frame, in level pixels, for anything to ask before it draws, and what
 // each picture is handed as `view`: with the level's `place`, the part's `own`, set for each, and
 // the picture's clock.
-const view = { x: 0, y: 0, w: 0, h: 0, place: null, own: null, clock: 0, controls: null, inking: false };
+const view = { x: 0, y: 0, w: 0, h: 0, place: null, own: null, clock: 0, controls: null, motion: 1, inking: false };
 const seen = (x, y, w, h) => onScreen(view, x, y, w, h);
 const ownOf = (art, part) => (art.own[part.id] ??= {});
 
@@ -762,7 +789,7 @@ export function drawBack(ctx, art, g, cam) {
   const cy = Math.round(cam.y);
   const vw = ctx.canvas.width;
   const vh = ctx.canvas.height;
-  Object.assign(view, { x: cx, y: cy, w: vw, h: vh, place: art.place, clock: cam.clock ?? g.time, controls: cam.controls ?? null });
+  Object.assign(view, { x: cx, y: cy, w: vw, h: vh, place: art.place, clock: cam.clock ?? g.time, controls: cam.controls ?? null, motion: cam.motion ?? 1 });
   remember(art.memory, g);
 
   if (vw > art.far.width || vh > art.far.height) {
@@ -858,7 +885,7 @@ export function drawFront(ctx, art, g, cam) {
   const cy = Math.round(cam.y);
   const vw = ctx.canvas.width;
   const vh = ctx.canvas.height;
-  Object.assign(view, { x: cx, y: cy, w: vw, h: vh, place: art.place, clock: cam.clock ?? g.time, controls: cam.controls ?? null });
+  Object.assign(view, { x: cx, y: cy, w: vw, h: vh, place: art.place, clock: cam.clock ?? g.time, controls: cam.controls ?? null, motion: cam.motion ?? 1 });
   remember(art.memory, g);
   ctx.clearRect(0, 0, vw, vh);
   ctx.save();

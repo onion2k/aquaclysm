@@ -769,8 +769,12 @@ function frontLog(art, g, cam) {
       if (!PICTURES[def.kind]?.paint) continue;
       looked++;
       const changed = unlike(whole, painted({ ...twos, parts: twos.parts.filter((q) => q !== def) }));
-      if (!changed.length) unpainted.push(def.id);
-      const away = outside(changed, span(def, twos));
+      // A part may paint canvases of its own, to be copied in front each frame (a cover over rock: `own.frames`, every one a
+      // canvas the drawing made, placed by `own.x` and `own.y` in level pixels), and change nothing of the level's art.
+      const own = createArt(twos).own[def.id];
+      const apart = [...(Array.isArray(own?.frames) ? own.frames : []), ...Object.values(own ?? {})].some((c) => c?.recording) && Number.isFinite(own.x) && Number.isFinite(own.y);
+      if (!changed.length && !apart) unpainted.push(def.id);
+      const away = changed.length ? outside(changed, span(def, twos)) : apart && !(own.x < span(def, twos)[1] && own.x + own.w > span(def, twos)[0]) ? [[own.x, own.y, own.w, own.h]] : [];
       if (away.length) astray.push(`${def.id} at ${away[0].slice(0, 4).join(',')}`);
     }
 

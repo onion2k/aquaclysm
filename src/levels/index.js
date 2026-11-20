@@ -380,6 +380,9 @@ export function floats(kinds = KINDS) {
 //                      gives, from }: the particles it lays, the width in tiles of the plug in its
 //                      floor if it has one (`plug: { w }`), what that mouth gives in thirty seconds
 //                      (POUR; null with no mouth), and the places its water is laid
+//   hidden()           the places the level's parts keep a secret in, each { id, box }, `box` in level pixels as a
+//                      kind's `hides` gives it, asked of each part as it is when it is made (not found): for a rule
+//                      about what stands in one (a gem's), which knows no kind that hides
 //   carries()          what the level's parts carry, each part's kind asked (`carries` on its rule,
 //                      src/parts/index.js): a list of { id, takes, lets, of }, in the level's order
 //   feeds(box, skip?)  the sources whose water, let go where it is laid, comes into a box of cells
@@ -548,6 +551,25 @@ export function makeLook(level, kinds = KINDS) {
     return { sources: fed, holds: fed.reduce((n, s) => n + s.holds, 0), gives: fed.every((s) => s.gives !== null) ? fed.reduce((n, s) => n + s.gives, 0) : null };
   }
 
-  const look = { tile, mask, open, flood, stands, sources, carries, feeds, climb: (gifts) => climb(gifts, kinds), floats: () => floats(kinds) };
+  // Every place a part keeps a secret in, asked of each kind that says `hides` of a part made from its entry.
+  let kept = null;
+  function hidden() {
+    if (kept) return kept;
+    kept = [];
+    for (const def of level.parts) {
+      const kind = kinds[def.kind];
+      if (!kind?.hides) continue;
+      let box = null;
+      try {
+        box = kind.hides(kind.create ? kind.create(def, level, { source: -1 }) : { ...def });
+      } catch {
+        // A part that cannot be made says its own refusal elsewhere.
+      }
+      if (box) kept.push({ id: def.id, box: { ...box } });
+    }
+    return kept;
+  }
+
+  const look = { tile, mask, open, flood, stands, sources, carries, hidden, feeds, climb: (gifts) => climb(gifts, kinds), floats: () => floats(kinds) };
   return look;
 }

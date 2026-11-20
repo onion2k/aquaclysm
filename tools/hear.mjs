@@ -366,8 +366,9 @@ function install() {
         // Whatever the list holds that the level's own minute has not said (the events of kinds
         // this level has no part of) is said once each in the minute's last seconds, so a new
         // kind's event is heard here without the script knowing its name. With no such event
-        // these seconds are as they were.
-        if (t >= 56 && i % 12 === 0) {
+        // these seconds are as they were. One every ten steps: there are four seconds, and room for twenty-four
+        // (one every twelve held twenty, which the false wall's event made one too few).
+        if (t >= 56 && i % 10 === 0) {
           const next = events.find((e) => !told.has(e.name));
           if (next) told.add(next.name), out.push({ type: next.name, ...s.says(next.name), ...here() });
         }

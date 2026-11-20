@@ -517,6 +517,24 @@ Every path a new thing can reach:
   set: a body that still touches one has not armed it, and one that leaves it and brushes it takes it back. **A stage's `reach` names where the level
   goes on, not the room a one-way drop has left behind** (the stuck hunt asks every place a stage names from every place of the stage,
   and a chute is not flown back up), and **a tank over a shaft is grated over its mouth**, or a player can fly up into it once it is open.
+- **A false wall is rock until the player is in it.** `{ kind: 'falsewall', id, x, y, w, h }`, a box in tiles drawn as rock; its way in
+  is a hatch two tiles tall at most in the level's own tiles, the nook the level's own air. It stops nothing, lets no water
+  through, has no sensor, source or solid, and the player's way through it and the proof's is any hatch's. It is found when
+  the player's box first touches a cell of its box, for the run (`found`, `out` 1, one `wallFound`; a restart clears it). The
+  user chose, 2026-11-19, a damp stain and a slow drip at the lintel, and the whole nook as rock until the player is inside.
+  **What is inside gives no light and throws no sparks until it is found:** a rule's `hides(part)` is a box in level pixels or
+  null, `hiddenOf` in `src/game.js` gathers them from the parts as they are, and `src/lights.js` takes no light from inside one
+  and `src/fx.js` throws nothing up from inside one (a flash, a glint, a burst), naming no kind. A new thing that glows or
+  sparks and may stand in a nook is lit through `put` and thrown through `emit`. Its own `lint` says the box lies in the level,
+  has a way in, and holds no source and no drain; **the gem's `lint` says the rest, through `look.hidden()`** (every part's
+  `hides` box, as made, gathered without a kind named): a gem in a hidden place is further than `MAGNET.reach` from the open
+  air outside it, or the magnet draws it out through the hatch, and 6 pixels inside on every side (a glint flies 5), so the box
+  takes in the nook's floor and end wall. The picture is the stage's rock painted over the box and a tile more on every side
+  with the box taken as rock (`art.rock`, handed to `paint`, since a picture cannot import `src/draw.js`), copied at depth 100
+  over the gems and dissolved in eight dithered steps over `wallFade` seconds of the game's clock, cut at once with motion still
+  (`view.motion`). It paints nothing into the level's art, which `tools/drawn.mjs` allows a part whose `own` has `frames`, `x`
+  and `y`; it has no ink of its own, and a metal tile beside it shows a pixel of the cover's ink. A level that wants a hidden
+  gem's glint seen covers the way in alone and leaves the gem outside the box. No level uses it yet.
 - **What the player holds.** `game.kit` (gifts) and `game.pack` (the jetpack's numbers as
   multiples of `T`'s). A level's `assumes` and a stage's `holds` change what
   `tools/reach.mjs` proves.
@@ -587,6 +605,13 @@ baseline or a tolerance. Each was seen to fail with a bug put back.
   the vine shut off half way (4 of 4 alone), and level three's play, at a different beat each time (the gold
   stair, the fountain's ride). A check that fails in a landing run is run again alone before it is believed
   either way, and both results are said.
+- **A play is steady from the main checkout and not from a worktree, and why is not known.** Counted on 2026-11-20 on a quiet
+  machine, twelve at a time and turn about, on the GPU at four times speed: level two's play of `main`'s own code held 24 of 24
+  from the main checkout, 27 of 36 from a worktree under `.claude/worktrees/` and 7 of 12 from one outside the repo. It fails at
+  one of four beats (the gem under the thin ice, the first sprout's meltwater, the magnet, the flight to the frozen fall). So
+  a builder's landing run, which is in a worktree, fails on that play about one time in four by no fault of its change: a play
+  that fails there is counted beside `main`'s own code played from a worktree too, before it is believed, and both are said. The other
+  levels' plays were not counted.
 - **Undertow has not been finished by a person since its dive was changed.** A script now reaches the deep's
   floor in one dive with a quarter of the tank left and burns the lid in one; the two overhangs are rests no
   one needs, and the golden gem under them is no harder than the floor. Whether the level is now too easy, or

@@ -487,6 +487,20 @@ export function restore(g, s) {
   placeSolids(g);
 }
 
+// The places parts keep a secret in now, each a box in level pixels { x, y, w, h }, put into `into` (emptied first,
+// and given back): what each part's rule says in its `hides`. The lights and the sparks are handed this and take
+// nothing from inside any box in it. It is worked out from the parts as they are when it is asked, a few parts at
+// most and a frame or a step apart, and kept nowhere, so that a part set by hand, as a tool sets one, is never
+// seen late, and a game put back (`restore`) needs nothing done for it.
+export function hiddenOf(g, into = []) {
+  into.length = 0;
+  for (const p of g.parts ?? []) {
+    const box = KINDS[p.kind]?.hides?.(p);
+    if (box) into.push(box);
+  }
+  return into;
+}
+
 export function hits(g, x, y) {
   const x0 = Math.floor(x / CELL);
   const x1 = Math.floor((x + T.playerW - 0.001) / CELL);

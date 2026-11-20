@@ -690,7 +690,7 @@ function frame(now) {
   // The picture is handed its clock with the view, so that what flickers in it runs on the title.
   // And what the wall picture of the controls is to show: the keys as they are bound, a pad's
   // buttons when a pad was the last thing used, or the on-screen buttons on a phone.
-  const cam = { ...view(), clock: shown, controls: controlsShown(input.last, settings.keys) };
+  const cam = { ...view(), clock: shown, controls: controlsShown(input.last, settings.keys), motion };
   drawBack(backCtx, art, game, cam);
   fx.drawBack(backCtx, cam);
   drawFront(frontCtx, art, game, cam);

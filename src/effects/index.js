@@ -72,6 +72,7 @@ export const EFFECTS = {
   scales: (await import('./scales.js')).default,
   vine: (await import('./vine.js')).default,
   block: (await import('./block.js')).default,
+  falsewall: (await import('./falsewall.js')).default,
 };
 
 // Every kind's numbers for one module and one place in it, gathered into one object: the very

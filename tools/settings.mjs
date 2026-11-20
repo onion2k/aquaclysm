@@ -24,6 +24,7 @@ if (shots) mkdirSync(shots, { recursive: true });
 import { T } from '../src/tuning.js';
 import { createCamera, CAM } from '../src/camera.js';
 import { createFx } from '../src/fx.js';
+import WALL from '../src/pictures/falsewall.js';
 import { createGame } from '../src/game.js';
 import { buildLevel, sizeOf } from '../src/level.js';
 import { createShell } from '../src/shell.js';
@@ -54,6 +55,7 @@ const fakeStore = (entries = {}) => {
   };
 };
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+const WALL_DRAW = WALL.knobs.picture;
 const FULL = { motion: 'full', picture: 'auto', sound: 'on', keys: KEYS };
 const STILL = { motion: 'still', picture: 'auto', sound: 'on', keys: KEYS };
 // The three choices alone, as the page's checks read them.
@@ -324,6 +326,31 @@ console.log('-- the flashes');
   const none = lit(0);
   check('with motion still no flash is lit, and the sparks are as they were', all.length === none.length + 1 && none.every((l) => all.some((a) => same(a, l))), `${all.length} lights at full, ${none.length} at still`);
   check('with full motion the flashes are as they were', same(lit(1), all));
+}
+
+console.log("-- a false wall's fade and drip");
+{
+  // Its picture's front, handed a context that notes what is copied and filled, a part found, and a view with motion.
+  const frames = [...Array(8).keys()].map((i) => ({ recording: true, i }));
+  const own = { x: 0, y: 0, w: 88, h: 40, frames, drip: { x: 20, top: 10, run: 12, lit: false } };
+  const drawn = (part, time, motion, clock) => {
+    const out = [];
+    const ctx = { fillStyle: '', drawImage: (c) => out.push(`image ${c.i}`), fillRect: (x, y, w, h) => out.push(`rect ${x},${y},${w},${h}`) };
+    WALL.front(ctx, part, { time }, { x: 0, y: 0, w: 480, h: 270, own, clock, motion, inking: false });
+    return out;
+  };
+  const found = { found: true, foundAt: 10 };
+  check('found, with full motion, the cover is copied a frame further on as the game\'s clock runs, and gone after the fade', drawn(found, 10, 1, 0)[0] === 'image 0' && Number(drawn(found, 10.4, 1, 0)[0].slice(6)) > 0 && drawn(found, 10 + WALL_DRAW.wallFade + 0.01, 1, 0).length === 0);
+  check('found, with motion still, it is cut at once: nothing is copied on the step it is found', drawn(found, 10, 0, 0).length === 0 && drawn(found, 10.4, 0, 0).length === 0);
+  check('and with motion halved the fade is as it is at full', same(drawn(found, 10.2, 0.5, 0), drawn(found, 10.2, 1, 0)));
+  const hidden = { found: false, foundAt: -1 };
+  check('not found, the cover is whole whatever the motion', drawn(hidden, 99, 1, 0)[0] === 'image 0' && drawn(hidden, 99, 0, 0)[0] === 'image 0');
+  const at = (clock) => drawn(hidden, 0, 1, clock).join('|');
+  const falling = at(WALL_DRAW.wallDripForm + WALL_DRAW.wallDripFall / 2);
+  check('with motion, its drop forms, falls and is gone by the picture\'s clock', at(0.1) !== at(0.8) && falling !== at(0.8) && at(WALL_DRAW.wallDripForm + WALL_DRAW.wallDripFall + 0.2) === 'image 0');
+  check('and repeats every wallDrip seconds', at(0.8) === at(0.8 + WALL_DRAW.wallDrip));
+  const hang = (clock) => drawn(hidden, 0, 0, clock).join('|');
+  check('with motion still the drop hangs where it is and does not move with the clock', hang(0.1) === hang(1.3) && hang(1.3) === hang(3.9) && hang(0.1) !== 'image 0');
 }
 
 console.log('-- the shell and the screen, stepped by hand');
