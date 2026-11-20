@@ -12,15 +12,11 @@
 // is a secret until the wall is found, and not a glow through the rock.
 //
 //   { kind: 'falsewall', id, x, y, w, h }
-import { levelSize, TILE, CELL, CPT, EMPTY, HATCH, ROCK, DRAIN, SOLID_PLAYER } from '../levels/grid.js';
+import { levelSize, TILE, CPT, EMPTY, HATCH, ROCK, DRAIN } from '../levels/grid.js';
 import { T } from '../tuning.js';
-import { MAGNET } from './gem.js';
 
 const near = { x: 0, y: 0, w: 0, h: 0 };
 
-// How far inside its box a gem is to be, in pixels, on every side: the glints a gem throws up fly a few pixels from it
-// (5, in src/effects/gem.js), and only what is inside the box is held back until it is found.
-const INSET = 6;
 
 const wrongWith = (def) => {
   const whole = (n) => Number.isInteger(n);
@@ -30,8 +26,7 @@ const wrongWith = (def) => {
 
 export default {
   // A made-up one, for the tools that build a level of every kind: a nook nine tiles wide and three tall in the
-  // wall at the right of its room, a hatch two tall for its way in with a lintel of rock over it, and a gem in
-  // it a good way from the room's air. Moved, it is found, which the drawing and the sparks follow.
+  // wall at the right of its room, a hatch two tall for its way in with a lintel of rock over it. Moved, it is found, which the drawing and the sparks follow.
   sample: {
     size: [14, 5],
     make: (r) => {
@@ -40,10 +35,7 @@ export default {
       r.fill(x, r.y, r.x + 13, bottom, ROCK);
       r.fill(x + 1, bottom - 1, r.x + 13, bottom, EMPTY);
       r.fill(x, bottom - 1, x, bottom, HATCH);
-      return [
-        { kind: 'falsewall', id: r.id('falsewall'), x, y: bottom - 2, w: 9, h: 3 },
-        { kind: 'gem', id: r.id('nook'), x: (r.x + 12) * r.tile + 4, y: bottom * r.tile + 4 },
-      ];
+      return [{ kind: 'falsewall', id: r.id('falsewall'), x, y: bottom - 2, w: 9, h: 3 }];
     },
     move: (w, k) => Object.assign(w, { found: k > 0, foundAt: k > 0 ? -100 : -1, out: k > 0 ? 1 : 0 }),
     quiet: (w) => Object.assign(w, { found: true, foundAt: -100, out: 1 }),
@@ -59,8 +51,8 @@ export default {
     return { ...def, found: false, foundAt: -1 };
   },
   // What its builders learnt, as rules: it lies in the level; it has a way in, a hatch with open air beside it
-  // outside the box; it holds no source of water and no drain; and a gem inside it is further from the open air
-  // outside than the magnet reaches, or the magnet gives it away.
+  // outside the box; and it holds no source of water and no drain. What may stand inside it is the thing's to say:
+  // the gem's `lint` asks `look.hidden`.
   lint(def, level, look) {
     const bad = wrongWith(def);
     if (bad) return [bad];
@@ -89,25 +81,6 @@ export default {
           said.push(`${at} holds a drain at tile ${Math.floor(cx / CPT)}, ${Math.floor(cy / CPT)}: water that came to it would be taken from behind the cover, and what shows of it is rock; put the drain outside the box`);
           break drain;
         }
-    // A gem the magnet could draw out to a player standing outside, through the hatch, gives the wall away.
-    const px = [def.x * TILE, def.y * TILE, (def.x + def.w) * TILE, (def.y + def.h) * TILE];
-    for (const gem of level.parts.filter((p) => p.kind === 'gem' && Number.isFinite(p.x) && Number.isFinite(p.y) && p.x >= px[0] && p.x < px[2] && p.y >= px[1] && p.y < px[3])) {
-      const reach = Math.ceil(MAGNET.reach / CELL) + 1;
-      const gx = Math.floor(gem.x / CELL);
-      const gy = Math.floor(gem.y / CELL);
-      let least = Infinity;
-      for (let cy = gy - reach; cy <= gy + reach; cy++)
-        for (let cx = gx - reach; cx <= gx + reach; cx++) {
-          const out = cx < cells[0] || cx >= cells[2] || cy < cells[1] || cy >= cells[3];
-          if (!out || look.mask(cx, cy) & SOLID_PLAYER) continue;
-          const dx = Math.max(cx * CELL - gem.x, 0, gem.x - (cx + 1) * CELL);
-          const dy = Math.max(cy * CELL - gem.y, 0, gem.y - (cy + 1) * CELL);
-          least = Math.min(least, Math.hypot(dx, dy));
-        }
-      const inset = Math.min(gem.x - px[0], px[2] - gem.x, gem.y - px[1], px[3] - gem.y);
-      if (inset < INSET) said.push(`${at} holds the gem "${gem.id}", ${Math.round(inset)} pixels from the edge of its box, where a glint it throws can leave it (${INSET} is the least): sparks are held back only inside the box, so put the gem further in, or make the box bigger (the nook's floor and end wall belong in it)`);
-      if (least < MAGNET.reach) said.push(`${at} holds the gem "${gem.id}", ${Math.round(least)} pixels from the open air outside it, which is within the magnet's reach (${MAGNET.reach}): with the magnet it would be drawn out through the hatch and give the wall away; put it further in`);
-    }
     return said;
   },
   // Where the player touches it, in level pixels: any cell of its box.

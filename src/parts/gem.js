@@ -17,7 +17,7 @@
 //
 //   { kind: 'gem', id, x, y, gold? }
 import { T } from '../tuning.js';
-import { CELL } from '../levels/grid.js';
+import { CELL, SOLID_PLAYER } from '../levels/grid.js';
 
 // The magnet's pull, in level pixels and pixels a second: how far it reaches from the middle of
 // the player, and how fast a gem comes at the edge of that and at the player.
@@ -26,6 +26,10 @@ export const MAGNET = {
   slow: 30,
   fast: 240,
 };
+
+// How far inside a place a part hides a gem is to be, in pixels, on every side: the glints it throws up fly 5 pixels from
+// it (`gemGlint` in src/effects/gem.js), and only what is inside the place is held back until the part says otherwise.
+const INSET = 6;
 
 const near = { x: 0, y: 0, w: 0, h: 0 };
 const nearOf = (m) => {
@@ -95,6 +99,33 @@ export default {
     move: (m, k) => Object.assign(m, { taken: k > 0, out: k > 0 ? 1 : 0 }),
     quiet: (m) => (m.taken = true),
     lively: (m) => (m.taken = false),
+  },
+  // What its builders learnt, as rules, of a gem in a place a part hides (`look.hidden`, a box in level pixels): with the
+  // magnet it is drawn out to a player standing outside, if the open air outside the place is within `MAGNET.reach`, and
+  // gives the place away; and its glints fly out of the place if it is nearer the edge than `INSET`, and give it away too.
+  lint(def, level, look) {
+    const said = [];
+    if (!Number.isFinite(def.x) || !Number.isFinite(def.y)) return said;
+    for (const { id, box } of look.hidden()) {
+      if (def.x < box.x || def.x >= box.x + box.w || def.y < box.y || def.y >= box.y + box.h) continue;
+      const at = `the gem "${def.id}" at ${def.x}, ${def.y}, in the place the part "${id}" hides`;
+      const inset = Math.min(def.x - box.x, box.x + box.w - def.x, def.y - box.y, box.y + box.h - def.y);
+      if (inset < INSET) said.push(`${at}, is ${Math.round(inset)} pixels from the edge of it, where a glint it throws can leave it (${INSET} is the least): sparks are held back only inside the place, so put the gem further in, or make the place bigger (a nook's floor and end wall belong in it)`);
+      const reach = Math.ceil(MAGNET.reach / CELL) + 1;
+      const gx = Math.floor(def.x / CELL);
+      const gy = Math.floor(def.y / CELL);
+      const cells = [box.x / CELL, box.y / CELL, (box.x + box.w) / CELL, (box.y + box.h) / CELL];
+      let least = Infinity;
+      for (let cy = gy - reach; cy <= gy + reach; cy++)
+        for (let cx = gx - reach; cx <= gx + reach; cx++) {
+          if ((cx >= cells[0] && cx < cells[2] && cy >= cells[1] && cy < cells[3]) || look.mask(cx, cy) & SOLID_PLAYER) continue;
+          const dx = Math.max(cx * CELL - def.x, 0, def.x - (cx + 1) * CELL);
+          const dy = Math.max(cy * CELL - def.y, 0, def.y - (cy + 1) * CELL);
+          least = Math.min(least, Math.hypot(dx, dy));
+        }
+      if (least < MAGNET.reach) said.push(`${at}, is ${Math.round(least)} pixels from the open air outside it, which is within the magnet's reach (${MAGNET.reach}): with the magnet it would be drawn out and give the place away; put it further in`);
+    }
+    return said;
   },
   // The magnet's pull, lent to the tuning panel at `rules.magnet`.
   knobs: { magnet: MAGNET },

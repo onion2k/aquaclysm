@@ -10,6 +10,7 @@
 //
 //   node tools/kinds/falsewall.mjs
 import '../steady.mjs';
+import { makeLook } from '../../src/levels/index.js';
 import { createGame, snapshot, restore, listEvents, hiddenOf, PROBES } from '../../src/game.js';
 import { TILE } from '../../src/levels/grid.js';
 import { T } from '../../src/tuning.js';
@@ -174,6 +175,13 @@ console.log('-- what is inside gives no light and throws no sparks until it is f
   check('a level with no false wall hides nothing, and its gems give light', hiddenOf(plain.g).length === 0 && lit(plain, createFx()) >= 2);
 }
 
+console.log('-- the level\'s lint is told where it hides, without naming a kind');
+{
+  const hidden = makeLook(built()).hidden();
+  check('look.hidden gives the box in level pixels, with the part\'s id, of a part as it is made (not found)', hidden.length === 1 && hidden[0].id === 'secret' && JSON.stringify(hidden[0].box) === JSON.stringify(box), JSON.stringify(hidden));
+  check('and none for a level with no false wall', makeLook(built({ plain: true })).hidden().length === 0);
+}
+
 console.log('-- what makes no sense of one is refused by name');
 {
   const refused = (change) => {
@@ -206,7 +214,7 @@ console.log('-- its events, its picture, its effect and its sample');
   check('its picture is the highest there is, so that it covers the gems', PICTURE.depth > 30 && Object.values(KINDS).length > 0);
   check('its picture knobs are named for it alone', Object.keys(PICTURE.knobs.picture).every((k) => /^wall/.test(k)), Object.keys(PICTURE.knobs.picture).join());
   check('and gives no light of its own and says no states', !PICTURE.lights && !PICTURE.pairs);
-  check('its sample is a nook in a wall of its room with a gem in it, in the levels of every kind', !!KIND.sample && twoOfEverything().some((lv) => lv.rooms.some((x) => x.kind === 'falsewall')));
+  check('its sample is a nook in a wall of its room, in the levels of every kind', !!KIND.sample && twoOfEverything().some((lv) => lv.rooms.some((x) => x.kind === 'falsewall')));
 }
 
 done('the false wall holds');
