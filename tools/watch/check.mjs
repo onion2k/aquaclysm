@@ -707,7 +707,7 @@ const within = (v, to, by) => Math.abs(v - to) <= by;
   const fresh = await rep(gate(made('one')).stand(3).end('menu'));
   check('changed: a run of the level as it is today is not', fresh.runs[0].read.changed === false && !/has changed since/.test(fresh.text));
   const gone = gate(made('one')).stand(3).end('menu').recording();
-  gone.runs[0].level = 'nine';
+  gone.runs[0].level = 'nowhere';
   const g = loadRecording(JSON.stringify(gone));
   let said = '';
   let threw = null;
@@ -716,7 +716,7 @@ const within = (v, to, by) => Math.abs(v - to) <= by;
   } catch (e) {
     threw = e;
   }
-  check('unknown level: one the game does not have is named and skipped, and nothing throws', threw === null && /Level "nine" is not one this game has \(1 run\): skipped\./.test(said), threw?.message ?? said);
+  check('unknown level: one the game does not have is named and skipped, and nothing throws', threw === null && /Level "nowhere" is not one this game has \(1 run\): skipped\./.test(said), threw?.message ?? said);
   const cut = made('one').stand(3).end('menu').recording();
   cut.full = true;
   const c = loadRecording(JSON.stringify(cut));
