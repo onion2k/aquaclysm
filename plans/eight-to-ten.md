@@ -4,12 +4,15 @@ State: building, part 2 of 5.
 
 Agreed by the user in plan mode on 2026-11-19. Agreeing it is not a go-ahead to build: building
 is asked for apart, on `sonnet`, by the `builder` agent, a part at a time. Drawn up from `main` at
-`18a34f4`, with level seven read in its worktree at `82c21d4` (not landed).
+`18a34f4`, with level seven read in its worktree at `82c21d4` (not landed). **Read again on
+2026-11-20 against `main` at `d728d5a`,** at the user's word ("A lot of fixes have been done since
+the plan was written. Check that it's still valid."): it holds, and what was changed in it is
+under "Read again", below.
 
 ## Context
 
-Six levels are on `main` and the seventh, Dyeworks, which teaches mixing, is being built
-(`plans/tall.md`, part 8 of 8). The user asked on 2026-11-19 for three more:
+Seven levels are on `main`: the seventh, Dyeworks, which teaches mixing, was being built when
+this was agreed and landed at `9c304aa` on 2026-11-19. The user asked that day for three more:
 
 - "They should be vertical"
 - "By the time they're implemented the dye combination feature will be done, so that can be used"
@@ -69,11 +72,20 @@ Decided by me, each written so it can be said no to:
   weir is a `bars` nothing opens, since the rules' flood cannot see water rise; a little yellow
   turns all the water it meets green, so streams are kept apart by rock; a vessel that keeps
   what falls in it is spoiled by a mistake's green, so a vessel that wants a colour is a wheel.
-- **Not known:** whether a liquid keeps its colour through a pipe (never tried on the liquid);
-  how the post pass lights a picture of rock drawn over open air.
-- **A new level is registered in four places:** `src/levels/index.js`, `tools/plays/<id>.mjs`,
-  `TALL_LEVELS` in `tools/rules.mjs`, and the `tall` line of `tools/touched.js`. Every level
-  needs one `aside` stage (`tools/wander/check.mjs`). The title pages past six levels already.
+- **A pipe hands on yellow as yellow and water as water, and green as the two it was made of**
+  (read in `src/liquid.js` on 2026-11-20, not measured: no level sends a dye through a pipe, and
+  seven has no pipe). A particle a pipe lays at its spout is laid as its own tank's liquid, as one
+  that goes home is. So green goes into a mouth and comes out yellow and water side by side, which
+  turn green again where they are in reach of each other: `T.mix` is 0.008 a substep and a step is
+  six, about three chances a second, so most of it in about a second. How far down a spout's
+  stream that is, is not known. The pipe's glass shows the liquid its sensor last saw.
+- **How the post pass lights a picture of rock drawn over open air** is known from the sheet (P).
+- **A new level is registered in three places:** `src/levels/index.js`, `tools/plays/<id>.mjs` and
+  `TALL_LEVELS` in `tools/rules.mjs` (seven added itself to no line of `tools/touched.js`: a
+  level's play is asked for there by its file's name). A new mural is its name in the list at the
+  top of `src/parts/mural.js` and its drawing in `PICTURES` in `src/pictures/mural.js`. Every level
+  needs one `aside` stage (`tools/wander/check.mjs`). The title's second page is in use: seven is
+  on it, and `tools/house.mjs` holds the arrow.
 - **Budgets:** 16 sources, 32 sensors (the player has three), 20,000 particles, 11,520 tiles.
 
 ## Parts, in the order they are built
@@ -84,9 +96,8 @@ Decided by me, each written so it can be said no to:
 - [ ] L9. Level nine, Greenhouse: up, the vine
 - [ ] L10. Level ten, Confluence: down and back, everything, the second secret
 
-Level seven lands first: a level is opened by the one before it, and its worktree holds mends
-these need (`tools/kinds/lever.mjs` drawing a tall level whole). P is made in minutes and waits
-on nothing. F follows P. L8 needs F; L9 needs neither and is built beside L8, each in a worktree
+Level seven has landed, with the mends these need (`tools/kinds/lever.mjs` drawing a tall level
+whole, a door a lever drives having a `socket`). F follows P. L8 needs F; L9 needs neither and is built beside L8, each in a worktree
 cut from `main`. L10 is cut once both have landed and is built to what they found.
 
 Each part is held to its own checks, seen failing first, and lands on `npm run land` green,
@@ -190,7 +201,9 @@ Proved by, each seen failing first:
   inside; a gem inside is not pulled while the player stands outside; a golden gem inside an
   unfound box gives no light to the lights' gathering and no sparks, and gives both once found.
 - `tools/kinds/falsewall/liquid.mjs`, on the liquid: a tank poured against the wall for twenty
-  seconds leaves no particle inside the box (census), and the player goes in dry.
+  seconds leaves no particle inside the box, and the player goes in dry. It counts with
+  `censusAt()` and says where every particle is, as the pipe's check does since 2026-11-20, and
+  flies the player once a step (the pilot, or `sluice.steer`), never once a frame.
 - `tools/lint/falsewall.js`: a made-up level breaks each rule and is silent put right.
 - `tools/rules.mjs` (the kind named nowhere else), `tools/drawn.mjs`, `tools/sparks.mjs`,
   `tools/shapes.mjs` (it says no states), `tools/hear.mjs`, `tools/panel.mjs`,
@@ -214,11 +227,30 @@ seven's are) unless said otherwise, and every drop that leaves a room finds a dr
 Each is proved by: `checkLevel` silent; `node tools/reach.mjs --level <id>`; `node tools/play.mjs
 --gpu --level <id>` at `--speed 4` three times and `--speed 1` once; in every room that wants
 more than one thing done, the play does one short and holds for thirty seconds that nothing
-opens (level six was sent back for want of this); `node tools/wander.mjs --gpu --level <id>`
-with its table read; `tools/look.mjs` at every room at both sizes; the liquid's and the post
-pass's GPU time for a played minute, said beside level six's; then `npm run land`. Its file's
+opens (level six was sent back for want of this), and that beat is begun alone (`--from`) and
+held for 180 seconds of the game, three starts, or twenty where a vessel in the room wants a
+colour: six's leaks showed only past thirty seconds, and seven's dyes once in 25 starts and once
+in 150; `node tools/wander.mjs --gpu --level <id>`
+with its table read; `tools/look.mjs` at every room at both sizes; the GPU's time for a frame in
+its busiest room, by the panel's readout, said beside the same reading of level six taken that
+day (`tools/perf.mjs` plays level one only, and no figure for six or seven is kept); then `npm run land`. Its file's
 header says what building it found, and `CLAUDE.md` gains a bullet only for what the next
 level's builder must know.
+
+**Each is drawn to what level seven found,** which is in its file's header and in `CLAUDE.md`
+("A level of the dyes"), and landed after this was agreed. What bears on these three:
+
+- A run that must not leak through the air is a tunnel, roofed, with a tile hanging between its
+  weirs; a wall a surge piles against has no top. A weir stops a run and not a splash.
+- A gap takes all of a stream only under a fall or under a wall the run ends at; a run along a
+  floor is 20 tiles at the most (`RUN`), and the levels' longest is twelve.
+- A vestibule's floor drains to its hole, a tank over a shaft is grated over its mouth, and a
+  ledge whose film drains into a vessel that wants a colour is drained away from it.
+- A vessel that wants a colour and that a wrong move can reach is a wheel. A vessel that must
+  keep what falls into it (a well that turns a pump) is reached by one of its two colours only
+  through rock until the work is done, and held to the twenty starts above.
+- A check that counts the liquid reads the clock with the count (`censusAt()`), holds a smoothed
+  reading by its mean, and says where every particle is.
 
 ### L8. Level eight, Counterweight: the scales, going down
 
@@ -247,6 +279,10 @@ Its own risks, each measured before the room is drawn round it: how far open a t
 must be to pass a player and whether a level pair leaves it shut; what a pan's `travel` and
 `arm` can be in 64 tiles for a ride of 30 (the lab's was 12 each way); whether a leaking pan
 comes level fast enough to read (22 s in the lab) or wants a wider leak.
+
+The dyes cannot spoil this level: the scales weigh every liquid alike, and nothing in it wants a
+colour. Room four's green goes down its pipe and comes out at the foot as yellow and water, where
+nothing counts it.
 
 Out of scope: two pairs of scales chained; a pan held by ice; a crate as a weight.
 
@@ -278,6 +314,12 @@ gutter along the floor keeps enough water under the foot's three tiles over a dr
 climb reads with 18 tiles seen overhead, which is the user's to say with the level to play (the
 camera's `leadUp` is a number in `CAM`, and changing it is not this plan's).
 
+Room four is level seven's gutter turned on its side (a block sends the yellow to a wheel that
+wants green, which the water reaches too), and is drawn as that room came to be by the time
+it landed: the yellow's run a tunnel, the wheel a wheel. A vine grows on any liquid, so with the
+block short it may grow on water alone to a door that stays shut: nothing is lost by that. No
+run to a vine's foot is longer than twenty tiles.
+
 Out of scope: a vine that shuts a way when grown too soon; meltwater and ice; a pumped pipe.
 
 ### L10. Level ten, Confluence: down and back
@@ -286,9 +328,13 @@ Out of scope: a vine that shuts a way when grown too soon; meltwater and ice; a 
 exit at the top right, a glass wall between them. Down the left shaft, across the foot, up the
 right. **The rooms are in pairs across the wall:** what a left room's work lets go is piped to
 the head of its twin on the right, so each room solved going down is seen, through the glass,
-to start its twin running, and the climb home is made on water the player sent there. If a
-liquid does not keep its colour through a pipe (the first thing measured, in a lab), each twin
-has tanks of its own wired to its left room's door instead. Every puzzle uses two kinds or more.
+to start its twin running, and the climb home is made on water the player sent there. A pipe
+hands on yellow and water as they are, and green as the two side by side, which are green again
+about a second on (read in the code on 2026-11-20; see "What was found"). So the pairing stands,
+and the first thing measured, in a lab, is narrower than it was: how far down a spout's stream
+green that went into the mouth is green again, which is how far from its spout a wheel that
+wants green must stand (room five's). If that is further than a room of thirty tiles has, that
+twin has tanks of its own wired to its left room's door instead. Every puzzle uses two kinds or more.
 
 Going down:
 
@@ -317,9 +363,44 @@ Estimates: 2 pairs of scales, 2 vines, 2 wheels, a well, a pit, 3 pipes, a fount
 21 of 32 sensors; about 12 sources; particles held under 20,000 by sharing each pair's water.
 Its own risks: the pump (level five spent an hour making one turn and stop: it is turned by a
 well, never a wheel); the rule for a vessel fed by a pumped pipe (`VESSEL`); a fountain's shaft
-nine tiles wide in a shaft of thirty; half-width rooms, which P shows first.
+nine tiles wide in a shaft of thirty; half-width rooms, which P shows first. And the foot's well
+is where two lessons meet: five's says a pump is turned by a well, and seven's that a vessel
+which keeps what falls into it is turned all green by a few stray drops (a bucket of water that
+wanted green filled so one run in 25). The well stays, since the pump wants it, and is drawn so
+that a stray cannot fill it: until the work is done one of its two colours reaches it only
+through rock. A well opened by a stray would skip a puzzle and strand nobody.
 
 Out of scope: ice, the tipper, the raft, the crate, a lift; a way through the dividing wall.
+
+## Read again, 2026-11-20
+
+Asked for by the user, after level seven and three rounds of mends had landed (`a309a78` to
+`d728d5a`: level seven and its liquid mend, level six's play, the ice, recording, pipe and vine
+checks). Read against the code, nothing run on the liquid.
+
+**It holds.** Nothing the user decided, no part and no room is changed. The scales, the vine and
+the crate are still used by no level; the files the false wall leans on (`src/draw.js`,
+`src/lights.js`, `src/fx.js`, the gem, the pictures' and the parts' lists) are as they were; the
+budgets and the two-tile door are as they were; `SOFT` is empty, so every liquid check of a
+landing run is on the GPU.
+
+What was changed in this file, each where it belongs:
+
+- **The pipe and the dyes,** which was "not known", is read from the code: level ten's pairing
+  stands, and its first measurement is narrower.
+- **Level seven's later findings** (the tunnel, the gap under a fall, the drained vestibule, the
+  wheel) are named under "What holds for all three levels", since seven was read here before
+  it was finished.
+- **A room one short is held for 180 seconds over many starts,** not thirty seconds once: seven's
+  leaks were rarer than thirty seconds shows.
+- **Level ten's well** is said as a risk, with what it is drawn to.
+- **A level is registered in three places,** not four, and a mural in two.
+- **The GPU's time is read from the panel:** `tools/perf.mjs` still plays level one only, and
+  there is no figure of level six's to stand beside.
+- **The false wall's check on the liquid** counts and steers as the mended checks do.
+
+What it costs that the plan did not say: the quick check is 201 s with seven levels and grows by
+a level's proof with each of these.
 
 ## Out of scope, for the whole plan
 
