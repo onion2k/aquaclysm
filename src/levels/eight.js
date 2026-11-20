@@ -266,7 +266,7 @@ function build() {
   ].map(([x, y, stage, gold], i) => ({ kind: 'gem', id: `gem${i + 1}`, x, y, ...(gold ? { gold } : {}), stage }));
   const ground = (tx, row) => [tx * TILE + TILE / 2, row * TILE - T.sproutH / 2];
   const sprouts = [ground(50, A.c1.floor), ground(38, A.c2.floor), ground(33, R)].map(([x, y], i) => ({ kind: 'sprout', id: `sprout${i + 1}`, x, y }));
-  const lamps = [[10, 26], [24, 26], [44, 26], [24, 58], [50, 58], [8, 62], [10, 76], [38, 80], [30, 90], [44, 90], [24, 112], [46, 124], [24, 126], [40, 126], [6, 108], [24, 108], [20, 170], [40, 170], [56, 170]].map(([tx, ty], i) => ({
+  const lamps = [[10, 26], [24, 26], [36, 24], [29, 58], [50, 58], [8, 62], [6, 76], [38, 80], [34, 90], [44, 90], [29, 112], [46, 124], [24, 126], [40, 126], [6, 108], [24, 108], [20, 170], [40, 170], [56, 170]].map(([tx, ty], i) => ({
     kind: 'lamp',
     id: `lamp${i + 1}`,
     x: tx * TILE + TILE / 2,
