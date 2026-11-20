@@ -878,3 +878,30 @@ Owed from this, beside what the levels' sections owe:
   server had kept the file, which is before the page has the server's answer. With the answer
   held back 0.6 s the old check failed every time, as it had in the landing run; it now waits for
   the answer, five seconds at most, and still fails if none comes. 6 of 6 after.
+- **The pipe's check on the liquid failed about one run in five on the GPU, and is mended**
+  (2026-11-20, after this plan landed). Counted first: 1 run in 10, "3667 in the basin" at a bar of
+  3,668. It was not the film. In `pipe-lift` the basin's walls stood only as high as the basin, four
+  tiles under the spout, and when the tank's whole pour came out of the spout at once a splash went
+  over a rim, on either side: 4 to 19 particles in most runs, lying on the room's floor in clumps
+  too thick to dry, and counted as "film on its way round". The walls now stand over the spout, as
+  `pipe-pair`'s always did, and the check says where every particle is: in the basin, the tank's
+  film, on the pipe's own way, or strayed, and none may stray. That check failed on the level as
+  it was, 3 runs in 4. Two more faults were found in the twenty runs that followed, neither seen
+  to fail. The pump's rate was counted between two counts of the particles and two looks at the
+  clock made after each count had come back, up to 0.8 s of the game late at four times speed: a
+  pipe passing 150 a second read as 138.8 to 155.7, at a bar of 135; read with the count
+  (`censusAt` in `tools/kinds/lab.js`), 149.8 to 150.2. And the pipe's `out` was one look at a
+  smoothed reading that dips to 0.80 in those ten seconds, at a bar of 0.8; it is held by its mean
+  over them now, 0.94 to 0.97. The film's bar was the most eight tanks had been measured to keep,
+  94 of this tank's 3,762, which kept 55 to 91 in 177 counts: it is twice that now, since the film
+  is the tank's and the pipe is judged by the particle. After: 20 of 20 on the GPU, none strayed,
+  and 2 of 2 on the CPU adapter (5 min 13 s each). `SOFT` in `tools/touched.js` is empty, and the
+  landing run plays the pipe's check on the GPU with the rest.
+- **The vine's check on the liquid failed the landing run of that mend, and is mended** (2026-11-20).
+  Its climb was steered once a frame, and a frame at four times speed is up to twelve steps of the
+  game. That day another program (Draw Things) had the GPU, frames were slow, and the climb missed
+  a leaf, a different one each time: 6 runs of 6 on the branch and 3 of 4 on `main` as it stood, so
+  it was not the pipe's change; 3 of 3 held at real speed. It is steered once a step now, in the
+  page (`sluice.steer`), with every control said each step as the Node check says them: 8 of 8 at
+  four times speed with the GPU still shared, the climb 11.5 or 11.6 s every time. The lens took
+  25 min 7 s in that landing run, where it had taken 15: the GPU was not quiet.

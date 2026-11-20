@@ -132,7 +132,7 @@ function checkMap() {
   check("and every kind's check on the liquid, as the full check runs them", full.includes('tools/kinds/*/liquid.mjs') && liquidKinds().length >= 7 && liquidKinds().every((k) => real[`kind:${k}`]), liquidKinds().join(' '));
   check('every level in the registry has a play that can be asked for', LEVELS.every((l) => real[`play:${l.id}`]), LEVELS.map((l) => l.id).join(' '));
   const onGpu = (n) => Boolean(real[n]?.args.includes('--gpu'));
-  check('the liquid checks run on the GPU, but for the ones not steady there', ['liquid', 'lens', ...LEVELS.map((l) => `play:${l.id}`), ...liquidKinds().filter((k) => !SOFT.includes(k)).map((k) => `kind:${k}`)].every(onGpu) && SOFT.every((k) => real[`kind:${k}`] && !onGpu(`kind:${k}`)), `on the CPU adapter: ${SOFT.join(', ')}`);
+  check('the liquid checks run on the GPU, but for the ones not steady there', ['liquid', 'lens', ...LEVELS.map((l) => `play:${l.id}`), ...liquidKinds().filter((k) => !SOFT.includes(k)).map((k) => `kind:${k}`)].every(onGpu) && SOFT.every((k) => real[`kind:${k}`] && !onGpu(`kind:${k}`)), `on the CPU adapter: ${SOFT.join(', ') || 'none'}`);
 
   console.log(failed ? `\n${failed} FAILED` : '\nall held');
   return failed ? 1 : 0;

@@ -150,18 +150,22 @@ const climb = await t.read(
       const { hits } = await import('/src/game.js');
       const st = climbing();
       const t0 = sluice.game.time;
-      let last = -1;
       let inside = 0;
       let shot = null;
+      // Steered once every step of the game, in the page, as the plays' pilot is (`sluice.steer`), and each
+      // control said every step, as tools/kinds/vine.mjs steps it in Node. It was steered once a frame, and a
+      // frame at four times speed is up to twelve steps: with the GPU shared (2026-11-20) the climb missed a
+      // leaf in 9 runs of 10, a different leaf each time, and held 3 of 3 at real speed.
+      sluice.steer = (g) => {
+        const held = { left: false, right: false, jet: false, ...climbStep(g, st) };
+        if (hits(g, g.player.x, g.player.y)) inside++;
+        if (shot === null && st.landings.length === 10) shot = { ...g.player };
+        return held;
+      };
       const look = () => {
         const g = sluice.game;
-        if (g.time !== last) {
-          last = g.time;
-          sluice.hold(climbStep(g, st));
-          if (hits(g, g.player.x, g.player.y)) inside++;
-          if (shot === null && st.landings.length === 10) shot = { ...g.player };
-        }
         if (st.done || st.failed || g.time - t0 > most) {
+          sluice.steer = null;
           sluice.hold({ left: false, right: false, jet: false });
           return done({ landings: st.landings, done: st.done, failed: st.failed, inside, shot, took: g.time - t0 });
         }

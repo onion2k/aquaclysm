@@ -20,7 +20,8 @@
 // errors), the lab has `census()`, every particle as [x, y, vx, vy, tag, liquid] (`tag` its source plus
 // one while it lives, the negative of that while it waits to come back, 0 once gone for good: the liquid
 // is not in it, so a check that counts by source reads what it always did; `liquid` is a number from
-// LIQUIDS, or -1 for a particle that is gone), and
+// LIQUIDS, or -1 for a particle that is gone), `censusAt()`, which is `{ at, all }`, that list with the game's
+// clock as it was when the particles were copied, for a check that counts a rate, and
 // `record(body)` and `stop()`, which note what a function of the game gives every frame the game's
 // clock moves, where a look from the tool now and then would miss what one frame does.
 import { readFileSync } from 'node:fs';
@@ -73,14 +74,19 @@ export async function openLab({ levels = [], kinds = {}, pictures = {}, effects 
   tool.errors.length = 0;
   await page.goto(at.href);
   await page.waitForFunction((id) => window.sluice?.game && (!id || sluice.level.id === id), level ?? null, { timeout: 60000 });
-  tool.census = () =>
+  // The particles are copied the moment they are asked for, and the game's clock is read then, in the page: a
+  // clock read from the tool after the count has come back is later by the time the count took to come, which
+  // at four times speed was up to 0.8 s of the game's.
+  tool.censusAt = () =>
     tool.read(async () => {
       const { sourceOf, liquidOf } = await import('/src/level.js');
+      const at = sluice.game.time;
       const f = await window.__liquid.readParticles();
-      const out = [];
-      for (let i = 0; i < f.length; i += 6) out.push([f[i], f[i + 1], f[i + 2], f[i + 3], f[i + 5] === 0 ? 0 : Math.sign(f[i + 5]) * (sourceOf(f[i + 5]) + 1), liquidOf(f[i + 5])]);
-      return out;
+      const all = [];
+      for (let i = 0; i < f.length; i += 6) all.push([f[i], f[i + 1], f[i + 2], f[i + 3], f[i + 5] === 0 ? 0 : Math.sign(f[i + 5]) * (sourceOf(f[i + 5]) + 1), liquidOf(f[i + 5])]);
+      return { at, all };
     });
+  tool.census = async () => (await tool.censusAt()).all;
   tool.record = (body) =>
     tool.read(async (body) => {
       const { hits } = await import('/src/game.js');

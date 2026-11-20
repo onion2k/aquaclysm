@@ -9,16 +9,20 @@
 //
 // The checks named here are the ones the quick check does not already run: the tools that open a
 // page. The ones with the real liquid run on the machine's GPU, where they take seconds, but for
-// the ones in SOFT, which are not steady there and run on the CPU adapter as the full check runs
-// them.
+// any in SOFT, which are not steady there and run on the CPU adapter as the full check runs
+// them. There are none now.
 import { readdirSync } from 'node:fs';
 import { LEVELS } from '../src/levels/index.js';
 import { buildLevel } from '../src/level.js';
 
-// The liquid checks that are not steady on the GPU (CLAUDE.md, "What is not held"): the pipe's, one
-// run in five. The ice's was here too, four runs in five, until its fault was found in the check
-// (a reading under its bar said to two places and then asked again) and mended.
-export const SOFT = ['pipe'];
+// The liquid checks that are not steady on the GPU, by their kinds: none. Two were here, and each
+// was unsteady by a fault of its own that was found and mended, not by the GPU. The ice's failed four
+// runs in five: a reading under its bar was said to two places and the bar asked again of what was
+// said. The pipe's failed one run in five (one in ten when counted on 2026-11-20): its made-up basin's
+// walls were lower than its spout, so a splash went over them and lay on the room's floor, and was
+// counted as missing from the basin. A check that fails on the GPU and holds on the CPU adapter is
+// looked into before it is put here.
+export const SOFT = [];
 
 // A kind whose check on the real liquid is another's: the flap and the tipper are worked
 // together at a fork, and a field of ice is the ice's.
