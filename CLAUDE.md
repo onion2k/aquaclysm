@@ -605,6 +605,13 @@ baseline or a tolerance. Each was seen to fail with a bug put back.
   the vine shut off half way (4 of 4 alone), and level three's play, at a different beat each time (the gold
   stair, the fountain's ride). A check that fails in a landing run is run again alone before it is believed
   either way, and both results are said.
+- **A play is steady from the main checkout and not from a worktree, and why is not known.** Counted on 2026-11-20 on a quiet
+  machine, twelve at a time and turn about, on the GPU at four times speed: level two's play of `main`'s own code held 24 of 24
+  from the main checkout, 27 of 36 from a worktree under `.claude/worktrees/` and 7 of 12 from one outside the repo. It fails at
+  one of four beats (the gem under the thin ice, the first sprout's meltwater, the magnet, the flight to the frozen fall). So
+  a builder's landing run, which is in a worktree, fails on that play about one time in four by no fault of its change: a play
+  that fails there is counted beside `main`'s own code played from a worktree too, before it is believed, and both are said. The other
+  levels' plays were not counted.
 - **Undertow has not been finished by a person since its dive was changed.** A script now reaches the deep's
   floor in one dive with a quarter of the tank left and burns the lid in one; the two overhangs are rests no
   one needs, and the golden gem under them is no harder than the floor. Whether the level is now too easy, or

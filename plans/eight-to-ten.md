@@ -1,6 +1,6 @@
 # Eight to ten: three tall levels, down, up, and down and back
 
-State: building, part 2 of 5.
+State: building, part 3 of 5.
 
 Agreed by the user in plan mode on 2026-11-19. Agreeing it is not a go-ahead to build: building
 is asked for apart, on `sonnet`, by the `builder` agent, a part at a time. Drawn up from `main` at
@@ -91,7 +91,7 @@ Decided by me, each written so it can be said no to:
 ## Parts, in the order they are built
 
 - [x] P. The user picks from a sheet: a false wall's look, and level ten's outline
-- [ ] F. The false wall, a new kind
+- [x] F. The false wall, a new kind
 - [ ] L8. Level eight, Counterweight: down, the scales, the first secret
 - [ ] L9. Level nine, Greenhouse: up, the vine
 - [ ] L10. Level ten, Confluence: down and back, everything, the second secret
@@ -214,6 +214,54 @@ Proved by, each seen failing first:
 
 Out of scope: a false floor or ceiling wider than a door; a wall that shuts again; a mark on
 the title or a field in the save; a false wall that lets water through.
+
+**Built on 2026-11-20,** by a builder on Sonnet in a worktree, in three commits (`d08d05d`,
+`64af846`, `63e072e`), and read by the session that merged it. As specified, but for these:
+
+- **`hides` is asked when it is wanted, not gathered each step.** `hiddenOf(game)` in
+  `src/game.js` asks every part's rule, each time the lights are gathered and each time the sparks
+  are stepped or answer an event (2.2 microseconds for level two's 56 parts). A list kept on the
+  game was stale wherever a tool sets a part by hand and steps nothing.
+- **What may stand in a hidden place is the thing's to say.** The first build had the false wall's
+  lint import the gem's rule for the magnet's reach, and no part imports another: it was sent back.
+  `look.hidden()` now gives a lint every place a part hides, with no kind named, and the gem's own
+  `lint` says its two rules. `tools/rules.mjs` holds that no part imports another kind's file,
+  seen failing on the first build.
+- **A gem stands 6 pixels inside the box on every side,** a rule the plan did not have: its glints
+  fly 5, and one thrown from a gem against the edge showed over the cover. So the box takes in the
+  nook's floor and end wall: the made-up one is nine tiles by four.
+- **Two checks that were there were changed.** `tools/drawn.mjs` allows a part that paints canvases
+  of its own and nothing into the level's art. `tools/hear.mjs` says its left-over events every ten
+  steps, not twelve, to have room for one more: the last four seconds of `--wav` are not what they
+  were, and the game's own sounds are.
+- **The rock's painting was lifted out as it stood** (`paintRock` in `src/draw.js`), read line for
+  line against what it replaced. `view.motion` is new, for the fade.
+
+Each check was seen to fail with its bug put back: the hiding, found once, kept and put back, a
+restart, the magnet, the path through a plain hatch (a rule that moved the player, and one that
+stopped them), the fade and the drop with motion still, each lint. On the liquid, with the hatch
+made open air, 232 particles stood in the box and the player was wet; as built, none in twenty
+seconds, every particle said for, the player dry.
+
+**The landing runs,** both in the builder's worktree, on the GPU:
+
+- Of `64af846`: all thirty stages held, 36 min 25 s, 14 min 50 s of it the lens. It runs every
+  stage because the change touches `src/game.js` and `src/main.js`.
+- Of `63e072e`, the mend: 41 min 36 s, **red on two.** The vine's check on the liquid ("shut off
+  half way", 14.87 tiles twelve seconds on) held alone 2 times in 2. Level two's play failed on its
+  flight to the frozen fall, and alone held 8 times in 13.
+- **Level two's play was then counted by the merging session,** twelve at a time, turn about, on a
+  quiet machine. `main`'s own code at `6039710`, played from the main checkout: 24 of 24. The same
+  code from a worktree in the repo: 8, 9 and 10 of 12; from a worktree outside it: 7 of 12. The
+  branch from its worktree: 9 and 9 of 12. So the false wall does not change it: **the play is
+  unsteady from any checkout but the main one, 20 failed of 72 against none of 24,** at one of four
+  beats (the gem under the thin ice, the first sprout's meltwater, the magnet taken at x 831 to 848
+  where it is 785, the flight to the frozen fall). Why is not known, and it is not this plan's:
+  it is said in `CLAUDE.md` under "What is not held".
+
+Not seen: the drip and the fade moving; the stain in the cave at a run (it is a smudge, as the
+sheet said); the new sound, by ear; a false wall in a real level; any phone but an emulated one;
+the GPU's time with one on screen. Its pictures are `plans/pictures/falsewall-*.png`.
 
 ### What holds for all three levels
 
