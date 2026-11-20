@@ -439,7 +439,9 @@ Every path a new thing can reach:
   and the game's clock as it was when they were copied: a clock read from the tool afterwards is up to 0.8 s of the game late at
   four times speed, which read a pipe passing 150 a second as 139 to 156. A smoothed reading (a pipe's `out`) is held by its mean
   over a stretch (`record`), not by one look; a made-up vessel's walls stand over what pours into it; and a check says where every
-  particle is (`strays` in `tools/kinds/pipe/liquid.mjs`), since a few lying on a floor look like a tolerance.
+  particle is (`strays` in `tools/kinds/pipe/liquid.mjs`), since a few lying on a floor look like a tolerance. A check that flies
+  the player steers once a step (`sluice.steer`, or the pilot), never once a frame: the vine's climb, steered by the frame, missed
+  a leaf in 9 runs of 10 at four times speed while another program had the GPU.
 - **Late sensors:** a reading is 2 to 12 steps old. Anything that uses one with the
   player's position must use `seen` for where it was read.
 - **A moving solid** can land on the player (`unstick`) or on liquid (the embedded branch

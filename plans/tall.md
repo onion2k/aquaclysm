@@ -897,3 +897,11 @@ Owed from this, beside what the levels' sections owe:
   is the tank's and the pipe is judged by the particle. After: 20 of 20 on the GPU, none strayed,
   and 2 of 2 on the CPU adapter (5 min 13 s each). `SOFT` in `tools/touched.js` is empty, and the
   landing run plays the pipe's check on the GPU with the rest.
+- **The vine's check on the liquid failed the landing run of that mend, and is mended** (2026-11-20).
+  Its climb was steered once a frame, and a frame at four times speed is up to twelve steps of the
+  game. That day another program (Draw Things) had the GPU, frames were slow, and the climb missed
+  a leaf, a different one each time: 6 runs of 6 on the branch and 3 of 4 on `main` as it stood, so
+  it was not the pipe's change; 3 of 3 held at real speed. It is steered once a step now, in the
+  page (`sluice.steer`), with every control said each step as the Node check says them: 8 of 8 at
+  four times speed with the GPU still shared, the climb 11.5 or 11.6 s every time. The lens took
+  25 min 7 s in that landing run, where it had taken 15: the GPU was not quiet.
