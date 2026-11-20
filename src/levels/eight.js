@@ -318,7 +318,7 @@ const SPLITS = [
 ];
 
 // The clock a run has to beat for each medal, in seconds, best first, set as plans/levels.md says from the builder's own clean runs: tools/plays/eight.mjs
-// on the GPU, 2026-11-20, four runs in a row reached the exit, three at speed 4 in 246.0 to 252.3 seconds and one at speed 1 in 247.3, with every gem and
+// on the GPU, 2026-11-20, four runs in a row reached the exit, three at speed 4 in 245.1 to 252.6 seconds and one at speed 1 in 243.4, with every gem and
 // every bloom, the golden gem among them (the play waits thirty seconds three times to see that nothing opens with a block short, and twenty-five for the
 // far pan to leak); gold a little under that, silver half as long again and bronze twice. No person has played against these.
 const MEDALS = [
