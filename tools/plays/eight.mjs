@@ -187,7 +187,7 @@ export const beats = [
       await shot('3-chamber');
       check('the gem in the strip the chute lands in is taken', await take(7, 8, []));
       await fly([{ x: 8 * TILE, land: true }], 8);
-      check('the gem on the chamber floor is flown to', await take(8, 12, [{ x: 24 * TILE, feet: 94 * TILE }]));
+      check('the gem on the chamber floor is flown to', await take(8, 12));
       const valve = await walkTo(byId.valve3.x + 8, 12);
       check('the valve is walked into, and both tanks open', valve.met && (await val('valve3', 'open')) && (await val('tankY', 'open')) && (await val('tankW', 'open')), `${f1(valve.t)}s`);
       await waitGame(14);
