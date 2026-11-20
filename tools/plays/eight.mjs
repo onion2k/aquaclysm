@@ -112,7 +112,7 @@ export const beats = [
       const fell = await fly([{ x: 16.5 * TILE, feet: 36 * TILE, drop: true }, { x: 16.5 * TILE, land: true }], 10);
       check('the hole in the terrace drops the player into the first chamber', fell.ok && fell.feet > 36 * TILE, `${fell.why} at ${Math.round(fell.x)}, ${Math.round(fell.feet)}`);
       await shot('1-chamber');
-      check('the gem over the left pan is taken', await take(3, 8, [{ x: 24 * TILE, feet: 30 * TILE }]));
+      check('the gem in the air by the valve is taken', await take(3, 10));
       await fly([{ x: 24 * TILE, land: true }], 8);
       const level = await read(() => sluice.game.byId.door1.open);
       check('with the tank shut the pans are still level and the door still half shut, so a player cannot pass it', level > 0.4 && level < 0.6, `${level.toFixed(2)}`);
@@ -295,7 +295,10 @@ export const beats = [
       check('the way in is a hatch in what looks like rock, and flying into it finds the false wall', way.ok && found, `${JSON.stringify(await where())}`);
       check('the golden gem in the nook is taken', await take(17, 10));
       await shot('6-gold');
-      const back = await fly([{ x: 18 * TILE, feet: top * TILE - 4 }, { x: 13 * TILE, feet: top * TILE - 8 }, { x: 8.5 * TILE, feet: top * TILE - 8 }, { x: 8.5 * TILE, land: true }], 12);
+      // Out of the nook to the top of the pan's east wall, and across the pan from there to the doorway.
+      await fly([{ x: 16.5 * TILE, land: true }], 10);
+      await walkTo(14.5 * TILE, 6);
+      const back = await fly([{ x: 9.5 * TILE, feet: top * TILE - 8, tol: 6, pass: true }, { x: 8.5 * TILE, feet: top * TILE - 6 }, { x: 8.5 * TILE, land: true }], 12);
       check('and back out and across the pan to the doorway', back.ok, `${JSON.stringify(await where())}`);
       const fell = await fly([{ x: 5.5 * TILE, feet: (F - 2) * TILE, drop: true }, { x: 5.5 * TILE, land: true }], 16);
       check('the chute drops the player to the foot of the level', fell.ok && fell.feet > (F + 8) * TILE, `at ${Math.round(fell.x)}, ${Math.round(fell.feet)}`);

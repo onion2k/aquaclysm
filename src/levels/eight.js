@@ -19,17 +19,45 @@
 //                   held burn's reach, to a doorway in the west and the chute down to the foot, the exit. At the top of the same ride, on
 //                   its other side, a false wall in the rock, and behind it the golden gem
 //
-// Where it is not what plans/eight-to-ten.md drew, and why (each on the real liquid, or in Node, as said):
-//   - the ride and the dyes are swapped: the ride is the fourth room and the dyes the third. A ride of 26 in a hall 64 wide leaves no room
-//     on either side for a way on, and a way on from the ledge down to a room under the hall must cross the hall, which cuts it in two (the
-//     first drawing did, and put the platform where a player who lands from the chute above reaches it by flying): with the ride last, the way
-//     on is a chute down the rock at the side of the hall to the foot, which is under the pits and needs no crossing
-//   - the ride is 22 tiles (arm 23, travel 22), not 26 (arm 27 would hang the pans at the walls), and the way on and the false wall's way in
-//     are at the same height, the pan's top, one on each side of it; a held burn, measured by tools/reach.mjs, climbs 130 pixels (16.3 tiles)
-//   - room three's two colours come from tanks of its own, opened by one valve, and not from the stream: a stream that comes by a pipe cannot
-//     be held until a valve is opened without a pipe that is pumped (which keeps all it is given while still) or a gate its water piles against
-//   - the stream goes down no further than the hall: the floor of the dyes' room is a plain drain, the colours go home as their own liquids
-//     (green comes back yellow and water, which is how a drain lays it), and nothing is counted below
+// Where it is not what plans/eight-to-ten.md drew, and why:
+//   - The ride and the dyes are swapped: the ride is the fourth room and the dyes the third. A way on from a ledge 22 tiles up a hall to a room
+//     under it must cross the hall, which cuts the hall in two (the first drawing did, down a pillar, and a player who landed from the chute above
+//     could fly to the platform: the ledge was no ledge); with the ride last, the way on is a chute down the rock beside the pans' columns to a
+//     foot under the pits, which crosses nothing.
+//   - The ride is 22 tiles (arm 23, travel 22), not 26: a pair that lifts 26 has an arm of 27 and hangs its pans at the walls of a level 64
+//     wide. A held burn climbs 158.4 pixels with the twin burner (19.8 tiles); 22 is 176, 17.6 over. The way on and the false wall's way in are
+//     at the same height, the pan's top, one on each side of it, and not four apart. (tools/reach.mjs says "one tank of fuel lifts the player 114
+//     pixels" of this level: that is measured from the start, under the terrace's ceiling, and is the room's and not the pack's.)
+//   - Room three's two colours come from tanks of their own, opened by one valve, and not from the stream: a stream that comes by a pipe cannot be
+//     held until a valve is opened without a pumped pipe (which keeps all it is given while still, the tank empties into it) or a gate its water
+//     piles against. So the stream goes down no further than the hall (the floor of room three is a plain drain: the colours go home as their
+//     own liquids, green as the yellow and the water it was made of), and room three's yellow tank and water tank are two of the six sources.
+//   - A block set in a gap over a pan is behind the pan once the pan has risen to the slab, and cannot be taken back there (the box of a pan
+//     is sealed from below). The scales' answer to a block taken back is therefore shown in the hall, where the gap is over the shelf.
+//
+// What building it found, measured on the real liquid on the GPU at speed 4 on 2026-11-20 (with another builder's play on the same GPU), for the
+// next level of the scales:
+//   - A two-tile door wired from scales is as far open as their tilt, and passes a player at a tilt of 0.85 (a gap of 13.6 pixels of 16) and not
+//     at 0.8 (12.7): the player is 14 pixels tall and a cell is two. Level (0.5, a gap of 8) is shut. Measured in Node, a player walked at the
+//     door with the scales held at each tilt.
+//   - A pan of four tiles by three that leaks through its one-cell grate, in room two: filled by the stream in 6.3 s from the valve (431
+//     particles; its need is 250); a block in the gap and the pans are level 2.3 s later, the door passable 7.1 s and open 9.9 s (the left pan
+//     431 to 72); with the block taken back the door is under half in 1.6 s. 22 s in a lab was a bigger pan: no wider leak is wanted. The right
+//     pan has no leak, so it keeps what it was given and the door rests at 0.43 after a block is taken back, not at 0.
+//   - A pan lowered to its stop leaves the way past it a player wide: the first drawing put the right pan of room one at its stop a tile from the
+//     door's wall, and nobody reached the door (tools/reach.mjs). The scales' lint about a way under a pan is silent beside a wall.
+//   - A pan that leaks wants a plain `drain` under it, not a pipe's mouth, which the lint does not count as one (room two's floor is a plain
+//     drain under the pans and the pipe's mouth from there on, so that what the right pan spills goes on down the level).
+//   - The yellow's tunnel and the water's tank: with the water's mouth over the far end of the tunnel, the splash ran the length of it and
+//     through the open gap, and the left pan was green in three seconds (262 of 346) with no block set. Its mouth now has a shaft of its own beside
+//     the hole. As built: left 303 to 366 yellow and none green for twenty-six seconds, the right pan blue; with the block the door is passable
+//     5 s on and open at 9, the right pan green (243 to 326 of 360).
+//   - The ride: 40 pixels a second is 4.4 s for 22 tiles. From a block set in the hall the first of the stream is in the far pan about 6.5 s
+//     later, so the near pan is at the top 11 to 12 s after the block (five runs), and the player, who must be on the pan before it starts, walks
+//     from the shelf under the gap to the pan in about 3 s. A player who misses it takes the block back (it can be reached from the shelf at every
+//     tilt) and waits for the far pan to leak, 24 to 26 s to the pans coming below 0.6 (three runs), and tries again.
+//   - A gem is drawn out to the player by the magnet from 44 pixels beyond the player's reach, so a trail of gems for the ride begins no lower
+//     than that: the proof reached a gem 15 tiles up by a pack that climbs 16.
 import { sheet, maskOf, TILE, ROCK, HATCH, GRATE, EMPTY } from './grid.js';
 import { T } from '../tuning.js';
 
@@ -59,12 +87,12 @@ export const AT = {
   ground: 18,
   hole0: { x0: 14, x1: 19 },
   // Room 1: a pair of small scales under the tank's mouth, the door at the east end.
-  c1: { y0: 20, y1: 37, floor: 38 },
+  c1: { y0: 20, y1: 39, floor: 40 },
   scales1: { kind: 'scales', id: 'scales1', x: 38, y: 26, arm: 8, pan: { w: 4, h: 3 }, travel: 4, need: 250, heavy: 'right' },
-  door1: { x: 54, y: 36, w: 2, h: 2 },
-  mouth1: { x: 3, y: 38, w: 51, h: 1 },
+  door1: { x: 54, y: 38, w: 2, h: 2 },
+  mouth1: { x: 3, y: 40, w: 51, h: 1 },
   chute1: { x0: 57, x1: 60 },
-  valve1: { x: 24, y: 38 },
+  valve1: { x: 24, y: 40 },
   // Room 2: the spout over the gap over the left pan, the tunnel to the hole over the right pan, the door at the west end.
   t2: 43,
   c2: { y0: 51, y1: 66, floor: 67 },
@@ -117,7 +145,7 @@ function build() {
   cut(A.hole0.x0, A.ground, A.hole0.x1, c1.y0 - 1);
   cut(A.tank.o0, A.ground, A.tank.o1, c1.y0 - 1);
   cut(A.door1.x, A.door1.y, A.door1.x + 1, A.door1.y + 1);
-  cut(56, 30, 61, 37);
+  cut(56, 30, 61, 39);
   cut(A.mouth1.x, A.mouth1.y, A.mouth1.x + A.mouth1.w - 1, A.mouth1.y);
   cut(A.chute1.x0, c1.floor, A.chute1.x1, A.c2.y0 - 1);
 
@@ -182,7 +210,7 @@ function build() {
   cut(2, F, 61, F + 10);
 
   const pipes = [
-    { kind: 'pipe', id: 'pipe1', mouth: { ...A.mouth1 }, spout: { x: A.gap2.x, y: A.t2, to: 'down' }, path: [{ x: 3, y: 39 }, { x: A.gap2.x, y: 39 }, { x: A.gap2.x, y: A.t2 }] },
+    { kind: 'pipe', id: 'pipe1', mouth: { ...A.mouth1 }, spout: { x: A.gap2.x, y: A.t2, to: 'down' }, path: [{ x: 3, y: 41 }, { x: A.gap2.x, y: 41 }, { x: A.gap2.x, y: A.t2 }] },
     { kind: 'pipe', id: 'pipe2', mouth: { ...A.mouth2 }, spout: { x: A.gap4.x, y: A.gap4.t, to: 'down' }, path: [{ x: 61, y: 69 }, { x: 62, y: 69 }, { x: 62, y: 100 }, { x: A.gap4.x, y: 100 }, { x: A.gap4.x, y: A.gap4.t }] },
     {
       kind: 'pipe',
@@ -197,9 +225,9 @@ function build() {
     // The terrace: by the start, and over the tank's hole.
     [18 * TILE, 15 * TILE, 0],
     [27 * TILE, 10 * TILE, 0],
-    // Room 1: in the air over the left pan, and in the alcove past the door.
-    [30 * TILE, 22 * TILE, 0],
-    [58 * TILE, 36 * TILE, 1],
+    // Room 1: in the air at the west of the left pan, and in the alcove past the door.
+    [21 * TILE, 25 * TILE, 0],
+    [58 * TILE, 38 * TILE, 1],
     // Room 2: on the chamber's floor at the east, and in the alcove past the door.
     [50 * TILE, 62 * TILE, 1],
     [6 * TILE, 64 * TILE, 2],
@@ -220,7 +248,7 @@ function build() {
     [22 * TILE + 4, (top - 4) * TILE + 4, 5, true],
   ].map(([x, y, stage, gold], i) => ({ kind: 'gem', id: `gem${i + 1}`, x, y, ...(gold ? { gold } : {}), stage }));
   const ground = (tx, row) => [tx * TILE + TILE / 2, row * TILE - T.sproutH / 2];
-  const sprouts = [ground(50, A.c1.floor), ground(38, A.c2.floor), ground(32, A.c3.floor)].map(([x, y], i) => ({ kind: 'sprout', id: `sprout${i + 1}`, x, y }));
+  const sprouts = [ground(50, A.c1.floor), ground(38, A.c2.floor), ground(33, R)].map(([x, y], i) => ({ kind: 'sprout', id: `sprout${i + 1}`, x, y }));
   const lamps = [[10, 26], [24, 26], [44, 26], [24, 58], [50, 58], [8, 62], [10, 76], [38, 80], [30, 90], [44, 90], [24, 112], [46, 124], [24, 126], [40, 126], [6, 108], [24, 108], [20, 170], [40, 170], [56, 170]].map(([tx, ty], i) => ({
     kind: 'lamp',
     id: `lamp${i + 1}`,
@@ -286,8 +314,8 @@ function stages(gems) {
   const R = AT.R;
   const top = topOf();
   const F = R + AT.scales4.travel + 11;
-  const chamber1 = { say: 'the first chamber', rest: box(2, 20, 53, 38) };
-  const alcove1 = { say: 'the alcove past the first door', rest: box(56, 30, 62, 38) };
+  const chamber1 = { say: 'the first chamber', rest: box(2, 20, 53, 40) };
+  const alcove1 = { say: 'the alcove past the first door', rest: box(56, 30, 62, 40) };
   const chamber2 = { say: 'the second chamber', rest: box(14, 51, 62, 67) };
   const alcove2 = { say: 'the alcove past the second door', rest: box(3, 61, 12, 67) };
   const chamber3 = { say: 'the third chamber', rest: box(2, 71, 46, 98) };
