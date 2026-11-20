@@ -435,6 +435,11 @@ Every path a new thing can reach:
   block's gap is under a fall. **A weir stops a run and not a splash** (a trace of every particle showed yellow clear two weirs in an arc five
   tiles high, one start in about a hundred and fifty): a run that must not leak through the air is roofed and baffled (a tunnel with a tile
   hanging between its weirs, the player over its roof), and a wall a surge piles against has no top.
+- **A check that counts the liquid reads the clock with the count.** `censusAt()` in `tools/kinds/lab.js` gives every particle
+  and the game's clock as it was when they were copied: a clock read from the tool afterwards is up to 0.8 s of the game late at
+  four times speed, which read a pipe passing 150 a second as 139 to 156. A smoothed reading (a pipe's `out`) is held by its mean
+  over a stretch (`record`), not by one look; a made-up vessel's walls stand over what pours into it; and a check says where every
+  particle is (`strays` in `tools/kinds/pipe/liquid.mjs`), since a few lying on a floor look like a tolerance.
 - **Late sensors:** a reading is 2 to 12 steps old. Anything that uses one with the
   player's position must use `seen` for where it was read.
 - **A moving solid** can land on the player (`unstick`) or on liquid (the embedded branch
@@ -589,12 +594,13 @@ baseline or a tolerance. Each was seen to fail with a bug put back.
   leaves little room under the rectangle ceiling: 680 of 700 at the most. Level five has no
   sky. The sparks still keep a palette of their own (`src/fx.js`), and a few colours are
   written as `rgba()` where they are used: "colours said once" in `plans/bright.md` is not built.
-- **One liquid check is not steady on the GPU:** `tools/kinds/pipe/liquid.mjs --gpu` failed 1 run in 5, and the
-  landing run plays it on the CPU adapter (`SOFT` in `tools/touched.js`), as `npm run full` does. The ice's was the
-  other, 4 runs in 5, and its fault was in the check: the dive stops at the first reading of the player's wetness under
-  0.3, said it to two places, and asked the bar again of what it had said, so a 0.297 failed as "0.3". It asks the
-  reading itself now (2026-11-19: 10 of 10 on the GPU, four of them readings the old check would have failed, and 3
-  of 3 on the CPU adapter), and the landing run plays it on the GPU.
+- **No liquid check is known to be unsteady on the GPU, and two were,** each by a fault of its own and not the GPU's. The
+  ice's (4 runs in 5): a reading under its bar said to two places, and the bar asked again of what was said. The pipe's (1 in
+  5; 1 in 10 counted on 2026-11-20): its made-up basin's walls were lower than its spout, and a splash over them lay on the
+  floor, counted as missing. `SOFT` in `tools/touched.js` is empty and the landing run plays every one on the GPU: the pipe's
+  held 20 of 20 there and 2 of 2 on the CPU adapter, the ice's 10 of 10 and 3 of 3. Twenty of twenty says only that what is
+  left is rarer than about one run in seven. And the pipe's check holds the tank's film at twice the most a tank was measured to keep
+  (`POUR.keeps`): the old bar, that most itself, stood three particles over what these tanks kept and was never seen to fail.
 - **Motion is unseen.** Every picture looked at was a still.
 - **The report's thresholds were set on made-up recordings and two real sessions** (2026-11-15: a
   clean play of level one, and one with a dry tank burnt five times by the first valve). What a

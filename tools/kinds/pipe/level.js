@@ -50,8 +50,12 @@ function basin(fill, x0, y0, x1, y1, top = y0) {
   return { x0, y0, x1, y1 };
 }
 
-// Where things are in pipe-lift, in tiles: the tank's inside, the sump, the spout and the basin.
-export const LIFT = { tank: { x: 5, y: 39, w: 11, h: 11 }, mouth: { x: 7, y: 55, w: 6, h: 1 }, spout: { x: 33, y: 8, to: 'down' }, basin: { x0: 28, y0: 12, x1: 39, y1: 25 } };
+// Where things are in pipe-lift, in tiles: the tank's inside, the sump, the spout and the basin, and the
+// row its walls stand up to (`rim`). They stand over the spout, as pipe-pair's do: with them only as high
+// as the basin (row 12), the tank's whole pour let out of the spout at once threw four to nineteen
+// particles over a rim in most runs, on either side, and they lay on the room's floor for good, in
+// clumps too thick to dry.
+export const LIFT = { tank: { x: 5, y: 39, w: 11, h: 11 }, mouth: { x: 7, y: 55, w: 6, h: 1 }, spout: { x: 33, y: 8, to: 'down' }, basin: { x0: 28, y0: 12, x1: 39, y1: 25 }, rim: 5 };
 
 export const lift = {
   id: 'pipe-lift',
@@ -60,7 +64,7 @@ export const lift = {
     const { tiles, fill, tank, drain } = shell();
     const a = tank(4, 38, 16, 50, 9, 10);
     const mouth = sump(fill, 7, 12);
-    const b = basin(fill, LIFT.basin.x0, LIFT.basin.y0, LIFT.basin.x1, LIFT.basin.y1);
+    const b = basin(fill, LIFT.basin.x0, LIFT.basin.y0, LIFT.basin.x1, LIFT.basin.y1, LIFT.rim);
     if (asked('drain', 0)) drain(b.x0, b.x1, b.y1);
     const pumped = asked('pump', 0) ? { pump: 'crank' } : {};
     const rate = asked('rate', 0) ? { rate: asked('rate', 0) } : {};
