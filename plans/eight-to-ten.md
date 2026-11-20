@@ -495,52 +495,116 @@ liquid's own checks and the other levels' plays were not run again: nothing they
 ### L10. Level ten, Confluence: down and back
 
 `src/levels/ten.js`, `tools/plays/ten.mjs`. The start is at the top left in the sun and the
-exit at the top right, a glass wall between them. Down the left shaft, across the foot, up the
-right. **The rooms are in pairs across the wall:** what a left room's work lets go is piped to
-the head of its twin on the right, so each room solved going down is seen, through the glass,
-to start its twin running, and the climb home is made on water the player sent there. A pipe
-hands on yellow and water as they are, and green as the two side by side, which are green again
-about a second on (read in the code on 2026-11-20; see "What was found"). So the pairing stands,
-and the first thing measured, in a lab, is narrower than it was: how far down a spout's stream
-green that went into the mouth is green again, which is how far from its spout a wheel that
-wants green must stand (room five's). If that is further than a room of thirty tiles has, that
-twin has tanks of its own wired to its left room's door instead. Every puzzle uses two kinds or more.
+exit at the top right, a wall between them that is glass where a room is meant to be seen from
+the other side. Down the left shaft, across the foot, up the right. Every puzzle uses two kinds
+or more. The player holds four blocks, one for each gap.
+
+**Brought up to what eight and nine found, 2026-11-20,** by the session that landed them, before
+a builder began: the rooms below are as changed, and what was changed, and why, is listed after
+them. The user's go-ahead was "Build level ten", given with the three findings named.
+
+**The rooms are in pairs across the wall,** each left room beside the right room it starts:
+one and seven, two and six, three and five. A left room solved is seen, through the glass, to
+start its twin, and the climb home is made on what the player set going. **The link is a wire
+(`from`) wherever a wire will do.** Water crosses the wall only where the water is the point:
+room three's pipe to a vine's foot, and the foot's pump.
+
+**Nothing on the right hangs on a thing the left can undo.** The player cannot go back, so a
+twin is wired only from what stays: a valve walked into, a wheel that has wound, a vine that has
+grown. Never from a pair of scales or anything a block holds: a press with no block in hand
+brings the oldest one, and scales answer at once.
 
 Going down:
 
-1. **Dyes, blocks, a wheel.** Yellow and blue in gutters of their own; a block joins them over a
-   wheel that wants green; the door. Across the glass the top room's fountain is seen to wake.
-2. **Scales, blocks, dyes.** Yellow in one pan and blue in the other, level: both are sent into
-   one pan and the door, the needle, rises. On the way down a pane in the dividing wall shows a
-   golden gem inside the wall, with no way in from this side.
-3. **A lever, a flap, a pipe.** The lever's flap chooses which of two pipes takes the stream
-   across: one to a vine's foot, one to a pan. Either is right, and the other is wanted later.
-
-4. **The foot.** One room the whole width. The two colours arrive apart; a well that wants green
-   turns the pump that lifts the foot's water to the head of the first climb.
+1. **Dyes, blocks, a wheel.** Twin: the fountain. A block sends the yellow to meet the water
+   over a wheel that wants green, which winds the door. Drawn as level seven's gutter or as level
+   nine's fourth room came to be (the yellow first through a small wheel that wants yellow, which
+   opens the water), whichever holds. The fountain is wired from this door and is seen to wake.
+2. **Scales, blocks, dyes.** Twin: room six. As level eight's dyes' room: a tank of yellow and a
+   tank of water of its own behind one valve, a rib between the pans, the water's mouth in a
+   shaft of its own. Level, the door is shut; the yellow sent across, the needle rises. Past the
+   door a valve stands in the way down, and room six's tanks are wired from that valve. By this
+   room or its way down, a pane in the dividing wall shows a golden gem inside the wall.
+3. **A lever, a flap, a pipe, a vine.** Twin: room five. The stream falls on a flap. As it
+   stands it runs to a sprout and a drain; with the lever thrown it goes down a pipe's mouth, and
+   the pipe lays it at the foot of the vine across the wall, which is seen through the glass to
+   grow. **The door down is wired from that vine,** so it lifts as the vine grows and nobody
+   leaves this room with the climb home ungrown.
+4. **The foot.** One room the whole width. A valve in the way opens a tank of yellow and a tank
+   of water, which arrive apart; a block joins them in a well that wants green, and the well
+   turns the pump that lifts the foot's water up the right shaft. Until the block is set the
+   yellow reaches the well only through rock.
 
 Coming up:
 
-5. **A vine, a wheel, dyes.** The vine grown from across the wall stops short of the ledge: its
-   last tiles grow only when the door above, which wants green, is wound and lets the water by.
-6. **A ride and a vine.** A vine to the light pan; a block fills the far pan; the pan carries the
-   player past **the second false wall,** in the dividing wall, fainter than eight's. Behind it
-   is the gem seen through the pane on the way down.
-7. **The fountain.** A lever, and a ride of thirty tiles up into the sun. It asks nothing: it is
-   the level's moment of plain joy, as the magnet's hall is in level two. The exit.
+5. **A vine, a wheel, dyes.** The vine grown from room three stands in its shaft, and over its
+   top is a door. The pump's spout pours over a wheel that wants green, and the wheel winds that
+   door. The climb, and through it.
+6. **Scales, a vine, a block, and the second secret.** Two tanks, opened from room two's valve.
+   One lays its stream along the floor to this room's vine, which grows to a door over its top:
+   the needle of this room's scales. The other falls through a gap into the pan that leaks; a
+   block in the gap sends it on to the other pan, and the needle rises. **The second false wall**
+   is in the dividing wall, off this vine's shaft, higher than a held burn reaches from the floor,
+   so only the grown vine comes to it. Its box covers the way in alone: the chamber behind it,
+   with the golden gem, is the one seen through the pane on the way down.
+7. **The fountain.** Running since room one was solved. Walked into at the top of room six's
+   climb, it is a ride of thirty tiles up into the sun, and the exit. It asks nothing: it is the
+   level's moment of plain joy, as the magnet's hall is in level two.
 
-Estimates: 2 pairs of scales, 2 vines, 2 wheels, a well, a pit, 3 pipes, a fountain, 3 sprouts:
-21 of 32 sensors; about 12 sources; particles held under 20,000 by sharing each pair's water.
-Its own risks: the pump (level five spent an hour making one turn and stop: it is turned by a
-well, never a wheel); the rule for a vessel fed by a pumped pipe (`VESSEL`); a fountain's shaft
-nine tiles wide in a shaft of thirty; half-width rooms, which P shows first. And the foot's well
-is where two lessons meet: five's says a pump is turned by a well, and seven's that a vessel
-which keeps what falls into it is turned all green by a few stray drops (a bucket of water that
-wanted green filled so one run in 25). The well stays, since the pump wants it, and is drawn so
-that a stray cannot fill it: until the work is done one of its two colours reaches it only
-through rock. A well opened by a stray would skip a puzzle and strand nobody.
+Estimates: 2 pairs of scales, 2 vines, 2 or 3 wheels, a well, 2 pipes (room three's and the
+pump's), a fountain, 3 sprouts: about 18 of 32 sensors with the player's three; about 12 sources
+(nine tanks, two pipes, the fountain). **The particles are the tight budget:** nine tanks of
+nine's size and a fountain are over 20,000, so the tanks are as small as their jobs allow.
 
-Out of scope: ice, the tipper, the raft, the crate, a lift; a way through the dividing wall.
+Measured first, each in a made-up level on the GPU, before a room is drawn round it:
+
+- **Green through the pump.** A pipe hands green on as yellow and water side by side, which are
+  green again about a second on (read in `src/liquid.js`, never run): how far under the spout the
+  wheel that wants green must stand to be turned by it.
+- **The pump.** Level five spent an hour making one turn and stop: it is turned by a well, never
+  a wheel, and the rule for a vessel fed by a pumped pipe is `VESSEL`. That the well is not
+  filled by strays with no block set is held 180 seconds over twenty starts. **If the pump
+  cannot be made steady, room five's wheel is fed by two tanks of its own, opened from the
+  well,** and that is said as a departure.
+- **A door wired from a vine across the level.** A two-tile door passes a player at 0.85, so
+  the vine is then 24 tiles of 28: that the climb is finished from its top leaf by a burn, with
+  the lever thrown back at that moment, or the door is made to pass only a full vine.
+- **A door over a vine's top.** A vine's `out` goes on to 1 under a shut door and its leaves
+  wait (read in `src/parts/vine.js`): that the last leaves open when the door does.
+- **The fountain in half the width:** a rise of thirty tiles in a shaft nine tiles wide or more,
+  inside a shaft of twenty-nine, its water falling back to drains, and what it costs in particles.
+- **Scales in half the width:** an arm of eleven at the most, a travel of ten.
+
+As for the other two: `stages` with the false wall as the `aside`, `splits`, `medals`, 12 gems
+or more with the golden one, three sprouts, a `block` with its `plan`, a play in beats flown
+with the pilot. One short is held 180 seconds in every room that wants more than one thing:
+three starts, and twenty in rooms one, four and five, where a vessel wants a colour.
+
+**What was changed from the plan as agreed, and why:**
+
+- **Room six has no ride.** A pair of scales cannot lift further than its arm is long, and half
+  the level's width gives an arm of eleven: a ride of ten tiles, where a held burn climbs
+  nineteen. Level eight's ride took the whole width. So the scales are a needle here, as in
+  eight, on a door over a vine.
+- **The second secret is reached by the vine, not by a ride.** It is off the vine's shaft,
+  where only the grown vine comes. As in eight, the way on is the way that finds it.
+- **Room three's lever no longer chooses between two things the right side wants.** It cannot be
+  reached again from the right, so a player who chose one and went on would be stranded for want
+  of the other. It sends the stream across or does not, and the door waits for the vine.
+- **The twins are started by wire, not by piped water,** but for room three's vine and the pump:
+  green through a pipe arrives as two liquids, and a wire is seen through the glass as well.
+- **The fountain has no lever.** It is woken by room one's door, which is the pairing.
+- **Four blocks, not three,** for four gaps, so that nothing must be brought from a gap behind.
+- **Room one is drawn to hold,** by seven's form or nine's: with both tanks running alike nine's
+  wheel that wanted green wound in 21 to 45 seconds with no block set.
+
+Known of eight and not asked of ten: the pan that keeps what it is given turns green by itself
+about a hundred seconds on (eight's dyes' room). Room two has the same pans. If the pocket
+between its tunnel's weirs can be drained to the yellow's own floor without the rules calling a
+vessel unfed, it is, and that is said; if not, it is as eight's.
+
+Out of scope: ice, the tipper, the raft, the crate, a lift; a way through the dividing wall; a
+ride on a pan; a change to any kind's rule beyond a new lint with its made-up level.
 
 ## Read again, 2026-11-20
 
