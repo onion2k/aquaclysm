@@ -39,9 +39,10 @@ export const AT = {
   // 4. Mixed.
   tankY4: { x0: 14, x1: 23, y0: 74, y1: 83, o0: 18, o1: 19 },
   gap4: { x: 18, y: 88 },
-  weirs4: [20, 24],
-  tankW4: { x0: 27, x1: 36, y0: 74, y1: 83, o0: 31, o1: 32 },
-  wheel4: { cx: 32, cy: 90, zone: { x: 30, y: 88, w: 4, h: 4 } },
+  weirs4: [23, 27],
+  tankW4: { x0: 31, x1: 38, y0: 74, y1: 83, o0: 35, o1: 36 },
+  wheelY4: { cx: 31.5, cy: 90, zone: { x: 30, y: 88, w: 3, h: 4 } },
+  wheel4: { cx: 36, cy: 90, zone: { x: 33, y: 88, w: 6, h: 4 } },
   door4: { x: 39, y: 65, w: 3, h: 2 },
   vine4: { x: 40 },
   // 5. The roof.
@@ -143,20 +144,25 @@ function build() {
   const ty = AT.tankY4;
   const tw = AT.tankW4;
   const g4 = AT.gap4;
-  const wz = AT.wheel4.zone;
   const tankY4 = tankOf('tankY4', 'vineA', ty, 'yellow');
-  const tankW4 = tankOf('tankW4', 'vineA', tw);
+  // The water tank is opened by the wheel that wants yellow, under the corridor's end: with the block short no yellow comes to it, the water
+  // never runs, and the wheel that wants green has nothing to be turned by (a few drops of yellow turn all the water they meet green, and
+  // a wheel cannot tell a few from a stream: the water was first wired to the vine like the yellow, and wound the wheel in 20 s of 2).
+  const tankW4 = tankOf('tankW4', 'wheelY4', tw);
   cut(g4.x, g4.y, g4.x + 1, g4.y + 4);
   drain(g4.x, g4.x + 1, g4.y + 5);
-  // The corridor's wall at its left, with a hatch the player walks through.
+  // The gap is in a shaft as room two's is: shut at its left but for a hatch the player walks through, and open at its right in the two rows over the floor.
   fill(g4.x - 1, F[4] - 4, g4.x - 1, F[4] - 3, ROCK);
   fill(g4.x - 1, F[4] - 2, g4.x - 1, F[4] - 1, HATCH);
+  fill(g4.x + 2, F[4] - 4, g4.x + 2, F[4] - 3, ROCK);
   const weirs4 = AT.weirs4.map((x, i) => ({ kind: 'bars', id: `weir4${i + 1}`, flavour: 'door', from: 'exit', x, y: F[4] - 1, w: 1, h: 1 }));
+  const wy = AT.wheelY4;
+  const wheelY4 = { kind: 'wheel', id: 'wheelY4', cx: wy.cx * TILE, cy: wy.cy * TILE, r: 22, zone: { ...wy.zone }, need: 400, wants: 'yellow' };
   const wh4 = AT.wheel4;
-  const wheel4 = { kind: 'wheel', id: 'wheel4', cx: wh4.cx * TILE, cy: wh4.cy * TILE, r: 22, zone: { ...wz }, need: 450, wants: 'green' };
+  const wheel4 = { kind: 'wheel', id: 'wheel4', cx: wh4.cx * TILE, cy: wh4.cy * TILE, r: 22, zone: { ...wh4.zone }, need: 1400, wants: 'green' };
   const d4 = AT.door4;
   const door4 = { kind: 'bars', id: 'door4', flavour: 'door', from: 'wheel4', ...d4 };
-  parts.push(tankY4, tankW4, ...weirs4, wheel4, door4, vine('vine4', v4, PIT, CLIMB, 'left'));
+  parts.push(tankY4, wheelY4, tankW4, ...weirs4, wheel4, door4, vine('vine4', v4, PIT, CLIMB, 'left'));
 
   // 5. The roof.
   cut(2, F[5] - 9, 61, F[5] - 1);
@@ -258,17 +264,17 @@ function stages(gems) {
   const W1 = ['valve1', 'tank1', 'vine1'];
   const W2 = [...W1, 'tank2', 'vine2'];
   const W3 = [...W2, 'tank3', 'vineA'];
-  const W4 = [...W3, 'tankY4', 'tankW4', 'wheel4', 'vine4'];
+  const W4 = [...W3, 'tankY4', 'wheelY4', 'tankW4', 'wheel4', 'vine4'];
   const W5 = [...W4, 'tank5', 'vine5'];
   return [
     { name: 'start', worked: [], reach: ['valve1', r1, ...at(0)], not: [r2, r3, r4, pit, r5, terrace, chamber, alcove, 'exit', ...later(0)] },
     { name: 'the first vine grown', worked: W1, reach: [r2, ...at(1)], not: [r3, r4, pit, r5, terrace, chamber, alcove, 'exit', ...later(1)] },
     { name: 'the second vine grown', worked: W2, reach: [r3, 'lever3', ...at(2)], not: [r4, pit, r5, terrace, chamber, alcove, 'exit', ...later(2)] },
+    // Off the main line: the other vine of the third room, grown too, and the chamber it climbs to, and the golden gem over it.
+    { name: 'the golden alcove', aside: true, worked: [...W3, 'lever3', 'flap3', 'vineB'], reach: [chamber, alcove, ...gems.filter((m) => m.stage === 6).map((m) => m.id)], not: [] },
     { name: 'the way on grown', worked: W3, reach: [r4, pit, ...at(3)], not: [r5, terrace, chamber, alcove, 'exit', ...later(3)] },
     { name: 'the door open', worked: W4, reach: [r5, ...at(4)], not: [terrace, chamber, alcove, 'exit', ...later(4)] },
     { name: 'the roof open', worked: W5, reach: [terrace, 'exit', ...at(5)], not: [chamber, alcove] },
-    // Off the main line: the other vine of the third room, grown too, and the chamber it climbs to, and the golden gem over it.
-    { name: 'the golden alcove', aside: true, worked: [...W3, 'lever3', 'flap3', 'vineB'], reach: [chamber, alcove, ...gems.filter((m) => m.stage === 6).map((m) => m.id)], not: [] },
   ];
 }
 

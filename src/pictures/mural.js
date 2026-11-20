@@ -512,6 +512,38 @@ export const PICTURES = {
       }
     },
   },
+  // A vine grows where it is watered: a stream laid along the floor from a spout at the left runs to a shoot's foot, and the shoot grows
+  // a leaf at a time while it runs, until the figure stands on the top one.
+  vine: {
+    w: 46,
+    h: 34,
+    moves: 4,
+    still: 3,
+    base(p) {
+      ground(p, 2, 30, 42);
+      // The spout, low at the side, and the drain under the shoot's foot.
+      p.rect(2, 21, 7, 5, C.steel);
+      p.rect(2, 21, 7, 1, C.silver);
+      p.rect(2, 25, 7, 1, C.slate);
+      p.rect(4, 26, 3, 1, C.sky);
+      p.rect(27, 30, 7, 1, C.night);
+    },
+    move(p, m) {
+      // The stream along the floor, a spark of foam running along it.
+      p.rect(4, 27, 2, 3, C.sky);
+      p.rect(6, 28, 21, 2, C.sky);
+      p.rect(6 + ((m * 5) % 20), 28, 2, 1, C.white);
+      // The shoot, a stem and its leaves, a tile of each every five pixels, right and left in turn.
+      const h = [3, 8, 14, 20][m];
+      p.rect(30, 30 - h, 2, h, C.green);
+      for (let i = 1; i * 5 <= h; i++) {
+        const left = i % 2 === 0;
+        p.rect(left ? 26 : 32, 30 - i * 5, 4, 2, C.lime);
+        p.rect(left ? 29 : 32, 30 - i * 5, 1, 2, C.green);
+      }
+      if (m === 3) figure(p, 'stand', 23, 2);
+    },
+  },
   down: downBy('keys', burning),
   downPad: downBy('pad', burning),
   downThumbs: downBy('thumbs', burning),
