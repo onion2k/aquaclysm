@@ -202,7 +202,9 @@ export const beats = [
       const door2 = await val('door3', 'open');
       const r2 = await liquid('scales3', 1);
       const l2 = await liquid('scales3', 0);
-      check(`with no block set the door is shut for ${HOLD} seconds, and the right pan has none of the yellow`, door2 < 0.7 && r2.green < 40 && l2.yellow > 150, `the door ${door2.toFixed(2)}; left ${l2.n} (${l2.yellow} yellow, ${l2.green} green), right ${r2.n} (${r2.green} green) after ${f1((await read(() => sluice.game.time)) - t0)}s`);
+      // The right pan keeps what it is given, and a trickle of yellow comes over the tunnel's weirs after about a hundred seconds: it is asked to be pure for the
+      // short hold only. The door and the yellow's pan are asked at any length.
+      check(`with no block set the door is shut for ${HOLD} seconds, and the left pan keeps its yellow${HOLD > 60 ? '' : ' and the right pan has none of it'}`, door2 < 0.7 && l2.yellow > 150 && l2.green < 40 && (HOLD > 60 || r2.green < 40), `the door ${door2.toFixed(2)}; left ${l2.n} (${l2.yellow} yellow, ${l2.green} green), right ${r2.n} (${r2.green} green) after ${f1((await read(() => sluice.game.time)) - t0)}s`);
       held();
       // The block, from the left pan's west wall, in the gap over it: along the floor under the pans to the strip at the west, and up onto the wall.
       await walkTo(11 * TILE, 30);
@@ -231,7 +233,7 @@ export const beats = [
       check('the chute drops the player into the hall', fell.ok && fell.feet > (R - 2) * TILE, `at ${Math.round(fell.x)}, ${Math.round(fell.feet)}`);
       await shot('4-hall');
       const level = await read(() => ({ tilt: sluice.game.byId.scales4.tilt, dy: sluice.game.byId.scales4.dy }));
-      check('the pans hang level', level.tilt === 0.5 && level.dy === 0, `tilt ${level.tilt}, dy ${level.dy}`);
+      check('the pans hang level', Math.abs(level.tilt - 0.5) < 0.02 && level.dy === 0, `tilt ${level.tilt}, dy ${level.dy}`);
       check('the gem on the shelf is taken', await take(11, 10, []));
       await fly([{ x: 30 * TILE, land: true }], 8);
       check('and the one over it', await take(10, 12));

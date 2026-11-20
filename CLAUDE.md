@@ -547,7 +547,10 @@ Every path a new thing can reach:
   pan); a stage that begins on a pan has its `from` on the rim. **A way on from a ledge up a hall must not cross the hall,** or it cuts it in
   two (the first drawing's chute did, down a pillar): it runs down rock beside the pans' columns to a room under the pits, which is why the ride is
   last. **A source's mouth over the far end of a run sends its splash the length of it:** a tank of water over the end of the yellow's tunnel turned
-  the left pan green in three seconds with no block set; its mouth has a shaft of its own. `tools/reach.mjs`'s "one tank of fuel" is measured
+  the left pan green in three seconds with no block set; its mouth has a shaft of its own, and a rib hangs between the pans (the water's stream
+  breaks over its pan's rim and crosses six tiles: 10 starts of 12 spoiled without the rib, none of 32 with it). A pan that keeps what it is given
+  is turned green by the trickle that comes over a tunnel's weirs, 104 to 139 s after the valve: nothing a door weighs, and a vessel that wants a
+  colour must not be left with it. `tools/reach.mjs`'s "one tank of fuel" is measured
   from the start under the first room's ceiling and is not the pack's, and a gem is reached by the magnet too (one 15 tiles up by a pack
   that climbs 16).
 - **What the player holds.** `game.kit` (gifts) and `game.pack` (the jetpack's numbers as

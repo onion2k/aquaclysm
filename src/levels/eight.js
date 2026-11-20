@@ -61,6 +61,12 @@
 //     later, so the near pan is at the top 11 to 12 s after the block (five runs), and the player, who must be on the pan before it starts, walks
 //     from the shelf under the gap to the pan in about 3 s. A player who misses it takes the block back (it can be reached from the shelf at every
 //     tilt) and waits for the far pan to leak, 24 to 26 s to the pans coming below 0.6 (three runs), and tries again.
+//   - Nothing opens with the block short, in any room, in 180 seconds of the game (the plan's three starts, begun alone from the kept state of each
+//     stage): room two 3 starts, its door at 0.30 to 0.32 at the end; the hall 3 starts, the pans level at 0.50; the dyes' room 10 starts, its door at
+//     0.50 to 0.53 and the yellow's pan pure yellow in all ten (nothing in the room wants a colour: the scales weigh every liquid alike, so ten, not twenty).
+//     What does not hold is the right pan's blue: a trickle of yellow comes over the tunnel's weirs once the pocket between them has filled, and
+//     the right pan, which keeps what it is given, is green 104 to 139 s after the valve (7 starts of 8; none in 150 s in the other), and in every
+//     one of the ten by 180 s. A player has a hundred seconds to send the yellow across before the right pan is green of itself; the door does not care.
 //   - A gem is drawn out to the player by the magnet from 44 pixels beyond the player's reach, so a trail of gems for the ride begins no lower
 //     than that: the proof reached a gem 15 tiles up by a pack that climbs 16.
 import { sheet, maskOf, TILE, ROCK, HATCH, GRATE, EMPTY } from './grid.js';
@@ -311,11 +317,14 @@ const SPLITS = [
   { event: 'win', id: 'exit', say: 'EXIT' },
 ];
 
-// The clock a run has to beat for each medal, in seconds, best first: a first guess, to be set from a clean run of the play.
+// The clock a run has to beat for each medal, in seconds, best first, set as plans/levels.md says from the builder's own clean runs: tools/plays/eight.mjs
+// on the GPU, 2026-11-20, four runs in a row reached the exit, three at speed 4 in 246.0 to 252.3 seconds and one at speed 1 in 247.3, with every gem and
+// every bloom, the golden gem among them (the play waits thirty seconds three times to see that nothing opens with a block short, and twenty-five for the
+// far pan to leak); gold a little under that, silver half as long again and bronze twice. No person has played against these.
 const MEDALS = [
-  { name: 'gold', time: 150 },
-  { name: 'silver', time: 250 },
-  { name: 'bronze', time: 350 },
+  { name: 'gold', time: 225 },
+  { name: 'silver', time: 370 },
+  { name: 'bronze', time: 495 },
 ];
 
 function stages(gems) {
