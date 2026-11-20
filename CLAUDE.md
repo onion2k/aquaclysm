@@ -643,6 +643,12 @@ baseline or a tolerance. Each was seen to fail with a bug put back.
   a builder's landing run, which is in a worktree, fails on that play about one time in four by no fault of its change: a play
   that fails there is counted beside `main`'s own code played from a worktree too, before it is believed, and both are said. The other
   levels' plays were not counted.
+- **Level five's play fails at its trough about one run in five, in spells, and why is not known.** Counted on 2026-11-20, one play at
+  a time on the GPU at four times speed: 24 of 114 failed, 22 of them at "the trough is crossed afloat" (25 seconds and not across; the
+  trough 0.95 to 0.97 full as in a run that held). It is not the place it is played from (4 of 12 failed from the main checkout, 5 of 12
+  from a worktree), and not a commit: `main` before and after level nine, turn about, failed 2 and 3 of 12. But 24 held in a row over
+  eleven minutes between spells that failed one in three, so a count of one commit after another says nothing: **two things are counted
+  turn about, or not compared.** A landing run that is red on it alone is run again alone, and both are said.
 - **Undertow has not been finished by a person since its dive was changed.** A script now reaches the deep's
   floor in one dive with a quarter of the tank left and burns the lid in one; the two overhangs are rests no
   one needs, and the golden gem under them is no harder than the floor. Whether the level is now too easy, or

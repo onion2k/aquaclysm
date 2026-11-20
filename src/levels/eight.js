@@ -336,7 +336,8 @@ const MEDALS = [
 
 function stages(gems) {
   const at = (n) => gems.filter((m) => m.stage === n && !m.gold).map((m) => m.id);
-  const later = (n) => gems.filter((m) => m.stage > n && !m.gold).map((m) => m.id);
+  // The golden gem is among what is not yet reached, at every stage before the ride: the proof holds that only the ride comes to the false wall.
+  const later = (n) => gems.filter((m) => m.stage > n).map((m) => m.id);
   const box = (x0, y0, x1, y1) => [x0 * TILE, y0 * TILE, x1 * TILE, y1 * TILE];
   const R = AT.R;
   const top = topOf();
