@@ -91,7 +91,7 @@ export default {
 function steps(part, game, view) {
   if (!part.found) return 0;
   if (!(view.motion > 0) || !(DRAW.wallFade > 0)) return FRAMES;
-  return Math.min(FRAMES, Math.floor(((game.time - part.foundAt) / DRAW.wallFade) * FRAMES));
+  return Math.max(0, Math.min(FRAMES, Math.floor(((game.time - part.foundAt) / DRAW.wallFade) * FRAMES)));
 }
 
 // The way in on the face of the box: the bounding box in pixels, relative to the cover's corner after its margin

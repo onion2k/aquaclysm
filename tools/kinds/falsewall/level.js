@@ -13,7 +13,7 @@
 //
 // `build(args)` takes `{ plain: true }` for the same level with the nook and no false wall (for the player's
 // path through a plain hatch to be held against), `{ gems: [[x, y, gold?]...] }` for gems of its own in the
-// nook, in pixels, and `{ drain: false }` for a floor with no drain.
+// nook, in pixels, and `{ drain: false }` for a floor with no drain, and `{ sky: true }` for the room, the wall and the nook open to the sun.
 import { sheet, maskOf, TILE, W, H, ROCK, HATCH } from '../../../src/levels/grid.js';
 import { T } from '../../../src/tuning.js';
 
@@ -32,7 +32,7 @@ export const DRAIN = { x0: 33, x1: 39, y: 56 };
 export const room = {
   id: 'wall-room',
   name: 'Wall room',
-  build({ plain = false, gems = null, drain = true } = {}) {
+  build({ plain = false, gems = null, drain = true, sky = false } = {}) {
     const { tiles, fill, tank, drain: drainBrush } = sheet();
     // A room 58 tiles wide, its floor the top of row 56, walled on every side, its right third rock.
     fill(0, 0, W - 1, 1, ROCK);
@@ -52,7 +52,10 @@ export const room = {
       ...(plain ? [] : [{ kind: 'falsewall', id: 'secret', ...BOX }]),
       ...inside.map(([x, y, gold], i) => ({ kind: 'gem', id: `nook${i}`, x, y, ...(gold ? { gold: true } : {}) })),
     ];
-    return { tiles, base: maskOf(tiles), start: { x: 5 * TILE, y: FLOOR * TILE - T.playerH }, parts, stages: [], medals: [], splits: [] };
+    // `sky` opens the whole room, the wall and the nook to the sun, for a picture of it in the day.
+    return { tiles, base: maskOf(tiles), start: { x: 5 * TILE, y: FLOOR * TILE - T.playerH }, parts, stages: [], medals: [], splits: [], ...(sky ? { sky: [{ x: 2, y: 2, w: 58, h: 54 }] } : {}) };
   },
 };
-export const LABS = [room];
+// The same level in the day, for tools/look.mjs: the cave is the one above.
+export const sunny = { id: 'wall-room-sun', name: 'Wall room in the sun', build: () => room.build({ sky: true }) };
+export const LABS = [room, sunny];

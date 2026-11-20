@@ -517,6 +517,26 @@ Every path a new thing can reach:
   set: a body that still touches one has not armed it, and one that leaves it and brushes it takes it back. **A stage's `reach` names where the level
   goes on, not the room a one-way drop has left behind** (the stuck hunt asks every place a stage names from every place of the stage,
   and a chute is not flown back up), and **a tank over a shaft is grated over its mouth**, or a player can fly up into it once it is open.
+- **A false wall is rock until the player is in it.** `{ kind: 'falsewall', id, x, y, w, h }`, a box in tiles drawn as rock, its
+  way in a hatch two tiles tall at most in the level's own tiles and the nook behind it the level's own air: it stops nothing, lets
+  no water through, has no sensor, source or solid, and the player's way through it and the proof's is the way through any hatch.
+  It is found when the player's box first touches a cell of its box and is found for the run (`found`, `out` 1, one `wallFound`;
+  a restart clears it). The user chose, 2026-11-19, a damp stain and a slow drip at the lintel for the tell, and the whole nook as
+  rock until the player is in it. **What is inside gives no light and throws no sparks until it is found:** a rule's `hides(part)`
+  is a box in level pixels or null, `hiddenOf` in `src/game.js` gathers them from the parts as they are, and `src/lights.js` takes no
+  light from inside one and `src/fx.js` throws nothing up from inside one, whoever asks (a flash, a glint, a burst), and neither
+  names a kind. So **a new thing that glows or sparks and may stand in a nook is held to it by being lit through `put` and thrown
+  through `emit`**, and a gem is at least 6 pixels inside the box on every side (a glint flies 5), so the box takes in the nook's
+  floor and end wall. **A gem is further from the open air outside the way in than `MAGNET.reach`**, or the magnet draws it out
+  through the hatch and gives the wall away (`lint` says both). The picture is the stage's own rock painted over the box and a tile
+  more on every side with the box taken as rock (`art.rock` in `createArt`, handed to the picture's `paint`, since a picture cannot
+  import `src/draw.js`; one tile of margin because the real tiles draw a line and a shade round a hatch), copied in front at depth
+  100 over the gems, and dissolved in eight dithered steps over `wallFade` seconds by the game's clock, cut at once with motion
+  still (`view.motion`, handed on by `src/main.js`); it paints nothing into the level's art, which `tools/drawn.mjs` allows a
+  part whose `own` has `frames`, `x` and `y`. No ink of its own, and nothing grows or hangs in its box (`keep`). Rock of another kind
+  beside it (metal) shows a pixel of ink where the cover's rock meets it. A level that wants a hidden gem's glint seen covers the way
+  in alone and leaves the gem outside the box. Proved in `tools/kinds/falsewall.mjs`, `tools/kinds/falsewall/liquid.mjs` and
+  `tools/lint/falsewall.js`; no level uses it yet.
 - **What the player holds.** `game.kit` (gifts) and `game.pack` (the jetpack's numbers as
   multiples of `T`'s). A level's `assumes` and a stage's `holds` change what
   `tools/reach.mjs` proves.
