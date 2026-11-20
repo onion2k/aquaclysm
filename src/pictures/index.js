@@ -100,3 +100,4 @@ export { default as pipe } from './pipe.js';
 export { default as scales } from './scales.js';
 export { default as vine } from './vine.js';
 export { default as block } from './block.js';
+export { default as falsewall } from './falsewall.js';

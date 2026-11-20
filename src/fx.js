@@ -15,7 +15,7 @@
 // `event`, never by drawing, so the same steps make the same picture however many frames
 // were drawn between them.
 import { CELL, sizeOf, SOLID_WATER, mulberry32 } from './level.js';
-import { PROBE, PROBES, TINT } from './game.js';
+import { PROBE, PROBES, TINT, hiddenOf } from './game.js';
 import { T } from './tuning.js';
 import { gather, effectsOf, partOf, answer } from './effects/index.js';
 import { LIQUID } from './palette.js';
@@ -243,6 +243,8 @@ export function createFx() {
   let nextFlash = 0;
   let clock = 0;
   let mask = null;
+  // The places parts keep a secret in, from the game's parts (`hiddenOf` in src/game.js), as they are when an event is answered or a step is taken: nothing is thrown up from inside one.
+  const hidden = [];
   // The size of the level whose mask that is: the game's, taken with it. Until a game is seen, a level that says nothing.
   let size = sizeOf();
   // What the game was doing a step ago, to see what has changed.
@@ -264,6 +266,10 @@ export function createFx() {
   const times = (rate) => Math.floor(rate) + (rnd() < rate - Math.floor(rate) ? 1 : 0);
 
   function emit(k, px, py, pvx, pvy, life) {
+    for (let h = 0; h < hidden.length; h++) {
+      const b = hidden[h];
+      if (px >= b.x && px < b.x + b.w && py >= b.y && py < b.y + b.h) return;
+    }
     let i = n;
     if (n >= MAX) {
       // A full pool drops what is only passing, and makes room for what must be seen by
@@ -474,6 +480,7 @@ export function createFx() {
       stride = 0;
       dripping = raining = 0;
       memos = new Map();
+      hidden.length = 0;
       for (const f of flashes) f.ttl = 0;
       // Scattered anywhere at all: `update` wraps them onto wherever the screen is.
       for (let i = 0; i < FX.motes; i++) {
@@ -489,6 +496,7 @@ export function createFx() {
     event(e, game) {
       if (!e || !game) return;
       mask = game.mask;
+      hiddenOf(game, hidden);
       size = game.size;
       if (partOf(e, game) || e.id === undefined || e.id === null) nobodys(e, game);
       answer(e, game, 'sparks', (sparks, part) => sparks(kit, e, part, game));
@@ -497,6 +505,7 @@ export function createFx() {
     // Called once a step. `sensors` are the liquid's readings, as the game sees them.
     update(game, sensors, dt) {
       mask = game.mask;
+      hiddenOf(game, hidden);
       size = game.size;
       clock += dt;
       const p = game.player;

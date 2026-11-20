@@ -10,6 +10,7 @@ import { T } from './tuning.js';
 import * as PICTURES from './pictures/index.js';
 import { placeOf } from './pictures/place.js';
 import { lend } from './pictures/common.js';
+import { hiddenOf } from './game.js';
 
 export const MAX_LIGHTS = 24;
 export const LIGHT_FLOATS = 8;
@@ -51,11 +52,18 @@ const pool = new Float32Array(LIGHTS.gathered * LIGHT_FLOATS);
 const worth = new Float32Array(LIGHTS.gathered);
 const view = { x: 0, y: 0, w: VIEW_W, h: VIEW_H };
 let gathered = 0;
+// The places parts keep a secret in this frame (`hiddenOf`, from a rule's `hides`): no light is taken from inside one,
+// whoever gives it, so that what is behind a cover is not lit through it. Empty for a game with none.
+const hidden = [];
 
 // Takes a light in if any of it can reach the screen, and scores it: brighter and larger is
 // worth more, and a light that only leans in from outside is worth less the further out it is.
 function gather(x, y, radius, strength, r, g, b, boost = 1, shadow = 0) {
   if (gathered >= LIGHTS.gathered || !(strength > 0) || !(radius > 0)) return;
+  for (let i = 0; i < hidden.length; i++) {
+    const b = hidden[i];
+    if (x >= b.x && x < b.x + b.w && y >= b.y && y < b.y + b.h) return;
+  }
   const dx = Math.max(view.x - x, 0, x - (view.x + view.w));
   const dy = Math.max(view.y - y, 0, y - (view.y + view.h));
   const out = Math.hypot(dx, dy);
@@ -102,6 +110,7 @@ export function collectLights(game, fx, out) {
     view.h = VIEW_H;
   }
   gathered = 0;
+  hiddenOf(game, hidden);
 
   // The player's own light is worth more than its size says: it is the one that must not go out.
   steady(px, py, LIGHTS.player, 1, 100);

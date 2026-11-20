@@ -117,6 +117,13 @@
 //                        in src/levels/index.js gathers every kind's and hands them to its flood as
 //                        the `solid` it takes, so `feeds` sees the water go where the level means it
 //                        to. It only reads, and the flood knows no kind.
+//   hides(part)          a place it keeps a secret in this step, a box in level pixels { x, y, w, h }, or null for
+//                        none: asked of every part that has it by `hiddenOf` in src/game.js, each time the lights are
+//                        gathered and each time the sparks are stepped or an event is answered, from the part as it
+//                        is, and kept nowhere (so it is never late, and needs nothing in `snapshot`). `src/lights.js` takes no light whose place is
+//                        inside one and `src/fx.js` throws nothing up from inside one, whoever asks, so what is
+//                        covered gives no glow and no spark through the cover. It only reads, and the lights and
+//                        the sparks know no kind: a kind that covers something says where, and not why.
 //   events: { name: 'shape' }  every event it emits, each with a line saying its shape: its
 //                        fields in braces, then what it means, as '{x, y, got} a gem was picked
 //                        up'. Every event of a part carries `id: part.id` and, said or not, an
@@ -202,3 +209,4 @@ export { default as pipe } from './pipe.js';
 export { default as scales } from './scales.js';
 export { default as vine } from './vine.js';
 export { default as block } from './block.js';
+export { default as falsewall } from './falsewall.js';
