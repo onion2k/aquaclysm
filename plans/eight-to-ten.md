@@ -399,6 +399,9 @@ check, on the new mural drawing a rectangle of no height, which was mended. The 
   neither level eight nor level nine is the cause.** Why is not known. It is in `CLAUDE.md`
   under what is not held. The failing check is one the change's files ask for, so the push
   waited on the user, who said "Merge and push" with the counts before them.
+- **The cause was found the same evening,** asked for by the user: level five's play was steered
+  once a frame, and in a slow frame the player fell through the trough before a frame saw them
+  wet. It now flies with the pilot, once a step: 18 of 18, turn about with the old play's 11.
 
 ### L9. Level nine, Greenhouse: the vine, going up
 
