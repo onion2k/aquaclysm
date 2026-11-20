@@ -205,7 +205,7 @@ function build() {
     [6 * TILE, 64 * TILE, 2],
     // Room 3: in the strip the chute lands in, on the chamber's floor, and in the alcove past the door.
     [6 * TILE, 88 * TILE, 2],
-    [38 * TILE, 92 * TILE, 2],
+    [38 * TILE, 96 * TILE, 2],
     [50 * TILE, 96 * TILE, 3],
     // The hall: on the shelf, under the stair, and up the ride's column, the last at its top, out of a held burn's reach and a magnet's.
     [24 * TILE, 130 * TILE, 3],
@@ -214,7 +214,7 @@ function build() {
     [12 * TILE, 118 * TILE, 3],
     [12 * TILE, (top - 2) * TILE, 4],
     // The way on: in the doorway's chamber, and in the foot.
-    [6 * TILE, (top - 2) * TILE, 4],
+    [8 * TILE + 4, (top - 2) * TILE, 4],
     [30 * TILE, (F + 8) * TILE, 4],
     // The golden gem, in the false wall's nook.
     [22 * TILE + 4, (top - 4) * TILE + 4, 5, true],

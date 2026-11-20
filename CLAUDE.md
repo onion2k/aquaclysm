@@ -534,7 +534,22 @@ Every path a new thing can reach:
   over the gems and dissolved in eight dithered steps over `wallFade` seconds of the game's clock, cut at once with motion still
   (`view.motion`). It paints nothing into the level's art, which `tools/drawn.mjs` allows a part whose `own` has `frames`, `x`
   and `y`; it has no ink of its own, and a metal tile beside it shows a pixel of the cover's ink. A level that wants a hidden
-  gem's glint seen covers the way in alone and leaves the gem outside the box. No level uses it yet.
+  gem's glint seen covers the way in alone and leaves the gem outside the box. Level eight uses it, for its golden gem.
+- **Level eight, Counterweight, is the first level of the scales** (`src/levels/eight.js`, its header says each finding with its numbers).
+  **A door wired `from` a pair of scales is their needle:** it is as far open as the tilt, so a two-tile door passes a player at a tilt of 0.85
+  (13.6 of 16 pixels; 0.8 is shut) and a level pair (0.5) leaves it shut, which is the whole of the lesson. **A pan lowered to its stop leaves
+  the way past it a player wide:** beside a wall it left a one-tile slot, which `tools/reach.mjs` found as a door nobody reached, where the
+  scales' own rule about a way under a pan is silent (it wants open floor on both sides). **A pan that leaks wants a plain `drain` under it,**
+  not a pipe's mouth: the rule does not count a mouth as one. **A pan raised to the slab over its gap hides a block set in the gap:** the pan's
+  box is sealed from below, so the block is not taken back there, and a room that wants the scales' answer to a block taken back has the gap
+  where a player can reach it at every tilt (the hall's). **A ride is begun by water, so the rider is on the pan before it comes:** the block
+  is set and the player walks to the pan (it rises 40 pixels a second, 22 tiles in 4.4 s, and the stream is 6 seconds from the block to the far
+  pan); a stage that begins on a pan has its `from` on the rim. **A way on from a ledge up a hall must not cross the hall,** or it cuts it in
+  two (the first drawing's chute did, down a pillar): it runs down rock beside the pans' columns to a room under the pits, which is why the ride is
+  last. **A source's mouth over the far end of a run sends its splash the length of it:** a tank of water over the end of the yellow's tunnel turned
+  the left pan green in three seconds with no block set; its mouth has a shaft of its own. `tools/reach.mjs`'s "one tank of fuel" is measured
+  from the start under the first room's ceiling and is not the pack's, and a gem is reached by the magnet too (one 15 tiles up by a pack
+  that climbs 16).
 - **What the player holds.** `game.kit` (gifts) and `game.pack` (the jetpack's numbers as
   multiples of `T`'s). A level's `assumes` and a stage's `holds` change what
   `tools/reach.mjs` proves.
