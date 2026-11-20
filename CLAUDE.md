@@ -552,7 +552,20 @@ Every path a new thing can reach:
   is turned green by the trickle that comes over a tunnel's weirs, 104 to 139 s after the valve: nothing a door weighs, and a vessel that wants a
   colour must not be left with it. `tools/reach.mjs`'s "one tank of fuel" is measured
   from the start under the first room's ceiling and is not the pack's, and a gem is reached by the magnet too (one 15 tiles up by a pack
-  that climbs 16).
+  that climbs 16). **A pan raised to the roof is a box a player is sealed in** (a landing play sat in it, under its own block, one run
+  in about thirty): the scales' lint now asks two tiles clear over a pan at its highest, and rooms two and three raise theirs to two and three tiles under the roof.
+- **Level nine, Greenhouse, is the first level whose way is up** (`src/levels/nine.js`, 64 by 180: five rooms, each a low cave and the
+  shaft of its vine, and a terrace in the sun with the exit; its header says each with its numbers). A climb is 28 tiles with nothing to
+  stand on in it until its vine has grown (`need` 24, a tank 8 by 8 with a wall behind its stream, a run of 18 tiles at the most), and
+  **a room is built so that nothing in it is a step**: a thing the player can stand on h tiles up leaves (28 - h) * 8 - 158.4 pixels,
+  so nothing stands more than four tiles over a floor but rock, a room is nine rows tall, every tank is carved into the rock over it
+  with a grate in its mouth, and anything that reaches from floor to ceiling is passed by a hatch two tiles tall at the floor. A weir
+  behind a two-row door is three tiles out, or a body cannot hop it. **A leaf waits for a body in its way, and a player on leaf k holds
+  k + 1 and k + 2 shut**: a play climbs a growing vine from two leaves under the top of what is grown (`climb` in
+  `tools/plays/nine.mjs`), with the middle of the body seven pixels off the shaft's wall. **A wheel that wants green cannot tell a few
+  drops of yellow from a stream** (a few turn all the water they meet green): the water of the fourth room is opened by the wheel that wants
+  yellow, so with the block short nothing is green, where a water tank wired like the yellow's turned the wheel in 21 and 45 seconds of two
+  starts. A hold of 180 seconds is `NINE_HOLD=180 NINE_HOLD_ONLY=1 node tools/play.mjs --gpu --level nine --from "<stage>"`.
 - **What the player holds.** `game.kit` (gifts) and `game.pack` (the jetpack's numbers as
   multiples of `T`'s). A level's `assumes` and a stage's `holds` change what
   `tools/reach.mjs` proves.

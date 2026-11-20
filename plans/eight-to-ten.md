@@ -1,6 +1,6 @@
 # Eight to ten: three tall levels, down, up, and down and back
 
-State: building, part 3 of 5.
+State: building, part 4 of 5.
 
 Agreed by the user in plan mode on 2026-11-19. Agreeing it is not a go-ahead to build: building
 is asked for apart, on `sonnet`, by the `builder` agent, a part at a time. Drawn up from `main` at
@@ -93,7 +93,7 @@ Decided by me, each written so it can be said no to:
 - [x] P. The user picks from a sheet: a false wall's look, and level ten's outline
 - [x] F. The false wall, a new kind
 - [ ] L8. Level eight, Counterweight: down, the scales, the first secret
-- [ ] L9. Level nine, Greenhouse: up, the vine
+- [x] L9. Level nine, Greenhouse: up, the vine
 - [ ] L10. Level ten, Confluence: down and back, everything, the second secret
 
 Level seven has landed, with the mends these need (`tools/kinds/lever.mjs` drawing a tall level
@@ -369,6 +369,59 @@ block short it may grow on water alone to a door that stays shut: nothing is los
 run to a vine's foot is longer than twenty tiles.
 
 Out of scope: a vine that shuts a way when grown too soon; meltwater and ice; a pumped pipe.
+
+**Built on 2026-11-20,** by a builder on Sonnet in a worktree, in six commits (`da33989` to
+`f469cb4`), and read by the session that merged it, which mended one thing. It landed before
+level eight, so until eight lands it is opened by clearing seven. As specified, but for these:
+
+- **The golden gem does not need both vines.** It is in an alcove over the chamber the second
+  vine of room three climbs to, seen from room four and reached through a hole in the chamber's
+  ceiling: the second vine alone gets it. The builder found no way to make it want both that kept
+  "either order, nothing lost". So it is in sight and off the way, and not hard. The `aside`
+  stage grows both, since the play does.
+- **Room four's water waits for the yellow.** With both tanks wired alike, as drawn here, the
+  wheel that wants green wound with no block set, at 21, 31 and 45 seconds of three starts: a
+  pool of green stood between the weirs, crept over the first as drops, and a few drops turn all
+  the water they meet. So the block sends the yellow over two weirs and through a small wheel
+  that wants yellow, which opens the water tank; the water meets the yellow over the wheel that
+  wants green, which winds the door, and runs on to the vine's foot. With the block short there
+  is no water, nothing is green, and the vine does not grow: it is not "grown on water alone to
+  a shut door". Held 180 seconds with no block, 20 starts in 20, all from one kept start.
+- **Two blocks, not three:** only two gaps want one. **The sprouts stand in the streams' runs**
+  (rooms one, three and five), not on the ledge of gems. **Every climb is 28 tiles.**
+- **A room is nine rows tall with its tank carved in the rock over it,** a grate in each mouth:
+  the first build stood a tank on the floor and the proof flew the shaft from its top.
+- **`tools/watch/check.mjs` named `nine` as a level the game does not have,** and now says
+  `nowhere`.
+- **No lint rule was written** for the leak: level seven's gutter is wired the same way and
+  holds, so a rule on tanks wired alike would refuse it. It is in the level's header and in
+  `CLAUDE.md`.
+
+What it measured first, in a made-up level on the GPU: a tank 8 by 8 with a wall behind its
+stream gives a vine its gulp (48 particles a second) over a run of 18 tiles, and without the
+wall half of it; so `need` is 24, and a vine is full 16 to 23 seconds from its water. Sensors 11
+of 32, sources 6 of 16, 11,436 particles. The GPU's time for a frame, from the panel, with the
+other builder on it: 2.66 ms in room four (level six, the same day, 3.62).
+
+**Its proofs:** `checkLevel` silent; the proof of all seven stages (run again by the merging
+session: 23 lines, none failing); the play won 7 times in 7 at speed 4 (225.7 to 230.4 s) and 2
+in 2 at speed 1, and once more by the merging session (226.5 s); one short held 180 seconds in
+rooms two and three, 3 starts in 3 each; the stuck hunt found nothing (586 places, 437 asked
+from, none lost, 13 minutes); a best run's ghost says `tall` and ends at y 1,440; every room
+looked at, at both sizes.
+
+**The landing runs,** in the builder's worktree, on the GPU. The first was red on two, both
+the level's own and both mended: the quick check (the recording's check above) and the phone's
+(the player at the start stood under the right button at 844 by 390: the start was moved three
+tiles). The second, of `7431b99`: all 21 stages held, 38 min 27 s, 20 min 25 s of it the lens.
+Level two's play held in both.
+
+**Mended by the merging session:** room four's two wheels stand 36 pixels apart and were drawn
+one over the other, each 52 across. They are now small ones (`r` 12 and 16, which only the
+picture and the sparks read), and they still glare in the dark of that room, which is the
+user's to judge. After it: the quick check (1,663 lines), the house, the phone, the pad, the
+kept game, the pilot and the level's play (226.7 s), all held, each run alone. The lens, the
+liquid's own checks and the other levels' plays were not run again: nothing they read changed.
 
 ### L10. Level ten, Confluence: down and back
 
