@@ -69,7 +69,7 @@
 import { sheet, maskOf, TILE, ROCK, HATCH, GLASS, GRATE, EMPTY } from './grid.js';
 import { T } from '../tuning.js';
 
-// A room's floor, the first row of rock under its open air; each climb is 28 tiles but the fourth's, which is 32 from the pit floor.
+// A room's floor, the first row of rock under its open air; each climb is 28 tiles, the fourth's from the floor of its pit.
 export const CLIMB = 28;
 export const F = [null, 172, 144, 116, 88, 64, 36];
 // The floor of the fourth room's pit, where its vine grows from.
@@ -220,9 +220,11 @@ function build() {
   fill(g4.x + 2, F[4] - 4, g4.x + 2, F[4] - 3, ROCK);
   const weirs4 = AT.weirs4.map((x, i) => ({ kind: 'bars', id: `weir4${i + 1}`, flavour: 'door', from: 'exit', x, y: F[4] - 1, w: 1, h: 1 }));
   const wy = AT.wheelY4;
-  const wheelY4 = { kind: 'wheel', id: 'wheelY4', cx: wy.cx * TILE, cy: wy.cy * TILE, r: 22, zone: { ...wy.zone }, need: 400, wants: 'yellow' };
+  // The two wheels stand 36 pixels apart, so they are small ones (a wheel is drawn four pixels wider than its `r`, and two of 22 were drawn
+  // one over the other): `r` is the picture's and the sparks' alone, and the rule reads only the zone.
+  const wheelY4 = { kind: 'wheel', id: 'wheelY4', cx: wy.cx * TILE, cy: wy.cy * TILE, r: 12, zone: { ...wy.zone }, need: 400, wants: 'yellow' };
   const wh4 = AT.wheel4;
-  const wheel4 = { kind: 'wheel', id: 'wheel4', cx: wh4.cx * TILE, cy: wh4.cy * TILE, r: 22, zone: { ...wh4.zone }, need: 1400, wants: 'green' };
+  const wheel4 = { kind: 'wheel', id: 'wheel4', cx: wh4.cx * TILE, cy: wh4.cy * TILE, r: 16, zone: { ...wh4.zone }, need: 1400, wants: 'green' };
   const d4 = AT.door4;
   const door4 = { kind: 'bars', id: 'door4', flavour: 'door', from: 'wheel4', ...d4 };
   parts.push(tankY4, wheelY4, tankW4, ...weirs4, wheel4, door4, vine('vine4', v4, PIT, CLIMB, 'left'));
@@ -310,7 +312,7 @@ const SPLITS = [
   { event: 'win', id: 'exit', say: 'EXIT' },
 ];
 
-// The clock a run has to beat for each medal, in seconds, best first: a first guess, to be set from a clean run of the play.
+// The clock a run has to beat for each medal, in seconds, best first: from the play's runs, as the header says.
 const MEDALS = [
   { name: 'gold', time: 205 },
   { name: 'silver', time: 340 },
