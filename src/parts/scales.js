@@ -205,6 +205,11 @@ export default {
       const open = (tx) => look.tile(tx, floor - 1) === 0 && look.tile(tx, floor - 2) === 0 && look.tile(tx, floor) !== 0;
       if (room >= T.playerH + CELL && low < T.playerH + CELL && open(p.x - 1) && open(p.x - 2) && open(p.x + outer) && open(p.x + outer + 1))
         out.push(`${at} bring their ${SIDES[i]} pan down to ${low} pixels over the floor at row ${floor}, and a way runs under it there, from tile ${p.x - 1} to ${p.x + outer}, that a player walks at level: at its lowest it shuts that way; give them less travel, or lower the floor under it`);
+      // A pan raised to a roof is a box a player can be sealed in: one who comes down onto it as it rises sits in it, under whatever is above (a block in
+      // a gap over it), and can leave only by what they can fly through. Two tiles, a player's height and more, are left clear over its walls at its highest.
+      const top = p.rim - s.travel;
+      const shut = [p.x, p.x + outer - 1].find((tx) => [1, 2].some((k) => look.mask(tx * CPT, (top - k) * CPT) & SOLID_PLAYER));
+      if (shut !== undefined) out.push(`${at} raise their ${SIDES[i]} pan to row ${top}, and tile ${shut} over its wall is solid within two tiles of it: a player who comes down onto it as it rises is sealed in it; leave two tiles clear over the pan at its highest, or give it less travel`);
       if (!p.leak) continue;
       const g = Math.round(T.scalesGrate);
       const gx = (p.x + 1) * CPT + Math.floor((s.pan.w * CPT - g) / 2);

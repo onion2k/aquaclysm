@@ -44,6 +44,11 @@
 //     particles; its need is 250); a block in the gap and the pans are level 2.3 s later, the door passable 7.1 s and open 9.9 s (the left pan
 //     431 to 72); with the block taken back the door is under half in 1.6 s. 22 s in a lab was a bigger pan: no wider leak is wanted. The right
 //     pan has no leak, so it keeps what it was given and the door rests at 0.43 after a block is taken back, not at 0.
+//   - A pan raised to the slab over its gap is a box a player can be sealed in: the first rooms two and three had their pans rise to the roof of the
+//     chamber, and a landing play that came down from the gap onto the rising pan sat inside it, under its own block, one run in about thirty
+//     (found by `npm run land`'s play with another builder's on the GPU; the stuck hunt, which sets the player down only at the proof's resting
+//     places, did not see it). A pan's top at its highest is now two or three tiles under the roof (travel 3 and 2, the rims lowered), so the
+//     way out of the pan is sideways. The numbers below are of the first rooms, with the pans at four and three.
 //   - A pan lowered to its stop leaves the way past it a player wide: the first drawing put the right pan of room one at its stop a tile from the
 //     door's wall, and nobody reached the door (tools/reach.mjs). The scales' lint about a way under a pan is silent beside a wall.
 //   - A pan that leaks wants a plain `drain` under it, not a pipe's mouth, which the lint does not count as one (room two's floor is a plain
@@ -110,14 +115,14 @@ export const AT = {
   // Room 2: the spout over the gap over the left pan, the tunnel to the hole over the right pan, the door at the west end.
   t2: 43,
   c2: { y0: 51, y1: 66, floor: 67 },
-  scales2: { kind: 'scales', id: 'scales2', x: 29, y: 52, arm: 6, pan: { w: 4, h: 3 }, travel: 4, need: 250, leak: 'left', heavy: 'right' },
+  scales2: { kind: 'scales', id: 'scales2', x: 29, y: 54, arm: 6, pan: { w: 4, h: 3 }, travel: 3, need: 250, leak: 'left', heavy: 'right' },
   gap2: { x: 22 },
   door2: { x: 12, y: 65, w: 2, h: 2 },
   mouth2: { x: 27, y: 67, w: 35, h: 1 },
   chute2: { x0: 4, x1: 7 },
   // Room 3: the valve, the two tanks, the gap, the tunnel and the pans, the door at the east end.
   c3: { x0: 2, x1: 45, y0: 71, y1: 97, floor: 98 },
-  scales3: { kind: 'scales', id: 'scales3', x: 23, y: 85, arm: 6, pan: { w: 4, h: 3 }, travel: 3, need: 250, leak: 'left', heavy: 'right' },
+  scales3: { kind: 'scales', id: 'scales3', x: 23, y: 86, arm: 6, pan: { w: 4, h: 3 }, travel: 2, need: 250, leak: 'left', heavy: 'right' },
   tankY: { x0: 10, y0: 71, x1: 22, y1: 76, o0: 16, o1: 17 },
   tankW: { x0: 24, y0: 71, x1: 34, y1: 78, o0: 30, o1: 30 },
   gap3: { x: 16, t: 77 },
