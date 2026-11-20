@@ -315,8 +315,8 @@ function build() {
     [40, 77, 4],
     [36, 62, 4],
     [40, 41, 5],
-    [52, 13, 5],
-    [57, 13, 5],
+    [55, 14.2, 5],
+    [58, 14.2, 5],
     [32.5, 55, 5, true],
   ].map(([x, y, stage, gold], i) => ({ kind: 'gem', id: `gem${i + 1}`, x: x * TILE, y: y * TILE, ...(gold ? { gold } : {}), stage }));
   const murals = [

@@ -198,7 +198,8 @@ export const beats = [
       await fly([{ x: px(18), land: true }], 8);
       check('the gem in the pit is taken', await take(4, 14, [{ x: px(21), feet: px(R.r1) - 14, tol: 5, pass: true }, { x: px(25), feet: px(R.r1) + 4, tol: 6, pass: true }]));
       await fly([{ x: px(24), land: true }], 8);
-      await fly([{ x: px(22.5), feet: px(R.r1) - 14, tol: 5, pass: true }, { x: px(18), land: true }], 14);
+      await fly([{ x: px(22.5), feet: px(R.r1) - 12, tol: 6, pass: true }, { x: px(20.5), land: true, tol: 3 }], 12);
+      await fly([{ x: px(18.5), feet: px(R.r1) - 14, tol: 4, pass: true }, { x: px(17), land: true, tol: 3 }], 10);
       await fly([{ x: px(13.5), feet: px(R.r1) - 8, tol: 4, pass: true }, { x: px(13.5), land: true, tol: 3 }], 10);
       await fly([{ x: px(10.5), feet: px(R.r1) - 8, tol: 5, pass: true }, { x: px(6), land: true }], 12);
       const valve = await walk(byId.valve1.x + 12, 8);
@@ -394,9 +395,11 @@ export const beats = [
       await walk(px(50), 30);
       const g = byId.blocks.plan[3][0];
       // Between the pans there is no floor (the shaft of the first vine comes up there), so the player flies over it and lands on the pan's west wall.
-      const a = await setBlock(g[0], g[1], [{ x: px(53.5), feet: px(R.r6) - 6, tol: 6, pass: true }, { x: px(53.5), feet: px(R.r6 - 14), tol: 4, pass: true }, { x: px(46.5), feet: px(R.r6 - 14), tol: 3, pass: true }, { x: px(46.5), land: true, tol: 3 }], { x: px(53.5), feet: px(R.r6 - 12) });
+      const a = await setBlock(g[0], g[1], [{ x: px(53.5), feet: px(R.r6) - 6, tol: 6, pass: true }, { x: px(53.5), feet: px(R.r6 - 14), tol: 4, pass: true }, { x: px(46.5), feet: px(R.r6 - 14), tol: 7, pass: true }, { x: px(46.5), land: true, tol: 3 }], { x: px(51), feet: px(R.r6 - 12) });
       wherePlanned(check, 'a block is set in the gap over the left pan', a, planned);
-      await fly([{ x: px(52), feet: px(R.r6 - 10), tol: 6, pass: true }, { x: px(47), land: true }], 14);
+      await fly([{ x: px(51), land: true }], 14);
+      await waitGame(2);
+      await fly([{ x: px(52.5), feet: px(R.r6) - 6, tol: 6, pass: true }, { x: px(50), land: true }], 14);
       const t1 = await read(() => sluice.game.time);
       const opened = await waitFor(() => sluice.game.byId.door7.open >= 0.94, 60);
       check('the stream is carried along the tunnel to the right pan, the needle rises and the door over the vine opens', opened, `${f1((await read(() => sluice.game.time)) - t1)}s after the block; ${JSON.stringify(await read(() => { const q = sluice.game.byId.scales6; return { tilt: +q.tilt.toFixed(2), weight: q.weight.map(Math.round), door: +sluice.game.byId.door7.open.toFixed(2) }; }))}`);
@@ -424,7 +427,7 @@ export const beats = [
       // Back along the floor of the chamber to the leaf, and up the rest of the vine, through the door the needle has opened, to the fountain's floor.
       const up = await climb('vine6', null, 90);
       // The top leaf is on the west of the shaft and the floor of the fountain's room on the east, with the open door's width between: a hop.
-      if (!up.failed) await fly([{ x: px(39), land: true }], 8);
+      if (!up.failed) await fly([{ x: px(37.5), feet: px(R.r7) - 14, tol: 4, pass: true }, { x: px(40), land: true }], 8);
       check('the second vine is climbed to its top and the door over it passed, to the floor of the fountain\'s room', !up.failed, up.failed ?? `${f1(up.took)}s, landed on leaves ${up.landed.join(', ')}`);
       const there = await read(() => ({ y: sluice.game.player.y + 14, on: sluice.game.player.onGround }));
       check('and the player stands on the floor of the fountain\'s room', there.on && Math.abs(there.y - px(R.r7)) < 2, `feet at ${f1(there.y)}, the floor at ${px(R.r7)}`);
