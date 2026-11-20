@@ -19,42 +19,29 @@
 //      which winds the door; down the drop to see the bucket fill and open the gate; through the gate
 //      to the last room, where the well fills under the lift; up the lift to the exit
 //
-// The real controls are held for every walk, flight and float (`hold`, from inside the page, every
-// frame). Between beats the player is not moved: each beat begins where the last left them. What
-// is timed is timed by the game's clock.
+// The real controls are held for every walk, flight and float by the plays' pilot (tools/plays/pilot.js),
+// once every step of the game. Between beats the player is not moved: each beat begins where the last
+// left them. What is timed is timed by the game's clock.
 //
 // It is a set-up and then beats, each begun at a stage of the level (tools/beats.js).
 import { TILE } from '../../src/level.js';
+import { pilotFor } from './pilot.js';
 
 export function setup({ read, byId }) {
   const sensor = (id) => read((id) => Math.round(sluice.sensors[sluice.game.byId[id].slot * 4]), id);
   const f1 = (v) => v.toFixed(1);
-  // Drives the real controls from inside the page, every frame, until `until` (a line of script
-  // about `g`, the game, `t`, the seconds since it began, and `arg`) is true or `most` seconds of the
-  // game's clock have gone. `body` gives the controls for a frame. Gives back how long it took, where
-  // the player is, and `arg`, which `body` may keep things in.
-  const drive = (body, until, most, arg = null) =>
-    read(
-      ([body, until, most, arg]) =>
-        new Promise((done) => {
-          const t0 = sluice.game.time;
-          const test = new Function('g', 't', 'arg', `return ${until}`);
-          const pick = new Function('g', 't', 'arg', 'k', body);
-          const off = { left: false, right: false, jet: false, down: false };
-          const tick = () => {
-            const g = sluice.game;
-            const t = g.time - t0;
-            if (test(g, t, arg) || t > most) {
-              sluice.hold(off);
-              return done({ t, met: !!test(g, t, arg), x: g.player.x, feet: g.player.y + sluice.tuning.playerH, arg });
-            }
-            sluice.hold({ ...off, ...pick(g, t, arg, Math.floor(t / sluice.tuning.step)) });
-            requestAnimationFrame(tick);
-          };
-          tick();
-        }),
-      [body, until, most, arg],
-    );
+  // Every control is the plays' pilot's (tools/plays/pilot.js): decided once every step of the game, in the page, so a press is made on its
+  // step at four times speed as at one. `body` is the text of what gives the controls for a step, from `g` the game, `t` the seconds since it
+  // began, `arg`, and `k` the steps since it began; it goes on until `until` (the text of an expression of the same) holds or `most` seconds
+  // of the game's clock have gone, and gives back how long it took, where the player is, and `arg`, which `body` may keep things in. It is
+  // paced: in the water or falling the game is stepped as at real time, since what the player is told of the water comes a frame or two late.
+  //
+  // It was steered once a frame until 2026-11-20, and failed about one run in five, in spells: with a frame twelve steps long at the trough's
+  // edge the player was through its two tiles of water and its floor of hatch before a frame saw them wet (the trace: steps 26, 38, 50, 62, 74,
+  // feet falling at 280 pixels a second, where a run that crossed was looked at every four steps), and a count made once a frame read a quarter
+  // of what the pump let through. On the pilot it held 18 plays of 18, turn about with the old play, which held 11.
+  const steer = pilotFor({ read }, { paced: true });
+  const drive = (body, until, most, arg = null) => steer.drive(body, until, most, arg);
   // A walk one way, as a player walks: held, with a hop where something is in the way, timed by the
   // game's clock so that it is the same hop at any speed.
   const walk = (dir, until, most) =>
@@ -66,7 +53,8 @@ export function setup({ read, byId }) {
   const pump = () => read(() => ({ drive: sluice.game.byId.lifter.drive, n: Math.round(sluice.sensors[sluice.game.byId.pump.slot * 4]) }));
   // What the pump lets through over `secs` of the game's clock, in particles: the rate the liquid is
   // told each step, its share of its turn in twentieths times its rate, added up; and the least and
-  // the most it was told.
+  // the most it was told. Added up once a step it is 16,500 to 18,400 in thirty seconds (20 runs), at four times speed as at one; added up once a
+  // frame, as it was, it read a quarter of that at four times speed (3,500 to 4,500) and 1,080 in a slow spell, and its bar was 3,000.
   const passed = (secs) =>
     drive(
       'const p = g.byId.lifter; const q = p.drive <= 0 ? 0 : Math.ceil(p.drive * 20) / 20; arg.n += q * p.rate * sluice.tuning.step; arg.lo = Math.min(arg.lo, q); arg.hi = Math.max(arg.hi, q); if (q === 0) arg.still += sluice.tuning.step; return {};',
@@ -238,7 +226,7 @@ export const beats = [
       await waitGame(3);
       const p = await passed(30);
       const off = await read(() => !sluice.game.byId.lever1.on && sluice.game.byId.lever2.on);
-      check('the pump keeps turning on the lifted water alone: the loop keeps itself going', off && p.arg.still < 0.5 && p.arg.n > 3000, `${Math.round(p.arg.n)} particles let through in 30s of the game, its turn between ${p.arg.lo} and ${p.arg.hi}, still for ${f1(p.arg.still)}s`);
+      check('the pump keeps turning on the lifted water alone: the loop keeps itself going', off && p.arg.still < 0.5 && p.arg.n > 12000, `${Math.round(p.arg.n)} particles let through in 30s of the game, its turn between ${p.arg.lo} and ${p.arg.hi}, still for ${f1(p.arg.still)}s`);
       const trough = await read(() => sluice.game.byId.trough.out);
       check('and the small stream, set free, fills the trough', trough > 0.6, `${trough.toFixed(2)} full`);
       await shot('4-loop');
