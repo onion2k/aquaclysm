@@ -1,6 +1,6 @@
 # Eight to ten: three tall levels, down, up, and down and back
 
-State: building, part 4 of 5.
+State: building, part 5 of 5.
 
 Agreed by the user in plan mode on 2026-11-19. Agreeing it is not a go-ahead to build: building
 is asked for apart, on `sonnet`, by the `builder` agent, a part at a time. Drawn up from `main` at
@@ -92,7 +92,7 @@ Decided by me, each written so it can be said no to:
 
 - [x] P. The user picks from a sheet: a false wall's look, and level ten's outline
 - [x] F. The false wall, a new kind
-- [ ] L8. Level eight, Counterweight: down, the scales, the first secret
+- [x] L8. Level eight, Counterweight: down, the scales, the first secret
 - [x] L9. Level nine, Greenhouse: up, the vine
 - [ ] L10. Level ten, Confluence: down and back, everything, the second secret
 
@@ -333,6 +333,72 @@ colour. Room four's green goes down its pipe and comes out at the foot as yellow
 nothing counts it.
 
 Out of scope: two pairs of scales chained; a pan held by ice; a crate as a weight.
+
+**Built on 2026-11-20,** by a builder on Sonnet in a worktree, in eleven commits (`db29edd` to
+`76c9318`) and a merge of `main` with level nine in it (`b70e3f6`), and read by the session that
+merged it, which changed one line of its stages. As specified, but for these:
+
+- **The dyes are room three and the ride is room four,** and the foot is under the ride. A way
+  on from a ledge up a hall to a room under that hall crosses the hall and cuts it in two: the
+  first drawing did, down a pillar, and a player who landed from the chute above flew to the
+  ledge. The way on is now a chute down the rock beside the pans' columns.
+- **The ride is 22 tiles, not 26:** a pair that lifts 26 has an arm of 27 and hangs its pans at
+  the walls of a level 64 wide. 22 tiles is 176 pixels against a held burn's 158.4, so the
+  margin is 17.6 pixels and not the 40 this plan asks of a wall; the proof holds that the top is
+  not come to from the shelf. **The false wall's way in is at the height of the way on,** across
+  the pan from it, not four tiles higher: the ride that goes on is the ride that finds it.
+- **Room three's colours come from two tanks of its own, opened by one valve,** not from the
+  stream: a stream that comes by a pipe cannot be held until a valve is opened. So the stream
+  goes down as far as the hall, and there are three pipes, not four.
+- **The scales' answer to a block taken back is shown in the hall, not in room two:** a pan
+  risen to the slab hides the block set over it.
+- **The right pan of the dyes' room turns green by itself,** 104 to 139 seconds after the valve
+  with no block set (7 starts of 8), from a trickle of yellow over the tunnel's weirs. The door
+  does not open and the yellow's pan stays yellow, 10 starts in 10 over 180 seconds. But the
+  room's sign that both streams are in one pan is given, late, to a player who has done nothing.
+  It is not mended.
+- **A rule was added to the scales' lint:** two tiles clear over a pan at its highest. A pan
+  raised to a roof is a sealed box, and the play sat a landing player in one, under their own
+  block, about one run in thirty. Rooms two and three now stop two and three tiles under theirs.
+  `tools/lint/scales.js` has the made-up level that breaks it.
+
+What it measured first: a two-tile door passes a player at a tilt of 0.85 and not at 0.8, and a
+level pair leaves it shut (in Node); a leaking pan four by three comes level 2.3 seconds after
+the block, so no wider leak is wanted; the ride is 4.4 seconds, and the near pan is at the top
+11 to 13 seconds after the block, the player on it within 3. In the dyes' room the water's mouth
+over the tunnel's end turned the yellow's pan green in 3 seconds, and has a shaft of its own;
+splash between the pans spoiled 10 starts of 12, and none of 32 with a rib hung between them.
+Sensors 17 of 32, sources 6 of 16, 12,920 particles. The GPU's time for a frame, from the panel,
+with the other builder on it: 2.1 to 4.3 ms (level six, the same day, 2.4 to 10.3).
+
+**Its proofs:** `checkLevel` silent; the proof of all six stages; the play won 3 times in 3 at
+speed 4 (244.3 to 249.5 s) and once at speed 1 (245.4 s), every gem and all three sprouts; one
+short held 180 seconds in room two and in the hall, 3 starts in 3 each, and in the dyes' room
+as above; the stuck hunt found nothing (283 places asked from, none lost), having first caught
+two faults that were mended; every room looked at, at both sizes.
+
+**Changed by the merging session:** the stages left the golden gem out of what each stage
+before the ride must not reach. It is in now, and the proof holds it (19 lines, none failing).
+After it the quick check held (1,686 lines) and the level's play won once more (249.6 s).
+
+**The landing runs,** in the builder's worktree, on the GPU. The first stopped at the quick
+check, on the new mural drawing a rectangle of no height, which was mended. The second, of
+`b70e3f6`, the branch with `main` and level nine merged in: 40 min 44 s, 22 of 23 stages held,
+**red on level five's play** ("what the bucket runs over fills the well under the last lift",
+60 s waited), which then held alone 3 times in 3.
+
+- **Level five's play was then counted by the merging session,** one play at a time on the GPU
+  at four times speed, 114 plays in 85 minutes. It failed 24 times, 22 of them at one line, "the
+  trough is crossed afloat" (25 s and not across). On the branch from its worktree, 3 of 12
+  failed; on `main` at `57156cb`, 5 of 12 from a worktree and 4 of 12 from the main checkout.
+- At the two commits before level nine landed it held 24 of 24, which looked like level nine's
+  doing. It was not: with either half of that change taken out it still failed (4 of 10 and 2
+  of 10, against 1 of 10 as it stood), and played turn about, `9b62e4d` failed 2 of 12 and
+  `57156cb` 3 of 12. The 24 that held were eleven minutes in a row by the clock.
+- So **level five's play is unsteady at its trough at every commit tried, in spells, and
+  neither level eight nor level nine is the cause.** Why is not known. It is in `CLAUDE.md`
+  under what is not held. The failing check is one the change's files ask for, so the push
+  waited on the user, who said "Merge and push" with the counts before them.
 
 ### L9. Level nine, Greenhouse: the vine, going up
 

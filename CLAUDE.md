@@ -534,7 +534,26 @@ Every path a new thing can reach:
   over the gems and dissolved in eight dithered steps over `wallFade` seconds of the game's clock, cut at once with motion still
   (`view.motion`). It paints nothing into the level's art, which `tools/drawn.mjs` allows a part whose `own` has `frames`, `x`
   and `y`; it has no ink of its own, and a metal tile beside it shows a pixel of the cover's ink. A level that wants a hidden
-  gem's glint seen covers the way in alone and leaves the gem outside the box. No level uses it yet.
+  gem's glint seen covers the way in alone and leaves the gem outside the box. Level eight uses it, for its golden gem.
+- **Level eight, Counterweight, is the first level of the scales** (`src/levels/eight.js`, its header says each finding with its numbers).
+  **A door wired `from` a pair of scales is their needle:** it is as far open as the tilt, so a two-tile door passes a player at a tilt of 0.85
+  (13.6 of 16 pixels; 0.8 is shut) and a level pair (0.5) leaves it shut, which is the whole of the lesson. **A pan lowered to its stop leaves
+  the way past it a player wide:** beside a wall it left a one-tile slot, which `tools/reach.mjs` found as a door nobody reached, where the
+  scales' own rule about a way under a pan is silent (it wants open floor on both sides). **A pan that leaks wants a plain `drain` under it,**
+  not a pipe's mouth: the rule does not count a mouth as one. **A pan raised to the slab over its gap hides a block set in the gap:** the pan's
+  box is sealed from below, so the block is not taken back there, and a room that wants the scales' answer to a block taken back has the gap
+  where a player can reach it at every tilt (the hall's). **A ride is begun by water, so the rider is on the pan before it comes:** the block
+  is set and the player walks to the pan (it rises 40 pixels a second, 22 tiles in 4.4 s, and the stream is 6 seconds from the block to the far
+  pan); a stage that begins on a pan has its `from` on the rim. **A way on from a ledge up a hall must not cross the hall,** or it cuts it in
+  two (the first drawing's chute did, down a pillar): it runs down rock beside the pans' columns to a room under the pits, which is why the ride is
+  last. **A source's mouth over the far end of a run sends its splash the length of it:** a tank of water over the end of the yellow's tunnel turned
+  the left pan green in three seconds with no block set; its mouth has a shaft of its own, and a rib hangs between the pans (the water's stream
+  breaks over its pan's rim and crosses six tiles: 10 starts of 12 spoiled without the rib, none of 32 with it). A pan that keeps what it is given
+  is turned green by the trickle that comes over a tunnel's weirs, 104 to 139 s after the valve: nothing a door weighs, and a vessel that wants a
+  colour must not be left with it. `tools/reach.mjs`'s "one tank of fuel" is measured
+  from the start under the first room's ceiling and is not the pack's, and a gem is reached by the magnet too (one 15 tiles up by a pack
+  that climbs 16). **A pan raised to the roof is a box a player is sealed in** (a landing play sat in it, under its own block, one run
+  in about thirty): the scales' lint now asks two tiles clear over a pan at its highest, and rooms two and three raise theirs to two and three tiles under the roof.
 - **Level nine, Greenhouse, is the first level whose way is up** (`src/levels/nine.js`, 64 by 180: five rooms, each a low cave and the
   shaft of its vine, and a terrace in the sun with the exit; its header says each with its numbers). A climb is 28 tiles with nothing to
   stand on in it until its vine has grown (`need` 24, a tank 8 by 8 with a wall behind its stream, a run of 18 tiles at the most), and
@@ -624,6 +643,12 @@ baseline or a tolerance. Each was seen to fail with a bug put back.
   a builder's landing run, which is in a worktree, fails on that play about one time in four by no fault of its change: a play
   that fails there is counted beside `main`'s own code played from a worktree too, before it is believed, and both are said. The other
   levels' plays were not counted.
+- **Level five's play fails at its trough about one run in five, in spells, and why is not known.** Counted on 2026-11-20, one play at
+  a time on the GPU at four times speed: 24 of 114 failed, 22 of them at "the trough is crossed afloat" (25 seconds and not across; the
+  trough 0.95 to 0.97 full as in a run that held). It is not the place it is played from (4 of 12 failed from the main checkout, 5 of 12
+  from a worktree), and not a commit: `main` before and after level nine, turn about, failed 2 and 3 of 12. But 24 held in a row over
+  eleven minutes between spells that failed one in three, so a count of one commit after another says nothing: **two things are counted
+  turn about, or not compared.** A landing run that is red on it alone is run again alone, and both are said.
 - **Undertow has not been finished by a person since its dive was changed.** A script now reaches the deep's
   floor in one dive with a quarter of the tank left and burns the lid in one; the two overhangs are rests no
   one needs, and the golden gem under them is no harder than the floor. Whether the level is now too easy, or
