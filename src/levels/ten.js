@@ -19,19 +19,20 @@ const RISE = R.r7 - R.terrace + 1;
 const WALL = { x0: 30, x1: 33 };
 
 export const AT = {
-  // 1. Dyes, blocks, a wheel (the left of the level, entered from the terrace by the hole at the right, left by the door in the pit at the left).
-  hole: { x0: 27, x1: 29 },
-  valve1: { x: 24 },
-  tankY1: { x0: 16, y0: 18, x1: 25, y1: 27, o0: 20, o1: 21 },
-  tankW1: { x0: 1, y0: 18, x1: 8, y1: 27, o0: 3, o1: 4 },
-  gap1: { x: 20, y: 32 },
-  weirs1: [16, 12],
-  wheelY1: { cx: 8, cy: 34, zone: { x: 7, y: 32, w: 3, h: 4 } },
-  wheel1: { cx: 4.5, cy: 34, zone: { x: 2, y: 32, w: 5, h: 4 } },
-  door1: { x: 2, y: 36, w: 2, h: 2 },
-  // 2. Scales, blocks, dyes (level eight's dyes' room, moved 32 rows up and four tiles left; the landing strip is its west).
+  // 1. Dyes, blocks, a wheel (nine's fourth room moved eight tiles left: entered from the terrace by the hole at the west, and left by the door in
+  // the floor where it lands, which no water falls on: the yellow runs east, away from it, and the player has only to set the block and wait).
+  hole: { x0: 2, x1: 4 },
+  valve1: { x: 6 },
+  tankY1: { x0: 6, y0: 18, x1: 15, y1: 27, o0: 10, o1: 11 },
+  tankW1: { x0: 22, y0: 18, x1: 29, y1: 27, o0: 25, o1: 26 },
+  gap1: { x: 10, y: 32 },
+  weirs1: [15, 19],
+  wheelY1: { cx: 23.5, cy: 34, zone: { x: 22, y: 32, w: 3, h: 4 } },
+  wheel1: { cx: 26.5, cy: 34, zone: { x: 25, y: 32, w: 4, h: 4 } },
+  door1: { x: 2, y: 32, w: 2, h: 2 },
+  // 2. Scales, blocks, dyes (level eight's dyes' room, moved 32 rows up and four tiles left; the player lands in its west nook and leaves by the door in that nook's floor).
   valve2: { x: 7 },
-  scales2: { kind: 'scales', id: 'scales2', x: 19, y: 54, arm: 6, pan: { w: 4, h: 3 }, travel: 2, need: 250, leak: 'left', heavy: 'right' },
+  scales2: { kind: 'scales', id: 'scales2', x: 19, y: 54, arm: 6, pan: { w: 4, h: 3 }, travel: 1, need: 250, leak: 'left', heavy: 'right' },
   tankY2: { x0: 6, y0: 39, x1: 18, y1: 44, o0: 12, o1: 13 },
   tankW2: { x0: 20, y0: 39, x1: 30, y1: 46, o0: 26, o1: 26 },
   gap2: { x: 12, t: 45 },
@@ -112,28 +113,30 @@ function build() {
   cut(2, 2, 29, R.terrace - 1);
   cut(34, 2, 61, R.r7 - 1);
 
-  // ---- 1. Dyes, blocks, a wheel. The hole from the terrace lands at the east end of a corridor four rows tall; the yellow's tank is carved in the
-  // rock over it, the water's over the pit at its west end, and the way down is a door in the floor of the pit.
+  // ---- 1. Dyes, blocks, a wheel. The hole from the terrace lands at the west end of a corridor four rows tall; the yellow's tank is carved in the
+  // rock over it, the water's over the pit at its east end, and the way down is a door in the floor of the pit.
   cut(A.hole.x0, R.terrace, A.hole.x1, R.r1 - 5);
-  cut(10, R.r1 - 4, 29, R.r1 - 1);
-  cut(2, R.r1 - 4, 9, R.r1 + 3);
+  cut(2, R.r1 - 4, 21, R.r1 - 1);
+  cut(22, R.r1 - 4, 29, R.r1 + 3);
   const g1 = A.gap1;
   cut(g1.x, g1.y, g1.x + 1, g1.y + 4);
   drain(g1.x, g1.x + 1, g1.y + 5);
-  // The gap is in a shaft as nine's fourth room's is: shut at its east but for a hatch the player walks through, and open at its west in the two rows over the floor.
-  fill(g1.x + 2, R.r1 - 4, g1.x + 2, R.r1 - 3, ROCK);
-  fill(g1.x + 2, R.r1 - 2, g1.x + 2, R.r1 - 1, HATCH);
+  // The gap is in a shaft as nine's fourth room's is: shut at its west but for a hatch the player walks through, and open at its east in the two rows over the floor.
   fill(g1.x - 1, R.r1 - 4, g1.x - 1, R.r1 - 3, ROCK);
+  fill(g1.x - 1, R.r1 - 2, g1.x - 1, R.r1 - 1, HATCH);
+  fill(g1.x + 2, R.r1 - 4, g1.x + 2, R.r1 - 3, ROCK);
   const tY1 = tankOf('tankY1', 'valve1', A.tankY1, 'yellow');
   // The water tank is opened by the wheel that wants yellow, as nine's is: with both wired to the valve a few drops of yellow reached the well in
   // the foot in 18 s of 2 starts with no block set (the foot's measurement, in the header).
   const tW1 = tankOf('tankW1', 'wheelY1', A.tankW1);
-  drain(4, 5, R.r1 + 4);
-  // The way down is a door in the pit's floor: bars come down from the top of their box, so shut they are a floor, and a player falls through only when they are wound out.
+  // The pit's floor is rock under the wheel that wants yellow, so that the yellow runs on to meet the water, and drain past it.
+  drain(26, 29, R.r1 + 4);
+  // The way down is a door in the floor at the west end of the corridor, where the hole from the terrace lands: bars come down from the top of their box,
+  // so shut they are a floor, and a player falls through only when they are wound out.
   cut(A.door1.x, A.door1.y, A.door1.x + 1, A.door1.y + 1);
-  cut(2, R.r1 + 6, 3, R.r2 - 28);
+  cut(2, R.r1 + 2, 3, R.r2 - 28);
   parts.push({ kind: 'valve', id: 'valve1', x: A.valve1.x * TILE, y: R.r1 * TILE - 16, w: 16, h: 16 });
-  parts.push(tY1, ...weirsOf(A.weirs1.map((x) => ({ x, y: R.r1 - 1, h: 1 })), 'weir1-'), tW1);
+  parts.push(tY1, ...weirsOf(A.weirs1.map((x) => ({ x, y: R.r1, h: 1 })), 'weir1-'), tW1);
   const wy1 = A.wheelY1;
   const w1 = A.wheel1;
   parts.push({ kind: 'wheel', id: 'wheelY1', cx: wy1.cx * TILE, cy: wy1.cy * TILE, r: 8, zone: { ...wy1.zone }, need: 400, wants: 'yellow' });
@@ -141,7 +144,7 @@ function build() {
   parts.push({ kind: 'bars', id: 'door1', flavour: 'door', from: 'wheel1', ...A.door1 });
 
   // ---- 2. Scales, blocks, dyes. Level eight's dyes' room: a tank of yellow and one of water in a mass of rock over two pans, a gutter between, a rib
-  // between the pans. The player lands on the strip at its west and leaves by the door in that strip's floor.
+  // between the pans. The player lands in the nook at its west and leaves by the door in that nook's floor.
   cut(2, R.r2 - 27, 29, R.r2 - 1);
   fill(6, R.r2 - 27, 31, R.r2 - 14, ROCK);
   const ty2 = A.tankY2;
@@ -215,7 +218,7 @@ function build() {
   parts.push(tYF, tWF);
   const wyF = A.wheelYF;
   parts.push({ kind: 'wheel', id: 'wheelYF', cx: wyF.cx * TILE, cy: wyF.cy * TILE, r: 12, zone: { ...wyF.zone }, need: 400, wants: 'yellow' });
-  parts.push(...weirsOf(A.weirsF.map((x) => ({ x, y: F - 1, h: 1 })), 'weirF'));
+  parts.push(...weirsOf(A.weirsF.map((x) => ({ x, y: F, h: 1 })), 'weirF'));
   // The rim of the well is a part for the rules' flood, as a weir is: what runs over it goes into the mouth of the pump.
   parts.push({ kind: 'bars', id: 'rimF', flavour: 'door', from: 'exit', ...A.rimF });
   parts.push({ kind: 'well', id: 'well', ...A.well, wants: 'green' });
@@ -295,8 +298,8 @@ function build() {
   const gems = [
     [10, 13, 0],
     [22, 12, 0],
-    [14.5, 29.5, 0],
-    [5, 33, 0],
+    [17, 29.5, 0],
+    [25, 33, 0],
     [4, 55, 1],
     [27.5, 63, 1],
     [8, 60, 1],
