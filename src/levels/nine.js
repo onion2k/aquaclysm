@@ -63,9 +63,9 @@
 //     with the lever left alone, 3 in 3, the first vine full and the second drinking nothing; the second with no block, 3 in 3, the
 //     vine at its far end not drinking.
 //
-// Medals are from the play (tools/plays/nine.mjs, GPU, 2026-11-20): four runs at speed 4 won in 226.5 to 230.4 seconds and one at
-// speed 1 in 228.7, every gem and the golden one, three of them waiting thirty seconds to see that nothing opens; gold is a little under
-// that, silver half as long again and bronze twice. No person has played against them.
+// Medals are from the play (tools/plays/nine.mjs, GPU, 2026-11-20): seven runs at speed 4 won in 225.7 to 230.4 seconds and two at
+// speed 1 in 224.6 and 228.7, every gem and the golden one, each waiting thirty seconds three times to see that nothing opens; gold is
+// a little under that, silver half as long again and bronze twice. No person has played against them.
 import { sheet, maskOf, TILE, ROCK, HATCH, GLASS, GRATE, EMPTY } from './grid.js';
 import { T } from '../tuning.js';
 
@@ -79,7 +79,7 @@ const NEED = 24;
 
 export const AT = {
   // 1. Met alone.
-  valve1: { x: 7 },
+  valve1: { x: 8 },
   vine1: { x: 14 },
   tank1: { x0: 24, x1: 33, y0: 159, y1: 168, o0: 28, o1: 29 },
   sprout1: { x: 20 },
@@ -290,7 +290,7 @@ function build() {
     tiles,
     size,
     base: maskOf(tiles, size.w, size.h),
-    start: { x: 4 * TILE, y: F[1] * TILE - T.playerH },
+    start: { x: 11 * TILE, y: F[1] * TILE - T.playerH },
     parts: [...parts, blocks, ...sprouts, ...gems.map(({ stage, ...m }) => m), exit, ...murals, ...lamps],
     assumes: ['twin', 'magnet'],
     stages: stages(gems),
