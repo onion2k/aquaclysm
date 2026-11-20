@@ -48,7 +48,9 @@
 //     chamber, and a landing play that came down from the gap onto the rising pan sat inside it, under its own block, one run in about thirty
 //     (found by `npm run land`'s play with another builder's on the GPU; the stuck hunt, which sets the player down only at the proof's resting
 //     places, did not see it). A pan's top at its highest is now two or three tiles under the roof (travel 3 and 2, the rims lowered), so the
-//     way out of the pan is sideways. The numbers below are of the first rooms, with the pans at four and three.
+//     way out of the pan is sideways. The numbers below are of the first rooms, with the pans at four and three; as built (travel 3 and 2, four plays),
+//     the second door opens 4.4 to 5.6 s after the block, the dyes' door 3.1 to 4.1 s, the hall's near pan is at the top 10.9 to 13.3 s after the hall's
+//     block, and the pans are coming down 22.6 to 24.3 s after it is taken back.
 //   - A pan lowered to its stop leaves the way past it a player wide: the first drawing put the right pan of room one at its stop a tile from the
 //     door's wall, and nobody reached the door (tools/reach.mjs). The scales' lint about a way under a pan is silent beside a wall.
 //   - A pan that leaks wants a plain `drain` under it, not a pipe's mouth, which the lint does not count as one (room two's floor is a plain
@@ -323,7 +325,7 @@ const SPLITS = [
 ];
 
 // The clock a run has to beat for each medal, in seconds, best first, set as plans/levels.md says from the builder's own clean runs: tools/plays/eight.mjs
-// on the GPU, 2026-11-20, four runs in a row reached the exit, three at speed 4 in 245.1 to 252.6 seconds and one at speed 1 in 243.4, with every gem and
+// on the GPU, 2026-11-20, four runs in a row reached the exit, three at speed 4 in 244.3 to 249.5 seconds and one at speed 1 in 245.4, with every gem and
 // every bloom, the golden gem among them (the play waits thirty seconds three times to see that nothing opens with a block short, and twenty-five for the
 // far pan to leak); gold a little under that, silver half as long again and bronze twice. No person has played against these.
 const MEDALS = [
