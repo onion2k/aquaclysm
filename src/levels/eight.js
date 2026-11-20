@@ -52,6 +52,11 @@
 //     through the open gap, and the left pan was green in three seconds (262 of 346) with no block set. Its mouth now has a shaft of its own beside
 //     the hole. As built: left 303 to 366 yellow and none green for twenty-six seconds, the right pan blue; with the block the door is passable
 //     5 s on and open at 9, the right pan green (243 to 326 of 360).
+//     A second spoiling, found by the play in one start of three (the pan beside it was pure, the yellow's pan was green by the valve's 14th second
+//     with no block set) and then by restarting the room: the water's stream breaks over the right pan's rim and its droplets cross the six tiles
+//     to the yellow's pan, and a trace of water turns all the yellow green. Twenty seconds from the valve, restarted twelve times, 10 starts were
+//     spoiled (a tile hanging in the tunnel between its weirs was in already); with a rib of rock hung between the pans, to 24 pixels over the floor,
+//     none in 32 (12 then 20). The rib is the dyes' room's, and a splash crosses further than six tiles.
 //   - The ride: 40 pixels a second is 4.4 s for 22 tiles. From a block set in the hall the first of the stream is in the far pan about 6.5 s
 //     later, so the near pan is at the top 11 to 12 s after the block (five runs), and the player, who must be on the pan before it starts, walks
 //     from the shelf under the gap to the pan in about 3 s. A player who misses it takes the block back (it can be reached from the shelf at every
@@ -70,7 +75,7 @@ const RUN = 12;
 const GUTTER = 4;
 const WEIR_GAP = 1;
 
-function gutter({ cut }, { x, t, weirs, run = RUN }) {
+function gutter({ cut, fill }, { x, t, weirs, run = RUN, baffle = false }) {
   const y = t + SHAFT;
   const hole = x + run;
   cut(x, t, x + 1, y - 1);
@@ -78,6 +83,9 @@ function gutter({ cut }, { x, t, weirs, run = RUN }) {
   cut(x, y, x + 1, y + 1);
   cut(hole, y, hole + 1, y + 1);
   for (const off of [0, 5]) weirs.push({ x: x + 2 + off, y, h: GUTTER - WEIR_GAP });
+  // A run that must not leak by a splash has a tile hanging from its roof between the weirs, its foot level with their tops (level seven's cure):
+  // what crosses must go over a weir, down under the tile and over the other.
+  if (baffle) fill(x + 4, y - GUTTER, x + 5, y - GUTTER, ROCK);
   return { a: { x, y }, hole: { x: hole, y } };
 }
 
@@ -176,8 +184,11 @@ function build() {
   fill(tw.o0, tw.y1, tw.o1, tw.y1, GRATE);
   // The water's own shaft, one tile wide, comes down beside the tunnel's hole to the right pan's far side and takes nothing from the tunnel's run.
   cut(A.tankW.o0, A.tankW.y1 + 1, A.tankW.o1, 84);
-  const g3 = gutter({ cut }, { x: A.gap3.x, t: A.gap3.t, weirs, run: 11 });
+  const g3 = gutter({ cut, fill }, { x: A.gap3.x, t: A.gap3.t, weirs, run: 11, baffle: true });
   const weirs3 = weirs.splice(0);
+  // A rib hung from the mass between the pans, to a tall player's height over the floor, that keeps the splash of one pan from the other: the water's
+  // stream broke over the right pan's rim and its droplets crossed the six tiles to the yellow's pan, and a drop of water turns all of it green.
+  fill(22, 85, 23, 94, ROCK);
   cut(A.door3.x, A.door3.y, A.door3.x + 1, A.door3.y + 1);
   cut(48, 92, 53, 97);
   drain(c3.x0, c3.x1, c3.floor);
