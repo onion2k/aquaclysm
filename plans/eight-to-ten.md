@@ -1,6 +1,6 @@
 # Eight to ten: three tall levels, down, up, and down and back
 
-State: building, part 4 of 5.
+State: building, part 5 of 5.
 
 Agreed by the user in plan mode on 2026-11-19. Agreeing it is not a go-ahead to build: building
 is asked for apart, on `sonnet`, by the `builder` agent, a part at a time. Drawn up from `main` at
@@ -92,7 +92,7 @@ Decided by me, each written so it can be said no to:
 
 - [x] P. The user picks from a sheet: a false wall's look, and level ten's outline
 - [x] F. The false wall, a new kind
-- [ ] L8. Level eight, Counterweight: down, the scales, the first secret
+- [x] L8. Level eight, Counterweight: down, the scales, the first secret
 - [x] L9. Level nine, Greenhouse: up, the vine
 - [ ] L10. Level ten, Confluence: down and back, everything, the second secret
 
@@ -398,7 +398,7 @@ check, on the new mural drawing a rectangle of no height, which was mended. The 
 - So **level five's play is unsteady at its trough at every commit tried, in spells, and
   neither level eight nor level nine is the cause.** Why is not known. It is in `CLAUDE.md`
   under what is not held. The failing check is one the change's files ask for, so the push
-  waited on the user.
+  waited on the user, who said "Merge and push" with the counts before them.
 
 ### L9. Level nine, Greenhouse: the vine, going up
 
