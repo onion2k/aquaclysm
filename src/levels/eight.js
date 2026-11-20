@@ -1,0 +1,317 @@
+// Level eight, Counterweight: the scales, in a tall level that goes down (64 tiles across and 180 down, as level six is). A pair of scales
+// answers the water in its pans all the time, and in every room the way on is shut until the scales say so: a door wired from them, which is
+// their needle, rising as the pan the water falls in sinks and standing half shut when the pans are level, which is shut to a player of
+// fourteen pixels. It assumes the twin burner and the magnet, as five, six and seven do, and the player holds three blocks.
+//
+// One stream goes down the level from a tank on the terrace in the sun, and a room hands it on by a pipe (the floor of room one, and the
+// right of the floor of room two, are the mouths of the pipes that lay its water at the head of the next).
+//
+//   1. met alone    a valve opens the tank; its stream falls into the right pan of the first scales, the pan sinks and the door rises
+//                   as it does, in one screen. Nothing else to do
+//   2. asked for    the stream falls through a gap in a slab into the left pan, which leaks: the door stays shut. A block in the gap
+//                   stands the stream on it and carries it along a tunnel to a hole over the right pan. The left pan empties, the right
+//                   fills, the door opens; the block taken back, the left fills and the door shuts again
+//   3. two colours  a valve opens a tank of yellow over the left pan and one of water over the right: the pans are level, the door
+//                   half shut. A block in the gap over the left pan sends the yellow along a tunnel into the right pan, where it meets
+//                   the water and turns it green; the left pan leaks and lightens, and the door opens
+//   4. ridden       a wide pair in a hall thirty tiles tall. A block in a gap in rock hung from the ceiling sends the stream by a pipe
+//                   to the far pan (the right), which sinks, and the near pan (the left) carries the player up twenty-two tiles, out of a
+//                   held burn's reach, to a doorway in the west and the chute down to the foot, the exit. At the top of the same ride, on
+//                   its other side, a false wall in the rock, and behind it the golden gem
+//
+// Where it is not what plans/eight-to-ten.md drew, and why (each on the real liquid, or in Node, as said):
+//   - the ride and the dyes are swapped: the ride is the fourth room and the dyes the third. A ride of 26 in a hall 64 wide leaves no room
+//     on either side for a way on, and a way on from the ledge down to a room under the hall must cross the hall, which cuts it in two (the
+//     first drawing did, and put the platform where a player who lands from the chute above reaches it by flying): with the ride last, the way
+//     on is a chute down the rock at the side of the hall to the foot, which is under the pits and needs no crossing
+//   - the ride is 22 tiles (arm 23, travel 22), not 26 (arm 27 would hang the pans at the walls), and the way on and the false wall's way in
+//     are at the same height, the pan's top, one on each side of it; a held burn, measured by tools/reach.mjs, climbs 130 pixels (16.3 tiles)
+//   - room three's two colours come from tanks of its own, opened by one valve, and not from the stream: a stream that comes by a pipe cannot
+//     be held until a valve is opened without a pipe that is pumped (which keeps all it is given while still) or a gate its water piles against
+//   - the stream goes down no further than the hall: the floor of the dyes' room is a plain drain, the colours go home as their own liquids
+//     (green comes back yellow and water, which is how a drain lays it), and nothing is counted below
+import { sheet, maskOf, TILE, ROCK, HATCH, GRATE, EMPTY } from './grid.js';
+import { T } from '../tuning.js';
+
+// The rows of a shaft over a slab, and of the tunnel over it, and the weirs, as level six has them: the shaft a tank or a spout fills, the
+// slab two tiles thick with a gap in it for a block, a tunnel a tile or four over the slab the water is run along when the gap is plugged,
+// and the hole at the far end, twelve tiles on, that it falls through. A weir stops a run and not a splash, and is a part (a door of `bars`
+// that nothing opens), since the rules' flood cannot follow water over a wall drawn in tiles.
+const SHAFT = 6;
+const RUN = 12;
+const GUTTER = 4;
+const WEIR_GAP = 1;
+
+function gutter({ cut }, { x, t, weirs, run = RUN }) {
+  const y = t + SHAFT;
+  const hole = x + run;
+  cut(x, t, x + 1, y - 1);
+  cut(x + 2, y - GUTTER, hole + 1, y - 1);
+  cut(x, y, x + 1, y + 1);
+  cut(hole, y, hole + 1, y + 1);
+  for (const off of [0, 5]) weirs.push({ x: x + 2 + off, y, h: GUTTER - WEIR_GAP });
+  return { a: { x, y }, hole: { x: hole, y } };
+}
+
+export const AT = {
+  // The terrace: the tank on its right, the hole down on its left.
+  tank: { x0: 34, y0: 3, x1: 59, y1: 17, o0: 45, o1: 46 },
+  ground: 18,
+  hole0: { x0: 14, x1: 19 },
+  // Room 1: a pair of small scales under the tank's mouth, the door at the east end.
+  c1: { y0: 20, y1: 37, floor: 38 },
+  scales1: { kind: 'scales', id: 'scales1', x: 38, y: 26, arm: 8, pan: { w: 4, h: 3 }, travel: 4, need: 250, heavy: 'right' },
+  door1: { x: 54, y: 36, w: 2, h: 2 },
+  mouth1: { x: 3, y: 38, w: 51, h: 1 },
+  chute1: { x0: 57, x1: 60 },
+  valve1: { x: 24, y: 38 },
+  // Room 2: the spout over the gap over the left pan, the tunnel to the hole over the right pan, the door at the west end.
+  t2: 43,
+  c2: { y0: 51, y1: 66, floor: 67 },
+  scales2: { kind: 'scales', id: 'scales2', x: 29, y: 52, arm: 6, pan: { w: 4, h: 3 }, travel: 4, need: 250, leak: 'left', heavy: 'right' },
+  gap2: { x: 22 },
+  door2: { x: 12, y: 65, w: 2, h: 2 },
+  mouth2: { x: 27, y: 67, w: 35, h: 1 },
+  chute2: { x0: 4, x1: 7 },
+  // Room 3: the valve, the two tanks, the gap, the tunnel and the pans, the door at the east end.
+  c3: { x0: 2, x1: 45, y0: 71, y1: 97, floor: 98 },
+  scales3: { kind: 'scales', id: 'scales3', x: 23, y: 85, arm: 6, pan: { w: 4, h: 3 }, travel: 3, need: 250, leak: 'left', heavy: 'right' },
+  tankY: { x0: 10, y0: 71, x1: 22, y1: 76, o0: 16, o1: 17 },
+  tankW: { x0: 24, y0: 71, x1: 34, y1: 78, o0: 30, o1: 30 },
+  gap3: { x: 16, t: 77 },
+  door3: { x: 46, y: 96, w: 2, h: 2 },
+  valve3: { x: 40, y: 98 },
+  // Room 4, the hall (R is the row of its shelf, and of the pans' rims when level): the pair of scales with the ride, the stair of a block
+  // that feeds the far pan, the false wall's nook, the way on in the west, and the foot under it.
+  R: 133,
+  scales4: { kind: 'scales', id: 'scales4', x: 35, y: 130, arm: 23, pan: { w: 4, h: 4 }, travel: 22, need: 400, leak: 'right', heavy: 'right' },
+  gap4: { x: 33, t: 111 },
+  spout4: { x: 57, y: 102 },
+  // The foot.
+  exit: { x: 52 },
+};
+// The row of the ride's top, and of the way on and the false wall's way in: the ride's pan comes up to here.
+export const topOf = (A = AT) => A.R - A.scales4.travel;
+
+function build() {
+  const { tiles, fill, tank, drain, size } = sheet(64, 180);
+  const cut = (x0, y0, x1, y1) => fill(x0, y0, x1, y1, EMPTY);
+  fill(0, 0, size.w - 1, size.h - 1, ROCK);
+  const A = AT;
+  const R = A.R;
+  const sc = A.scales4;
+  const top = topOf();
+  const F = R + sc.travel + 11;
+  const weirs = [];
+
+  // The terrace, open to the sky, with the tank on its ground at the right.
+  cut(2, 2, 61, A.ground - 1);
+  cut(A.tank.x0 + 1, A.tank.y0 + 1, A.tank.x1 - 1, A.tank.y1 - 1);
+  const held = tank(A.tank.x0, A.tank.y0, A.tank.x1, A.tank.y1, A.tank.o0, A.tank.o1);
+  fill(A.tank.o0, A.tank.y1, A.tank.o1, A.tank.y1, GRATE);
+  const tank1 = { kind: 'tank', id: 'tank', from: 'valve1', ...held };
+
+  // Room 1: the chamber, the hole down from the terrace, the shaft under the tank's mouth, the door's wall and the alcove past it.
+  const c1 = A.c1;
+  cut(2, c1.y0, 53, c1.y1);
+  cut(A.hole0.x0, A.ground, A.hole0.x1, c1.y0 - 1);
+  cut(A.tank.o0, A.ground, A.tank.o1, c1.y0 - 1);
+  cut(A.door1.x, A.door1.y, A.door1.x + 1, A.door1.y + 1);
+  cut(56, 30, 61, 37);
+  cut(A.mouth1.x, A.mouth1.y, A.mouth1.x + A.mouth1.w - 1, A.mouth1.y);
+  cut(A.chute1.x0, c1.floor, A.chute1.x1, A.c2.y0 - 1);
+
+  // Room 2: the spout, the gap and the tunnel in the slab over the chamber, the chamber, the door's wall at the west and the alcove past it.
+  const c2 = A.c2;
+  const g2 = gutter({ cut }, { x: A.gap2.x, t: A.t2, weirs });
+  const weirs2 = weirs.splice(0);
+  cut(14, c2.y0, 61, c2.y1);
+  cut(A.door2.x, A.door2.y, A.door2.x + 1, A.door2.y + 1);
+  cut(3, 61, 11, 66);
+  cut(A.mouth2.x, A.mouth2.y, A.mouth2.x + A.mouth2.w - 1, A.mouth2.y);
+  // The floor under the pans at the left is a plain drain (what leaks from the left pan, and what slops over it, goes home), the floor from there on the pipe's mouth.
+  drain(14, 26, c2.floor);
+  cut(A.chute2.x0, c2.floor, A.chute2.x1, A.c3.y0 - 1);
+
+  // Room 3: the chamber, its mass of rock over the pans with a tank of yellow and a tank of water cut in it, the gap and the tunnel between
+  // them, the door's wall at the east and the alcove past it, and the chute down into the hall.
+  const c3 = A.c3;
+  cut(c3.x0, c3.y0, c3.x1, c3.y1);
+  fill(10, c3.y0, 35, 84, ROCK);
+  const ty = A.tankY;
+  const tw = A.tankW;
+  cut(ty.x0 + 1, ty.y0 + 1, ty.x1 - 1, ty.y1 - 1);
+  cut(tw.x0 + 1, tw.y0 + 1, tw.x1 - 1, tw.y1 - 1);
+  const heldY = tank(ty.x0, ty.y0, ty.x1, ty.y1, ty.o0, ty.o1);
+  const heldW = tank(tw.x0, tw.y0, tw.x1, tw.y1, tw.o0, tw.o1);
+  fill(ty.o0, ty.y1, ty.o1, ty.y1, GRATE);
+  fill(tw.o0, tw.y1, tw.o1, tw.y1, GRATE);
+  // The water's own shaft, one tile wide, comes down beside the tunnel's hole to the right pan's far side and takes nothing from the tunnel's run.
+  cut(A.tankW.o0, A.tankW.y1 + 1, A.tankW.o1, 84);
+  const g3 = gutter({ cut }, { x: A.gap3.x, t: A.gap3.t, weirs, run: 11 });
+  const weirs3 = weirs.splice(0);
+  cut(A.door3.x, A.door3.y, A.door3.x + 1, A.door3.y + 1);
+  cut(48, 92, 53, 97);
+  drain(c3.x0, c3.x1, c3.floor);
+  cut(49, c3.floor, 52, R - 31);
+
+  // Room 4, the hall. The pans hang in columns of their own: the ride's, at the left, x 9 to 14, and the far pan's, at the right, x 55 to 60, each
+  // open from the ceiling to its pit. West of the ride's column is a block of rock that holds the way on (a doorway in its face at the height of
+  // the ride's top, and a chute from it down to the foot); east of it hangs the nook of the false wall. Hung from the ceiling in the middle is the
+  // stair of a block.
+  cut(2, R - 31, 61, R - 1);
+  cut(9, R, 14, R + sc.travel + 5);
+  cut(55, R, 60, R + sc.travel + 5);
+  fill(2, R - 31, 8, R - 1, ROCK);
+  cut(4, top - 5, 8, top - 1);
+  cut(4, top, 7, F - 1);
+  // The nook: its way in, a hatch two tiles tall in the mass's west face, and its room behind it (the box covers its floor and end wall).
+  fill(15, R - 32, 28, R - 17, ROCK);
+  cut(16, top - 4, 26, top - 1);
+  fill(15, top - 2, 15, top - 1, HATCH);
+  // The stair of a block: a shaft, a gap, a tunnel and a hole, in rock hung from the ceiling.
+  fill(31, R - 32, 48, 118, ROCK);
+  const g4 = gutter({ cut }, { x: A.gap4.x, t: A.gap4.t, weirs });
+  const weirs4 = weirs.splice(0);
+  // The pits under the pans, each with a drain at its foot, and a drain along the shelf (the water that falls to it goes home).
+  drain(9, 14, R + sc.travel + 6);
+  drain(55, 60, R + sc.travel + 6);
+  drain(15, 54, R);
+
+  // The foot: a hall under the pits, and the exit.
+  cut(2, F, 61, F + 10);
+
+  const pipes = [
+    { kind: 'pipe', id: 'pipe1', mouth: { ...A.mouth1 }, spout: { x: A.gap2.x, y: A.t2, to: 'down' }, path: [{ x: 3, y: 39 }, { x: A.gap2.x, y: 39 }, { x: A.gap2.x, y: A.t2 }] },
+    { kind: 'pipe', id: 'pipe2', mouth: { ...A.mouth2 }, spout: { x: A.gap4.x, y: A.gap4.t, to: 'down' }, path: [{ x: 61, y: 69 }, { x: 62, y: 69 }, { x: 62, y: 100 }, { x: A.gap4.x, y: 100 }, { x: A.gap4.x, y: A.gap4.t }] },
+    {
+      kind: 'pipe',
+      id: 'pipe3',
+      mouth: { x: g4.hole.x, y: g4.hole.y + 1, w: 2, h: 1 },
+      spout: { ...A.spout4, to: 'down' },
+      path: [{ x: g4.hole.x + 1, y: g4.hole.y + 2 }, { x: 53, y: g4.hole.y + 2 }, { x: 53, y: R - 31 }, { x: A.spout4.x, y: R - 31 }, { x: A.spout4.x, y: A.spout4.y }],
+    },
+  ];
+
+  const gems = [
+    // The terrace: by the start, and over the tank's hole.
+    [18 * TILE, 15 * TILE, 0],
+    [27 * TILE, 10 * TILE, 0],
+    // Room 1: in the air over the left pan, and in the alcove past the door.
+    [30 * TILE, 22 * TILE, 0],
+    [58 * TILE, 36 * TILE, 1],
+    // Room 2: on the chamber's floor at the east, and in the alcove past the door.
+    [50 * TILE, 62 * TILE, 1],
+    [6 * TILE, 64 * TILE, 2],
+    // Room 3: in the strip the chute lands in, on the chamber's floor, and in the alcove past the door.
+    [6 * TILE, 88 * TILE, 2],
+    [38 * TILE, 92 * TILE, 2],
+    [50 * TILE, 96 * TILE, 3],
+    // The hall: on the shelf, under the stair, and up the ride's column, the last at its top, out of a held burn's reach and a magnet's.
+    [24 * TILE, 130 * TILE, 3],
+    [40 * TILE, 130 * TILE, 3],
+    [12 * TILE, 123 * TILE, 3],
+    [12 * TILE, 118 * TILE, 3],
+    [12 * TILE, (top - 2) * TILE, 4],
+    // The way on: in the doorway's chamber, and in the foot.
+    [6 * TILE, (top - 2) * TILE, 4],
+    [30 * TILE, (F + 8) * TILE, 4],
+    // The golden gem, in the false wall's nook.
+    [22 * TILE + 4, (top - 4) * TILE + 4, 5, true],
+  ].map(([x, y, stage, gold], i) => ({ kind: 'gem', id: `gem${i + 1}`, x, y, ...(gold ? { gold } : {}), stage }));
+  const ground = (tx, row) => [tx * TILE + TILE / 2, row * TILE - T.sproutH / 2];
+  const sprouts = [ground(50, A.c1.floor), ground(38, A.c2.floor), ground(32, A.c3.floor)].map(([x, y], i) => ({ kind: 'sprout', id: `sprout${i + 1}`, x, y }));
+  const lamps = [[10, 26], [24, 26], [44, 26], [24, 58], [50, 58], [8, 62], [10, 76], [38, 80], [30, 90], [44, 90], [24, 112], [46, 124], [24, 126], [40, 126], [6, 108], [24, 108], [20, 170], [40, 170], [56, 170]].map(([tx, ty], i) => ({
+    kind: 'lamp',
+    id: `lamp${i + 1}`,
+    x: tx * TILE + TILE / 2,
+    y: ty * TILE + TILE / 2,
+  }));
+  const parts = [
+    ...pipes,
+    { kind: 'valve', id: 'valve1', x: A.valve1.x * TILE, y: A.valve1.y * TILE - 16, w: 16, h: 16 },
+    tank1,
+    { ...A.scales1 },
+    { kind: 'bars', id: 'door1', flavour: 'door', from: 'scales1', ...A.door1 },
+    { ...A.scales2 },
+    { kind: 'bars', id: 'door2', flavour: 'door', from: 'scales2', ...A.door2 },
+    { kind: 'valve', id: 'valve3', x: A.valve3.x * TILE, y: A.valve3.y * TILE - 16, w: 16, h: 16 },
+    { kind: 'tank', id: 'tankY', from: 'valve3', liquid: 'yellow', ...heldY },
+    { kind: 'tank', id: 'tankW', from: 'valve3', ...heldW },
+    { ...A.scales3 },
+    { kind: 'bars', id: 'door3', flavour: 'door', from: 'scales3', ...A.door3 },
+    { ...A.scales4 },
+    { kind: 'block', id: 'blocks', count: 3, plan: [[[g2.a.x, g2.a.y]], [[g3.a.x, g3.a.y]], [[g4.a.x, g4.a.y]]] },
+    { kind: 'falsewall', id: 'secret', x: 15, y: top - 5, w: 13, h: 6 },
+    ...gems.map(({ stage, ...m }) => m),
+    ...sprouts,
+    ...[...weirs2, ...weirs3, ...weirs4].map((w, i) => ({ kind: 'bars', id: `weir${i + 1}`, flavour: 'door', from: 'exit', x: w.x, y: w.y - w.h, w: 1, h: w.h })),
+    { kind: 'exit', id: 'exit', x: A.exit.x * TILE, y: (F + 11) * TILE - 40, w: 24, h: 40 },
+    { kind: 'mural', id: 'mural-scales', x: 20 * TILE, y: 22 * TILE, show: 'scales' },
+    ...lamps,
+  ];
+  return {
+    tiles,
+    size,
+    base: maskOf(tiles, size.w, size.h),
+    start: { x: 24 * TILE, y: A.ground * TILE - T.playerH },
+    parts,
+    assumes: ['twin', 'magnet'],
+    stages: stages(gems),
+    medals: MEDALS,
+    splits: SPLITS,
+    sky: [{ x: 2, y: 2, w: 60, h: 16 }],
+  };
+}
+
+// Where a run is split, at each of its mechanisms in the order it meets them.
+const SPLITS = [
+  { event: 'doorOpen', id: 'door1', say: 'MET' },
+  { event: 'doorOpen', id: 'door2', say: 'ASKED' },
+  { event: 'doorOpen', id: 'door3', say: 'DYES' },
+  { event: 'win', id: 'exit', say: 'EXIT' },
+];
+
+// The clock a run has to beat for each medal, in seconds, best first: a first guess, to be set from a clean run of the play.
+const MEDALS = [
+  { name: 'gold', time: 150 },
+  { name: 'silver', time: 250 },
+  { name: 'bronze', time: 350 },
+];
+
+function stages(gems) {
+  const at = (n) => gems.filter((m) => m.stage === n && !m.gold).map((m) => m.id);
+  const later = (n) => gems.filter((m) => m.stage > n && !m.gold).map((m) => m.id);
+  const box = (x0, y0, x1, y1) => [x0 * TILE, y0 * TILE, x1 * TILE, y1 * TILE];
+  const R = AT.R;
+  const top = topOf();
+  const F = R + AT.scales4.travel + 11;
+  const chamber1 = { say: 'the first chamber', rest: box(2, 20, 53, 38) };
+  const alcove1 = { say: 'the alcove past the first door', rest: box(56, 30, 62, 38) };
+  const chamber2 = { say: 'the second chamber', rest: box(14, 51, 62, 67) };
+  const alcove2 = { say: 'the alcove past the second door', rest: box(3, 61, 12, 67) };
+  const chamber3 = { say: 'the third chamber', rest: box(2, 71, 46, 98) };
+  const alcove3 = { say: 'the alcove past the third door', rest: box(48, 92, 54, 98) };
+  const hall = { say: 'the hall', rest: box(15, R - 31, 55, R) };
+  const doorway = { say: 'the doorway at the top of the ride', rest: box(4, top - 5, 9, top) };
+  const foot = { say: 'the foot of the level', rest: box(2, F, 62, F + 11) };
+  const W1 = ['valve1', 'tank', 'scales1'];
+  const W2 = [...W1, 'scales2'];
+  const W3 = [...W2, 'valve3', 'tankY', 'tankW', 'scales3'];
+  const W4 = [...W3, 'scales4'];
+  // On the ride's pan at the top of its climb, on the rim of its west wall.
+  const aloft = { x: 9 * TILE, y: top * TILE - T.playerH };
+  return [
+    { name: 'start', worked: [], reach: ['valve1', chamber1, ...at(0)], not: [alcove1, chamber2, alcove2, chamber3, alcove3, hall, doorway, foot, 'exit', ...later(0)] },
+    { name: 'the first door open', worked: W1, reach: [alcove1, chamber2, ...at(1)], not: [alcove2, chamber3, alcove3, hall, doorway, foot, 'exit', ...later(1)] },
+    { name: 'the second door open', worked: W2, reach: [alcove2, chamber3, 'valve3', ...at(2)], not: [alcove3, hall, doorway, foot, 'exit', ...later(2)] },
+    { name: 'the third door open', worked: W3, reach: [alcove3, hall, ...at(3)], not: [doorway, foot, 'exit', ...later(3)] },
+    // The ride: the far pan down and the near one at the top of its climb with the player on it, the doorway stepped into and the chute
+    // dropped down to the foot.
+    { name: 'the pan at the top', worked: W4, from: aloft, reach: [doorway, foot, 'exit', ...at(4)], not: [] },
+    // Off the main line: the golden gem in the false wall's nook, flown to from the near pan at the top.
+    { name: 'the false wall', aside: true, worked: W4, from: aloft, reach: gems.filter((m) => m.gold).map((m) => m.id), not: [] },
+  ];
+}
+
+export default { id: 'eight', name: 'Counterweight', build };

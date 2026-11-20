@@ -512,6 +512,51 @@ export const PICTURES = {
       }
     },
   },
+  // A pair of scales: water falls into the right pan, which sinks as it fills while the left one rises, and the door in the wall at the right
+  // lifts with the pan: it is the needle. Level, the door stands half shut; a figure walks through it at the last move.
+  scales: {
+    w: 46,
+    h: 34,
+    moves: 4,
+    still: 3,
+    base(p) {
+      ground(p, 2, 31, 42);
+      // The post and the beam, the wall at the right, and the doorway in it.
+      p.rect(22, 5, 3, 3, C.silver);
+      p.rect(23, 8, 1, 23, C.steel);
+      p.rect(5, 5, 36, 1, C.silver);
+      p.rect(39, 8, 7, 23, C.slate);
+      p.rect(40, 8, 1, 23, C.steel);
+      p.rect(42, 19, 3, 12, C.night);
+    },
+    move(p, m) {
+      const d = [0, 1, 3, 5][m];
+      const pan = (x, y, water) => {
+        p.rect(x + 4, 6, 1, y - 6, C.steel);
+        p.rect(x, y, 9, 1, C.silver);
+        p.rect(x, y, 1, 6, C.silver);
+        p.rect(x + 8, y, 1, 6, C.silver);
+        p.rect(x, y + 6, 9, 1, C.steel);
+        if (water) {
+          p.rect(x + 1, y + 6 - water, 7, water, C.blue);
+          p.rect(x + 1, y + 6 - water, 7, 1, C.cyan);
+        }
+      };
+      pan(6, 12 - d, 0);
+      pan(28, 12 + d, [0, 2, 4, 5][m]);
+      // The water falls from a pipe over the right pan until it is full.
+      p.rect(30, 0, 5, 2, C.steel);
+      if (m < 3) {
+        p.rect(32, 2, 1, 10 + d - 2, C.sky);
+        p.rect(32, 2, 1, 2, C.cyan);
+      }
+      // The door, lifted by as much as the pan has gone down; and the figure through it at the end.
+      const lift = [3, 5, 8, 11][m];
+      p.rect(42, 19, 3, 11 - lift, C.steel);
+      p.rect(42, 19, 3, 1, C.silver);
+      if (m === 3) figure(p, 'stand', 40, 23);
+    },
+  },
   down: downBy('keys', burning),
   downPad: downBy('pad', burning),
   downThumbs: downBy('thumbs', burning),

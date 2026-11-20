@@ -47,6 +47,7 @@ import four from './four.js';
 import five from './five.js';
 import six from './six.js';
 import seven from './seven.js';
+import eight from './eight.js';
 import * as KINDS from '../parts/index.js';
 import { createGame, step, PROBE, PROBES, PACK } from '../game.js';
 import { isSource } from '../level.js';
@@ -54,7 +55,7 @@ import { sheet, maskOf, TILE, CELL, CPT, levelSize, LIQUIDS, ROCK, HATCH, SOLID_
 import { T } from '../tuning.js';
 import { MAX_SKY } from '../places.js';
 
-export const LEVELS = [one, two, three, four, five, six, seven];
+export const LEVELS = [one, two, three, four, five, six, seven, eight];
 
 // What every level's `build()` must give back.
 export const LEVEL_HAS = ['tiles', 'base', 'start', 'parts', 'stages', 'medals', 'splits'];
