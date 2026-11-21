@@ -77,9 +77,9 @@ export const AT = {
   // Room 4: the floor at row 120.
   F4: 124,
   door4: { x: 52 },
-  // The crate holds the plate on the floor, flush against the foot of a platform three tiles high at the west end; the player stands on the plate in the top of the platform.
+  // The crate holds the plate on the floor, flush against the foot of a platform two tiles high at the west end; the player stands on the plate in the top of the platform.
   plateA: { x: 13, w: 3 },
-  plateB: { x: 9, w: 2, up: 3 },
+  plateB: { x: 9, w: 2, up: 2 },
   crate4: { x: 24 },
   tankY: { x0: 8, y0: 99, x1: 23, y1: 105, o0: 20, o1: 21 },
   tankW: { x0: 27, y0: 103, x1: 31, y1: 105, o0: 28, o1: 29 },

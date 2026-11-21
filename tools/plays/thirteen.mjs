@@ -276,7 +276,7 @@ export const beats = [
       held();
       // Back along the strip, over the crate, and on to the platform, whose plate the player stands on: the water runs too, the streams meet at the shelf's end over the wheel, which winds.
       await walkTo(46 * TILE, 14);
-      await fly([{ x: 30 * TILE, feet: 118 * TILE }, { x: 14 * TILE, feet: 121 * TILE }, { x: 10 * TILE, feet: (A.F4 - A.plateB.up) * TILE - 5 }, { x: 10 * TILE, land: true }], 16);
+      await fly([{ x: 30 * TILE, feet: 968 }, { x: 14 * TILE, feet: 968 }, { x: 10 * TILE, feet: (A.F4 - A.plateB.up) * TILE - 6 }, { x: 10 * TILE, land: true }], 16);
       const on = await read(() => ({ b: sluice.game.byId.plateB.out, feet: sluice.game.player.y + 14 }));
       check('the player lands on the platform and the plate goes down', on.b > 0.5 || (await waitFor(() => sluice.game.byId.plateB.out >= 1, 3)), `the feet at ${Math.round(on.feet)}, the platform's top at ${(A.F4 - A.plateB.up) * TILE}`);
       const t1 = await read(() => sluice.game.time);
