@@ -30,7 +30,8 @@
 //     shuts is listed as the second group of the block's `plan`, which the flood does treat as shut; no player can reach it, it is in the machine.
 //   - The false wall is in the third room, behind the drain's end, and the flood does not reach it. A hatch above a held burn's reach from the floor was reachable from the tank's top in the first
 //     drawing (a resting place the proof knows), and a room tall enough to have none is not this one; so its way in is a hatch at the floor of the drain's end, over the grate wall, and what hides it is the
-//     false wall alone.
+//     false wall alone. Its stage is an aside that comes before the stage that opens the tank, and the play goes for the golden gem then: with the crate holding the third trapdoor open
+//     the stuck hunt sets the player down on its cells and they fall to the room below, which is the way on and no place to be stuck.
 //   - The crate is lost to nothing: its plate is flush with a wall at the west of each strip it is shoved to (the crate is held there for good), the east wall has the hatch, and a
 //     crate flush against the hatch shut a player in with it until the wall was given a second way out, a doorway three tiles tall in its upper part, plain air.
 //   - A stage past a door a plate holds begins `from` the player landed beyond it: `work` presses a plate once and the plate lets go within a second of the search's steps.
@@ -113,7 +114,7 @@ export const AT = {
   drain3: { x0: 28, x1: 31 },
   crate3: { x: 41 },
   gap3: { x: 29, t: 71, run: 14 },
-  tank3: { x0: 16, y0: 65, x1: 33, y1: 70, o0: 29, o1: 30 },
+  tank3: { x0: 10, y0: 64, x1: 33, y1: 70, o0: 29, o1: 29 },
   valve3: { x: 58 },
   nook3: { x0: 17, x1: 26, y0: 88, y1: 91, hatch: 27 },
   // Room 4: the floor at row 120.
@@ -203,6 +204,8 @@ export function build(over = null) {
   cut(g3.x, y3, g3.x + 1, y3 + 1);
   cut(hole3, y3, hole3 + 1, y3 + 1);
   const weirs3 = [0, 5].map((off) => ({ x: g3.x + 2 + off, y: y3, h: GUTTER - WEIR_GAP }));
+  // A tile hanging from the tunnel's roof between the weirs, as level seven's cure and eight's third room have it: what crosses goes over a weir, down under the tile and over the other.
+  fill(g3.x + 4, y3 - GUTTER, g3.x + 5, y3 - GUTTER, ROCK);
   fill(A.sill3.x, A.F3 - 1, A.sill3.x, A.F3 - 1, ROCK);
   cut(A.plate3.x, A.F3, A.plate3.x + A.plate3.w - 1, A.F3);
   fill(A.grate3.x, A.F3 - 9, A.grate3.x, A.F3 - 1, GRATE);

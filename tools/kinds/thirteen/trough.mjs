@@ -22,6 +22,8 @@ const arg = (name) => {
 const mode = process.argv.includes('--gpu') ? 'gpu' : 'soft';
 const starts = Number(arg('--starts') ?? 10);
 const only = arg('--only');
+// `--warm 30`: the valve stands open this many seconds before the block is set, as in the play, where the water is already going round and the tank is not full.
+const warm = Number(arg('--warm') ?? 0);
 const TILE = 8;
 const F = AT.F3 * TILE;
 const PLATE = { x0: AT.plate3.x * TILE, x1: (AT.plate3.x + AT.plate3.w) * TILE };
@@ -111,6 +113,7 @@ async function flood() {
   for (let k = 0; k < starts; k++) {
     const t = await begin();
     await t.valve();
+    if (warm) await t.waitGame(warm);
     await t.set(true);
     await t.record(NOTE_TEXT);
     const depths = [];

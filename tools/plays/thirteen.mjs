@@ -5,9 +5,11 @@
 //      player stands on the plate, the board lifts, the wheel winds and keeps what it has wound, and the door in the wall is opened by it
 //   2. the crate: nobody on the plate, the trapdoor stays shut; the crate is shoved west along the strip onto the plate and the door holds open while
 //      the player walks the length of the strip and falls through it
-//   3. the float: the valve opened with the block short, the stream falls to the drain and the crate stays on its side of the sill for thirty seconds;
-//      a block in the gap under the shaft sends the stream along the tunnel to the trough, which floods and floats the crate over the sill; the block
-//      taken back, the trough drains and leaves the crate on the plate, and the trapdoor holds open; and the golden gem in the false wall
+//   3. the float, in three beats: the gems over the trough, the strip dry and crossed over the crate and the sill by legs of a tank, each ending on a perch (the second door open);
+//      then the false wall, an aside, with the strip still dry: the drain's end, the hatch at the floor, the golden gem (the false wall); then the valve, opened with the block
+//      short, the stream falls to the drain and the crate stays on its side of the sill for thirty seconds; a block set from the top of the grate wall into the gap under the shaft
+//      sends the stream along the tunnel to the trough, which floods and floats the crate over the sill; the block taken back, the trough drains and leaves the crate on the
+//      plate, and the trapdoor holds open (the tank open)
 //   4. two dyes: the crate shoved to the west plate, which opens the yellow; with nobody on the east plate nothing winds for thirty seconds; the player
 //      stands on the east plate, which opens the water, and the wheel that wants green winds
 //   5. ice: the valve opened and the stream runs away down the drain while the ice holds the plate down, for thirty seconds; the player burns down through
