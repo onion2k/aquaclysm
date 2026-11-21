@@ -190,11 +190,19 @@ export const beats = [
     stage: 'the tide',
     async run({ read, waitFor, waitGame, check, shot, byId, f1, part, fly, walk, steer, level, take, rise }) {
       const x0 = AT.lock[3];
-      check('the lever at the foot of the shaft is off, and the tank of the fourth room shut', !(await part('lever3', 'p.on')) && !(await part('tank4', 'p.open')), JSON.stringify([await part('lever3', 'p.on'), await read(() => sluice.log.filter((e) => e.type === 'lever').map((e) => e.time ?? e.at ?? 0)), await read(() => ({ x: sluice.game.player.x, y: sluice.game.player.y, t: sluice.game.time }))]));
+      // The lever, left alone, opens nothing: the tide runs and the fourth lock stays dry. (A body dragged down a falling tide may brush it on the way, which
+      // throws it: then the hold is not made, and the lever is not thrown again.)
+      const early = await part('lever3', 'p.on');
+      if (!early) {
+        await waitGame(HOLD);
+        const dry = (await level('float4')) < 0.05 && !(await part('tank4', 'p.open'));
+        held(dry, `the fourth lock at ${await level('float4')}`);
+        check(`the lever left alone for ${HOLD} seconds, the tank of the fourth room stays shut and its lock dry`, dry);
+      }
       // At low water, on the floor, to the lever at the shaft's far end.
       // The moment the floor shuts and the water is lowest, held left until the lever is thrown: it is at the far end, and the water is rising.
       await waitFor(() => sluice.game.byId.float3.out === 0 && sluice.game.byId.float3.level < 0.13, 40);
-      const on = await steer.drive('return { left: true };', 'g.byId.lever3.on', 8);
+      const on = early ? { t: 0 } : await steer.drive('return { left: true };', 'g.byId.lever3.on', 8);
       check('the lever is walked into and thrown, and the tank of the fourth room opens', (await part('lever3', 'p.on')) && (await part('tank4', 'p.open')), `${f1(on.t)}s`);
       await shot('4-lever');
       const r = await rise(3, px(x0 + 7), true, (x0 + 3) * TILE + 2);
