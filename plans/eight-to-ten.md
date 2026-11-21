@@ -675,7 +675,11 @@ them, rooms two, three and six 3 in 3 each; the stuck hunt after the mends, 12.3
 nothing" (the places it left alone, 63, were inside a shut door or a pan). Room two's right pan turns
 green by itself by 180 seconds, as eight's does, and its door does not care.
 
-Landed on `npm run land`: LAND.
+Landed on `npm run land` of `c2025db`: all held, in 35 min 40 s (the quick check 4 min 31 s, the
+lens 14 min 54 s, every level's play on the GPU, level ten's in 1 min 40 s), and no check failed
+once and passed again. The builder's own landing run, of `08d06cc` before the mends, had held
+too, in 35 min 32 s: it passed over both faults. These words were added after the run, on the
+quick check.
 
 Not known: the CPU adapter, any phone, how it is by hand. A body standing beside room three's
 pipe mouth slows the vine to 10 tiles in 65 seconds. Room six is cramped, and a step into the
