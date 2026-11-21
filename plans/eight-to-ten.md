@@ -1,6 +1,6 @@
 # Eight to ten: three tall levels, down, up, and down and back
 
-State: building, part 5 of 5.
+State: built. All five parts have landed (2026-11-21); what is left is under "Verification, end to end".
 
 Agreed by the user in plan mode on 2026-11-19. Agreeing it is not a go-ahead to build: building
 is asked for apart, on `sonnet`, by the `builder` agent, a part at a time. Drawn up from `main` at
@@ -94,7 +94,7 @@ Decided by me, each written so it can be said no to:
 - [x] F. The false wall, a new kind
 - [x] L8. Level eight, Counterweight: down, the scales, the first secret
 - [x] L9. Level nine, Greenhouse: up, the vine
-- [ ] L10. Level ten, Confluence: down and back, everything, the second secret
+- [x] L10. Level ten, Confluence: down and back, everything, the second secret
 
 Level seven has landed, with the mends these need (`tools/kinds/lever.mjs` drawing a tall level
 whole, a door a lever drives having a `socket`). F follows P. L8 needs F; L9 needs neither and is built beside L8, each in a worktree
