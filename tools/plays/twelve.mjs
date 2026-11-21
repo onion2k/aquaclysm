@@ -138,11 +138,11 @@ export const beats = [
       check('a block is set in the gap from inside it, and the plan names that place', set.set && (await blocks()).some(([x, y]) => x === g[0] && y === g[1]), `${JSON.stringify(await blocks())}`);
       const tSet = await read(() => sluice.game.time);
       // Held in the air over the block, in the shaft, until the water is up to them: a body that brushes a block taken it back, and the way to the door is past it.
-      await steer.drive(`const px = g.player.x + 5; return { left: px > ${(AT.lock[2] + 2) * TILE + 2}, right: px < ${(AT.lock[2] + 2) * TILE - 2}, jet: g.player.y + 14 > ${F[2] * TILE - 36} || g.player.vy > 15 };`, `g.byId.float2.level > 0.3`, 25);
+      await steer.drive(`const px = g.player.x + 5; return { left: px > ${(AT.lock[2] + 1) * TILE + 4 + 2}, right: px < ${(AT.lock[2] + 1) * TILE + 4 - 2}, jet: g.player.y + 14 > ${F[2] * TILE - 36} || g.player.vy > 15 };`, `g.byId.float2.level > 0.3`, 25);
       const full = await waitFor(() => sluice.game.byId.float2.out === 0 && sluice.game.byId.float2.level >= 0.78, 60);
       check('with the block set the lock fills to its line and the float stops calling', full, `${f1((await read(() => sluice.game.time)) - tSet)}s after the block, ${await level('float2')} of its box`);
       await shot('2-full');
-      const r = await rise(2, px(AT.lock[2] - 7), true);
+      const r = await rise(2, px(AT.lock[2] - 7), true, (AT.lock[2] + 1) * TILE + 4);
       check('the lock is floated up and the player stands on the floor of the third room', r.ok && (await onFloor(read, 3)).ok, `feet at ${f1((await onFloor(read, 3)).feet)}`);
       check('the gem in the shaft is taken on the way', await part('gem6', 'p.taken'));
     },
@@ -244,7 +244,7 @@ export const beats = [
       check('a block is set in the gap from inside it, and the plan names that place', set.set && (await blocks()).some(([x, y]) => x === g[0] && y === g[1]), `${JSON.stringify(await blocks())}`);
       // Held clear of the block, in the shaft, to the end: the lock rises a step each tide.
       const tSet = await read(() => sluice.game.time);
-      await steer.drive(`const px = g.player.x + 5; return { left: px > ${(AT.lock[5] + 2) * TILE + 2}, right: px < ${(AT.lock[5] + 2) * TILE - 2}, jet: g.player.y + 14 > ${F[5] * TILE - 36} || g.player.vy > 15 };`, 'g.byId.lock5.level > 0.3', 40);
+      await steer.drive(`const px = g.player.x + 5; return { left: px > ${(AT.lock[5] + 3) * TILE + 2}, right: px < ${(AT.lock[5] + 3) * TILE - 2}, jet: g.player.y + 14 > ${F[5] * TILE - 36} || g.player.vy > 15 };`, 'g.byId.lock5.level > 0.3', 40);
       const steps = [];
       for (let i = 0; i < 12 && (await level('lock5')) < 0.85; i++) {
         await waitGame(5);
@@ -252,7 +252,7 @@ export const beats = [
       }
       check('with the block set the lock rises a step with each tide, to the line', (await level('lock5')) >= 0.85, `${steps.join(', ')} of its box, ${f1((await read(() => sluice.game.time)) - tSet)}s after the block`);
       await shot('6-full');
-      const r = await rise(5, px(AT.exit.x - 4), true);
+      const r = await rise(5, px(AT.exit.x - 4), true, (AT.lock[5] + 3) * TILE);
       check('the lock is floated up and the player stands on the terrace', r.ok && (await onFloor(read, 6)).ok, `feet at ${f1((await onFloor(read, 6)).feet)}`);
       await shot('7-terrace');
       check('the gem on the terrace is taken', await take('gem14', 12));

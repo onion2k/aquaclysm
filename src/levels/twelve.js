@@ -45,9 +45,9 @@ export const AT = {
   valve3: { x: 44 },
   lever3: { x: 6 },
   valve5: { x: 20 },
-  // The gaps in the floors of the second and last locks: two tiles square, in the middle of the shaft.
-  gap2: { x: 55, y: F[2] },
-  gap5: { x: 7, y: F[5] },
+  // The gaps in the floors of the second and last locks: two tiles square, at the far side of the shaft from its door, so that the way in does not pass the block.
+  gap2: { x: 56, y: F[2] },
+  gap5: { x: 6, y: F[5] },
   // The tide's floor in the third lock, two tiles of bars at the shaft's foot, and the last room's basin.
   floor3: { x: 8, w: 2 },
   basin5: { x0: 32, x1: 37, rows: 6, door: { x: 34, w: 2 } },
@@ -119,7 +119,7 @@ function build() {
   {
     const b = tankOf(2, 'valve2');
     floatOf(2);
-    pipeOf(2, b, 'float2', 'down', L[2] + 3, null);
+    pipeOf(2, b, 'float2', 'down', L[2], null);
     const g = AT.gap2;
     cut(g.x, g.y, g.x + 1, g.y + 4);
     drain(g.x, g.x + 1, g.y + 5);
@@ -157,7 +157,7 @@ function build() {
     cut(s.x0, F[5], s.x1, F[5]);
     parts.floats.push({ kind: 'float', id: 'float5', x: s.x0, y: top, w: s.x1 - s.x0 + 1, h: s.rows, high: HIGH, low: LOW, calls: 'drain' });
     parts.bars.push({ kind: 'bars', id: 'floor5', flavour: 'door', from: 'float5', x: s.door.x, y: F[5] - 10, w: s.door.w, h: 1 });
-    parts.pipes.push({ kind: 'pipe', id: 'pipe5', mouth: { x: s.x0, y: F[5], w: s.x1 - s.x0 + 1, h: 1 }, spout: { x: L[5], y: F[5] - 2, to: 'down' }, path: [{ x: s.x0, y: F[5] + 3 }, { x: L[5], y: F[5] + 3 }, { x: L[5], y: F[5] - 1 }] });
+    parts.pipes.push({ kind: 'pipe', id: 'pipe5', mouth: { x: s.x0, y: F[5], w: s.x1 - s.x0 + 1, h: 1 }, spout: { x: L[5] + 3, y: F[5] - 2, to: 'down' }, path: [{ x: s.x0, y: F[5] + 3 }, { x: L[5] + 3, y: F[5] + 3 }, { x: L[5] + 3, y: F[5] - 2 }] });
     const g = AT.gap5;
     cut(g.x, g.y, g.x + 1, g.y + 4);
     drain(g.x, g.x + 1, g.y + 5);
@@ -169,7 +169,7 @@ function build() {
 
   const exit = { kind: 'exit', id: 'exit', x: AT.exit.x * TILE, y: F[6] * TILE - 40, w: 24, h: 40 };
   const ground = (tx, row) => [tx * TILE + TILE / 2, row * TILE - T.sproutH / 2];
-  const sprouts = [ground(L[1] + 1, F[1]), ground(L[2] + 3, F[2]), ground(L[4], F[4])].map(([x, y], i) => ({ kind: 'sprout', id: `sprout${i + 1}`, x, y }));
+  const sprouts = [ground(L[1] + 1, F[1]), ground(L[2], F[2]), ground(L[4], F[4])].map(([x, y], i) => ({ kind: 'sprout', id: `sprout${i + 1}`, x, y }));
 
   // Each gem's stage is the first of the stages below at which it is meant to be reachable.
   const gems = [

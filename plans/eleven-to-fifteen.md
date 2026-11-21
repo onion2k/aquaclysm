@@ -372,6 +372,23 @@ twenty seconds or under); what a drained lock leaves for the float to call back.
 Out of scope: the raft and the crate; dyes, unless a room cannot be held without telling its two
 waters apart; a tide the player sets.
 
+What building it found (2026-11-21, on the GPU): **a lock need only stand 15 tiles deep**, not 28, since a held
+burn from the surface climbs 19.8 more: one lock is 2,480 particles (a float box 21 tiles tall, `high` 0.9, which reads
+0.92 at 15.2 tiles), so every lock has a tank of its own (9 by 10 inside, 2,500 to 3,400) and the level lays 15,288, not
+one body carried up by pumped pipes: that plan was dropped, and with it "two locks, one water" in the fourth room, which
+is a plain lock whose tank the third room's lever opens (a departure). **The float stops a pump, not a tank:** the tank
+is wired from a valve, its stream falls onto a pipe's mouth in the floor, the pipe is pumped by the float and lays at
+the lock's foot; it fills in 6 to 8 s. The pipe's lint says water laid over its own spout has nowhere to go, which a
+lock is for: a one-tile overflow drain in the shaft's far wall over the float's line silences it without a change to
+the kit. **The leak is the line:** a gap in the lock's floor over a drain that returns to the tank holds the lock at 0.06
+of its box for ever (the pump's loop), and a block set in it fills the lock in 12 s; the plan's "chamber that fills
+early" was not built (a sealed chamber stays full when the block comes, and a leaking one cannot hold). **The tide is a
+lock** with a floor of `bars` on a `'drain'` float and a pipe at `rate: 300`: 10.6 s a turn (10.1 to 11.1), open 1.8 s; with
+a pit under its floor it shut the player in. The last lock's tide is a basin 6 by 6 under the mouth, turning every 4.1 to
+4.8 s over the mouth of a pipe; its lock leaks and a block holds it, and the lock is at its line 7 s after the block (two tides: the leak loop keeps most of the tank in flight, so it is not "a step a tide", which is a departure). The proof floats a
+player in the water with the lowest bed over them, which a `pit` (bed for ever) loses: the last lock is a float that
+drives nothing, and `pit` lints one over a float. The numbers are in `CLAUDE.md`.
+
 ### L13. Ballast: down, by weight
 
 `src/levels/thirteen.js`, `tools/plays/thirteen.mjs`. Down from a terrace in the sun. Water runs
