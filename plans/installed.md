@@ -1,6 +1,6 @@
 # Installed: the game on a phone's home screen, played with no network
 
-State: agreed 2026-11-21.
+State: building. Part 2 of 5 landed 2026-11-21; part 1 is built and waits on the user's word on its crop.
 
 Agreed by the user in plan mode on 2026-11-21. Drawn up that day from `main` at `ed4718a`, on
 Fable 5.2 (the house rule says a plan is made on `opus`; the session could not change its model,
@@ -100,7 +100,7 @@ Parts 1 and 2 share no file and may be built side by side. Each lands on `npm ru
   and at an iPad's 1180 by 820, the frame still inside the safe area, and the card over the picture
   when upright; seen failing on today's styles. `tools/house.mjs` goes on holding that on a desk
   the picture is the frame's size.
-- [ ] **2. The shipped folder, its worker, and Netlify publishing it.** New: `tools/ship.mjs`
+- [x] **2. The shipped folder, its worker, and Netlify publishing it.** New: `tools/ship.mjs`
   (exports `ship(to, { from })`; `npm run ship`), `src/worker.js`, `tools/offline.mjs`,
   `netlify.toml` (`command = "node tools/ship.mjs"`, `publish = "dist"`, Node pinned). Changed:
   `.gitignore` (`dist/`), `package.json` (the quick check runs `tools/offline.mjs`),
@@ -111,6 +111,16 @@ Parts 1 and 2 share no file and may be built side by side. Each lands on `npm ru
   with stand-ins for `caches`, `fetch` and `self`: install all or nothing, a wrong hash refused,
   activate deleting only its own old caches, and every answer of fetch above. After it lands the
   live site is read: `/sw.js` 200, `/CLAUDE.md` and `/tools/touched.js` 404, the game loading.
+  **Landed 2026-11-21, merge `5209a31`** (also `tools/land.mjs`, one line holding the map's new
+  entries). `npm run land` held on the branch, every check since `package.json` asks for all, in
+  53 min 13 s. The folder is the same from Node 20.17 and 24.21 (131 files, 1,745,396 bytes,
+  version `a92169d8164d69ac`); Netlify's Node is pinned to 22, which was not run here. The live
+  site, read after Netlify's first build: `/sw.js` 200 with that version, each of its 130 files
+  fetched and equal to its hash, `/CLAUDE.md`, `/tools/touched.js`, `/plans/installed.md`,
+  `/serve.mjs`, `/package.json` and `/src/worker.js` 404, and the game playing in dry mode in a
+  headless browser with no request failed. Not held: the worker in a real browser (no page
+  registers it until part 3; it has run only in `node:vm`, and that a response rebuilt with the
+  network's headers is kept and served as it should be is part 3's page check to say).
 - [ ] **3. The page keeps itself and takes a new release at the title.** New: `src/offline.js`,
   `tools/offline/dry.mjs`. Changed: `src/main.js` (wiring, `sluice.offline`), `serve.mjs` (a
   `root` to serve, the repo's if not said), `tools/browser.mjs` (workers blocked unless asked,
