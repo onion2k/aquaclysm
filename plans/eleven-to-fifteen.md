@@ -112,6 +112,44 @@ levels and a throwaway patch that is not committed. Each in the sun and in the c
 
 Out of scope: anything kept. The user's choices are written under this heading.
 
+**The sheet was made on 2026-11-21:** `plans/pictures/eleven-sheet.png` (1840 by 6457) and each
+panel beside it as `plans/pictures/eleven-*.png`, twenty frames, on the GPU at quality 2 and 960 by
+540, by a builder on Sonnet in a worktree (`93d1244`), and every panel looked at by the session
+that merged it. Nothing of its patches or its made-up kinds is in the tree.
+
+- **A1, A2** the ember: a plug of ice in a corridor two tiles tall under a rock roof, standing, and
+  a little under half melted from the player's side and over their head. **B1, B2** the reserve
+  tank: a chimney with a ledge at the top of each climb and a dotted mark for each. **C** the
+  diver's weights: the player on the bed of a flooded tunnel under a rock roof.
+- **2a, 2b** the float valve, calling (ball down and dark, the mouth a dark hole, the stream
+  running) and not (the ball pale, seated against the mouth's pale ring, the plug shut).
+- **3a, 3b, 3c** the treadle up alone with its board shut, and down under the player and under a
+  real crate with the board open. The board is a real `bars` door two tiles tall.
+
+What making it found:
+
+- **A held burn with the reserve tank climbs 236.9 px** (29.6 tiles), beside the twin burner's
+  158.4, measured with `look.climb`; the reserve alone gives 128.8. So B makes a climb of 28 tiles
+  with nothing to stand on, which nine, twelve and fourteen are built round, a thing a burn does.
+- **Heat over the head is stopped by a rock roof as the melting is written:** `thaw()` leaves a
+  column at the first rock cell going down, so with heat reaching above the feet it must pass over
+  rock above them, or a roofed plug melts not at all.
+- **A plug melts fast:** half of one three tiles by two went in about half a second.
+- **A tank lets its whole stream go once open:** a chamber seven wide under a tank nine by eight
+  fills in about 5 s through a plug one tile wide and 1.5 s through two, and a wall between a
+  chamber and the room beside it wants two tiles, since one let water out.
+- **A tank draws a rod to whatever it is wired from** if that has an `x` and a `w`, taking them for
+  a valve's pixels: a float valve wants a `socket`, as a kind a lever drives has.
+- **The plate's travel is 2 px,** so up and down are told by its lightness, lip and marks; it may
+  want to stand proud of the floor when up.
+- **In the cave the jet's flame blows out to a white blob** over the ember's glow, and **in the
+  sun water tints a whole flooded tunnel** and the player is hard to see in it.
+
+What the sheet does not show: anything moving; a burn flown to either ledge (the climbs are
+measured in Node and the ledges placed from them); any phone or any tier but 2. The sizes are the
+builder's (a gift seven pixels square, a ball of eleven, a plate three tiles by four pixels). C's
+tank is held full by a script and A2's melt is stopped by one, there being no rule for either.
+
 ### G. The gift
 
 To P's pick. In every case: a line in `GIFTS`, its picture on the plinth and its mark on the
