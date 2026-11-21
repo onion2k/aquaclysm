@@ -8,6 +8,14 @@
 //   --shots dir                                   a picture at each moment worth seeing, at 960x540,
 //   --phone                                       or at 844x390 on a touch screen
 //
+// And the crate made ready for the treadle (tools/kinds/crate/trough.js, a trough 24 tiles across with a sill a
+// tile high, a plate in its floor past the sill, a grate wall just past the plate and a drain with a gate
+// behind it): a crate floated over the sill by a flooded trough is left on the plate when the trough drains,
+// 10 starts in 10; it stays on the plate for 60 seconds of the game with a stream running over it; where the
+// player shoves it off the plate, and that the plate comes up; and what does not hold, which the crate's `lint`
+// says: a plate with open floor round it leaves the crate where the water takes it, and a stream from a mouth two
+// tiles wide floods the trough and floats it off.
+//
 // It is not in `npm run check`, which is Node only; `npm run full` runs it.
 import '../../steady.mjs';
 import { mkdirSync } from 'node:fs';
@@ -59,8 +67,8 @@ function fine(all, a, b) {
   return NaN;
 }
 
-async function stage(id, query = '') {
-  const t = await openLab({ levels: [{ from: 'tools/kinds/water.js', name: 'LABS' }], level: id, mode, query, ...sized });
+async function stage(id, query = '', { from = 'tools/kinds/water.js', speed = 1 } = {}) {
+  const t = await openLab({ levels: [{ from, name: 'LABS' }], level: id, mode, query, speed, ...sized });
   t.shoot = async (name) => shots && (await t.shot(`${shots}/${name}-${suffix}.png`));
   t.player = () => t.read(() => ({ ...sluice.game.player }));
   t.inside = () => t.read(async () => (await import('/src/game.js')).hits(sluice.game, sluice.game.player.x, sluice.game.player.y));
@@ -225,6 +233,144 @@ async function crate(check) {
   }
 }
 
+
+// The trough's own numbers, in pixels: the sill's right face, the plate's two ends and its top.
+const SILL = 25 * TILE;
+const PLATE = { x0: 28 * TILE, x1: 31 * TILE, top: 56 * TILE };
+const from = 'tools/kinds/crate/trough.js';
+
+// What the page's frames saw of the crate and the plate, noted every frame the game's clock moves.
+const NOTE = (g) => {
+  const c = g.byId.crate;
+  const p = g.byId.plate;
+  return [c.x, c.y, c.afloat, p.out, p.down, g.byId.board.open];
+};
+const NOTE_TEXT = String(NOTE);
+const onPlate = ([x]) => x + 12 > PLATE.x0 && x < PLATE.x1;
+const pressed = (n) => n[3] === 1 && n[4] && onPlate(n);
+// A start: the tank opened, the trough floods, the tank shut and the gate lifted, the trough drains.
+const drain = async (t, flood = 22, then = 25) => {
+  await t.read(() => (sluice.game.byId.tap.out = 1));
+  await t.waitGame(flood);
+  await t.read(() => {
+    sluice.game.byId.tap.out = 0;
+    sluice.game.byId.lift.out = 1;
+  });
+  await t.waitGame(then);
+};
+
+async function trough(check) {
+  console.log(`-- the crate and the treadle on the real liquid (${mode}${phone ? ', on a phone' : ''})`);
+  // 1. Ten starts: the trough floods and floats the crate over the sill, then drains, and the crate is left
+  // on the plate with the plate down and its board open.
+  const ends = [];
+  for (let k = 0; k < 10; k++) {
+    const t = await stage('crate-trough', '', { from, speed: 4 });
+    await t.record(NOTE_TEXT);
+    await drain(t);
+    const notes = await t.stop();
+    const end = notes.at(-1)[1];
+    const crossed = Math.max(...notes.map(([, n]) => n[0])) >= SILL;
+    const w = await t.water(0);
+    ends.push({ crossed, end, ok: crossed && pressed(end) && Math.round(end[1] / 2) * 2 + 8 === PLATE.top + 2 && end[5] === 1 && w.gone === 0, gone: w.gone, errors: t.errors.length });
+    if (k === 0) await t.shoot('treadle-left-on-plate');
+    await t.close();
+  }
+  const good = ends.filter((e) => e.ok).length;
+  check(
+    'a crate floated over a sill a tile high by a flooded trough is left on the plate when the trough drains: 10 starts in 10, the plate down, its board open, no water lost',
+    good === 10 && ends.every((e) => !e.errors),
+    `${good} of 10; the crate ended at x ${ends.map((e) => e.end[0].toFixed(0)).join(', ')}, the plate at ${PLATE.x0} to ${PLATE.x1}; it crossed the sill in ${ends.filter((e) => e.crossed).length} of 10; water gone ${ends.map((e) => e.gone).join(',')}`,
+  );
+
+  // 2. Sixty seconds of the game with a stream from a mouth one tile wide running over it, and the crate on the plate.
+  {
+    const t = await stage('crate-trough', 'stream=1&mouthw=1&crateon=232', { from, speed: 4 });
+    await t.read(() => {
+      sluice.game.byId.tap.out = 1;
+      sluice.game.byId.lift.out = 1;
+    });
+    await t.waitGame(3);
+    await t.record(NOTE_TEXT);
+    await t.waitGame(60);
+    const notes = await t.stop();
+    const held = notes.filter(([, n]) => pressed(n)).length;
+    const xs = notes.map(([, n]) => n[0]);
+    const w = await t.water(0);
+    check('it stays on the plate with a stream running over it for 60 seconds of the game: the plate down in every frame', held === notes.length && notes.length > 100, `${held} of ${notes.length} frames; the crate between x ${Math.min(...xs).toFixed(1)} and ${Math.max(...xs).toFixed(1)}; water gone ${w.gone}`);
+    await t.shoot('treadle-under-stream');
+    check('no errors on the console', t.errors.length === 0, [...new Set(t.errors)].slice(0, 3).join(' | '));
+    await t.close();
+  }
+  // The same stream from a mouth two tiles wide floods the trough and floats the crate off, which is the crate's lint.
+  {
+    const offs = [];
+    for (let k = 0; k < 2; k++) {
+      const t = await stage('crate-trough', 'stream=1&mouthw=2&crateon=232', { from, speed: 4 });
+      await t.record(NOTE_TEXT);
+      await t.read(() => {
+        sluice.game.byId.tap.out = 1;
+        sluice.game.byId.lift.out = 1;
+      });
+      await t.waitGame(60);
+      const notes = await t.stop();
+      offs.push(notes.at(-1)[1]);
+      await t.close();
+    }
+    check("and from a mouth two tiles wide it floods the trough and floats the crate off the plate, which the crate's lint says", offs.every((n) => !pressed(n)), `ended at x ${offs.map((n) => n[0].toFixed(0)).join(', ')}, afloat ${offs.map((n) => n[2]).join(', ')}`);
+  }
+
+  // 3. Shoved off the plate: the player walks into it from the plate's left, and it goes along the floor and off the
+  // plate's end, up the cell the plate stood under the floor; the plate comes up.
+  {
+    const t = await stage('crate-trough', 'stop=0&crateon=232', { from, speed: 4 });
+    await t.waitGame(2);
+    const before = await t.read((text) => new Function('g', `return (${text})(g);`)(sluice.game), NOTE_TEXT);
+    await t.teleport(214, 56 * TILE - 14);
+    await t.record(NOTE_TEXT);
+    await t.read(() => {
+      sluice.steer = (g) => ({ right: g.byId.crate.x < 280 });
+    });
+    await t.waitGame(5);
+    await t.read(() => (sluice.steer = null));
+    await t.waitGame(3);
+    const notes = await t.stop();
+    const end = notes.at(-1)[1];
+    const inside = await t.inside();
+    check(
+      'shoved by the player walking into it, the crate goes off the end of the plate, up the cell of its step, and the plate comes up',
+      before[3] === 1 && end[0] > PLATE.x1 + 20 && end[3] === 0 && !end[4] && !inside,
+      `the plate was down (out ${before[3]}); the crate went from x ${before[0].toFixed(0)} to ${end[0].toFixed(1)}, the plate's end at ${PLATE.x1}; the plate is ${end[4] ? 'down' : 'up'}, out ${end[3]}`,
+    );
+    await t.shoot('treadle-shoved-off');
+    check('no errors on the console', t.errors.length === 0, [...new Set(t.errors)].slice(0, 3).join(' | '));
+    await t.close();
+  }
+
+  // 4. What the lint says of open floor: with no wall past the plate the draining water takes the crate on along the
+  // floor, past the plate, whichever the drain; a grate wall 8 pixels past the plate's end leaves it on the plate, and
+  // one 16 pixels past leaves it off, which is the lint's five cells (a crate is six, and needs one over the plate).
+  {
+    const lands = [];
+    for (const at of [32, 34, 36]) {
+      const t = await stage('crate-trough', `stop=0&drainat=${at}&gate=2`, { from, speed: 4 });
+      await drain(t);
+      lands.push({ at, n: await t.read((text) => new Function('g', `return (${text})(g);`)(sluice.game), NOTE_TEXT) });
+      await t.close();
+    }
+    check('with open floor past the plate a draining trough carries the crate past it, wherever the drain is', lands.every((l) => !onPlate(l.n) && l.n[0] > PLATE.x1), lands.map((l) => `drain at tile ${l.at}: the crate at x ${l.n[0].toFixed(0)}`).join('; '));
+    const wall = {};
+    for (const stopat of [32, 33]) {
+      const t = await stage('crate-trough', `stopat=${stopat}&drainat=34&gate=2`, { from, speed: 4 });
+      await drain(t);
+      wall[stopat] = await t.read((text) => new Function('g', `return (${text})(g);`)(sluice.game), NOTE_TEXT);
+      await t.close();
+    }
+    check("a grate wall 8 pixels past the plate's end leaves the crate on it, and one 16 pixels past leaves it off, which is the lint's five cells", pressed(wall[32]) && !pressed(wall[33]), `8 pixels: the crate at x ${wall[32][0].toFixed(0)}, out ${wall[32][3]}; 16 pixels: x ${wall[33][0].toFixed(0)}, out ${wall[33][3]}`);
+  }
+}
+
 await crate(check);
+await trough(check);
 console.log(failed ? `\n${failed} failed` : '\nthe crate holds, on the real liquid');
 process.exit(failed ? 1 : 0);

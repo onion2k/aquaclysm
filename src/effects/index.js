@@ -74,6 +74,7 @@ export const EFFECTS = {
   block: (await import('./block.js')).default,
   falsewall: (await import('./falsewall.js')).default,
   float: (await import('./float.js')).default,
+  treadle: (await import('./treadle.js')).default,
 };
 
 // Every kind's numbers for one module and one place in it, gathered into one object: the very
