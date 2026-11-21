@@ -1,6 +1,6 @@
 # Eleven to fifteen: ice, a tide, weight, rides, and the last level
 
-State: agreed, not built. Nothing is started: the next thing is P, when the user asks for it.
+State: building, part 1 of 9. P is done: the user picked the ember. The next things are G, K1 and K2, side by side, when the user asks for them.
 
 Agreed by the user in plan mode on 2026-11-21. Drawn up that day from `main` at `b579e14`, on
 Fable 5.2 (the house rule says a plan is made on `opus`; the session could not change its model,
@@ -69,7 +69,7 @@ Decided by me, each written so it can be said no to:
 
 ## Parts, in the order they are built
 
-- [ ] P. The user picks from a sheet: the gift, and the look of the two new kinds
+- [x] P. The user picks from a sheet: the gift, and the look of the two new kinds (the ember, 2026-11-21)
 - [ ] G. The gift
 - [ ] K1. The float valve, a new kind
 - [ ] K2. The treadle, a new kind, and the crate made ready for a level
@@ -111,6 +111,11 @@ levels and a throwaway patch that is not committed. Each in the sun and in the c
    the board it lifts.
 
 Out of scope: anything kept. The user's choices are written under this heading.
+
+**The user chose A, the ember, on 2026-11-21** ("The ember"), with the sheet in front of them, and
+said nothing against the float valve or the treadle as drawn: those two looks stand, each still to
+be said no to. So G is the ember, eleven's second room is a plug of ice in a corridor roofed with
+rock, and twelve to fifteen assume `ember`. The reserve tank and the diver's weights are not built.
 
 **The sheet was made on 2026-11-21:** `plans/pictures/eleven-sheet.png` (1840 by 6457) and each
 panel beside it as `plans/pictures/eleven-*.png`, twenty frames, on the GPU at quality 2 and 960 by
