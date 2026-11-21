@@ -1,33 +1,75 @@
 // Level thirteen, Ballast: down, by weight (64 tiles across and 180 down, a tall level as six to ten are). Water runs only while something stands on a
-// treadle, a plate in the floor that goes down under the player, a crate or a slab of ice, and what the plate drives is a board (a `bars` wired
-// from it) or a tank. It assumes the twin burner, the magnet and the ember, and the player holds three blocks (one, in the third room, is set).
+// treadle, a plate in the floor that goes down under the player, a crate or a slab of ice, and what a plate drives is a board (a `bars` wired from it) or a tank. It
+// assumes the twin burner, the magnet and the ember, and the player holds three blocks (one is set, in the third room). Content only, as the levels before it are.
 //
-// The terrace is in the sun and the five rooms go down a spine at the east: the way into each is a hole in its closet's roof, and the way on is
-// a door in the closet's floor (from the second room on) or in its wall (the first). From the second room on, a room is a strip of floor at the
-// west, shut off from the closet by a hatch that the player passes and a crate does not, and the mechanism is in the strip. The player lands
-// in the closet, goes through the hatch, works the strip, and comes back to the closet to the door, which the strip's plate or wheel holds open.
+// The terrace is in the sun and the five rooms go down a spine at the east. The first is a chamber; each of the others is a closet at the east, where the player
+// lands from the room above and where the way on is a trapdoor in the floor (`bars` wired from the room's plate or wheel), and, past a wall with a hatch at the floor and a
+// doorway three tiles tall higher up, a strip of floor at the west where the room's machine is. The player lands, goes through the hatch, works the strip,
+// and comes back to the closet to the trapdoor, which the strip holds open.
 //
-//   1. met alone    the tank on the terrace is opened by a valve in the chamber; its stream falls down a shaft with a glass wall onto a board across
-//                   it, and waits. A treadle in the chamber's floor, beside the glass: stood on, it lifts the board, the stream turns a wheel that
-//                   keeps what it has wound, and the wheel winds the door in the wall. A mural shows a figure on a plate and a board lifting
-//   2. the crate    the way on is a trapdoor in the closet's floor, wired from a treadle in the strip's far end, eight to ten tiles from the door
-//                   and more: a player who stands on it is in the closet too late, the board is shut again. A crate lies on the strip; shoved
-//                   west to the plate it holds the door for as long as it is wanted. A mural shows the crate shoved onto a plate
-//   3. the float    the strip is a trough, its crate on the near side of a sill a tile high; a valve opens a tank over the near end, and a block
-//                   in the gap of the drain at the far end (past a grate wall) floods the trough. The crate floats over the sill, and when the block is
-//                   taken back the trough drains and leaves it on the plate. A nook in the rock over the drain's corridor, its way in a hatch
-//                   higher than a held burn from the floor reaches, is the false wall, and the golden gem
-//   4. two dyes     two plates, one at each end of the strip, each opening a tank (yellow and water) over one wheel that wants green. The crate
-//                   is shoved to the west plate and the player stands on the east one, watching the wheel wind
-//   5. ice          a slab of ice lies on a plate at the west end, which holds a board open over a drain: the stream of a tank runs away down
-//                   it. The player burns down through the ice from above, steps off the plate, and the board shuts and the stream runs along a
-//                   shelf to a wheel, which winds the door
+//   1. met alone    the valve in the chamber opens the tank on the terrace; its stream falls down a shaft with a glass wall onto a board across it, and waits. A treadle in
+//                   the chamber's floor, flush with the glass: stood on, it lifts the board, the stream turns a wheel that keeps what it has wound, and the wheel winds the
+//                   door in the wall. A wall picture shows a figure stepping on a plate and a board lifting
+//   2. the crate    the trapdoor in the closet's floor is wired from a plate at the far west end of a strip forty tiles long: a player who stood on it is nowhere near
+//                   the door when the board shuts. A crate lies on the strip; shoved west it comes flush against the end wall on the plate, and holds the door. A wall
+//                   picture shows the crate shoved onto a plate
+//   3. the float    the strip is a trough with a sill a tile high, a plate and a grate wall flush with it, and the drain behind the wall. The tank over the rock at the west
+//                   pours down a shaft onto a gap in a slab, over the drain: a stream that falls through it is lost. A block in the gap (set from a hover in it, from the
+//                   top of the grate wall) stands the stream on the slab and sends it along a tunnel to a hole over the east end of the trough, which floods and floats the
+//                   crate over the sill. The block taken back, the trough drains and the crate is left on the plate. The false wall is a nook in the rock behind the drain's end
+//                   (a hatch at the floor of its end) with the golden gem in it
+//   4. two dyes     a tank of yellow opened by a plate at the foot of a platform two tiles high, which the crate is shoved onto, and a small tank of water opened by a plate in the
+//                   platform's top, which the player stands on. The yellow falls onto a shelf and runs to its end, the water falls beside it, they meet there and fall through a
+//                   wheel that wants green: it winds in about seven seconds with both, and not at all with one
+//   5. ice          a slab of ice lies on a plate at the west end, which holds a board open over a drain: the stream of a tank runs away down it. The player burns down through the ice
+//                   from above, steps off, and the plate comes up, the board falls, and the stream runs along a shelf to a wheel, which winds the trapdoor
 //
-// What each room does not need: a crate lost for ever. A crate stands on a strip whose west end is a plate flush with the wall (the crate is held there)
-// and whose east end is a hatch the player passes (a crate flush against it is shoved back from the closet side), and in the trough the sill
-// is a step it can be shoved off from the far side; the flood is repeatable because the valve stays open and the block is taken and set again.
+// Where it is not what plans/eleven-to-fifteen.md drew, and why:
+//   - The block is not in the drain's gap. A block that plugs a drain does not make a trough flood (see below), so the gap is the one a stream falls through, in a slab: the
+//     block sends the stream somewhere else, as level six's and eight's do. A rule's flood cannot see a board (a `bars` is no tile), so the floor hole the fifth room's board
+//     shuts is listed as the second group of the block's `plan`, which the flood does treat as shut; no player can reach it, it is in the machine.
+//   - The false wall is in the third room, behind the drain's end, and the flood does not reach it. A hatch above a held burn's reach from the floor was reachable from the tank's top in the first
+//     drawing (a resting place the proof knows), and a room tall enough to have none is not this one; so its way in is a hatch at the floor of the drain's end, over the grate wall, and what hides it is the
+//     false wall alone.
+//   - The crate is lost to nothing: its plate is flush with a wall at the west of each strip it is shoved to (the crate is held there for good), the east wall has the hatch, and a
+//     crate flush against the hatch shut a player in with it until the wall was given a second way out, a doorway three tiles tall in its upper part, plain air.
+//   - A stage past a door a plate holds begins `from` the player landed beyond it: `work` presses a plate once and the plate lets go within a second of the search's steps.
 //
-// Particles, sources and sensors, and the GPU's time for a frame are said below, once measured. See the header's end.
+// What building it found, each on the real liquid on the GPU at speed 4 on 2026-11-21 (with other builders' plays on the same GPU), for the next level of the crate and the plate:
+//   - The trough, as first drawn, with the block in a drain's gap two tiles wide (a tank twelve wide over the near end with a mouth two wide, a grate wall past the plate and the drain
+//     behind it), did not flood for the block: the gap open, the trough stood 3.4 to 3.6 tiles deep for ninety seconds, and 3.9 to 4.0 with the block set, and the crate crossed the sill both
+//     ways. A tank twelve wide and four tall with a mouth one wide gave 1.5 open and 1.9 shut, the crate over the sill in both; a drain's pit made wider under the gap gave 0.85 open and still
+//     a rush of 1.9 for three seconds, which floated it. A lost particle waits one to three seconds and is laid back in its tank, so the water is a fixed inventory and a trough's depth is what
+//     is not in the tank or on its way back, and the whole of a tank comes down in a rush before any drain has taken a tenth of it: a block that plugs a drain does not stop that. The two-wide gap
+//     under 1.5 tiles of water took about sixty particles a second.
+//   - As built, the gap is in a slab over the drain behind the grate wall and the block sends the stream along a tunnel (weirs at its first and sixth tiles, as eight's) to a hole twelve tiles on,
+//     over the near end of the trough: with the block short the valve stood open for 180 seconds in three starts with the trough dry but for a trickle over the weirs (291 to 341 particles in
+//     it at ninety seconds, the crate 0 to 7.3 pixels along its floor and never within eleven tiles of the sill's far side); with the block set, ten starts of ten: the crate over the sill after
+//     10.6 to 22.1 s, 1.4 to 1.7 tiles of water at sixty seconds, the block taken back, and the crate left on the plate at x 263.0 (flush with the grate wall, the plate 264 to 280) with the plate down and the
+//     door open, no water lost; and it stayed there for sixty seconds with the stream running and the gap open (904 of 904 frames).
+//   - A tank must hold what the shaft and the tunnel's pools keep: a tank seven wide and four tall (about 700 particles) was all in the shaft (225) and the pools between the weirs (510) and gave the
+//     trough nothing; sixteen by four gave it 700.
+//   - A player is not flown through a stream's curtain nor hovered in it from the floor: the block is set from the top of the grate wall, 33 pixels under the gap and 20 to the side, the stream's column
+//     16 pixels wide clear of them; flights from the floor to a hover in the column, fourteen rows up, ran the tank dry. A flight that is a climb, a crossing and a hover is more than a tank: each is
+//     a leg that ends on a perch, hovered over and then landed on (a land point with no hover first fell short of a sill's top and walked at its face).
+//   - A crate flush against the hatch wall shut the player in the strip with it: the hatch is two tiles tall and a body on the crate's lid is a tile too high for it. The proof found no way out; with a
+//     doorway of plain air three tiles tall higher in the wall it finds one (tools/kinds/thirteen.mjs), and a player at the low hatch on the closet side shoves the crate back 110 pixels in three seconds.
+//   - A plate's board against the walk: the door of room two is 328 pixels from the plate's end, and a board two tiles wide wired from the plate stopped passing a walker 32 pixels from the plate's end and
+//     was shut 70 pixels from it (a flyer 18 and 57), the walk to the door 4.1 s. The proof presses a plate once with `work` and the plate lets go within a second of the search's steps: a stage past a
+//     plate's door begins `from` the landing beyond it.
+//   - The dyes. Two streams from mouths one tile apart falling side by side did not meet: 0 green in a zone with 50 yellow and 64 water. Landing together on a floor round a hole one tile wide they
+//     turned green (37 to 55 of 56 to 81 in the zone), and a pool there kept the green: a pass over the plate that opened the small tank of water, brushing it on the way to the door, wound the wheel for good
+//     (a need of 500, and again of 1,500 of 1,700 held) in five seconds, and the green went on spoiling the yellow that came to it after the water was gone. Meeting at the end of a shelf, the yellow running eight
+//     tiles along it and falling off beside the water's fall, with nothing standing, a pass wound 0.43 of a need of 1,000 and then 0.84 of it in thirty seconds of the play's longer brush; so the
+//     player's plate is not on any walk, in the top of a platform two tiles high at the west end (a hop up a pilot makes), and the crate's plate flush with its foot. As built: with the crate on its plate and
+//     nobody on the other, the wheel read 0.000 for 180 seconds in 20 starts of 20; standing on the platform winds it, from nothing, 0.30 after 2.6 s, 0.68 after 5.2 s and 1.00 after 7.7 s (need 2,000 of 2,300 held).
+//   - Ice on a plate. The down burn from the slab's top melted it and dropped the player onto the plate in 0.4 s; off the plate the plate came up 0.5 s later, the board fell, and the stream reached the wheel
+//     and wound it 1.9 s after. With the ice standing, the board open and the stream away down the drain, the wheel read 0.000 for 180 seconds in 3 starts of 3 (0.006 at thirty seconds in the play).
+//   - Held 180 seconds of the game with one thing short, each begun alone from the beat's kept start (`THIRTEEN_HOLD=180 THIRTEEN_ONLY=1`): the first room 3 starts in 3 (the wheel 0.000, the board
+//     shut), the second 3 in 3 (the trapdoor shut), the third 3 in 3 (the plate unpressed and the door shut), the fourth 20 in 20 (the wheel 0.000, the crate's plate down, the yellow running and the water not), the
+//     fifth 3 in 3 (the wheel 0.000, the plate held down by the ice).
+//   - Particles, sources and sensors: about 6,800 of 20,000 laid, 5 sources of 16, 10 sensors of 32 (four crates, three wheels and the player's three). The GPU's time for a frame, from the recorder
+//     `tools/perf.mjs` reads it with, in the third room with its tank open and the block set: 0.40 ms for the post pass and 1.43 for the liquid (median), the pair's 95th percentile 5.48 ms, 6,804 particles; the same reading of level six that day, its valves open: 0.38 and 1.53, 5.47 ms (2026-11-21).
 import { sheet, maskOf, TILE, ROCK, GLASS, GRATE, HATCH, EMPTY } from './grid.js';
 import { T } from '../tuning.js';
 
@@ -306,11 +348,13 @@ const SPLITS = [
   { event: 'win', id: 'exit', say: 'EXIT' },
 ];
 
-// Set from the builder's own runs once there are any.
+// The clock a run has to beat for each medal, in seconds, best first, set as plans/levels.md says from the builder's own clean runs: tools/plays/thirteen.mjs on the GPU,
+// 2026-11-21, five runs in a row reached the exit with every gem and the golden one, four at speed 4 in 284.1 to 302.3 seconds and one at speed 1 in 279.7 (the play waits thirty
+// seconds five times to see that nothing opens with a thing short); gold a little under that, silver half as long again and bronze twice. No person has played against these.
 const MEDALS = [
-  { name: 'gold', time: 300 },
-  { name: 'silver', time: 450 },
-  { name: 'bronze', time: 600 },
+  { name: 'gold', time: 260 },
+  { name: 'silver', time: 390 },
+  { name: 'bronze', time: 520 },
 ];
 
 function stages(gems) {

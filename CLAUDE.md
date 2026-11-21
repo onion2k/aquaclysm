@@ -644,6 +644,21 @@ Every path a new thing can reach:
   **The magnet draws a gem through a false wall that covers only the way in:** the golden gem, level with its hatch and three tiles in, came
   out through the rock to a player on the vine's leaf beside it, the wall not found. Its chamber is now a shaft with the way in under its
   roof and the gem at its foot (57 pixels from a body in the hatch, where the magnet reaches 44), and the gem's `lint` refuses the first drawing.
+- **Level thirteen, Ballast, is the first level of the treadle and the crate** (`src/levels/thirteen.js`, 64 by 180: a terrace in the sun and five rooms down a spine of closets at the east, each
+  from the second with a strip at the west; its header says each finding with its numbers; a hold is `THIRTEEN_HOLD=180 THIRTEEN_ONLY=1`). **A plate's `work` presses it once and it lets go within a second
+  of the search's steps,** so a stage past a door a plate holds begins `from` the player landed beyond it, and such a door is nine tiles from the plate's end or more (`treadle`'s lint says so: a board
+  stopped passing a walker 32 pixels on and was shut 70 pixels on). **A crate shut in with the player is a lock:** a strip whose only way out is a hatch at the floor is shut by a crate shoved flush against
+  it (a body on the crate's lid is a tile too high for a hatch two tiles tall), so the wall has a doorway of plain air three tiles tall higher up as well, and a player at the low hatch on the closet side
+  shoves the crate back; the plate a crate is wanted on is flush against a wall at one end, where it stays for good. **A block in a drain's gap does not make a trough flood:** the water is a fixed
+  inventory (a lost particle is back in its tank in one to three seconds) and a whole tank comes down in a rush, which floated the crate over the sill with the gap open (3.5 tiles deep open and 4.0 shut from
+  a tank twelve by eight; 1.5 and 1.9 from twelve by four with a mouth one wide; a two-wide gap swallowed about sixty a second). What worked is six's and eight's way: the gap is in a slab over the drain, the
+  stream falls through it and is lost, and the block sends it along a tunnel to a hole over the trough (dry but for a trickle with the gap open for 180 s; 1.5 tiles deep with the block set; the crate over
+  the sill in 11 to 22 s and left on the plate when the block was taken back, 10 starts in 10). A tank must hold what the shaft and the pools between the weirs keep (700 particles were all kept there; 2,000
+  gave the trough 700). **The rules' flood sees no board** (a `bars` is no tile): a floor hole a board shuts is listed in the block's `plan` as a group of its own, which the flood takes as shut and which no
+  player reaches. **A tank pours whole at a touch, and a few drops of one dye turn all of the other they meet,** so a plate that opens a tank is on no walk (the player's, in the fourth room, is in the top of a
+  platform two tiles up), and the dyes meet at the end of a shelf and not in a pool, which kept the green (one pass over the plate wound the wheel for good). **A flight is a leg of a tank:** a climb, a
+  crossing and a hover is more than one, and each leg ends on a perch, hovered over and then landed on; and a stream's column is not hovered in from a floor fourteen rows under it: the block is set from the top
+  of the grate wall, beside the column.
 - **What the player holds.** `game.kit` (gifts) and `game.pack` (the jetpack's numbers as
   multiples of `T`'s). A level's `assumes` and a stage's `holds` change what
   `tools/reach.mjs` proves.

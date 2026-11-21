@@ -219,7 +219,7 @@ export const beats = [
       const t0 = await read(() => sluice.game.time);
       await waitGame(HOLD);
       const idle = await read(() => ({ crate: sluice.game.byId.crate3.x, plate: sluice.game.byId.plate3.out, door: sluice.game.byId.door3.open }));
-      check(`with no block set the stream goes to the drain, the crate stays on its side of the sill and the door is shut for ${HOLD} seconds`, Math.abs(idle.crate - c0) < 4 && idle.plate === 0 && idle.door === 0, `the crate ${c0.toFixed(1)} to ${idle.crate.toFixed(1)}, the plate ${idle.plate}, after ${f1((await read(() => sluice.game.time)) - t0)}s`);
+      check(`with no block set the stream goes to the drain, the crate stays on its side of the sill and the door is shut for ${HOLD} seconds`, idle.crate >= (A.sill3.x + 1) * TILE && idle.plate === 0 && idle.door === 0, `the crate ${c0.toFixed(1)} to ${idle.crate.toFixed(1)}, the plate ${idle.plate}, after ${f1((await read(() => sluice.game.time)) - t0)}s`);
       held();
       // Back through the hatch to the top of the grate wall, up into the gap under the stream, and the block set; and then down to the wall's top to wait: the stream
       // goes along the tunnel and falls in a curtain at its far end, which is not flown through.
