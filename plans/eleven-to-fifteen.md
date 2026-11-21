@@ -1,0 +1,371 @@
+# Eleven to fifteen: ice, a tide, weight, rides, and the last level
+
+State: agreed, not built. Nothing is started: the next thing is P, when the user asks for it.
+
+Agreed by the user in plan mode on 2026-11-21. Drawn up that day from `main` at `b579e14`, on
+Fable 5.2 (the house rule says a plan is made on `opus`; the session could not change its model,
+and says so). Agreeing it is not a go-ahead to build: building is asked for apart, a part at a time, by the `builder` agent on
+`sonnet`, each in a worktree cut from `main`.
+
+## Context
+
+Ten levels are on `main` and the owed fixes are cleared. The user asked on 2026-11-21 for levels
+eleven to fifteen to be planned, and chose, asked the same day:
+
+- **The line-up:** the three levels parked in `plans/more-levels.md` (Glacier, Tidewater, Sluice),
+  designed again for the tall form and without the freeze tool, and two new ones between them: a
+  level of crates and weight, and a climb made of rides.
+- **Fifteen is the finale,** built as an ending: every mechanic, a channel joined room by room on
+  the way up, then opened from the top and ridden down to the exit.
+- **Each is as long as eight and nine:** five rooms, one idea met alone, asked for, then combined.
+- **Secret areas** in some of them, and **a new gift,** what it does picked by the user from a sheet.
+- Not asked for, so not here: a wide level, and anything more from Cataclysm's kit.
+
+Decided by me, each written so it can be said no to:
+
+- **Two new kinds, and no more:** the float valve (twelve) and the treadle (thirteen). The "sluice
+  board" is a `bars` door wired from a treadle, not a kind.
+- **The gift is found in eleven, in its second room,** and twelve to fifteen assume it.
+- **Secrets are in eleven, thirteen and fifteen.** Twelve's and fourteen's golden gems are in plain
+  sight and hard to come to (at high water only; half way up a ride).
+- **Directions:** eleven down, twelve up, thirteen down, fourteen up, fifteen up and then down.
+- **A block weighs nothing.** It stops water and not the player, so it does not press a treadle: a
+  crate does, and so does ice, a pan, a lift or a raft. Otherwise the crate has no job.
+- **Glacier's ice is mostly dry.** A tile of wet ice is 32 particles and a level holds 20,000, so
+  "a level of ice laid wet" is 625 tiles at the very most. The mass is dry; the stores are wet.
+- **Tidewater carries one body of water up with the player,** lock to lock by pipe: a lock four
+  tiles wide and 28 tall is about 5,200 particles pressed, and five of those are not to be had.
+- **The names** Glacier, Tidewater, Ballast, Hoist and Sluice stand until the user gives others.
+
+## What was found (2026-11-21, on `main` at `b579e14`)
+
+- **Used by no level:** the crate. By no tall level: ice, the dive as a way on, the raft, the lift,
+  the tipper. By one tall level: the fountain (ten).
+- **A gift** is a name in `GIFTS` (`src/parts/upgrade.js`): numbers that multiply the pack's
+  (`thrust`, `maxRise`, `fuelSeconds`, `refillGround`, `refillWater`), or none, and then the kind it
+  is for reads `ctx.kit.has(name)` as the gem reads the magnet. A level assumes gifts (`assumes`),
+  the save keeps every one found (`found`, up to sixteen names: no new shape), and a gift's climb
+  is held by `carries` in its `lint`. `tools/jet.mjs` proves holding beats tapping for every pack
+  a gift can make.
+- **The flame melts from above only** (`HEAT` in `src/parts/icefield.js`: `wide`, `side`, `above`,
+  `below`), a tile wider than the player each side under a down burn.
+- **A rule can ask the mask** (`ctx.solid(cx, cy)`: the level, every field and every solid as last
+  stamped) and the player (`ctx.player`, `ctx.touching(box)`). It tells water-solid from
+  player-solid only together: a treadle needs them apart, which is a small addition to `ctx`.
+- **A crate** is 12 by 8 pixels, floats with half of itself under, drifts with water faster than
+  20 px a second, is shoved at 40, costs one sensor, and can never pin the player. The proof
+  cannot ride one. Whether it passes a hatch or weighs in a pan is not known and not used.
+- **A tank opens at a signal of 1** and bars are as far open as their `from` says, so a float
+  valve that says 1 while it calls for water fills a basin to a line with nothing else new.
+- **A wet ice is a source,** and a source says its liquid on its entry; nothing mixes in ice.
+  That a store of yellow frozen into ice thaws yellow is read and has not been run.
+- **A new level is registered in three places** (`src/levels/index.js`, `tools/plays/<id>.mjs`,
+  `TALL_LEVELS` in `tools/rules.mjs`), a mural in two, and needs one `aside` stage. The title
+  shows six to a page (`PER_PAGE` in `src/shell.js`): thirteen to fifteen open a third page.
+- **Budgets:** 16 sources, 32 sensors (the player has three), 20,000 particles, 11,520 tiles.
+  Ten is the fullest: 21 sensors, 12 sources, 17,534 particles, 98 parts.
+- **What a level costs to keep:** the quick check is 255 s with ten levels and grows by a level's
+  proof with each; a landing run that plays every level is about 36 minutes and will be about 55.
+
+## Parts, in the order they are built
+
+- [ ] P. The user picks from a sheet: the gift, and the look of the two new kinds
+- [ ] G. The gift
+- [ ] K1. The float valve, a new kind
+- [ ] K2. The treadle, a new kind, and the crate made ready for a level
+- [ ] L11. Glacier: down, through ice (needs G)
+- [ ] L12. Tidewater: up, by locks and a tide (needs K1 and G)
+- [ ] L13. Ballast: down, by weight (needs K2 and G)
+- [ ] L14. Hoist: up, by rides (needs G)
+- [ ] L15. Sluice: up, then the ride down (needs all of the above)
+
+G, K1 and K2 follow P and are built side by side. L11 and L14 are built beside each other once G
+has landed, L12 once K1 has, L13 once K2 has. L15 is cut when the other four have landed and is
+brought up to what they found before its builder begins, as ten was.
+
+Each part is held to its own checks, seen failing first, and lands on `npm run land` green, merged
+and pushed by whoever merges; a builder never pushes and works on the GPU. Each level's builder is
+handed its section here, the three files of its nearest kin (`src/levels/nine.js` for a climb,
+`eight.js` or `six.js` for a descent, `ten.js` for the finale) and their plays.
+
+**If the user plays six to ten first,** what `node tools/watch.mjs` reads off those sessions is
+read before L11 is drawn, and this plan is brought up to it.
+
+### P. Shown first
+
+One sheet, `plans/pictures/eleven-sheet.png`, made with `tools/look.mjs --gpu --lab` from made-up
+levels and a throwaway patch that is not committed. Each in the sun and in the cave.
+
+1. **The gift,** each on its plinth with a made-up room that shows what it is for:
+   - **A. The ember** (recommended). While the jet or the down burn is lit, ice melts on every
+     side of the player, not only under the flame: a plug of ice in a corridor roofed with rock is
+     now a door. It answers the user's note that melting ice is fiddly, and makes ice walls and
+     ceilings part of the kit.
+   - **B. The reserve tank.** The tank lasts half as long again; a held burn climbs higher (the
+     figure is measured for the sheet). Every wall in twelve to fifteen is built to it.
+   - **C. The diver's weights.** A dive spends no fuel and the tank fills under water, so a roofed
+     tunnel under water is a way on.
+2. **The float valve:** a ball in a cage that rides the water in its chamber, a mouth it shuts,
+   and the two states it must be told apart in (calling and not).
+3. **The treadle:** a plate up and a plate down, alone, under the player and under a crate, with
+   the board it lifts.
+
+Out of scope: anything kept. The user's choices are written under this heading.
+
+### G. The gift
+
+To P's pick. In every case: a line in `GIFTS`, its picture on the plinth and its mark on the
+title beside the other two, a mural for it (`src/parts/mural.js`, `src/pictures/mural.js`), and
+`CLAUDE.md`'s "What the player holds".
+
+- **The ember:** read by the ice's melting (`src/parts/icefield.js`) through `ctx.kit`, as the gem
+  reads the magnet: with it held and a flame lit, the heat's box reaches a tile to each side and
+  over the player's head. Ice never touched still stands however thin, and a sliver still crumbles.
+- **The reserve tank:** numbers in `GIFTS` alone. `tools/jet.mjs` holds its packs.
+- **The diver's weights:** read where the dive spends fuel and the tank fills afloat (`src/game.js`).
+
+Proved by, each seen failing first: the gift's kind in Node (`tools/kinds/`, held and not held,
+kept and put back, a restart); `tools/jet.mjs` and `tools/down.mjs` for every pack it makes; for
+the ember, `tools/kinds/ice.mjs` and `tools/kinds/ice/liquid.mjs` (a plug under a rock roof melts
+with it and stands without it, on the liquid) and a lint for a plug meant for it, with a made-up
+level in `tools/lint/`; `tools/reach.mjs` on levels one to ten, unchanged, since none assumes it;
+`tools/shapes.mjs`, `tools/hear.mjs`, `tools/drawn.mjs`, `tools/house.mjs` (three marks on the title).
+
+Out of scope: any change to levels one to ten; a fourth gift; a gift that takes anything away.
+
+### K1. The float valve
+
+A new kind, `float`, in the three files and three lines `plans/toys.md` gives.
+
+- **The entry:** `{ kind: 'float', id, x, y, w, h, high, low, calls }`. A chamber in tiles whose
+  water is counted (one sensor). `calls: 'fill'` (if not said): `out` is 1 from when the count falls
+  under `low` until it passes `high`, so a tank wired `from` it fills its basin to a line, stops,
+  and comes on again when the basin is drained. `calls: 'drain'`: `out` is 1 from when it passes
+  `high` until it falls under `low`, so a floor of `bars` wired from it opens when the basin is
+  full and shuts when it is empty: with a tank running into the basin all the while, a tide.
+- **The rule,** `src/parts/float.js`, all state on the part: the count smoothed, the latch, one
+  event `floatTurned {x, y, calling}`. `wants` as a well has it. `work` puts it as full, with
+  `water` for the proof to float in; the proof sees a tide only at rest at either end, as it sees
+  a pan, so a place come to on the tide wants a stage with a `from`.
+- **`lint`:** the chamber is fed by something; `low` is under `high`; a `'drain'` float drives
+  something. What a tide needs to turn (how much faster the floor must empty than the tank fills)
+  is measured in the check below and written as a rule with its made-up level.
+- **The picture and the effect** to P's pick: the ball rides at the height its count says, its
+  `pairs` tell calling from not, a clack and a few drops when it turns.
+
+Proved by, each seen failing first: `tools/kinds/float.mjs` in Node (the latch with made-up
+readings rising and falling, late ones, kept and put back); `tools/kinds/float/liquid.mjs` on the
+GPU (a basin filled to its line within a tile, 3 starts; drained by a lever it comes back; a tide
+turns ten times with its period said as a mean and a spread, counted with `censusAt()`, every
+particle said for); `tools/lint/float.js`; and the tools every kind meets (`rules`, `drawn`,
+`sparks`, `shapes`, `hear`, `panel`, `settings`). Looked at in sun and cave, both sizes.
+
+Out of scope: a float that moves a solid of its own; a tide by a clock; any level.
+
+### K2. The treadle, and the crate made ready
+
+A new kind, `treadle`.
+
+- **The entry:** `{ kind: 'treadle', id, x, y, w }`, a plate `w` tiles wide in the floor at a
+  tile. `out` eases to 1 while the player stands on it or anything that stops the player and is
+  not the level's own tiles rests on it, and back to 0 when nothing does. No sensor, no source.
+  A board is a `bars` wired from it; so may a tank or a pump be.
+- **The rule,** `src/parts/treadle.js`: it asks the game what stands over its plate, naming no
+  kind. `ctx` gains the one question it lacks (a cell that stops the player, apart from one that
+  stops only water), documented in `src/parts/index.js`. So a crate, ice, a pan, a lift and a raft
+  press it and a block does not. Events `treadleDown` and `treadleUp`. `work` puts it pressed.
+- **`lint`:** it drives something; its plate lies on a floor; a crate can come to it (a crate in
+  the level at its height or above, with no wall between that shoving or water cannot pass).
+- **The crate:** what a level needs of it is measured and held in `tools/kinds/crate/liquid.mjs`:
+  floated over a sill one tile high by a flooded trough and left on a plate when the trough
+  drains, 10 starts in 10; it stays on a plate with a stream running over it; where it goes when
+  the player shoves it off. Whatever fails becomes a rule in the crate's `lint`.
+
+Proved by, each seen failing first: `tools/kinds/treadle.mjs` in Node (the player on and off, a
+crate on, a block on and nothing pressed, ice on and melted off, kept and put back, the ease so a
+hop does not chatter); `tools/lint/treadle.js`; the tools every kind meets; looked at in sun and
+cave, both sizes, up and down.
+
+Out of scope: a crate the player carries; a treadle that weighs how much; a crate in a pan.
+
+### What holds for all five levels
+
+As `plans/eight-to-ten.md` says under "What holds for all three levels", all of it: never stuck,
+nothing hurts, shown before asked, taught on the wall; `stages` with one `aside`, `splits`,
+`medals` from the builder's runs, 12 gems or more with one golden, three sprouts, a `block` with
+its `plan`; proved by `checkLevel`, the proof, the play three times at `--speed 4` and once at
+`--speed 1`, each room held 180 seconds with one thing short (twenty starts where a vessel wants
+a colour), the stuck hunt with its table read, looked at in every room at both sizes, the GPU's
+time for a frame in its busiest room, then `npm run land`. Each is 64 by 180 and assumes the twin
+burner, the magnet and the new gift. And, learnt since:
+
+- A play is flown by the pilot alone, waits on its record when it reads its record, counts only
+  what it saw begin, and waits for the thing it asks of (`tools/rules.mjs` holds the first).
+- Two things are counted turn about. A check that fails in a landing run is run again alone.
+- What a level's builder measures first is measured in a made-up level (`openLab`) before a room
+  is drawn round it, and what it finds of the kit is a `lint` with a made-up level, not a paragraph.
+- Each level's header says what building it found; `CLAUDE.md` gains a bullet only for what the
+  next builder must know.
+
+### L11. Glacier: down, through ice
+
+`src/levels/eleven.js`, `tools/plays/eleven.mjs`. A terrace in the sun over a frozen works. The
+way down each room is cut by the player; there is almost no machinery. Two blocks.
+
+1. **Met alone.** The way down is a floor of dry ice four tiles thick. A wall picture of the down
+   burn; standing, they burn through and drop to a ledge. Nothing else in the room.
+2. **The gift.** Its plinth, and its first use, safe and alone. For the ember: the way on is a
+   plug of ice in a corridor roofed with rock, which no flame from above can reach. (For another
+   gift this room is drawn to it: a chimney past the twin burner's reach, or a roofed tunnel
+   under water.)
+3. **Meltwater does the work.** A store of wet ice hangs over two chutes. Burnt open, its water
+   falls down one into a bucket with a small `need`, which opens the door; the other chute is a
+   drain. A block chooses the chute. Water lost comes back as rain over the store, so a store
+   opened over the wrong chute is tried again.
+4. **Frozen dyes.** A store of yellow and a store of water, each frozen, rock between them. A
+   wheel that wants green winds the door, so both are cut open and brought together: the yellow
+   along a roofed run, with the ember through a plug in it. Nothing mixes while it is ice.
+5. **Ice as weight, and the first secret.** A pair of scales holds the door shut with a slab of
+   ice in one pan (ice in a pan weighs). Melting the slab lets its water leak away and the needle
+   lifts. The false wall is off this room, behind a plug of ice in a side corridor: its way in
+   is found by cutting where nothing says to cut. The exit is at the foot.
+
+Measured first: that yellow frozen into ice is seen yellow and thaws yellow; the proof's time
+with five fields of this size (`tools/reach.mjs`; a field whose shape changes slows it sevenfold,
+so each room's ice is one field made whole); a hole's worth of meltwater against the bucket's `need`.
+
+Out of scope: ice the player makes; a level-wide field; a pool floated back up as the way on.
+
+### L12. Tidewater: up, by locks and a tide
+
+`src/levels/twelve.js`, `tools/plays/twelve.mjs`. The start is at the foot in the cave and the
+exit on a terrace in the sun. Each climb is 28 tiles with nothing to stand on, as nine's are, and
+the way up is water: a lock is a column four tiles wide that fills to a float valve's line. One
+body of water goes up with the player, lock to lock, by pumped pipes. Two blocks.
+
+1. **Met alone.** A valve opens the tank; the lock fills, the ball rises, the mouth shuts. They
+   float to the ledge. A wall picture of the float valve.
+2. **The line is the player's.** The lock stops half way: its float's chamber fills early through
+   a gap. A block in the gap keeps the chamber dry and the lock fills to the top.
+3. **The tide.** A basin the width of the level floods and empties by itself (a `'drain'` float on
+   its floor). Low water opens the way across its floor to the lever that starts the next lock's
+   pump; high water lifts them to the ledge the lock is entered from. The golden gem hangs where
+   only high water reaches, in plain sight.
+4. **Two locks, one water.** A lever drains the lock they came up into the one beside it. They
+   ride the first to a ledge half way, throw the lever, cross, and ride the second on up.
+5. **The tide fills the last lock.** Each high water spills over a weir into the last lock, which
+   leaks through a gap; a block in the gap keeps what comes over, and the lock rises a step a tide.
+
+Measured first: the particles a lock holds, pressed, and how long it takes to fill from a pipe;
+a float valve's line under a falling stream; the tide's period for a basin of this size (aimed at
+twenty seconds or under); what a drained lock leaves for the float to call back.
+
+Out of scope: the raft and the crate; dyes, unless a room cannot be held without telling its two
+waters apart; a tide the player sets.
+
+### L13. Ballast: down, by weight
+
+`src/levels/thirteen.js`, `tools/plays/thirteen.mjs`. Down from a terrace in the sun. Water runs
+only while something stands on a treadle. Three blocks.
+
+1. **Met alone.** A treadle beside a board across a chute. They stand; the board lifts; the stream
+   turns a wheel, which keeps what it has wound, and the wheel winds the door. A wall picture.
+2. **The crate.** The door is itself a board, across the room from its treadle: it shuts before
+   they can reach it. A crate lies on the flat floor; shoved onto the plate, it holds the door.
+3. **Water moves the weight.** The crate lies in a trough under a sill. A valve floods the trough
+   (a block in its drain's gap) and the crate floats over the sill and grounds on the plate.
+4. **Two plates, two dyes.** One treadle lets the yellow run and one the water, over a wheel that
+   wants green. The crate holds one and the player stands on the other and watches it wind.
+5. **Ice on a plate, and the second secret.** A slab of ice holds a treadle down, and its board
+   lets the room's stream away down a drain. Melted off, the board falls and the stream goes to
+   the wheel. The false wall is in this room, reached from the crate's trough once it is flooded.
+
+Measured first: K2's three questions of the crate, in this level's own trough; a board's ease
+against the walk across room two (so that standing alone cannot be enough).
+
+Out of scope: two crates in one room; a crate carried between rooms; a treadle the proof must time.
+
+### L14. Hoist: up, by rides
+
+`src/levels/fourteen.js`, `tools/plays/fourteen.mjs`. From the foot to the sun, each climb past a
+held burn and each a different ride. Two blocks.
+
+1. **The lift, met alone.** A valve, a tank, a well; the lift rises with them aboard.
+2. **The raft.** Its vessel leaks through a gap; a block in the gap and the raft floats them up.
+3. **The tipper's time.** A tipper throws into a leaking well, and the well's lift rises and
+   sinks with each throw between two ledges. They step off at the top of a stroke. The golden gem
+   is half way, in plain sight, taken on the way past.
+4. **The fountain.** A wheel that wants green wakes it (a block joins the two dyes); a ride of
+   thirty tiles, with a pillar the whole way up its side, as ten found it must have.
+5. **The pan.** Scales the whole width. The player is on the pan before the water comes; the
+   tipper's throws fill the far pan a throw at a time and theirs rises in steps to the terrace.
+
+Measured first: a lift on a well a tipper feeds (how far a throw lifts it and how long it stays);
+a pan that rises by throws; the raft's travel in a shaft 28 tall.
+
+Out of scope: a vine; a new ride; a ride the player can fall from into a place with no way back
+to its foot.
+
+### L15. Sluice: up, then the ride down
+
+`src/levels/fifteen.js`, `tools/plays/fifteen.mjs`. The start and the exit are both at the foot.
+The exit is shut by a door a wheel winds, and the wheel is under the foot of a channel that runs
+down the whole level from a tank on the terrace, in five pieces, each broken. Four blocks.
+
+Going up, a room a piece. Each room has a small tank of its own behind a valve, so its piece is
+tried there with a stream that comes back, and **a piece joined right is what feeds the room's
+way up,** so nobody reaches the top with a piece unjoined:
+
+1. **A gap,** plugged with a block. The joined stream falls on a vine's foot.
+2. **A board,** held by a crate on its treadle, the crate floated to it. The stream fills a lock.
+3. **A plug of ice** in the channel, melted with the gift. The stream fills a well; a lift.
+4. **Two dyes:** the piece passes a wheel that wants green, which lifts a board. A fountain.
+5. **Scales:** a door in the channel is their needle. The stream past it lifts the last pan to
+   the terrace.
+
+On the terrace, in the sun, the valve of the great tank. Opened, the whole channel runs, and they
+step into it and are carried down through every room they joined, past the wheel, which winds,
+and out of the exit. **The third secret** is off the channel, at a shelf the stream passes: its
+golden gem is taken on the way down or not at all that run.
+
+**Nothing on the way down hangs on a thing the ride can undo:** a block is taken back at a touch
+and a crate can be shoved, so the channel passes each a tile clear of where the rider goes, and a
+piece that does come undone leaves a room with its way up still standing and the tank still open.
+
+Measured first, before a room is drawn:
+
+- **The ride.** A body with no control held, set in a stream at the head of a made-up channel of
+  shelves (16 tiles or under, by `RUN`) and falls, comes to its foot, 20 starts in 20, and in how
+  long. **If a stream does not carry a body along a shelf, the way down is flown, through the
+  channel the player opened,** and that is said as a departure: the level stands either way.
+- **The particles:** a stream the length of the level in flight, with five small tanks beside it.
+- **The wheel at the foot** is wound by the whole stream and by no room's own tank in 180 seconds.
+
+Out of scope: a new kind; a way down outside the channel; an ending screen (the cleared screen
+is the game's own; see "Out of scope, for the whole plan").
+
+## Out of scope, for the whole plan
+
+- Levels one to ten, but for registering beside them. No level before eleven is given the gift.
+- A wide level, a third dye, the camera, anything more from Cataclysm's kit, level sixteen.
+- An ending: credits, a screen after fifteen, a mark for a finished game. Asked for apart.
+- The mends `plans/tall.md` says are owed (the rules' flood following water that fills and runs
+  over, the stuck hunt pressing `place`, `tools/perf.mjs` playing more than level one).
+- The look and the sound, beyond giving new things theirs.
+- The full check and the CPU adapter, until the user asks.
+
+## What will not be known when this is built
+
+- **Whether any of it is fun,** whether the ride is a ride, whether a tide's time suits a hand,
+  whether a secret is found. Only a person playing can say.
+- **Anything moving, and any new sound:** every picture is a still, and sound is held by ear.
+- **Any phone, and the CPU adapter.**
+- **The medals** are a script's.
+
+## Verification, end to end
+
+After L15 lands: `npm run land` green on `main`; `node tools/play.mjs --gpu --level <id>` for all
+fifteen at `--speed 1`; the title lists fifteen over three pages, each shut until the one before
+is cleared, with three gifts' marks; a best run of fifteen replays its ghost up and back down;
+each golden gem taken in a play lights its mark; `npm run full`, and the plays of eleven to
+fifteen on the CPU adapter by hand, if the user asks.
