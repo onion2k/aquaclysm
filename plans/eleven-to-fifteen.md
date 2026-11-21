@@ -1,6 +1,6 @@
 # Eleven to fifteen: ice, a tide, weight, rides, and the last level
 
-State: building, part 4 of 9. P, G, K1 and K2 are done: the ember, the float valve and the treadle were built side by side on 2026-11-21, each by a builder on Sonnet in a worktree, and landed together. The next things are L11 and L14 (which need G), L12 (K1) and L13 (K2), when the user asks for them.
+State: building, part 7 of 9. P, G, K1, K2, L11, L12 and L13 are done: Glacier, Tidewater and Ballast were built side by side on 2026-11-21, each by a builder on Sonnet in a worktree, and landed together. L14, Hoist, was built beside them and went back to its builder: its report named two places a player had only a restart from. L15 is cut when Hoist has landed, and asked for apart.
 
 Agreed by the user in plan mode on 2026-11-21. Drawn up that day from `main` at `b579e14`, on
 Fable 5.2 (the house rule says a plan is made on `opus`; the session could not change its model,
@@ -73,9 +73,9 @@ Decided by me, each written so it can be said no to:
 - [x] G. The gift (the ember, 2026-11-21)
 - [x] K1. The float valve, a new kind (2026-11-21)
 - [x] K2. The treadle, a new kind, and the crate made ready for a level (2026-11-21)
-- [ ] L11. Glacier: down, through ice (needs G)
-- [ ] L12. Tidewater: up, by locks and a tide (needs K1 and G)
-- [ ] L13. Ballast: down, by weight (needs K2 and G)
+- [x] L11. Glacier: down, through ice (2026-11-21)
+- [x] L12. Tidewater: up, by locks and a tide (2026-11-21)
+- [x] L13. Ballast: down, by weight (2026-11-21)
 - [ ] L14. Hoist: up, by rides (needs G)
 - [ ] L15. Sluice: up, then the ride down (needs all of the above)
 
@@ -94,6 +94,15 @@ past the pivot" (12% 6% 17% 11% 21%), which had failed the same way in the float
 held when run again alone there. Counted alone and turn about it held 6 of 6 on `main` and 6 of 6 on the branch, the first four
 throws the same to the per cent on both: it is none of these three parts' doing, and `CLAUDE.md` says so under _What is not held_.
 The treadle's own landing run never had the machine, and the ember's own held all twelve of its checks.
+
+**L11, L12 and L13 landed together on 2026-11-21,** merged into one branch with `main` at `e0b3af0` and held by one landing run
+(43 min 13 s, 28 checks, every one held at the first asking: a new level changes the registry, so the run plays every level, and
+one run for three levels is the cost of one). Each was replayed once by the session that merged it before the run (313.8, 303.4
+and 289.7 s). What that session changed is under L12 ("What reviewing it found"); Ballast went back to its builder once, for two
+sprouts that stood where no water comes (all three now stand in the third room's trough and flower together). Left as built and
+the user's to say: Tidewater's fourth room, which asks nothing; Glacier's third room, one store over one shaft where the plan drew
+two chutes; Ballast's block, set once where the plan held three, and its `plan`'s second group, a floor hole no player reaches,
+listed so that the rules' flood takes a board as shut. Not tried for any of the three: the CPU adapter, a phone, a person.
 
 **If the user plays six to ten first,** what `node tools/watch.mjs` reads off those sessions is
 read before L11 is drawn, and this plan is brought up to it.
