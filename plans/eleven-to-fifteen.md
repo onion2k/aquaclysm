@@ -205,6 +205,16 @@ particle said for); `tools/lint/float.js`; and the tools every kind meets (`rule
 
 Out of scope: a float that moves a solid of its own; a tide by a clock; any level.
 
+What building it found (2026-11-21, on the GPU): `high` and `low` are fractions of what the box holds at rest, and the
+float counts a stream falling through its box and what is in flight when it turns, so a basin overshoots its line: roofed
+under a tank's mouth of two tiles it stood 1.5 to 5.1 px under the line in three starts, and open at the top it stood 7 to
+12 px over and a splash left it, so a basin is roofed under its tank. A tide's floor must be as wide as the mouth that pours
+in (`FLOAT.tide`, held by `lint`): two under a mouth of two turns it every 5.9 s, eight every 4.4 s, one under two never
+does. A tank's picture drew a rod to anything wired `from` it that has an `x` and a `w`: a picture may now say `rod: false`
+(`place.rods`), which the float's does. The ball is painted once and copied (a ball of rectangles pushed
+`tools/drawn.mjs` over its ceiling for rectangles off the screen), and the made-up room of its sample has no tank, which
+did the same. The numbers are in `CLAUDE.md`.
+
 ### K2. The treadle, and the crate made ready
 
 A new kind, `treadle`.
