@@ -4,7 +4,80 @@
 // tiles thick that is glass where a room is meant to be seen from the other side. Content only, as the levels before it are: its tiles, its parts
 // in the order the game steps them, and the `stages` that tools/reach.mjs proves.
 //
-// (HEADER TO BE WRITTEN ONCE THE LEVEL IS BUILT.)
+// The U. The terrace is at the top left and the exit on a ledge at the top right; the left of the level goes down in three rooms, the foot
+// crosses under the wall, and the right goes up in two climbs and the fountain. The rooms are in pairs across the wall, each left room beside
+// the right room it starts: one and seven, two and six, three and five, and a left room solved is seen through the glass to wake its twin.
+//
+//   1. dyes         nine's fourth room, a yellow tank over a gap in a corridor four rows tall, two weirs, and at its end a pit with the wheel that
+//                   wants yellow (which opens the water tank) and over it the wheel that wants green, which winds the door in the floor where the
+//                   hole from the terrace lands. The fountain across the wall is wired from that door and wakes with it
+//   2. the needle   level eight's dyes' room (a tank of yellow and one of water over two pans, a gutter with a block's gap between, a rib): the
+//                   block sends the yellow across to the right pan, the needle rises and the door in the floor of the nook opens. In the chute
+//                   under it a valve opens the sixth room's two tanks and the third room's
+//   3. the vine     nine's third room: a stream falls on a flap, runs to a sprout and a drain, and with the lever thrown goes down a pipe's mouth and
+//                   is laid at the foot of the vine across the wall, which grows in sight through the glass; the door in the floor is wired from it
+//   4. the foot     nine's fourth room again, with a well that wants green in the pit's floor and the mouth of a pump beside it: the green fills the
+//                   well, the well turns the pump, and what the pump lifts up the right-hand shaft pours over a wheel that wants green in the gallery,
+//                   which winds the door over the top of the vine the third room grew
+//   5. the climb    that vine, 35 tiles, climbed through the door
+//   6. the needle   a tank lays its stream along the floor to a second vine; another falls through a gap into a pan that leaks, and a block sends it
+//      again        to the other pan: the needle lifts the door over the second vine's top. A chamber in the wall, seen through a pane from the
+//                   second room with the golden gem in it, has its way in a hatch off that vine in the wall's face: a false wall, higher than a held
+//                   burn reaches from the floor
+//   7. the fountain thirty tiles, in a shaft 28 wide: the player is walked into the pillar at its side, rides up beside it and steps off onto the
+//                   ledge, and walks to the exit
+//
+// Where it is not what plans/eight-to-ten.md drew, and why:
+//   - The way down a room is a door in the floor where the player lands, not a door in a wall: the left half is 28 tiles wide, and a doorway needs an
+//     alcove behind it. A door of `bars` shuts with its solid at the top of its box, so shut it is a floor and passes a falling player when it is 0.94
+//     open. The first drawing put the first room's in the pit's floor, beyond the drain; the pit's whole waterfall went down the chute and filled the
+//     second room's right pan with green, which opened that room's door untouched. Where it is, no water falls and the yellow's run is away from it:
+//     the player sets the block, goes back to the door and waits on it. Every left room is so: lands at the west, works the room near the landing.
+//   - The third room's door opens when its vine is full, not at 0.85 of it: a trapdoor passes at 0.94, which is 33 of the vine's 35 tiles, and a
+//     vine never shrinks, so nobody leaves with the climb home ungrown. The measurement the plan asked for (a wall door at 0.85) is eight's.
+//   - The climbs are 35 tiles, not 28: the left half takes 101 rows to the foot's floor and the fountain 30, so the two climbs share 71.
+//   - The foot's water tank is opened by the wheel that wants yellow, as nine's is, and not by the valve beside the yellow's: wired alike, one start
+//     of two had the well green and the pump at 0.4 by 18 seconds with no block set. Room one's is wired so for the same reason.
+//   - The pump's wheel pours in a gallery beside the vine's shaft, not in the shaft's roof: a viewing room for the third room, open to the shaft
+//     over a floor of grate, its glass the third room's window on the climb.
+//   - Room six has no ride (the plan's own change), and its scales are arm 5, travel 2; room two's, under a slab, travel 1.
+//
+// What building it found, each on the real liquid on the GPU (2026-11-20 and 21), for the next level that goes down and back:
+//   - Green through a pump. A well 8 tiles by 4 under the yellow's fall and the water's fills with about 1,100 green (its `out` 0.41, of the 2,500 it
+//     counts to full), and the pump it turns passes 165 to 185 particles a second of a `rate` of 400: a pump turned by a well passes the well's fill, so
+//     its rate is set for that fill. The pipe hands on yellow and water, and they are green again within a tile of the spout: a wheel that wants green
+//     in a zone 4 tiles under it read 24 particles, 7 yellow and 11 green, and wound (need 1,000) from 0.04 to 0.97 in 12 seconds; 1 tile under it 0.60
+//     in the same twelve, 7 tiles under it 0.98. As built the zone is 3 under, and the door over the vine is wound 8 to 13 seconds after the pump begins.
+//   - The pump held. The well is fed by the water tank only once the wheel that wants yellow has wound, and with the block short nothing reaches it:
+//     120 s in the lab with nothing at all; with the water tank wired to the valve beside the yellow's, 1 start of 2 had the well green and the pump at
+//     0.4 by 18 seconds. In the level, held 180 seconds with no block, 20 starts in 20 (the wheel that wants yellow at 0.000 to 0.010, the well, the pump
+//     and the wheel over the vine at 0). A block taken back after the pump runs does nothing: the well kept 0.41 and the wheel was wound 15 s on.
+//   - The rim of the well is a `bars` part (a door that nothing opens), as a weir is, or the rules' flood stops at it and calls the pump's mouth fed by
+//     nothing. A weir part is a door whose `y` is its top row: a tile's weir on a floor row F is `y: F, h: 1`; mine were one row high at first and the
+//     yellow ran under them (0.7 of the wheel's need in 100 s), 0.004 once they stood on the floor.
+//   - The fountain in half the width. Rise 30, in a shaft 28 wide: 2,546 particles, and placed on the nozzle it held the player 240 pixels up, to within
+//     3, in 4 tries of 4. Walked into a wall beside the nozzle it did not: a wall of one tile or eight threw the player over its top as they rose (0 of 8
+//     tries to the head, in both). A pillar the whole way up its side, against the ledge, took 4 of 8 to the head in 5 seconds and the rest were rising or
+//     held a few tiles under; so room seven's pillar is 27 tiles and the ledge runs off its top. Its spray wants the floor drained all the way across,
+//     or 243 particles lay in the corners.
+//   - A vine fed through a pipe drinks about 15 particles a second, not a tank's 48 (the foot read 4 to 41), over a run of ten tiles from the spout;
+//     at a run of 4 it read 0 to 8. So its `need` is 14 and it is grown in 32 seconds from the lever. A body standing at the mouth's side held it to 10
+//     tiles in 65 seconds: the body is a solid in the liquid.
+//   - A door in a floor. Bars shut are a floor and open at 0.94; see where it is not what the plan drew, above. A door of a vine is passed full, so
+//     the vine is full by it, and the plan's question of a wall door at 0.85 and a climb finished from the top leaf was not asked.
+//   - The gap over a pan. After `place` the body falls out of the gap into the pan under it, floats in its water and stops its leak (weights 336 and
+//     344 for 45 s with the player in it, door at 0.5; 7 s to the door with them out), so the play leaves sideways at a held height over the rim. A
+//     pan raised 2 tiles under a slab leaves 16 pixels, a body and two, and the player was sealed over it: room two's is travel 1.
+//   - The first room's wheels are nine's: the yellow reaches the wheel 1.4 to 3.7 s after the block and the green wheel winds 6.3 to 9.4 s after it.
+//     Room two's right pan turns green of itself, 312 of 346 by 180 seconds with the block short (eight's finding, and the door does not care);
+//     the door stays at 0.50 and the left pan stays yellow in all 3 starts.
+//   - Held 180 seconds of the game with one thing short, each begun alone from the beat's kept start (`TEN_HOLD=180 TEN_HOLD_ONLY=1`): the first room 20
+//     starts in 20, the foot (and the wheel over the vine in the gallery, which is in the foot's hold) 20 in 20, the second room 3 in 3, the third with the
+//     lever left alone 3 in 3, the sixth 3 in 3.
+//   - A room that is solved by going back to a door at its landing: the yellow runs away from it, so the player sets the block and waits on the door. The
+//     corridor with the block set stands two tiles deep in water near the gap, which is no way back for a body.
+// Particles 17,534 of 20,000, sources 12 of 16, sensors 21 of 32. The GPU's time for a frame, from the recorder `tools/perf.mjs` reads it with, with every
+// tank open and every block set: 4.96 ms here and 4.90 and 4.87 in level six (2026-11-21).
 import { sheet, maskOf, TILE, ROCK, HATCH, GLASS, GRATE, EMPTY } from './grid.js';
 import { T } from '../tuning.js';
 
@@ -30,7 +103,7 @@ export const AT = {
   gap1: { x: 10, y: 32 },
   weirs1: [15, 19],
   wheelY1: { cx: 23.5, cy: 34, zone: { x: 22, y: 32, w: 3, h: 4 } },
-  wheel1: { cx: 26.5, cy: 34, zone: { x: 25, y: 32, w: 4, h: 4 } },
+  wheel1: { cx: 27.5, cy: 34, zone: { x: 25, y: 32, w: 4, h: 4 } },
   door1: { x: 2, y: 32, w: 2, h: 2 },
   // 2. Scales, blocks, dyes (level eight's dyes' room, moved 32 rows up and four tiles left; the player lands in its west nook and leaves by the door in that nook's floor).
   valve2: { x: 7 },
@@ -302,8 +375,8 @@ function build() {
   const gems = [
     [10, 13, 0],
     [22, 12, 0],
-    [17, 29.5, 0],
-    [25, 33, 0],
+    [6, 29.5, 0],
+    [3.5, 22, 0],
     [4, 55, 1],
     [27.5, 63, 1],
     [8, 60, 1],
@@ -361,11 +434,13 @@ const SPLITS = [
   { event: 'win', id: 'exit', say: 'EXIT' },
 ];
 
-// The clock a run has to beat for each medal, in seconds, best first: placeholders until the play has been run.
+// The clock a run has to beat for each medal, in seconds, best first, from the play (tools/plays/ten.mjs, GPU, 2026-11-21): runs at speed 4 won in
+// 301.0 to 303.8 seconds and one at speed 1 in 302.9, with every gem and the golden one, each waiting thirty seconds five times to see that nothing opens;
+// gold a little under that, silver half as long again and bronze twice. No person has played against them.
 const MEDALS = [
-  { name: 'gold', time: 500 },
-  { name: 'silver', time: 750 },
-  { name: 'bronze', time: 1000 },
+  { name: 'gold', time: 285 },
+  { name: 'silver', time: 450 },
+  { name: 'bronze', time: 600 },
 ];
 
 function stages(gems) {

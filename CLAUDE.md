@@ -566,6 +566,22 @@ Every path a new thing can reach:
   drops of yellow from a stream** (a few turn all the water they meet green): the water of the fourth room is opened by the wheel that wants
   yellow, so with the block short nothing is green, where a water tank wired like the yellow's turned the wheel in 21 and 45 seconds of two
   starts. A hold of 180 seconds is `NINE_HOLD=180 NINE_HOLD_ONLY=1 node tools/play.mjs --gpu --level nine --from "<stage>"`.
+- **Level ten, Confluence, goes down the left, across the foot and up the right** (`src/levels/ten.js`, 64 by 180 and built in 118 rows; its
+  header says each finding with its numbers; a hold is `TEN_HOLD=180 TEN_HOLD_ONLY=1`). **The way down a room is a door in the floor where
+  the player lands**, a `bars` box in a two-wide hole (bars come down from the top of their box, so shut they are a floor, and a player falls
+  through only when they are 0.94 wound out): the first try put it in the pit's floor beyond the drain, and the pit's whole waterfall went down
+  the chute and filled the next room's pan (so a hole in a floor takes whatever falls on it, and a room's door is where no water falls, with
+  the run of its water away from it). **A pan under a gap fills the gap's player:** after `place` the body falls out of the gap into the pan,
+  floats in its water and stops its leak, so the play leaves the gap sideways at a held height over the pan's rim (`setBlock`'s `out`), and a
+  pan under a slab has `travel` 1 (at 2 a raised rim leaves 16 pixels, a body and two). **A vine fed through a pipe drinks 15 particles a
+  second and not 48** (spout ten tiles off along the floor, a pipe passes what comes into its mouth), so its `need` is 14 and not 24, and a
+  body standing at the mouth's side held it to 10 tiles in 65 seconds. **A pump turned by a well passes the well's fill, not its state**
+  (`out` 0.41 with 1,100 of 2,500 green, 170 particles a second of a `rate` 400), the well's rim is a `bars` part for the rules' flood, and
+  the wheel it pours over is wound 8 to 13 seconds on. **A fountain in half the width needs a pillar the whole way up its side**: walked into
+  a one-tile wall or an eight-tile one the column took no player to its head in 8 tries of 8 (it throws them over the top of the wall), with
+  a 27-tile pillar 4 of 8 stood on the ledge in 5 seconds, and placed on the nozzle it held 30 tiles to within 3 in 4 of 4. Nothing on the
+  right hangs on a thing the left can undo: the pump's well keeps its green when the foot's block is taken back, the fountain is wired from
+  a wheel that has wound, the pipe's vine from a vine.
 - **What the player holds.** `game.kit` (gifts) and `game.pack` (the jetpack's numbers as
   multiples of `T`'s). A level's `assumes` and a stage's `holds` change what
   `tools/reach.mjs` proves.

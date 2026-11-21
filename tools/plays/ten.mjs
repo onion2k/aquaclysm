@@ -146,6 +146,8 @@ export function setup({ read, byId, waitGame }) {
     if (!failed && offX !== null) await walk(offX, 8);
     return { took: (await read(() => sluice.game.time)) - t0, landed, failed };
   };
+  // Held at a height and carried to `x`, as a hover in a gap is: where a passage is two tiles over a hole and a body is fourteen pixels in sixteen.
+  const lane = (x, feet, most = 8) => steer.drive(hover(x, feet), `Math.abs(g.player.x + 5 - ${x}) <= 4`, most);
   const take = async (n, limit = 8, via = []) => {
     const g = gem(n);
     const r = await fly([...via, { x: g.x, feet: g.y + T.playerH / 2 + 2, tol: 5, pass: true }], limit);
@@ -170,7 +172,7 @@ export function setup({ read, byId, waitGame }) {
       while (out < v.leaves.length && v.leaves[out] !== null) out++;
       return { grown: +v.grown.toFixed(2), full: v.full, leaves: out, foot: Math.round(sluice.sensors[v.slot * 4]), out: +v.out.toFixed(2) };
     }, id);
-  return { steer, f1, px, gem, planned, part, where, fly, walk, state, hover, setBlock, into, climb, take, liquid, vine };
+  return { steer, f1, px, gem, planned, part, where, fly, walk, state, hover, lane, setBlock, into, climb, take, liquid, vine };
 }
 
 export async function opening({ read, waitGame, shot }) {
@@ -184,7 +186,7 @@ const wherePlanned = (check, name, r, planned) => check(name, r.ok && planned.ha
 export const beats = [
   {
     stage: 'start',
-    async run({ read, waitFor, waitGame, check, shot, byId, f1, px, part, where, fly, walk, take, into, planned, state, liquid }) {
+    async run({ read, waitFor, waitGame, check, shot, byId, f1, px, part, where, fly, walk, take, into, lane, planned, state, liquid }) {
       // The terrace, in the sun: the fountain is not running, and the first room's tanks are shut.
       const before = await read(() => ({ fountain: sluice.game.byId.fountain.on, tankY: sluice.game.byId.tankY1.open, tankW: sluice.game.byId.tankW1.open, door: sluice.game.byId.door1.open }));
       check('the first room: both tanks shut, the door in the pit shut, the fountain across the wall not running', !before.fountain && !before.tankY && !before.tankW && before.door === 0, JSON.stringify(before));
@@ -193,15 +195,10 @@ export const beats = [
       const fell = await fly([{ x: px(3) + 4, feet: px(R.r1 - 3), drop: true }, { x: px(3) + 4, land: true }], 12);
       check('the hole in the terrace drops the player into the first corridor', fell.ok && fell.feet > px(R.r1 - 2), `at ${Math.round(fell.x)}, ${Math.round(fell.feet)}`);
       await shot('1-corridor');
-      // The gems first, while the corridor is dry: the one between the weirs, and the one in the pit, then back along the corridor to the hatch.
-      check('the gem between the weirs is taken', await take(3, 12, [{ x: px(14), feet: px(R.r1) - 14, tol: 5, pass: true }]));
-      await fly([{ x: px(18), land: true }], 8);
-      check('the gem in the pit is taken', await take(4, 14, [{ x: px(21), feet: px(R.r1) - 14, tol: 5, pass: true }, { x: px(25), feet: px(R.r1) + 4, tol: 6, pass: true }]));
-      await fly([{ x: px(24), land: true }], 8);
-      await fly([{ x: px(22.5), feet: px(R.r1) - 12, tol: 6, pass: true }, { x: px(20.5), land: true, tol: 3 }], 12);
-      await fly([{ x: px(18.5), feet: px(R.r1) - 14, tol: 4, pass: true }, { x: px(17), land: true, tol: 3 }], 10);
-      await fly([{ x: px(13.5), feet: px(R.r1) - 8, tol: 4, pass: true }, { x: px(13.5), land: true, tol: 3 }], 10);
-      await fly([{ x: px(10.5), feet: px(R.r1) - 8, tol: 5, pass: true }, { x: px(6), land: true }], 12);
+      await waitGame(2.5);
+      // The gems at the west, while the corridor is dry: the one in the shaft over the landing, and the one by the valve.
+      check('the gems at the west of the corridor are taken', (await take(3, 10)) && (await take(4, 10)));
+      await fly([{ x: px(5), land: true }], 8);
       const valve = await walk(byId.valve1.x + 12, 8);
       check('the valve is walked into and the yellow tank opens', valve.met && (await part('valve1', 'p.open')) && (await part('tankY1', 'p.open')), `${f1(valve.t)}s`);
       const t0 = await read(() => sluice.game.time);
@@ -393,8 +390,9 @@ export const beats = [
       await shot('5-lost');
       // The block, from a hover in the gap over the left pan, reached from the strip beside the vine's tank: up the strip to the pan's west wall.
       await walk(px(44.5), 30);
+      await waitGame(3);
       const g = byId.blocks.plan[3][0];
-      const a = await setBlock(g[0], g[1], [{ x: px(44.5), feet: px(R.r6 - 14), tol: 7, pass: true }, { x: px(46.5), feet: px(R.r6 - 14), tol: 7, pass: true }, { x: px(46.5), land: true, tol: 3 }], { x: px(45), feet: px(R.r6 - 14) });
+      const a = await setBlock(g[0], g[1], [{ x: px(45), feet: px(R.r6 - 14), tol: 9, pass: true }, { x: px(46.5), feet: px(R.r6 - 14), tol: 8, pass: true }, { x: px(46.5), land: true, tol: 3 }], { x: px(45), feet: px(R.r6 - 14) });
       wherePlanned(check, 'a block is set in the gap over the left pan', a, planned);
       await fly([{ x: px(44.5), land: true }], 14);
       const t1 = await read(() => sluice.game.time);
@@ -454,6 +452,26 @@ export const beats = [
       check('the exit is walked to', exit.met || (await read(() => sluice.game.won)));
       const end = await read(() => ({ won: sluice.game.won, gems: sluice.game.tally.gems, blooms: sluice.game.tally.blooms, left: sluice.game.parts.filter((p) => p.kind === 'gem' && !p.taken).map((p) => p.id) }));
       check('every gem and the golden one', end.gems.got === end.gems.total, `${end.gems.got} of ${end.gems.total}${end.left.length ? ', not ' + end.left.join(' ') : ''}`);
+      // The best run's ghost is kept, says it is of a tall level, and goes round the U: down the left from the terrace, along the foot, up the right to the ledge.
+      await waitGame(1);
+      const ghost = await read(async () => {
+        const { createGhost } = await import('/src/ghost.js');
+        const rec = sluice.save?.ghost;
+        const g = rec ? createGhost(rec, sluice.game.level.size) : null;
+        if (!g) return { kept: !!rec };
+        let lowest = { y: -1, x: 0 };
+        let first = null;
+        let last = null;
+        for (let t = 0; t < g.length; t += 0.25) {
+          const p = g.at(t);
+          if (!p) break;
+          first ??= { x: Math.round(p.x), y: Math.round(p.y) };
+          last = { x: Math.round(p.x), y: Math.round(p.y) };
+          if (p.y > lowest.y) lowest = { y: Math.round(p.y), x: Math.round(p.x) };
+        }
+        return { kept: true, tall: rec.tall === true, length: +g.length.toFixed(1), first, lowest, last };
+      });
+      check('the best run is kept as a ghost of a tall level, and goes round the U: from the terrace at the left, down to the foot, and up to the ledge at the right', ghost.kept && ghost.tall && ghost.first.x < 150 && ghost.first.y < 140 && ghost.lowest.y > px(R.foot - 4) && ghost.last.x > px(48) && ghost.last.y < px(R.terrace + 1), JSON.stringify(ghost));
       console.log(`  blooms: ${JSON.stringify(end.blooms)}, in flower: ${(await read(() => sluice.game.parts.filter((p) => p.kind === 'sprout' && p.open).map((p) => p.id))).join(' ')}`);
       await shot('8-exit');
     },
