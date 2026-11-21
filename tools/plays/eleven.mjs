@@ -13,8 +13,8 @@
 //      shut for thirty seconds; burnt, its water leaks away and the needle lifts, the door opens, and the way down is the foot and the exit
 //
 // The real controls are held for every walk, flight, burn and press by the pilot every step of the game, so at any speed alike. What is timed is timed by the
-// game's clock. GLACIER_HOLD=180 holds each "one short" for that many seconds of the game, for the starts the plan asks for; GLACIER_ONLY=1 ends the run at the
-// first such hold, for the many starts (begun alone with --from).
+// game's clock. GLACIER_HOLD=180 holds each "one short" for that many seconds of the game, for the starts the plan asks for; GLACIER_ONLY=n ends the run at the
+// nth such hold, for the many starts (begun alone with --from): room four has two.
 import { TILE } from '../../src/level.js';
 import { T } from '../../src/tuning.js';
 import { pilotFor } from './pilot.js';
@@ -144,10 +144,10 @@ export const beats = [
     async run({ read, waitFor, waitGame, check, shot, f1, fly, take, walkTo, val, burnDown, through, setBlock, planned, state, where, wet, steer }) {
       // Room 3, meltwater. The gems, the store in its bowl, and the sprout under the gap.
       check('the gem in the far west of the chamber is flown to', await take(6, 14));
-      await fly([{ x: 38 * TILE, feet: 41 * TILE, tol: 8, pass: true }, { x: 46 * TILE, land: true }], 14);
+      await fly([{ x: 46 * TILE, land: true }], 10);
       check('and the one at the east', await take(7, 8));
       check('the bucket is empty and the gate shut', (await val('bucket3', 'fill')) === 0 && (await val('gate3', 'open')) === 0);
-      await fly([{ x: (A.gap3.x + 1) * TILE, feet: 41 * TILE, tol: 6, pass: true }, { x: (A.gap3.x + 1) * TILE, land: true }], 14);
+      await fly([{ x: (A.gap3.x + 1) * TILE, land: true }], 14);
       await walkTo((A.gap3.x + 1) * TILE, 8);
       await shot('3-store');
       const t0 = await read(() => sluice.game.time);
@@ -269,7 +269,8 @@ export const beats = [
       // The slab: stood on in the left pan and burnt through. Its water leaks from the pan's grate, the pan lightens, the needle lifts.
       await fly([{ x: 33 * TILE, feet: 109 * TILE }, { x: 33 * TILE, land: true }], 14);
       const t0 = await read(() => sluice.game.time);
-      const fell = await burnDown(`g.byId.slab5.f.left === 0 || g.player.y + 14 > ${(A.slab5.y + A.slab5.h + 1) * TILE}`, 25);
+      // Through when none of it is left, or the feet are under the slab's foot (on the pan's floor): a strip of it held by the pan's wall stands, and the player falls past it.
+      const fell = await burnDown(`g.byId.slab5.f.left === 0 || g.player.y + 14 > ${(A.slab5.y + A.slab5.h) * TILE + 2}`, 25);
       check('the slab of ice in the left pan is stood on and burnt through', fell.met, `through in ${f1(fell.t)}s, ${await left('slab5').then((l) => l.left)} cells left`);
       // The tank is empty after the burn: filled standing in the pan, and then up out of it and over its wall.
       await waitGame(3);

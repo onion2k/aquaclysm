@@ -304,11 +304,14 @@ const SPLITS = [
   { event: 'win', id: 'exit', say: 'EXIT' },
 ];
 
-// Medals are set from the builder's runs once the play passes (see this file's header and the plan).
+// The clock a run has to beat for each medal, in seconds, best first, set as plans/levels.md says from the builder's own clean runs: tools/plays/eleven.mjs on the GPU,
+// 2026-11-21, every run reached the exit with every gem and every bloom, the golden gem among them: three at speed 4 in 293.5 to 295.2 seconds and one at speed 1 in 294.7
+// (the play waits thirty seconds five times to see that nothing opens with a thing short, which is 150 of them, and three seconds three times to fill the tank); gold a
+// little under that, silver half as long again and bronze twice. No person has played against these.
 const MEDALS = [
-  { name: 'gold', time: 150 },
-  { name: 'silver', time: 250 },
-  { name: 'bronze', time: 350 },
+  { name: 'gold', time: 280 },
+  { name: 'silver', time: 440 },
+  { name: 'bronze', time: 590 },
 ];
 
 function stages(gems) {
