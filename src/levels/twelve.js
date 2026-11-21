@@ -31,8 +31,8 @@ import { T } from '../tuning.js';
 export const CLIMB = 28;
 export const F = [null, 172, 144, 116, 88, 60, 32];
 // The lock's float counts this many rows of the shaft from its floor, and is full at its `HIGH`.
-export const BOX = 18;
-export const HIGH = 0.8;
+export const BOX = 21;
+export const HIGH = 0.9;
 export const LOW = 0.25;
 
 export const AT = {
@@ -61,10 +61,10 @@ function build() {
   fill(0, 0, size.w - 1, size.h - 1, ROCK);
   const L = AT.lock;
   const parts = { valves: [], floats: [], pipes: [], bars: [], tanks: [], more: [] };
-  // The tank of room k, carved in the rock over its cave with a grate in its mouth: 11 wide, 11 tall, 81 tiles of water inside it.
+  // The tank of room k, carved in the rock over its cave with a grate in its mouth: 11 wide, 12 tall, 90 tiles of water inside it.
   const tankOf = (k, from, liquid, lift = 0) => {
     const x0 = AT.tank[k];
-    const b = { x0, y0: F[k] - 20 - lift, x1: x0 + 10, y1: F[k] - 10 - lift, o0: x0 + 4, o1: x0 + 5 };
+    const b = { x0, y0: F[k] - 21 - lift, x1: x0 + 10, y1: F[k] - 10 - lift, o0: x0 + 4, o1: x0 + 5 };
     cut(b.x0 + 1, b.y0 + 1, b.x1 - 1, b.y1 - 1);
     const held = tank(b.x0, b.y0, b.x1, b.y1, b.o0, b.o1);
     fill(b.o0, b.y1, b.o1, b.y1, GRATE);
@@ -87,7 +87,7 @@ function build() {
     fill(room, F[k] - 2, room, F[k] - 1, HATCH);
     // An overflow: one tile of drain in the far wall over the float's line, which water never reaches while the float works, and which says to the rules
     // that water laid over the spout has somewhere to go.
-    fill(far, F[k] - BOX - 1, far, F[k] - BOX - 1, DRAINPIT);
+    fill(far, F[k] - BOX + 2, far, F[k] - BOX + 2, DRAINPIT);
   };
   // The pipe of room k: its mouth six tiles wide on the floor under the tank's, its spout at the foot of the lock.
   const pipeOf = (k, b, pump, to, sx, rate) => {
