@@ -681,9 +681,10 @@ baseline or a tolerance. Each was seen to fail with a bug put back.
   the feet stop short of the floor" failed 3 plays of 3 on 2026-11-21, the feet at 264 with the floor at 264, where the GPU reads 249 to 252 (5 of 5).
   A trace of every step says why: on the GPU the player reads a third under on the step their feet cross the surface and all under three to five
   steps on; on the CPU adapter they read dry for eight steps past it, 0.13 for three more, and are at the floor at the fastest fall (280) on the
-  twelfth. Nothing else of the play fails there (59 of 60 checks: they float, the bait stays in its sump, the level is won). Whether a machine whose
-  readings are that late is one a player has, and whether the cistern is deepened or the check held on the GPU alone, is the user's to say; the
-  play is as it was.
+  twelfth. Nothing else of the play fails there (59 of 60 checks: they float, the bait stays in its sump, the level is won). Asked whether the
+  cistern should be deepened or the check held on the GPU alone, the user said, 2026-11-21, "Leave it as is.": the level and the play are as they
+  were, the check goes on failing on the CPU adapter, and that is known and not a thing to mend. The full check does not play level four; if it ever
+  does, this is asked again first.
 - **Undertow has not been finished by a person since its dive was changed.** A script now reaches the deep's
   floor in one dive with a quarter of the tank left and burns the lid in one; the two overhangs are rests no
   one needs, and the golden gem under them is no harder than the floor. Whether the level is now too easy, or
