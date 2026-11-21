@@ -401,8 +401,9 @@ What building it found (2026-11-21, on the GPU, built on Sonnet in a worktree; `
   32 pixels from the plate's end and was shut 70 pixels on (tools/kinds/thirteen.mjs, in the quick check), and `treadle`'s lint now says a door a plate holds is nine tiles from its end or more.
 - **A block in a drain's gap did not flood the trough.** The water is a fixed inventory (a lost particle is back in its tank in one to three seconds) and a whole tank comes down in a rush: with the gap open the
   trough stood 3.5 tiles deep and with the block 4.0, the crate crossing in both; at 1.5 and 1.9 from a smaller tank it still did. The block is in the gap in a slab over the drain instead, as six's and eight's
-  are, and sends the stream along a tunnel to a hole over the trough: open, the trough is dry but for a trickle for 180 s; set, 1.5 tiles deep, the crate over the sill in 11 to 22 s and left on the plate flush with
-  the grate wall when the block was taken back, 10 starts in 10 (tools/kinds/thirteen/trough.mjs). That is a departure from the plan's "a block in its drain's gap".
+  are, and sends the stream along a tunnel to a hole over the trough: open, the trough is dry for 180 s (with the tank's mouth one tile wide; two wide the stream backed up over the drain and 300 to 550 particles came
+  through its grate); set, 2.2 tiles deep, the crate over the sill in 11 s and left on the plate flush with the grate wall when the block was taken back, 10 starts in 10 cold and 6 in 6 with the valve open first
+  (tools/kinds/thirteen/trough.mjs). That is a departure from the plan's "a block in its drain's gap".
 - **A crate flush against the hatch wall shuts the player in.** A hatch is two tiles tall and a body on the crate's lid is a tile too high for it; the wall has a doorway of plain air three tiles tall higher up as
   well, found by the proof, and a player at the low hatch shoves the crate back (tools/kinds/thirteen.mjs, seen failing with the doorway filled in).
 - **A plate's `work` lets go within a second in the search,** so a stage past a plate's door begins `from` the landing beyond it. The rules' flood sees no board, so a floor hole a board shuts is listed as a group of
@@ -410,8 +411,8 @@ What building it found (2026-11-21, on the GPU, built on Sonnet in a worktree; `
 - **A tank opened by a plate pours whole at a brush, and a few drops of one dye turn all of the other.** The fourth room's first drawings were wound by one pass over the player's plate; the dyes now meet at the end
   of a shelf, and the player's plate is in the top of a platform two tiles high, on no walk: with only the crate's plate held the wheel read 0.000 for 180 s in 20 starts of 20, and standing on the platform winds it in 7.7 s.
 - **The false wall is in the third room, behind the drain's end,** not reached from the flood: a hatch above a held burn's reach from the floor was reachable from the tank's top.
-- Held 180 s with one thing short: rooms one, two, three and five 3 starts of 3 each, room four 20 of 20. Five clean plays (four at speed 4 in 284.1 to 302.3 s, one at speed 1 in 279.7 s) with every gem and the
-  golden one; the stuck hunt and the frame time are in the report. Not played by a person.
+- Held 180 s with one thing short: rooms one, two, three and five 3 starts of 3 each, room four 20 of 20. Five clean plays (four at speed 4 in 289.7 to 290.6 s, one at speed 1 in 288.7 s) with every gem and the
+  golden one, the false wall an aside stage of its own; the stuck hunt and the frame time are in the report. Not played by a person.
 
 ### L14. Hoist: up, by rides
 

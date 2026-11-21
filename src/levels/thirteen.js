@@ -43,13 +43,15 @@
 //     a rush of 1.9 for three seconds, which floated it. A lost particle waits one to three seconds and is laid back in its tank, so the water is a fixed inventory and a trough's depth is what
 //     is not in the tank or on its way back, and the whole of a tank comes down in a rush before any drain has taken a tenth of it: a block that plugs a drain does not stop that. The two-wide gap
 //     under 1.5 tiles of water took about sixty particles a second.
-//   - As built, the gap is in a slab over the drain behind the grate wall and the block sends the stream along a tunnel (weirs at its first and sixth tiles, as eight's) to a hole twelve tiles on,
-//     over the near end of the trough: with the block short the valve stood open for 180 seconds in three starts with the trough dry but for a trickle over the weirs (291 to 341 particles in
-//     it at ninety seconds, the crate 0 to 7.3 pixels along its floor and never within eleven tiles of the sill's far side); with the block set, ten starts of ten: the crate over the sill after
-//     10.6 to 22.1 s, 1.4 to 1.7 tiles of water at sixty seconds, the block taken back, and the crate left on the plate at x 263.0 (flush with the grate wall, the plate 264 to 280) with the plate down and the
-//     door open, no water lost; and it stayed there for sixty seconds with the stream running and the gap open (904 of 904 frames).
+//   - As built, the gap is in a slab over the drain behind the grate wall and the block sends the stream along a tunnel (weirs at its first and sixth tiles and a tile hanging between them, as
+//     eight's) to a hole twelve tiles on, over the near end of the trough. The tank is twenty-two wide and five tall with a mouth ONE tile wide: with a mouth two wide and a tank sixteen by four
+//     the open gap leaked 300 to 550 particles into the trough (the stream backs up over the four-tile drain behind the grate wall and comes through the grate: 1.2 tiles deep, the crate 3 tiles from
+//     crossing), and one start in nine of the first play stopped the crate afloat on the sill's top for ninety seconds, the water 4 pixels over the sill and no current. As built, with the block short:
+//     nothing in the trough in three starts of ninety seconds, and the crate where it lay (328.0) at 180 s in three starts of three; with the block set: ten starts of ten, the crate over the sill after
+//     10.9 to 11.2 s (6 of 6 with the valve open thirty seconds first, as the play has it, 10.9 to 11.5 s), 2.0 to 2.6 tiles of water at sixty seconds, the block taken back, and the crate left on the plate at
+//     x 263.0 (flush with the grate wall, the plate 264 to 280) with the plate down and the door open, no water lost; it stayed there for sixty seconds with the stream running and the gap open (902 of 902 frames).
 //   - A tank must hold what the shaft and the tunnel's pools keep: a tank seven wide and four tall (about 700 particles) was all in the shaft (225) and the pools between the weirs (510) and gave the
-//     trough nothing; sixteen by four gave it 700.
+//     trough nothing; sixteen by four gave it 700 (1.5 tiles), twenty-two by five 2.2 tiles.
 //   - A player is not flown through a stream's curtain nor hovered in it from the floor: the block is set from the top of the grate wall, 33 pixels under the gap and 20 to the side, the stream's column
 //     16 pixels wide clear of them; flights from the floor to a hover in the column, fourteen rows up, ran the tank dry. A flight that is a climb, a crossing and a hover is more than a tank: each is
 //     a leg that ends on a perch, hovered over and then landed on (a land point with no hover first fell short of a sill's top and walked at its face).
@@ -67,10 +69,10 @@
 //   - Ice on a plate. The down burn from the slab's top melted it and dropped the player onto the plate in 0.4 s; off the plate the plate came up 0.5 s later, the board fell, and the stream reached the wheel
 //     and wound it 1.9 s after. With the ice standing, the board open and the stream away down the drain, the wheel read 0.000 for 180 seconds in 3 starts of 3 (0.006 at thirty seconds in the play).
 //   - Held 180 seconds of the game with one thing short, each begun alone from the beat's kept start (`THIRTEEN_HOLD=180 THIRTEEN_ONLY=1`): the first room 3 starts in 3 (the wheel 0.000, the board
-//     shut), the second 3 in 3 (the trapdoor shut), the third 3 in 3 (the plate unpressed and the door shut), the fourth 20 in 20 (the wheel 0.000, the crate's plate down, the yellow running and the water not), the
+//     shut), the second 3 in 3 (the trapdoor shut), the third 3 in 3 (the crate at 328.0, its place, at 180 s, the plate unpressed and the door shut), the fourth 20 in 20 (the wheel 0.000, the crate's plate down, the yellow running and the water not), the
 //     fifth 3 in 3 (the wheel 0.000, the plate held down by the ice).
-//   - Particles, sources and sensors: about 6,800 of 20,000 laid, 5 sources of 16, 10 sensors of 32 (four crates, three wheels and the player's three). The GPU's time for a frame, from the recorder
-//     `tools/perf.mjs` reads it with, in the third room with its tank open and the block set: 0.40 ms for the post pass and 1.43 for the liquid (median), the pair's 95th percentile 5.48 ms, 6,804 particles; the same reading of level six that day, its valves open: 0.38 and 1.53, 5.47 ms (2026-11-21).
+//   - Particles, sources and sensors: 8,246 of 20,000 laid, 5 sources of 16, 10 sensors of 32 (four crates, three wheels and the player's three). The GPU's time for a frame, from the recorder
+//     `tools/perf.mjs` reads it with, in the third room with its tank open and the block set: 0.29 ms for the post pass and 1.20 for the liquid (median), the pair's 95th percentile 5.23 ms; the same reading of level six that day, its valves open: 0.16 and 1.02, 2.17 ms (other builders' programs were on the GPU, and each reading moves with them).
 import { sheet, maskOf, TILE, ROCK, GLASS, GRATE, HATCH, EMPTY } from './grid.js';
 import { T } from '../tuning.js';
 
@@ -352,12 +354,12 @@ const SPLITS = [
 ];
 
 // The clock a run has to beat for each medal, in seconds, best first, set as plans/levels.md says from the builder's own clean runs: tools/plays/thirteen.mjs on the GPU,
-// 2026-11-21, five runs in a row reached the exit with every gem and the golden one, four at speed 4 in 284.1 to 302.3 seconds and one at speed 1 in 279.7 (the play waits thirty
+// 2026-11-21, five runs in a row reached the exit with every gem and the golden one, four at speed 4 in 289.7 to 290.6 seconds and one at speed 1 in 288.7 (the play waits thirty
 // seconds five times to see that nothing opens with a thing short); gold a little under that, silver half as long again and bronze twice. No person has played against these.
 const MEDALS = [
-  { name: 'gold', time: 260 },
-  { name: 'silver', time: 390 },
-  { name: 'bronze', time: 520 },
+  { name: 'gold', time: 265 },
+  { name: 'silver', time: 400 },
+  { name: 'bronze', time: 530 },
 ];
 
 function stages(gems) {
