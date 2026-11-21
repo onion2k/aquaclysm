@@ -32,7 +32,12 @@
 //   - There is no leak and no sinking in the last room either, and so a pan once raised stays raised: a player who is in the hall when it comes up has
 //     no way to it. The hall is a cave under the terrace's plateau, whose only opening is the rider's column, so the pan is entered from the ledge
 //     and is not fallen into from above; the valve is flown into from the pan, so that nobody opens the tank who has not the pan under them. A player
-//     who leaves the pan and waits for it to rise is not helped (a restart, R); nothing the proof can ask finds it.
+//     who is off the pan when it rises (stepped off, knocked off, or opened the valve and missed it) was in the pit under the column with no way out
+//     (28 rows of it, one tank of fuel lifts 7): the pit has a corridor out of its east wall at its foot and a lift in a shaft two tiles wide up the terrace
+//     to its top (`lift5`), wired from the fountain's door, which every run that can be here has opened; the way to it is in by the hatch and east. The
+//     pan at rest shuts the column, so the room asks what it did: the rider on the pan before the water comes. The proof takes the lift from a stage with
+//     a `from` on the ledge ("the pit's way up"), and the stuck hunt's false report of the rooms below (a goal that cannot be gone back for) is answered
+//     in that stage's `worked` list.
 //
 // What building it found, each on the real liquid on the GPU (2026-11-21, with other builders' plays on the same GPU), for the next level that rides:
 //   - The lift. A tank 10 wide and 8 deep (2,520 particles), its mouth over a well 10 by 7 with nothing between, fills the well to 0.98 (a count of 2,400) in
@@ -91,7 +96,7 @@ export const AT = {
   lift1: { x: 50, w: 6, travel: 28.6 },
   tank1: { x0: 28, y0: 145, x1: 39, y1: 154, o0: 33, o1: 34 },
   well1: { x: 29, y: 155, w: 10, h: 7 },
-  sprout1: { x: 20 },
+  sprout1: { x: 33 },
   // 2. The raft. The shaft is four tiles wide and runs from the floor to the third room's floor: its east wall has a hatch the player comes in by, and
   // inside it, from the east, the gap in the floor (at the hatch, over the pipe's spout) and the raft's deck, two tiles wide, with the valve outside.
   shaft2: { x0: 20, x1: 23 },
@@ -101,7 +106,7 @@ export const AT = {
   spout2: { x: 22, y: 114 },
   tank2: { x0: 30, y0: 117, x1: 43, y1: 128, o0: 36, o1: 36 },
   mouth2: { x: 36, y: 131, w: 1, h: 1 },
-  sprout2: { x: 28 },
+  sprout2: { x: 22 },
   // 3. The tipper's. The lift at the west, the valve, a tray in the floor that is the mouth of a pipe, and the tipper on its ledge throwing west
   // onto it; the pipe goes under the floor to a well in the rock at the east, which the lift is wired from.
   valve3: { x: 18 },
@@ -129,7 +134,8 @@ export const AT = {
   scales5: { kind: 'scales', id: 'scales5', x: 30, y: R - 3, arm: 23, pan: { w: 4, h: 4 }, travel: RIDE, need: 450, heavy: 'left' },
   tipper5: { x: 15, y: R - 5, w: 6, h: 5, side: -1 },
   tank5: { x0: 14, y0: 37, x1: 23, y1: 46, o0: 17, o1: 18 },
-  exit: { x: 59 },
+  lift5: { x: 60, w: 2 },
+  exit: { x: 58 },
 };
 
 function build() {
@@ -280,13 +286,20 @@ function build() {
   // nozzle's side was walked through by the rider as the column took them up (they walk into the pillar all the way).
   cut(50, R, 55, R + RIDE + 5);
   drain(50, 55, R + RIDE + 6);
+  // A way out of the pit for a player who is in it with the pan up: a corridor two tiles tall out of its east wall at its foot, and a lift in a shaft two
+  // tiles wide up through the terrace to its top, wired from the fountain's door, which a run has opened by the time it can be here.
+  const lf5 = AT.lift5;
+  cut(56, R + RIDE + 4, lf5.x - 1, R + RIDE + 5);
+  cut(lf5.x, TOP, lf5.x + lf5.w - 1, R + RIDE + 5);
+  drain(56, lf5.x + lf5.w - 1, R + RIDE + 6);
+  parts.push({ kind: 'lift', id: 'lift5', from: 'door4', x: lf5.x, y: R + RIDE + 6, w: lf5.w, travel: (R + RIDE + 6 - TOP) * TILE });
   parts.push({ kind: 'valve', id: 'valve5', x: AT.valve5.x * TILE, y: AT.valve5.y * TILE, w: 16, h: 16 }, tank5, { kind: 'tipper', id: 'tipper5', ...AT.tipper5 }, { ...AT.scales5 });
 
   // The pipes come first among the sources, as the mask can name only the first fifteen.
   parts.unshift(pipe2, pipe3);
 
   const ground = (tx, row) => [tx * TILE + TILE / 2, row * TILE - T.sproutH / 2];
-  const sprouts = [ground(AT.sprout1.x, F[1]), ground(AT.sprout2.x, F[2]), ground(AT.sprout3.x, F[3])].map(([x, y], i) => ({ kind: 'sprout', id: `sprout${i + 1}`, x, y }));
+  const sprouts = [ground(AT.sprout1.x, w1.y + w1.h), ground(AT.sprout2.x, g2.y + 6), ground(AT.sprout3.x, F[3])].map(([x, y], i) => ({ kind: 'sprout', id: `sprout${i + 1}`, x, y }));
 
   // Each gem's stage is the first of the stages below at which it is meant to be reachable.
   const gems = [
@@ -326,7 +339,7 @@ function build() {
     y: ty * TILE + TILE / 2,
   }));
   const blocks = { kind: 'block', id: 'blocks', count: 2, plan: [[[g2.x, g2.y]], [[g4.x, g4.y]]] };
-  const exit = { kind: 'exit', id: 'exit', x: AT.exit.x * TILE, y: TOP * TILE - 40, w: 24, h: 40 };
+  const exit = { kind: 'exit', id: 'exit', x: AT.exit.x * TILE, y: TOP * TILE - 40, w: 16, h: 40 };
 
   return {
     tiles,
@@ -383,6 +396,8 @@ function stages(gems) {
     { name: 'the golden gem', aside: true, worked: W2, reach: gems.filter((m) => m.gold).map((m) => m.id), not: [] },
     { name: 'the fountain running', worked: W4, reach: [foot, hall, 'valve5', ...at(4)], not: [terrace, 'exit', ...later(4)] },
     { name: 'the pan risen', worked: W5, from: { x: 52.5 * TILE - 5, y: (TOP + 4) * TILE - T.playerH }, reach: [terrace, 'exit', ...at(5)], not: [] },
+    // A player who was not on the pan when it rose, in the hall under it with the pan up: in by the hatch, down the pit, and out by its corridor and the lift up through the terrace.
+    { name: "the pit's way up", worked: [...W5, 'valve4', 'lift5'], from: { x: 49 * TILE + 1, y: R * TILE - T.playerH }, reach: [terrace, 'exit', ...at(5)], not: [] },
   ];
 }
 

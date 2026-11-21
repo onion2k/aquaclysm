@@ -12,7 +12,8 @@
 //   5. the fountain and the pan: the fountain is ridden thirty-one tiles up beside its pillar, the hall is crossed and the pan entered through the hatch;
 //      for thirty seconds the valve is not touched and the pan does not rise; then the valve is flown into, the tipper throws into the far pan a throw
 //      at a time and the near pan, with the player in it, rises twenty-two tiles to the terrace
-//   6. the terrace and the exit
+//   6. the terrace, the gem and the sprouts all in flower
+//   7. a player who missed the pan, set down in the hall with the pan up: the pit, its corridor and its lift, and the exit
 //
 // It is a set-up and then beats, each begun at a stage of the level (tools/beats.js).
 import { TILE } from '../../src/level.js';
@@ -272,19 +273,44 @@ export const beats = [
   {
     stage: 'the pan risen',
     async run({ read, waitFor, waitGame, check, shot, byId, f1, steer, part, fly, take, where }) {
-      // Out of the pan over its east wall onto the terrace, in the sun: the gem, and the exit.
-      await fly('out of the pan onto the terrace', [{ x: px(56) + 4, feet: px(TOP) - 18, tol: 6, pass: true }, { x: px(58) - 2, land: true }], 14);
+      // Out of the pan over its east wall onto the terrace, in the sun: the gem.
+      await fly('out of the pan onto the terrace', [{ x: px(56) + 4, feet: px(TOP) - 18, tol: 6, pass: true }, { x: px(57), land: true }], 14);
       const there = await where();
       check('the player stands on the terrace', there.on && Math.abs(there.feet - TOP * TILE) < 2, JSON.stringify(there));
       check('the gem on the terrace is taken', await take('gem17', 12));
-      await fly('back down onto the terrace', [{ x: px(58) - 2, land: true }], 8);
-      const exit = await steer.walkTo(byId.exit.x + 12, 20);
+      await fly('back down onto the terrace', [{ x: px(57), land: true }], 8);
+      // Every sprout stood where water lies or runs in the course of the five rooms, and flowered.
+      const sprouts = await read(() => sluice.game.parts.filter((p) => p.kind === 'sprout').map((p) => `${p.id} ${p.open ? 'in flower' : 'shut, drunk ' + p.water.toFixed(2)}`));
+      const blooms = await read(() => sluice.game.tally.blooms);
+      check('every sprout is in flower', blooms.got === blooms.total, `${blooms.got} of ${blooms.total}: ${sprouts.join('; ')}`);
+      await shot('6-terrace');
+    },
+  },
+  {
+    stage: "the pit's way up",
+    async run({ read, teleport, waitGame, check, shot, byId, f1, steer, part, where }) {
+      // A player who was not on the pan when it rose, set down on the ledge in the hall: the pan is up, the column under it is open to the pit, and there is no
+      // way back to the pan. In by the hatch they fall to the pit's floor, walk east along its corridor onto the lift, and are carried up the terrace's
+      // height to its top, with nothing done but the controls.
+      await teleport(px(49) + 1, R * TILE - 14);
+      await waitGame(1);
+      const up = await read(() => ({ tilt: sluice.game.byId.scales5.tilt, ledge: sluice.game.player.onGround }));
+      check('the pan is up, and the player is on the ledge in the hall', up.tilt <= 0.001 && up.ledge, JSON.stringify(up));
+      await steer.holdUntil({ right: true }, `g.player.x + 5 > ${px(52)}`, 6);
+      const fell = await steer.wait('g.player.onGround', 12);
+      const foot = await where();
+      check('through the hatch the player fell to the pit floor', fell.met && Math.abs(foot.feet - (R + 22 + 6) * TILE) < 2, JSON.stringify(foot));
+      const walked = await steer.walkTo(px(61), 14);
+      check('along the corridor the player walked onto the lift', walked.met, JSON.stringify(await where()));
+      const rose = await steer.wait(`g.player.y + 14 <= ${TOP * TILE + 3}`, 60);
+      check('the lift carried the player up to the top of the terrace', rose.met, JSON.stringify(await where()));
+      await shot('7-lift');
+      const exit = await steer.walkTo(byId.exit.x + 8, 20);
       check('the exit is walked to', exit.met || (await read(() => sluice.game.won)));
       const clock = await read(() => ({ gems: sluice.game.tally.gems, blooms: sluice.game.tally.blooms, left: sluice.game.parts.filter((p) => p.kind === 'gem' && !p.taken).map((p) => p.id) }));
       check('every gem and the golden one', clock.gems.got === clock.gems.total, `${clock.gems.got} of ${clock.gems.total}${clock.left.length ? ', not ' + clock.left.join(' ') : ''}`);
       console.log(`  blooms: ${JSON.stringify(clock.blooms)}`);
-      await shot('6-exit');
+      await shot('7-exit');
     },
   },
 ];
-

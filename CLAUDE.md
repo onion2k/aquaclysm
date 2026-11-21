@@ -649,7 +649,11 @@ Every path a new thing can reach:
   same into a catch), so what a tipper lifts it lifts a step at a time: a well read from its first hundred particles and kept deep and narrow rises a lift 2 to 2.5
   tiles a throw, and a pan the far side of four tiles takes 240 a throw. **A leak does not hold a throw** (a grate in a well's floor lets 170 a second through, and
   water spread thin dries), so nothing sinks again, and a ride that is not undone must not leave a player below it: the hall of the last room is a cave
-  whose only opening is the pan's column. The tipper's `lint` wants a drain on the path of its throw, which a closed well has none of: the throws land on a tray that
+  whose only opening is the pan's column, and a player who is off the pan when it rises falls into the pit under the column (28 rows, one tank lifts 7), which has
+  a corridor out of its foot and a lift (`lift5`, wired from the fountain's door) up the terrace to its top, taken in ten starts of ten from the hall's ledge and
+  from the pit's floor (`node tools/hoist-trap.mjs`, and the play's last beat, `the pit's way up`; the stage has a `from` on the ledge, and `valve4` among its `worked`, since
+  a goal in the rooms below cannot be gone back for from the terrace). Three sprouts, one in the first room's well, one in the raft room's gap pit and one on the
+  tipper's ledge, each stands where water runs in the ordinary course, and the play ends with every one in flower. The tipper's `lint` wants a drain on the path of its throw, which a closed well has none of: the throws land on a tray that
   is the mouth of a pipe whose spout is in the well, with a drain at its brim. **A lift's travel is the shaft's** (the proof works a well full and a lift to all of its
   travel), and a well that stops short carries the rider part way, which is enough when a burn takes them the rest. **A raft's stream in flight lifts it:** a pipe with a
   `rate` of 160 (700 and more in flight lifted it 10 to 12 tiles with no block) holds it at a step (3.4 tiles in a shaft eight wide, 1.4 in four), and a late player does

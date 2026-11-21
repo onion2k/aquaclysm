@@ -434,8 +434,16 @@ to its foot.
   `build` paint in the order they are written), and the spray sank the pan to its stop and let the rider down; walled (glass, a hatch two tiles tall at the
   ledge, the ledge rock) the pan stays dry and the fountain carries a player to its head in 4.5 s, 10 of 10 starts.
 - **The golden gem is in the raft's shaft, 28 tiles up, not half way up a ride**: half way is within a burn and the magnet's reach of a floor.
-- **The player who leaves the last pan and waits for it to rise has no way up** (it does not sink); the hall is a cave whose only opening is the pan's column,
-  so nobody falls into it from above, and a restart is the way back. The stuck hunt does not ask it.
+- **The player who is off the last pan when it rises** (it does not sink) falls through the hatch into the pit under its column, 28 rows deep, with nothing to
+  climb by (before the mend, from the hall with the pan up: 0 of 2 reached the terrace, both at the pit's floor). The pit has a corridor out of its foot and a lift
+  (`lift5`, two tiles wide, 50 of travel, wired from the fountain's door `door4`, which any run that can be there has opened) up through the terrace to its top, flush
+  with it: 10 of 10 from the hall's ledge and 10 of 10 from the pit's floor (`node tools/hoist-trap.mjs 10 hall|pit`, the pilot's controls), and the play's seventh beat does it by real
+  controls (in by the hatch, east, up, to the exit). The proof has a stage `the pit's way up` with a `from` on the ledge; the stuck hunt's reach reported valve4 lost from the
+  corridor (a goal in the rooms below, not gone back for from the terrace), which is why the stage lists `valve4` among its worked. The pan at rest shuts the
+  column, so a player can only be there once it is up.
+- **The sprouts stand in water:** the first in the first room's well on its glass floor (the first ride fills it), the second at the foot of the raft room's gap
+  pit (the lost stream falls into it until the block is set), the third on the tipper's ledge; before, 1 of 3 flowered (the first and second in dry places), and the
+  play ends with a check that all three are in flower.
 - Rides in ten starts each, the pilot's real controls: the lift 10 of 10 (6.3 s), the raft 10 of 10 (13 s from boarding), the tipper's lift 10 of 10 (16 to 18 s),
   the fountain 10 of 10 (4.5 to 4.7 s), the pan 10 of 10 (9.8 to 11 s). Held for 180 s of the game with one short: the raft with no block 3 of 3, the dyes with
   no block 20 of 20, the pan with the valve left alone 3 of 3.
