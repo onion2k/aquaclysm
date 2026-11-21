@@ -14,7 +14,11 @@
 // nothing standing to hold the water back (`crumble` in src/parts/icefield.js). Ice the flame has
 // never touched stands as its level laid it, however thin.
 //
-//   { kind: 'ice', id, x, y, w, h, wet?, rows?, back? }
+// `ember: true` says the ice is a plug meant for the ember, the gift that melts what is beside the player and
+// over their head (`thaw` in icefield.js): the level must assume the ember or have a plinth that gives it, and
+// the rock must lie over every column of the ice, since a flame from above melts it with no gift at all.
+//
+//   { kind: 'ice', id, x, y, w, h, wet?, rows?, back?, ember? }
 import { TILE, CELL, CPT, levelSize, SOLID_WATER, SOLID_PLAYER } from '../levels/grid.js';
 import { T } from '../tuning.js';
 import { iceField, thaw, crumble, meltAll, HEAT } from './icefield.js';
@@ -64,6 +68,26 @@ export default {
   // is floated (`look.floats()`, the game's own float).
   lint(def, level, look) {
     const ice = (cx, cy) => cellIn(def, cx, cy);
+    const said = [];
+    // A plug for the ember: it is held, and rock is over each column of the plug, so that only the ember reaches it.
+    if (def.ember !== undefined && def.ember !== true) said.push(`the ice "${def.id}" says \`ember: ${JSON.stringify(def.ember) ?? String(def.ember)}\`, and a plug for the ember says \`ember: true\` or nothing`);
+    if (def.ember === true) {
+      const held = (level.assumes ?? []).includes('ember') || level.parts.some((p) => p.kind === 'upgrade' && p.gift === 'ember');
+      if (!held) said.push(`the ice "${def.id}" is a plug for the ember, and the level neither assumes the ember nor has a plinth that gives it: no one can pass it`);
+      const size = levelSize(level);
+      const open = [];
+      for (let tx = def.x; tx < def.x + def.w; tx++)
+        for (let cx = tx * CPT; cx < (tx + 1) * CPT; cx++) {
+          let top = def.y * CPT;
+          while (top < (def.y + def.h) * CPT && !ice(cx, top)) top++;
+          if (top >= (def.y + def.h) * CPT) continue;
+          if (top === 0 || !(level.base[(top - 1) * size.gw + cx] & (SOLID_WATER | SOLID_PLAYER))) {
+            open.push(tx);
+            break;
+          }
+        }
+      if (open.length) said.push(`the ice "${def.id}" is a plug for the ember, and the column at tile ${open[0]}, ${def.y} is open above it: a flame from above melts it with no gift at all; roof it with rock, or drop \`ember\``);
+    }
     const sent = look.sources().filter((s) => s.id !== def.id);
     const x0 = def.x * CPT;
     const x1 = (def.x + def.w) * CPT;
@@ -80,8 +104,7 @@ export default {
       return false;
     };
     const floods = sent.map((s) => ({ s, f: look.flood(s.from, ice) }));
-    if (!floods.some(({ f }) => meets(f, false))) return [];
-    const said = [];
+    if (!floods.some(({ f }) => meets(f, false))) return said;
     // Each tile's column of it, let go from its lowest cell of ice.
     const dry = [];
     let lies = null;
@@ -136,7 +159,7 @@ export default {
   // holds this field as it is.
   step(p, ctx) {
     const fell = crumble(p.f, ctx.solid, ctx.dt, ICE);
-    const said = thaw(p.f, ctx.player, ctx.dt) ?? fell;
+    const said = thaw(p.f, ctx.player, ctx.dt, ctx.kit.has('ember')) ?? fell;
     if (said) ctx.emit({ type: 'melt', x: said.x, y: said.y, id: p.id });
     p.out = p.f.total ? 1 - p.f.left / p.f.total : 1;
   },
