@@ -14,6 +14,7 @@ import { createGame, step, snapshot, restore, hits, listEvents, PROBES } from '.
 import * as KINDS from '../../src/parts/index.js';
 import { TREADLE } from '../../src/parts/treadle.js';
 import PICTURE from '../../src/pictures/treadle.js';
+import { placeOf } from '../../src/pictures/place.js';
 import { T } from '../../src/tuning.js';
 import { check, done, play } from './routing/kit.mjs';
 import { drawnRight } from './drawn.js';
@@ -242,6 +243,8 @@ console.log('-- its words, its picture and what the kit asks of every kind');
   check('it says treadleDown and treadleUp, each with its shape', ['treadleDown', 'treadleUp'].every((n) => events.find((e) => e.name === n)?.fields.join() === 'x,y'), events.filter((e) => /treadle/.test(e.name)).map((e) => e.name).join(', ') || 'neither said');
   check('it has a sample, a rule for the panel and a lint', !!KINDS.treadle.sample && !!KINDS.treadle.knobs && !!KINDS.treadle.lint);
   check('it needs no sensor and no source', !KINDS.treadle.probes && !KINDS.treadle.source);
+  const place = placeOf(room());
+  check('a tank it opens draws no rod to it, its box being in tiles and no valve\'s in pixels', place.rods('plate') === false && place.rods('board') === true, `the plate ${place.rods('plate')}, the board ${place.rods('board')}`);
   drawnRight(check, 'treadle', PICTURE, (g) => g.byId.plate, room(), [(p) => p, (p) => Object.assign(p, { out: 0.5 }), (p) => Object.assign(p, { out: 1, down: true })]);
 }
 

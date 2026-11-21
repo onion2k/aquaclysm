@@ -53,6 +53,8 @@ export default {
     ctx.fillStyle = t.down ? C.lime : C.red;
     ctx.fillRect(mx, top + 4, 2, 2);
   },
+  // A tank it opens draws no rod to it: its box is in tiles, and is no valve's place in pixels.
+  rod: false,
   lights(t, game, put) {
     if (t.out > 0) put(t.x * TILE + (t.w * TILE) / 2, t.y * TILE + (t.down ? CELL : 0) - 2, LIGHTS.treadleOn, t.out);
   },
