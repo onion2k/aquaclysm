@@ -658,7 +658,7 @@ Every path a new thing can reach:
   10.6 s (10.1 to 11.1 over ten turns, open 1.8 s) in a shaft four wide and 21 tall; a basin 6 by 6 under a mouth of two, whose floor is a door over a pipe's mouth,
   turned every 4.1 to 4.8 s, and each high water dumps about 1,000 particles at the last lock's foot. **The proof takes a player to be in the water with the lowest
   bed whose columns they are over,** and a `pit` has no bed: the last lock is a float that drives nothing (`pit` now lints a float lower down in its columns).
-  **A falling tide drags a body to the floor, past a lever there:** the lever at the shaft's foot may be thrown by a descent, so a play checks its state first. A
+  **A block in a lock's floor is taken back by a body that walks onto it,** which the stuck hunt does at random: it says valve3 is lost from the second room's floor, five places running, with the block set (a niche in the wall over a walker's head was tried and the pilot could not fly into a gap 16 pixels for a body of 14, 1 run in 2; a niche at floor height is walked into); the way back is to set it again, so nobody is shut in, and the finding is left standing. **A falling tide drags a body to the floor, past a lever there:** the lever at the shaft's foot may be thrown by a descent, so a play checks its state first. A
   float's box is the proof's water to its top and the real water stands a third lower: the margin is the burn.
 - **What the player holds.** `game.kit` (gifts) and `game.pack` (the jetpack's numbers as
   multiples of `T`'s). A level's `assumes` and a stage's `holds` change what

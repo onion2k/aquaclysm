@@ -22,8 +22,36 @@
 //                   over the mouth of a pipe that lays what falls at the foot of the last lock: the lock rises a step a tide, and
 //                   leaks through a gap in its floor, which a block holds
 //
-// The measurements it was drawn to are in the header's notes below; what building it found, each on the real liquid on the GPU, is in
-// plans/eleven-to-fifteen.md under L12.
+// What building it found, each on the real liquid on the GPU (2026-11-21), for the next level that climbs by water (plans/eleven-to-fifteen.md says it
+// again, and CLAUDE.md keeps what the next builder must know):
+//
+//   - A lock need only stand 15 tiles. A held burn from the surface climbs the other 19.8, so a lock of 2,480 particles does what 5,200 would: a float's
+//     box 21 tiles tall at `high` 0.9 reads 0.92 at 15.2 tiles, and fills in 6 to 8 s. So every lock has a tank of its own, 9 by 10 inside, and the
+//     level lays 15,288 particles: the plan's one body carried up lock to lock by pumped pipes was not built (and "two locks, one water" in the fourth room
+//     is a plain lock whose tank the third room's lever opens).
+//   - The float stops a pump, not a tank: the tank is wired from a valve and pours onto a pipe's mouth in the floor, the pipe is pumped by the float and
+//     lays at the lock's foot. The pipe's lint says water laid over its own spout has nowhere to go, and a one-tile `DRAINPIT` in the shaft's far wall
+//     over the float's line, which the water never reaches, answers it.
+//   - The leak is the line: a gap in the lock's floor, a block's size, over a pit and a drain that returns to the tank, holds the lock at 0.04 to 0.06 of its
+//     box in a loop at the pump's rate (180 s, nine starts); a block set in it from inside fills the lock in 8 to 12 s. A body that touches the block takes it
+//     back, so the play hovers over it until the water is up, and the gap is at the far side of the shaft from the door. The spout throws `down`, not
+//     across the gap: a stream across it held the player at the floor. The stuck hunt still says valve3 is lost from the second room's floor, five places
+//     running, since its random walk takes the block back (a niche over a walker's head could not be flown into, 1 run in 2): left as a finding.
+//   - The tide is a lock whose floor is two tiles of `bars` wired from a float that calls 'drain', the drain's grate right under them (a pit shut the
+//     player in), and a pipe at `rate: 300` (unlimited it fills faster than the door empties): 10.6 s a turn, 10.1 to 11.1 over ten, open 1.8 s. A falling
+//     tide drags a body past the lever at its foot. The last lock's tide is a basin 6 by 6 under a mouth of two over a pipe's mouth, 4.1 to 4.8 s a turn,
+//     and the lock is at its line 7 s after the block, two tides, not a step a tide.
+//   - The proof takes a player over several worked bodies to be in the one with the lowest bed, and a `pit`'s is for ever: the last lock is a float that
+//     drives nothing (`pit` now lints a float lower down in its columns). A float's box is the proof's water to its top, and the real water stands a third lower.
+//
+//   - Held for 180 seconds of the game with one thing short, each begun alone from the beat's kept start (`TWELVE_HOLD=180 TWELVE_HOLD_ONLY=1`): the second
+//     room with no block, 3 in 3 (0.05 of the lock's box, the float calling); the third room's lever left alone, 3 in 3 (the fourth lock dry, its tank shut);
+//     the last room with no block, 3 in 3 (0.02 to 0.06 through every tide).
+//
+// Medals are from the play (tools/plays/twelve.mjs, GPU, 2026-11-21): three runs at speed 4 won in 304.6, 305.2 and 305.8 seconds and one at speed 1 in 303.2,
+// every gem and the golden one, each of them waiting thirty seconds three times to see that nothing opens (ninety seconds of the clock); gold is a little
+// under that, silver half as long again and bronze twice. No person has played against them. The frame is 16.7 ms and the GPU's 2.2 ms median
+// (3.7 at the 95th) in the last room with everything running, 15,288 particles.
 import { sheet, maskOf, TILE, ROCK, HATCH, GRATE, DRAINPIT, EMPTY } from './grid.js';
 import { T } from '../tuning.js';
 
@@ -231,9 +259,9 @@ const SPLITS = [
 
 // The clock a run has to beat for each medal, in seconds, best first: from the play's runs, as the header says.
 const MEDALS = [
-  { name: 'gold', time: 200 },
-  { name: 'silver', time: 300 },
-  { name: 'bronze', time: 420 },
+  { name: 'gold', time: 290 },
+  { name: 'silver', time: 430 },
+  { name: 'bronze', time: 580 },
 ];
 
 function stages(gems) {
