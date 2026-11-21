@@ -318,6 +318,35 @@ export const PICTURES = {
         ].forEach(([x, y]) => p.rect(x, y, 1, 1, C.sky));
     },
   },
+  // The ember: in a corridor under a roof of rock the figure hovers by a plug of ice that no flame from
+  // above could reach, and the heat goes out to its side and over its head, and the plug melts away.
+  ember: {
+    w: 36,
+    h: 30,
+    moves: 4,
+    still: 3,
+    base(p) {
+      ground(p, 2, 25, 32);
+      p.rect(2, 7, 32, 5, C.slate);
+      p.rect(2, 11, 32, 1, C.steel);
+      p.rect(22, 12, 7, 13, C.blue);
+      p.rect(23, 12, 5, 13, C.cyan);
+      p.rect(23, 12, 5, 1, C.white);
+      p.rect(26, 14, 2, 10, C.sky);
+    },
+    move(p, m) {
+      figure(p, 'fly', 11, 13);
+      if (m >= 1) trail(p, [[19, 16], [21, 18], [19, 20]], C.orange);
+      if (m >= 1) p.rect(22, 12, [0, 2, 4, 7][m], 13, C.night);
+      if (m >= 2) trail(p, [[20, 14], [20, 22], [16, 12]], C.yellow);
+      if (m === 3)
+        [
+          [24, 25],
+          [27, 25],
+          [22, 24],
+        ].forEach(([x, y]) => p.rect(x, y, 1, 1, C.sky));
+    },
+  },
   // A lever is walked into, and swings over.
   lever: {
     w: 36,

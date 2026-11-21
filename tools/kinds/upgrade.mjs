@@ -82,7 +82,7 @@ function lift(holds = []) {
 
 console.log('-- each gift, and what it changes');
 {
-  check('there are two gifts: the twin burner and the magnet', Object.keys(GIFTS).join() === 'twin,magnet');
+  check('there are three gifts: the twin burner, the magnet and the ember', Object.keys(GIFTS).join() === 'twin,magnet,ember');
   for (const gift of Object.keys(GIFTS)) {
     const g = createGame(room([], () => {}, 4, { assumes: [gift] }));
     const want = gift === 'twin' ? twinPack : JSON.stringify(PACK);
@@ -368,7 +368,7 @@ console.log('-- what has been found, in the saved record');
   const everything = store();
   noteFound([], new Set(Object.keys(GIFTS)), [], everything);
   const g = createGame(room([], () => {}, 4, { assumes: ['magnet'] }));
-  check('a level starts with what it assumes, whatever has been found', loadFound(everything).length === 2 && [...g.kit].join() === 'magnet' && packOf(g) === JSON.stringify(PACK));
+  check('a level starts with what it assumes, whatever has been found', loadFound(everything).length === 3 && [...g.kit].join() === 'magnet' && packOf(g) === JSON.stringify(PACK));
 }
 
 console.log('-- the pictures, whole pixels in the palette');
@@ -441,6 +441,10 @@ console.log('-- the pictures, whole pixels in the palette');
   check('a gift held is no longer on its plinth', rects === before);
   check('the title is given a picture of every gift found it knows, none for a gift that is gone, and none for none', picture.found(['frost', 'nonesuch', 'twin']).text === 'TWIN' && picture.found([]) === null && picture.found(['nonesuch']) === null);
   check('every picture key is in the palette', Object.values(picture.found(['twin', 'magnet']).key).every((c) => palette.has(c)));
+  const three = picture.found(['ember', 'magnet', 'twin']);
+  check('the title shows all three, in the order they are listed, the ember last, each seven pixels wide', three.text === 'TWIN MAGNET EMBER' && three.icon[0].length === 7 * 3 + 2 * 2 && three.icon.length === 7 && three.icon.every((r) => r.length === three.icon[0].length), three.text);
+  const lone = createGame(room([], () => {}, 4, { assumes: ['ember'] }));
+  check('a level that assumes the ember shows it on the readouts, and the ember is told from the other two by its picture', picture.kindReadout(lone)?.icon[0].length === 7 && picture.found(['ember']).icon.join() !== picture.found(['magnet']).icon.join() && picture.found(['ember']).icon.join() !== picture.found(['twin']).icon.join());
 }
 
 console.log(failed ? `\n${failed} failed` : '\nthe improvements hold');

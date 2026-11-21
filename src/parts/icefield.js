@@ -57,6 +57,12 @@ export const HEAT = {
   every: 0.1,
   // While the flame is on ice, where it is melting is said this often.
   said: 0.25,
+  // The ember (the gift, `ctx.kit.has('ember')`): while a flame is lit, the heat reaches this far
+  // either side of the middle of the player (a tile past their edge, as the down burn's does) and
+  // this far over their feet (their height and a tile more, over the head), by whatever the rock
+  // lets through, and what is past the plain flame's cone takes `takes` seconds to melt, so a plug
+  // three tiles by two goes in about that, all of it at once.
+  ember: { side: 13, above: 22, takes: 0.6 },
 };
 
 const SOLID = SOLID_WATER | SOLID_PLAYER;
@@ -113,17 +119,26 @@ export const iceAt = (f, cx, cy) => cx >= f.x && cy >= f.y && cx < f.x + f.w && 
 // burns (and, with neither lit, the down burn's, which is what would burn if it were pressed).
 // The middle of the player and their feet in level pixels, how far either side it reaches, and the
 // columns and rows a cell's middle may be in, the far ones in it.
-export function cone(player) {
+//
+// With the ember held (`ember` true) the heat also reaches a tile each side and over the head
+// (`HEAT.ember`): `side` and `above` are then the ember's where they are the greater, `plain` the
+// cone as it is without it, and `j0` the top row, the row to start from going down `jf`.
+export function cone(player, ember = false) {
   const mid = player.x + T.playerW / 2;
   const feet = player.y + T.playerH;
-  const side = player.thrusting ? HEAT.side : HEAT.wide;
+  const plain = player.thrusting ? HEAT.side : HEAT.wide;
+  const side = ember ? Math.max(plain, HEAT.ember.side) : plain;
+  const above = ember ? Math.max(HEAT.above, HEAT.ember.above) : HEAT.above;
   return {
     mid,
     feet,
     side,
+    above,
+    plain,
     i0: Math.ceil((mid - side) / CELL - 0.5),
     i1: Math.floor((mid + side) / CELL - 0.5),
-    j0: Math.ceil((feet - HEAT.above) / CELL - 0.5),
+    j0: Math.ceil((feet - above) / CELL - 0.5),
+    jf: Math.ceil((feet - HEAT.above) / CELL - 0.5),
     j1: Math.floor((feet + HEAT.below) / CELL - 0.5),
   };
 }
@@ -149,8 +164,10 @@ export function iceInReach(mask, base, player, size) {
 // One step of the field under the player: while they burn, every cell of ice in the flame's cone
 // that the flame can get to gains heat, faster the nearer their feet it is; the rest cools; and
 // a cell at full heat stops being ice, at the next stamp. Gives back where it is melting,
-// { x, y } in level pixels, when that is to be said, and null otherwise.
-export function thaw(f, player, dt) {
+// { x, y } in level pixels, when that is to be said, and null otherwise. `ember` is whether the
+// player holds the ember: the flame then heats what is beside them and over their head too, going
+// out from where they are and stopped by rock as it goes, and is as it was with it false.
+export function thaw(f, player, dt, ember = false) {
   f.clock += dt;
   f.hot = 0;
   let sx = 0;
@@ -159,31 +176,49 @@ export function thaw(f, player, dt) {
   // the jet's, or the down burn's, which is wider. A field still too new to take heat (its clock
   // not yet past `fresh`) is passed over, as if the flame were off it.
   if ((player.thrusting || player.burning) && f.left && f.clock > f.fresh + 1e-9) {
-    const { mid, feet, side, i0: c0, i1: c1, j0, j1 } = cone(player);
+    const { mid, feet, side, plain, jf, j0, j1, i0: c0, i1: c1 } = cone(player, ember);
     const base = f.base;
     const i0 = Math.max(f.x, c0);
     const i1 = Math.min(f.x + f.w - 1, c1);
+    const above = ember ? Math.max(HEAT.above, HEAT.ember.above) : HEAT.above;
+    // One cell of the flame's: heated if it is ice, and how long it takes to melt is by its depth in the
+    // plain cone, or the ember's own time where the plain flame would not have reached it.
+    const heat = (cx, cy, dx, dy) => {
+      if (cy < f.y || cy >= f.y + f.h) return;
+      const k = (cy - f.y) * f.w + (cx - f.x);
+      if (!f.cells[k]) return;
+      const was = f.heat[k];
+      if (was >= 1) return;
+      const plainly = Math.abs(dx) < plain && dy > -HEAT.above && dy < HEAT.below;
+      const takes = plainly ? HEAT.near + ((HEAT.far - HEAT.near) * Math.max(dy, 0)) / HEAT.below : HEAT.ember.takes;
+      // A cell heated this step is marked past 1 for the moment, so the cooling below passes it.
+      f.heat[k] = Math.min(1, was + dt / takes) + 2;
+      if (was === 0) f.warm++;
+      f.hot++;
+      sx += cx;
+      sy += cy;
+    };
+    const stopped = (cx, cy) => base && cy >= 0 && cy < f.gh && base[cy * f.gw + cx] & SOLID;
     for (let cx = i0; cx <= i1; cx++) {
       const dx = (cx + 0.5) * CELL - mid;
       if (!(Math.abs(dx) < side)) continue;
-      for (let cy = j0; cy <= j1; cy++) {
+      // Going down from the feet's own row, as the flame always did: rock between the feet and the
+      // ice keeps the flame off it, and off everything under it.
+      for (let cy = jf; cy <= j1; cy++) {
         const dy = (cy + 0.5) * CELL - feet;
-        if (!(dy > -HEAT.above && dy < HEAT.below)) continue;
-        // Rock between the feet and the ice keeps the flame off it, and off everything under it.
-        if (base && cy >= 0 && cy < f.gh && base[cy * f.gw + cx] & SOLID) break;
-        if (cy < f.y || cy >= f.y + f.h) continue;
-        const k = (cy - f.y) * f.w + (cx - f.x);
-        if (!f.cells[k]) continue;
-        const was = f.heat[k];
-        if (was >= 1) continue;
-        const takes = HEAT.near + ((HEAT.far - HEAT.near) * Math.max(dy, 0)) / HEAT.below;
-        // A cell heated this step is marked past 1 for the moment, so the cooling below passes it.
-        f.heat[k] = Math.min(1, was + dt / takes) + 2;
-        if (was === 0) f.warm++;
-        f.hot++;
-        sx += cx;
-        sy += cy;
+        if (!(dy > -above && dy < HEAT.below)) continue;
+        if (stopped(cx, cy)) break;
+        heat(cx, cy, dx, dy);
       }
+      // With the ember, and going up from it, over the head, stopped by the rock over it in turn:
+      // a column whose first cell is rock has nothing over it the flame can get to.
+      if (ember && !stopped(cx, jf))
+        for (let cy = jf - 1; cy >= j0; cy--) {
+          const dy = (cy + 0.5) * CELL - feet;
+          if (!(dy > -above)) break;
+          if (stopped(cx, cy)) break;
+          heat(cx, cy, dx, dy);
+        }
     }
   }
   // What the flame did not touch cools; what it did is put back, and counted if it is at full heat.
