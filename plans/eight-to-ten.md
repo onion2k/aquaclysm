@@ -741,3 +741,27 @@ After L10 lands: `npm run land` green on `main`; `node tools/play.mjs --gpu --le
 all ten levels at `--speed 1`; the title lists ten over two pages, each shut until the one
 before is cleared; a best run of nine replays its ghost to the top and of ten round the U; each
 golden gem taken in a play lights its mark on the title; `npm run full` if the user asks.
+
+**Done on 2026-11-21,** from `main` at `8b48a5d`, on the GPU:
+
+- **Every level played at real time.** One to ten, one after another: nine held at the first
+  playing (won at 55.9, 119.3, 70.4, 110.5, 186.8, 110.7, 244.7, 225.3 and 312.4 seconds of the
+  game for one and three to ten), each with every gem and its golden one where it has one.
+  **Level two's failed one check,** "the door is all the way open within 30 seconds of the first
+  water reaching the wheel", with the door open and the wheel wound in ten seconds: the play's
+  watcher notes the door on the step after it opens, and at real time, a step a frame, the script
+  asked before that step. The fault was the play's, made on 2026-11-20 when it was moved to the
+  pilot and counted only at speed 4. It now waits for the note: 3 of 3 at real time and 3 of 3 at
+  speed 4, turn about. It was seen to fail once and was not counted before the mend.
+- **The wall between the start and the exit is glass,** as this plan drew it and the builder did
+  not: rock stood there, and the exit showed only because the camera is wide. Looked at, and the
+  proof and the play hold with it.
+- **The title lists ten over two pages,** seven to ten on the second, each with its padlock:
+  looked at in the page. That a level is shut until the one before is cleared, and that a golden
+  gem lights its mark, are held by `tools/house.mjs` on made-up lists and were not played by hand.
+- **Ten's best run is kept as a ghost of a tall level and goes round the U** (its play holds it).
+  Nine's ghost was not looked at replaying.
+- **The landing run of level ten** played all ten on the GPU at four times speed and held.
+
+`npm run full` was not run: it is the user's to ask for. So nothing of eight, nine or ten has
+been tried on the CPU adapter.

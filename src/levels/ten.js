@@ -1,7 +1,7 @@
 // Level ten, Confluence: down the left of the level, across its foot and up the right. 64 tiles across and 180 down, a tall level as six to nine
 // are (the lower sixty rows are rock: the level is built in 118 of them); it assumes the twin burner and the magnet and the player holds four
 // blocks. The start is at the top left on a terrace in the sun and the exit at the top right, on a ledge in the sun, with a wall between them four
-// tiles thick that is glass where a room is meant to be seen from the other side. Content only, as the levels before it are: its tiles, its parts
+// tiles thick that is glass where a room is meant to be seen from the other side, and from the sky to the terrace's floor, so the exit is seen from the start. Content only, as the levels before it are: its tiles, its parts
 // in the order the game steps them, and the `stages` that tools/reach.mjs proves.
 //
 // The U. The terrace is at the top left and the exit on a ledge at the top right; the left of the level goes down in three rooms, the foot
@@ -199,6 +199,8 @@ function build() {
   // The terrace in the sun on the left, and the shaft of the fountain on the right: one wall between them from the sky down.
   cut(2, 2, 29, R.terrace - 1);
   cut(34, 2, 61, R.r7 - 1);
+  // Glass between the start and the exit, from the sky to the terrace's floor: the way home is in sight from the first step.
+  fill(WALL.x0, 2, WALL.x1, R.terrace - 1, GLASS);
 
   // ---- 1. Dyes, blocks, a wheel. The hole from the terrace lands at the west end of a corridor four rows tall; the yellow's tank is carved in the
   // rock over it, the water's over the pit at its east end, and the way down is a door in the floor of the pit.
