@@ -2,7 +2,7 @@
 // has the rest: for each rule, a level built to break it and the same level put right. Each is cut
 // out of solid rock, x 2 to 60 and rows 2 to 55, its floor the top of row 56, with a plate three
 // tiles wide in a notch in the floor at tile 30. Not a check, which is why it is not an .mjs.
-import { sheet, maskOf, TILE, W, H, ROCK, EMPTY } from '../../src/levels/grid.js';
+import { sheet, maskOf, TILE, W, H, ROCK, EMPTY, GRATE } from '../../src/levels/grid.js';
 import { T } from '../../src/tuning.js';
 
 function level(id, paint) {
@@ -19,13 +19,22 @@ const crate = { kind: 'crate', id: 'crate', x: 20 * TILE, y: 56 * TILE - 8 };
 
 // `wrong` breaks one lesson: 'idle' wires nothing from the plate; 'solid' leaves its notch in rock;
 // 'hollow' cuts the floor under the notch away too; 'alone' lays no crate for it; 'walled' lays one
-// behind a wall from the ceiling to the floor, where put right the wall has a gap in it.
+// behind a wall from the ceiling to the floor, where put right the wall has a gap in it; 'drifts' drains the
+// level with the plate in open floor, where put right ('held') a grate wall stands at the plate's end.
 const plateRoom = (id, wrong = '') =>
-  level(id, ({ fill }) => {
+  level(id, ({ fill, drain, tank }) => {
     if (wrong !== 'solid') fill(30, 56, 32, 56, EMPTY);
     if (wrong === 'hollow') fill(30, 57, 32, 57, EMPTY);
     if (wrong === 'walled') fill(24, 2, 24, 55, ROCK);
-    return [{ kind: 'treadle', id: 'plate', x: 30, y: 56, w: 3 }, ...(wrong === 'idle' ? [] : [board]), ...(wrong === 'alone' ? [] : [wrong === 'walled' ? { ...crate, x: 16 * TILE } : crate])];
+    // The level drains at its far end, and the plate has open floor round it, where put right a grate wall stands at its end.
+    if (wrong !== '' && !['idle', 'solid', 'hollow', 'alone', 'walled'].includes(wrong)) {
+      drain(40, 42, 56);
+      if (wrong !== 'drifts') fill(33, 50, 33, 55, GRATE);
+    }
+    // A tank over the plate, its mouth two tiles wide or, put right, one.
+    const stream = wrong === 'wide' || wrong === 'narrow';
+    const held = stream ? tank(25, 40, 36, 46, 31, wrong === 'wide' ? 32 : 31) : null;
+    return [...(stream ? [{ kind: 'lamp', id: 'tap', x: 5 * TILE, y: 50 * TILE }, { kind: 'tank', id: 'tank', from: 'tap', ...held }] : []), { kind: 'treadle', id: 'plate', x: 30, y: 56, w: 3 }, ...(wrong === 'idle' ? [] : [board]), ...(wrong === 'alone' ? [] : [wrong === 'walled' ? { ...crate, x: 16 * TILE } : crate])];
   });
 
 export const TREADLE_CASES = [
@@ -34,4 +43,6 @@ export const TREADLE_CASES = [
   { rule: 'its notch has a floor under it', holder: 'treadle', broke: 'a notch with the floor cut away under it', says: /the treadle "plate" at tile 30, 56 has no floor under its notch/, make: (b) => plateRoom('treadle-hollow', b ? 'hollow' : '') },
   { rule: 'something can press it', holder: 'treadle', broke: 'a plate with no crate in the level and nothing over it', says: /the treadle "plate" at tile 30, 56 has nothing to press it but the player/, make: (b) => plateRoom('treadle-alone', b ? 'alone' : '') },
   { rule: 'a crate can come to it', holder: 'treadle', broke: 'a crate behind a wall from the ceiling to the floor', says: /the treadle "plate" at tile 30, 56 has nothing to press it but the player/, make: (b) => (b ? plateRoom('treadle-walled', 'walled') : plateRoom('treadle-walled', '')) },
+  { rule: 'a crate that water carries is stopped just past the plate it is to be left on', holder: 'crate', broke: 'a drained level with open floor round the plate', says: /the crate "crate" can come to the treadle "plate" at tile 30, 56, and the level has a drain, but nothing stops a crate within 10 pixels/, make: (b) => plateRoom('treadle-drifts', b ? 'drifts' : 'held') },
+  { rule: 'a stream over a plate a crate is left on comes from a mouth one tile wide', holder: 'crate', broke: 'a tank over the plate with a mouth two tiles wide', says: /the stream of "tank" \(a mouth 2 tiles wide\) runs over the plate/, make: (b) => plateRoom('treadle-stream', b ? 'wide' : 'narrow') },
 ];

@@ -117,6 +117,10 @@ nothing else running.
   through one number, `out`, read with `ctx.signal(id)`. No page, no GPU: it runs in Node.
   It sees the liquid only as sensors (particles counted in boxes), which arrive a few
   steps late with the boxes they were read in. What happened in a step is in `game.events`.
+  A rule can also ask the mask: `ctx.solid(cx, cy)` (a cell that stops the player or the water) and
+  `ctx.stops(cx, cy)` (a cell that stops the player and is none of the level's own tiles and none of
+  the part's own solids: ice, a crate, a lift, whatever a part put there; a block, which stops water
+  alone, is not).
 - **Content:** `src/levels/` (a registry; `one.js` is the level: its tiles, its parts in
   order, and the `stages` that `tools/reach.mjs` proves; `seven.js`, Dyeworks, is the level of the dyes, the first built tall, and its header says what
   the liquid showed of it), `src/level.js` (what a level is built with), and `src/tuning.js` (every game and liquid number). Light, lens, sound,

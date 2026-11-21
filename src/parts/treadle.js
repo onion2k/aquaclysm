@@ -20,6 +20,7 @@
 // moment. Everything it is lives on the part, as plain data.
 import { TILE, CELL, CPT, SOLID_WATER, SOLID_PLAYER, EMPTY, levelSize } from '../levels/grid.js';
 import { T } from '../tuning.js';
+import { comes } from './crateways.js';
 
 // Its numbers, in seconds and cells. Lent to the tuning panel at `rules.treadle`, and read each step.
 export const TREADLE = {
@@ -113,52 +114,9 @@ export default {
     if (!floor) said.push(`${at} has no floor under its notch over its ${def.w} tiles: the plate lies on a floor, so leave the row under it (row ${def.y + 1}) solid`);
     // Something that can press it.
     const over = level.parts.some((p) => RESTS.includes(p.kind) && Number.isFinite(p.x) && p.x - (p.arm ?? 0) < def.x + def.w && p.x + (p.w ?? 0) + (p.arm ?? 0) > def.x && p.y <= def.y);
-    if (!over && !crateCan(def, level, look)) {
+    if (!over && !comes(level, look, def)) {
       said.push(`${at} has nothing to press it but the player: no crate of the level, at its height or above, can be shoved or floated to it without a wall in the way, and nothing that rests on it is over it; put a crate where it can come to the plate, or lay a lift or a slab of ice over it`);
     }
     return said;
   },
 };
-
-// Whether a crate of the level, no lower than the plate's top, can come to rest on the plate, with
-// the level's own walls the only thing in the way: it goes left and right as it is shoved, down as
-// it falls, and up as water floats it, so the crate's box (six cells by four) is moved a cell at
-// a time any way through cells that stop neither the water nor the player, and the plate is
-// reached where its foot comes to the plate's top over the plate's columns.
-function crateCan(def, level, look) {
-  const crates = level.parts.filter((p) => p.kind === 'crate' && p.y + 8 <= def.y * CELL * CPT);
-  if (!crates.length) return false;
-  const { gw: w, gh: h } = levelSize(level);
-  const BW = 6;
-  const BH = 4;
-  // A running sum of the walls, so a box is asked in four reads.
-  const row = w + 1;
-  const sum = new Int32Array(row * (h + 1));
-  for (let cy = 0; cy < h; cy++) for (let cx = 0; cx < w; cx++) sum[(cy + 1) * row + cx + 1] = sum[cy * row + cx + 1] + sum[(cy + 1) * row + cx] - sum[cy * row + cx] + (look.mask(cx, cy) & (SOLID_WATER | SOLID_PLAYER) ? 1 : 0);
-  const clear = (x, y) => x >= 0 && y >= 0 && x + BW <= w && y + BH <= h && sum[(y + BH) * row + x + BW] - sum[y * row + x + BW] - sum[(y + BH) * row + x] + sum[y * row + x] === 0;
-  const seen = new Uint8Array(w * h);
-  const queue = [];
-  for (const c of crates) {
-    const x = Math.round(c.x / CELL);
-    const y = Math.round(c.y / CELL);
-    if (clear(x, y) && !seen[y * w + x]) {
-      seen[y * w + x] = 1;
-      queue.push(y * w + x);
-    }
-  }
-  for (let q = 0; q < queue.length; q++) {
-    const i = queue[q];
-    const x = i % w;
-    const y = (i - x) / w;
-    const foot = y + BH;
-    if (foot >= def.y * CPT && foot <= (def.y + 1) * CPT && x < (def.x + def.w) * CPT && x + BW > def.x * CPT) return true;
-    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
-      const nx = x + dx;
-      const ny = y + dy;
-      if (!clear(nx, ny) || seen[ny * w + nx]) continue;
-      seen[ny * w + nx] = 1;
-      queue.push(ny * w + nx);
-    }
-  }
-  return false;
-}
