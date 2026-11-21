@@ -41,7 +41,7 @@ export const RISE = F[4] - R + 1;
 export const AT = {
   // 1. The lift. The tank and the well are in the rock over the cave, the well directly under the tank's mouth.
   valve1: { x: 8 },
-  lift1: { x: 50, w: 6, travel: F[1] - F[2] },
+  lift1: { x: 50, w: 6, travel: 28.6 },
   tank1: { x0: 28, y0: 145, x1: 39, y1: 154, o0: 33, o1: 34 },
   well1: { x: 29, y: 155, w: 10, h: 7 },
   sprout1: { x: 20 },
@@ -52,8 +52,8 @@ export const AT = {
   raft2: { x: 23, w: 3 },
   gap2: { x: 21, y: F[2] },
   spout2: { x: 20, y: 114 },
-  tank2: { x0: 30, y0: 117, x1: 41, y1: 126, o0: 35, o1: 36 },
-  mouth2: { x: 35, y: 131, w: 2, h: 1 },
+  tank2: { x0: 30, y0: 117, x1: 41, y1: 126, o0: 35, o1: 35 },
+  mouth2: { x: 35, y: 131, w: 1, h: 1 },
   sprout2: { x: 20 },
   // 3. The tipper's. The lift at the west, the valve, a tray in the floor that is the mouth of a pipe, and the tipper on its ledge throwing west
   // onto it; the pipe goes under the floor to a well in the rock at the east, which the lift is wired from.
@@ -79,7 +79,7 @@ export const AT = {
   // 5. The pan. Scales over the hall, the rider's pan at the east (x 50 to 55) beside the fountain's ledge, the far pan at the west in a cave with the
   // tipper that fills it and a tank over it; the terrace at the east, over the rider's column.
   valve5: { x: 52, y: R - 3 },
-  scales5: { kind: 'scales', id: 'scales5', x: 30, y: R - 3, arm: 23, pan: { w: 4, h: 4 }, travel: RIDE, need: 250, heavy: 'left' },
+  scales5: { kind: 'scales', id: 'scales5', x: 30, y: R - 3, arm: 23, pan: { w: 4, h: 4 }, travel: RIDE, need: 450, heavy: 'left' },
   tipper5: { x: 15, y: R - 5, w: 6, h: 5, side: -1 },
   tank5: { x0: 14, y0: 37, x1: 23, y1: 46, o0: 17, o1: 18 },
   exit: { x: 57 },
@@ -90,6 +90,16 @@ function build() {
   const cut = (x0, y0, x1, y1) => fill(x0, y0, x1, y1, EMPTY);
   fill(0, 0, size.w - 1, size.h - 1, ROCK);
   const parts = [];
+
+  // The shell of the top: open sky over everything, then the mass of rock at the west, the block of the terrace at the east and the roof of the hall between
+  // them, which later sections cut into.
+  cut(2, 2, 61, R - 1);
+  fill(2, 33, 23, R - 1, ROCK);
+  fill(56, TOP, 61, R - 1, ROCK);
+  // The roof of the hall is the plateau of the terrace, three tiles thick: the hall is a cave whose only opening is the rider's column, so a player
+  // who steps west off the pan at its top is on the plateau and not in the hall, where the pan, once up, would not be ridden again.
+  fill(24, TOP, 49, TOP + 2, ROCK);
+
 
   // A tank in carved rock, its inside cut out before its walls are painted, and a grate in its mouth, since an open tank is a box a player could fly into.
   const tankOf = (id, from, b, liquid) => {
@@ -109,7 +119,7 @@ function build() {
   const tank1 = tankOf('tank1', 'valve1', t1);
   cut(w1.x, w1.y, w1.x + w1.w - 1, w1.y + w1.h - 1);
   fill(w1.x, w1.y + w1.h, w1.x + w1.w - 1, w1.y + w1.h, GLASS);
-  parts.push({ kind: 'valve', id: 'valve1', x: AT.valve1.x * TILE, y: F[1] * TILE - 16, w: 16, h: 16 }, tank1, { kind: 'well', id: 'well1', ...w1 }, { kind: 'lift', id: 'lift1', from: 'well1', x: l1.x, y: F[1], w: l1.w, travel: l1.travel * TILE });
+  parts.push({ kind: 'valve', id: 'valve1', x: AT.valve1.x * TILE, y: F[1] * TILE - 16, w: 16, h: 16 }, tank1, { kind: 'well', id: 'well1', ...w1 }, { kind: 'lift', id: 'lift1', from: 'well1', x: l1.x, y: F[1], w: l1.w, travel: Math.round(l1.travel * TILE) });
 
   const s2x1 = AT.shaft2.x1;
   // ---- 2. The raft. A cave nine rows tall, and in it the shaft, walled all round but for a hatch two tiles tall at the foot of its west wall; the
@@ -194,20 +204,19 @@ function build() {
   // The fountain's shaft, nine tiles wide, from the hall's floor to its own floor, a drain all across the floor; the pillar against the east side of
   // the nozzle is the rock that stands there, the whole way up (it is the wall between the shaft and the rider's column). Its top is the ledge.
   cut(40, R, 48, F[4] - 1);
+  cut(24, R, 39, 71);
+  drain(24, 39, 72);
   drain(40, 48, F[4]);
-  drain(49, 49, R);
+  // The pillar goes on up over the ledge as the column's west wall, glass, with a hatch two tiles tall at the ledge: the player walks through it to the pan,
+  // and the fountain's spray, which a pan would catch in its bowl and be weighed down by, does not.
+  fill(49, TOP + 3, 49, R - 3, GLASS);
+  fill(49, R - 2, 49, R - 1, HATCH);
   const fountain = { kind: 'fountain', id: 'fountain', from: 'door4', x: AT.nozzle.x, y: F[4], rise: RISE };
   parts.push({ kind: 'valve', id: 'valve4', x: AT.valve4.x * TILE, y: F[4] * TILE - 16, w: 16, h: 16 }, tankY4, wheelY4, tankW4, ...weirs4, wheel4, door4, fountain);
 
   // ---- 5. The hall, the terrace and the pans. The whole top is open air to the sky; the west is a mass of rock with the far pan's column, the tipper's
   // cave and a tank in it; the east is the terrace, a block of rock whose top is the pan's highest; between them the hall, with the fountain's shaft
   // in its floor, the rider's column east of the shaft, and the scales' pivot over the hall.
-  cut(2, 2, 61, R - 1);
-  fill(2, 33, 23, R - 1, ROCK);
-  fill(56, TOP, 61, R - 1, ROCK);
-  // The roof of the hall is the plateau of the terrace, three tiles thick: the hall is a cave whose only opening is the rider's column, so a player
-  // who steps west off the pan at its top is on the plateau and not in the hall, where the pan, once up, would not be ridden again.
-  fill(24, TOP, 49, TOP + 2, ROCK);
   // The far pan's column, closed at the top by a lid of rock two rows over where the pan stops, with the tipper's cave opening into it.
   cut(4, 34, 9, R + RIDE + 5);
   drain(4, 9, R + RIDE + 6);
@@ -219,11 +228,10 @@ function build() {
   const t5 = AT.tank5;
   const tank5 = tankOf('tank5', 'valve5', t5);
   cut(t5.o0, t5.y1 + 1, t5.o1, 48);
-  // The rider's column and the pit under it: a drain at its foot, and a hatch in the pillar at the foot of the fountain's shaft for a player who falls
-  // into it when the pan is up.
+  // The rider's column and the pit under it, with a drain at its foot. The pillar between it and the fountain's shaft has no door in it: a hatch at the
+  // nozzle's side was walked through by the rider as the column took them up (they walk into the pillar all the way).
   cut(50, R, 55, R + RIDE + 5);
   drain(50, 55, R + RIDE + 6);
-  fill(49, R + RIDE + 4, 49, R + RIDE + 5, HATCH);
   parts.push({ kind: 'valve', id: 'valve5', x: AT.valve5.x * TILE, y: AT.valve5.y * TILE, w: 16, h: 16 }, tank5, { kind: 'tipper', id: 'tipper5', ...AT.tipper5 }, { ...AT.scales5 });
 
   // The pipes come first among the sources, as the mask can name only the first fifteen.
