@@ -408,6 +408,19 @@ a pit under its floor it shut the player in. The last lock's tide is a basin 6 b
 player in the water with the lowest bed over them, which a `pit` (bed for ever) loses: the last lock is a float that
 drives nothing, and `pit` lints one over a float. The numbers are in `CLAUDE.md`.
 
+What reviewing it found (2026-11-21, the session that merged it): the last room's tank had its lid in the terrace's
+floor and its struts went up through the sky, so the terrace is a row higher (`F[6]` 31), with the proof and the play
+held again. The play's last beat began in the fifth room with its valve shut, where its stage says the last lock is
+filled, and the stuck hunt asked for the exit from there: room five's work is in the beat before. The builder's hunts
+(three, the last crashed two stages short) each said valve3 or lever3 was lost from the second room's floor; the kept
+game had the block in hand and the lock at 0.04, a set-down in the gap having taken the block back, and the hunt
+cannot press `place`. The hunt now reads what a part has `set` with what a set-down may change
+(`touchState` in `tools/wander/along.js`, with a check in `tools/wander/check.mjs` seen failing), so the kept game is
+put back: `node tools/wander.mjs --gpu --level twelve --minutes 0` then found nothing, every stage swept, 574 of 582
+places asked from (8 left alone: inside something solid, or sealed off). The play asks for every flower (3 of 3).
+**The fourth room asks nothing:** it is a lock the third room's lever filled. The user's to say whether it is given
+the second lock the plan drew, which the particles allow (15,288 laid and 2,480 a lock).
+
 ### L13. Ballast: down, by weight
 
 `src/levels/thirteen.js`, `tools/plays/thirteen.mjs`. Down from a terrace in the sun. Water runs
@@ -429,6 +442,26 @@ Measured first: K2's three questions of the crate, in this level's own trough; a
 against the walk across room two (so that standing alone cannot be enough).
 
 Out of scope: two crates in one room; a crate carried between rooms; a treadle the proof must time.
+
+What building it found (2026-11-21, on the GPU, built on Sonnet in a worktree; `src/levels/thirteen.js`'s header has each with its numbers):
+
+- **The rooms went down a spine of closets with a strip each,** not the plan's rooms as drawn: the player lands in a closet at the east and the trapdoor to the next room is in its floor, wired from the
+  strip's plate or wheel at the west, past a wall with a hatch at the floor. A trapdoor and a plate forty tiles apart makes standing alone not enough: a two-tile board wired from a plate stopped passing a walker
+  32 pixels from the plate's end and was shut 70 pixels on (tools/kinds/thirteen.mjs, in the quick check), and `treadle`'s lint now says a door a plate holds is nine tiles from its end or more.
+- **A block in a drain's gap did not flood the trough.** The water is a fixed inventory (a lost particle is back in its tank in one to three seconds) and a whole tank comes down in a rush: with the gap open the
+  trough stood 3.5 tiles deep and with the block 4.0, the crate crossing in both; at 1.5 and 1.9 from a smaller tank it still did. The block is in the gap in a slab over the drain instead, as six's and eight's
+  are, and sends the stream along a tunnel to a hole over the trough: open, the trough is dry for 180 s (with the tank's mouth one tile wide; two wide the stream backed up over the drain and 300 to 550 particles came
+  through its grate); set, 2.2 tiles deep, the crate over the sill in 11 s and left on the plate flush with the grate wall when the block was taken back, 10 starts in 10 cold and 6 in 6 with the valve open first
+  (tools/kinds/thirteen/trough.mjs). That is a departure from the plan's "a block in its drain's gap".
+- **A crate flush against the hatch wall shuts the player in.** A hatch is two tiles tall and a body on the crate's lid is a tile too high for it; the wall has a doorway of plain air three tiles tall higher up as
+  well, found by the proof, and a player at the low hatch shoves the crate back (tools/kinds/thirteen.mjs, seen failing with the doorway filled in).
+- **A plate's `work` lets go within a second in the search,** so a stage past a plate's door begins `from` the landing beyond it. The rules' flood sees no board, so a floor hole a board shuts is listed as a group of
+  the block's `plan`.
+- **A tank opened by a plate pours whole at a brush, and a few drops of one dye turn all of the other.** The fourth room's first drawings were wound by one pass over the player's plate; the dyes now meet at the end
+  of a shelf, and the player's plate is in the top of a platform two tiles high, on no walk: with only the crate's plate held the wheel read 0.000 for 180 s in 20 starts of 20, and standing on the platform winds it in 7.7 s.
+- **The false wall is in the third room, behind the drain's end,** not reached from the flood: a hatch above a held burn's reach from the floor was reachable from the tank's top.
+- Held 180 s with one thing short: rooms one, two, three and five 3 starts of 3 each, room four 20 of 20. Five clean plays (four at speed 4 in 289.7 to 290.6 s, one at speed 1 in 288.7 s) with every gem and the
+  golden one, the false wall an aside stage of its own; the stuck hunt and the frame time are in the report. Not played by a person.
 
 ### L14. Hoist: up, by rides
 

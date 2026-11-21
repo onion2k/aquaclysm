@@ -47,6 +47,11 @@ function pressed(t, ctx) {
   return false;
 }
 
+// How far from the plate's end a door it holds must lie, in pixels: nine tiles. The plate holds TREADLE.linger seconds after the last press and then lets the board go
+// over TREADLE.fall; measured (tools/kinds/thirteen.mjs), a two-tile board wired from it stopped passing a player 32 pixels from the plate's end and was shut 70
+// pixels from it, walking (flying, 18 and 57).
+const FAR = 9 * TILE;
+
 // What a lint asks of a kind whose parts a crate can press: here, only so far as to say that
 // something over the plate can be pressed by what the level puts there. A kind of the entries
 // that rest on a floor by their own weight, boxed in tiles by `x`, `w` and `arm`.
@@ -104,6 +109,11 @@ export default {
     const at = `the treadle "${def.id}" at tile ${def.x}, ${def.y}`;
     const columns = [def.x * CPT, (def.x + def.w) * CPT];
     if (!level.parts.some((p) => p.from === def.id || p.pump === def.id)) said.push(`${at} drives nothing: no part of the level is wired \`from\` it (a board, a tank) or pumped by it`);
+    // A door a plate holds shuts soon after it is let go: one the player is to pass is further from the plate than a walker goes before that, or standing on the plate would be enough.
+    for (const door of level.parts.filter((p) => p.kind === 'bars' && p.flavour === 'door' && p.from === def.id)) {
+      const near = Math.max(0, door.x * TILE - (def.x + def.w) * TILE, def.x * TILE - (door.x + door.w) * TILE);
+      if (near < FAR) said.push(`the door "${door.id}" is wired from the treadle "${def.id}" and lies ${near} pixels from the plate's end: it shuts within a moment of the player stepping off (measured, shut 70 pixels on), so a player who stands on the plate is through it; put a door a plate holds more than ${FAR} pixels (nine tiles) from the plate's end, or make it a gate (flavour 'gate') that is not a way through`);
+    }
     let notch = true;
     let floor = true;
     for (let cx = columns[0]; cx < columns[1]; cx++) {
