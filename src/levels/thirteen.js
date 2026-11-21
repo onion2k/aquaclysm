@@ -80,9 +80,11 @@ export const AT = {
   plateA: { x: 8, w: 3 },
   plateB: { x: 46, w: 3 },
   crate4: { x: 24 },
-  tankY: { x0: 17, y0: 101, x1: 27, y1: 106, o0: 25, o1: 26 },
-  tankW: { x0: 27, y0: 101, x1: 37, y1: 106, o0: 28, o1: 29 },
-  wheel4: { x: 25, y: 110, w: 5, h: 4, drain: 114 },
+  tankY: { x0: 22, y0: 102, x1: 27, y1: 105, o0: 25, o1: 26 },
+  tankW: { x0: 27, y0: 102, x1: 32, y1: 105, o0: 28, o1: 29 },
+  // The two streams fall into a chute five tiles wide and land together on its floor, which has a hole one tile wide at its middle over the wheel.
+  chute4: { floor: 109, hole: 27 },
+  wheel4: { x: 26, y: 111, w: 3, h: 4, drain: 115 },
   // Room 5: the floor at row 156.
   F5: 158,
   door5: { x: 56 },
@@ -167,10 +169,10 @@ export function build(over = null) {
   fill(n3.hatch, n3.y1 - 1, n3.hatch, n3.y1, HATCH);
   cut(A.door3.x, A.F3, A.door3.x + 1, A.F4 - 13);
 
-  // Room 4: the strip is twenty-four rows tall; the machine hangs from its ceiling in the middle, two tanks side by side over one shaft with a pier between
-  // their mouths, a wheel in the shaft's foot, a drain under it.
+  // Room 4: the strip is twenty-four rows tall; the machine hangs from its ceiling in the middle, two tanks side by side over a chute whose floor has a hole
+  // at its middle, the two streams landing on the floor together and running to the hole, and under the hole a wheel and a drain.
   room(A.F4, A.F4 - 24);
-  fill(16, A.F4 - 24, 38, A.F4 - 9, ROCK);
+  fill(16, A.F4 - 24, 38, A.wheel4.drain + 1, ROCK);
   const ty = A.tankY;
   const tw = A.tankW;
   cut(ty.x0 + 1, ty.y0 + 1, ty.x1 - 1, ty.y1 - 1);
@@ -180,8 +182,9 @@ export function build(over = null) {
   fill(ty.o0, ty.y1, ty.o1, ty.y1, GRATE);
   fill(tw.o0, tw.y1, tw.o1, tw.y1, GRATE);
   const w4 = A.wheel4;
-  cut(ty.o0, ty.y1 + 1, tw.o1, w4.y + w4.h - 1);
-  fill(ty.o1 + 1, ty.y1 + 1, tw.o0 - 1, ty.y1 + 2, ROCK);
+  cut(ty.o0, ty.y1 + 1, tw.o1, A.chute4.floor - 1);
+  cut(A.chute4.hole, A.chute4.floor, A.chute4.hole, A.chute4.floor + 1);
+  cut(w4.x, w4.y, w4.x + w4.w - 1, w4.y + w4.h - 1);
   drain(w4.x, w4.x + w4.w - 1, w4.drain);
   cut(A.plateA.x, A.F4, A.plateA.x + A.plateA.w - 1, A.F4);
   cut(A.plateB.x, A.F4, A.plateB.x + A.plateB.w - 1, A.F4);
@@ -234,7 +237,7 @@ export function build(over = null) {
   parts.push({ kind: 'treadle', id: 'plateB', x: A.plateB.x, y: A.F4, w: A.plateB.w });
   parts.push({ kind: 'tank', id: 'tankY', from: 'plateA', liquid: 'yellow', ...heldY });
   parts.push({ kind: 'tank', id: 'tankW', from: 'plateB', ...heldW });
-  parts.push({ kind: 'wheel', id: 'wheel4', cx: ((w4.x + w4.w / 2) * TILE) | 0, cy: ((w4.y + w4.h / 2) * TILE) | 0, r: 14, zone: { x: w4.x, y: w4.y, w: w4.w, h: w4.h }, wants: 'green', need: 120 });
+  parts.push({ kind: 'wheel', id: 'wheel4', cx: ((w4.x + w4.w / 2) * TILE) | 0, cy: ((w4.y + w4.h / 2) * TILE) | 0, r: 12, zone: { x: w4.x, y: w4.y, w: w4.w, h: w4.h }, wants: 'green', need: 350 });
   parts.push({ kind: 'bars', id: 'door4', flavour: 'door', from: 'wheel4', x: A.door4.x, y: A.F4, w: 2, h: 1 });
   parts.push({ kind: 'crate', id: 'crate4', x: A.crate4.x * TILE, y: A.F4 * TILE - 8 });
 

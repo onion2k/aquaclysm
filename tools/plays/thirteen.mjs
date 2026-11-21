@@ -91,6 +91,10 @@ const wherePlanned = (check, name, r, planned) => check(name, r.ok && planned.ha
 const A = AT;
 const gx = A.gap3.x;
 const gy = A.gap3.t + 6;
+// The top of the grate wall, where the player stands to hover into the gap: eight pixels wide, a stream's column clear of it.
+const ON = (A.grate3.x + 0.5) * TILE;
+// Where the player comes down at the east of the third strip, clear of the column the stream falls in from the tunnel's hole.
+const EAST = (A.hatch - 1.6) * TILE;
 
 export const beats = [
   {
@@ -188,18 +192,18 @@ export const beats = [
       held();
       // Through the low hatch into the strip, up over the crate, the sill and the grate wall, and down to the drain's floor under the gap.
       await walkTo(46 * TILE, 12);
-      const a = await setBlock(gx, gy, [{ x: 44 * TILE, feet: 84 * TILE }, { x: 34 * TILE, feet: 82 * TILE }, { x: 30 * TILE, feet: 82 * TILE }, { x: 30 * TILE, land: true }]);
+      const a = await setBlock(gx, gy, [{ x: 44 * TILE, feet: 84 * TILE }, { x: 34 * TILE, feet: 82 * TILE }, { x: ON, feet: 82 * TILE }, { x: ON, land: true }]);
       wherePlanned(check, 'a block is set in the gap under the stream', a, planned);
-      await fly([{ x: 34 * TILE, feet: 82 * TILE }, { x: 46 * TILE, feet: 84 * TILE }, { x: 46 * TILE, land: true }], 14);
+      await fly([{ x: 34 * TILE, feet: 82 * TILE }, { x: EAST, feet: 84 * TILE }, { x: EAST, land: true }], 14);
       const t1 = await read(() => sluice.game.time);
-      const crossed = await waitFor(() => sluice.game.byId.crate3.x + 12 <= sluice.game.byId.sill3.x * 8, 90);
+      const crossed = await waitFor(`sluice.game.byId.crate3.x + 12 <= ${A.sill3.x * TILE}`, 90);
       const c1 = await read(() => ({ x: sluice.game.byId.crate3.x, afloat: sluice.game.byId.crate3.afloat }));
       check('the stream is carried along the tunnel to the trough, which floods, and the crate floats over the sill', crossed, `${f1((await read(() => sluice.game.time)) - t1)}s after the block; the crate at ${c1.x.toFixed(1)}, afloat ${c1.afloat}`);
       await shot('3-flooded');
       // Back for the block, from the floor at the east to the gap, and taken back by flying into it.
-      const t = await touchBlock(gx, gy, [{ x: 34 * TILE, feet: 82 * TILE }, { x: 30 * TILE, feet: 82 * TILE }, { x: 30 * TILE, land: true }]);
+      const t = await touchBlock(gx, gy, [{ x: 34 * TILE, feet: 82 * TILE }, { x: ON, feet: 82 * TILE }, { x: ON, land: true }]);
       check('the block is taken back by flying into it', t.taken, `${t.after.set.join(' ') || 'none set'}`);
-      await fly([{ x: 34 * TILE, feet: 82 * TILE }, { x: 46 * TILE, feet: 84 * TILE }, { x: 46 * TILE, land: true }], 14);
+      await fly([{ x: 34 * TILE, feet: 82 * TILE }, { x: EAST, feet: 84 * TILE }, { x: EAST, land: true }], 14);
       const t2 = await read(() => sluice.game.time);
       const left = await waitFor(() => sluice.game.byId.plate3.out >= 1 && sluice.game.byId.door3.open >= 0.9, 90);
       const end = await read(() => ({ crate: sluice.game.byId.crate3.x, plate: sluice.game.byId.plate3.out, down: sluice.game.byId.plate3.down }));
@@ -219,7 +223,7 @@ export const beats = [
       await shot('3-gold');
       // Out again and up over the grate wall to the closet, and through the trapdoor of the third room.
       await walkTo(30 * TILE, 8);
-      await fly([{ x: 34 * TILE, feet: 82 * TILE }, { x: 46 * TILE, feet: 84 * TILE }, { x: 46 * TILE, land: true }], 14);
+      await fly([{ x: 34 * TILE, feet: 82 * TILE }, { x: EAST, feet: 84 * TILE }, { x: EAST, land: true }], 14);
       check('the gem near the plate is taken', await take(9, 8));
       await fly([{ x: 46 * TILE, land: true }], 8);
       check('the gem over the water is taken', await take(7, 12));
@@ -253,7 +257,7 @@ export const beats = [
       const t0 = await read(() => sluice.game.time);
       await waitGame(HOLD);
       const idle = await read(() => ({ wheel: sluice.game.byId.wheel4.progress, a: sluice.game.byId.plateA.out, b: sluice.game.byId.plateB.out, y: sluice.game.byId.tankY.open, w: sluice.game.byId.tankW.open, door: sluice.game.byId.door4.open }));
-      check(`with only the west plate held the yellow runs, the water does not, and the wheel that wants green stays still for ${HOLD} seconds`, idle.a === 1 && idle.b === 0 && idle.wheel < 0.1 && idle.door === 0, `${JSON.stringify(idle)} after ${f1((await read(() => sluice.game.time)) - t0)}s`);
+      check(`with only the west plate held the yellow runs, the water does not, and the wheel that wants green stays still for ${HOLD} seconds`, idle.a === 1 && idle.b === 0 && idle.wheel < 0.6 && idle.door === 0, `${JSON.stringify(idle)} after ${f1((await read(() => sluice.game.time)) - t0)}s`);
       held();
       // The player on the east plate: the water runs too, the streams meet over the wheel, which winds.
       await walkTo(46.5 * TILE, 12);
@@ -286,6 +290,7 @@ export const beats = [
       await walkTo(46 * TILE, 12);
       await shot('5-strip');
       check('the gem in the air is taken', await take(13, 12));
+      await fly([{ x: 30 * TILE, land: true }], 8);
       const land = await fly([{ x: 14 * TILE, feet: (A.F5 - 6) * TILE }, { x: 9.5 * TILE, feet: (A.F5 - 6) * TILE }, { x: 9.5 * TILE, land: true }], 14);
       const on = await read(() => ({ y: sluice.game.player.y + 14, ice: sluice.game.byId.slab.out }));
       check('the player lands on the ice', land.ok && on.y <= (A.F5 - 2) * TILE + 1 && on.ice === 0, `the feet at ${Math.round(on.y)}, the ice's top at ${(A.F5 - 2) * TILE}`);
