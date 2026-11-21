@@ -3,3 +3,4 @@ tmp/
 .claude/worktrees/
 recordings/
 .DS_Store
+dist/
