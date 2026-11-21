@@ -25,8 +25,8 @@ import { buildLevel } from '../src/level.js';
 export const SOFT = [];
 
 // A kind whose check on the real liquid is another's: the flap and the tipper are worked
-// together at a fork, and a field of ice is the ice's.
-const LIQUID_OF = { flap: 'routing', tipper: 'routing', icefield: 'ice' };
+// together at a fork, a field of ice is the ice's, and where a crate can go (the lints of the crate and the treadle) is the crate's.
+const LIQUID_OF = { flap: 'routing', tipper: 'routing', icefield: 'ice', crateways: 'crate' };
 
 // The tools that open a page with no liquid in it. They hold the menus, the settings, a phone, a
 // pad, the sound, the tuning panel, the plays' pilot, a game kept and put back, and a session recorded and posted. Each is a file
@@ -123,6 +123,10 @@ const RULES = [
   [/^tools\/kept\/(?:keep|page)\.js$/, () => ['kept', 'plays'], 'keeping a game, which the plays do'],
   [/^tools\/play\.mjs$/, () => ['plays'], 'the tool every play runs in'],
   [/^tools\/(?:steady|bound|loading|rules|lint|golden|jet|down|slots|sparks|drawn|shapes|levels|reach|touched|land)\.m?js$|^tools\/golden\.json$|^tools\/kept\/check\.mjs$|^tools\/wander\/|^tools\/watch\.mjs$|^tools\/watch\//, () => [], 'a check in Node, which the quick check runs'],
+  // The release (plans/installed.md): the worker and the tool that ships it are held by tools/offline.mjs, in Node, in the quick check;
+  // the worker is not a module of the game and no page loads it yet, and netlify.toml is read by Netlify alone.
+  [/^src\/worker\.js$|^tools\/(?:ship|offline)\.mjs$/, () => [], 'the release and its worker, which tools/offline.mjs holds in the quick check'],
+  [/^netlify\.toml$/, () => [], "Netlify's own file, which no check runs"],
   [/^tools\/(?:look|perf|pour|wander)\.mjs$|^tools\/perf\.json$/, () => [], 'a tool no check runs'],
 
   // The recorder (plans/watch.md) is told what the game did on every live step and writes nothing

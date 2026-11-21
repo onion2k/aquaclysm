@@ -35,7 +35,7 @@ export default {
       back.fillRect(sx, top, 1, bottom - top);
       for (let y = top + 6; y < bottom; y += 12) back.fillRect(sx - 1, y, 4, 1);
     }
-    spout(front, t.plug, place.byId[t.from]);
+    spout(front, t.plug, place.rods(t.from) ? place.byId[t.from] : null);
   },
   // A plug, bolted into the floor of its tank, and while it holds, a drip from the mouth below
   // every so often: a promise of what is behind it.

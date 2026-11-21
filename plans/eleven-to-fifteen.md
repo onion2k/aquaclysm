@@ -226,6 +226,16 @@ particle said for); `tools/lint/float.js`; and the tools every kind meets (`rule
 
 Out of scope: a float that moves a solid of its own; a tide by a clock; any level.
 
+What building it found (2026-11-21, on the GPU): `high` and `low` are fractions of what the box holds at rest, and the
+float counts a stream falling through its box and what is in flight when it turns, so a basin overshoots its line: roofed
+under a tank's mouth of two tiles it stood 1.5 to 5.1 px under the line in three starts, and open at the top it stood 7 to
+12 px over and a splash left it, so a basin is roofed under its tank. A tide's floor must be as wide as the mouth that pours
+in (`FLOAT.tide`, held by `lint`): two under a mouth of two turns it every 5.9 s, eight every 4.4 s, one under two never
+does. A tank's picture drew a rod to anything wired `from` it that has an `x` and a `w`: a picture may now say `rod: false`
+(`place.rods`), which the float's does. The ball is painted once and copied (a ball of rectangles pushed
+`tools/drawn.mjs` over its ceiling for rectangles off the screen), and the made-up room of its sample has no tank, which
+did the same. The numbers are in `CLAUDE.md`.
+
 ### K2. The treadle, and the crate made ready
 
 A new kind, `treadle`.
@@ -251,6 +261,34 @@ hop does not chatter); `tools/lint/treadle.js`; the tools every kind meets; look
 cave, both sizes, up and down.
 
 Out of scope: a crate the player carries; a treadle that weighs how much; a crate in a pan.
+
+What building it found (2026-11-21, on the GPU, built on Sonnet in a worktree):
+
+- **The plate is a tile thick and fills its notch,** the row cut open in the floor, with the floor under it: its top is the floor's, flush,
+  and goes down a cell (2 px) when `out` passes a half. Flush and not proud, since a plate standing a cell above the floor beside it is a lip
+  a crate shoved onto it cannot climb. It is pressed by the player on it or within two cells over it, and by anything `ctx.stops` finds in the two
+  rows of cells over it: the new `ctx.stops(cx, cy)` (a cell the mask says stops the player, that is neither the level's own tile nor
+  one of the asking part's own solids). A crate, ice, a lift and a stand-in for a pan press it; a block set over it does not; the level's tiles over it do not.
+- **The ease:** 0.2 s to rise (the plate down at 0.12 s), 0.3 s held after the last press, 0.5 s to fall. A hop with the jet, half a second off
+  the plate, takes `out` to 0.83 and never lets the plate up; with no hold it fell to 0.27 and said `treadleUp`. Walking at 85 px/s off the
+  end of the plate, a two-tile board wired from it stops passing a player after 0.37 s (31 px) and is shut after 0.82 s (69 px, nine tiles):
+  level thirteen's door shuts before the player can cross any room longer than that from the plate's end.
+- **A crate shoved off a plate that has gone down is stopped by the lip,** the cell between the plate and the floor beside it: it stood
+  at the plate's end for ever (Node, seen failing) and the plate stayed down. An aground crate now steps up a lip one cell high, as the
+  player walks up two, and on the GPU a shove from the plate's left carried it from 232 to 282.8 and the plate came up. Nothing in
+  levels one to ten has a crate.
+- **The crate is left on the plate only if something stops it there.** As first drawn, with the drain at the far end of a trough past the plate,
+  the draining water carried it on over the plate to the grate (x 267.7 for a plate at 224 to 248) and the plate never went down; with open floor and the
+  drain 1, 3 and 5 tiles past the plate's end it ended at 265, 289 and 293, 6 of 6 starts off the plate. A grate wall (stops the crate, not
+  the water) just past the plate's end left it at 237, on the plate, the plate down and its board open, in 10 of 10 starts (it crossed the sill, a tile high, in all 10);
+  8 pixels past the end it still rests on it (245), 16 pixels past it does not (253): so five cells, a crate being six wide with one over the plate,
+  which is the crate's `lint`. The player cannot shove it back off from the plate's far side in that drawing, there being no room, only
+  from the sill's side; the way out of the plate is the next draining.
+- **A stream over the crate wants a mouth one tile wide:** from one, a crate on the plate stayed for 60 s (905 frames of 905); from a mouth
+  two tiles wide the trough flooded with a gate 4 or 6 tiles wide and the crate floated off in 2 of 2. That is in the crate's `lint` too.
+- The sheet's plate was drawn a tile thick with a white lip, yellow dashes and a red lamp up, and dark with a green lamp down; seen in sun and
+  cave at 960 by 540 and on a phone (`tmp/look/`, not kept), up, down under the player and down under a crate; `tools/shapes.mjs` reads the two
+  states 144 apart in lightness. Its board in the pictures is a real `bars` door two tiles tall.
 
 ### What holds for all five levels
 

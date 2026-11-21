@@ -830,6 +830,16 @@ function context(g, wired) {
       if (cx < 0 || cy < 0 || cx >= g.size.gw || cy >= g.size.gh) return true;
       return (g.mask[cy * g.size.gw + cx] & (SOLID_WATER | SOLID_PLAYER)) !== 0;
     },
+    // Whether a cell, in cells, stops the player and is none of the level's own tiles and none of
+    // this part's own solids: ice, a crate, a lift, a gate, whatever a part has put there. A cell
+    // that stops the water alone (a block) does not. A cell off the grid is not.
+    stops(cx, cy) {
+      if (cx < 0 || cy < 0 || cx >= g.size.gw || cy >= g.size.gh) return false;
+      const c = cy * g.size.gw + cx;
+      if (!(g.mask[c] & SOLID_PLAYER) || g.level.base[c] & SOLID_PLAYER) return false;
+      for (const d of g.solids[at]) if (cx >= d.x && cx < d.x + d.w && cy >= d.y && cy < d.y + d.h) return false;
+      return true;
+    },
     // What the player holds, for a part that gives or reads it: the gifts, a Set of names, and the
     // jetpack's numbers as multiples of T's. Both are the game's own, and a part may change them.
     get kit() {

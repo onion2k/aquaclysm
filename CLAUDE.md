@@ -117,6 +117,10 @@ nothing else running.
   through one number, `out`, read with `ctx.signal(id)`. No page, no GPU: it runs in Node.
   It sees the liquid only as sensors (particles counted in boxes), which arrive a few
   steps late with the boxes they were read in. What happened in a step is in `game.events`.
+  A rule can also ask the mask: `ctx.solid(cx, cy)` (a cell that stops the player or the water) and
+  `ctx.stops(cx, cy)` (a cell that stops the player and is none of the level's own tiles and none of
+  the part's own solids: ice, a crate, a lift, whatever a part put there; a block, which stops water
+  alone, is not).
 - **Content:** `src/levels/` (a registry; `one.js` is the level: its tiles, its parts in
   order, and the `stages` that `tools/reach.mjs` proves; `seven.js`, Dyeworks, is the level of the dyes, the first built tall, and its header says what
   the liquid showed of it), `src/level.js` (what a level is built with), and `src/tuning.js` (every game and liquid number). Light, lens, sound,
@@ -310,6 +314,26 @@ Every path a new thing can reach:
   time while water runs at its foot, a leaf at each tile that stops the player from above and
   nothing else, never shrinking. It costs one sensor. Its foot wants a drain under all three
   tiles its sensor reads, or water left standing there grows it on after the tap is shut.
+- **A float valve calls for water, or lets it go, by how full its basin is.** `{ kind: 'float', id, x, y, w, h, high, low,
+  calls, wants }`: a box in tiles that is the basin's water, one sensor, `high` and `low` fractions of what the box holds at
+  rest (`T.rest` a cell; 0.8 and 0.25 if not said), the count smoothed (`FLOAT.smooth`, 6 a second) and a latch between the
+  lines. `calls: 'fill'` (the default) says 1 from under `low` until over `high`, so a tank wired `from` it fills the basin
+  to a line, stops, and comes on when it is drained; `calls: 'drain'` says 1 from over `high` until under `low`, so a floor
+  of `bars` wired from it opens when the basin is full and shuts when it is empty. One event, `floatTurned {x, y, calling}`,
+  said at its line. `wants` as a well has it; ice in the box counts for one that wants nothing. List it before what it
+  drives, or that answers a step late. `tools/reach.mjs` works it full (a `'drain'` one calling) with still water to float
+  in, and sees a tide only at rest at either end, as it sees a pan: a place come to on a tide wants a stage with a `from`.
+  A tank draws no rod to it (`rod: false` on its picture, `place.rods`): a rod is for a valve, whose box is in pixels.
+  **The float counts everything in its box, a stream falling through it too, and what is in flight when it turns still
+  lands:** a basin under a tank's mouth two tiles wide (1,300 a second, a 26-tile drop) with a roofed shaft stood 1.5 to
+  5.1 pixels under its line for `high` 0.6 (the line is the floor of the box up `high` of its height) in three starts, the
+  box reading 0.69 at the most; the same shaft open at the top let a splash over walls 8 tiles higher than the water (3
+  particles on the floor 20 tiles off) and stood 7 to 12 pixels over its line, reading 0.77 to 0.84. Roof a basin under its
+  tank, and say `high` from the measured water. **A tide's floor is as wide as the mouth that pours into the basin** (`FLOAT.tide`,
+  held by `lint`): a floor of eight under a mouth of two turned it every 4.4 s (open 1.1 s), of two every 5.9 s (open
+  3 s), of four under a mouth of four every 4.7 s, ten turns each with a spread of 3 to 7 per cent and no particle lost
+  or stray; a floor of one under a mouth of two never emptied the basin and the float called once and never stopped
+  (`tools/kinds/float/liquid.mjs`).
 - **The made-up levels of every kind are as many as the sensors need.** `twoOfEverything` in
   `tools/kinds/samples.js` splits its rooms over more levels when one would ask for more
   sensors or sources than a level has: a new kind needs nothing done for it.
@@ -546,6 +570,28 @@ Every path a new thing can reach:
   fits, clear of the box and within the magnet's reach of the gem, has a clear line to it through the box** (it asks what the game's
   `inLine` asks, from every place a cell apart): such a gem is put round a corner from the way in, or further than the magnet reaches.
   Levels eight and ten use it, each for its golden gem.
+- **A treadle is pressed by whatever stops the player and is not the level's own tiles.** `{ kind: 'treadle', id, x, y, w }`, a plate
+  `w` tiles wide and a tile thick in the tile row `y`, which the level cuts open in its floor (a notch, the row under it solid: its `lint`
+  says so). It is pressed by the player standing on it, or within two cells over it, and by what `ctx.stops` finds in the two rows of cells
+  over it: a crate, ice, a lift, a pan, a raft, a gate; not a block (it stops water alone) and not the level's tiles or its own plate. `out`
+  rises over 0.2 s while pressed (half at 0.12 s, where the plate goes down a cell, two pixels, and says `treadleDown`), holds 0.3 s after
+  the last thing leaves it, and falls over 0.5 s (under a half the plate comes up, `treadleUp`): so a hop with the jet, half a second in
+  the air, takes `out` only to 0.83, and a two-tile board wired from it (it passes a player at 0.875 or more) stops passing 0.37 s after
+  the player steps off the plate's end, 31 pixels on at a walk of 85, and is shut at 0.82 s, 69 pixels on: a door that must shut before the
+  player can cross a room from its plate wants that room to be longer than the nine tiles a walk covers in that time. A board, a tank or a pump is wired
+  `from` it; it has no sensor and no source, and `work` puts it pressed. **A crate on a plate that has gone down is a cell under the floor
+  beside it, so a crate shoved off it met a lip and stopped** (the player is let walk up a ledge of two cells, and a crate was not, and
+  stood at the plate's end, 252.8 for a plate ending at 264, the plate down for good, in Node): an aground crate now steps up a lip
+  one cell high, and on the GPU a shove carries it from 232 to 282.8 and the plate comes up. **A crate is left on a plate by a trough that drains
+  only if something stops it there** (`tools/kinds/crate/liquid.mjs`, a trough 24 tiles across with a sill a tile high, a plate
+  past the sill, a gate over a drain and a tank, on `tools/kinds/crate/trough.js`): the water floats it over the sill (10 of 10 starts) and
+  carries it along the floor as it drains, to the wall at the end of the basin (x 265, 289 and 293 for a drain 1, 3 and 5 tiles past the
+  plate's end, none on it) unless a grate wall (a wall the water goes through) stands within five cells of the plate's end (8 pixels past:
+  the crate at 245 and pressing it; 16 pixels past: at 253, off): with a grate wall a tile past the plate's end it came to rest at
+  237 in 10 of 10, the plate down and its board open, no water lost; the crate's `lint` says so. **A stream over a crate on a plate wants a
+  mouth one tile wide:** from one the crate stayed in 905 frames of 60 seconds of the game, and from a mouth two tiles wide, with a drain 4 or
+  6 tiles wide behind the grate wall, the trough flooded and floated it off in 2 of 2; the lint says that too. `ctx.stops(cx, cy)` is new: a rule asks what the player is stopped by that is
+  neither the level's nor its own.
 - **Level eight, Counterweight, is the first level of the scales** (`src/levels/eight.js`, its header says each finding with its numbers).
   **A door wired `from` a pair of scales is their needle:** it is as far open as the tilt, so a two-tile door passes a player at a tilt of 0.85
   (13.6 of 16 pixels; 0.8 is shut) and a level pair (0.5) leaves it shut, which is the whole of the lesson. **A pan lowered to its stop leaves

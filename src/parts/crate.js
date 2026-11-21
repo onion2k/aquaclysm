@@ -10,8 +10,9 @@
 // at them stops short of them, so they always have room to walk into it and shove it away, or to
 // fly off; it does not come down on them, and it does not rise under them unless they have room
 // over their head to be lifted into. A shove is always away from the player.
-import { CELL, SOLID_WATER, SOLID_PLAYER } from '../levels/grid.js';
+import { CELL, CPT, SOLID_WATER, SOLID_PLAYER } from '../levels/grid.js';
 import { T } from '../tuning.js';
+import { comes, wallBeside, drains, HOLDS } from './crateways.js';
 
 // Its numbers. Lengths in pixels, speeds in pixels a second.
 export const CRATE = {
@@ -54,6 +55,9 @@ export const CRATE = {
   knock: 30,
   quiet: 0.25,
 };
+
+// The box of cells over a plate, a tile high, where a stream that runs over it comes in.
+const plateBox = (p) => [p.x * CPT, p.y * CPT - CPT, (p.x + p.w) * CPT, p.y * CPT];
 
 const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v);
 // Where it is solid: on a cell, as everything that moves is stamped.
@@ -123,6 +127,28 @@ export default {
     make: (r) => [{ kind: 'crate', id: r.id('crate'), x: r.X + 8, y: r.floor - 8 }],
   },
   events: { knock: '{x, y, speed, wet} the crate was stopped hard: by a wall or the floor (wet 0), or by the water it fell into (wet 1)' },
+  // What its builders learnt on the real liquid (tools/kinds/crate/liquid.mjs): a trough that drains carries a
+  // crate along its floor to whatever stops it, the wall at the end of the basin or a wall the water goes through
+  // (a grate), so a plate a crate is to be left on has such a wall just past one end of it.
+  lint(def, level, look) {
+    const said = [];
+    if (!drains(level)) return said;
+    for (const plate of level.parts.filter((p) => p.kind === 'treadle')) {
+      if (!comes(level, look, plate, [def])) continue;
+      // A stream over the plate: a mouth wider than a tile pours more than a drain behind a grate wall takes.
+      const wide = look.feeds(plateBox(plate)).sources.filter((s) => s.mouth > 1);
+      if (wide.length)
+        said.push(
+          `the crate "${def.id}" can come to the treadle "${plate.id}" at tile ${plate.x}, ${plate.y}, and the stream of "${wide[0].id}" (a mouth ${wide[0].mouth} tiles wide) runs over the plate: measured on the GPU, a stream from a mouth one tile wide held a crate on its plate for sixty seconds of the game, with a drain four tiles wide behind a grate wall, and one from a mouth two tiles wide, with a drain four or six tiles wide, flooded the trough and floated it off in 2 of 2; let a tank over a plate have a mouth one tile wide`,
+        );
+      const gap = wallBeside(level, look, plate);
+      if (gap <= HOLDS) continue;
+      said.push(
+        `the crate "${def.id}" can come to the treadle "${plate.id}" at tile ${plate.x}, ${plate.y}, and the level has a drain, but nothing stops a crate within ${HOLDS * CELL} pixels of either end of the plate (the nearest wall is ${gap === Infinity ? 'none' : `${gap * CELL}`} pixels off): water that drains carries a crate along the floor to whatever stops it, the far wall of its basin or a grate wall, and measured on the GPU a crate was left 2 to 6 tiles past a plate that had open floor beyond it, in 6 of 6 starts, and on it in 3 of 3 with a grate wall a tile past its end; put a wall, or a grate (which water goes through), no more than ${HOLDS * CELL} pixels past the end of the plate on the side the water leaves by`,
+      );
+    }
+    return said;
+  },
   create: (def, level) => ({ x: def.x, y: def.y, w: CRATE.w, h: CRATE.h, vx: 0, vy: 0, surface: null, afloat: false, ridden: false, quiet: 0, base: level.base }),
   probes(c) {
     const x0 = Math.round(c.x / CELL);
@@ -197,7 +223,17 @@ export default {
     held = false;
     const gap = towards ? CRATE.gap : 0;
     const from = cellOf(c.x);
-    if (!slide(c, ctx, own, c.vx * dt, 0, (x, y) => keep(overlaps(p, x - gap, y, CRATE.w + 2 * gap, CRATE.h)))) {
+    const blocked = (x, y) => keep(overlaps(p, x - gap, y, CRATE.w + 2 * gap, CRATE.h));
+    let went = slide(c, ctx, own, c.vx * dt, 0, blocked);
+    // Aground, it steps up a lip one cell high, as the player walks up a ledge, so that a crate left
+    // on a plate that has gone down (a cell under the floor beside it) can be shoved off it. Lifted a
+    // cell, it goes on across, and comes down on what is there; where it still cannot go, it is put back.
+    if (!went && !held && !c.afloat && c.vx !== 0) {
+      const y = c.y;
+      if (slide(c, ctx, own, 0, -CELL, blocked) && slide(c, ctx, own, c.vx * dt, 0, blocked)) went = true;
+      else c.y = y;
+    }
+    if (!went) {
       if (!held) knock(Math.abs(c.vx), false);
       c.vx = 0;
     }
