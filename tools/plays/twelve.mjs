@@ -116,7 +116,7 @@ export const beats = [
   },
   {
     stage: 'the first lock filled',
-    async run({ read, waitFor, waitGame, check, shot, byId, f1, part, fly, walk, steer, blocks, where, into, take, rise, level }) {
+    async run({ read, waitFor, waitGame, check, shot, byId, f1, part, fly, walk, steer, blocks, into, take, rise, level }) {
       check('the second room: the valve shut, the float calling', !(await part('valve2', 'p.open')) && (await part('float2', 'p.out')) === 1);
       check('the gem on the left of the room is taken', await take('gem4', 10));
       await fly('down to the floor by the valve', [{ x: px(AT.valve2.x) - 6, land: true }], 12);

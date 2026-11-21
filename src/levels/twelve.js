@@ -45,10 +45,9 @@ export const AT = {
   valve3: { x: 44 },
   lever3: { x: 6 },
   valve5: { x: 20 },
-  // The gaps of the second and last locks: a niche two tiles square in the far wall of the shaft at its foot, which a body inside it fills with a block, over a
-  // chute five tiles deep and a drain. A block flush with the wall is not touched by a body walking the floor, which one in the floor was (the stuck hunt).
-  gap2: { x: 58, y: F[2] - 2 },
-  gap5: { x: 4, y: F[5] - 2 },
+  // The gaps in the floors of the second and last locks: two tiles square, at the far side of the shaft from its door, so that the way in does not pass the block.
+  gap2: { x: 56, y: F[2] },
+  gap5: { x: 6, y: F[5] },
   // The tide's floor in the third lock, two tiles of bars at the shaft's foot, and the last room's basin.
   floor3: { x: 8, w: 2 },
   basin5: { x0: 32, x1: 37, rows: 6, door: { x: 34, w: 2 } },
@@ -122,10 +121,8 @@ function build() {
     floatOf(2);
     pipeOf(2, b, 'float2', 'down', L[2], null);
     const g = AT.gap2;
-    // The strip of the cave beyond the far wall is rock, or the niche would open into the room.
-    fill(g.x + 1, F[2] - 9, 61, F[2] - 1, ROCK);
-    cut(g.x, g.y, g.x + 1, g.y + 6);
-    drain(g.x, g.x + 1, g.y + 7);
+    cut(g.x, g.y, g.x + 1, g.y + 4);
+    drain(g.x, g.x + 1, g.y + 5);
     parts.valves.push({ kind: 'valve', id: 'valve2', x: AT.valve2.x * TILE, y: F[2] * TILE - 16, w: 16, h: 16 });
   }
   // 3. The tide: a lock whose floor is a door, wired from a float that calls 'drain', over a pit and a drain; the tank runs into it all the while.
@@ -162,9 +159,8 @@ function build() {
     parts.bars.push({ kind: 'bars', id: 'floor5', flavour: 'door', from: 'float5', x: s.door.x, y: F[5] - 10, w: s.door.w, h: 1 });
     parts.pipes.push({ kind: 'pipe', id: 'pipe5', mouth: { x: s.x0, y: F[5], w: s.x1 - s.x0 + 1, h: 1 }, spout: { x: L[5] + 3, y: F[5] - 2, to: 'down' }, path: [{ x: s.x0, y: F[5] + 3 }, { x: L[5] + 3, y: F[5] + 3 }, { x: L[5] + 3, y: F[5] - 2 }] });
     const g = AT.gap5;
-    fill(2, F[5] - 9, g.x, F[5] - 1, ROCK);
-    cut(g.x, g.y, g.x + 1, g.y + 6);
-    drain(g.x, g.x + 1, g.y + 7);
+    cut(g.x, g.y, g.x + 1, g.y + 4);
+    drain(g.x, g.x + 1, g.y + 5);
     parts.valves.push({ kind: 'valve', id: 'valve5', x: AT.valve5.x * TILE, y: F[5] * TILE - 16, w: 16, h: 16 });
     // The lock's own meter, which drives nothing: a pit has no floor to the proof (its bed is for ever), and the player in a lock over another that
     // is worked too would be taken to be in the lower one's water.
