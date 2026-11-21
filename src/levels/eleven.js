@@ -69,15 +69,17 @@ export const AT = {
   // Room 4: the chamber with the two stores in its floor, the yellow's chute and roofed run to a plug in the pit's wall, the water's chute over
   // the wheel, the pit with the wheel and its door, and the way down.
   c4: { x0: 4, x1: 59, y0: 72, y1: 79 },
-  storeY: { x: 6, y: 80, w: 8, h: 3 },
-  storeW: { x: 28, y: 80, w: 8, h: 3 },
-  chuteY: { x0: 9, x1: 10, y0: 83, y1: 90 },
+  bowlY: { x: 7, y: 80, w: 6, h: 4 },
+  storeY: { x: 8, y: 80, w: 4, h: 4 },
+  bowlW: { x: 30, y: 80, w: 6, h: 4 },
+  storeW: { x: 31, y: 80, w: 4, h: 4 },
+  chuteY: { x0: 9, x1: 10, y0: 84, y1: 90 },
   run4: { x0: 9, x1: 28, y0: 91, y1: 92 },
   plugY: { x: 24, y: 91, w: 3, h: 2 },
-  chuteW: { x0: 31, x1: 32, y0: 83, y1: 87 },
+  chuteW: { x0: 32, x1: 33, y0: 84, y1: 87 },
   enter4: { x0: 44, x1: 47, y0: 80, y1: 87 },
   pit4: { x0: 29, x1: 55, y0: 88, y1: 99, floor: 100 },
-  wheel4: { cx: 33 * TILE, cy: 94 * TILE, r: 22, zone: { x: 30, y: 90, w: 6, h: 9 }, need: 900 },
+  wheel4: { cx: 33 * TILE, cy: 94 * TILE, r: 22, zone: { x: 30, y: 90, w: 6, h: 9 }, need: 450 },
   door4: { x: 56, y: 98, w: 2, h: 2 },
   // Room 5: the chamber, the scales with the slab in the left pan and water in the right, the door that is their needle, the way down to the
   // foot, and the false wall's corridor and nook.
@@ -136,7 +138,7 @@ function build() {
   // pit, the water's chute straight down over the wheel, the way down into the pit and the pit itself, its floor a drain, with the door at its east end.
   const c4 = A.c4;
   cut(c4.x0, c4.y0, c4.x1, c4.y1);
-  for (const s of [A.storeY, A.storeW]) cut(s.x, s.y, s.x + s.w - 1, s.y + s.h - 1);
+  for (const s of [A.bowlY, A.bowlW]) cut(s.x, s.y, s.x + s.w - 1, s.y + s.h - 1);
   const cy = A.chuteY;
   cut(cy.x0, cy.y0, cy.x1, cy.y1);
   const r4 = A.run4;
@@ -149,6 +151,10 @@ function build() {
   cut(pit.x0, pit.y0, pit.x1, pit.y1);
   // Rock where the wheel's streams land, with the second sprout on it, and a drain from there on.
   drain(34, 51, pit.floor);
+  // Two steps up out of the pit, under the shaft it was entered by: the pit is twenty tiles under the chamber's floor, more than one tank lifts, so
+  // a player who fell into it before the yellow store was cut has a way back up (four tiles, and four more, and the shaft's twelve).
+  fill(40, 96, 43, pit.floor - 1, ROCK);
+  fill(44, 92, 47, pit.floor - 1, ROCK);
   // The run's floor goes on two tiles past the pit's wall, a ledge the yellow runs off and falls from over the wheel.
   fill(pit.x0, r4.y1 + 1, pit.x0 + 1, r4.y1 + 1, ROCK);
   const d4 = A.door4;
@@ -166,6 +172,9 @@ function build() {
   cut(14, 118, d5.x - 1, 119);
   cut(14, 120, 17, 127);
   cut(21, 106, 27, 107);
+  // A shelf at the foot of the plug, level with the corridor's floor, where the player stands to cut it and fills their tank as they do: the plug is twelve tiles
+  // over the chamber's floor, and cut from a hover it takes more than a tank. Two tiles wide, since the left pan sweeps over what is east of it.
+  fill(c5.x0, 108, c5.x0 + 1, 109, ROCK);
   fill(20, 106, 20, 107, HATCH);
   cut(9, 104, 19, 107);
 
@@ -225,7 +234,7 @@ function build() {
     // Room 5, and the foot.
     [36 * TILE, 118 * TILE, 3],
     [30 * TILE, 137 * TILE, 4],
-    [50 * TILE, 137 * TILE, 4],
+    [24 * TILE, 134 * TILE, 4],
     // The golden gem, in the false wall's nook, at the far end of it.
     [11 * TILE, 106 * TILE + 4, 5, true],
   ].map(([x, y, stage, gold], i) => ({ kind: 'gem', id: `gem${i + 1}`, x, y, ...(gold ? { gold } : {}), stage }));

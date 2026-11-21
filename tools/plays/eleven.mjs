@@ -67,7 +67,8 @@ export function setup({ read, parts, byId }) {
   // The flame as a player feathers it, the jet lit `on` steps in twenty, with `also` held beside it (a walk into a plug), until, in the page.
   const feather = (also, until, most, on = 8) => steer.drive(`return { ${also}jet: k % 20 < ${on} };`, until, most);
   // The down burn held where the player stands, until.
-  const burnDown = (until, most) => steer.drive('return { down: true };', until, most);
+  // The down burn held where the player stands, steered to `x` (the middle of the body) while it burns, so that the hole is over what they are to fall into.
+  const burnDown = (until, most, x = null) => steer.drive(x === null ? 'return { down: true };' : `const cx = g.player.x + 5; return { down: true, left: cx > ${x} + 2, right: cx < ${x} - 2 };`, until, most);
   // Whether the ice `id` has a hole through it in a column between two x (level pixels): the water can fall through.
   const through = (id, x0, x1) => `(() => { const f = g.byId['${id}'].f; for (let cx = Math.floor(${x0} / 2); cx < Math.ceil(${x1} / 2); cx++) { let open = true; for (let cy = f.y; cy < f.y + f.h; cy++) if (f.cells[(cy - f.y) * f.w + (cx - f.x)]) { open = false; break; } if (open) return true; } return false; })()`;
   const left = (id) => read((id) => { const f = sluice.game.byId[id].f; return { left: f.left, total: f.total }; }, id);
@@ -187,8 +188,8 @@ export const beats = [
       check('the wheel stands and the door is shut', (await val('wheel4', 'progress')) === 0 && (await val('door4', 'open')) === 0);
       await shot('4-stores');
       // The water store, burnt open over the wheel: its water falls through the wheel's zone, and nothing is green.
-      await fly([{ x: 32 * TILE, land: true }], 14);
-      const fell = await burnDown(`g.player.y > ${(A.storeW.y + A.storeW.h) * TILE}`, 25);
+      await fly([{ x: 33 * TILE, land: true }], 14);
+      const fell = await burnDown(`g.player.y > ${(A.storeW.y + A.storeW.h) * TILE}`, 25, 33 * TILE);
       check("the water store is stood on and burnt through, and its water falls down its chute through the wheel's zone", fell.met, `through in ${f1(fell.t)}s`);
       await waitGame(6);
       await shot('4-water');
@@ -196,9 +197,16 @@ export const beats = [
       const w1 = await read(() => ({ progress: sluice.game.byId.wheel4.progress, door: sluice.game.byId.door4.open }));
       check(`water alone does not turn the wheel, which wants green: it stands for ${HOLD} seconds`, w1.progress < 0.05 && w1.door === 0, `progress ${w1.progress.toFixed(3)}`);
       held();
-      // The yellow store is next to burn, from the chamber (up the way the player came down, by the shaft at the east of the pit).
-      await fly([{ x: 45.5 * TILE, feet: 86 * TILE }, { x: 45.5 * TILE, feet: 78 * TILE, tol: 8, pass: true }, { x: 10 * TILE, land: true }], 18);
-      const y0 = await burnDown(`g.player.y > ${(A.storeY.y + A.storeY.h) * TILE}`, 25);
+      // Up out of the pit by its two steps and the shaft they stand under (the pit is more than a tank under the chamber's floor), and across the chamber to the
+      // yellow store, which is next to burn.
+      const up = await fly([{ x: 42 * TILE, feet: 93 * TILE, tol: 8, pass: true }, { x: 42 * TILE, land: true }, { x: 46 * TILE, feet: 89 * TILE, tol: 8, pass: true }, { x: 46 * TILE, land: true }, { x: 46 * TILE, feet: 78 * TILE, tol: 8, pass: true }, { x: 41 * TILE, land: true }], 24);
+      await waitGame(3);
+      const to = up.ok ? await walkTo(37.5 * TILE, 20) : up;
+      const over = to.met !== false ? await fly([{ x: 33 * TILE, feet: 77 * TILE, tol: 8, pass: true }, { x: 26 * TILE, land: true }], 16) : to;
+      const climb = over.ok ? await walkTo(17 * TILE, 20) : over;
+      check('the pit is climbed out of by its two steps and the shaft, and the player crosses the chamber to the yellow store', climb.ok !== false && climb.met !== false, `${JSON.stringify(await where())}`);
+      await walkTo(10 * TILE, 10);
+      const y0 = await burnDown(`g.player.y > ${(A.storeY.y + A.storeY.h) * TILE}`, 25, 10 * TILE);
       check('the yellow store is stood on and burnt through, and the player falls with it down its chute into the run', y0.met, `through in ${f1(y0.t)}s`);
       await waitGame(6);
       await shot('4-yellow');
@@ -219,7 +227,7 @@ export const beats = [
       await shot('4-open');
       const out = await fly([{ x: 36 * TILE, land: true }], 14);
       check('the gem in the pit is taken', await take(13, 10));
-      await fly([{ x: 50 * TILE, land: true }], 10);
+      await fly([{ x: 45 * TILE, feet: 89 * TILE, tol: 8, pass: true }, { x: 52 * TILE, land: true }], 14);
       const through2 = await walkTo(60 * TILE, 12);
       check('the door is walked through', through2.met, `${f1(through2.t)}s`);
       const dropped = await fly([{ x: 60 * TILE, feet: 104 * TILE, drop: true }, { x: 60 * TILE, land: true }], 14);
@@ -228,7 +236,7 @@ export const beats = [
   },
   {
     stage: 'the door of the wheel open',
-    async run({ read, waitFor, waitGame, check, shot, f1, fly, take, walkTo, val, burnDown, feather, left, where }) {
+    async run({ read, waitFor, waitGame, check, shot, f1, fly, take, walkTo, val, burnDown, feather, left, where, steer }) {
       // Room 5, ice as weight. The scales hold the door half shut, the slab in the left pan weighed against the water in the right.
       check('the gem in the chamber is taken', await take(14, 12));
       const s0 = await read(() => ({ tilt: sluice.game.byId.scales5.tilt, door: sluice.game.byId.door5.open, w: sluice.game.byId.scales5.weight.map(Math.round) }));
@@ -241,24 +249,29 @@ export const beats = [
       // The secret first: the plug in the corridor at the west wall, high up, where nothing says to cut: hovered at, the ember cuts it, and the corridor beyond
       // ends in what looks like rock and is a hatch.
       const p0 = await left('plug5');
-      await fly([{ x: 40 * TILE, feet: 110 * TILE }, { x: (A.plug5.x + A.plug5.w + 2) * TILE, feet: A.plug5.y * TILE + 16 + 2, tol: 4 }], 16);
-      const cut = await feather('left: true, ', `g.player.x + 5 < ${(A.plug5.x - 1) * TILE}`, 25);
+      // Along the floor to the foot of the west wall, and straight up it (ninety-six pixels, one tank) to the shelf at the plug's foot, where the player stands to cut
+      // it, walking into it with the flame feathered as the first plug is.
+      await walkTo(29 * TILE, 30);
+      await fly([{ x: 29 * TILE, feet: 105 * TILE, tol: 6, pass: true }, { x: 29 * TILE, land: true }], 16);
+      const cut = await feather('left: true, ', `g.player.x + 5 < ${(A.plug5.x - 1) * TILE}`, 30);
       const gone = await left('plug5');
-      check('the plug in the side corridor is cut with the ember, walking into it with the flame lit', cut.met && gone.left === 0, `through in ${f1(cut.t)}s, ${gone.left} of ${p0.total} cells left`);
+      check('the plug in the side corridor is cut with the ember, from the shelf at its foot, walking into it with the flame lit', cut.met && gone.left === 0, `through in ${f1(cut.t)}s, ${gone.left} of ${p0.total} cells left`);
       await shot('5-corridor');
       const way = await walkTo(17 * TILE, 16);
       const found = await read(() => sluice.game.byId.secret.found);
       check('the corridor ends at a hatch in what looks like rock, and walking into it finds the false wall', way.met && found, `${f1(way.t)}s`);
       check('the golden gem in the nook is taken', await take(17, 10));
       await shot('5-gold');
-      const back = await fly([{ x: 24 * TILE, land: true }, { x: 30 * TILE, feet: A.plug5.y * TILE + 16, tol: 6, pass: true }, { x: 40 * TILE, land: true }], 16);
+      const back = await fly([{ x: 28 * TILE, feet: (A.plug5.y + 2) * TILE, tol: 6, pass: true }, { x: 40 * TILE, feet: 112 * TILE, tol: 8, pass: true }, { x: 40 * TILE, land: true }], 20);
       check('and the player is back in the chamber', back.ok, `${JSON.stringify(await where())}`);
       // The slab: stood on in the left pan and burnt through. Its water leaks from the pan's grate, the pan lightens, the needle lifts.
       await fly([{ x: 33 * TILE, feet: 109 * TILE }, { x: 33 * TILE, land: true }], 14);
       const t0 = await read(() => sluice.game.time);
       const fell = await burnDown(`g.byId.slab5.f.left === 0 || g.player.y + 14 > ${(A.slab5.y + A.slab5.h + 1) * TILE}`, 25);
       check('the slab of ice in the left pan is stood on and burnt through', fell.met, `through in ${f1(fell.t)}s, ${await left('slab5').then((l) => l.left)} cells left`);
-      const rest = await fly([{ x: 40 * TILE, land: true }], 12);
+      // The tank is empty after the burn: filled standing in the pan, and then up out of it and over its wall.
+      await waitGame(3);
+      const rest = await fly([{ x: 33 * TILE, feet: 108 * TILE, tol: 8, pass: true }, { x: 40 * TILE, land: true }], 14);
       const open = await waitFor(() => sluice.game.byId.door5.open >= 0.9, 60);
       const s2 = await read(() => ({ tilt: sluice.game.byId.scales5.tilt, w: sluice.game.byId.scales5.weight.map(Math.round) }));
       check("the slab's water leaks from the pan, the needle lifts and the door opens", open, `${f1((await read(() => sluice.game.time)) - t0)}s after the burn; tilt ${s2.tilt.toFixed(2)}, the pans hold ${s2.w}`);
