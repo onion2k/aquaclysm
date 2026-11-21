@@ -116,28 +116,27 @@ const BEATS = [
       check('the second room: the valve shut, the tank shut, the raft on the floor of its shaft', !before.tank && !before.valve && before.rise === 0, JSON.stringify(before));
       check('the gem by the lift is taken', await take('gem5', 8));
       check('the gem at the west of the room is taken', await take('gem4', 12));
-      // In through the hatch on the east of the shaft: the gap in the floor is at the hatch, and the valve beyond the deck at the west. With the block short
-      // the player flies over the gap to the valve, which is touched, and the stream falls through the gap and is lost.
-      await fly('down to the floor outside the hatch', [{ x: px(AT.shaft2.x1 + 3), land: true }], 10);
-      await fly('over the gap to the valve', [{ x: px(AT.shaft2.x1), feet: px(F[2]) - 3, tol: 6, pass: true }, { x: px(AT.gap2.x), feet: px(F[2]) - 12, tol: 6, pass: true }, { x: px(AT.raft2.x + 1), feet: px(F[2]) - 12, tol: 6, pass: true }, { x: px(AT.valve2.x) + 8, land: true }], 12);
+      // The valve is in the cave outside the hatch on the east of the shaft, and the gap in the floor is just inside the hatch, with the deck beyond it. With the
+      // block short the valve is touched and the player stands by: the stream falls through the gap and is lost.
+      await fly('down to the floor by the valve', [{ x: px(AT.shaft2.x1 + 9), land: true }], 10);
       const valve = await walk(byId.valve2.x + 12, 8);
-      check('the valve beyond the deck is walked into and opens, and the tank with it', valve.met && (await part('valve2', 'p.open')) && (await part('tank2', 'p.open')), `${f1(valve.t)}s`);
+      check('the valve outside the hatch is walked into and opens, and the tank with it', valve.met && (await part('valve2', 'p.open')) && (await part('tank2', 'p.open')), `${f1(valve.t)}s`);
       // With no block in the gap the stream is lost: for thirty seconds the raft does not rise past a step, and the player stands by.
       await steer.record('hoistRaft', 'g => [g.time, g.byId.raft2.rise]');
       const t0 = await read(() => sluice.game.time);
       await waitGame(HOLD);
       const rows = await read((t0) => window.hoistRaft.filter((r) => r[0] >= t0).map((r) => r[1]), t0);
       const most = Math.max(...rows, 0);
-      held(most <= 5 * TILE, `the raft's highest rise ${f1(most / TILE)} tiles`);
-      check(`with no block in the gap the stream is lost and the raft does not rise past a step (a stream in flight lifts it three tiles) in ${HOLD} seconds`, most <= 5 * TILE, `the highest ${f1(most / TILE)} tiles of ${f1(byId.raft2.travel / TILE)}, ${f1((await read(() => sluice.game.time)) - t0)}s`);
+      held(most <= 6 * TILE, `the raft's highest rise ${f1(most / TILE)} tiles`);
+      check(`with no block in the gap the stream is lost and the raft does not rise past a step (a stream in flight lifts it three to five tiles) in ${HOLD} seconds`, most <= 6 * TILE, `the highest ${f1(most / TILE)} tiles of ${f1(byId.raft2.travel / TILE)}, ${f1((await read(() => sluice.game.time)) - t0)}s`);
       await shot('2-lost');
-      // The block, from inside the gap: over the deck from the valve, and lowered into the gap at the hatch with the jet against the fall; then back over the
-      // deck and down onto it, before the shaft has filled enough to lift it.
+      // The block, from inside the gap: in by the hatch from the valve, and lowered into the gap with the jet against the fall; then up beside the deck and
+      // down onto it, before the shaft has filled enough to lift it.
       const g = byId.blocks.plan[0][0];
       const set = await into(g[0], g[1], F[2] * TILE - 2, px(g[0] + 1), 18);
       check('a block is set in the gap from inside it, and the plan names that place', set.set && (await blocks()).some(([x, y]) => x === g[0] && y === g[1]), `${JSON.stringify(await blocks())}`);
       // Up out of the gap beside the deck, and onto the deck as it rises: the stream that was lost has lifted it a few tiles, and it rises as the shaft fills.
-      const cx = px(AT.raft2.x + 1) + 4;
+      const cx = px(AT.raft2.x + 1);
       const board = await steer.drive(`const r = g.byId.raft2; const px = g.player.x + 5, feet = g.player.y + 14; if (g.player.onGround && g.player.fuel < 0.95) return {}; const above = feet < r.y - 3; return { left: above && px > ${cx} + 3, right: above && px < ${cx} - 3, jet: feet > r.y - 10 || (feet > r.y - 14 && g.player.vy > 30) };`, `g.player.onGround && Math.abs(g.player.y + 14 - g.byId.raft2.y) < 3 && Math.abs(g.player.x + 5 - ${cx}) < 14`, 20);
       if (!board.met) console.log(`     the pilot did not board the raft: ${JSON.stringify(await where())}`);
       await shot('2-set');
@@ -146,7 +145,7 @@ const BEATS = [
       const top = await where();
       check('the stream stands on the block, the shaft fills and the raft floats the player up thirty-four tiles', up.met && top.on && Math.abs(top.feet - (F[3] * TILE - 2)) < 10, `${f1((await read(() => sluice.game.time)) - tSet)}s after the block; feet at ${f1(top.feet)}, the floor at ${F[3] * TILE}`);
       await shot('2-raft');
-      await fly('off the raft onto the floor of the third room', [{ x: px(AT.valve3.x - 3), feet: px(F[3]) - 28, tol: 6, pass: true }, { x: px(AT.valve3.x - 3), land: true }], 12);
+      await fly('off the raft onto the floor of the third room', [{ x: px(AT.raft2.x + 1), feet: px(F[3]) - 32, tol: 6, pass: true }, { x: px(AT.valve3.x - 3), feet: px(F[3]) - 32, tol: 6, pass: true }, { x: px(AT.valve3.x - 3), land: true }], 12);
       const there = await where();
       check('and the player stands on the floor of the third room', there.on && Math.abs(there.feet - F[3] * TILE) < 2, `feet at ${f1(there.feet)}`);
       check('the gem in the shaft and the golden gem, in plain sight from the cave, were taken on the way', (await part('gem6', 'p.taken')) && (await part('gem9', 'p.taken')));
@@ -171,7 +170,7 @@ const BEATS = [
       const steps = await steer.wait('g.byId.lift3.rise >= 44', 70);
       await shot('3-lift');
       const level = await read(() => ({ rise: sluice.game.byId.lift3.rise, well: sluice.game.byId.well3.out, tips: sluice.log.filter((e) => e.type === 'tip' && e.id === 'tipper3').length }));
-      check('throw by throw the lift rises, until a burn from it clears the ledge', steps.met && level.rise >= 44, `${f1((await read(() => sluice.game.time)) - t0)}s after the valve; ${level.tips} throws, ${f1(level.rise / TILE)} tiles risen, the well ${level.well.toFixed(2)}`);
+      check('throw by throw the lift rises, until a burn from it clears the ledge', steps.met && level.rise >= 40, `${f1((await read(() => sluice.game.time)) - t0)}s after the valve; ${level.tips} throws, ${f1(level.rise / TILE)} tiles risen, the well ${level.well.toFixed(2)}`);
       // Up the shaft with a burn, and onto the corridor of the fourth room.
       // Up the shaft with the jet held, drifting right as it rises, and onto the floor of the corridor, which is the first floor east of the shaft.
       await steer.drive(`return { jet: true, right: g.player.x + 5 < ${px(AT.lift3.x + AT.lift3.w) + 10} };`, `g.player.onGround && g.player.y + 14 <= ${F[4] * TILE + 2}`, 8);
@@ -238,7 +237,7 @@ const BEATS = [
         if (i) await walk(px(AT.nozzle.x - 3), 8);
         await walk(px(AT.nozzle.x) + 4, 12);
         const t0 = await read(() => sluice.game.time);
-        const r = await steer.holdUntil({ right: true }, `g.player.y + 14 <= ${R * TILE - 2}`, 14);
+        const r = await steer.holdUntil({ right: true }, `g.player.y + 14 <= ${R * TILE + 4}`, 14);
         rode = r.met;
         tries.push(`${f1((await read(() => sluice.game.time)) - t0)}s ${rode ? 'up' : 'not up'} ${JSON.stringify(await where())}`);
       }
@@ -274,11 +273,11 @@ const BEATS = [
     stage: 'the pan risen',
     async run({ read, waitFor, waitGame, check, shot, byId, f1, steer, part, fly, take, where }) {
       // Out of the pan over its east wall onto the terrace, in the sun: the gem, and the exit.
-      await fly('out of the pan onto the terrace', [{ x: px(56) + 4, feet: px(TOP) - 18, tol: 6, pass: true }, { x: px(59), land: true }], 14);
+      await fly('out of the pan onto the terrace', [{ x: px(56) + 4, feet: px(TOP) - 18, tol: 6, pass: true }, { x: px(58) - 2, land: true }], 14);
       const there = await where();
       check('the player stands on the terrace', there.on && Math.abs(there.feet - TOP * TILE) < 2, JSON.stringify(there));
       check('the gem on the terrace is taken', await take('gem17', 12));
-      await fly('back down onto the terrace', [{ x: px(59), land: true }], 8);
+      await fly('back down onto the terrace', [{ x: px(58) - 2, land: true }], 8);
       const exit = await steer.walkTo(byId.exit.x + 12, 20);
       check('the exit is walked to', exit.met || (await read(() => sluice.game.won)));
       const clock = await read(() => ({ gems: sluice.game.tally.gems, blooms: sluice.game.tally.blooms, left: sluice.game.parts.filter((p) => p.kind === 'gem' && !p.taken).map((p) => p.id) }));

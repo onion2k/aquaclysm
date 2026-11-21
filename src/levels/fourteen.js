@@ -3,29 +3,70 @@
 // only, as the levels before it are: its tiles, its parts in the order the game steps them, and the `stages` that tools/reach.mjs proves.
 //
 // Every climb is longer than a held burn (158.4 pixels, 19.8 tiles) and nothing in a room is a step to the next floor, so each is made by a ride,
-// and each ride is a different one:
+// and each ride is a different one. The floors are at rows 172, 144, 110, 88 and 58, and the terrace at 36.
 //
-//   1. the lift     28 tiles. A valve, a tank, a well: the tank's water fills the well in the rock over the cave and the lift beside it rises
-//                   with the player aboard
-//   2. the raft     34 tiles. A tank's water is piped to the top of a shaft eight tiles wide and thirty-four tall; the floor of the shaft has a
-//                   gap in it, and with no block the water runs down the gap. A block in the gap, set from inside it, and the raft floats up
-//   3. the tipper   22 tiles. A tipper throws onto a tray that is the mouth of a pipe, and the pipe lays what it catches in a well; the lift
-//                   beside the well rises a step with each throw, and stays
-//   4. the fountain 30 tiles. The two dyes of level nine's fourth room (a block sends the yellow along the corridor), and a wheel that wants
-//                   green winds the door of the fountain's shaft and wakes the fountain: a column thirty-one tiles, with a pillar the whole way up its side
-//   5. the pan      22 tiles, to the terrace. Scales the width of the hall: a tipper in a cave throws into the far pan a throw at a time, and the near
-//                   pan, with the player on it, rises in steps
+//   1. the lift      28 tiles. A valve, a tank, a well: the tank's water falls into the well in the rock over the cave, and the lift at the east end
+//                    of the cave, wired from the well, rises with the player aboard
+//   2. the raft      34 tiles. A tank's water is piped to the top of a shaft four tiles wide and thirty-four tall (its vessel), and the shaft's floor has
+//                    a gap in it, two tiles square, just inside the hatch: with no block the water runs down the gap. The valve is outside the hatch;
+//                    a block in the gap, set from inside it, the player on the deck beside it, and the raft floats them up
+//   3. the tipper    22 tiles. A tipper throws west onto a tray in the floor that is the mouth of a pipe, the pipe lays what it catches in a well in
+//                    the rock behind a pane, and the lift at the west end, wired from the well, rises a step with each throw and stays
+//   4. the fountain  30 tiles, and the dyes. Level nine's fourth room (a yellow tank over a gap in a corridor, two weirs, the wheel that wants yellow
+//                    which opens the water, the wheel that wants green) with a door in the pit's east wall that the green wheel winds and the
+//                    fountain's shaft beyond it; the fountain is wired from that door, rises 31 tiles, and has a pillar the whole way up its side
+//   5. the pan       22 tiles, to the terrace. Scales over the hall: the far pan, in a cave at the west with the tipper that fills it and a tank over
+//                    the tipper, and the near pan at the east, with the player in it, which rises as the far pan fills, a throw at a time
 //
 // Where it is not what plans/eleven-to-fifteen.md drew, and why:
-//   - The leak. The plan's well leaks, and the lift rises and sinks with each throw. A grate in a well's floor leaks about 170 particles a second a
-//     tile (measured on the GPU: a throw's 170 gone in a second), and a throw is 170, so a leaking well never held a throw; and water in a wide thin
-//     film dries (a well 10 wide by 4 deep held none of a throw seven seconds on). The well here keeps what it is given, deep and narrow, and the
-//     lift rises a step a throw and stays: the tipper's time is the number of throws.
-//   - The golden gem is not half way up a ride: half way is within a held burn of the floor. It hangs in the third room's lift shaft a tile or two
-//     under the fourth room's floor, which only the lift's stroke, with a burn on it, reaches, and it is taken on the way past.
+//   - The leak. The plan's well leaks, and its lift rises and sinks with each throw. A grate in a well's floor lets 170 particles a second through a
+//     tile (measured on the GPU), and a throw puts 170 to 250 in a catch, so a leaking well lost a throw in a second (its reading peaked at 0.06, a lift
+//     of 1.7 tiles, for under two seconds); and water spread in a wide thin film dries (a well 10 wide and 4 deep held none of a throw seven seconds on).
+//     The well here keeps what it is given, deep and narrow, so the lift rises a step a throw and stays, and the tipper's time is the number of throws
+//     (three or four, sixteen to eighteen seconds from the valve). There is no leak slow enough in the kit to let one sink again.
+//   - A well is read from its first hundred particles and the lift's travel is the shaft's (the proof works a well full, and a lift to its whole travel, so
+//     a longer travel lifts the proof's player into the rock): so a well that stops at 0.37 (a hole of 4 by 10 behind the pane, with an overflow) carries the
+//     rider 8 tiles of 22 and a burn takes them the rest, which is what the ride is; a lift is not mandatory by being full.
+//   - The golden gem is not half way up a ride: half way is within a held burn of the floor, and so of the magnet. It hangs in the raft's shaft, 28
+//     tiles over its floor, in plain sight through the pane in the shaft's wall, and is taken on the way past.
+//   - There is no leak and no sinking in the last room either, and so a pan once raised stays raised: a player who is in the hall when it comes up has
+//     no way to it. The hall is a cave under the terrace's plateau, whose only opening is the rider's column, so the pan is entered from the ledge
+//     and is not fallen into from above; the valve is flown into from the pan, so that nobody opens the tank who has not the pan under them. A player
+//     who leaves the pan and waits for it to rise is not helped (a restart, R); nothing the proof can ask finds it.
 //
-// What building it found, each on the real liquid on the GPU (2026-11-21), for the next level that rides:
-//   (the numbers are filled in below as they were measured)
+// What building it found, each on the real liquid on the GPU (2026-11-21, with other builders' plays on the same GPU), for the next level that rides:
+//   - The lift. A tank 10 wide and 8 deep (2,520 particles), its mouth over a well 10 by 7 with nothing between, fills the well to 0.98 (a count of 2,400) in
+//     3.9 seconds, and a lift of 28.6 tiles carries the player 27.4 tiles in 6.3 s from the valve (10 rides of 10 to the top and off). A lift rises only with
+//     the player on it, and 40 pixels a second.
+//   - The raft. Its vessel is the shaft (4 by 33, 2,440 particles when it reads full), and its stream is a pipe with a `rate` of 160: unlimited, the
+//     stream in flight (about 700 particles) lifted the raft 10 to 12 tiles with no block (in a shaft eight wide), and a raft once out of the reach of a
+//     burn is not caught by a player who boards late; at 160 it stands at a step with no block (3.4 tiles in the eight-wide shaft, 1.4 in this one) and
+//     with the block it is at the top in 10 s after it. A tank must hold more than the raft reads full at (2,080): the first, 2,016, was found by thought and
+//     is now the raft's `lint`.
+//   - A raft that is up stays up while its water stands, and the stuck hunt found the first drawing, a shaft eight wide, a trap: a player who missed the
+//     raft, or fell from it, was at the foot with the water 10 tiles deep (2,440 over 8 by 31) and the deck at the top, out of a burn's reach, and
+//     valve3 could not be got to from five places running (tmp/wander, finding-1 and -2). Four wide the same water stands 19 tiles deep and the deck is
+//     14.6 over it, which a burn from the surface reaches, and the shaft is two tiles wider than the deck for the player to rise beside it.
+//   - The tipper. A throw is 170 to 250 particles whatever the bucket (an 8 by 6 that tips at 862 and a 10 by 9 that tips at 1,714 each put 170 to 250 into
+//     a catch 12 wide), so a throw lifts a lift or a pan by a fixed step. Its `lint` wants a drain on the path of what it throws, which a closed well has
+//     none of: the throws land on a tray that is the mouth of a pipe, and the pipe's spout is in the well (a drain at its brim takes the overflow, which
+//     goes home to the tank). A bucket swings a diagonal of its two sides over its pivot, so an 8 by 6 met the roof of a cave nine rows tall at 45 degrees and a 6 by 5 does not.
+//   - The pan. The far pan, four tiles wide inside, took 240 of a throw (two or three throws to its stop at a `need` of 450, which the pan holds 563 over),
+//     and the near pan rose in two or three steps, 9.8 to 11 s from the valve (10 of 10). The player's own weight (50) sinks the near pan 2.4 tiles at a
+//     need of 450 as they step into it.
+//   - The fountain beside the pan. The first drawing had the pan's column open to the hall at the fountain's head: the spray fell into the pan's bowl
+//     (490 to 600 particles in 5 seconds) and sank it to its stop, and the column went from a player carried to the head in 3 seconds to one let down
+//     every time. A glass wall with a hatch two tiles tall at the ledge, and the ledge itself rock (a grate in a wall's line passes water to the next
+//     cell, and a hatch holds it), left the pan dry (0) and the rider through the hatch in 4.5 to 4.7 seconds, 10 of 10, to the pan and on to its top.
+//     A hatch in the pillar at the nozzle's side was walked through by the rider as the column took them up.
+//   - The tall rooms and the paint. The sections of a level's `build` paint in the order they are written, and a later `cut` wipes an earlier fill (the
+//     hall's cut took out the wall painted a section before it, and the first reading blamed the wall's thickness): the shell of the top is cut first.
+//   - Held for 180 seconds of the game with one thing short, each begun alone from the beat's kept start (`HOIST_HOLD=180 HOIST_HOLD_ONLY=1`): the raft with
+//     no block, 3 starts in 3 (the raft at 3.4 to 3.5 tiles); the fourth room with no block, 20 starts in 20 (the wheel that wants yellow at 0.001 to 0.005
+//     of its need, the water tank shut, the green wheel, the door and the fountain at nought); the pan with the valve left alone, 3 in 3 (level, nothing fed).
+//
+// Medals are from the play (tools/plays/fourteen.mjs, GPU, 2026-11-21): runs at speed 4 won in 180.2 and 173.8 seconds with ninety of them waited out (three
+// holds of thirty), and gold is under that, silver half as long again and bronze twice. No person has played against them.
 import { sheet, maskOf, TILE, ROCK, HATCH, GLASS, GRATE, EMPTY } from './grid.js';
 import { T } from '../tuning.js';
 
@@ -45,16 +86,16 @@ export const AT = {
   tank1: { x0: 28, y0: 145, x1: 39, y1: 154, o0: 33, o1: 34 },
   well1: { x: 29, y: 155, w: 10, h: 7 },
   sprout1: { x: 20 },
-  // 2. The raft. The shaft is eight tiles wide and runs from the floor to the third room's floor; its left wall has a hatch the player comes in
-  // by, and inside it, from the left, a column the pipe's spout lets its water into, the valve, the raft's deck and the gap in the floor, which is at the hatch.
-  shaft2: { x0: 20, x1: 27 },
-  valve2: { x: 21 },
-  raft2: { x: 23, w: 3 },
-  gap2: { x: 26, y: F[2] },
-  spout2: { x: 20, y: 114 },
-  tank2: { x0: 30, y0: 117, x1: 41, y1: 126, o0: 35, o1: 35 },
-  mouth2: { x: 35, y: 131, w: 1, h: 1 },
-  sprout2: { x: 20 },
+  // 2. The raft. The shaft is four tiles wide and runs from the floor to the third room's floor: its east wall has a hatch the player comes in by, and
+  // inside it, from the east, the gap in the floor (at the hatch, over the pipe's spout) and the raft's deck, two tiles wide, with the valve outside.
+  shaft2: { x0: 20, x1: 23 },
+  valve2: { x: 26 },
+  raft2: { x: 20, w: 2 },
+  gap2: { x: 22, y: F[2] },
+  spout2: { x: 22, y: 114 },
+  tank2: { x0: 30, y0: 117, x1: 43, y1: 128, o0: 36, o1: 36 },
+  mouth2: { x: 36, y: 131, w: 1, h: 1 },
+  sprout2: { x: 28 },
   // 3. The tipper's. The lift at the west, the valve, a tray in the floor that is the mouth of a pipe, and the tipper on its ledge throwing west
   // onto it; the pipe goes under the floor to a well in the rock at the east, which the lift is wired from.
   valve3: { x: 18 },
@@ -100,7 +141,6 @@ function build() {
   // who steps west off the pan at its top is on the plateau and not in the hall, where the pan, once up, would not be ridden again.
   fill(24, TOP, 49, TOP + 2, ROCK);
 
-
   // A tank in carved rock, its inside cut out before its walls are painted, and a grate in its mouth, since an open tank is a box a player could fly into.
   const tankOf = (id, from, b, liquid) => {
     cut(b.x0 + 1, b.y0 + 1, b.x1 - 1, b.y1 - 1);
@@ -122,8 +162,8 @@ function build() {
   parts.push({ kind: 'valve', id: 'valve1', x: AT.valve1.x * TILE, y: F[1] * TILE - 16, w: 16, h: 16 }, tank1, { kind: 'well', id: 'well1', ...w1 }, { kind: 'lift', id: 'lift1', from: 'well1', x: l1.x, y: F[1], w: l1.w, travel: Math.round(l1.travel * TILE) });
 
   const s2x1 = AT.shaft2.x1;
-  // ---- 2. The raft. A cave nine rows tall, and in it the shaft, walled all round but for a hatch two tiles tall at the foot of its west wall; the
-  // gap in its floor, two tiles square, over a pit with a drain; the raft's deck on the floor; and a pipe from a tank in the rock to the shaft's top.
+  // ---- 2. The raft. A cave nine rows tall, and in it the shaft, walled all round but for a hatch two tiles tall at the foot of its east wall, with the
+  // gap in the floor beside it, two tiles square, over a pit with a drain; the raft's deck on the floor; and a pipe from a tank in the rock to the shaft's top.
   cut(s2x1 + 1, F[2] - 9, 61, F[2] - 1);
   const s2 = AT.shaft2;
   cut(s2.x0, F[3], s2.x1, F[2] - 1);
@@ -151,7 +191,7 @@ function build() {
   parts.push({ kind: 'valve', id: 'valve2', x: AT.valve2.x * TILE, y: F[2] * TILE - 16, w: 16, h: 16 }, tank2, raft2);
 
   // ---- 3. The tipper's. A cave nine rows tall. The lift's shaft rises from its west end through the rock to the fourth room's corridor. A tray in the
-  // floor, twelve tiles wide, is the mouth of a pipe; the tipper stands on a ledge east of it with its pivot at the tray's east edge and throws west
+  // floor, eleven tiles wide and three deep (the bucket swings down over its pivot), is the mouth of a pipe; the tipper stands on a ledge east of it with its pivot at the tray's east edge and throws west
   // onto it; its tank is in the rock over it. The well is in the rock east of the cave, behind a pane.
   cut(2, F[3] - 9, 52, F[3] - 1);
   const l3 = AT.lift3;
@@ -202,8 +242,9 @@ function build() {
   const d4 = AT.door4;
   cut(d4.x, d4.y, d4.x, d4.y + 1);
   const door4 = { kind: 'bars', id: 'door4', flavour: 'door', from: 'wheel4', ...d4 };
-  // The fountain's shaft, nine tiles wide, from the hall's floor to its own floor, a drain all across the floor; the pillar against the east side of
-  // the nozzle is the rock that stands there, the whole way up (it is the wall between the shaft and the rider's column). Its top is the ledge.
+  // The fountain's shaft, nine tiles wide, from the hall's floor to its own floor, a drain all across the floor, and over the tanks of the room under it
+  // a pocket fifteen tiles wide to the west with a drain of its own; the pillar against the east side of the nozzle is the rock that stands there, the
+  // whole way up (it is the wall between the shaft and the rider's column). Its top is the ledge.
   cut(40, R, 48, F[4] - 1);
   cut(24, R, 39, 71);
   drain(24, 39, 72);
@@ -297,19 +338,19 @@ function build() {
 
 // Where a run is split, at each of its mechanisms in the order it meets them.
 const SPLITS = [
-  { event: 'valve', id: 'valve1', say: 'VALVE' },
-  { event: 'liftTop', id: 'lift1', say: 'LIFT' },
+  { event: 'valve', id: 'valve1', say: 'LIFT' },
   { event: 'valve', id: 'valve2', say: 'RAFT' },
   { event: 'valve', id: 'valve3', say: 'TIPPER' },
-  { event: 'doorOpen', id: 'door4', say: 'DOOR' },
+  { event: 'doorOpen', id: 'door4', say: 'FOUNTAIN' },
+  { event: 'valve', id: 'valve5', say: 'PAN' },
   { event: 'win', id: 'exit', say: 'EXIT' },
 ];
 
 // The clock a run has to beat for each medal, in seconds, best first: from the play's runs, as the header says.
 const MEDALS = [
-  { name: 'gold', time: 300 },
-  { name: 'silver', time: 450 },
-  { name: 'bronze', time: 600 },
+  { name: 'gold', time: 170 },
+  { name: 'silver', time: 260 },
+  { name: 'bronze', time: 350 },
 ];
 
 function stages(gems) {

@@ -415,6 +415,26 @@ a pan that rises by throws; the raft's travel in a shaft 28 tall.
 Out of scope: a vine; a new ride; a ride the player can fall from into a place with no way back
 to its foot.
 
+**What building it found (the hoist, 2026-11-21, on the GPU, by a builder on Sonnet in a worktree; the level's header says each with its numbers):**
+
+- **The leak the plan draws does not exist in the kit, so the tipper's room has none:** a grate in a well's floor lets 170 particles a second through a tile and a
+  throw is 170 to 250 (whatever the bucket: an 8 by 6 and a 10 by 9 put the same into a catch), so a leaking well lost a throw in a second, and water spread
+  thin dries. The well keeps what it is given and the lift rises a step a throw, two to two and a half tiles, and stays: three or four throws, 16 to 18 s
+  from the valve, 10 of 10 to the top. The same went for the pan (240 a throw, two or three throws, 9.8 to 11 s, 10 of 10), and so a pan raised stays raised.
+- **The tipper's `lint` wants a drain on its throw's path**, which a closed well has none of: the throws land on a tray that is a pipe's mouth, and the pipe's
+  spout is in the well, which has a drain at its brim.
+- **The raft's stream in flight lifts it:** unlimited it stood at 10 to 12 tiles with no block, a pipe with a `rate` of 160 holds it at 3.4 (5.0 at real
+  speed). Its tank must hold more than the raft reads full at (2,080), which is now the raft's `lint` (`tools/lint/raft.js`).
+- **A fountain's spray falls into a pan's open bowl and sinks it.** The first drawing's wall between the two was wiped by a later `cut` (the sections of a
+  `build` paint in the order they are written), and the spray sank the pan to its stop and let the rider down; walled (glass, a hatch two tiles tall at the
+  ledge, the ledge rock) the pan stays dry and the fountain carries a player to its head in 4.5 s, 10 of 10 starts.
+- **The golden gem is in the raft's shaft, 28 tiles up, not half way up a ride**: half way is within a burn and the magnet's reach of a floor.
+- **The player who leaves the last pan and waits for it to rise has no way up** (it does not sink); the hall is a cave whose only opening is the pan's column,
+  so nobody falls into it from above, and a restart is the way back. The stuck hunt does not ask it.
+- Rides in ten starts each, the pilot's real controls: the lift 10 of 10 (6.3 s), the raft 10 of 10 (16 s from boarding), the tipper's lift 10 of 10 (16 to 18 s),
+  the fountain 10 of 10 (4.5 to 4.7 s), the pan 10 of 10 (9.8 to 11 s). Held for 180 s of the game with one short: the raft with no block 3 of 3, the dyes with
+  no block 20 of 20, the pan with the valve left alone 3 of 3.
+
 ### L15. Sluice: up, then the ride down
 
 `src/levels/fifteen.js`, `tools/plays/fifteen.mjs`. The start and the exit are both at the foot.
