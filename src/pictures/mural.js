@@ -620,6 +620,83 @@ export const PICTURES = {
       if (m === 3) figure(p, 'stand', 23, 2);
     },
   },
+  // A treadle: a plate in the floor, and the figure steps onto it; the plate goes down, its lamp turns green, and the board across the shaft at the
+  // right lifts and lets the water standing on it fall onto a wheel, which turns.
+  treadle: {
+    w: 46,
+    h: 34,
+    moves: 4,
+    still: 3,
+    base(p) {
+      ground(p, 2, 31, 42);
+      // The shaft with the board's guides, and the wheel's foot.
+      p.rect(30, 3, 1, 24, C.silver);
+      p.rect(40, 3, 1, 24, C.silver);
+      p.rect(30, 27, 11, 1, C.steel);
+      // The wire from the plate to the board's post.
+      p.rect(20, 28, 20, 1, C.steel);
+    },
+    move(p, m) {
+      const down = m >= 1;
+      // The plate, up and then down, and its lamp.
+      p.rect(5, down ? 30 : 29, 14, 2, down ? C.slate : C.silver);
+      p.rect(5, down ? 30 : 29, 14, 1, down ? C.steel : C.white);
+      p.rect(21, 27, 2, 2, down ? C.lime : C.red);
+      // The board, and what it holds back: water standing on it until it lifts, then falling.
+      const board = [14, 14, 10, 6][m];
+      p.rect(31, board, 9, 2, C.silver);
+      p.rect(31, board + 1, 9, 1, C.steel);
+      if (m < 2) {
+        p.rect(31, 5, 9, 9, C.blue);
+        p.rect(31, 5, 9, 1, C.cyan);
+      } else {
+        p.rect(34, 8, 3, 19, C.sky);
+        p.rect(34, 8, 3, 1, C.cyan);
+        p.rect(31, 5, 9, 3, C.blue);
+      }
+      // The wheel in the shaft's foot, turning once the water falls on it.
+      p.rect(33, 21, 5, 5, C.night);
+      p.rect(34, 20, 3, 7, m === 3 ? C.silver : C.steel);
+      p.rect(32, 22, 7, 3, m === 3 ? C.silver : C.steel);
+      if (m === 3) trail(p, [[33, 20], [38, 20], [33, 26], [38, 26]], C.sky);
+      // The figure: beside the plate, then on it. An arrow down over it asks for the step.
+      if (m === 0) p.spr(DOWN, 9, 15);
+      figure(p, 'stand', m === 0 ? 3 : 9, down ? 22 : 23);
+    },
+  },
+  // A crate: shoved along the floor by the figure from the right, onto a plate, which goes down and lifts the board across the doorway at the far right,
+  // where the figure then goes through. The door shuts as soon as the plate lets go, so a figure that stood on the plate would be too late.
+  crate: {
+    w: 46,
+    h: 34,
+    moves: 4,
+    still: 3,
+    base(p) {
+      ground(p, 2, 31, 42);
+      // The wall at the right and the doorway in it.
+      p.rect(38, 5, 8, 26, C.slate);
+      p.rect(38, 5, 1, 26, C.steel);
+      p.rect(40, 17, 6, 14, C.night);
+    },
+    move(p, m) {
+      const down = m >= 2;
+      p.rect(5, down ? 30 : 29, 14, 2, down ? C.slate : C.silver);
+      p.rect(5, down ? 30 : 29, 14, 1, down ? C.steel : C.white);
+      p.rect(21, 27, 2, 2, down ? C.lime : C.red);
+      // The crate, planks and a cross, pushed left; the figure behind it.
+      const cx = [22, 17, 9, 9][m];
+      p.rect(cx, down ? 23 : 22, 12, 8, C.orange);
+      p.rect(cx, down ? 23 : 22, 12, 1, C.yellow);
+      p.rect(cx, down ? 30 : 29, 12, 1, C.red);
+      p.rect(cx + 5, down ? 24 : 23, 2, 6, C.red);
+      figure(p, 'stand', m === 3 ? 31 : cx + 14, 23, m !== 3);
+      if (m === 3) trail(p, [[26, 26], [24, 26]], C.steel);
+      // The board over the doorway: down while the plate is up, lifted once the crate lies on it.
+      const lift = down ? 9 : 0;
+      p.rect(40, 17, 6, 14 - lift, C.steel);
+      p.rect(40, 17, 6, 1, C.silver);
+    },
+  },
   down: downBy('keys', burning),
   downPad: downBy('pad', burning),
   downThumbs: downBy('thumbs', burning),

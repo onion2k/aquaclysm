@@ -73,7 +73,7 @@ export const AT = {
   gap3: { x: 29, t: 71, run: 14 },
   tank3: { x0: 16, y0: 65, x1: 33, y1: 70, o0: 29, o1: 30 },
   valve3: { x: 58 },
-  nook3: { x0: 17, x1: 26, y0: 86, y1: 89, hatch: 27 },
+  nook3: { x0: 17, x1: 26, y0: 88, y1: 91, hatch: 27 },
   // Room 4: the floor at row 120.
   F4: 124,
   door4: { x: 52 },
@@ -133,6 +133,8 @@ export function build(over = null) {
     cut(c.x0, F - 12, c.x1, F - 1);
     cut(x0, up, A.hatch - 1, F - 1);
     fill(A.hatch, F - 2, A.hatch, F - 1, HATCH);
+    // And a doorway three tiles tall higher up the wall, plain air, that a crate against the hatch cannot shut: the way out of the strip for a player shut in with it.
+    cut(A.hatch, F - 6, A.hatch, F - 4);
   };
 
   // Room 2: a strip twelve rows tall, the plate at its west end, the trapdoor in the closet's floor.
@@ -269,6 +271,9 @@ export function build(over = null) {
 
   parts.push(...gems.map(({ stage, ...m }) => m), ...sprouts);
   parts.push({ kind: 'exit', id: 'exit', x: A.foot.exit * TILE, y: (A.foot.y1 + 1) * TILE - 40, w: 24, h: 40 });
+  // The wall pictures, after every part that does something: the plate and the board in the first chamber, the crate on the wall of the second room's closet.
+  parts.push({ kind: 'mural', id: 'mural-treadle', x: 21 * TILE, y: 33 * TILE, show: 'treadle', until: 'wheel1' });
+  parts.push({ kind: 'mural', id: 'mural-crate', x: 52 * TILE, y: (A.F2 - 10) * TILE, show: 'crate', until: 'door2' });
   parts.push(...lamps);
 
   return {
