@@ -192,8 +192,10 @@ function build() {
 
   const murals = [
     { kind: 'mural', id: 'mural-valve', x: 12 * TILE, y: (F[1] - 8) * TILE, show: 'valve', until: 'valve1' },
+    { kind: 'mural', id: 'mural-float', x: 24 * TILE, y: (F[1] - 8) * TILE, show: 'float' },
     { kind: 'mural', id: 'mural-plug', x: 36 * TILE, y: (F[2] - 8) * TILE, show: 'plug', until: 'valve2' },
     { kind: 'mural', id: 'mural-lever', x: 14 * TILE, y: (F[3] - 8) * TILE, show: 'lever', until: 'lever3' },
+    { kind: 'mural', id: 'mural-tide', x: 26 * TILE, y: (F[3] - 8) * TILE, show: 'tide', until: 'lever3' },
   ];
   const lamps = [[10, 166], [36, 166], [58, 166], [10, 138], [30, 138], [58, 138], [10, 110], [30, 110], [58, 110], [10, 82], [30, 82], [58, 82], [10, 54], [30, 54], [58, 54], [12, 26], [40, 26]].map(([tx, ty], i) => ({
     kind: 'lamp',
