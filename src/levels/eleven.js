@@ -33,13 +33,14 @@
 //     stood for 180 seconds in each (twenty starts); both, and it winds. A wheel fed by yellow that falls from the lip of a run at the wall of its pit saw
 //     nothing: the rules' flood has it fall in the wall's own column, outside the zone. The run's floor goes two tiles on, a ledge, and the yellow falls over
 //     the zone beside the water's chute.
-//   - A store the player burns must melt whole. A store 12 wide laid wall to wall in a bowl and burnt once melted 192 of 576 cells (a third stood, in strips
-//     held by rock at one end, which are not slivers), and what a hole's worth of it gave a bucket depended on when the block was set: set before the burn it
-//     filled a bucket of 220 in 5 s (384 particles), set 30 s after it nothing arrived in 60 s, with the tunnel's two weirs and with none: the water that came
-//     back as rain lay as a film on the top of the ice and the 384 particles lay in a flat tunnel. The rain falls over the whole top of the ice, wherever the hole is.
+//   - A store the player burns must melt whole. A store 12 wide laid wall to wall in a rock bowl, with a hole four tiles wide melted through it (192 of its 576
+//     cells, which is what a burn's hole takes; the rest stands, in strips held by rock at one end, which are not slivers), gave a bucket of 220 different
+//     water by when the block was set: set before the melt it filled in 5 s (384 particles), set 30 s after it nothing arrived in 60 s, with the tunnel's two weirs
+//     and with none: the water that came back as rain lay as a film on the top of the ice and the 384 particles lay in a flat tunnel. The rain falls over the whole top
+//     of the ice, wherever the hole is.
 //   - A column four tiles wide in a bowl of six, air a tile each side and the shaft under its middle, is all slivers once holed: it goes in about a second
-//     (1.0 to 1.4 s of burning) and its rain falls into the shaft. Set 30 s after the burn, the block sent the water to the bucket in 4.4 to 4.9 s, and the gate
-//     opened with it (four plays). The same column over a roofed run to a wheel (room four) wound the wheel from 0.00 to 0.91 in 23.6 s of the plug going, where a
+//     (1.0 to 1.4 s of burning) and its rain falls into the shaft. Set 30 s after the burn, the block sent the water to the bucket in 4.5 to 4.9 s, and the gate
+//     opened with it (the four final plays). The same column over a roofed run to a wheel (room four) wound the wheel to 0.90 or 0.92 in 19.7 to 20.8 s from the plug beginning to go, where a
 //     store eight wide had wound it only to 0.40 in 96 s.
 //   - A weir wants more water than a finite store has. Two weirs three tiles high pile 256 and 512 particles before a drop passes (768 of the store's 1,152); with
 //     them the late block sent nothing. With none, a store melted whole and the block short, the bucket read 0.10 of its need at 190 s (0.03 at 60 s): it creeps, and
@@ -52,7 +53,7 @@
 //   - A pit twenty tiles under the chamber it is entered from is one way (a tank climbs 158 pixels, and 20 tiles is 160): two steps in it, four tiles and four more,
 //     under the shaft. The way east to its door is flown over them.
 //   - Ice weighs in a pan where the pan is. A slab of 8 tiles (256) at level in the left pan against a pool of 242 in the right, need 200: the tilt stood at 0.46 to 0.48
-//     and the door at the same, for 180 seconds in three starts; burnt, the pan leaked and the door was open (0.9 and over) 16.7 s later, with the pans at 33 and 207.
+//     and the door at the same, for 180 seconds in three starts; burnt, the pan leaked and the door was open (0.9 and over) 6.7 to 8.8 s later, with the pans at 26 to 45 and 209 to 232.
 //     The slab's water must not come back (`back: null`), or it falls into the pan again as rain and weighs.
 //   - The proof of this level, five rooms and eight fields of ice (one to a room's plug, store or slab, each made whole), takes 10.4 s by the wall and 51 s of
 //     processor on its worker threads (`node tools/reach.mjs --level eleven`).
@@ -305,13 +306,13 @@ const SPLITS = [
 ];
 
 // The clock a run has to beat for each medal, in seconds, best first, set as plans/levels.md says from the builder's own clean runs: tools/plays/eleven.mjs on the GPU,
-// 2026-11-21, every run reached the exit with every gem and every bloom, the golden gem among them: three at speed 4 in 293.5 to 295.2 seconds and one at speed 1 in 294.7
-// (the play waits thirty seconds five times to see that nothing opens with a thing short, which is 150 of them, and three seconds three times to fill the tank); gold a
+// 2026-11-21, every run reached the exit with every gem and every bloom, the golden gem among them: three at speed 4 in 312.0 to 314.2 seconds and one at speed 1 in 308.7
+// (the play waits thirty seconds five times to see that nothing opens with a thing short, which is 150 of them, and a few seconds more to fill the tank); gold a
 // little under that, silver half as long again and bronze twice. No person has played against these.
 const MEDALS = [
-  { name: 'gold', time: 280 },
-  { name: 'silver', time: 440 },
-  { name: 'bronze', time: 590 },
+  { name: 'gold', time: 295 },
+  { name: 'silver', time: 470 },
+  { name: 'bronze', time: 620 },
 ];
 
 function stages(gems) {
