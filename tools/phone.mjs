@@ -732,17 +732,60 @@ console.log('\n-- the governor');
   }
 }
 
-console.log('\n-- the loading picture, at both sizes');
-for (const size of SIZES) {
-  // The hold is long, so that the picture is still up when it is measured.
+console.log('\n-- the loading picture, covering the whole screen');
+// The picture is the whole viewport on a phone or a tablet, with no notch and with one on either side,
+// while the frame stays 16 by 9 inside the safe area; it is drawn over the thumbs' buttons, and under the
+// upright card. Its pointer-events are put back for the measure, since elementFromPoint skips a thing
+// that is not hit, and so are the buttons', which are not hit on the title.
+const IPAD = { width: 1180, height: 820 };
+const cover = async (size, side) => {
   const tool = await phone(size, { title: true, loading: true, query: 'hold=8' });
   await tool.page.waitForFunction(() => sluice.shell.clock > 0.3, null, { timeout: 20000 });
+  const inset = SIDES[side];
+  await insets(tool.page, inset);
+  await frames(tool.page, 3);
   const box = await tool.read(() => {
     const [img, frame] = ['loading', 'frame'].map((id) => document.getElementById(id));
     const [a, f] = [img.getBoundingClientRect(), frame.getBoundingClientRect()];
-    return { img: [a.x, a.y, a.width, a.height], frame: [f.x, f.y, f.width, f.height], state: sluice.loading.state };
+    img.style.pointerEvents = 'auto';
+    document.querySelectorAll('#touch button').forEach((b) => (b.style.pointerEvents = 'auto'));
+    const left = document.getElementById('left').getBoundingClientRect();
+    const top = document.elementFromPoint(left.x + left.width / 2, left.y + left.height / 2);
+    return {
+      img: [a.x, a.y, a.width, a.height],
+      frame: [f.x, f.y, f.width, f.height],
+      state: sluice.loading.state,
+      fit: getComputedStyle(img).objectFit,
+      over: top?.id,
+      vw: innerWidth,
+      vh: innerHeight,
+    };
   });
-  check(`${size.width}x${size.height}: the picture's box is the frame's box to the pixel, and it is up`, box.state === 'up' && box.img.every((v, i) => Math.abs(v - box.frame[i]) < 0.01), `${box.img.map((v) => r1(v))} and ${box.frame.map((v) => r1(v))}`);
+  return { tool, box, inset };
+};
+for (const size of [...SIZES, IPAD]) {
+  for (const side of size === IPAD ? ['none'] : Object.keys(SIDES)) {
+    const { tool, box, inset } = await cover(size, side);
+    const at = `${size.width}x${size.height}${side === 'none' ? '' : `, notch ${side}`}`;
+    check(`${at}: the picture's box is the whole viewport to the pixel, covering, and it is up`, box.state === 'up' && box.fit === 'cover' && [0, 0, box.vw, box.vh].every((v, i) => Math.abs(v - box.img[i]) < 0.01), `${box.img.map((v) => r1(v))} in ${box.vw}x${box.vh}`);
+    const [x, y, w, h] = box.frame;
+    check(`${at}: the frame is still 16 by 9, inside the safe area across and inside the screen down`, Math.abs(w / h - 16 / 9) < 0.01 && x >= inset.left - 0.01 && x + w <= size.width - inset.right + 0.01 && y >= -0.01 && y + h <= size.height + 0.01, box.frame.map((v) => r1(v)).join(','));
+    check(`${at}: the picture is drawn over the thumbs' buttons`, box.over === 'loading', `on top at the left button: ${box.over}`);
+    await tool.close();
+  }
+}
+{
+  // Held upright, the card is over the picture.
+  const tool = await phone({ width: 390, height: 844 }, { title: true, loading: true, query: 'hold=8' });
+  await tool.page.waitForFunction(() => window.sluice, null, { timeout: 20000 });
+  await frames(tool.page, 3);
+  const top = await tool.read(() => {
+    document.getElementById('loading').style.pointerEvents = 'auto';
+    const r = document.getElementById('loading').getBoundingClientRect();
+    return { at: document.elementFromPoint(innerWidth / 2, innerHeight / 2)?.closest('#rotate')?.id ?? document.elementFromPoint(innerWidth / 2, innerHeight / 2)?.id, img: [r.width, r.height], vw: innerWidth, vh: innerHeight };
+  });
+  check('held upright: the card is over the picture', top.at === 'rotate', `on top at the middle: ${top.at}`);
+  check('held upright: the picture is the whole viewport', Math.abs(top.img[0] - top.vw) < 0.01 && Math.abs(top.img[1] - top.vh) < 0.01, `${top.img.map((v) => r1(v))} in ${top.vw}x${top.vh}`);
   await tool.close();
 }
 
