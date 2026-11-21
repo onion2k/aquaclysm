@@ -1,6 +1,6 @@
 # Eleven to fifteen: ice, a tide, weight, rides, and the last level
 
-State: building, part 1 of 9. P is done: the user picked the ember. The next things are G, K1 and K2, side by side, when the user asks for them.
+State: building, part 4 of 9. P, G, K1 and K2 are done: the ember, the float valve and the treadle were built side by side on 2026-11-21, each by a builder on Sonnet in a worktree, and landed together. The next things are L11 and L14 (which need G), L12 (K1) and L13 (K2), when the user asks for them.
 
 Agreed by the user in plan mode on 2026-11-21. Drawn up that day from `main` at `b579e14`, on
 Fable 5.2 (the house rule says a plan is made on `opus`; the session could not change its model,
@@ -70,9 +70,9 @@ Decided by me, each written so it can be said no to:
 ## Parts, in the order they are built
 
 - [x] P. The user picks from a sheet: the gift, and the look of the two new kinds (the ember, 2026-11-21)
-- [ ] G. The gift
-- [ ] K1. The float valve, a new kind
-- [ ] K2. The treadle, a new kind, and the crate made ready for a level
+- [x] G. The gift (the ember, 2026-11-21)
+- [x] K1. The float valve, a new kind (2026-11-21)
+- [x] K2. The treadle, a new kind, and the crate made ready for a level (2026-11-21)
 - [ ] L11. Glacier: down, through ice (needs G)
 - [ ] L12. Tidewater: up, by locks and a tide (needs K1 and G)
 - [ ] L13. Ballast: down, by weight (needs K2 and G)
