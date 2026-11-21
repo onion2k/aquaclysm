@@ -364,6 +364,7 @@ export const beats = [
       const end = await read(() => ({ won: sluice.game.won, gems: sluice.game.tally.gems, blooms: sluice.game.tally.blooms, left: sluice.game.parts.filter((p) => p.kind === 'gem' && !p.taken).map((p) => p.id) }));
       check('the exit is walked to', end.won, `${f1(win.t)}s`);
       check('every gem and the golden one', end.gems.got === end.gems.total, `${end.gems.got} of ${end.gems.total}${end.left.length ? ', not ' + end.left.join(' ') : ''}`);
+      check('every sprout is in flower', end.blooms.got === end.blooms.total, `${end.blooms.got} of ${end.blooms.total}`);
       console.log(`  blooms: ${JSON.stringify(end.blooms)}, in flower: ${(await read(() => sluice.game.parts.filter((p) => p.kind === 'sprout' && p.open).map((p) => p.id))).join(' ')}`);
       await shot('7-exit');
     },

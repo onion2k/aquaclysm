@@ -320,7 +320,7 @@ export function build(over = null) {
   gem(49, 172, 5);
   gem(n3.x0 + 1, n3.y0 + 1, 2, true);
   const ground = (tx, row) => [tx * TILE + TILE / 2, row * TILE - T.sproutH / 2];
-  const sprouts = [ground(46, A.F1), ground(20, A.F2), ground(39, A.F3)].map(([x, y], i) => ({ kind: 'sprout', id: `sprout${i + 1}`, x, y }));
+  const sprouts = [ground(43, A.F3), ground(35, A.F3), ground(39, A.F3)].map(([x, y], i) => ({ kind: 'sprout', id: `sprout${i + 1}`, x, y }));
   [[24, 24], [40, 24], [16, 54], [34, 54], [44, 70], [54, 84], [20, 100], [44, 110], [30, 140], [12, 140], [20, 170], [48, 170]].forEach(([tx, ty]) => lamp(tx, ty));
 
   parts.push(...gems.map(({ stage, ...m }) => m), ...sprouts);
