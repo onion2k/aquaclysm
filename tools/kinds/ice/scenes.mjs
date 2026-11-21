@@ -142,3 +142,32 @@ export const burns = {
     return { tiles, base: maskOf(tiles), start: { x: 8 * TILE, y: p.y * TILE - T.playerH }, parts, stages: [], medals: [], splits: [] };
   },
 };
+
+// The ember, on the real liquid (tools/kinds/ice/liquid.mjs, with the level built with `{ held: true }`
+// and `{ held: false }`): two corridors two tiles tall under a roof of rock, a plug of ice three tiles
+// by two across each, the lower wet (water frozen in it, let go where it melts) and the upper dry, with
+// gauges counting what is let go. The player is put on each corridor's floor a hand's breadth from its plug.
+export const EMBER = {
+  wet: { x: 20, y: 54, w: 3, h: 2 },
+  dry: { x: 20, y: 44, w: 3, h: 2 },
+};
+EMBER.wetAt = { x: EMBER.wet.x * TILE - 3 - T.playerW, y: 56 * TILE - T.playerH };
+EMBER.dryAt = { x: EMBER.dry.x * TILE - 3 - T.playerW, y: 46 * TILE - T.playerH };
+
+export const embers = {
+  id: 'iceember',
+  name: 'The ember, made up',
+  build({ held = true } = {}) {
+    const { tiles, fill } = sheet();
+    fill(0, 0, W - 1, H - 1, ROCK);
+    fill(3, 54, 60, 55, EMPTY);
+    fill(3, 44, 60, 45, EMPTY);
+    const parts = [
+      { kind: 'ice', id: 'wet', ...EMBER.wet, wet: true, ember: true, back: null },
+      { kind: 'ice', id: 'dry', ...EMBER.dry, ember: true },
+      { kind: 'gauge', id: 'wetAll', box: box(3, 54, 61, 56) },
+      { kind: 'gauge', id: 'dryAll', box: box(3, 44, 61, 46) },
+    ];
+    return { tiles, base: maskOf(tiles), start: { x: EMBER.wetAt.x, y: EMBER.wetAt.y }, parts, assumes: held ? ['ember'] : [], stages: [], medals: [], splits: [] };
+  },
+};
