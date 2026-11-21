@@ -541,6 +541,96 @@ export const PICTURES = {
       }
     },
   },
+  // A lock and its float valve: a tank's stream falls down a pipe into the foot of a tall column and the water rises in it; in the glass beside it the
+  // float's ball rises with the water, and when it is up at its mark the stream stops, and a figure floats on the water at the top.
+  float: {
+    w: 46,
+    h: 34,
+    moves: 4,
+    still: 3,
+    base(p) {
+      // The tank's mouth at the top left, and the pipe from it down to the foot of the column.
+      p.rect(2, 2, 9, 1, C.steel);
+      p.rect(2, 3, 1, 3, C.steel);
+      p.rect(10, 3, 1, 3, C.steel);
+      p.rect(8, 8, 3, 1, C.slate);
+      p.rect(10, 8, 1, 22, C.slate);
+      p.rect(10, 29, 5, 1, C.slate);
+      // The column, its floor and walls.
+      p.rect(14, 3, 1, 28, C.steel);
+      p.rect(28, 3, 1, 28, C.steel);
+      p.rect(14, 30, 15, 1, C.steel);
+      // The float's glass: a narrow one beside it, with its mark.
+      p.rect(34, 6, 1, 25, C.steel);
+      p.rect(41, 6, 1, 25, C.steel);
+      p.rect(34, 30, 8, 1, C.steel);
+      p.rect(33, 5, 10, 1, C.silver);
+      p.rect(35, 9, 6, 1, C.yellow);
+      // The line over, from the column to the glass.
+      p.rect(29, 30, 5, 1, C.slate);
+    },
+    move(p, m) {
+      const level = [0, 8, 16, 22][m];
+      // The stream, while the ball is under its mark.
+      if (m < 3) {
+        p.rect(5, 6, 2, 3, C.sky);
+        p.rect(5, 8, 2, 1, C.cyan);
+      }
+      if (m === 0) p.rect(10, 10, 1, 4, C.sky);
+      if (m === 1 || m === 2) p.rect(10, 12, 1, 17, C.sky);
+      if (level) p.rect(15, 30 - level, 13, level, C.blue);
+      if (level) p.rect(35, 30 - level, 6, level, C.blue);
+      // The ball rides the water in the glass, and shuts the mouth at the mark.
+      p.rect(36, 27 - level, 4, 4, C.red);
+      p.rect(37, 27 - level, 2, 1, C.orange);
+      if (m === 3) {
+        p.rect(36, 6, 4, 1, C.yellow);
+        figure(p, 'fly', 18, 30 - level - 8);
+      }
+    },
+  },
+  // A tide: a column and its floor, and a tank's stream that never stops: the water rises, the ball rides to the top and the floor opens, the water
+  // falls away through it, the floor shuts as the ball falls to the bottom, and it rises again.
+  tide: {
+    w: 46,
+    h: 34,
+    moves: 4,
+    still: 3,
+    base(p) {
+      p.rect(2, 2, 9, 1, C.steel);
+      p.rect(2, 3, 1, 3, C.steel);
+      p.rect(10, 3, 1, 3, C.steel);
+      p.rect(14, 3, 1, 28, C.steel);
+      p.rect(28, 3, 1, 28, C.steel);
+      p.rect(14, 30, 4, 1, C.steel);
+      p.rect(24, 30, 5, 1, C.steel);
+      p.rect(34, 6, 1, 25, C.steel);
+      p.rect(41, 6, 1, 25, C.steel);
+      p.rect(34, 30, 8, 1, C.steel);
+      p.rect(33, 5, 10, 1, C.silver);
+      p.rect(35, 9, 6, 1, C.yellow);
+      p.rect(18, 33, 6, 1, C.slate);
+    },
+    move(p, m) {
+      const level = [3, 21, 21, 3][m];
+      // The stream falls all the while.
+      p.rect(5, 6, 2, 3, C.sky);
+      p.rect(10, 12, 1, 17, C.sky);
+      // The floor between the two steel feet: shut at low water, open at high.
+      if (m === 0 || m === 3) p.rect(18, 30, 6, 1, C.steel);
+      if (m === 1 || m === 2) p.rect(18, 30, 6, 1, C.night);
+      if (m === 2) p.rect(20, 31, 2, 3, C.sky);
+      p.rect(15, 30 - level, 13, level, C.blue);
+      p.rect(35, 30 - level, 6, level, C.blue);
+      p.rect(36, 27 - level, 4, 4, C.red);
+      p.rect(37, 27 - level, 2, 1, C.orange);
+      if (m === 1 || m === 2) {
+        p.rect(36, 6, 4, 1, C.yellow);
+        figure(p, 'fly', 18, 30 - level - 8);
+      }
+      if (m === 3) figure(p, 'stand', 20, 22);
+    },
+  },
   // A pair of scales: water falls into the right pan, which sinks as it fills while the left one rises, and the door in the wall at the right
   // lifts with the pan: it is the needle. Level, the door stands half shut; a figure walks through it at the last move.
   scales: {

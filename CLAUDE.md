@@ -691,6 +691,22 @@ Every path a new thing can reach:
   pan is:** with the pool of the other pan within a tenth of it the door stands at 0.46 to 0.48, and burnt, the slab's water leaks and the door
   is open (0.9) in 6.7 to 8.8 s; `back: null` on it, or its water falls back as rain into the pan and weighs again. A gem beyond the exit's box is
   not taken: touching it ends the game.
+- **Level twelve, Tidewater, is a climb by locks** (`src/levels/twelve.js`, 64 by 180; its header says each finding with its numbers). **A lock is a
+  shaft four tiles wide that the player floats up, and its water need only stand 15 tiles, not 28:** a held burn from the surface climbs the other 19.8, so a
+  lock of 2,480 particles (a float's box 21 tiles tall, `high` 0.9, a tank 9 by 10 inside) does what 5,200 would, and each lock has a tank of its own (15,288
+  particles in all). **The float stops a pumped pipe, not the tank:** the tank is wired from a valve and pours into the pipe's mouth in the floor, the pipe is
+  pumped by the float (`pump: 'float1'`) and lays at the lock's foot; a reading of 0.92 stood at 15.2 tiles, filled in 6 to 8 s. The pipe lint says water laid over its
+  own spout has nowhere to go: **a one-tile `DRAINPIT` in the shaft's far wall, over the float's line, is an overflow the water never reaches** and silences it (the
+  kit is not changed). **A lock leaks through a gap in its floor, two tiles square over a pit and a drain, and the drain returns the water to the tank:** a loop
+  at the pump's rate holds the lock at 0.06 of its box until a block is set from inside the gap, which then fills in 8 to 12 s; a body that brushes the block
+  takes it back, so the play hovers over it in the shaft until the water is up, and **the spout throws `down`, not across the gap** (a stream across it held the
+  player up at the floor). **A tide is a lock whose floor is two tiles of `bars` wired from a float that calls `'drain'`, over a drain the grate of which is
+  right under the bars:** a pit under it shuts a player in; the tank's pipe has `rate: 300`, since unlimited it fills faster than the door empties. Its period was
+  10.6 s (10.1 to 11.1 over ten turns, open 1.8 s) in a shaft four wide and 21 tall; a basin 6 by 6 under a mouth of two, whose floor is a door over a pipe's mouth,
+  turned every 4.1 to 4.8 s, and each high water dumps about 1,000 particles at the last lock's foot. **The proof takes a player to be in the water with the lowest
+  bed whose columns they are over,** and a `pit` has no bed: the last lock is a float that drives nothing (`pit` now lints a float lower down in its columns).
+  **A block in a lock's floor is taken back by a body that walks onto it,** which the stuck hunt does at random: it says valve3 is lost from the second room's floor, five places running, with the block set (a niche in the wall over a walker's head was tried and the pilot could not fly into a gap 16 pixels for a body of 14, 1 run in 2; a niche at floor height is walked into); the way back is to set it again, so nobody is shut in, and the finding is left standing. **A falling tide drags a body to the floor, past a lever there:** the lever at the shaft's foot may be thrown by a descent, so a play checks its state first. A
+  float's box is the proof's water to its top and the real water stands a third lower: the margin is the burn.
 - **What the player holds.** `game.kit` (gifts) and `game.pack` (the jetpack's numbers as
   multiples of `T`'s). A level's `assumes` and a stage's `holds` change what
   `tools/reach.mjs` proves.
