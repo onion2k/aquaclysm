@@ -30,15 +30,19 @@ const SHAFT = 6;
 const RUN = 12;
 const GUTTER = 4;
 const WEIR_GAP = 1;
+// Where the weirs stand along the tunnel, from its start, and how many tiles each is short of the roof.
+const WEIRS = [];
 
 function gutter({ cut }, { x, t, weirs, run = RUN }) {
   const y = t + SHAFT;
-  const hole = x + run;
+  // The tunnel runs to the left, to a hole `run` tiles from the shaft: the bucket hangs under it, and the player who falls down the shaft with the
+  // water comes out on its right, between the bucket and the gate, with nothing to fly over.
+  const hole = x - run;
   cut(x, t, x + 1, y - 1);
-  cut(x + 2, y - GUTTER, hole + 1, y - 1);
+  cut(hole, y - GUTTER, x - 1, y - 1);
   cut(x, y, x + 1, y + 1);
   cut(hole, y, hole + 1, y + 1);
-  for (const off of [0, 5]) weirs.push({ x: x + 2 + off, y, h: GUTTER - WEIR_GAP });
+  for (const off of WEIRS) weirs.push({ x: x - 1 - off, y, h: GUTTER - WEIR_GAP });
   return { a: { x, y }, hole: { x: hole, y } };
 }
 
@@ -55,10 +59,11 @@ export const AT = {
   // Room 3: the chamber, the store in a bowl in its floor, the shaft and gap under the bowl, the tunnel and the hole over the bucket, the
   // bucket's room, the gate and the passage to the dyes.
   c3: { x0: 4, x1: 59, y0: 40, y1: 44 },
-  store3: { x: 23, y: 45, w: 12, h: 3 },
-  gap3: { x: 28, t: 48 },
+  bowl3: { x: 38, y: 44, w: 6, h: 4 },
+  store3: { x: 39, y: 44, w: 4, h: 4 },
+  gap3: { x: 40, t: 48 },
   r3: { x0: 4, x1: 49, y0: 56, y1: 68, floor: 69 },
-  bucket3: { x: 36, y: 57, w: 10, h: 8, drop: 3 * TILE, need: 220 },
+  bucket3: { x: 24, y: 57, w: 10, h: 8, drop: 3 * TILE, need: 220 },
   gate3: { x: 50, y: 57, w: 2, h: 8 },
   pass3: { x0: 52, x1: 59, y0: 57, y1: 71 },
   // Room 4: the chamber with the two stores in its floor, the yellow's chute and roofed run to a plug in the pit's wall, the water's chute over
@@ -111,15 +116,17 @@ function build() {
   // Room 3: the chamber, the bowl in its floor the store lies in, the shaft, the gap and the tunnel to the hole over the bucket.
   const c3 = A.c3;
   cut(c3.x0, c3.y0, c3.x1, c3.y1);
-  const s3 = A.store3;
-  cut(s3.x, s3.y, s3.x + s3.w - 1, s3.y + s3.h - 1);
+  const b3 = A.bowl3;
+  cut(b3.x, b3.y, b3.x + b3.w - 1, b3.y + b3.h - 1);
   const g3 = gutter({ cut }, { x: A.gap3.x, t: A.gap3.t, weirs });
   const weirs3 = weirs.splice(0);
   // The bucket's room under the slab, its floor a drain from wall to wall (the water that falls down the gap, and what spills from the
   // bucket, goes home to the store), the gate at its east end and the passage beyond it.
   const r3 = A.r3;
   cut(r3.x0, r3.y0, r3.x1, r3.y1);
-  drain(r3.x0, 45, r3.floor);
+  // The floor is rock where the gap's fall lands, and the first sprout stands on it; it drains either side.
+  drain(r3.x0, 37, r3.floor);
+  drain(44, 49, r3.floor);
   const gt = A.gate3;
   cut(gt.x, gt.y, gt.x + gt.w - 1, gt.y + gt.h - 1);
   const p3 = A.pass3;
@@ -140,7 +147,8 @@ function build() {
   cut(e4.x0, e4.y0, e4.x1, e4.y1);
   const pit = A.pit4;
   cut(pit.x0, pit.y0, pit.x1, pit.y1);
-  drain(pit.x0 + 1, 51, pit.floor);
+  // Rock where the wheel's streams land, with the second sprout on it, and a drain from there on.
+  drain(34, 51, pit.floor);
   // The run's floor goes on two tiles past the pit's wall, a ledge the yellow runs off and falls from over the wheel.
   fill(pit.x0, r4.y1 + 1, pit.x0 + 1, r4.y1 + 1, ROCK);
   const d4 = A.door4;
@@ -178,7 +186,7 @@ function build() {
     { kind: 'bucket', id: 'bucket3', ...A.bucket3 },
     { kind: 'bars', id: 'gate3', flavour: 'gate', from: 'bucket3', ...A.gate3 },
     { kind: 'block', id: 'blocks', count: 2, plan: [[[g3.a.x, g3.a.y]]] },
-    { kind: 'mural', id: 'mural-block', x: 8 * TILE, y: 41 * TILE, show: 'block' },
+    { kind: 'mural', id: 'mural-plug', x: 8 * TILE, y: 40 * TILE, show: 'plug' },
     // Room 4.
     ice('storeY', A.storeY, { wet: true, liquid: 'yellow' }),
     ice('storeW', A.storeW, { wet: true }),
@@ -193,7 +201,7 @@ function build() {
     { kind: 'bars', id: 'door5', flavour: 'door', from: 'scales5', ...A.door5 },
     ice('plug5', A.plug5, { ember: true }),
     { kind: 'falsewall', id: 'secret', ...A.nook },
-    { kind: 'mural', id: 'mural-scales', x: 44 * TILE, y: 106 * TILE, show: 'scales' },
+    { kind: 'mural', id: 'mural-weight', x: 44 * TILE, y: 106 * TILE, show: 'weight' },
   ];
 
   const gems = [
@@ -207,8 +215,8 @@ function build() {
     [12 * TILE, 43 * TILE, 1],
     [46 * TILE, 43 * TILE, 1],
     // The bucket's room, and the passage past the gate.
-    [20 * TILE, 68 * TILE, 1],
-    [32 * TILE, 61 * TILE, 1],
+    [46 * TILE, 68 * TILE, 1],
+    [47 * TILE, 60 * TILE, 1],
     [56 * TILE, 62 * TILE, 2],
     // The dyes: in the chamber, over the pit, and the pit's floor.
     [20 * TILE, 77 * TILE, 2],
@@ -222,7 +230,7 @@ function build() {
     [11 * TILE, 106 * TILE + 4, 5, true],
   ].map(([x, y, stage, gold], i) => ({ kind: 'gem', id: `gem${i + 1}`, x, y, ...(gold ? { gold } : {}), stage }));
   const ground = (tx, row) => [tx * TILE + TILE / 2, row * TILE - T.sproutH / 2];
-  const sprouts = [ground(48, A.r3.floor), ground(53, A.pit4.floor), ground(29, A.c5.floor)].map(([x, y], i) => ({ kind: 'sprout', id: `sprout${i + 1}`, x, y }));
+  const sprouts = [ground(40, A.r3.floor), ground(31, A.pit4.floor), ground(29, A.c5.floor)].map(([x, y], i) => ({ kind: 'sprout', id: `sprout${i + 1}`, x, y }));
   const lamps = [[10, 14], [36, 14], [50, 14], [10, 28], [30, 28], [40, 28], [50, 31], [10, 42], [30, 42], [52, 42], [20, 62], [40, 62], [55, 62], [10, 76], [30, 76], [50, 76], [40, 94], [50, 94], [36, 112], [56, 112], [14, 122], [10, 134], [30, 134], [50, 134]].map(([tx, ty], i) => ({
     kind: 'lamp',
     id: `lamp${i + 1}`,

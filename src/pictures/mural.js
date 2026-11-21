@@ -637,6 +637,42 @@ export const PICTURES = {
   diveThumbs: downBy('thumbs', diving),
 };
 
+// Ice as weight, on the scales' plaque: a slab of ice in the left pan holds it down against the water in the right, and the door, which is the needle,
+// stands shut; the slab melts and the water of it drips out of the pan, the pans come level, the right one sinks as the left rises, and the door lifts, and the
+// figure walks through it at the last move.
+PICTURES.weight = {
+  ...PICTURES.scales,
+  move(p, m) {
+    const d = [-4, -3, 0, 5][m];
+    const pan = (x, y, fill, colour, top) => {
+      p.rect(x + 4, 6, 1, y - 6, C.steel);
+      p.rect(x, y, 9, 1, C.silver);
+      p.rect(x, y, 1, 6, C.silver);
+      p.rect(x + 8, y, 1, 6, C.silver);
+      p.rect(x, y + 6, 9, 1, C.steel);
+      if (fill) {
+        p.rect(x + 1, y + 6 - fill, 7, fill, colour);
+        p.rect(x + 1, y + 6 - fill, 7, 1, top);
+      }
+    };
+    // The left pan is down while the slab is whole, and rises as it goes; the slab, then the water of it dripping from the pan's floor.
+    pan(6, 12 - d, [4, 3, 0, 0][m], C.rime, C.white);
+    pan(28, 12 + d, 3, C.blue, C.cyan);
+    if (m === 1) p.rect(10, 20 - d, 1, 3, C.sky);
+    if (m === 2) {
+      p.rect(10, 19, 1, 5, C.sky);
+      p.rect(9, 24, 3, 1, C.sky);
+    }
+    // The door lifts with the right pan; the figure walks through it at the end.
+    const lift = [2, 3, 5, 11][m];
+    if (lift < 11) {
+      p.rect(42, 19, 3, 11 - lift, C.steel);
+      p.rect(42, 19, 3, 1, C.silver);
+    }
+    if (m === 3) figure(p, 'stand', 40, 23);
+  },
+};
+
 // The control for down on the left of a picture, as it is worked: a key cap, a pad's d-pad, or the
 // round button. Pressed from move 1 on.
 const DOWN_CONTROL = {
