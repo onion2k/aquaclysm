@@ -307,6 +307,26 @@ Every path a new thing can reach:
   time while water runs at its foot, a leaf at each tile that stops the player from above and
   nothing else, never shrinking. It costs one sensor. Its foot wants a drain under all three
   tiles its sensor reads, or water left standing there grows it on after the tap is shut.
+- **A float valve calls for water, or lets it go, by how full its basin is.** `{ kind: 'float', id, x, y, w, h, high, low,
+  calls, wants }`: a box in tiles that is the basin's water, one sensor, `high` and `low` fractions of what the box holds at
+  rest (`T.rest` a cell; 0.8 and 0.25 if not said), the count smoothed (`FLOAT.smooth`, 6 a second) and a latch between the
+  lines. `calls: 'fill'` (the default) says 1 from under `low` until over `high`, so a tank wired `from` it fills the basin
+  to a line, stops, and comes on when it is drained; `calls: 'drain'` says 1 from over `high` until under `low`, so a floor
+  of `bars` wired from it opens when the basin is full and shuts when it is empty. One event, `floatTurned {x, y, calling}`,
+  said at its line. `wants` as a well has it; ice in the box counts for one that wants nothing. List it before what it
+  drives, or that answers a step late. `tools/reach.mjs` works it full (a `'drain'` one calling) with still water to float
+  in, and sees a tide only at rest at either end, as it sees a pan: a place come to on a tide wants a stage with a `from`.
+  A tank draws no rod to it (`rod: false` on its picture, `place.rods`): a rod is for a valve, whose box is in pixels.
+  **The float counts everything in its box, a stream falling through it too, and what is in flight when it turns still
+  lands:** a basin under a tank's mouth two tiles wide (1,300 a second, a 26-tile drop) with a roofed shaft stood 1.5 to
+  5.1 pixels under its line for `high` 0.6 (the line is the floor of the box up `high` of its height) in three starts, the
+  box reading 0.69 at the most; the same shaft open at the top let a splash over walls 8 tiles higher than the water (3
+  particles on the floor 20 tiles off) and stood 7 to 12 pixels over its line, reading 0.77 to 0.84. Roof a basin under its
+  tank, and say `high` from the measured water. **A tide's floor is as wide as the mouth that pours into the basin** (`FLOAT.tide`,
+  held by `lint`): a floor of eight under a mouth of two turned it every 4.4 s (open 1.1 s), of two every 5.9 s (open
+  3 s), of four under a mouth of four every 4.7 s, ten turns each with a spread of 3 to 7 per cent and no particle lost
+  or stray; a floor of one under a mouth of two never emptied the basin and the float called once and never stopped
+  (`tools/kinds/float/liquid.mjs`).
 - **The made-up levels of every kind are as many as the sensors need.** `twoOfEverything` in
   `tools/kinds/samples.js` splits its rooms over more levels when one would ask for more
   sensors or sources than a level has: a new kind needs nothing done for it.
