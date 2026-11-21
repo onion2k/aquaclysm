@@ -2,7 +2,7 @@
 
 A jetpack platformer in pixel art, in the browser. Fly into a valve, a tank empties, and
 the liquid that pours out works a mechanism that opens the next part of the level. Plain
-ES modules, no build, no dependencies; the liquid is particles on WebGPU compute shaders.
+ES modules, no build (a release is a folder a tool makes: _The release_ under Layout), no dependencies; the liquid is particles on WebGPU compute shaders.
 The README says what the game is and how to play it; this file says how it is changed.
 The house rules in `~/.claude/CLAUDE.md` apply too, and through them
 `~/projects/guardrails/GUARDRAILS.md`: this project has no `guardrails/` folder.
@@ -14,14 +14,15 @@ is being grown; _What is not held_ is long.
 ## Commands
 
     node serve.mjs            the game at http://localhost:5190 (or $PORT); every session played from it is kept in recordings/
+    npm run ship              the release, written to dist/ (git ignores it): the same as node tools/ship.mjs [folder], which says the version, the files and the bytes (see _The release_)
     npm run check             the quick check: every module parses, then steady, rules, lint, golden, jet, down, unstick, slots, sparks, drawn, shapes, reach of every level (its
-                              stages on worker threads), the wander's Node check, the recording's two (tools/watch/check.mjs, server.mjs), a level of another size (tools/tall.mjs), the check of the map below, and every kind's Node check, tools/kinds/<k>.mjs
+                              stages on worker threads), the wander's Node check, the recording's two (tools/watch/check.mjs, server.mjs), the release and its worker (tools/offline.mjs), a level of another size (tools/tall.mjs), the check of the map below, and every kind's Node check, tools/kinds/<k>.mjs
                               (156 s on 2026-11-15, with five levels; 201 s on 2026-11-19, with seven levels, one to seven; 255 s on 2026-11-21, with ten)
     npm run land              what a change waits for before it lands: the quick check, then the checks that hold the files it touched
                               since origin/main (tools/touched.js says which), the liquid ones on the GPU, with the time each took.
                               --list says what would run and why and runs nothing; --all runs every one (26 min on 2026-11-15);
                               a file named is asked about as if it had changed. Words alone: the quick check. A level: about 8 min.
-    npm run full              the full check: the quick check, then house, settings, phone, pad, pilot, kept, the recording in a page (tools/watch/dry.mjs), panel, hear, liquid, mixing, lens, every kind's
+    npm run full              the full check: the quick check, then house, settings, phone, pad, pilot, kept, the recording in a page (tools/watch/dry.mjs), the release in a page (tools/offline/dry.mjs), panel, hear, liquid, mixing, lens, every kind's
                               check on the real liquid (tools/kinds/<k>/liquid.mjs), a level of another size on it (tools/tall/liquid.mjs) and level one's play, on the CPU adapter: run only when the user asks
                               for it (85 min on 2026-11-21, with ten levels: 33 of them the lens and 29 the nine kinds' checks on the liquid; 69 on 2026-11-18)
     node tools/play.mjs --gpu the same play on the machine's GPU, at four times speed (~15 s); --speed 1 is real time;
@@ -83,6 +84,12 @@ is being grown; _What is not held_ is long.
     node tools/pad.mjs        a gamepad, with a stand-in for the browser's, in dry mode: every button, the stick's
                               dead middle, each screen worked by pad, rumble scaled by the motion
     node tools/kept/check.mjs a game kept and put back is the same game; kept/dry.mjs the same in a page
+    node tools/offline.mjs    the release and its worker, in Node: a folder shipped to a temp place holds the list and sw.js and nothing else of the repo, each file's hash is its bytes',
+                              the version moves with one byte, the manifest, the real worker in node:vm (install all or nothing, activate, fetch), and the page's side with a stand-in container
+    node tools/offline/dry.mjs the release in a real browser, in dry mode: served gzipped from a sub-path it reaches `ready`; with the server stopped the title, a level, the panel and
+                              level two load with no request failed; a second release with one byte changed is taken at the title on the launch after the one that finds it, and a game
+                              being played is never reloaded. It is the only tool whose browser runs behind a worker. --at <address> reads an address already served (the live site's:
+                              https://aqua.ooer.com/), the first half only, with the network cut by Playwright's offline mode, and ships and serves nothing
     node tools/watch.mjs      a recorded play session read for where the player struggled: the newest in recordings/, or a file;
                               --list says what is there, --level <id> reports one level, --out <dir> (tmp/watch/<session>/ if not said).
                               It prints the report and writes report.txt and a picture for each level played (see "A session recorded")
@@ -94,7 +101,7 @@ headless Chromium through Playwright borrowed from `~/projects/artshape-game-tem
 (`PLAYWRIGHT_FROM` points elsewhere).
 
 The address takes `?level=id` (a level from the registry; the first if none is named), `?noreturn` (spilled water is lost, as it was before it came back), `?panel` (the tuning panel, which the backtick key also opens), `?play` (straight into play, past the title), `?quality=N` (the post
-pass held at tier 0, 1 or 2, the governor left out), `?dry` (no liquid, no GPU), `?soft` (liquid on the browser's CPU
+pass held at tier 0, 1 or 2, the governor left out), `?worker` (the page registers its worker on `http:` too, which it does only on `https:` otherwise; for `tools/offline/dry.mjs` alone), `?dry` (no liquid, no GPU), `?soft` (liquid on the browser's CPU
 adapter, about a fifth of real speed) and `?flat` (liquid, no post pass). The tools use
 `soft` unless told `--gpu`, so a check never lands on the GPU by accident. Since 2026-11-12
 the GPU is free to use: `--gpu` is the quick way to play and to look, and the CPU adapter
@@ -205,6 +212,15 @@ nothing else running.
   only through `cleanRecording`; `tools/watch/corpus/v1.json` is version 1, kept so that a later
   version still reads it, and `v1-tall.json` is a run of a tall level, which says `tall: true` as a
   ghost does (y in eleven bits, held to the size its level id says). `plans/watch.md` says what each field is.
+- **The release.** What is played on a device is not the repo's root but a folder a tool makes: `node tools/ship.mjs` writes `dist/`
+  (`index.html`, `manifest.json`, `icons/`, `art/`, every `src/**/*.js` but the worker's own source, and `sw.js`), the list read from the tree each time
+  (`listShipped`), so a new level or module is in the next release unasked. `src/worker.js` is a classic script, no module, which reads one constant;
+  it is shipped as `sw.js` with `const SHIP = { version, files: { '<path>': '<sha-256>' } }` in front of it, so its bytes change whenever a shipped file does.
+  It takes a release whole or not at all into one cache, `sluice-<version>`, and answers a GET of the page's own origin from it. `src/offline.js` is
+  the page's side, a rule with no browser global, wired in `src/main.js`: it registers the worker, says what it is doing and takes a new release at the title.
+  `netlify.toml` has Netlify run the ship tool and publish `dist/` alone. **The game is live at https://aqua.ooer.com and a merge to `main` is a public
+  deploy** (the user said so, 2026-11-21); before `5209a31` the repo's root was published, `CLAUDE.md` and `plans/` with it. What a device keeps is that
+  one cache, beside the save in `localStorage`. The dev server and the tools serve the root as before, with nothing cached. `plans/installed.md` is the plan.
 - **Plans:** `plans/`.
 
 ## Model features
@@ -227,7 +243,7 @@ nothing else running.
 `particles`, `best`, `posted`, `log` (the last 400 events), `tuning`, `camera`, `fx`,
 `sound`, `restart()`, `use(id)` (plays another level of the registry in the page, as choosing it does, for `tools/tall/liquid.mjs`), `teleport(x, y)`, `hold({ left, right, jet, down, place })`, `held`, `window`, `kept` (`take()` and `put(kept)`: the whole game and every particle, for a play begun at a stage), `passed` (what the post pass is handed), `settings`, `snapshot(withLevel)` and `water()` (the whole game and where its water lies, as text, for `tools/wander.mjs` alone); and for the front of
 house `shell`, `start()`, `pause()`, `resume()`, `again()`, `menu()`, `ghost`, `ghostDrawn`, `save`,
-`run`, `splits`, `quality`, `governor`, and `record` (`{ recording, sent, sending, off }`: the session as it would be posted, the posts the server kept, and whether posting has stopped). `tools/browser.mjs` opens the game for a tool (with `recordings: dir` its server keeps the page's session there; without, as every tool but the recording's own opens it, the one post is answered 204 and the page posts no more),
+`run`, `splits`, `quality`, `governor`, `offline` (`{ state, version, kept }`: `state` one of `none`, `installing`, `ready`, `waiting`, `refused`; `version` the active worker's, `kept` what `persist()` answered), and `record` (`{ recording, sent, sending, off }`: the session as it would be posted, the posts the server kept, and whether posting has stopped). `tools/browser.mjs`'s `open` takes `workers`, `root` (a folder to serve in place of the repo's), `base` (the path the game is at under it), `compress` (text answered gzipped) and `address` (a page already served: no server of ours), and gives back `server`, `origin` and `loaded` (the milliseconds from the address to `window.sluice`); **service workers are blocked in every tool's browser unless it asks for `workers`**. It opens the game for a tool (with `recordings: dir` its server keeps the page's session there; without, as every tool but the recording's own opens it, the one post is answered 204 and the page posts no more),
 straight into play with the quality held at 2 unless asked for `title` or `governor`, and
 adds `waitGame(seconds)` and `waitFor(fn, seconds)`, which wait on the game's clock. Time
 is not yet stepped from a test: the page runs its own frames, and a tool waits for the
@@ -417,6 +433,21 @@ Every path a new thing can reach:
   game's rules, the ghost and the proof never read a setting.
 - **A phone:** every on-screen button is 48 CSS pixels or more and inside the safe area; a
   new button or readout is put through `tools/phone.mjs`. Upright, the game is paused under a card.
+- **A file the page loads from anywhere but `src/**/*.js`, `art/` and `icons/` is not in a release** (a font, a stylesheet, a JSON, a module under another
+  folder) **until `listShipped` in `tools/ship.mjs` takes it in**, and offline it would be missing. `tools/offline/dry.mjs` plays with the server stopped and
+  fails on a failed request: a new kind of file is put through it.
+- **The worker takes a release whole or not at all, each file held to its hash,** so anything at the host that rewrites a file as it is served (minifying, an
+  injected snippet) stops every install. The worker is a classic script that reads only `SHIP`: an `import` in it breaks the release. A response is kept with the
+  network's own headers (Netlify sends brotli), which Chromium serves back right; Safari is not tried. After a deploy that changes what ships, read the live site:
+  `sw.js` names the version and each file it lists can be held to its hash (`node tools/offline/dry.mjs --at https://aqua.ooer.com/`).
+- **A new release reaches a player on the launch after the one that finds it:** the browser looks for a new worker only after the page has loaded, so that launch
+  runs the old release and the next takes the new one at the title, with one reload. A level being played is never reloaded, and a first install never reloads.
+- **No tool runs behind a worker.** `http://localhost` registers none, and the tools' browser refuses a registration, so with `?worker` a tool's page says
+  `refused`: only `tools/offline/dry.mjs` asks for `workers`. A phone reaching the dev server over HTTPS asks for `sw.js`, which the dev server does not have,
+  and says `refused`. `serve.mjs` serves any `root` and may gzip (`compress`), for tools; the dev server is as it was.
+- **On a phone or a pad (`pointer: coarse`) the loading picture is fixed to the whole viewport and cropped from its centre** (the user's choice, 2026-11-21,
+  over the top), `z-index` 1: over the thumbs' buttons, under the upright card at 2; the game stays 16 by 9 under it. On a desk it is the frame's size
+  (`tools/house.mjs`); `tools/phone.mjs` holds the phone's.
 - **A tool begins with `import './steady.mjs'`** (by its own path): Node 23.4 can hang for
   ever in `process.exit()` while its background compiler is busy, and that import turns it off.
 - **Three ways to run:** `?dry` (sensors all zero), `?soft`, and the GPU. And `?flat`.
@@ -764,6 +795,20 @@ baseline or a tolerance. Each was seen to fail with a bug put back.
   held 20 of 20 there and 2 of 2 on the CPU adapter, the ice's 10 of 10 and 3 of 3. Twenty of twenty says only that what is
   left is rarer than about one run in seven. And the pipe's check holds the tank's film at twice the most a tank was measured to keep
   (`POUR.keeps`): the old bar, that most itself, stood three particles over what these tanks kept and was never seen to fail.
+- **The installed game has run on no phone and in no Safari.** The worker and the picture's cover were seen only in headless Chromium: not whether Safari
+  serves a response kept with compressed headers, not Safari's `100dvh` or a fixed picture under its toolbar, not two tabs at once. Whether any browser grants
+  `persist()` is not known (headless Chromium says false). Netlify's Node 22 was not run here (the folder is the same from 20.17 and 24.21). With a notch the frame
+  overhangs the bottom safe-area inset by 1.4 pixels, as it did before. A first visit fetches every file twice (the page's load and the worker's own), about 1.7 MB
+  as sent each. Part 5 of `plans/installed.md` (the user installs it on an iPhone or iPad and an Android phone, turns the network off and plays) is not done.
+  Read 2026-11-21, and not tried: WebGPU is on by default in Safari on iOS 26 and iPadOS 26 and not before (WebKit, "News from WWDC25",
+  https://webkit.org/blog/16993/news-from-wwdc25-web-technology-coming-this-fall-in-safari-26-beta/; the gpuweb implementation table agrees), so an older
+  device gets the page's own message. A web app added to the Home Screen on iOS has its own counter of days of use for Safari's seven-day cap (WebKit,
+  https://webkit.org/blog/10218/full-third-party-cookie-blocking-and-more/, updated 2020); that its storage is apart from Safari's, so that a save made in a
+  tab may not follow to the installed app, is firt.dev's table, not Apple's (https://firt.dev/notes/pwa-ios/); WebKit's own storage post
+  (https://webkit.org/blog/14403/updates-to-storage-policy/) says only that quota is the same and that a Home Screen web app helps a request to persist. The same
+  table says iOS ignores the manifest's `orientation` and `display: fullscreen` (fullscreen falls back to standalone), and a WebKit bug on a truly
+  fullscreen installed app (https://bugs.webkit.org/show_bug.cgi?id=264220, found through 280181, closed as its duplicate in 2026) is the nearest Apple-side word on
+  fullscreen, and none on `orientation`: the upright card and the Home Screen window stand in, and none of it is confirmed by Apple or by a device.
 - **Motion is unseen.** Every picture looked at was a still.
 - **The report's thresholds were set on made-up recordings and two real sessions** (2026-11-15: a
   clean play of level one, and one with a dry tank burnt five times by the first valve). What a
@@ -804,6 +849,11 @@ anything else lands, and is said to the user with the check's name and its numbe
 gives up: `main` may hold a change the CPU adapter would have refused (its readings come 12 steps
 late, and a slow frame may have no step of the game in it) for as long as nobody asks, and a report
 does not say the slow machine was tried unless it was.
+
+**A push to `main` is a Netlify build and a public deploy,** within a few minutes: `node tools/ship.mjs` with Node pinned to 22 in `netlify.toml`, which
+publishes `dist/` alone. A failed build leaves the last deploy up (Netlify's docs, cited in `netlify.toml`). After a landing that changes what ships (a file the
+ship tool lists, `index.html`, the worker), the live `sw.js` is read, and `node tools/offline/dry.mjs --at https://aqua.ooer.com/` run, by whoever merges.
+`npm run land` runs `tools/offline/dry.mjs` among the page checks when `index.html` or another file of the page changes, and by itself when the worker, the ship tool or the page's side of it does.
 
 **A check that fails once and passes when run again is said, not hidden,** in a landing run or a full one. The check
 that failed is named in the report and in the plan it belongs to, with its numbers, and the
