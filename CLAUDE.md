@@ -371,7 +371,9 @@ Every path a new thing can reach:
   asks for `pilotFor(kit, { paced: true })`. A result carries `at`, the game's clock.
   A record (`steer.record`) notes a step's change on the step after it: a play that waits with
   `waitFor` for a thing and then reads when from its record waits on the record. And a play that
-  counts a thing as it watches (a throw, a swing) counts only what it saw begin.
+  counts a thing as it watches (a throw, a swing) counts only what it saw begin. And a part listed before the part it is wired
+  `from` answers the step after it (level ten's water tanks, before their wheels): a check waits for the thing it asks of, never for
+  another and then asks, since on the CPU adapter two looks one after the other may have no step between them.
 - **A level's play is beats.** `tools/plays/<id>.mjs` exports `setup(kit)` (pure: helpers made
   from the level's parts), an optional `opening`, and `beats`, one `{ stage, run(kit) }` for
   each stage of the level in order. A beat uses nothing an earlier beat left in a variable,
@@ -675,6 +677,13 @@ baseline or a tolerance. Each was seen to fail with a bug put back.
   play was steady from the main checkout and not from a worktree (24 of 24 against 27 of 36 and 7 of 12, turn about): that is not
   explained, and the play on the pilot has not been counted from the main checkout. A play that fails in a builder's landing run is
   still run again alone, and both are said.
+- **Level four's play does not hold on the CPU adapter, and the level is not as it says there.** "They drop into deep water, which takes the fall:
+  the feet stop short of the floor" failed 3 plays of 3 on 2026-11-21, the feet at 264 with the floor at 264, where the GPU reads 249 to 252 (5 of 5).
+  A trace of every step says why: on the GPU the player reads a third under on the step their feet cross the surface and all under three to five
+  steps on; on the CPU adapter they read dry for eight steps past it, 0.13 for three more, and are at the floor at the fastest fall (280) on the
+  twelfth. Nothing else of the play fails there (59 of 60 checks: they float, the bait stays in its sump, the level is won). Whether a machine whose
+  readings are that late is one a player has, and whether the cistern is deepened or the check held on the GPU alone, is the user's to say; the
+  play is as it was.
 - **Undertow has not been finished by a person since its dive was changed.** A script now reaches the deep's
   floor in one dive with a quarter of the tank left and burns the lid in one; the two overhangs are rests no
   one needs, and the golden gem under them is no harder than the floor. Whether the level is now too easy, or
@@ -727,7 +736,7 @@ cannot let one through. A line is added there to make a kind of change quicker, 
 change past a check. Nothing is started behind a push. When the user asks for the full check it is
 run on `main`, on the CPU adapter, with nothing else on that adapter, every stage run whether or not
 one before it failed, and each stage's result is said; a red one is the next thing mended, before
-anything else lands, and is said to the user with the check's name and its numbers. The last was on 2026-11-21, of `71aa5ac`, with ten levels: all twenty-four stages held, in 85 minutes, 62 of them the lens and the nine kinds' checks on the liquid, which the landing runs had held on the GPU. It plays level one alone: no other level's play has been on the CPU adapter. The one before it, on 2026-11-18 of `32a8c41`, held all twenty in 69 minutes, and the run before that stopped at the house check, on a test that raced on a slow machine: that was all the slow machine found. What this
+anything else lands, and is said to the user with the check's name and its numbers. The last was on 2026-11-21, of `71aa5ac`, with ten levels: all twenty-four stages held, in 85 minutes, 62 of them the lens and the nine kinds' checks on the liquid, which the landing runs had held on the GPU. It plays level one alone. The plays of levels two to ten were each played once on the CPU adapter on 2026-11-21, by hand, of `1233bcb`, one after another with nothing else on that adapter (98 minutes of play): two, three, five, six, seven, eight and nine held (3, 8, 9, 11, 7, 17 and 12 minutes); ten's (25 minutes) failed one check that was the play's and is mended; four's (6 minutes) fails one check there every time, which is under _What is not held_. The one before it, on 2026-11-18 of `32a8c41`, held all twenty in 69 minutes, and the run before that stopped at the house check, on a test that raced on a slow machine: that was all the slow machine found. What this
 gives up: `main` may hold a change the CPU adapter would have refused (its readings come 12 steps
 late, and a slow frame may have no step of the game in it) for as long as nobody asks, and a report
 does not say the slow machine was tried unless it was.
