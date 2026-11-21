@@ -763,5 +763,12 @@ golden gem taken in a play lights its mark on the title; `npm run full` if the u
   Nine's ghost was not looked at replaying.
 - **The landing run of level ten** played all ten on the GPU at four times speed and held.
 
-`npm run full` was not run: it is the user's to ask for. So nothing of eight, nine or ten has
-been tried on the CPU adapter.
+`npm run full` was run when the user asked for it, on 2026-11-21, of `71aa5ac`, on the CPU adapter
+with nothing else on it, every stage run whether or not one before it failed: all 24 held, in 85
+minutes (the quick check 262 s; house 93, settings 37, phone 216, pad 26, kept 9, the recording 20,
+pilot 10, panel 9, hear 14; the liquid 135, mixing 134, the lens 1,995; the kinds on the liquid:
+block 247, crate 105, false wall 105, fountain 88, ice 146, pipe 307, routing 56, scales 388, vine
+320; a level of another size 99; level one's play 277, won at 55.5 s of the game). None failed and
+was run again. What that tried of eight, nine and ten on the slow adapter is their kinds in made-up
+levels (the scales, the vine, the false wall, the block, the pipe, the fountain). The full check
+plays level one alone, so the plays of eight, nine and ten have still not been on the CPU adapter.
