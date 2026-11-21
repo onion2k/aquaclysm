@@ -90,6 +90,39 @@ function inFlight(m, p, ctx) {
   return false;
 }
 
+// Whether a player's box with its top left at level pixels (x, y) is clear of everything solid to them, by a level's mask as it is built.
+function fitsIn(look, x, y) {
+  for (let cy = Math.floor(y / CELL); cy * CELL < y + T.playerH; cy++) for (let cx = Math.floor(x / CELL); cx * CELL < x + T.playerW; cx++) if (look.mask(cx, cy) & SOLID_PLAYER) return false;
+  return true;
+}
+
+// Where a player could stand clear of a hidden place and have a gem beyond it drawn to them through it, or null: every place a cell
+// apart within the magnet's reach of the gem is asked what `inLine` asks in the game, and whether the way crosses the place. It
+// does not ask `inFlight`: a player may be on a leaf, a pan or a column of water the level's tiles do not show.
+function drawnThrough(def, box, look) {
+  const touches = (x, y) => x < box.x + box.w && x + T.playerW > box.x && y < box.y + box.h && y + T.playerH > box.y;
+  const near = nearOf(def);
+  const x0 = Math.floor((def.x - MAGNET.reach - T.playerW) / CELL) * CELL;
+  const y0 = Math.floor((def.y - MAGNET.reach - T.playerH) / CELL) * CELL;
+  for (let y = y0; y <= def.y + MAGNET.reach; y += CELL)
+    for (let x = x0; x <= def.x + MAGNET.reach; x += CELL) {
+      if (Math.hypot(x + T.playerW / 2 - def.x, y + T.playerH / 2 - def.y) > MAGNET.reach || touches(x, y) || !fitsIn(look, x, y)) continue;
+      const tx = towards(x, near.x - T.playerW + 0.01, near.x + near.w - 0.01);
+      const ty = towards(y, near.y - T.playerH + 0.01, near.y + near.h - 0.01);
+      const n = Math.max(1, Math.ceil(Math.hypot(tx - x, ty - y) / CELL));
+      let through = false;
+      let clear = true;
+      for (let i = 0; i <= n && clear; i++) {
+        const px = x + ((tx - x) * i) / n;
+        const py = y + ((ty - y) * i) / n;
+        clear = fitsIn(look, px, py);
+        through ||= touches(px, py);
+      }
+      if (clear && through) return { x, y };
+    }
+  return null;
+}
+
 export default {
   // A made-up one, for the tools that build a level of every kind: in the air. Moved, it is taken,
   // which is quiet; it glints as it is.
@@ -103,11 +136,18 @@ export default {
   // What its builders learnt, as rules, of a gem in a place a part hides (`look.hidden`, a box in level pixels): with the
   // magnet it is drawn out to a player standing outside, if the open air outside the place is within `MAGNET.reach`, and
   // gives the place away; and its glints fly out of the place if it is nearer the edge than `INSET`, and give it away too.
+  // And of a gem beyond such a place, where only the way in is hidden: it is drawn out through the place just the same.
   lint(def, level, look) {
     const said = [];
     if (!Number.isFinite(def.x) || !Number.isFinite(def.y)) return said;
     for (const { id, box } of look.hidden()) {
-      if (def.x < box.x || def.x >= box.x + box.w || def.y < box.y || def.y >= box.y + box.h) continue;
+      if (def.x < box.x || def.x >= box.x + box.w || def.y < box.y || def.y >= box.y + box.h) {
+        // A gem beyond the place, in sight or not (level ten's golden gem, in a chamber whose way in alone was covered, came out through the
+        // rock to a player on the vine's leaf level with it, 2026-11-21): the way to it must not lie through the place from within the magnet's reach.
+        const from = drawnThrough(def, box, look);
+        if (from) said.push(`the gem "${def.id}" at ${def.x}, ${def.y} would be drawn by the magnet through the place the part "${id}" hides, to a player standing outside it at ${from.x}, ${from.y}: it would be taken with the place not found; put it further than the magnet reaches (${MAGNET.reach}) from the air outside the way in, or round a corner from it`);
+        continue;
+      }
       const at = `the gem "${def.id}" at ${def.x}, ${def.y}, in the place the part "${id}" hides`;
       const inset = Math.min(def.x - box.x, box.x + box.w - def.x, def.y - box.y, box.y + box.h - def.y);
       if (inset < INSET) said.push(`${at}, is ${Math.round(inset)} pixels from the edge of it, where a glint it throws can leave it (${INSET} is the least): sparks are held back only inside the place, so put the gem further in, or make the place bigger (a nook's floor and end wall belong in it)`);

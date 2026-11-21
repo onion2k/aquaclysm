@@ -23,7 +23,8 @@ function level(id, paint) {
 // the box (a tank, with a lamp to open it), where put right there is none; 'drain' lays a drain in the nook, where
 // put right it does not; 'magnet' puts the gem two tiles in from the hatch, within the magnet's reach of the room's
 // air, where put right it is five tiles in; 'edge' puts the gem three pixels from the box's edge, where put right it
-// is well inside.
+// is well inside. 'through' and 'deep' cover the way in alone, the nook left in sight: 'through' puts the gem two tiles
+// in from the hatch, where a player in the room draws it out through the wall, and 'deep', put right, five tiles in.
 const nook = (id, wrong = '') =>
   level(id, ({ fill, tank }) => {
     fill(41, 54, 47, 55, EMPTY);
@@ -39,9 +40,9 @@ const nook = (id, wrong = '') =>
       parts.push({ kind: 'lamp', id: 'tap', x: 10 * TILE, y: 10 * TILE }, { kind: 'tank', id: 'tank', from: 'tap', ...t });
     }
     // 'edge' puts the gem three pixels in from the box's right edge, where put right it is a tile and more in.
-    const gem = wrong === 'magnet' ? 42 * TILE + 4 : wrong === 'edge' ? 49 * TILE - 3 : 46 * TILE + 4;
+    const gem = wrong === 'magnet' || wrong === 'through' ? 42 * TILE + 4 : wrong === 'edge' ? 49 * TILE - 3 : 46 * TILE + 4;
     parts.push({ kind: 'gem', id: 'prize', x: gem, y: 55 * TILE + 4, gold: true });
-    const box = wrong === 'outside' ? { ...BOX, h: 14 } : BOX;
+    const box = wrong === 'outside' ? { ...BOX, h: 14 } : wrong === 'through' || wrong === 'deep' ? { x: 40, y: 54, w: 1, h: 2 } : BOX;
     parts.push({ kind: 'falsewall', id: 'secret', ...box });
     return parts;
   });
@@ -53,5 +54,6 @@ export const FALSEWALL_CASES = [
   { rule: 'a false wall holds no source of water', holder: 'falsewall', broke: 'a tank inside the box', says: /the false wall "secret" at tile 40, 53 holds the source "tank"/, make: (b) => nook('wall-tank', b ? 'tank' : '') },
   { rule: 'a false wall holds no drain', holder: 'falsewall', broke: 'a drain in the nook', says: /the false wall "secret" at tile 40, 53 holds a drain at tile 44, 55/, make: (b) => nook('wall-drain', b ? 'drain' : '') },
   { rule: 'a gem in a place a part hides is further than the magnet reaches from the open air outside it', holder: 'gem', broke: 'a gem two tiles in from the hatch, in a place a false wall hides', says: /the gem "prize" at 340, 444, in the place the part "secret" hides, is 20 pixels from the open air outside it, which is within the magnet's reach/, make: (b) => nook('wall-magnet', b ? 'magnet' : '') },
+  { rule: 'a gem beyond a place a part hides is not drawn out through it by the magnet', holder: 'gem', broke: 'a gem two tiles in from a hatch that a false wall covers alone', says: /the gem "prize" at 340, 444 would be drawn by the magnet through the place the part "secret" hides, to a player standing outside it at \d+, \d+/, make: (b) => nook('wall-through', b ? 'through' : 'deep') },
   { rule: 'a gem in a place a part hides is far enough inside it for what it throws up to stay inside', holder: 'gem', broke: 'a gem three pixels from the edge of a place a false wall hides', says: /the gem "prize" at 389, 444, in the place the part "secret" hides, is 3 pixels from the edge of it, where a glint it throws can leave it/, make: (b) => nook('wall-edge', b ? 'edge' : '') },
 ];
