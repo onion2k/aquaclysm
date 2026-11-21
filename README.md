@@ -22,6 +22,26 @@ phone on the LAN needs the page put behind HTTPS (a tunnel will do).
   GPU is left alone. Chromium needs `--enable-unsafe-webgpu --use-webgpu-adapter=swiftshader`.
 - `?flat` keeps the liquid and leaves out the post pass: the layers as they are before light and lens.
 
+## Play it, and keep it on a phone
+
+The game is played at https://aqua.ooer.com. It needs a browser with WebGPU: Safari on an iPhone or iPad
+needs iOS or iPadOS 26 or later, and an older one is told so by the page.
+
+There is no install button in the game. A phone puts it on its home screen the browser's own way:
+
+- **Android, in Chrome:** open the page, tap the browser's menu (the three dots) and choose the install item
+  (Chrome's help calls it "Install and create shortcut", then "Install"; the wording differs between versions and devices).
+- **iPhone or iPad, in Safari:** open the page, tap Share, choose "Add to Home Screen" (scroll the list if it is not in view),
+  leave "Open as Web App" on, and tap Add.
+
+Open it once from the home screen with a network and give it a few seconds on the title: the whole game is
+then kept on the phone, and it starts and plays with no network. (A visit in the browser keeps it for the browser;
+on an iPhone or iPad the installed app may keep its own copy and its own save, apart from Safari's, so a save made
+in a tab may not be there.) A new version is fetched behind the game and arrives on the launch after next: the
+first launch finds it, the second takes it, at the title. A level being played is never reloaded.
+
+This is built and tested in headless Chromium; no phone or Safari has run it yet.
+
 ## Tinker
 
 - `src/tuning.js` holds every game and liquid number: jetpack, gravity, liquid stiffness, how

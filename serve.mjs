@@ -14,16 +14,23 @@
 // the body, a folder holds 500 recordings at most, a file is written whole and renamed over, and
 // nothing in the folder is ever served back.
 // With no folder, as every tool starts it, the post is answered 204 and nothing is kept.
+// `root` is the folder served, the repo's if not said (a tool serves a release made by tools/ship.mjs, from a sub-path of a
+// folder of its own), and everything above holds for any root. `compress` answers text gzipped when the client takes it, as
+// Netlify does, so that a tool sees what the live site's responses are made of; it is off unless a tool asks.
 import { createServer } from 'node:http';
 import { readFile, readdir, mkdir, writeFile, rename, rm } from 'node:fs/promises';
 import { extname, join, normalize, resolve as absolute, sep } from 'node:path';
+import { gzipSync } from 'node:zlib';
 import { fileURLToPath } from 'node:url';
 import { cleanRecording } from './src/record.js';
 // The server is a place that wires, as src/main.js is: a posted run is held to the size of the level it says it is of, by the registry's.
 import { sizeOfLevel } from './src/levels/index.js';
 
-const root = fileURLToPath(new URL('.', import.meta.url));
+const REPO = fileURLToPath(new URL('.', import.meta.url));
 const types = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.png': 'image/png', '.webp': 'image/webp' };
+
+// What is answered gzipped when `compress` is asked for: text, as a host does it, never an image.
+const ZIPPED = new Set(['.html', '.js', '.mjs', '.css', '.json']);
 
 // The most a post may weigh, and the most recordings a folder may hold.
 const MAX_BODY = 4 * 1024 * 1024;
@@ -92,8 +99,9 @@ async function keep(recordings, text) {
 
 // Resolves to the server once it is listening. Port 0 asks for any free one. `recordings` is the
 // folder a posted recording is kept in, or null to keep none.
-export function serve(port, { recordings = null } = {}) {
+export function serve(port, { recordings = null, root = REPO, compress = false } = {}) {
   const kept = recordings ? absolute(recordings) : null;
+  const base = absolute(root);
   const server = createServer(async (req, res) => {
     if (req.method === 'POST' && new URL(req.url, 'http://x').pathname === '/recordings') {
       if (!recordings) {
@@ -112,15 +120,22 @@ export function serve(port, { recordings = null } = {}) {
       }
     }
     const path = normalize(decodeURIComponent(new URL(req.url, 'http://x').pathname));
-    const file = join(root, path === '/' ? 'index.html' : path);
+    const file = join(base, path.endsWith('/') ? join(path, 'index.html') : path);
     // A path that climbs out of the folder is refused rather than served.
-    if (!file.startsWith(root)) return res.writeHead(403).end();
+    if (file !== base && !file.startsWith(base + sep)) return res.writeHead(403).end();
     // What is kept is not handed back: the folder of recordings is inside what is served when the
     // dev server keeps its own, and what a player did is nobody's to fetch.
     if (kept && (file === kept || file.startsWith(kept + sep))) return res.writeHead(404).end('not found');
     try {
-      const body = await readFile(file);
-      res.writeHead(200, { 'content-type': types[extname(file)] ?? 'application/octet-stream', 'cache-control': 'no-store' });
+      let body = await readFile(file);
+      const headers = { 'content-type': types[extname(file)] ?? 'application/octet-stream', 'cache-control': 'no-store' };
+      if (compress && ZIPPED.has(extname(file)) && /\bgzip\b/.test(req.headers['accept-encoding'] ?? '')) {
+        body = gzipSync(body);
+        headers['content-encoding'] = 'gzip';
+        headers.vary = 'accept-encoding';
+      }
+      headers['content-length'] = body.length;
+      res.writeHead(200, headers);
       res.end(body);
     } catch {
       res.writeHead(404).end('not found');
@@ -130,6 +145,6 @@ export function serve(port, { recordings = null } = {}) {
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  const server = await serve(Number(process.env.PORT ?? 5190), { recordings: join(root, 'recordings') });
+  const server = await serve(Number(process.env.PORT ?? 5190), { recordings: join(REPO, 'recordings') });
   console.log(`Aquaclysm at http://localhost:${server.address().port}, recordings kept in recordings/`);
 }

@@ -27,6 +27,7 @@ import { controlsShown } from './settings-screen.js';
 import { loadSettings, saveSettings, putBack, nextChoice, withChoice, withKey, motionOf, pictureOf, asksReducedMotion } from './settings.js';
 import { T } from './tuning.js';
 import { LOAD, createLoading, holdFrom } from './loading.js';
+import { createOffline } from './offline.js';
 import { skyOf, daylightIn } from './places.js';
 
 const SEED = 1;
@@ -749,6 +750,10 @@ const [lay, inlet] = [liquid.reset, liquid.source];
 liquid.reset = (p, s = [], size) => ((inlets = [...s]), lay(p, s, size));
 liquid.source = (i, e) => ((inlets[i] = e), inlet(i, e));
 
+// The page's side of the service worker (`src/offline.js`): handed what the browser has and a question about the shell, begun
+// here and never waited for, so the first frame and the loading picture are not held by it. It decides nothing about the game.
+const offline = createOffline({ container: navigator.serviceWorker, address: location.href, reload: () => location.reload(), storage: navigator.storage, onTitle: () => shell.state === 'title' });
+
 // The test API, and the same thing for poking at the game from the console: read the state,
 // move the player, hold a control ({ left, right, jet, down, place }), see what has happened, and
 // drive the shell.
@@ -794,6 +799,10 @@ const testApi = {
   // dev server kept, whether one is in flight, and whether posting has stopped for good.
   get record() {
     return { recording: record.finish(), sent, sending, off };
+  },
+  // The service worker as it stands now: `{ state, version, kept }` (`src/offline.js`).
+  get offline() {
+    return { state: offline.state, version: offline.version, kept: offline.kept };
   },
   teleport(x, y) {
     Object.assign(game.player, { x, y, vx: 0, vy: 0 });

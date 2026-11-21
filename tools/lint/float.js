@@ -37,7 +37,16 @@ const drainRoom = (id, wrong) =>
 // A tide, as the float's check measures one: a basin under a tank's mouth two tiles wide, and a floor.
 const lab = (entry) => ({ id: entry.id, ...entry.build() });
 
+// A float with a tank over it, and a pit: over its columns, or beside them.
+const stacked = (id, wrong) =>
+  level(id, ({ tank }) => [
+    { kind: 'float', id: 'low', x: 26, y: 40, w: 8, h: 14 },
+    { kind: 'tank', id: 'feed', from: 'low', ...tank(22, 20, 38, 30, 29, 30) },
+    { kind: 'pit', id: 'up', x: wrong ? 26 : 44, y: 6, w: 8, h: 10 },
+  ]);
+
 export const FLOAT_CASES = [
+  { rule: "a pit is not over the water of a float below it", holder: 'pit', broke: 'a pit in the columns of a float lower down', says: /pit "up" at tile 26, 6 stands over the columns of the float "low" at tile 26, 40/, make: (b) => stacked('pit-stacked', b) },
   { rule: "a float's basin is fed by something", holder: 'float', broke: 'no tank over it', says: /float "float" at tile 26, 40 is fed by nothing/, make: (b) => room('float-fed', b ? 'fed' : '') },
   { rule: "a float's low line is under its high line", holder: 'float', broke: 'its low line over its high one', says: /float "float" at tile 26, 40 has low 0.6 and high 0.2/, make: (b) => room('float-lines', b ? 'lines' : '') },
   { rule: "a float that calls 'drain' drives something", holder: 'float', broke: 'no floor wired from it', says: /float "float" at tile 26, 40 calls 'drain' and drives nothing/, make: (b) => drainRoom('float-drives', b) },

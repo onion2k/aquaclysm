@@ -13,7 +13,7 @@ function level(id, paint) {
   return { id, tiles: s.tiles, base: maskOf(s.tiles), start: { x: 3 * TILE, y: 56 * TILE - T.playerH }, parts, stages: [], medals: [], splits: [] };
 }
 
-const board = { kind: 'bars', id: 'board', flavour: 'door', from: 'plate', x: 40, y: 53, w: 2, h: 2 };
+const board = { kind: 'bars', id: 'board', flavour: 'door', from: 'plate', x: 46, y: 53, w: 2, h: 2 };
 // A crate on the floor, in the open, which can be shoved to the plate.
 const crate = { kind: 'crate', id: 'crate', x: 20 * TILE, y: 56 * TILE - 8 };
 
@@ -34,10 +34,11 @@ const plateRoom = (id, wrong = '') =>
     // A tank over the plate, its mouth two tiles wide or, put right, one.
     const stream = wrong === 'wide' || wrong === 'narrow';
     const held = stream ? tank(25, 40, 36, 46, 31, wrong === 'wide' ? 32 : 31) : null;
-    return [...(stream ? [{ kind: 'lamp', id: 'tap', x: 5 * TILE, y: 50 * TILE }, { kind: 'tank', id: 'tank', from: 'tap', ...held }] : []), { kind: 'treadle', id: 'plate', x: 30, y: 56, w: 3 }, ...(wrong === 'idle' ? [] : [board]), ...(wrong === 'alone' ? [] : [wrong === 'walled' ? { ...crate, x: 16 * TILE } : crate])];
+    return [...(stream ? [{ kind: 'lamp', id: 'tap', x: 5 * TILE, y: 50 * TILE }, { kind: 'tank', id: 'tank', from: 'tap', ...held }] : []), { kind: 'treadle', id: 'plate', x: 30, y: 56, w: 3 }, ...(wrong === 'idle' ? [] : [wrong === 'near' ? { ...board, x: 35 } : board]), ...(wrong === 'alone' ? [] : [wrong === 'walled' ? { ...crate, x: 16 * TILE } : crate])];
   });
 
 export const TREADLE_CASES = [
+  { rule: 'a door a plate holds is further from it than a player walks before it shuts', holder: 'treadle', broke: 'a door two tiles from the plate\'s end', says: /the door "board" is wired from the treadle "plate" and lies 16 pixels from the plate's end/, make: (b) => plateRoom('treadle-near', b ? 'near' : '') },
   { rule: 'a treadle drives something', holder: 'treadle', broke: 'a plate with nothing wired from it', says: /the treadle "plate" at tile 30, 56 drives nothing/, make: (b) => plateRoom('treadle-idle', b ? 'idle' : '') },
   { rule: 'its plate lies in a notch cut open in the floor', holder: 'treadle', broke: 'a plate whose tile row is rock', says: /the treadle "plate" at tile 30, 56 has something solid in the tile row it lies in/, make: (b) => plateRoom('treadle-solid', b ? 'solid' : '') },
   { rule: 'its notch has a floor under it', holder: 'treadle', broke: 'a notch with the floor cut away under it', says: /the treadle "plate" at tile 30, 56 has no floor under its notch/, make: (b) => plateRoom('treadle-hollow', b ? 'hollow' : '') },

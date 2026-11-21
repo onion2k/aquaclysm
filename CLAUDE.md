@@ -2,7 +2,7 @@
 
 A jetpack platformer in pixel art, in the browser. Fly into a valve, a tank empties, and
 the liquid that pours out works a mechanism that opens the next part of the level. Plain
-ES modules, no build, no dependencies; the liquid is particles on WebGPU compute shaders.
+ES modules, no build (a release is a folder a tool makes: _The release_ under Layout), no dependencies; the liquid is particles on WebGPU compute shaders.
 The README says what the game is and how to play it; this file says how it is changed.
 The house rules in `~/.claude/CLAUDE.md` apply too, and through them
 `~/projects/guardrails/GUARDRAILS.md`: this project has no `guardrails/` folder.
@@ -14,14 +14,15 @@ is being grown; _What is not held_ is long.
 ## Commands
 
     node serve.mjs            the game at http://localhost:5190 (or $PORT); every session played from it is kept in recordings/
+    npm run ship              the release, written to dist/ (git ignores it): the same as node tools/ship.mjs [folder], which says the version, the files and the bytes (see _The release_)
     npm run check             the quick check: every module parses, then steady, rules, lint, golden, jet, down, unstick, slots, sparks, drawn, shapes, reach of every level (its
-                              stages on worker threads), the wander's Node check, the recording's two (tools/watch/check.mjs, server.mjs), a level of another size (tools/tall.mjs), the check of the map below, and every kind's Node check, tools/kinds/<k>.mjs
+                              stages on worker threads), the wander's Node check, the recording's two (tools/watch/check.mjs, server.mjs), the release and its worker (tools/offline.mjs), a level of another size (tools/tall.mjs), the check of the map below, and every kind's Node check, tools/kinds/<k>.mjs
                               (156 s on 2026-11-15, with five levels; 201 s on 2026-11-19, with seven levels, one to seven; 255 s on 2026-11-21, with ten)
     npm run land              what a change waits for before it lands: the quick check, then the checks that hold the files it touched
                               since origin/main (tools/touched.js says which), the liquid ones on the GPU, with the time each took.
                               --list says what would run and why and runs nothing; --all runs every one (26 min on 2026-11-15);
                               a file named is asked about as if it had changed. Words alone: the quick check. A level: about 8 min.
-    npm run full              the full check: the quick check, then house, settings, phone, pad, pilot, kept, the recording in a page (tools/watch/dry.mjs), panel, hear, liquid, mixing, lens, every kind's
+    npm run full              the full check: the quick check, then house, settings, phone, pad, pilot, kept, the recording in a page (tools/watch/dry.mjs), the release in a page (tools/offline/dry.mjs), panel, hear, liquid, mixing, lens, every kind's
                               check on the real liquid (tools/kinds/<k>/liquid.mjs), a level of another size on it (tools/tall/liquid.mjs) and level one's play, on the CPU adapter: run only when the user asks
                               for it (85 min on 2026-11-21, with ten levels: 33 of them the lens and 29 the nine kinds' checks on the liquid; 69 on 2026-11-18)
     node tools/play.mjs --gpu the same play on the machine's GPU, at four times speed (~15 s); --speed 1 is real time;
@@ -83,6 +84,12 @@ is being grown; _What is not held_ is long.
     node tools/pad.mjs        a gamepad, with a stand-in for the browser's, in dry mode: every button, the stick's
                               dead middle, each screen worked by pad, rumble scaled by the motion
     node tools/kept/check.mjs a game kept and put back is the same game; kept/dry.mjs the same in a page
+    node tools/offline.mjs    the release and its worker, in Node: a folder shipped to a temp place holds the list and sw.js and nothing else of the repo, each file's hash is its bytes',
+                              the version moves with one byte, the manifest, the real worker in node:vm (install all or nothing, activate, fetch), and the page's side with a stand-in container
+    node tools/offline/dry.mjs the release in a real browser, in dry mode: served gzipped from a sub-path it reaches `ready`; with the server stopped the title, a level, the panel and
+                              level two load with no request failed; a second release with one byte changed is taken at the title on the launch after the one that finds it, and a game
+                              being played is never reloaded. It is the only tool whose browser runs behind a worker. --at <address> reads an address already served (the live site's:
+                              https://aqua.ooer.com/), the first half only, with the network cut by Playwright's offline mode, and ships and serves nothing
     node tools/watch.mjs      a recorded play session read for where the player struggled: the newest in recordings/, or a file;
                               --list says what is there, --level <id> reports one level, --out <dir> (tmp/watch/<session>/ if not said).
                               It prints the report and writes report.txt and a picture for each level played (see "A session recorded")
@@ -94,7 +101,7 @@ headless Chromium through Playwright borrowed from `~/projects/artshape-game-tem
 (`PLAYWRIGHT_FROM` points elsewhere).
 
 The address takes `?level=id` (a level from the registry; the first if none is named), `?noreturn` (spilled water is lost, as it was before it came back), `?panel` (the tuning panel, which the backtick key also opens), `?play` (straight into play, past the title), `?quality=N` (the post
-pass held at tier 0, 1 or 2, the governor left out), `?dry` (no liquid, no GPU), `?soft` (liquid on the browser's CPU
+pass held at tier 0, 1 or 2, the governor left out), `?worker` (the page registers its worker on `http:` too, which it does only on `https:` otherwise; for `tools/offline/dry.mjs` alone), `?dry` (no liquid, no GPU), `?soft` (liquid on the browser's CPU
 adapter, about a fifth of real speed) and `?flat` (liquid, no post pass). The tools use
 `soft` unless told `--gpu`, so a check never lands on the GPU by accident. Since 2026-11-12
 the GPU is free to use: `--gpu` is the quick way to play and to look, and the CPU adapter
@@ -205,6 +212,15 @@ nothing else running.
   only through `cleanRecording`; `tools/watch/corpus/v1.json` is version 1, kept so that a later
   version still reads it, and `v1-tall.json` is a run of a tall level, which says `tall: true` as a
   ghost does (y in eleven bits, held to the size its level id says). `plans/watch.md` says what each field is.
+- **The release.** What is played on a device is not the repo's root but a folder a tool makes: `node tools/ship.mjs` writes `dist/`
+  (`index.html`, `manifest.json`, `icons/`, `art/`, every `src/**/*.js` but the worker's own source, and `sw.js`), the list read from the tree each time
+  (`listShipped`), so a new level or module is in the next release unasked. `src/worker.js` is a classic script, no module, which reads one constant;
+  it is shipped as `sw.js` with `const SHIP = { version, files: { '<path>': '<sha-256>' } }` in front of it, so its bytes change whenever a shipped file does.
+  It takes a release whole or not at all into one cache, `sluice-<version>`, and answers a GET of the page's own origin from it. `src/offline.js` is
+  the page's side, a rule with no browser global, wired in `src/main.js`: it registers the worker, says what it is doing and takes a new release at the title.
+  `netlify.toml` has Netlify run the ship tool and publish `dist/` alone. **The game is live at https://aqua.ooer.com and a merge to `main` is a public
+  deploy** (the user said so, 2026-11-21); before `5209a31` the repo's root was published, `CLAUDE.md` and `plans/` with it. What a device keeps is that
+  one cache, beside the save in `localStorage`. The dev server and the tools serve the root as before, with nothing cached. `plans/installed.md` is the plan.
 - **Plans:** `plans/`.
 
 ## Model features
@@ -227,7 +243,7 @@ nothing else running.
 `particles`, `best`, `posted`, `log` (the last 400 events), `tuning`, `camera`, `fx`,
 `sound`, `restart()`, `use(id)` (plays another level of the registry in the page, as choosing it does, for `tools/tall/liquid.mjs`), `teleport(x, y)`, `hold({ left, right, jet, down, place })`, `held`, `window`, `kept` (`take()` and `put(kept)`: the whole game and every particle, for a play begun at a stage), `passed` (what the post pass is handed), `settings`, `snapshot(withLevel)` and `water()` (the whole game and where its water lies, as text, for `tools/wander.mjs` alone); and for the front of
 house `shell`, `start()`, `pause()`, `resume()`, `again()`, `menu()`, `ghost`, `ghostDrawn`, `save`,
-`run`, `splits`, `quality`, `governor`, and `record` (`{ recording, sent, sending, off }`: the session as it would be posted, the posts the server kept, and whether posting has stopped). `tools/browser.mjs` opens the game for a tool (with `recordings: dir` its server keeps the page's session there; without, as every tool but the recording's own opens it, the one post is answered 204 and the page posts no more),
+`run`, `splits`, `quality`, `governor`, `offline` (`{ state, version, kept }`: `state` one of `none`, `installing`, `ready`, `waiting`, `refused`; `version` the active worker's, `kept` what `persist()` answered), and `record` (`{ recording, sent, sending, off }`: the session as it would be posted, the posts the server kept, and whether posting has stopped). `tools/browser.mjs`'s `open` takes `workers`, `root` (a folder to serve in place of the repo's), `base` (the path the game is at under it), `compress` (text answered gzipped) and `address` (a page already served: no server of ours), and gives back `server`, `origin` and `loaded` (the milliseconds from the address to `window.sluice`); **service workers are blocked in every tool's browser unless it asks for `workers`**. It opens the game for a tool (with `recordings: dir` its server keeps the page's session there; without, as every tool but the recording's own opens it, the one post is answered 204 and the page posts no more),
 straight into play with the quality held at 2 unless asked for `title` or `governor`, and
 adds `waitGame(seconds)` and `waitFor(fn, seconds)`, which wait on the game's clock. Time
 is not yet stepped from a test: the page runs its own frames, and a tool waits for the
@@ -371,7 +387,10 @@ Every path a new thing can reach:
   over its way out, a two-tile hatch with one open tile over it, so that it carries a floater out fed or not.
 - **A sweep leaves the game as it found it.** The stuck hunt keeps the whole game at the start
   of a stage's sweep and puts it back after it, and after any set-down that changes what the
-  play depends on (a lever turns each time it is walked into, met or not). A stage the play's
+  play depends on (a lever turns each time it is walked into, met or not; a block that is set
+  is taken back by a set-down in it, and the hunt cannot press `place`: what a part has `set`
+  is read with the rest since 2026-11-21, when one such set-down drained level twelve's second
+  lock for every place asked after it). A stage the play's
   own check failed before is not swept. A stale kept state
   stops a play begun from it and names what moved (`--stale` begins from it all the same).
 - **A lesson learned on the liquid becomes a rule.** A kind's rule may say `lint(part, level,
@@ -417,6 +436,21 @@ Every path a new thing can reach:
   game's rules, the ghost and the proof never read a setting.
 - **A phone:** every on-screen button is 48 CSS pixels or more and inside the safe area; a
   new button or readout is put through `tools/phone.mjs`. Upright, the game is paused under a card.
+- **A file the page loads from anywhere but `src/**/*.js`, `art/` and `icons/` is not in a release** (a font, a stylesheet, a JSON, a module under another
+  folder) **until `listShipped` in `tools/ship.mjs` takes it in**, and offline it would be missing. `tools/offline/dry.mjs` plays with the server stopped and
+  fails on a failed request: a new kind of file is put through it.
+- **The worker takes a release whole or not at all, each file held to its hash,** so anything at the host that rewrites a file as it is served (minifying, an
+  injected snippet) stops every install. The worker is a classic script that reads only `SHIP`: an `import` in it breaks the release. A response is kept with the
+  network's own headers (Netlify sends brotli), which Chromium serves back right; Safari is not tried. After a deploy that changes what ships, read the live site:
+  `sw.js` names the version and each file it lists can be held to its hash (`node tools/offline/dry.mjs --at https://aqua.ooer.com/`).
+- **A new release reaches a player on the launch after the one that finds it:** the browser looks for a new worker only after the page has loaded, so that launch
+  runs the old release and the next takes the new one at the title, with one reload. A level being played is never reloaded, and a first install never reloads.
+- **No tool runs behind a worker.** `http://localhost` registers none, and the tools' browser refuses a registration, so with `?worker` a tool's page says
+  `refused`: only `tools/offline/dry.mjs` asks for `workers`. A phone reaching the dev server over HTTPS asks for `sw.js`, which the dev server does not have,
+  and says `refused`. `serve.mjs` serves any `root` and may gzip (`compress`), for tools; the dev server is as it was.
+- **On a phone or a pad (`pointer: coarse`) the loading picture is fixed to the whole viewport and cropped from its centre** (the user's choice, 2026-11-21,
+  over the top), `z-index` 1: over the thumbs' buttons, under the upright card at 2; the game stays 16 by 9 under it. On a desk it is the frame's size
+  (`tools/house.mjs`); `tools/phone.mjs` holds the phone's.
 - **A tool begins with `import './steady.mjs'`** (by its own path): Node 23.4 can hang for
   ever in `process.exit()` while its background compiler is busy, and that import turns it off.
 - **Three ways to run:** `?dry` (sensors all zero), `?soft`, and the GPU. And `?flat`.
@@ -644,28 +678,85 @@ Every path a new thing can reach:
   **The magnet draws a gem through a false wall that covers only the way in:** the golden gem, level with its hatch and three tiles in, came
   out through the rock to a player on the vine's leaf beside it, the wall not found. Its chamber is now a shaft with the way in under its
   roof and the gem at its foot (57 pixels from a body in the hatch, where the magnet reaches 44), and the gem's `lint` refuses the first drawing.
-- **Level fourteen, Hoist, is five rides** (`src/levels/fourteen.js`, 64 by 180, floors at rows 172, 144, 110, 88 and 58 and the terrace at 36; its header says each
-  finding with its numbers; a hold is `HOIST_HOLD=180 HOIST_HOLD_ONLY=1`). **A throw is 170 to 250 particles, whatever the bucket** (an 8 by 6 and a 10 by 9 put the
-  same into a catch), so what a tipper lifts it lifts a step at a time: a well read from its first hundred particles and kept deep and narrow rises a lift 2 to 2.5
-  tiles a throw, and a pan the far side of four tiles takes 240 a throw. **A leak does not hold a throw** (a grate in a well's floor lets 170 a second through, and
-  water spread thin dries), so nothing sinks again, and a ride that is not undone must not leave a player below it: the hall of the last room is a cave
-  whose only opening is the pan's column, and a player who is off the pan when it rises falls into the pit under the column (28 rows, one tank lifts 7), which has
-  a corridor out of its foot and a lift (`lift5`, wired from the fountain's door) up the terrace to its top, taken in ten starts of ten from the hall's ledge and
-  from the pit's floor (`node tools/hoist-trap.mjs`, and the play's last beat, `the pit's way up`; the stage has a `from` on the ledge, and `valve4` among its `worked`, since
-  a goal in the rooms below cannot be gone back for from the terrace). Three sprouts, one in the first room's well, one in the raft room's gap pit and one on the
-  tipper's ledge, each stands where water runs in the ordinary course, and the play ends with every one in flower. The tipper's `lint` wants a drain on the path of its throw, which a closed well has none of: the throws land on a tray that
-  is the mouth of a pipe whose spout is in the well, with a drain at its brim. **A lift's travel is the shaft's** (the proof works a well full and a lift to all of its
-  travel), and a well that stops short carries the rider part way, which is enough when a burn takes them the rest. **A raft's stream in flight lifts it:** a pipe with a
-  `rate` of 160 (700 and more in flight lifted it 10 to 12 tiles with no block) holds it at a step (3.4 tiles in a shaft eight wide, 1.4 in four), and a late player does
-  not catch a raft that is a burn's reach up, so the gap and the deck are at the hatch and the block is set first. **A raft that is up stays up, so the water must
-  stand deep:** in a shaft eight wide it stood 10 tiles under a deck at the top and a fallen player was out of a burn's reach (the stuck hunt, five of five); four wide
-  with a tank 12 by 10 it stands 29 tiles deep, and the hunt, which still reports the cave outside the shaft (a walk, a hatch, a float with the jet left alone and a
-  burn, in that order, are beyond its random flights), is answered by a recovery flown by hand (4 starts of 5). A raft's tank must lay more than it reads full at
-  (`T.raftFull` and a twentieth): its `lint`.
-  **A fountain's spray falls into a pan's open bowl and sinks it** (490 to 600 particles in five seconds): a pan beside a fountain's head has a wall that holds
-  water between them (glass, with a hatch two tiles tall for the player; a grate in the wall's line passed the water on and a hatch at the nozzle's side was walked
-  through by the rider), and the player's own weight sinks the near pan 2.4 tiles at a `need` of 450. **A level's sections paint in the order written, and a later
-  `cut` wipes an earlier fill:** the shell of the top is cut first.
+- **Level eleven, Glacier, is the first level of ice** (`src/levels/eleven.js`, 64 by 180, five rooms down; its header says each finding with
+  its numbers; a hold is `GLACIER_HOLD=180 GLACIER_ONLY=n`). **A store the player burns must melt whole:** one laid wall to wall in a rock bowl
+  with a hole four tiles wide melted through it left two thirds of itself standing (strips held by rock at one end are not slivers) and a hole's worth of water, which crosses a
+  flat tunnel only as a surge (a block set first filled the bucket in 5 s; set 30 s after the burn, nothing in 60 s, since the rain that comes
+  back lies as a film on the ice's top). **A column four tiles wide with air a tile each side (a bowl of six) is all slivers once holed** and
+  goes in about a second, and its rain falls straight down its shaft: a block set late sends the water in 4.5 to 4.9 s. **A weir wants more water
+  than a finite store has** (two three-tile weirs pile 768 particles before anything passes; a store of 1,152 sent nothing late), so the
+  tunnel has none and holds with the block short (fill 0.10 in 190 s). **A plug is cut from a floor or a shelf, never from a hover:** walking
+  into one with the ember and the jet feathered takes 6.1 s, more than a tank's hover (a corridor twelve tiles over a floor has a shelf at its
+  mouth and a pillar to refill on). **A pit more than a tank under the room it was entered by is one way** unless it has steps, and a player's
+  own jet melts ice they hover over (a flight to a store's top burnt it through): a play lands beside a store and walks onto it. **Ice with
+  a dye frozen in it is drawn in the dye** (`tinted` in `src/pictures/ice.js`: it was blue), and a wheel that wants green is fed by yellow
+  that falls from a lip two tiles past a wall, over its zone, or the rules' flood sees it come to nothing. **A slab in a pan weighs where the
+  pan is:** with the pool of the other pan within a tenth of it the door stands at 0.46 to 0.48, and burnt, the slab's water leaks and the door
+  is open (0.9) in 6.7 to 8.8 s; `back: null` on it, or its water falls back as rain into the pan and weighs again. A gem beyond the exit's box is
+  not taken: touching it ends the game.
+- **Level twelve, Tidewater, is a climb by locks** (`src/levels/twelve.js`, 64 by 180; its header says each finding with its numbers). **A lock is a
+  shaft four tiles wide that the player floats up, and its water need only stand 15 tiles, not 28:** a held burn from the surface climbs the other 19.8, so a
+  lock of 2,480 particles (a float's box 21 tiles tall, `high` 0.9, a tank 9 by 10 inside) does what 5,200 would, and each lock has a tank of its own (15,288
+  particles in all). **The float stops a pumped pipe, not the tank:** the tank is wired from a valve and pours into the pipe's mouth in the floor, the pipe is
+  pumped by the float (`pump: 'float1'`) and lays at the lock's foot; a reading of 0.92 stood at 15.2 tiles, filled in 6 to 8 s. The pipe's lint says water
+  laid over its own spout has nowhere to go: **a one-tile `DRAINPIT` in the shaft's far wall, over the float's line, is an overflow the water never reaches**
+  and silences it (the kit is not changed). **A lock leaks through a gap in its floor, two tiles square over a pit and a drain, and the drain returns the
+  water to the tank:** a loop at the pump's rate holds the lock at 0.06 of its box until a block is set from inside the gap, which then fills in 8 to 12 s; a
+  body that brushes the block takes it back, so the play hovers over it in the shaft until the water is up, and **the spout throws `down`, not across the
+  gap** (a stream across it held the player up at the floor). **A tide is a lock whose floor is two tiles of `bars` wired from a float that calls `'drain'`,
+  over a drain whose grate is right under the bars:** a pit under it shuts a player in; the tank's pipe has `rate: 300`, since unlimited it fills faster than
+  the door empties. Its period was 10.6 s (10.1 to 11.1 over ten turns, open 1.8 s) in a shaft four wide and 21 tall; a basin 6 by 6 under a mouth of two,
+  whose floor is a door over a pipe's mouth, turned every 4.1 to 4.8 s, and each high water dumps about 1,000 particles at the last lock's foot. **The proof
+  takes a player to be in the water with the lowest bed whose columns they are over,** and a `pit` has no bed: the last lock is a float that drives nothing
+  (`pit` now lints a float lower down in its columns). **A falling tide drags a body to the floor, past a lever there:** the lever at the shaft's foot may be
+  thrown by a descent, so a play checks its state first. A float's box is the proof's water to its top and the real water stands a third lower: the margin
+  is the burn. **A tank whose lid is a terrace's floor hangs by struts that go up through the sky:** the terrace is a row higher than a sixth climb would put
+  it, so the last tank has rock over it. Its fourth room asks nothing (the plan's "two locks, one water" went with the one body of water): the user's to say.
+- **Level thirteen, Ballast, is the first level of the treadle and the crate** (`src/levels/thirteen.js`, 64 by 180: a terrace in the sun and five rooms down
+  a spine of closets at the east, each from the second with a strip at the west; its header says each finding with its numbers; a hold is `THIRTEEN_HOLD=180
+  THIRTEEN_ONLY=1`). **A plate's `work` presses it once and it lets go within a second of the search's steps,** so a stage past a door a plate holds begins
+  `from` the player landed beyond it (and an `aside` stage in such a room comes before the door is opened, a stage of its own, since the stuck hunt sets the
+  player down on the floor trapdoor the play has opened and they fall), and such a door is nine tiles from the plate's end or more (`treadle`'s lint says so:
+  a board stopped passing a walker 32 pixels on and was shut 70 pixels on). **A crate shut in with the player is a lock:** a strip whose only way out is a
+  hatch at the floor is shut by a crate shoved flush against it (a body on the crate's lid is a tile too high for a hatch two tiles tall), so the wall has a
+  doorway of plain air three tiles tall higher up as well, and a player at the low hatch on the closet side shoves the crate back; the plate a crate is wanted
+  on is flush against a wall at one end, where it stays for good. **A block in a drain's gap does not make a trough flood:** the water is a fixed inventory (a
+  lost particle is back in its tank in one to three seconds) and a whole tank comes down in a rush, which floated the crate over the sill with the gap open
+  (3.5 tiles deep open and 4.0 shut from a tank twelve by eight; 1.5 and 1.9 from twelve by four with a mouth one wide; a two-wide gap swallowed about sixty a
+  second). What worked is six's and eight's way: the gap is in a slab over the drain, the stream falls through it and is lost, and the block sends it along a
+  tunnel to a hole over the trough (nothing in the trough with the gap open for 180 s; 2.2 tiles deep with the block set; the crate over the sill in 11 s and
+  left on the plate when the block was taken back, 10 starts in 10). A mouth two tiles wide over the shaft leaked 300 to 550 particles into the trough with
+  the gap open (the stream backs up over the drain and comes through its grate) and one start in nine left the crate afloat on the sill for ninety seconds:
+  the mouth is one tile wide. A tank must hold what the shaft and the pools between the weirs keep (700 particles were all kept there; 2,000 gave the trough
+  700, 3,000 gave it 2.2 tiles). **The rules' flood sees no board** (a `bars` is no tile): a floor hole a board shuts is listed in the block's `plan` as a
+  group of its own, which the flood takes as shut and which no player reaches. **A tank pours whole at a touch, and a few drops of one dye turn all of the
+  other they meet,** so a plate that opens a tank is on no walk (the player's, in the fourth room, is in the top of a platform two tiles up), and the dyes
+  meet at the end of a shelf and not in a pool, which kept the green (one pass over the plate wound the wheel for good). **A flight is a leg of a tank:** a
+  climb, a crossing and a hover is more than one, and each leg ends on a perch, hovered over and then landed on; and a stream's column is not hovered in from
+  a floor fourteen rows under it: the block is set from the top of the grate wall, beside the column.
+- **Level fourteen, Hoist, is five rides** (`src/levels/fourteen.js`, 64 by 180, floors at rows 172, 144, 110, 88 and 58 and the terrace at 36; its header
+  says each finding with its numbers; a hold is `HOIST_HOLD=180 HOIST_HOLD_ONLY=1`). **A throw is 170 to 250 particles, whatever the bucket** (an 8 by 6 and a
+  10 by 9 put the same into a catch), so what a tipper lifts it lifts a step at a time: a well read from its first hundred particles and kept deep and narrow
+  rises a lift 2 to 2.5 tiles a throw, and a pan the far side of four tiles takes 240 a throw. **A leak does not hold a throw** (a grate in a well's floor
+  lets 170 a second through, and water spread thin dries), so nothing sinks again, and a ride that is not undone must not leave a player below it: the hall of
+  the last room is a cave whose only opening is the pan's column, and a player who is off the pan when it rises falls into the pit under the column (28 rows,
+  one tank lifts 7), which has a corridor out of its foot and a lift (`lift5`, wired from the fountain's door) up the terrace to its top, taken in ten starts
+  of ten from the hall's ledge and from the pit's floor (`node tools/hoist-trap.mjs`, and the play's last beat, `the pit's way up`; the stage has a `from` on
+  the ledge, and `valve4` among its `worked`, since a goal in the rooms below cannot be gone back for from the terrace). Three sprouts, one in the first
+  room's well, one in the raft room's gap pit and one on the tipper's ledge, each stands where water runs in the ordinary course, and the play ends with every
+  one in flower. The tipper's `lint` wants a drain on the path of its throw, which a closed well has none of: the throws land on a tray that is the mouth of a
+  pipe whose spout is in the well, with a drain at its brim. **A lift's travel is the shaft's** (the proof works a well full and a lift to all of its travel),
+  and a well that stops short carries the rider part way, which is enough when a burn takes them the rest. **A raft's stream in flight lifts it:** a pipe with
+  a `rate` of 160 (700 and more in flight lifted it 10 to 12 tiles with no block) holds it at a step (3.4 tiles in a shaft eight wide, 1.4 in four), and a
+  late player does not catch a raft that is a burn's reach up, so the gap and the deck are at the hatch and the block is set first. **A raft that is up stays
+  up, so the water must stand deep:** in a shaft eight wide it stood 10 tiles under a deck at the top and a fallen player was out of a burn's reach (the stuck
+  hunt, five of five); four wide with a tank 12 by 10 it stands 29 tiles deep, and the hunt, which still reports the cave outside the shaft (a walk, a hatch,
+  a float with the jet left alone and a burn, in that order, are beyond its random flights), is answered by a recovery flown by hand (4 starts of 5). A raft's
+  tank must lay more than it reads full at (`T.raftFull` and a twentieth): its `lint`. **A fountain's spray falls into a pan's open bowl and sinks it** (490
+  to 600 particles in five seconds): a pan beside a fountain's head has a wall that holds water between them (glass, with a hatch two tiles tall for the
+  player; a grate in the wall's line passed the water on and a hatch at the nozzle's side was walked through by the rider), and the player's own weight sinks
+  the near pan 2.4 tiles at a `need` of 450. **A level's sections paint in the order written, and a later `cut` wipes an earlier fill:** the shell of the top
+  is cut first.
 - **What the player holds.** `game.kit` (gifts) and `game.pack` (the jetpack's numbers as
   multiples of `T`'s). A level's `assumes` and a stage's `holds` change what
   `tools/reach.mjs` proves.
@@ -786,6 +877,20 @@ baseline or a tolerance. Each was seen to fail with a bug put back.
   held 20 of 20 there and 2 of 2 on the CPU adapter, the ice's 10 of 10 and 3 of 3. Twenty of twenty says only that what is
   left is rarer than about one run in seven. And the pipe's check holds the tank's film at twice the most a tank was measured to keep
   (`POUR.keeps`): the old bar, that most itself, stood three particles over what these tanks kept and was never seen to fail.
+- **The installed game has run on no phone and in no Safari.** The worker and the picture's cover were seen only in headless Chromium: not whether Safari
+  serves a response kept with compressed headers, not Safari's `100dvh` or a fixed picture under its toolbar, not two tabs at once. Whether any browser grants
+  `persist()` is not known (headless Chromium says false). Netlify's Node 22 was not run here (the folder is the same from 20.17 and 24.21). With a notch the frame
+  overhangs the bottom safe-area inset by 1.4 pixels, as it did before. A first visit fetches every file twice (the page's load and the worker's own), about 1.7 MB
+  as sent in all from the check's gzipping server (Netlify's brotli was not weighed). Part 5 of `plans/installed.md` (the user installs it on an iPhone or iPad and an Android phone, turns the network off and plays) is not done.
+  Read 2026-11-21, and not tried: WebGPU is on by default in Safari on iOS 26 and iPadOS 26 and not before (WebKit, "News from WWDC25",
+  https://webkit.org/blog/16993/news-from-wwdc25-web-technology-coming-this-fall-in-safari-26-beta/; the gpuweb implementation table agrees), so an older
+  device gets the page's own message. A web app added to the Home Screen on iOS has its own counter of days of use for Safari's seven-day cap (WebKit,
+  https://webkit.org/blog/10218/full-third-party-cookie-blocking-and-more/, updated 2020); that its storage is apart from Safari's, so that a save made in a
+  tab may not follow to the installed app, is firt.dev's table, not Apple's (https://firt.dev/notes/pwa-ios/); WebKit's own storage post
+  (https://webkit.org/blog/14403/updates-to-storage-policy/) says only that quota is the same and that a Home Screen web app helps a request to persist. The same
+  table says iOS ignores the manifest's `orientation` and `display: fullscreen` (fullscreen falls back to standalone), and a WebKit bug on a truly
+  fullscreen installed app (https://bugs.webkit.org/show_bug.cgi?id=264220, found through 280181, closed as its duplicate in 2026) is the nearest Apple-side word on
+  fullscreen, and none on `orientation`: the upright card and the Home Screen window stand in, and none of it is confirmed by Apple or by a device.
 - **Motion is unseen.** Every picture looked at was a still.
 - **The report's thresholds were set on made-up recordings and two real sessions** (2026-11-15: a
   clean play of level one, and one with a dry tank burnt five times by the first valve). What a
@@ -826,6 +931,11 @@ anything else lands, and is said to the user with the check's name and its numbe
 gives up: `main` may hold a change the CPU adapter would have refused (its readings come 12 steps
 late, and a slow frame may have no step of the game in it) for as long as nobody asks, and a report
 does not say the slow machine was tried unless it was.
+
+**A push to `main` is a Netlify build and a public deploy,** within a few minutes: `node tools/ship.mjs` with Node pinned to 22 in `netlify.toml`, which
+publishes `dist/` alone. A failed build leaves the last deploy up (Netlify's docs, cited in `netlify.toml`). After a landing that changes what ships (a file the
+ship tool lists, `index.html`, the worker), the live `sw.js` is read, and `node tools/offline/dry.mjs --at https://aqua.ooer.com/` run, by whoever merges.
+`npm run land` runs `tools/offline/dry.mjs` among the page checks when `index.html` or another file of the page changes, and by itself when the worker, the ship tool or the page's side of it does.
 
 **A check that fails once and passes when run again is said, not hidden,** in a landing run or a full one. The check
 that failed is named in the report and in the plan it belongs to, with its numbers, and the

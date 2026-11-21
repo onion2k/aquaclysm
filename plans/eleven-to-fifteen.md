@@ -1,6 +1,6 @@
 # Eleven to fifteen: ice, a tide, weight, rides, and the last level
 
-State: building, part 4 of 9. P, G, K1 and K2 are done: the ember, the float valve and the treadle were built side by side on 2026-11-21, each by a builder on Sonnet in a worktree, and landed together. The next things are L11 and L14 (which need G), L12 (K1) and L13 (K2), when the user asks for them.
+State: building, part 7 of 9. P, G, K1, K2, L11, L12 and L13 are done: Glacier, Tidewater and Ballast were built side by side on 2026-11-21, each by a builder on Sonnet in a worktree, and landed together. L14, Hoist, was built beside them and went back to its builder: its report named two places a player had only a restart from. L15 is cut when Hoist has landed, and asked for apart.
 
 Agreed by the user in plan mode on 2026-11-21. Drawn up that day from `main` at `b579e14`, on
 Fable 5.2 (the house rule says a plan is made on `opus`; the session could not change its model,
@@ -73,9 +73,9 @@ Decided by me, each written so it can be said no to:
 - [x] G. The gift (the ember, 2026-11-21)
 - [x] K1. The float valve, a new kind (2026-11-21)
 - [x] K2. The treadle, a new kind, and the crate made ready for a level (2026-11-21)
-- [ ] L11. Glacier: down, through ice (needs G)
-- [ ] L12. Tidewater: up, by locks and a tide (needs K1 and G)
-- [ ] L13. Ballast: down, by weight (needs K2 and G)
+- [x] L11. Glacier: down, through ice (2026-11-21)
+- [x] L12. Tidewater: up, by locks and a tide (2026-11-21)
+- [x] L13. Ballast: down, by weight (2026-11-21)
 - [ ] L14. Hoist: up, by rides (needs G)
 - [ ] L15. Sluice: up, then the ride down (needs all of the above)
 
@@ -94,6 +94,15 @@ past the pivot" (12% 6% 17% 11% 21%), which had failed the same way in the float
 held when run again alone there. Counted alone and turn about it held 6 of 6 on `main` and 6 of 6 on the branch, the first four
 throws the same to the per cent on both: it is none of these three parts' doing, and `CLAUDE.md` says so under _What is not held_.
 The treadle's own landing run never had the machine, and the ember's own held all twelve of its checks.
+
+**L11, L12 and L13 landed together on 2026-11-21,** merged into one branch with `main` at `e0b3af0` and held by one landing run
+(43 min 13 s, 28 checks, every one held at the first asking: a new level changes the registry, so the run plays every level, and
+one run for three levels is the cost of one). Each was replayed once by the session that merged it before the run (313.8, 303.4
+and 289.7 s). What that session changed is under L12 ("What reviewing it found"); Ballast went back to its builder once, for two
+sprouts that stood where no water comes (all three now stand in the third room's trough and flower together). Left as built and
+the user's to say: Tidewater's fourth room, which asks nothing; Glacier's third room, one store over one shaft where the plan drew
+two chutes; Ballast's block, set once where the plan held three, and its `plan`'s second group, a floor hole no player reaches,
+listed so that the rules' flood takes a board as shut. Not tried for any of the three: the CPU adapter, a phone, a person.
 
 **If the user plays six to ten first,** what `node tools/watch.mjs` reads off those sessions is
 read before L11 is drawn, and this plan is brought up to it.
@@ -345,6 +354,25 @@ so each room's ice is one field made whole); a hole's worth of meltwater against
 
 Out of scope: ice the player makes; a level-wide field; a pool floated back up as the way on.
 
+**What building it found (Glacier, 2026-11-21, on the GPU, built on Sonnet in a worktree; the numbers are in the level's header):**
+
+- **A store the player burns must melt whole, and a free-standing column does.** A store 12 wide laid wall to wall in a rock bowl, with a hole four tiles wide melted through it, left two
+  thirds of itself standing (strips held by rock at one end are not slivers) and what a hole's worth gave a bucket depended on when the block was set: before the burn the bucket
+  of 220 filled in 5 s, 30 s after it nothing came in 60 s (the rain that comes back lies on the ice's top). A column four tiles wide in a bowl of six, air a
+  tile each side, is all slivers once holed and goes in about a second, and a block set late then sends the water in under five seconds. So the plan's "store
+  over two chutes" is one store over one shaft, and **the block chooses between the drain and the bucket** (the gutter of levels six and eight, with no weirs: two
+  of them pile 768 particles, and a store holds 512 to 1,152). A block short for 180 seconds left the bucket at 0.00 (three starts).
+- **Yellow frozen in ice was seen blue,** and thaws yellow. The ice's picture is now drawn in the dye (`tinted` in `src/pictures/ice.js`: a picture and no rule); the
+  wheel that wants green stood while either dye was alone and wound, to 0.90 or 0.92 in 19.7 to 20.8 s, when the ember let the yellow out and it fell with the water.
+- **A plug is cut from a floor.** Walking in with the ember and the jet feathered, a plug three tiles by two goes in 6.1 s; a hover at room five's plug, twelve
+  tiles over the floor, spent a tank without melting it. Room five's corridor has a shelf at its foot and a pillar to refill on, and the ice's `lint` now holds that
+  a plug for the ember has a floor at its foot (`tools/lint/ember.js`, a third made-up level). A pit twenty tiles under the room it was entered by is one way
+  (a tank climbs 158 pixels): room four's has two steps.
+- **Ice weighs in a pan where the pan is.** A slab of 256 at level in the left pan against 242 of water in the right held the door at 0.46 to 0.48 for 180 seconds (three
+  starts), and burnt, the pan leaked and the door opened in 6.7 to 8.8 s. The slab says `back: null`, or its water falls back into the pan as rain and weighs again.
+- Not as planned: room three has no second chute and the second block is a spare; the dyes' run is cut from the run's own side (the ember reaches a plug from either);
+  a new mural, `weight`.
+
 ### L12. Tidewater: up, by locks and a tide
 
 `src/levels/twelve.js`, `tools/plays/twelve.mjs`. The start is at the foot in the cave and the
@@ -372,6 +400,36 @@ twenty seconds or under); what a drained lock leaves for the float to call back.
 Out of scope: the raft and the crate; dyes, unless a room cannot be held without telling its two
 waters apart; a tide the player sets.
 
+What building it found (2026-11-21, on the GPU): **a lock need only stand 15 tiles deep**, not 28, since a held
+burn from the surface climbs 19.8 more: one lock is 2,480 particles (a float box 21 tiles tall, `high` 0.9, which reads
+0.92 at 15.2 tiles), so every lock has a tank of its own (9 by 10 inside, 2,500 to 3,400) and the level lays 15,288, not
+one body carried up by pumped pipes: that plan was dropped, and with it "two locks, one water" in the fourth room, which
+is a plain lock whose tank the third room's lever opens (a departure). **The float stops a pump, not a tank:** the tank
+is wired from a valve, its stream falls onto a pipe's mouth in the floor, the pipe is pumped by the float and lays at
+the lock's foot; it fills in 6 to 8 s. The pipe's lint says water laid over its own spout has nowhere to go, which a
+lock is for: a one-tile overflow drain in the shaft's far wall over the float's line silences it without a change to
+the kit. **The leak is the line:** a gap in the lock's floor over a drain that returns to the tank holds the lock at 0.06
+of its box for ever (the pump's loop), and a block set in it fills the lock in 12 s; the plan's "chamber that fills
+early" was not built (a sealed chamber stays full when the block comes, and a leaking one cannot hold). **The tide is a
+lock** with a floor of `bars` on a `'drain'` float and a pipe at `rate: 300`: 10.6 s a turn (10.1 to 11.1), open 1.8 s; with
+a pit under its floor it shut the player in. The last lock's tide is a basin 6 by 6 under the mouth, turning every 4.1 to
+4.8 s over the mouth of a pipe; its lock leaks and a block holds it, and the lock is at its line 7 s after the block (two tides: the leak loop keeps most of the tank in flight, so it is not "a step a tide", which is a departure). The proof floats a
+player in the water with the lowest bed over them, which a `pit` (bed for ever) loses: the last lock is a float that
+drives nothing, and `pit` lints one over a float. The numbers are in `CLAUDE.md`.
+
+What reviewing it found (2026-11-21, the session that merged it): the last room's tank had its lid in the terrace's
+floor and its struts went up through the sky, so the terrace is a row higher (`F[6]` 31), with the proof and the play
+held again. The play's last beat began in the fifth room with its valve shut, where its stage says the last lock is
+filled, and the stuck hunt asked for the exit from there: room five's work is in the beat before. The builder's hunts
+(three, the last crashed two stages short) each said valve3 or lever3 was lost from the second room's floor; the kept
+game had the block in hand and the lock at 0.04, a set-down in the gap having taken the block back, and the hunt
+cannot press `place`. The hunt now reads what a part has `set` with what a set-down may change
+(`touchState` in `tools/wander/along.js`, with a check in `tools/wander/check.mjs` seen failing), so the kept game is
+put back: `node tools/wander.mjs --gpu --level twelve --minutes 0` then found nothing, every stage swept, 574 of 582
+places asked from (8 left alone: inside something solid, or sealed off). The play asks for every flower (3 of 3).
+**The fourth room asks nothing:** it is a lock the third room's lever filled. The user's to say whether it is given
+the second lock the plan drew, which the particles allow (15,288 laid and 2,480 a lock).
+
 ### L13. Ballast: down, by weight
 
 `src/levels/thirteen.js`, `tools/plays/thirteen.mjs`. Down from a terrace in the sun. Water runs
@@ -393,6 +451,26 @@ Measured first: K2's three questions of the crate, in this level's own trough; a
 against the walk across room two (so that standing alone cannot be enough).
 
 Out of scope: two crates in one room; a crate carried between rooms; a treadle the proof must time.
+
+What building it found (2026-11-21, on the GPU, built on Sonnet in a worktree; `src/levels/thirteen.js`'s header has each with its numbers):
+
+- **The rooms went down a spine of closets with a strip each,** not the plan's rooms as drawn: the player lands in a closet at the east and the trapdoor to the next room is in its floor, wired from the
+  strip's plate or wheel at the west, past a wall with a hatch at the floor. A trapdoor and a plate forty tiles apart makes standing alone not enough: a two-tile board wired from a plate stopped passing a walker
+  32 pixels from the plate's end and was shut 70 pixels on (tools/kinds/thirteen.mjs, in the quick check), and `treadle`'s lint now says a door a plate holds is nine tiles from its end or more.
+- **A block in a drain's gap did not flood the trough.** The water is a fixed inventory (a lost particle is back in its tank in one to three seconds) and a whole tank comes down in a rush: with the gap open the
+  trough stood 3.5 tiles deep and with the block 4.0, the crate crossing in both; at 1.5 and 1.9 from a smaller tank it still did. The block is in the gap in a slab over the drain instead, as six's and eight's
+  are, and sends the stream along a tunnel to a hole over the trough: open, the trough is dry for 180 s (with the tank's mouth one tile wide; two wide the stream backed up over the drain and 300 to 550 particles came
+  through its grate); set, 2.2 tiles deep, the crate over the sill in 11 s and left on the plate flush with the grate wall when the block was taken back, 10 starts in 10 cold and 6 in 6 with the valve open first
+  (tools/kinds/thirteen/trough.mjs). That is a departure from the plan's "a block in its drain's gap".
+- **A crate flush against the hatch wall shuts the player in.** A hatch is two tiles tall and a body on the crate's lid is a tile too high for it; the wall has a doorway of plain air three tiles tall higher up as
+  well, found by the proof, and a player at the low hatch shoves the crate back (tools/kinds/thirteen.mjs, seen failing with the doorway filled in).
+- **A plate's `work` lets go within a second in the search,** so a stage past a plate's door begins `from` the landing beyond it. The rules' flood sees no board, so a floor hole a board shuts is listed as a group of
+  the block's `plan`.
+- **A tank opened by a plate pours whole at a brush, and a few drops of one dye turn all of the other.** The fourth room's first drawings were wound by one pass over the player's plate; the dyes now meet at the end
+  of a shelf, and the player's plate is in the top of a platform two tiles high, on no walk: with only the crate's plate held the wheel read 0.000 for 180 s in 20 starts of 20, and standing on the platform winds it in 7.7 s.
+- **The false wall is in the third room, behind the drain's end,** not reached from the flood: a hatch above a held burn's reach from the floor was reachable from the tank's top.
+- Held 180 s with one thing short: rooms one, two, three and five 3 starts of 3 each, room four 20 of 20. Five clean plays (four at speed 4 in 289.7 to 290.6 s, one at speed 1 in 288.7 s) with every gem and the
+  golden one, the false wall an aside stage of its own; the stuck hunt and the frame time are in the report. Not played by a person.
 
 ### L14. Hoist: up, by rides
 

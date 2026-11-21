@@ -4,7 +4,7 @@
 // the wet; and where the flame is on it, a sheen of water, a warm glow, and cracks. All of it is drawn from the field's own cells, so
 // a hole melted in it is a hole in the picture. Its rule is in `src/parts/ice.js`.
 import { CELL } from '../level.js';
-import { C } from '../palette.js';
+import { C, LIQUID } from '../palette.js';
 import { hash, seen, runs, outline } from './common.js';
 import rule from '../parts/ice.js';
 
@@ -38,6 +38,11 @@ const see = (hex, a) => `rgba(${parseInt(hex.slice(1, 3), 16)},${parseInt(hex.sl
 // tells ice with water in it, which runs when it is melted, from ice with none, which does not.
 const DRY = [null, C.white, see(C.rime, 0.95), see(C.rime, 0.9), see(C.rime, 0.82), see(C.rimeShade, 0.85), C.white, see(C.rime, 0.95), C.rimeShade, see(C.rimeShade, 0.85), C.steel, see(C.rimeShade, 0.95), see(C.rimeShade, 0.9)];
 const WET = [null, C.white, C.rime, C.cyan, C.blue, C.blue, C.white, C.cyan, C.navy, C.blue, C.navy, C.sky, C.navy];
+// Ice with yellow or green frozen in it is that colour (what is frozen is what melts, and the dyes are told by it before they are let go),
+// under the same white face, in the tones of the liquid itself (`LIQUID` in src/palette.js) and a darker one for its shade.
+const tinted = (l, dark) => [null, C.white, C.rime, l.band, l.deep, l.deep, C.white, l.band, dark, l.deep, dark, l.body, dark];
+const WETS = { water: WET, yellow: tinted(LIQUID.yellow, C.rust), green: tinted(LIQUID.green, LIQUID.green.deep) };
+const CUTS = { water: C.navy, yellow: C.rustDark, green: LIQUID.green.deep };
 // What is laid over the body: a glint cut across it, white with a shade under it so it reads as a
 // cut in a hard face, a bubble, and, where the flame is on it, a sheen of water that grows as it
 // warms, and cracks. The warmth itself is the light (`iceMelt`), which the post pass lays over the
@@ -63,7 +68,7 @@ function crack(x, y) {
   if (h % 3 === 0 || hash(band, Math.floor(y / 12)) % 4 === 0) return false;
   return x === band * 16 + 4 + (h % 8) + ((y >> 2) & 1);
 }
-function body(f, wet) {
+function body(f, wet, liquid = 'water') {
   const had = DRAWN.get(f);
   if (had && had.stamp === f.stamp) return had;
   const pw = f.w * CELL;
@@ -97,7 +102,7 @@ function body(f, wet) {
       tone[py * pw + px] = t;
     }
   }
-  const rects = runs(tone, pw, ph, x0, y0, wet ? WET : DRY);
+  const rects = runs(tone, pw, ph, x0, y0, wet ? (WETS[liquid] ?? WET) : DRY);
   // A glint, a short stroke slanting up to the right, in some of the squares of sixteen pixels,
   // where the stroke is all in the body; and in wet ice a bubble in some others. Placed by the
   // level's pixels, so that ice melting around one does not move it.
@@ -112,7 +117,7 @@ function body(f, wet) {
       const gx = sx + 3 + (h % 8) - x0;
       const gy = sy + 4 + ((h >> 3) % 8) - y0;
       if (h % 3 !== 2 && [0, 1, 2, 3].every((k) => inBody(gx + k, gy - k))) {
-        const cut = wet ? CUT.wet : CUT.dry;
+        const cut = wet ? (CUTS[liquid] ?? CUT.wet) : CUT.dry;
         over.push([x0 + gx, y0 + gy + 1, 2, 1, cut], [x0 + gx + 2, y0 + gy, 1, 1, cut], [x0 + gx + 3, y0 + gy - 1, 1, 1, cut]);
         over.push([x0 + gx, y0 + gy, 2, 1, GLINT], [x0 + gx + 2, y0 + gy - 1, 1, 1, GLINT], [x0 + gx + 3, y0 + gy - 2, 1, 1, GLINT]);
       } else if (wet && h % 3 === 2 && inBody(gx, gy) && inBody(gx + 1, gy + 1)) {
@@ -192,7 +197,7 @@ export default {
     if (view.inking) return;
     const f = p.f;
     if (!f.left || !seen(view, f.x * CELL - 1, f.y * CELL - 1, f.w * CELL + 2, f.h * CELL + 2)) return;
-    const b = body(f, !!p.wet);
+    const b = body(f, !!p.wet, p.liquid);
     draw(ctx, b.ink);
     draw(ctx, b.rects);
     draw(ctx, b.over);

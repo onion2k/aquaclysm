@@ -1,6 +1,6 @@
 # Installed: the game on a phone's home screen, played with no network
 
-State: building. Parts 1 and 2 of 5 landed 2026-11-21.
+State: built. Parts 1 to 4 of 5 landed 2026-11-21: the live site keeps itself and plays with no network in a headless Chromium. Part 5 is the user's: no phone has seen it.
 
 Agreed by the user in plan mode on 2026-11-21. Drawn up that day from `main` at `ed4718a`, on
 Fable 5.2 (the house rule says a plan is made on `opus`; the session could not change its model,
@@ -131,7 +131,7 @@ Parts 1 and 2 share no file and may be built side by side. Each lands on `npm ru
   headless browser with no request failed. Not held: the worker in a real browser (no page
   registers it until part 3; it has run only in `node:vm`, and that a response rebuilt with the
   network's headers is kept and served as it should be is part 3's page check to say).
-- [ ] **3. The page keeps itself and takes a new release at the title.** New: `src/offline.js`,
+- [x] **3. The page keeps itself and takes a new release at the title.** New: `src/offline.js`,
   `tools/offline/dry.mjs`. Changed: `src/main.js` (wiring, `sluice.offline`), `serve.mjs` (a
   `root` to serve, the repo's if not said), `tools/browser.mjs` (workers blocked unless asked,
   a `root`), `tools/offline.mjs` (the rule with a stand-in container: no worker in the browser,
@@ -142,12 +142,43 @@ Parts 1 and 2 share no file and may be built side by side. Each lands on `npm ru
   is started by a press, the tuning panel opens (a module fetched late), with no request failed;
   then a second folder with one byte changed is served, and two loads later the page runs the new
   version with one cache left. `--at <address>` runs the first half against a live address.
-- [ ] **4. The project file and the README say it.** `CLAUDE.md`: the commands, the layout (the
+  **Landed 2026-11-21, merge `32892cb`** (also `tools/land.mjs`, the map's new entries). `npm run
+  land` held on the branch merged up to `main`, every check, in 55 min 18 s. What a real browser
+  showed that Node's stand-ins had not:
+  - **A new release is found only after the page has loaded,** so the launch that finds it runs
+    the old one and the next launch takes it at the title and reloads once: the plan's "two loads
+    later". A level started between the take and the change of control is not reloaded either.
+  - **A response kept with the network's own headers is served back right** in Chromium: a kept
+    module says `content-encoding` and the compressed length over a decoded body, and every file
+    fetched through the worker is its hash, gzipped by the check's server and by Netlify (which
+    sends brotli). The worker is as it was. Safari is not tried.
+  - **A browser that blocks workers refuses the registration,** so a tool's page says `refused`
+    where it is asked with `?worker`, and `none` everywhere else.
+  - `serve.mjs` answers `index.html` for any path ending in `/`, and takes `compress`;
+    `tools/browser.mjs`'s `open` takes `workers`, `root`, `base`, `compress` and `address`.
+  The live site, with `node tools/offline/dry.mjs --at https://aqua.ooer.com/` after Netlify's
+  build (18 lines, all held): `ready` with version `6091a17ac94aaa35`, one cache holding 138 of
+  138 files; then with the network cut the title, a level started by a press, the panel, and
+  level two by its address, 265 of 265 responses the worker's and none failed. 5.7 s to
+  `window.sluice` from the network and 0.09 s from the cache, headless and dry. `persist()`
+  answered false there, as headless Chromium does. Not held: any phone, Safari, two tabs at once.
+- [x] **4. The project file and the README say it.** `CLAUDE.md`: the commands, the layout (the
   worker, the shipped folder, Netlify, that a merge to `main` is a deploy), the test API, the edge
   cases (a file the page loads from outside `src/`, `art/` and `icons/` is added to the list; no
   tool runs behind a worker; `?worker`), and under _What is not held_ what part 5 has not yet said.
   `README.md`: how it is installed on each phone. Then `tools/offline/dry.mjs --at
   https://aqua.ooer.com/` against the live site.
+  **Landed 2026-11-21.** `CLAUDE.md` has the commands, _The release_ under Layout, `sluice.offline`
+  and `open`'s new options in the test API, five edge cases, a paragraph under _How a change lands_
+  and a bullet under _What is not held_; `README.md` has "Play it, and keep it on a phone", a
+  draft for the user to edit. Looked up that day, each with its source in `CLAUDE.md`: WebGPU is
+  in Safari from iOS and iPadOS 26 (WebKit); a Home Screen web app has its own counter for the
+  seven-day cap (WebKit); that its storage is apart from Safari's, and that iOS ignores
+  `orientation` and `display: fullscreen`, are a third party's table and a WebKit bug, not Apple's
+  word. Chrome's install wording is Google's help page's and was seen on no device. Seen by the
+  one who merged: the dev server's page asked for a worker says `refused`. `node
+  tools/offline/dry.mjs --at https://aqua.ooer.com/` held again, 19 lines, against version
+  `6091a17ac94aaa35`, which this part does not change (nothing it touches is shipped).
 - [ ] **5. The user installs it** on an iPhone or iPad and an Android phone, turns the network
   off, and plays a level; and says whether the picture's crop is right on the device.
 

@@ -109,28 +109,42 @@ export const SPEED = 4;
 // liquid, and its readings come back later counted in steps, as on the CPU adapter. `waitGame` and
 // `waitFor` look at the game's clock N times as often, so they wait as finely in the game's time as
 // at 1; and the tool it gives back says the speed it asked for. 1 is the page as it is.
-export async function open({ mode = 'soft', level = null, query = '', viewport = { width: 960, height: 540 }, context = {}, title = false, governor = false, speed = 1, loading = false, recordings = null } = {}) {
+//
+// Service workers are blocked in the tool's browser (`serviceWorkers: 'block'`: the browser has the API and
+// every registration is refused, as Playwright's own option does it) unless a tool asks for them with `workers`,
+// so that no tool but the offline page check (tools/offline/dry.mjs) ever runs behind one. `root` is a folder to
+// serve in place of the repo's (a release made by tools/ship.mjs), `base` the path the game is at under it
+// ('/' unless said: '/games/sluice/'), and `compress` answers text gzipped, as the live site does. `address` opens a page
+// that is already served (the live site's), with no server of ours: `level`, `query` and the rest go on it as ever.
+export async function open({ mode = 'soft', level = null, query = '', viewport = { width: 960, height: 540 }, context = {}, title = false, governor = false, speed = 1, loading = false, recordings = null, workers = false, root = undefined, base = '/', compress = false, address = null } = {}) {
   const slot = mode === 'soft' ? await softSlot() : () => {};
-  const server = await serve(0, { recordings });
+  const server = address ? null : await serve(0, { recordings, root, compress });
   const args = ['--autoplay-policy=no-user-gesture-required'];
   if (mode === 'dry') args.push('--disable-gpu');
   else args.push('--enable-unsafe-webgpu');
   if (mode === 'soft') args.push('--use-webgpu-adapter=swiftshader');
   const browser = await chromium.launch({ channel: 'chromium', args });
-  const page = await browser.newPage({ viewport, ...context });
+  const page = await browser.newPage({ viewport, serviceWorkers: workers ? 'allow' : 'block', ...context });
   const errors = [];
   page.on('console', (m) => m.type() === 'error' && !m.text().includes('404') && errors.push(m.text()));
   page.on('pageerror', (e) => errors.push(e.message));
   const pin = governor || /(^|&)quality=/.test(query) ? '' : 'quality=2';
   const flags = [mode === 'gpu' ? '' : mode, title ? '' : 'play', loading ? '' : 'hold=0', pin, level === null ? '' : `level=${encodeURIComponent(level)}`, speed > 1 ? `speed=${speed}` : '', query].filter(Boolean).join('&');
-  await page.goto(`http://localhost:${server.address().port}/?${flags}`);
+  const origin = address ? new URL(address).href.replace(/[?#].*$/, '') : `http://localhost:${server.address().port}${base}`;
+  const began = Date.now();
+  await page.goto(`${origin}?${flags}`);
   await page.waitForFunction(() => window.sluice, null, { timeout: 60000 });
+  const loaded = Date.now() - began;
 
   const read = (fn, arg) => page.evaluate(fn, arg);
   const gameTime = () => read(() => sluice.game.time);
   const poll = 250 / speed;
   return {
     page,
+    server,
+    origin,
+    // The milliseconds from the address asked for to `window.sluice`.
+    loaded,
     errors,
     speed,
     read,
@@ -154,7 +168,7 @@ export async function open({ mode = 'soft', level = null, query = '', viewport =
     shot: (path) => page.screenshot({ path }),
     async close() {
       await browser.close();
-      server.close();
+      server?.close();
       slot();
     },
   };

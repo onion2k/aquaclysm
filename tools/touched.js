@@ -39,6 +39,7 @@ const PAGE = {
   pad: 'pad.mjs',
   kept: 'kept/dry.mjs',
   watch: 'watch/dry.mjs',
+  offline: 'offline/dry.mjs',
   pilot: 'pilot.mjs',
   panel: 'panel.mjs',
   hear: 'hear.mjs',
@@ -123,9 +124,10 @@ const RULES = [
   [/^tools\/kept\/(?:keep|page)\.js$/, () => ['kept', 'plays'], 'keeping a game, which the plays do'],
   [/^tools\/play\.mjs$/, () => ['plays'], 'the tool every play runs in'],
   [/^tools\/(?:steady|bound|loading|rules|lint|golden|jet|down|slots|sparks|drawn|shapes|levels|reach|touched|land)\.m?js$|^tools\/golden\.json$|^tools\/kept\/check\.mjs$|^tools\/wander\/|^tools\/watch\.mjs$|^tools\/watch\//, () => [], 'a check in Node, which the quick check runs'],
-  // The release (plans/installed.md): the worker and the tool that ships it are held by tools/offline.mjs, in Node, in the quick check;
-  // the worker is not a module of the game and no page loads it yet, and netlify.toml is read by Netlify alone.
-  [/^src\/worker\.js$|^tools\/(?:ship|offline)\.mjs$/, () => [], 'the release and its worker, which tools/offline.mjs holds in the quick check'],
+  // The release (plans/installed.md): the worker, the tool that ships it and the page's side of it are held in Node by tools/offline.mjs, in
+  // the quick check, and in a real browser, served gzipped from a sub-path, by tools/offline/dry.mjs (`offline`); netlify.toml is read by Netlify alone.
+  [/^src\/(?:worker|offline)\.js$|^tools\/ship\.mjs$|^tools\/offline\/dry\.mjs$/, () => ['offline'], 'the release, its worker and the page that keeps itself, in a page'],
+  [/^tools\/offline\.mjs$/, () => [], 'a check in Node, which the quick check runs'],
   [/^netlify\.toml$/, () => [], "Netlify's own file, which no check runs"],
   [/^tools\/(?:look|perf|pour|wander)\.mjs$|^tools\/perf\.json$/, () => [], 'a tool no check runs'],
 

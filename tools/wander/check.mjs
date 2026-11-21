@@ -482,6 +482,33 @@ const at = (level, x, y) => {
 }
 
 {
+  // A block taken back is the set-down's doing. Level six with a block set at the first place its plan names and the player gone from it, so that it is
+  // armed: set down in the block, the forecast says the block's list of places changed, and the kept game is put back for the places after; set down clear
+  // of it, nothing. The hunt cannot press `place`, and a block taken back by one set-down once drained what it held for every place asked after it (level
+  // twelve: valve3, the third room, lever3 and valve5 "lost" from four stages running, each from the second room's floor with its lock at 0.05).
+  const level = buildLevel('six');
+  const g = createGame(level);
+  const z = new Float32Array(PROBES * 4);
+  const [tx, ty] = level.parts.find((p) => p.kind === 'block').plan[0][0];
+  const inGap = { x: (tx + 1) * TILE - T.playerW / 2, y: (ty + 1) * TILE - T.playerH / 2 };
+  Object.assign(g.player, { ...inGap, vx: 0, vy: 0 });
+  step(g, {}, z, z, T.step);
+  Object.assign(g.player, { ...inGap, vx: 0, vy: 0 });
+  step(g, { place: true }, z, z, T.step);
+  const set = g.byId.blocks.set.length;
+  Object.assign(g.player, { x: level.start.x, y: level.start.y, vx: 0, vy: 0 });
+  for (let i = 0; i < 5; i++) step(g, {}, z, z, T.step);
+  const s = relink(level, parsePlain(toPlain({ snapshot: snapshot(g) })).snapshot);
+  const dry = blank(level);
+  const work = createGame(level);
+  const onBlock = predictSettle(level, work, s, dry, inGap);
+  const clear = predictSettle(level, work, s, dry, { x: s.player.x + 2, y: s.player.y });
+  check('a block is set in a gap of level six, and stays set with the player gone from it', set === 1 && s.parts.find((p) => p.id === 'blocks').set.length === 1, `${set} set`);
+  check("set down in a block that is set, the block taken back is the set-down's doing, and the kept game is put back after it", onBlock.changes.some((c) => c.what === 'blocks set' && c.now === 'none'), JSON.stringify(onBlock.changes));
+  check('and set down clear of it, nothing changes', !clear.solid && !clear.changes.length, JSON.stringify(clear.changes));
+}
+
+{
   // A place is left alone only where no player can be, or where putting the game back could not give
   // back what the set-down took: a place whose set-down is forecast to open a valve is asked from, and
   // put back; one inside the rock, or sealed off, is left alone.
