@@ -1,6 +1,6 @@
 # Installed: the game on a phone's home screen, played with no network
 
-State: building. Part 2 of 5 landed 2026-11-21; part 1 is built and waits on the user's word on its crop.
+State: building. Parts 1 and 2 of 5 landed 2026-11-21.
 
 Agreed by the user in plan mode on 2026-11-21. Drawn up that day from `main` at `ed4718a`, on
 Fable 5.2 (the house rule says a plan is made on `opus`; the session could not change its model,
@@ -92,7 +92,7 @@ its width, where the lettering takes 70% (read off the picture by eye; the build
 
 Parts 1 and 2 share no file and may be built side by side. Each lands on `npm run land` green.
 
-- [ ] **1. The loading picture covers a phone's screen.** `index.html` (styles only),
+- [x] **1. The loading picture covers a phone's screen.** `index.html` (styles only),
   `tools/phone.mjs`. The crop is taste, so it is shown first: `tools/look.mjs --phone` with
   `?hold=8` at 844 by 390, 667 by 375 and 1180 by 820, before and after, sent to the user, and
   `object-position` set from what they say. Check: the phone check's "the loading picture, at both
@@ -100,6 +100,16 @@ Parts 1 and 2 share no file and may be built side by side. Each lands on `npm ru
   and at an iPad's 1180 by 820, the frame still inside the safe area, and the card over the picture
   when upright; seen failing on today's styles. `tools/house.mjs` goes on holding that on a desk
   the picture is the frame's size.
+  **Landed 2026-11-21.** Shown to the user at the three sizes, today's, cropped from the top and
+  from the centre; they chose the centre (`object-position: 50% 50%`), which on a phone of 844 by
+  390 cuts the top of the lettering's splash, and is the same picture as the top's at the other
+  two sizes. The check ("the loading picture, covering the whole screen") failed 15 lines with the
+  styles taken out and holds with them: the picture's box the viewport to the pixel at 667 by 375
+  and 844 by 390 with no notch and one on either side, and at 1180 by 820; over the thumbs'
+  buttons; under the card when upright. With no WebGPU the message shows over nothing (by hand,
+  not in the check). Found and left: with a notch the frame overhangs the bottom inset by 1.4
+  pixels, as it did before. Not seen on any phone: Safari's `100dvh` and a fixed picture under
+  its toolbar are part 5's to say.
 - [x] **2. The shipped folder, its worker, and Netlify publishing it.** New: `tools/ship.mjs`
   (exports `ship(to, { from })`; `npm run ship`), `src/worker.js`, `tools/offline.mjs`,
   `netlify.toml` (`command = "node tools/ship.mjs"`, `publish = "dist"`, Node pinned). Changed:
