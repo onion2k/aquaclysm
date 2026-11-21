@@ -1328,7 +1328,7 @@ console.log("-- a level's size is the level's own");
   const said = checkLevel(asked);
   check('a level whose tiles and mask are not as long as its size says is refused by name', said.length === 2 && said.every((w) => w.startsWith('level "long"')) && /tiles/.test(said[0]) && /mask/.test(said[1]), said.join(' | '));
   // The tall levels say 64 by 180 (level six is the first); every other is the size a level has when it says nothing.
-  const TALL_LEVELS = ['six', 'seven', 'eight', 'nine', 'ten'];
+  const TALL_LEVELS = ['six', 'seven', 'eight', 'nine', 'ten', 'thirteen'];
   check('and every level there is says its size: 180 by 64, the size a level has when it says nothing, or 64 by 180 for a tall one', LEVELS.every((l) => JSON.stringify(l.build().size) === JSON.stringify(TALL_LEVELS.includes(l.id) ? sizeOf(64, 180) : sizeOf())), LEVELS.map((l) => `${l.id} ${l.build().size?.w} by ${l.build().size?.h}`).join(', '));
 }
 
