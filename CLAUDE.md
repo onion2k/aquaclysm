@@ -16,7 +16,7 @@ is being grown; _What is not held_ is long.
     node serve.mjs            the game at http://localhost:5190 (or $PORT); every session played from it is kept in recordings/
     npm run check             the quick check: every module parses, then steady, rules, lint, golden, jet, down, unstick, slots, sparks, drawn, shapes, reach of every level (its
                               stages on worker threads), the wander's Node check, the recording's two (tools/watch/check.mjs, server.mjs), a level of another size (tools/tall.mjs), the check of the map below, and every kind's Node check, tools/kinds/<k>.mjs
-                              (156 s on 2026-11-15, with five levels; 201 s on 2026-11-19, with seven levels, one to seven
+                              (156 s on 2026-11-15, with five levels; 201 s on 2026-11-19, with seven levels, one to seven; 255 s on 2026-11-21, with ten)
     npm run land              what a change waits for before it lands: the quick check, then the checks that hold the files it touched
                               since origin/main (tools/touched.js says which), the liquid ones on the GPU, with the time each took.
                               --list says what would run and why and runs nothing; --all runs every one (26 min on 2026-11-15);
@@ -534,7 +534,10 @@ Every path a new thing can reach:
   over the gems and dissolved in eight dithered steps over `wallFade` seconds of the game's clock, cut at once with motion still
   (`view.motion`). It paints nothing into the level's art, which `tools/drawn.mjs` allows a part whose `own` has `frames`, `x`
   and `y`; it has no ink of its own, and a metal tile beside it shows a pixel of the cover's ink. A level that wants a hidden
-  gem's glint seen covers the way in alone and leaves the gem outside the box. Level eight uses it, for its golden gem.
+  gem's glint seen covers the way in alone and leaves the gem outside the box, **and the gem's `lint` then asks that no place a player
+  fits, clear of the box and within the magnet's reach of the gem, has a clear line to it through the box** (it asks what the game's
+  `inLine` asks, from every place a cell apart): such a gem is put round a corner from the way in, or further than the magnet reaches.
+  Levels eight and ten use it, each for its golden gem.
 - **Level eight, Counterweight, is the first level of the scales** (`src/levels/eight.js`, its header says each finding with its numbers).
   **A door wired `from` a pair of scales is their needle:** it is as far open as the tilt, so a two-tile door passes a player at a tilt of 0.85
   (13.6 of 16 pixels; 0.8 is shut) and a level pair (0.5) leaves it shut, which is the whole of the lesson. **A pan lowered to its stop leaves
@@ -571,7 +574,9 @@ Every path a new thing can reach:
   the player lands**, a `bars` box in a two-wide hole (bars come down from the top of their box, so shut they are a floor, and a player falls
   through only when they are 0.94 wound out): the first try put it in the pit's floor beyond the drain, and the pit's whole waterfall went down
   the chute and filled the next room's pan (so a hole in a floor takes whatever falls on it, and a room's door is where no water falls, with
-  the run of its water away from it). **A pan under a gap fills the gap's player:** after `place` the body falls out of the gap into the pan,
+  the run of its water away from it). **And the landing under a door in a floor is drained wall to wall:** the third room's lever is on the
+  way back to its door, so a player going home throws it off again, the stream runs on over its drain and down the open door, and the west
+  end of the foot, shut in by a hatch with no drain, held 1,274 particles two minutes on and floated the player over the hatch to the gap. **A pan under a gap fills the gap's player:** after `place` the body falls out of the gap into the pan,
   floats in its water and stops its leak, so the play leaves the gap sideways at a held height over the pan's rim (`setBlock`'s `out`), and a
   pan under a slab has `travel` 1 (at 2 a raised rim leaves 16 pixels, a body and two). **A vine fed through a pipe drinks 15 particles a
   second and not 48** (spout ten tiles off along the floor, a pipe passes what comes into its mouth), so its `need` is 14 and not 24, and a
@@ -581,7 +586,10 @@ Every path a new thing can reach:
   a one-tile wall or an eight-tile one the column took no player to its head in 8 tries of 8 (it throws them over the top of the wall), with
   a 27-tile pillar 4 of 8 stood on the ledge in 5 seconds, and placed on the nozzle it held 30 tiles to within 3 in 4 of 4. Nothing on the
   right hangs on a thing the left can undo: the pump's well keeps its green when the foot's block is taken back, the fountain is wired from
-  a wheel that has wound, the pipe's vine from a vine.
+  a door a wound wheel holds open, the third room's door from a vine, which never shrinks, and the sixth room's tanks from a valve.
+  **The magnet draws a gem through a false wall that covers only the way in:** the golden gem, level with its hatch and three tiles in, came
+  out through the rock to a player on the vine's leaf beside it, the wall not found. Its chamber is now a shaft with the way in under its
+  roof and the gem at its foot (57 pixels from a body in the hatch, where the magnet reaches 44), and the gem's `lint` refuses the first drawing.
 - **What the player holds.** `game.kit` (gifts) and `game.pack` (the jetpack's numbers as
   multiples of `T`'s). A level's `assumes` and a stage's `holds` change what
   `tools/reach.mjs` proves.

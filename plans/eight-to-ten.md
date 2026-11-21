@@ -606,6 +606,85 @@ vessel unfed, it is, and that is said; if not, it is as eight's.
 Out of scope: ice, the tipper, the raft, the crate, a lift; a way through the dividing wall; a
 ride on a pan; a change to any kind's rule beyond a new lint with its made-up level.
 
+**Built on 2026-11-20 and 21,** by a builder on Sonnet in a worktree, in seven commits (`359ff9f`
+to `08d06cc`), and read by the session that merged it, which found two faults the builder's
+proofs had passed, mended both and wrote one as a rule. The pump held, so the fallback (tanks of
+room five's own) was not used. As this section draws it, but for these:
+
+- **It is built in 118 of its 180 rows;** the lower 62 are rock. `tools/rules.mjs` holds a tall
+  level to 64 by 180, and the level was not made a new size for it.
+- **The way down a room is a door in the floor where the player lands,** not a door in a wall:
+  the left half is 28 tiles wide and a doorway wants an alcove. Bars shut are a floor, and pass a
+  falling player at 0.94. The first drawing put room one's in its pit's floor, and the pit's whole
+  waterfall went down the chute and opened room two's door untouched; so each left room is
+  entered and left at its west, with the run of its water away from the door.
+- **Room three's door opens when its vine is full,** not at 0.85: a floor door passes at 0.94,
+  which is 33 of 35 tiles. The question of a wall door wired from a vine was not asked.
+- **The climbs are 35 tiles,** since the left half takes 101 rows and the fountain 30.
+- **The water tanks of room one and of the foot are opened by a wheel that wants yellow,** as
+  nine's is, not by the valve: wired alike, one start of two had the well green and the pump at
+  0.4 in 18 seconds with no block set.
+- **The pump's wheel is in a gallery beside the vine's shaft,** seen from room three through the
+  glass, not in the shaft's roof.
+- **The scales are small:** room six's arm 5 and travel 2, room two's travel 1 under its slab.
+- **Room one is nine's fourth room as drawn, not mirrored.**
+- **A door wired from a vine and a door over a vine's top were not measured in made-up levels:**
+  they were read from the rules and then played.
+
+What it measured first, on the GPU: a well 8 by 4 fills with about 1,100 green (`out` 0.41) and
+its pump passes 165 to 185 particles a second; the green is green again within a tile of the
+spout, and a wheel three tiles under it is wound 8 to 13 seconds after the pump begins; with no
+block the pump did not turn in 120 seconds. A fountain rising 30 in a shaft 28 wide wants a
+pillar the whole way up its side: walked into a low wall it carried nobody to its head in 8
+tries, and with a pillar of 27 tiles 4 of 8 stood on the ledge in five seconds. A vine fed
+through a pipe drinks about 15 particles a second, not 48, so its `need` is 14. Sensors 21 of
+32, sources 12 of 16, 17,534 particles. The GPU's time for a frame: 4.96 ms, beside level six's
+4.90 and 4.87.
+
+What the merging session found and mended, each with a check seen to fail first:
+
+- **The magnet drew the golden gem out through the false wall.** The chamber was four rows tall
+  with its way in level with the gem and only the way in covered, so the gem's rule about a
+  hidden place said nothing. A player standing on the vine's leaf beside the hatch had the gem
+  come to them through the rock, the wall not found: in Node from anywhere across the shaft in
+  8 to 18 steps, and in the play with the old chamber put back. The chamber is now a shaft ten
+  rows tall with its way in under its roof and the gem at its foot, 57 pixels from a body in
+  the hatch where the magnet reaches 44, still seen through the pane from room two. **The gem's
+  `lint` now refuses a gem that would be drawn through a hidden place** from anywhere a player
+  fits outside it, with a made-up level in `tools/lint/falsewall.js`; it refused level ten as
+  the builder drew it and is silent on the nine other levels.
+- **The west end of the foot flooded.** Room three's lever is on the way back to its door, so
+  the play, and any player going home, throws it off again; the stream then runs on over its
+  drain, down the open door and into the west end of the foot, which the gap's hatch shut in
+  and nothing drained: 1,274 particles in two minutes and rising. The player floated there, too
+  high to walk through the hatch to the gap. The play at real time failed on it (no block set),
+  and from a kept start 3 runs of 6 did; the builder's plays and the landing run had passed with
+  720 to 880 particles standing. The floor there is now drained wall to hatch, and the play
+  holds that it is dry underfoot. No rule was written for it: the rules' flood does not follow
+  water that runs on over a drain, which `plans/tall.md` already says is owed.
+- **The proof's stages said less than they meant:** room six's tanks and vine are opened by the
+  valve under room two, and were worked only from the pump's stage. They are worked from room
+  three's, so "the chamber is not reached yet" is proved with that vine grown.
+
+Proved by: `checkLevel` silent; `node tools/reach.mjs --level ten`, all seven stages, the chamber
+its `aside`, the golden gem out of reach at every stage before the pump's; the play on the GPU
+after the mends, three at speed 4 (won at 300.2, 301.6 and 315.0 seconds) and one at speed 1
+(302.9), every gem, the golden one and all three sprouts each time; held 180 seconds with one thing short, each begun alone from a kept start: room one 20
+starts in 20 and the foot 20 in 20 (the builder's, before the mends), the foot again 3 in 3 after
+them, rooms two, three and six 3 in 3 each; the stuck hunt after the mends, 12.3 minutes, 458 places asked from and none lost, "found
+nothing" (the places it left alone, 63, were inside a shut door or a pan). Room two's right pan turns
+green by itself by 180 seconds, as eight's does, and its door does not care.
+
+Landed on `npm run land`: LAND.
+
+Not known: the CPU adapter, any phone, how it is by hand. A body standing beside room three's
+pipe mouth slows the vine to 10 tiles in 65 seconds. Room six is cramped, and a step into the
+hole beside its pans drops the player down room five's shaft. The fountain takes a player up
+when they walk into its pillar, and not always at the first try (the play allows itself four).
+The medals are a script's with five waits of thirty seconds in it. Whether "sealed" at two
+tiles under a slab (room two's first pans) is a pilot's trouble or a player's was not asked:
+the scales' rule allows two tiles and level eight has them.
+
 ## Read again, 2026-11-20
 
 Asked for by the user, after level seven and three rounds of mends had landed (`a309a78` to

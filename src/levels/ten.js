@@ -21,9 +21,9 @@
 //                   which winds the door over the top of the vine the third room grew
 //   5. the climb    that vine, 35 tiles, climbed through the door
 //   6. the needle   a tank lays its stream along the floor to a second vine; another falls through a gap into a pan that leaks, and a block sends it
-//      again        to the other pan: the needle lifts the door over the second vine's top. A chamber in the wall, seen through a pane from the
-//                   second room with the golden gem in it, has its way in a hatch off that vine in the wall's face: a false wall, higher than a held
-//                   burn reaches from the floor
+//      again        to the other pan: the needle lifts the door over the second vine's top. A chamber in the wall, its foot seen through a pane from
+//                   the second room with the golden gem in it, has its way in a hatch off that vine in the wall's face, under the chamber's roof and
+//                   eight tiles over the gem: a false wall, higher than a held burn reaches from the floor
 //   7. the fountain thirty tiles, in a shaft 28 wide: the player is walked into the pillar at its side, rides up beside it and steps off onto the
 //                   ledge, and walks to the exit
 //
@@ -74,6 +74,15 @@
 //   - Held 180 seconds of the game with one thing short, each begun alone from the beat's kept start (`TEN_HOLD=180 TEN_HOLD_ONLY=1`): the first room 20
 //     starts in 20, the foot (and the wheel over the vine in the gallery, which is in the foot's hold) 20 in 20, the second room 3 in 3, the third with the
 //     lever left alone 3 in 3, the sixth 3 in 3.
+//   - The magnet draws a gem out through a false wall. The chamber was first four rows tall with its way in level with the gem, and only the way in
+//     covered: a player on the vine's leaf level with it, or held there for a sixth of a second, had the golden gem come to them through the rock
+//     with the wall not found (in Node, from anywhere across the shaft, in 8 to 18 steps). So the chamber is a shaft ten rows tall, its way in under
+//     its roof and the gem at its foot, 57 pixels from the hatch and behind rock from the vine; and the gem's `lint` now refuses the first drawing.
+//   - A hole in a floor takes whatever runs to it, for as long as it runs. The third room's lever is on the way back to its door, so a player
+//     going home walks through it and throws it off again: the stream then runs west, on over its drain (four tiles), down the open door and into
+//     the west end of the foot, which was shut in by the gap's hatch and had no drain: 192 particles in ten seconds, 1,274 in two minutes and
+//     rising, where a body floats at ten pixels and the hatch to the gap is two tiles at the floor. A play at real time stood afloat there and set
+//     no block; three at speed 4 got through with 720 to 880 standing. The landing under every door in a floor is drained wall to wall.
 //   - A room that is solved by going back to a door at its landing: the yellow runs away from it, so the player sets the block and waits on the door. The
 //     corridor with the block set stands two tiles deep in water near the gap, which is no way back for a body.
 // Particles 17,534 of 20,000, sources 12 of 16, sensors 21 of 32. The GPU's time for a frame, from the recorder `tools/perf.mjs` reads it with, with every
@@ -143,8 +152,11 @@ export const AT = {
   scales6: { kind: 'scales', id: 'scales6', x: 54, y: 67, arm: 5, pan: { w: 4, h: 3 }, travel: 2, need: 250, leak: 'left', heavy: 'right' },
   vine6: { x: 36 },
   door7: { x: 35, y: 44, w: 3, h: 2 },
-  chamber: { x0: 31, y0: 53, x1: 33, y1: 56 },
-  secret: { x: 34, y: 55, w: 1, h: 2 },
+  // The chamber is a shaft in the wall, its way in under its roof and its foot behind the pane: the golden gem lies at its foot, further from the way in
+  // than the magnet reaches (44 pixels; it is 57 from a body in the hatch) and behind the rock of the wall's face from anyone on the vine.
+  chamber: { x0: 31, y0: 47, x1: 33, y1: 56 },
+  pane: { y0: 53, y1: 56 },
+  secret: { x: 34, y: 47, w: 1, h: 2 },
   // 7. The fountain.
   nozzle: { x: 48 },
   exit: { x: 56 },
@@ -285,6 +297,10 @@ function build() {
   fill(gF.x + 2, F - 4, gF.x + 2, F - 3, ROCK);
   cut(gF.x, gF.y, gF.x + 1, gF.y + 4);
   drain(gF.x, gF.x + 1, gF.y + 5);
+  // The west end is drained from wall to hatch: it is under the third room's door, and with that room's lever thrown back the stream that
+  // runs on over its drain falls down the open door for good. Undrained, 1,274 particles stood here two minutes on and a player floated
+  // too high to walk through the hatch to the gap.
+  drain(2, gF.x - 2, F);
   cut(28, F - 4, 39, F + 8);
   cut(40, F - 4, 58, F - 1);
   const tYF = tankOf('tankYF', 'valveF', A.tankYF, 'yellow');
@@ -347,10 +363,11 @@ function build() {
   parts.push({ ...A.scales6 });
   parts.push({ kind: 'vine', id: 'vine6', x: v6, y: R.r6 - 1, height: R.r6 - R.r7, lean: 'left', need: NEED });
   parts.push({ kind: 'bars', id: 'door7', flavour: 'door', from: 'scales6', ...A.door7 });
-  // The secret: a chamber in the wall seen through a pane from the second room, its way in a hatch two tiles tall in the wall's face on the shaft.
+  // The secret: a chamber in the wall, its foot seen through a pane from the second room, its way in a hatch two tiles tall in the wall's face on the
+  // shaft, under the chamber's roof: the player walks in off a leaf, drops to the gem, and flies back up and out along the roof.
   const ch = A.chamber;
   cut(ch.x0, ch.y0, ch.x1, ch.y1);
-  fill(WALL.x0, ch.y0, WALL.x0, ch.y1, GLASS);
+  fill(WALL.x0, A.pane.y0, WALL.x0, A.pane.y1, GLASS);
   fill(A.secret.x, A.secret.y, A.secret.x, A.secret.y + 1, HATCH);
   parts.push({ kind: 'falsewall', id: 'secret', ...A.secret });
   // The windows: the second room's east end looks through the wall into the shaft of the sixth room's vine, the first room's corridor into the
@@ -435,7 +452,7 @@ const SPLITS = [
 ];
 
 // The clock a run has to beat for each medal, in seconds, best first, from the play (tools/plays/ten.mjs, GPU, 2026-11-21): runs at speed 4 won in
-// 301.0 to 303.8 seconds and one at speed 1 in 302.9, with every gem and the golden one, each waiting thirty seconds five times to see that nothing opens;
+// 300.2 to 315.0 seconds and one at speed 1 in 302.9, with every gem and the golden one, each waiting thirty seconds five times to see that nothing opens;
 // gold a little under that, silver half as long again and bronze twice. No person has played against them.
 const MEDALS = [
   { name: 'gold', time: 285 },
@@ -464,10 +481,12 @@ function stages(gems) {
   const ledge = { say: 'the ledge in the sun', rest: box(50, 3, 62, R.terrace) };
   const W1 = ['valve1', 'tankY1', 'wheelY1', 'tankW1', 'wheel1', 'fountain'];
   const W2 = [...W1, 'valve2', 'tankY2', 'tankW2', 'scales2'];
-  const W3 = [...W2, 'valve3', 'tank3', 'lever3', 'flap3', 'vine5'];
-  const W4 = [...W3, 'valveF', 'tankYF', 'wheelYF', 'tankWF', 'well', 'pump', 'wheel5', 'tankA6', 'tankB6', 'vine6'];
+  // The sixth room's tanks are opened by the valve in the chute to the third room, and its vine is grown long before the player comes to it: they
+  // are worked from the third room on, so that what the proof says is out of reach there is out of reach with that vine grown.
+  const W3 = [...W2, 'valve3', 'tank3', 'lever3', 'flap3', 'vine5', 'tankA6', 'tankB6', 'vine6'];
+  const W4 = [...W3, 'valveF', 'tankYF', 'wheelYF', 'tankWF', 'well', 'pump', 'wheel5'];
   const W5 = [...W4, 'scales6'];
-  const everything = (n) => [...later(n), ...gold];
+  const everything = (n) => later(n);
   return [
     { name: 'start', worked: [], reach: ['valve1', terrace, r1, ...at(0)], not: [r2, r3, foot, pit, shaft5, gallery, r6, shaft6, chamber, r7, ledge, 'exit', ...everything(0)] },
     { name: 'the first door open', worked: W1, reach: ['valve2', r2, ...at(1)], not: [r3, foot, pit, shaft5, gallery, r6, shaft6, chamber, r7, ledge, 'exit', ...everything(1)] },

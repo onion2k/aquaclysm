@@ -172,7 +172,19 @@ export function setup({ read, byId, waitGame }) {
       while (out < v.leaves.length && v.leaves[out] !== null) out++;
       return { grown: +v.grown.toFixed(2), full: v.full, leaves: out, foot: Math.round(sluice.sensors[v.slot * 4]), out: +v.out.toFixed(2) };
     }, id);
-  return { steer, f1, px, gem, planned, part, where, fly, walk, state, hover, lane, setBlock, into, climb, take, liquid, vine };
+  // How many particles lie in a box of tiles, the far edges in it: counted from every particle, read off the GPU.
+  const lying = (x0, y0, x1, y1) =>
+    read(
+      async ([x0, y0, x1, y1]) => {
+        const w = await sluice.water();
+        const b = Uint8Array.from(atob(w.cells), (c) => c.charCodeAt(0));
+        let n = 0;
+        for (let cy = y0 * 4; cy < (y1 + 1) * 4; cy++) for (let cx = x0 * 4; cx < (x1 + 1) * 4; cx++) n += b[cy * w.w + cx];
+        return n;
+      },
+      [x0, y0, x1, y1],
+    );
+  return { steer, f1, px, gem, planned, part, where, fly, walk, state, hover, lane, setBlock, into, climb, take, liquid, vine, lying };
 }
 
 export async function opening({ read, waitGame, shot }) {
@@ -307,15 +319,19 @@ export const beats = [
       const open = await waitFor(() => sluice.game.byId.door3.open >= 0.94, 10);
       check('and the door in the floor of the nook is wound out as it grows', open, `door ${await part('door3', 'p.open')}`);
       await shot('3-grown');
-      // The gem in the nook, and back along the floor to the door.
+      // The gem in the nook, and back along the floor to the door: the way west is through the lever, which is thrown back as a player who walks
+      // home through it throws it. The vine keeps what it grew and the door stays open; the stream goes left again, to the sprout and the drain, and
+      // what runs on over the drain falls down the open door to the foot (where the west end is drained for it: the foot's beat holds that).
       await walk(px(8), 30);
+      const back = await read(() => ({ lever: sluice.game.byId.lever3.on, vine: sluice.game.byId.vine5.full, door: sluice.game.byId.door3.open }));
+      check('walked back through, the lever is thrown off again, and the vine and the door it opened stay as they were', !back.lever && back.vine && back.door >= 0.94, JSON.stringify(back));
       check('the gem by the nook is taken', await take(8, 10));
       await fly([{ x: px(3.5), land: true }], 10);
     },
   },
   {
     stage: 'the third door open',
-    async run({ read, waitFor, waitGame, check, shot, byId, f1, px, part, where, fly, walk, take, into, climb, planned, state, liquid, vine }) {
+    async run({ read, waitFor, waitGame, check, shot, byId, f1, px, part, where, fly, walk, take, into, climb, planned, state, liquid, vine, lying }) {
       // The foot. Down the door in the third room's nook, and the chute to the corridor's west end.
       const fell = await fly([{ x: px(3), feet: px(R.foot - 12), drop: true }, { x: px(3.5), land: true }], 16);
       check('the door in the third room lets the player fall to the west end of the foot', fell.ok && fell.feet > px(R.foot - 2), `at ${Math.round(fell.x)}, ${Math.round(fell.feet)}`);
@@ -339,6 +355,10 @@ export const beats = [
       held(dry.wheelY < 0.02 && !dry.water && dry.well === 0 && dry.pump === 0 && dry.wheel5 === 0 && dry.door6 === 0, JSON.stringify(dry));
       check(`with no block set the yellow is lost through the gap: the water tank stays shut and the well, the pump and the door over the vine are still for ${HOLD} seconds`, dry.wheelY < 0.02 && !dry.water && dry.well === 0 && dry.pump === 0 && dry.wheel5 === 0 && dry.door6 === 0, `after ${f1((await read(() => sluice.game.time)) - t0)}s: ${JSON.stringify(dry)}`);
       await shot('4-lost');
+      // The third room's stream has been falling down its open door all this while (its lever was thrown back): none of it stands at the west end of the foot.
+      const west = await lying(2, R.foot - 4, AT.gapF.x - 2, R.foot - 1);
+      const stood = await where();
+      check('what falls down the door from the third room drains away: the west end of the foot is dry underfoot, and the player stands on its floor', west < 150 && stood.on && stood.wet < 0.3, `${west} particles lying west of the gap; ${JSON.stringify(stood)}`);
       // The block, from inside the gap through the hatch in its west wall, and out of it by the east.
       const g = byId.blocks.plan[2][0];
       await walk(px(AT.gapF.x - 2) + 4, 8);
@@ -403,23 +423,40 @@ export const beats = [
   },
   {
     stage: 'the chamber in the wall',
-    async run({ read, check, shot, f1, px, part, where, fly, walk, take, climb, vine }) {
-      // Aside, on the way: the second vine, climbed from its foot to the leaf at the height of the wall's hatch, where the way in is a hatch in what looks like rock.
+    async run({ read, waitGame, check, shot, byId, f1, px, part, where, fly, walk, take, climb, vine }) {
+      // Aside, on the way: the second vine, climbed from its foot to the leaf level with the floor of the wall's hatch, where the way in is a hatch in what
+      // looks like rock. The gem is at the chamber's foot, eight tiles under the way in: stood on that leaf for two seconds, the magnet draws nothing out.
       await walk(px(AT.vine6.x + 1) + 4, 40);
       const before = await read(() => ({ found: sluice.game.byId.secret.found, taken: sluice.game.byId.gem20.taken }));
       check('the false wall is not found yet and the golden gem not taken', !before.found && !before.taken);
-      const r = await climb('vine6', px(AT.chamber.x0 + 1), 90, R.r6 - (AT.chamber.y1 + 1));
-      check('the second vine is climbed to the leaf level with the chamber\'s floor, and walked on into the hatch in the wall', !r.failed, r.failed ?? `${f1(r.took)}s, landed on leaves ${r.landed.join(', ')}`);
+      const leaf = R.r6 - (AT.secret.y + AT.secret.h);
+      const r = await climb('vine6', null, 90, leaf);
+      const gold = byId.gem20;
+      await waitGame(2);
+      const still = await read(() => { const m = sluice.game.byId.gem20; return { x: m.x, y: m.y, taken: m.taken, drifting: m.drifting, found: sluice.game.byId.secret.found, drifts: sluice.log.filter((e) => e.type === 'drift' && e.id === 'gem20').length }; });
+      check('the second vine is climbed to the leaf level with the floor of the hatch in the wall, and the golden gem does not stir for a player who stands there', !r.failed && !still.taken && !still.found && still.drifts === 0 && still.x === gold.x && still.y === gold.y, r.failed ?? `${f1(r.took)}s, landed on leaves ${r.landed.join(', ')}; the gem ${JSON.stringify(still)}`);
+      // On into the hatch, and off its floor down the chamber to the gem at its foot.
+      await walk(px(AT.chamber.x0 + 1) + 4, 8);
       const found = await read(() => sluice.game.byId.secret.found);
       check('walking into the hatch in the wall finds the false wall', found, JSON.stringify(await where()));
-      check('the golden gem in the chamber is taken', await take(20, 8));
+      await fly([{ x: px(AT.chamber.x0 + 1) + 4, land: true }], 8);
+      check('the golden gem at the foot of the chamber is taken', await take(20, 8), JSON.stringify(await where()));
       await shot('6-gold');
     },
   },
   {
     stage: 'the needle up',
-    async run({ read, waitFor, waitGame, check, shot, byId, f1, px, part, where, fly, walk, take, climb, steer }) {
-      // Back along the floor of the chamber to the leaf, and up the rest of the vine, through the door the needle has opened, to the fountain's floor.
+    async run({ read, waitFor, waitGame, check, shot, byId, f1, px, part, where, fly, walk, take, climb, lane, steer }) {
+      // Out of the chamber: up it to the way in under its roof, through the hatch at a held height and onto the leaf beside it, with a full tank first.
+      // Then up the rest of the vine, through the door the needle has opened, to the fountain's floor.
+      const way = px(AT.secret.y + AT.secret.h);
+      await fly([{ x: px(AT.chamber.x0 + 1) + 4, land: true }], 8);
+      await waitGame(2.5);
+      await fly([{ x: px(AT.chamber.x0 + 1) + 4, feet: way - 1, tol: 2 }], 10);
+      await lane(px(AT.secret.x) + 4, way - 1, 8);
+      const out = await walk(px(AT.vine6.x - 1) + 7, 8);
+      const leafed = await where();
+      check('the chamber is left by the way in: up to its roof, through the hatch, and onto the leaf beside it', out.met && leafed.on && Math.abs(leafed.feet - way) <= 1, JSON.stringify(leafed));
       const up = await climb('vine6', null, 90);
       // The top leaf is on the west of the shaft and the floor of the fountain's room on the east, with the open door's width between: a hop.
       if (!up.failed) await fly([{ x: px(37.5), feet: px(R.r7) - 14, tol: 4, pass: true }, { x: px(40), land: true }], 8);
