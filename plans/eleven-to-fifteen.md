@@ -88,6 +88,13 @@ and pushed by whoever merges; a builder never pushes and works on the GPU. Each 
 handed its section here, the three files of its nearest kin (`src/levels/nine.js` for a climb,
 `eight.js` or `six.js` for a descent, `ten.js` for the finale) and their plays.
 
+**G, K1 and K2 landed together on 2026-11-21,** merged into one branch and held by one landing run (49 min 26 s, 34 checks):
+every check held but `kind:routing`, the tipper's throw, "every throw carries: under a fifth of it falls in the first four tiles
+past the pivot" (12% 6% 17% 11% 21%), which had failed the same way in the float valve's own landing run (12% 9% 11% 9% 21%) and
+held when run again alone there. Counted alone and turn about it held 6 of 6 on `main` and 6 of 6 on the branch, the first four
+throws the same to the per cent on both: it is none of these three parts' doing, and `CLAUDE.md` says so under _What is not held_.
+The treadle's own landing run never had the machine, and the ember's own held all twelve of its checks.
+
 **If the user plays six to ten first,** what `node tools/watch.mjs` reads off those sessions is
 read before L11 is drawn, and this plan is brought up to it.
 

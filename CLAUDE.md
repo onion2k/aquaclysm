@@ -723,6 +723,11 @@ baseline or a tolerance. Each was seen to fail with a bug put back.
   the vine shut off half way (4 of 4 alone), and level three's play, at a different beat each time (the gold
   stair, the fountain's ride). A check that fails in a landing run is run again alone before it is believed
   either way, and both results are said.
+- **The tipper's fifth throw stands near its bar.** `tools/kinds/routing/liquid.mjs` asks that under a fifth of each of five throws
+  falls in the first four tiles past the pivot. The first four read 12, 6 to 13, 9 to 17 and 10 to 18 per cent; the fifth read 6 to 16
+  alone (13 runs of 13 held on 2026-11-21, six of them on `main` and seven on a branch, turn about, with the same figures on both)
+  and 21 in two landing runs of two that day, each after forty minutes of other checks. Nothing of the flap or the tipper had changed.
+  It is not mended: whether the bar or the throw is wrong is not known.
 - **The plays of levels two and five were steered once a frame until 2026-11-20, and failed in spells; level one's was worked by
   `hold` and a wait until 2026-11-21.** A frame at four times speed is four steps, and in a spell it was twelve (something else had the GPU), and what a
   frame sees is as late as the frame is long. Level five's player was through the trough's two tiles of water and its hatch floor before a
