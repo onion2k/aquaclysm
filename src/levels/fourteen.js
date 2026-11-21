@@ -46,18 +46,18 @@ export const AT = {
   well1: { x: 29, y: 155, w: 10, h: 7 },
   sprout1: { x: 20 },
   // 2. The raft. The shaft is eight tiles wide and runs from the floor to the third room's floor; its left wall has a hatch the player comes in
-  // by, and inside it, from the left, the valve, the raft's deck, the gap in the floor, and a column the pipe's spout lets its water into.
+  // by, and inside it, from the left, a column the pipe's spout lets its water into, the valve, the raft's deck and the gap in the floor, which is at the hatch.
   shaft2: { x0: 20, x1: 27 },
-  valve2: { x: 26 },
+  valve2: { x: 21 },
   raft2: { x: 23, w: 3 },
-  gap2: { x: 21, y: F[2] },
+  gap2: { x: 26, y: F[2] },
   spout2: { x: 20, y: 114 },
   tank2: { x0: 30, y0: 117, x1: 41, y1: 126, o0: 35, o1: 35 },
   mouth2: { x: 35, y: 131, w: 1, h: 1 },
   sprout2: { x: 20 },
   // 3. The tipper's. The lift at the west, the valve, a tray in the floor that is the mouth of a pipe, and the tipper on its ledge throwing west
   // onto it; the pipe goes under the floor to a well in the rock at the east, which the lift is wired from.
-  valve3: { x: 20 },
+  valve3: { x: 18 },
   lift3: { x: 11, w: 6, travel: F[3] - F[4] },
   tray3: { x: 29, y: F[3] + 4, w: 11, h: 1 },
   tipper3: { x: 40, y: F[3] - 5, w: 6, h: 5, side: -1 },
@@ -78,11 +78,11 @@ export const AT = {
   nozzle: { x: 48 },
   // 5. The pan. Scales over the hall, the rider's pan at the east (x 50 to 55) beside the fountain's ledge, the far pan at the west in a cave with the
   // tipper that fills it and a tank over it; the terrace at the east, over the rider's column.
-  valve5: { x: 52, y: R - 3 },
+  valve5: { x: 52, y: R - 5 },
   scales5: { kind: 'scales', id: 'scales5', x: 30, y: R - 3, arm: 23, pan: { w: 4, h: 4 }, travel: RIDE, need: 450, heavy: 'left' },
   tipper5: { x: 15, y: R - 5, w: 6, h: 5, side: -1 },
   tank5: { x0: 14, y0: 37, x1: 23, y1: 46, o0: 17, o1: 18 },
-  exit: { x: 57 },
+  exit: { x: 59 },
 };
 
 function build() {
@@ -145,6 +145,7 @@ function build() {
     id: 'pipe2',
     mouth: { ...m2 },
     spout: { x: sp2.x, y: sp2.y, to: 'down' },
+    rate: 160,
     path: [{ x: m2.x + 1, y: m2.y + 1 }, { x: 29, y: m2.y + 1 }, { x: 29, y: sp2.y }, { x: sp2.x, y: sp2.y }],
   };
   parts.push({ kind: 'valve', id: 'valve2', x: AT.valve2.x * TILE, y: F[2] * TILE - 16, w: 16, h: 16 }, tank2, raft2);
@@ -248,17 +249,17 @@ function build() {
     [34 * TILE, (F[2] - 3) * TILE, 1],
     [46 * TILE, (F[2] - 3) * TILE, 1],
     [21.5 * TILE, (F[3] + 1) * TILE, 2],
-    [8 * TILE, (F[3] - 3) * TILE, 2],
-    [30 * TILE, (F[3] - 3) * TILE, 2],
+    [6 * TILE, (F[3] - 3) * TILE, 2],
+    [14 * TILE, (F[3] - 7) * TILE, 2],
     [21.5 * TILE, 116 * TILE, 2, true],
     [14 * TILE, (F[4] - 3) * TILE, 3],
-    [26 * TILE, (F[4] - 3) * TILE, 3],
+    [26 * TILE, (F[4] - 2) * TILE, 3],
     [34 * TILE, (F[4] + 2) * TILE, 3],
     [44 * TILE, (F[4] - 10) * TILE, 4],
     [44 * TILE, (R + 3) * TILE, 4],
-    [36 * TILE, (R - 5) * TILE, 4],
+    [45 * TILE, (R - 2) * TILE, 4],
     [52.5 * TILE, (R - 10) * TILE, 4],
-    [58 * TILE, (TOP - 3) * TILE, 5],
+    [57 * TILE, (TOP - 3) * TILE, 5],
   ].map(([x, y, stage, gold], i) => ({ kind: 'gem', id: `gem${i + 1}`, x, y, ...(gold ? { gold } : {}), stage }));
 
   const murals = [
