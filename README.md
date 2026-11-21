@@ -34,10 +34,11 @@ There is no install button in the game. A phone puts it on its home screen the b
 - **iPhone or iPad, in Safari:** open the page, tap Share, choose "Add to Home Screen" (scroll the list if it is not in view),
   leave "Open as Web App" on, and tap Add.
 
-After one visit that has finished loading, the game starts and plays with no network, from the home screen
-or from the browser. A new version is fetched behind the game and arrives on the launch after next: the first launch
-finds it, the second takes it, at the title. A level being played is never reloaded. On an iPhone or iPad the
-installed app may keep its own save, apart from Safari's, so a save made in a tab may not be there.
+Open it once from the home screen with a network and give it a few seconds on the title: the whole game is
+then kept on the phone, and it starts and plays with no network. (A visit in the browser keeps it for the browser;
+on an iPhone or iPad the installed app may keep its own copy and its own save, apart from Safari's, so a save made
+in a tab may not be there.) A new version is fetched behind the game and arrives on the launch after next: the
+first launch finds it, the second takes it, at the title. A level being played is never reloaded.
 
 This is built and tested in headless Chromium; no phone or Safari has run it yet.
 

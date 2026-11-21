@@ -799,7 +799,7 @@ baseline or a tolerance. Each was seen to fail with a bug put back.
   serves a response kept with compressed headers, not Safari's `100dvh` or a fixed picture under its toolbar, not two tabs at once. Whether any browser grants
   `persist()` is not known (headless Chromium says false). Netlify's Node 22 was not run here (the folder is the same from 20.17 and 24.21). With a notch the frame
   overhangs the bottom safe-area inset by 1.4 pixels, as it did before. A first visit fetches every file twice (the page's load and the worker's own), about 1.7 MB
-  as sent each. Part 5 of `plans/installed.md` (the user installs it on an iPhone or iPad and an Android phone, turns the network off and plays) is not done.
+  as sent in all from the check's gzipping server (Netlify's brotli was not weighed). Part 5 of `plans/installed.md` (the user installs it on an iPhone or iPad and an Android phone, turns the network off and plays) is not done.
   Read 2026-11-21, and not tried: WebGPU is on by default in Safari on iOS 26 and iPadOS 26 and not before (WebKit, "News from WWDC25",
   https://webkit.org/blog/16993/news-from-wwdc25-web-technology-coming-this-fall-in-safari-26-beta/; the gpuweb implementation table agrees), so an older
   device gets the page's own message. A web app added to the Home Screen on iOS has its own counter of days of use for Safari's seven-day cap (WebKit,
