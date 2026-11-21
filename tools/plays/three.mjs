@@ -41,6 +41,8 @@ export const RISES = 12;
 // filled it, kept for as long as it was watched (a minute); counted full from this many, in 3 seconds of the second lever at the most.
 export const CISTERN_FULL = 580;
 export const CISTERNS = 8;
+// The seconds from the last door's opening to both sprouts by the tipper being in flower, at the most.
+const BLOOMS = 60;
 
 // The helpers the beats share, made from the level and the kit: nothing here touches the page until a
 // beat calls it. `ensure` puts the play's record and its pilot in the page if they are not there, as
@@ -425,6 +427,11 @@ export const beats = [
       // in a second and a half or so, and a gap seen a quarter of a second late, as a look every quarter
       // second sees it, was once too short to walk under the arc in. And the flight down begins on the
       // step the gap is seen, with no step lost between them.
+      // A throw is counted only if it was seen to begin. The stream ran on to the tipper for a moment
+      // before the landing in the third lever cut it off, so a throw from before the lever was thrown
+      // again is often still open when the watch begins, 0.3 seconds or so after it: counted, it sent
+      // the player down a throw early (1 play in 12, at the door 10 seconds after the lever and not
+      // 15), and when the door then wanted its fourth throw they stood at it 5.9 seconds.
       // The third lever is in the way to the hall, and walked into once more it is thrown off: a player who sees its
       // lamps red goes back into it, and out.
       if (!(await read(() => sluice.game.byId.lever3.on))) {
@@ -437,8 +444,8 @@ export const beats = [
       // When the stream was sent on: the last step the third lever came on with the second off.
       const lever2T = await read(() => window.__rec.findLast((s, i, r) => s[12] && i > 0 && !r[i - 1][12])?.[0] ?? null);
       check('and with the third lever on and the second off, the stream is sent on to the tipper', lever3Final && lever2T !== null, `sent at ${f2(lever2T)}s`);
-      const gapSeen = `(() => { const s = g.byId.tipper.state; if (s === 'open') arg.open = true; if (arg.open && s === 'back') { arg.open = false; arg.gaps++; } return arg.gaps === 2; })()`;
-      const [gapAt, downAt] = await steer.chain(steer.spec.drive({}, gapSeen, 25, { open: false, gaps: 0 }), steer.spec.fly([{ x: tipX + 14, feet: 270, tol: 10 }, { x: tipX + 50, land: true, tol: 12 }], 8));
+      const gapSeen = `(() => { const s = g.byId.tipper.state; if (arg.was === null) arg.first = s; else if (s === 'over' && arg.was !== 'over') arg.begun = true; arg.was = s; if (arg.begun && s === 'open') arg.open = true; if (arg.open && s === 'back') { arg.open = false; arg.begun = false; arg.gaps++; } return arg.gaps === 2; })()`;
+      const [gapAt, downAt] = await steer.chain(steer.spec.drive({}, gapSeen, 25, { was: null, first: null, begun: false, open: false, gaps: 0 }), steer.spec.fly([{ x: tipX + 14, feet: 270, tol: 10 }, { x: tipX + 50, land: true, tol: 12 }], 8));
       const gap = gapAt.met;
       const crossT = gapAt.at;
       if (!downAt.ok) console.log(`     the pilot did not finish "down past the tipper to the hall floor": point ${downAt.i + 1} of 2, at ${f2(downAt.x)},${f2(downAt.feet)} after ${f2(downAt.t)}s (${downAt.why})`);
@@ -451,7 +458,10 @@ export const beats = [
       // Between throws is while no water is thrown: the tipper may be filling, settling or tipping over,
       // but not standing open over the hall pouring what it held.
       check('between throws, the player goes down and walks under the arc to the last door', gap && down && !under.includes('open'), `${under.length} steps under the arc, the tipper ${[...new Set(under)].join(', ')}`);
-      const door = await waitFor(() => sluice.game.byId.door.open >= 1, 60);
+      // The door is waited for in the record, which notes it on the step after the one that opens it: asked
+      // of the game, the script was once here before that step, found no opening in the record, and failed
+      // the check below with the door open (1 play in 18, the player there before the door).
+      const door = await waitFor(() => window.__rec.at(-1)?.[5] >= 1, 60);
       // The door's opening is the first step after the second lever is thrown that it stands open.
       const doorAt = await read((t0) => window.__rec.find((s) => s[0] >= t0 && s[5] >= 1)?.[0] ?? null, lever2T);
       const wound = await read(() => sluice.game.byId.wheel.progress);
@@ -462,9 +472,16 @@ export const beats = [
         doorAt !== null && doorAt - lever2T <= 30 && waited <= 5,
         `open ${f2(doorAt - lever2T)}s after the lever; the player on the far bank ${f2(farT - lever2T)}s and at the door ${f2(atDoorT - lever2T)}s after it, so waited ${f2(waited)}s`,
       );
-      console.log(`     DOOR: open ${f2(doorAt - lever2T)}s after the second lever; far bank at ${f2(farT - lever2T)}s, at the door ${f2(atDoorT - lever2T)}s, waited ${f2(waited)}s`);
-      const bloomed = await waitFor(() => sluice.game.byId.sprout3.open && sluice.game.byId.sprout4.open, 30);
-      check('what the tipper spills waters the sprout behind it, and only a throw reaches the one beyond the wheel', bloomed, await read(() => ['sprout3', 'sprout4'].map((id) => `${id} ${sluice.game.byId[id].water.toFixed(2)}`).join(', ')));
+      console.log(`     DOOR: open ${f2(doorAt - lever2T)}s after the second lever; far bank at ${f2(farT - lever2T)}s, at the door ${f2(atDoorT - lever2T)}s, waited ${f2(waited)}s; the tipper was "${gapAt.arg.first}" when the watch began`);
+      // How long the sprout beyond the wheel takes goes by how much of each throw carries that far: both
+      // were in flower 21 to 46 seconds after the lever in 36 plays on the GPU (2026-11-21), which is up to
+      // 30.4 after the door, where the wait was 30 and one play of the 36 failed at 0.91 drunk.
+      const bloomed = await waitFor(() => sluice.game.byId.sprout3.open && sluice.game.byId.sprout4.open, BLOOMS);
+      check(
+        'what the tipper spills waters the sprout behind it, and only a throw reaches the one beyond the wheel',
+        bloomed,
+        `${await read(() => ['sprout3', 'sprout4'].map((id) => `${id} ${sluice.game.byId[id].water.toFixed(2)}`).join(', '))}; seen ${f2((await gameTime()) - lever2T)}s after the lever`,
+      );
       await shot('9-door');
       // Throws seen from the far side: each time the tipper went over between the player's reaching the
       // far bank and the moment they could go through the last door (there, and it open), and how hard

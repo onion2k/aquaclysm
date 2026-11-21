@@ -13,6 +13,28 @@ has opened at 8 to 13 s; when it fails the player sets off early and is there at
 the door opens at 15 to 16 s. Both go by when the tipper happens to throw. Whether the play should
 set off later, or a person is truly left six seconds at that door, has not been looked into.
 
+**Looked into and mended on 2026-11-21: the fault was the play's.** The stream runs on to the tipper
+for a moment before the landing in the third lever cuts it off, so a throw from before the lever was
+thrown again is often still open when the play begins to watch, 0.3 s or so after the lever. The play
+goes down after two throws; it counted that one, and set off a throw early. It now counts only a
+throw it saw begin. Counted turn about from one kept state on the GPU at four times speed, 18 plays
+each: `main`'s was at the door 10.3 and 9.8 s after the lever in 2 of 18 and about 15 in the rest; the
+mended one about 15 in 18 of 18 (14.2 to 15.8), 2 of them with the old throw open when it began to
+watch. Two more faults showed in the same count and are mended with it. The door's opening was read
+from the play's record, which notes it a step late, straight after waiting for it in the game: once
+in 18 (`main`'s, the player there before the door) the record had no opening and the check failed with
+the door open. And the wait for the two sprouts by the tipper was 30 s from the door, with nothing
+measured behind it: they were in flower 21 to 46 s after the lever in 36 plays, 30.4 s after the door
+in the slowest, which failed at 0.91 drunk. It is 60. After all three, 12 of 12 from the kept state
+and the whole play at real time held.
+
+**A person is left waiting there, and it is the level's own pace.** The tipper throws about every 5.1 s
+from 5 s after the lever, and the door wants the throw at 10 s or the one at 15: it opened 5.6 to 18.4 s
+after the lever in 67 plays, 58 of them between 11 and 17.5. A player who goes down after the first throw
+they see is at the door at about 10 s and stands there up to 8; one who watches two, as the play does, up to 3.4.
+Whether eight seconds beside a turning wheel is too long is the user's to say; the wheel's `need` is
+what would shorten it.
+
 ## Context
 
 The user play-tested and said three things. The freeze tool is not useful but in one place and does
