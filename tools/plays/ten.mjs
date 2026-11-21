@@ -231,8 +231,11 @@ export const beats = [
       const tSet = await read(() => sluice.game.time);
       await shot('1-set');
       await fly([{ x: px(3), land: true }], 10);
-      const yw = await waitFor(() => sluice.game.byId.wheelY1.progress >= 1, 40);
-      check('with the block the yellow runs the corridor over its weirs and falls through the wheel that wants yellow, which opens the water tank', yw && (await part('tankW1', 'p.open')), `${f1((await read(() => sluice.game.time)) - tSet)}s after the block`);
+      // The water tank is listed before the wheel that opens it, so it opens the step after the wheel is wound: the wait is for the tank itself. Waited
+      // for the wheel and then asked of the tank, the play fell between the two steps on the CPU adapter, where a frame may have no step in it (the wheel
+      // wound and the tank shut 2.5 s after the block, 2026-11-21).
+      const yw = await waitFor(() => sluice.game.byId.wheelY1.progress >= 1 && sluice.game.byId.tankW1.open, 40);
+      check('with the block the yellow runs the corridor over its weirs and falls through the wheel that wants yellow, which opens the water tank', yw, `${f1((await read(() => sluice.game.time)) - tSet)}s after the block`);
       const wound = await waitFor(() => sluice.game.byId.wheel1.progress >= 1, 45);
       const mix = await liquid('wheel1');
       check('and the two streams meet over the wheel that wants green, which turns on the green and winds', wound, `${f1((await read(() => sluice.game.time)) - tSet)}s after the block; ${mix.n} in the zone, ${mix.yellow} yellow, ${mix.green} green`);
@@ -368,8 +371,9 @@ export const beats = [
       await shot('4-set');
       // Along the corridor over the weirs, across the pit under the water tank's fall, to the crawl on the far side, and on under the wall.
       await fly([{ x: px(26), feet: px(R.foot) - 12, tol: 6, pass: true }, { x: px(34), feet: px(R.foot) - 12, tol: 8, pass: true }, { x: px(41) + 4, feet: px(R.foot) - 12, tol: 6, pass: true }, { x: px(44), land: true, tol: 4 }], 16);
-      const yw = await waitFor(() => sluice.game.byId.wheelYF.progress >= 1, 40);
-      check('with the block the yellow runs the corridor over its weirs and falls through the wheel that wants yellow, which opens the water tank', yw && (await part('tankWF', 'p.open')), `${f1((await read(() => sluice.game.time)) - tSet)}s after the block`);
+      // As in the first room: the tank opens the step after its wheel is wound, and is what is waited for.
+      const yw = await waitFor(() => sluice.game.byId.wheelYF.progress >= 1 && sluice.game.byId.tankWF.open, 40);
+      check('with the block the yellow runs the corridor over its weirs and falls through the wheel that wants yellow, which opens the water tank', yw, `${f1((await read(() => sluice.game.time)) - tSet)}s after the block`);
       const green = await waitFor(() => sluice.game.byId.well.out >= 0.3, 40);
       const pumping = await waitFor(() => sluice.game.byId.pump.running, 20);
       const w = await liquid('well');
