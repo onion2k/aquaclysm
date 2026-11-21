@@ -241,7 +241,7 @@ in (`FLOAT.tide`, held by `lint`): two under a mouth of two turns it every 5.9 s
 does. A tank's picture drew a rod to anything wired `from` it that has an `x` and a `w`: a picture may now say `rod: false`
 (`place.rods`), which the float's does. The ball is painted once and copied (a ball of rectangles pushed
 `tools/drawn.mjs` over its ceiling for rectangles off the screen), and the made-up room of its sample has no tank, which
-did the same. The stuck hunt (`node tools/wander.mjs --gpu --level twelve`, read to its table) says valve3 and the third room are lost from the second room's floor, five places running, three times over: its random walk takes the block back from the lock's floor (the block was moved to the far side of the shaft, from the middle, and the finding stood); a niche over a walker's head would not be walked into, and could not be flown into by the pilot (1 run in 2): left as a finding, not mended. The numbers are in `CLAUDE.md`.
+did the same. The numbers are in `CLAUDE.md`.
 
 ### K2. The treadle, and the crate made ready
 

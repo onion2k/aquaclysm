@@ -211,7 +211,7 @@ export const beats = [
   },
   {
     stage: 'the lever thrown',
-    async run({ read, waitFor, waitGame, check, shot, byId, f1, part, fly, walk, level, take, rise }) {
+    async run({ read, waitFor, waitGame, check, shot, byId, f1, part, fly, walk, steer, blocks, into, level, take, rise }) {
       // Room four: the lever opened the tank, and the lock fills to its line by itself.
       check('the fourth room: the tank is open, and the lock fills to the float\'s line', await waitFor(() => sluice.game.byId.float4.out === 0 && sluice.game.byId.float4.level >= 0.78, 60), `${await level('float4')} of its box`);
       check('the gem on the way is taken', await take('gem9', 10));
@@ -220,11 +220,7 @@ export const beats = [
       const r = await rise(4, px(AT.lock[4] - 7));
       check('the lock is floated up and the player stands on the floor of the fifth room', r.ok && (await onFloor(read, 5)).ok, `feet at ${f1((await onFloor(read, 5)).feet)}`);
       check('the gem in the shaft is taken on the way', await part('gem11', 'p.taken'));
-    },
-  },
-  {
-    stage: 'the last lock filled',
-    async run({ read, waitFor, waitGame, check, shot, byId, f1, part, fly, walk, steer, blocks, into, level, take, rise }) {
+      // Room five, in the same beat: the stage after this one is the last lock filled, and a beat begins at its stage.
       check('the fifth room: the valve shut, the tank shut, the basin\'s floor shut', !(await part('valve5', 'p.open')) && !(await part('tank5', 'p.open')) && (await part('floor5', 'p.open')) === 0);
       check('the gem on the right of the room is taken', await take('gem12', 10));
       await fly('down to the floor by the valve', [{ x: px(AT.valve5.x) + 20, land: true }], 12);
@@ -252,6 +248,12 @@ export const beats = [
       }
       check('with the block set the lock rises a step with each tide, to the line', (await level('lock5')) >= 0.85, `${steps.join(', ')} of its box, ${f1((await read(() => sluice.game.time)) - tSet)}s after the block`);
       await shot('6-full');
+    },
+  },
+  {
+    stage: 'the last lock filled',
+    async run({ read, waitFor, waitGame, check, shot, byId, f1, part, fly, walk, steer, blocks, into, level, take, rise }) {
+      // The last lock is at its line and its block is set: up it to the terrace, and out.
       const r = await rise(5, px(AT.exit.x - 4), true, (AT.lock[5] + 3) * TILE);
       check('the lock is floated up and the player stands on the terrace', r.ok && (await onFloor(read, 6)).ok, `feet at ${f1((await onFloor(read, 6)).feet)}`);
       await shot('7-terrace');
@@ -260,6 +262,7 @@ export const beats = [
       check('the exit is walked to', exit.met || (await read(() => sluice.game.won)));
       const clock = await read(() => ({ gems: sluice.game.tally.gems, blooms: sluice.game.tally.blooms, left: sluice.game.parts.filter((p) => p.kind === 'gem' && !p.taken).map((p) => p.id) }));
       check('every gem and the golden one', clock.gems.got === clock.gems.total, `${clock.gems.got} of ${clock.gems.total}${clock.left.length ? ', not ' + clock.left.join(' ') : ''}`);
+      check('every sprout is in flower', clock.blooms.got === clock.blooms.total, `${clock.blooms.got} of ${clock.blooms.total}`);
       await shot('8-exit');
     },
   },
