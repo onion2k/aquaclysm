@@ -43,12 +43,13 @@ export function setup({ read, byId, waitGame }) {
       }
       return { left: px > ${cx + 2}, right: px < ${cx - 2}, jet: feet > ${feet} || g.player.vy > 20 };`;
     const r = await steer.drive(body, `arg.set && g.player.y + 14 <= ${feet + 4}`, most, { set: false });
+    if (!r.arg?.set) console.log(`     the block was not set: the player at ${JSON.stringify(await where())} after ${f1(r.t)}s, the gap at ${cx},${cy}`);
     return { ...r, set: r.arg?.set };
   };
   // Up a lock from the floor of its room: in by its door, up the shaft to over its top, and down on the floor of the room over it at `outX`.
-  const rise = async (k, outX, inside = false) => {
+  const rise = async (k, outX, inside = false, centre = null) => {
     const x0 = AT.lock[k];
-    const cx = (x0 + 2) * TILE;
+    const cx = centre ?? (x0 + 2) * TILE;
     const door = x0 < 30 ? (x0 + 4) * TILE + 6 : (x0 - 1) * TILE + 2;
     if (!inside) await walk(door, 10);
     // Up from the water by a held burn, steered over the shaft, until their feet are a body over the floor of the room above, and then across and down.
@@ -146,4 +147,124 @@ export const beats = [
       check('the gem in the shaft is taken on the way', await part('gem6', 'p.taken'));
     },
   },
+  {
+    stage: 'the second lock filled',
+    async run({ read, waitFor, waitGame, check, shot, byId, f1, part, fly, walk, steer, level, take }) {
+      check('the third room: the valve shut, the tank shut, the floor of the tide shut', !(await part('valve3', 'p.open')) && !(await part('tank3', 'p.open')) && (await part('floor3', 'p.open')) === 0);
+      check('the gem on the right of the room is taken', await take('gem7', 10));
+      await fly('down to the floor by the valve', [{ x: px(AT.valve3.x) + 20, land: true }], 12);
+      const valve = await walk(byId.valve3.x + 12, 10);
+      check('the valve is walked into and opens the tank, and the tide begins', valve.met && (await part('tank3', 'p.open')));
+      const tides = await turned(read, waitFor, 'float3', 6, 40);
+      check('the lock turns with the tide, over and over: its floor opens at high water and shuts at low', tides.seen >= 6, `${tides.seen} turns in ${f1(tides.took)}s`);
+      await shot('3-tide');
+      check('the gem on the left of the room is taken', await take('gem8', 14));
+    },
+  },
+  {
+    stage: 'the golden gem',
+    async run({ read, waitFor, waitGame, check, shot, byId, f1, part, fly, walk, steer, level, take }) {
+      // Into the tide's shaft at low water, held on the floor until it is carried up, and up to the nook at the top of a high tide.
+      const x0 = AT.lock[3];
+      const cx = (x0 + 3) * TILE + 2;
+      await walk(px(x0 + 4) + 6, 14);
+      check('the tide is at its low water, the floor shut', await waitFor(() => sluice.game.byId.float3.out === 0 && sluice.game.byId.float3.level < 0.2, 30));
+      await steer.drive(`const px = g.player.x + 5; return { left: px > ${cx + 2}, right: px < ${cx - 2} };`, `Math.abs(g.player.x + 5 - ${cx}) < 3`, 8);
+      await shot('3-low');
+      // Carried up with the water, jet off, until their feet are 14 tiles over the floor, and then burnt up to the nook and in.
+      await steer.drive(`const px = g.player.x + 5; return { left: px > ${cx + 2}, right: px < ${cx - 2} };`, `g.player.y + 14 <= ${F[3] * TILE - 14 * TILE} && g.player.fuel >= 0.99`, 40);
+      await shot('3-high');
+      const gold = byId.gem15;
+      await fly('up to the nook', [{ x: cx + 4, feet: gold.y - 4, tol: 6, pass: true }, { x: gold.x + 6, feet: gold.y, tol: 4, pass: true }], 12);
+      check('the golden gem is taken, in its nook over the high water', await part('gem15', 'p.taken'), `${JSON.stringify(await read(() => ({ x: sluice.game.player.x, y: sluice.game.player.y })))}`);
+      await shot('3-gold');
+      // Out of the nook and down the shaft to the floor.
+      // Stood in the nook until the water is down (a falling tide drags a body to the floor, towards its drain, and past the lever), and then out and down.
+      await fly('onto the nook floor', [{ x: gold.x + 8, land: true }], 14);
+      await waitFor(() => sluice.game.byId.float3.out === 0 && sluice.game.byId.float3.level < 0.3, 30);
+      await steer.drive(`return { right: true };`, `g.player.x + 5 > ${cx - 4}`, 6);
+      await steer.drive(`const px = g.player.x + 5; return { left: px > ${cx + 3}, right: px < ${cx - 3} };`, `g.player.onGround`, 40);
+    },
+  },
+  {
+    stage: 'the tide',
+    async run({ read, waitFor, waitGame, check, shot, byId, f1, part, fly, walk, steer, level, take, rise }) {
+      const x0 = AT.lock[3];
+      check('the lever at the foot of the shaft is off, and the tank of the fourth room shut', !(await part('lever3', 'p.on')) && !(await part('tank4', 'p.open')), JSON.stringify([await part('lever3', 'p.on'), await read(() => sluice.log.filter((e) => e.type === 'lever').map((e) => e.time ?? e.at ?? 0)), await read(() => ({ x: sluice.game.player.x, y: sluice.game.player.y, t: sluice.game.time }))]));
+      // At low water, on the floor, to the lever at the shaft's far end.
+      // The moment the floor shuts and the water is lowest, held left until the lever is thrown: it is at the far end, and the water is rising.
+      await waitFor(() => sluice.game.byId.float3.out === 0 && sluice.game.byId.float3.level < 0.13, 40);
+      const on = await steer.drive('return { left: true };', 'g.byId.lever3.on', 8);
+      check('the lever is walked into and thrown, and the tank of the fourth room opens', (await part('lever3', 'p.on')) && (await part('tank4', 'p.open')), `${f1(on.t)}s`);
+      await shot('4-lever');
+      const r = await rise(3, px(x0 + 7), true, (x0 + 3) * TILE + 2);
+      check('and the player is carried up on a high tide and stands on the floor of the fourth room', r.ok && (await onFloor(read, 4)).ok, `feet at ${f1((await onFloor(read, 4)).feet)}`);
+    },
+  },
+  {
+    stage: 'the lever thrown',
+    async run({ read, waitFor, waitGame, check, shot, byId, f1, part, fly, walk, level, take, rise }) {
+      // Room four: the lever opened the tank, and the lock fills to its line by itself.
+      check('the fourth room: the tank is open, and the lock fills to the float\'s line', await waitFor(() => sluice.game.byId.float4.out === 0 && sluice.game.byId.float4.level >= 0.78, 60), `${await level('float4')} of its box`);
+      check('the gem on the way is taken', await take('gem9', 10));
+      check('the gem on the far side is taken', await take('gem10', 14));
+      await shot('5-full');
+      const r = await rise(4, px(AT.lock[4] - 7));
+      check('the lock is floated up and the player stands on the floor of the fifth room', r.ok && (await onFloor(read, 5)).ok, `feet at ${f1((await onFloor(read, 5)).feet)}`);
+      check('the gem in the shaft is taken on the way', await part('gem11', 'p.taken'));
+    },
+  },
+  {
+    stage: 'the last lock filled',
+    async run({ read, waitFor, waitGame, check, shot, byId, f1, part, fly, walk, steer, blocks, into, level, take, rise }) {
+      check('the fifth room: the valve shut, the tank shut, the basin\'s floor shut', !(await part('valve5', 'p.open')) && !(await part('tank5', 'p.open')) && (await part('floor5', 'p.open')) === 0);
+      check('the gem on the right of the room is taken', await take('gem12', 10));
+      await fly('down to the floor by the valve', [{ x: px(AT.valve5.x) + 20, land: true }], 12);
+      const valve = await walk(byId.valve5.x + 12, 10);
+      check('the valve is walked into and opens the tank, and the tide begins', valve.met && (await part('tank5', 'p.open')));
+      check('the gem on the left of the room is taken', await take('gem13', 12));
+      // With no block the lock leaks as fast as a tide brings water, and stays low through every one.
+      const t0 = await read(() => sluice.game.time);
+      await waitGame(HOLD);
+      const low = await level('lock5');
+      held(low < 0.3, `${low} of the box`);
+      check(`with no block in the gap the lock stays low through ${HOLD} seconds of the tide`, low < 0.3, `${low} of the box after ${f1((await read(() => sluice.game.time)) - t0)}s`);
+      await shot('6-leaking');
+      const g = byId.blocks.plan[1][0];
+      await walk(px(AT.lock[5] + 4) + 6, 14);
+      const set = await into(g[0], g[1], F[5] * TILE - 2, 20);
+      check('a block is set in the gap from inside it, and the plan names that place', set.set && (await blocks()).some(([x, y]) => x === g[0] && y === g[1]), `${JSON.stringify(await blocks())}`);
+      // Held clear of the block, in the shaft, to the end: the lock rises a step each tide.
+      const tSet = await read(() => sluice.game.time);
+      await steer.drive(`const px = g.player.x + 5; return { left: px > ${(AT.lock[5] + 2) * TILE + 2}, right: px < ${(AT.lock[5] + 2) * TILE - 2}, jet: g.player.y + 14 > ${F[5] * TILE - 36} || g.player.vy > 15 };`, 'g.byId.lock5.level > 0.3', 40);
+      const steps = [];
+      for (let i = 0; i < 12 && (await level('lock5')) < 0.85; i++) {
+        await waitGame(5);
+        steps.push(await level('lock5'));
+      }
+      check('with the block set the lock rises a step with each tide, to the line', (await level('lock5')) >= 0.85, `${steps.join(', ')} of its box, ${f1((await read(() => sluice.game.time)) - tSet)}s after the block`);
+      await shot('6-full');
+      const r = await rise(5, px(AT.exit.x - 4), true);
+      check('the lock is floated up and the player stands on the terrace', r.ok && (await onFloor(read, 6)).ok, `feet at ${f1((await onFloor(read, 6)).feet)}`);
+      await shot('7-terrace');
+      check('the gem on the terrace is taken', await take('gem14', 12));
+      const exit = await steer.walkTo(byId.exit.x + 12, 20);
+      check('the exit is walked to', exit.met || (await read(() => sluice.game.won)));
+      const clock = await read(() => ({ gems: sluice.game.tally.gems, blooms: sluice.game.tally.blooms, left: sluice.game.parts.filter((p) => p.kind === 'gem' && !p.taken).map((p) => p.id) }));
+      check('every gem and the golden one', clock.gems.got === clock.gems.total, `${clock.gems.got} of ${clock.gems.total}${clock.left.length ? ', not ' + clock.left.join(' ') : ''}`);
+      await shot('8-exit');
+    },
+  },
 ];
+
+// The tide turns: its float's `out` seen to rise and fall, `turns` times.
+async function turned(read, waitFor, id, turns, most) {
+  let seen = 0;
+  const t0 = await read(() => sluice.game.time);
+  while (seen < turns) {
+    if (!(await waitFor(() => sluice.game.byId.float3.out === 1, most))) break;
+    if (!(await waitFor(() => sluice.game.byId.float3.out === 0, most))) break;
+    seen++;
+  }
+  return { seen, took: (await read(() => sluice.game.time)) - t0 };
+}

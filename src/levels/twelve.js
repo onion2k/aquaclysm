@@ -51,7 +51,7 @@ export const AT = {
   // The tide's floor in the third lock, two tiles of bars at the shaft's foot, and the last room's basin.
   floor3: { x: 8, w: 2 },
   basin5: { x0: 32, x1: 37, rows: 6, door: { x: 34, w: 2 } },
-  niche: { x: 2, y: F[3] - 24 },
+  niche: { x: 2, y: F[3] - 25 },
   exit: { x: 40 },
 };
 
@@ -62,9 +62,9 @@ function build() {
   const L = AT.lock;
   const parts = { valves: [], floats: [], pipes: [], bars: [], tanks: [], more: [] };
   // The tank of room k, carved in the rock over its cave with a grate in its mouth: 11 wide, 12 tall, 90 tiles of water inside it.
-  const tankOf = (k, from, liquid, lift = 0) => {
+  const tankOf = (k, from, liquid, lift = 0, wide = 0) => {
     const x0 = AT.tank[k];
-    const b = { x0, y0: F[k] - 21 - lift, x1: x0 + 10, y1: F[k] - 10 - lift, o0: x0 + 4, o1: x0 + 5 };
+    const b = { x0, y0: F[k] - 21 - lift, x1: x0 + 10 + wide, y1: F[k] - 10 - lift, o0: x0 + 4, o1: x0 + 5 };
     cut(b.x0 + 1, b.y0 + 1, b.x1 - 1, b.y1 - 1);
     const held = tank(b.x0, b.y0, b.x1, b.y1, b.o0, b.o1);
     fill(b.o0, b.y1, b.o1, b.y1, GRATE);
@@ -93,7 +93,7 @@ function build() {
   const pipeOf = (k, b, pump, to, sx, rate) => {
     const mx = b.o0 - 2;
     cut(mx, F[k], mx + 5, F[k]);
-    const spout = { x: sx, y: F[k] - 1, to };
+    const spout = { x: sx, y: F[k] - (to === 'down' ? 2 : 1), to };
     const sy = F[k] + 3;
     parts.pipes.push({ kind: 'pipe', id: `pipe${k}`, mouth: { x: mx, y: F[k], w: 6, h: 1 }, spout, path: [{ x: b.o0, y: sy }, { x: sx, y: sy }, { x: sx, y: F[k] - 1 }], ...(pump ? { pump } : {}), ...(rate ? { rate } : {}) });
   };
@@ -119,7 +119,7 @@ function build() {
   {
     const b = tankOf(2, 'valve2');
     floatOf(2);
-    pipeOf(2, b, 'float2', 'left', L[2] + 3, null);
+    pipeOf(2, b, 'float2', 'down', L[2] + 3, null);
     const g = AT.gap2;
     cut(g.x, g.y, g.x + 1, g.y + 4);
     drain(g.x, g.x + 1, g.y + 5);
@@ -129,15 +129,15 @@ function build() {
   {
     const b = tankOf(3, 'valve3');
     floatOf(3, 'drain');
-    pipeOf(3, b, null, 'left', L[3] + 3, 300);
+    pipeOf(3, b, null, 'down', L[3], 300);
     const f = AT.floor3;
-    cut(f.x, F[3], f.x + f.w - 1, F[3] + 4);
-    drain(f.x, f.x + f.w - 1, F[3] + 5);
+    cut(f.x, F[3], f.x + f.w - 1, F[3] + 1);
+    drain(f.x, f.x + f.w - 1, F[3] + 2);
     parts.bars.push({ kind: 'bars', id: 'floor3', flavour: 'door', from: 'float3', x: f.x, y: F[3], w: f.w, h: 2 });
     parts.valves.push({ kind: 'valve', id: 'valve3', x: AT.valve3.x * TILE, y: F[3] * TILE - 16, w: 16, h: 16 });
     parts.valves.push({ kind: 'lever', id: 'lever3', x: AT.lever3.x, y: F[3] - 2 });
     // The nook over the shaft's left wall, where only high water goes.
-    cut(AT.niche.x, AT.niche.y, L[3] - 1, AT.niche.y + 1);
+    cut(AT.niche.x, AT.niche.y, L[3] - 1, AT.niche.y + 2);
   }
   // 4. The lever: a plain lock.
   {
@@ -147,7 +147,7 @@ function build() {
   }
   // 5. The tide fills the last lock: a basin under the tank's mouth, its floor a door over the mouth of the pipe, and a gap in the lock's floor.
   {
-    const b = tankOf(5, 'valve5', null, 7);
+    const b = tankOf(5, 'valve5', null, 7, 4);
     const s = AT.basin5;
     // The basin: a box of air carved in the rock over the cave, under the tank's mouth, its floor a door of bars in the cave's ceiling row, over the
     // mouth of a pipe on the floor six tiles wide (a stream nine rows tall scatters).
@@ -157,7 +157,7 @@ function build() {
     cut(s.x0, F[5], s.x1, F[5]);
     parts.floats.push({ kind: 'float', id: 'float5', x: s.x0, y: top, w: s.x1 - s.x0 + 1, h: s.rows, high: HIGH, low: LOW, calls: 'drain' });
     parts.bars.push({ kind: 'bars', id: 'floor5', flavour: 'door', from: 'float5', x: s.door.x, y: F[5] - 10, w: s.door.w, h: 1 });
-    parts.pipes.push({ kind: 'pipe', id: 'pipe5', mouth: { x: s.x0, y: F[5], w: s.x1 - s.x0 + 1, h: 1 }, spout: { x: L[5], y: F[5] - 1, to: 'right' }, path: [{ x: s.x0, y: F[5] + 3 }, { x: L[5], y: F[5] + 3 }, { x: L[5], y: F[5] - 1 }] });
+    parts.pipes.push({ kind: 'pipe', id: 'pipe5', mouth: { x: s.x0, y: F[5], w: s.x1 - s.x0 + 1, h: 1 }, spout: { x: L[5], y: F[5] - 2, to: 'down' }, path: [{ x: s.x0, y: F[5] + 3 }, { x: L[5], y: F[5] + 3 }, { x: L[5], y: F[5] - 1 }] });
     const g = AT.gap5;
     cut(g.x, g.y, g.x + 1, g.y + 4);
     drain(g.x, g.x + 1, g.y + 5);
@@ -187,7 +187,7 @@ function build() {
     [48 * TILE, (F[5] - 3) * TILE, 4],
     [24 * TILE, (F[5] - 3) * TILE, 4],
     [20 * TILE, (F[6] - 3) * TILE, 5],
-    [(AT.niche.x + 1) * TILE, (AT.niche.y + 1) * TILE, 6, true],
+    [(AT.niche.x + 1) * TILE, (AT.niche.y + 2) * TILE, 6, true],
   ].map(([x, y, stage, gold], i) => ({ kind: 'gem', id: `gem${i + 1}`, x, y, ...(gold ? { gold } : {}), stage }));
 
   const murals = [
@@ -245,7 +245,7 @@ function stages(gems) {
   const r4 = room(4, 'the fourth room');
   const r5 = room(5, 'the fifth room');
   const terrace = { say: 'the terrace', rest: box(2, 3, 61, F[6]) };
-  const niche = { say: "the nook over the tide's shaft", rest: box(AT.niche.x, AT.niche.y, AT.lock[3] - 1, AT.niche.y + 2) };
+  const niche = { say: "the nook over the tide's shaft", rest: box(AT.niche.x, AT.niche.y, AT.lock[3] - 1, AT.niche.y + 3) };
   const W1 = ['valve1', 'tank1', 'pipe1', 'float1'];
   const W2 = [...W1, 'valve2', 'tank2', 'pipe2', 'float2'];
   const W3 = [...W2, 'valve3', 'tank3', 'pipe3', 'float3', 'floor3'];
