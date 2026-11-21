@@ -11,7 +11,10 @@
 //   - the real worker, run in node:vm with stand-ins for self, caches and fetch, under a scope
 //     with a sub-path: install keeps all or nothing, activate deletes its own kind's old caches and
 //     no other, fetch answers what it should from where it should and nothing else, and the two
-//     messages are answered and rubbish is ignored.
+//     messages are answered and rubbish is ignored;
+//   - the page's side (src/offline.js), with a stand-in for the browser's service worker container: where it
+//     registers, when it takes a release and reloads (once, on the title, never while a level is played),
+//     what it says, and that nothing it meets is thrown into the page.
 // Everything shipped is shipped from a temporary copy of the tree, never by editing the repo.
 //
 //   node tools/offline.mjs
@@ -23,6 +26,7 @@ import { join } from 'node:path';
 import { webcrypto, createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { ship } from './ship.mjs';
+import { createOffline, workerFor } from '../src/offline.js';
 
 const REPO = fileURLToPath(new URL('..', import.meta.url));
 let failed = 0;
@@ -331,6 +335,186 @@ if (worker) {
   const threw = rubbish.filter((d) => message(w, d, { ports: [port], source }));
   check('rubbish of every shape is ignored without throwing, answered with nothing and takes nothing', threw.length === 0 && got.length === 0 && w.skipped === skippedBefore, `${rubbish.length} shapes`);
   reached('messages', rubbish.length, 10);
+}
+
+// ---- the page's side: src/offline.js, with a stand-in for navigator.serviceWorker
+{
+  console.log('-- the page: src/offline.js');
+  const HEX = 'a92169d8164d69ac';
+  const later = () => new Promise((done) => setTimeout(done, 0));
+  // A container that remembers what it was asked and lets a check fire its events. `answer` is what an
+  // active worker says to { sluice: 'version' }: a function of nothing, or null for a worker that never answers.
+  const stand = ({ controller = true, active = true, waiting = false, rejects = false, throws = false, answer = () => ({ sluice: 'version', version: HEX }), takeThrows = false } = {}) => {
+    const heard = {};
+    const c = { registered: [], posted: [], listeners: heard };
+    const worker = (name, state) => ({
+      state,
+      addEventListener: () => {},
+      postMessage(m) {
+        if (name === 'waiting' && takeThrows) throw new Error('postMessage');
+        c.posted.push([name, m]);
+        if (name === 'active' && m && m.sluice === 'version' && answer) for (const f of heard.message ?? []) f({ data: answer() });
+      },
+    });
+    c.registration = { installing: null, waiting: waiting ? worker('waiting', 'installed') : null, active: active ? worker('active', 'activated') : null, addEventListener: () => {} };
+    c.worker = worker;
+    c.controller = controller ? {} : null;
+    c.register = async (script, options) => {
+      if (throws) throw new Error('register');
+      c.registered.push([script, options]);
+      if (rejects) throw new Error('rejected');
+      return c.registration;
+    };
+    c.addEventListener = (type, f) => (heard[type] ??= []).push(f);
+    c.removeEventListener = (type, f) => (heard[type] = (heard[type] ?? []).filter((g) => g !== f));
+    c.fire = (type, event = {}) => (heard[type] ?? []).slice().forEach((f) => f(event));
+    return c;
+  };
+  const page = async (opts = {}, { address = 'https://example.test/games/sluice/?level=two', title = true, storage, persist } = {}) => {
+    const c = stand(opts);
+    const me = { reloads: 0, title };
+    let threw = null;
+    let o;
+    try {
+      o = createOffline({
+        container: opts.container === null ? undefined : c,
+        address,
+        reload: () => me.reloads++,
+        storage: persist === undefined ? storage : { persist },
+        onTitle: () => me.title,
+      });
+      await o.done;
+      await later();
+    } catch (e) {
+      threw = e;
+    }
+    return { c, o, me, threw };
+  };
+  const takes = (c) => c.posted.filter(([, m]) => m.sluice === 'take').length;
+  let tries = 0;
+
+  let r = await page({ container: null });
+  tries++;
+  check('no service worker container: the state is none, nothing is registered, nothing thrown', r.threw === null && r.o.state === 'none' && r.o.version === null && r.o.kept === null && r.c.registered.length === 0, r.o?.state);
+  r = await page({}, { address: 'http://localhost:5190/?level=two' });
+  tries++;
+  check('http without ?worker: none, nothing registered', r.o.state === 'none' && r.c.registered.length === 0 && r.c.posted.length === 0, r.o.state);
+  r = await page({}, { address: 'http://localhost:5190/?dry&worker' });
+  tries++;
+  check('http with ?worker: registered', r.c.registered.length === 1 && r.o.state === 'ready', r.c.registered.map((x) => x[0]).join());
+  r = await page({}, { address: 'https://example.test/games/sluice/?level=two' });
+  tries++;
+  check(
+    'https: sw.js beside the page, the scope the page folder, the browser told not to use its HTTP cache for it',
+    r.c.registered.length === 1 && r.c.registered[0][0] === 'https://example.test/games/sluice/sw.js' && r.c.registered[0][1].scope === 'https://example.test/games/sluice/' && r.c.registered[0][1].updateViaCache === 'none',
+    JSON.stringify(r.c.registered),
+  );
+  check(
+    'a page at index.html with a query and a hash has the same worker; a root page its root; rubbish none',
+    workerFor('https://example.test/games/sluice/index.html?a=1#x')?.script === 'https://example.test/games/sluice/sw.js' && workerFor('https://example.test/')?.scope === 'https://example.test/' && workerFor('rubbish') === null,
+  );
+  check('an active worker with nothing waiting is ready, and its version is what it answered', r.o.state === 'ready' && r.o.version === HEX, `${r.o.state} ${r.o.version}`);
+
+  // A new release, taken at the next launch.
+  r = await page({ waiting: true });
+  tries++;
+  check(
+    'a waiting worker, a controller and the title: the state is waiting, take is posted to it, and nothing is reloaded until control changes',
+    r.o.state === 'waiting' && takes(r.c) === 1 && r.c.posted.find(([, m]) => m.sluice === 'take')[0] === 'waiting' && r.me.reloads === 0,
+  );
+  r.c.fire('controllerchange');
+  check('on controllerchange the page reloads', r.me.reloads === 1);
+  r.c.fire('controllerchange');
+  r.c.fire('controllerchange');
+  check('and only once, however many times control changes', r.me.reloads === 1, `${r.me.reloads}`);
+  r = await page({ waiting: true }, { title: false });
+  tries++;
+  check('the same while a level is played: no take, no reload, and the state says waiting', r.o.state === 'waiting' && takes(r.c) === 0 && r.me.reloads === 0, `${takes(r.c)} takes`);
+  r.c.fire('controllerchange');
+  check('and a change of control while playing reloads nothing', r.me.reloads === 0);
+  r = await page({ waiting: true });
+  r.me.title = false;
+  r.c.fire('controllerchange');
+  check('a level started between the take and the change is not reloaded either', takes(r.c) === 1 && r.me.reloads === 0);
+  r = await page({ waiting: true, controller: false });
+  tries++;
+  check('a first install (no controller) is never taken and never reloads', takes(r.c) === 0 && r.me.reloads === 0, r.o.state);
+  r.c.fire('controllerchange');
+  check('even when control then changes', r.me.reloads === 0);
+  r = await page({ waiting: true, active: false });
+  check('a waiting worker with nothing active is a first install, and is not taken', takes(r.c) === 0 && r.o.state === 'installing', r.o.state);
+  r = await page({ waiting: true, takeThrows: true });
+  tries++;
+  check('a take that cannot be posted throws nothing and reloads nothing', r.threw === null && r.me.reloads === 0 && (r.c.fire('controllerchange'), r.me.reloads === 0));
+  // A worker that waits later, after the page has loaded, is left for the next launch.
+  r = await page({});
+  r.c.registration.waiting = r.c.worker('waiting', 'installed');
+  r.c.fire('controllerchange');
+  check('a worker that comes to wait after the page loaded is not taken, and says waiting', takes(r.c) === 0 && r.me.reloads === 0 && r.o.state === 'waiting', r.o.state);
+
+  // Refused, and what a hostile or broken browser does.
+  r = await page({ rejects: true });
+  tries++;
+  check('a registration that is rejected is refused, said and not thrown', r.threw === null && r.o.state === 'refused' && r.o.version === null);
+  r = await page({ throws: true });
+  check('a register that throws is the same', r.threw === null && r.o.state === 'refused');
+  r = await page({ rejects: true }, { persist: async () => true });
+  check('a refused registration does not ask for storage', r.o.kept === null);
+  const odd = [
+    undefined,
+    null,
+    5,
+    HEX,
+    [],
+    {},
+    { sluice: 'version' },
+    { sluice: 'version', version: 5 },
+    { sluice: 'version', version: HEX.toUpperCase() },
+    { sluice: 'version', version: HEX.slice(1) },
+    { sluice: 'version', version: HEX + 'c' },
+    { sluice: 'version', version: '../../etc/pw0' },
+    { sluice: 'version', version: { toString: () => HEX } },
+    { sluice: 'take', version: HEX },
+    { version: HEX },
+  ];
+  let ignored = 0;
+  for (const d of odd) {
+    const x = await page({ answer: () => d });
+    if (x.threw === null && x.o.version === null && x.o.state === 'ready') ignored++;
+  }
+  check('answers of rubbish shapes are ignored and the version stays null', ignored === odd.length, `${ignored} of ${odd.length}`);
+  r = await page({ answer: null });
+  check('a worker that never answers leaves the version null and the page as it was', r.threw === null && r.o.version === null && r.o.state === 'ready');
+
+  // The browser's storage.
+  r = await page({}, { persist: async () => true });
+  check('persist() true is kept as true', r.o.kept === true);
+  r = await page({}, { persist: async () => false });
+  check('persist() false is kept as false', r.o.kept === false);
+  r = await page({}, {
+    persist: async () => {
+      throw new Error('no');
+    },
+  });
+  check('persist() throwing is null and not thrown', r.threw === null && r.o.kept === null && r.o.state === 'ready');
+  r = await page({}, {
+    persist: () => {
+      throw new Error('no');
+    },
+  });
+  check('persist() throwing at once is the same', r.threw === null && r.o.kept === null);
+  r = await page({}, { persist: async () => 'yes' });
+  check('persist() answering rubbish is null', r.o.kept === null);
+  r = await page({}, { storage: undefined });
+  check('no storage at all is null', r.threw === null && r.o.kept === null);
+  r = await page({}, { storage: {} });
+  check('a storage with no persist is null', r.threw === null && r.o.kept === null);
+  let asks = 0;
+  r = await page({ waiting: true }, { persist: async () => (asks++, true) });
+  check('storage is asked once', asks === 1 && r.o.kept === true, `${asks}`);
+  r = await page({}, { address: 'http://localhost:5190/', persist: async () => (asks++, true) });
+  check('and not at all where no worker is registered', asks === 1 && r.o.kept === null);
+  reached('the page', tries, 8);
 }
 
 console.log(failed ? `\n${failed} failed` : '\nall passed');
