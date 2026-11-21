@@ -280,6 +280,9 @@ Every path a new thing can reach:
   the most a player can climb, and it is what `tools/reach.mjs` and a level's walls are
   built on. A new pack, or a change to thrust, climbing speed or the tank, is put through
   `tools/jet.mjs`: `letGo` must stay under the share a held climb is of the best tapped one.
+- **The ember melts all round, and a run that is never touched still stands.** Held, it changes which cells the flame
+  heats (`cone(player, ember)` and `thaw(f, player, dt, ember)` in `src/parts/icefield.js`) and nothing else: the
+  proof's `work` melts a field whole as before, and `tools/golden.mjs` is not moved by it.
 - **Ice the flame has touched crumbles where it is left thin.** A run thinner than a tile
   (one to three cells) with nothing holding it at either end goes within half a second (`ICE` in
   `src/parts/ice.js`). Ice never touched stands however thin, so a level may lay a pane on
@@ -598,6 +601,15 @@ Every path a new thing can reach:
 - **What the player holds.** `game.kit` (gifts) and `game.pack` (the jetpack's numbers as
   multiples of `T`'s). A level's `assumes` and a stage's `holds` change what
   `tools/reach.mjs` proves.
+  **Three gifts:** the twin burner (numbers in `GIFTS`), the magnet (read by the gem) and **the ember**
+  (`src/parts/upgrade.js`, no numbers; the ice reads `ctx.kit.has('ember')` and passes it to `thaw`). While a
+  flame is lit (the jet or the down burn) the heat also reaches `HEAT.ember.side` (13 pixels, a tile past the
+  player's edge) either side of their middle and `HEAT.ember.above` (22, a tile over their head) over their feet,
+  going out from where they are and stopped by rock in each column, and a cell past the plain cone takes
+  `HEAT.ember.takes` (0.6 s). So a plug of ice in a corridor roofed with rock is a door, passed by walking
+  into it with the jet lit, a tile of it at a time (a plug three tiles by two in 2.8 s in Node). An ice entry says
+  `ember: true` for a plug meant for it: its `lint` wants the level to assume the ember or have a plinth for it,
+  and rock over every column of the plug. `tools/kinds/ember.mjs` holds it; levels twelve to fifteen assume it.
 - **Ice** is mask bit 8 (`ICE`), put there by a kind's `field` of cells; the liquid in an
   ice cell is held still, and `ctx.ice(box)` counts it, since no sensor does.
 - **A rule's numbers** are lent to the panel under `rules` (a kind's `knobs`), as a

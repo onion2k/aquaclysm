@@ -176,6 +176,27 @@ level in `tools/lint/`; `tools/reach.mjs` on levels one to ten, unchanged, since
 
 Out of scope: any change to levels one to ten; a fourth gift; a gift that takes anything away.
 
+**What building it found (the ember, 2026-11-21):**
+
+- **The heat reaches a tile past the player, not a plug's depth,** so a plug is passed a tile at a time: the flame
+  heats the cells within 13 pixels of the player's middle (two columns of a plug three tiles wide, standing a hand
+  off it), the player walks on into what melted, and so through. Walking in with the jet held, a plug three tiles by
+  two went in 2.78 s in Node; with the jet feathered (8 steps in 20) on the real liquid, 6.1 s wet and 6.1 s dry on
+  the GPU. Pinned in one place, what is in reach goes in 0.6 s and a step or two (0.77 s measured), however much there is.
+- **It wants a number of its own, and has one:** `HEAT.ember.takes` (0.6 s, the plain cone's far end), for a cell the
+  plain flame would not have reached; a cell in the plain cone melts as it always did, so with the ember not held
+  the game is step for step what it was (`tools/golden.mjs --check`, the 4,202 steps of level one, unmoved).
+  `HEAT.ember.side` (13) and `above` (22) are in the panel under `rules.heat.ember`.
+- **`thaw()` goes up from the feet's own row as well as down,** each column stopped by the first rock in either
+  direction, as the sheet found it had to. Rock cannot be flown through sideways: a wall is a tile, eight pixels, and
+  the heat's side reach past the player's edge is eight. Over the head it is a tile and a bit: with the player
+  standing on a floor a roof one tile thick leaves the ice above it out of reach anyway; the rock stops the flame
+  only for a player hovering (`tools/kinds/ember.mjs`'s slab).
+- **A plug for the ember says so:** `ember: true` on the ice, and `lint` holds that the level assumes the ember or
+  has a plinth for it and that rock lies over every column of it (`tools/lint/ember.js`, two made-up levels).
+  The plain down burn reaches a plug's lowest row beside the player (two cells of 96 melted without the ember), and
+  nothing more.
+
 ### K1. The float valve
 
 A new kind, `float`, in the three files and three lines `plans/toys.md` gives.
