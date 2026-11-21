@@ -4,7 +4,7 @@
 // holds (one the level assumes, or one taken from another plinth) is not on its plinth: the
 // plinth stands empty and touching it does nothing. Its `out` is 1 once it is taken or empty.
 //
-//   { kind: 'upgrade', id, x, y, gift: 'twin' | 'magnet', carries? }
+//   { kind: 'upgrade', id, x, y, gift: 'twin' | 'magnet' | 'ember', carries? }
 //
 // `carries` says the climb the gift is for, { from, to }, the rows in tiles of the floor the
 // player burns from and the floor they are to reach. Nothing in the game reads it: it is for the
@@ -17,7 +17,7 @@
 // What each gift does is said here and nowhere else: the twin burner changes the jetpack, and
 // only through the game's `pack`, which holds multiples of T's numbers, so the tuning panel still
 // reaches the player at once; the magnet changes nothing here, and is read by the kind it is for
-// (a gem drifts when `ctx.kit.has('magnet')`). A gift only ever adds, so holding one can never leave the
+// (a gem drifts when `ctx.kit.has('magnet')`), as the ember is by the ice (it melts all round when `ctx.kit.has('ember')`). A gift only ever adds, so holding one can never leave the
 // player stuck where they would not have been without it.
 
 import { TILE } from '../levels/grid.js';
@@ -30,6 +30,9 @@ export const GIFTS = {
   twin: { fuelSeconds: 1.6, thrust: 1.1, maxRise: 1.15 },
   // The magnet: gems within reach drift to the player. The gem's rule does it.
   magnet: {},
+  // The ember: while a flame is lit the ice melts a tile either side of the player and over their
+  // head, not only under the flame. The ice's rule does it, through `thaw` in icefield.js.
+  ember: {},
 };
 
 export const UPGRADE = {

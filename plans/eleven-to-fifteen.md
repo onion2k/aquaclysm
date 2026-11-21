@@ -1,6 +1,6 @@
 # Eleven to fifteen: ice, a tide, weight, rides, and the last level
 
-State: building, part 1 of 9. P is done: the user picked the ember. The next things are G, K1 and K2, side by side, when the user asks for them.
+State: building, part 4 of 9. P, G, K1 and K2 are done: the ember, the float valve and the treadle were built side by side on 2026-11-21, each by a builder on Sonnet in a worktree, and landed together. The next things are L11 and L14 (which need G), L12 (K1) and L13 (K2), when the user asks for them.
 
 Agreed by the user in plan mode on 2026-11-21. Drawn up that day from `main` at `b579e14`, on
 Fable 5.2 (the house rule says a plan is made on `opus`; the session could not change its model,
@@ -70,9 +70,9 @@ Decided by me, each written so it can be said no to:
 ## Parts, in the order they are built
 
 - [x] P. The user picks from a sheet: the gift, and the look of the two new kinds (the ember, 2026-11-21)
-- [ ] G. The gift
-- [ ] K1. The float valve, a new kind
-- [ ] K2. The treadle, a new kind, and the crate made ready for a level
+- [x] G. The gift (the ember, 2026-11-21)
+- [x] K1. The float valve, a new kind (2026-11-21)
+- [x] K2. The treadle, a new kind, and the crate made ready for a level (2026-11-21)
 - [ ] L11. Glacier: down, through ice (needs G)
 - [ ] L12. Tidewater: up, by locks and a tide (needs K1 and G)
 - [ ] L13. Ballast: down, by weight (needs K2 and G)
@@ -87,6 +87,13 @@ Each part is held to its own checks, seen failing first, and lands on `npm run l
 and pushed by whoever merges; a builder never pushes and works on the GPU. Each level's builder is
 handed its section here, the three files of its nearest kin (`src/levels/nine.js` for a climb,
 `eight.js` or `six.js` for a descent, `ten.js` for the finale) and their plays.
+
+**G, K1 and K2 landed together on 2026-11-21,** merged into one branch and held by one landing run (49 min 26 s, 34 checks):
+every check held but `kind:routing`, the tipper's throw, "every throw carries: under a fifth of it falls in the first four tiles
+past the pivot" (12% 6% 17% 11% 21%), which had failed the same way in the float valve's own landing run (12% 9% 11% 9% 21%) and
+held when run again alone there. Counted alone and turn about it held 6 of 6 on `main` and 6 of 6 on the branch, the first four
+throws the same to the per cent on both: it is none of these three parts' doing, and `CLAUDE.md` says so under _What is not held_.
+The treadle's own landing run never had the machine, and the ember's own held all twelve of its checks.
 
 **If the user plays six to ten first,** what `node tools/watch.mjs` reads off those sessions is
 read before L11 is drawn, and this plan is brought up to it.
@@ -176,6 +183,27 @@ level in `tools/lint/`; `tools/reach.mjs` on levels one to ten, unchanged, since
 
 Out of scope: any change to levels one to ten; a fourth gift; a gift that takes anything away.
 
+**What building it found (the ember, 2026-11-21):**
+
+- **The heat reaches a tile past the player, not a plug's depth,** so a plug is passed a tile at a time: the flame
+  heats the cells within 13 pixels of the player's middle (two columns of a plug three tiles wide, standing a hand
+  off it), the player walks on into what melted, and so through. Walking in with the jet held, a plug three tiles by
+  two went in 2.78 s in Node; with the jet feathered (8 steps in 20) on the real liquid, 6.1 s wet and 6.1 s dry on
+  the GPU. Pinned in one place, what is in reach goes in 0.6 s and a step or two (0.77 s measured), however much there is.
+- **It wants a number of its own, and has one:** `HEAT.ember.takes` (0.6 s, the plain cone's far end), for a cell the
+  plain flame would not have reached; a cell in the plain cone melts as it always did, so with the ember not held
+  the game is step for step what it was (`tools/golden.mjs --check`, the 4,202 steps of level one, unmoved).
+  `HEAT.ember.side` (13) and `above` (22) are in the panel under `rules.heat.ember`.
+- **`thaw()` goes up from the feet's own row as well as down,** each column stopped by the first rock in either
+  direction, as the sheet found it had to. Rock cannot be flown through sideways: a wall is a tile, eight pixels, and
+  the heat's side reach past the player's edge is eight. Over the head it is a tile and a bit: with the player
+  standing on a floor a roof one tile thick leaves the ice above it out of reach anyway; the rock stops the flame
+  only for a player hovering (`tools/kinds/ember.mjs`'s slab).
+- **A plug for the ember says so:** `ember: true` on the ice, and `lint` holds that the level assumes the ember or
+  has a plinth for it and that rock lies over every column of it (`tools/lint/ember.js`, two made-up levels).
+  The plain down burn reaches a plug's lowest row beside the player (two cells of 96 melted without the ember), and
+  nothing more.
+
 ### K1. The float valve
 
 A new kind, `float`, in the three files and three lines `plans/toys.md` gives.
@@ -205,6 +233,16 @@ particle said for); `tools/lint/float.js`; and the tools every kind meets (`rule
 
 Out of scope: a float that moves a solid of its own; a tide by a clock; any level.
 
+What building it found (2026-11-21, on the GPU): `high` and `low` are fractions of what the box holds at rest, and the
+float counts a stream falling through its box and what is in flight when it turns, so a basin overshoots its line: roofed
+under a tank's mouth of two tiles it stood 1.5 to 5.1 px under the line in three starts, and open at the top it stood 7 to
+12 px over and a splash left it, so a basin is roofed under its tank. A tide's floor must be as wide as the mouth that pours
+in (`FLOAT.tide`, held by `lint`): two under a mouth of two turns it every 5.9 s, eight every 4.4 s, one under two never
+does. A tank's picture drew a rod to anything wired `from` it that has an `x` and a `w`: a picture may now say `rod: false`
+(`place.rods`), which the float's does. The ball is painted once and copied (a ball of rectangles pushed
+`tools/drawn.mjs` over its ceiling for rectangles off the screen), and the made-up room of its sample has no tank, which
+did the same. The numbers are in `CLAUDE.md`.
+
 ### K2. The treadle, and the crate made ready
 
 A new kind, `treadle`.
@@ -230,6 +268,34 @@ hop does not chatter); `tools/lint/treadle.js`; the tools every kind meets; look
 cave, both sizes, up and down.
 
 Out of scope: a crate the player carries; a treadle that weighs how much; a crate in a pan.
+
+What building it found (2026-11-21, on the GPU, built on Sonnet in a worktree):
+
+- **The plate is a tile thick and fills its notch,** the row cut open in the floor, with the floor under it: its top is the floor's, flush,
+  and goes down a cell (2 px) when `out` passes a half. Flush and not proud, since a plate standing a cell above the floor beside it is a lip
+  a crate shoved onto it cannot climb. It is pressed by the player on it or within two cells over it, and by anything `ctx.stops` finds in the two
+  rows of cells over it: the new `ctx.stops(cx, cy)` (a cell the mask says stops the player, that is neither the level's own tile nor
+  one of the asking part's own solids). A crate, ice, a lift and a stand-in for a pan press it; a block set over it does not; the level's tiles over it do not.
+- **The ease:** 0.2 s to rise (the plate down at 0.12 s), 0.3 s held after the last press, 0.5 s to fall. A hop with the jet, half a second off
+  the plate, takes `out` to 0.83 and never lets the plate up; with no hold it fell to 0.27 and said `treadleUp`. Walking at 85 px/s off the
+  end of the plate, a two-tile board wired from it stops passing a player after 0.37 s (31 px) and is shut after 0.82 s (69 px, nine tiles):
+  level thirteen's door shuts before the player can cross any room longer than that from the plate's end.
+- **A crate shoved off a plate that has gone down is stopped by the lip,** the cell between the plate and the floor beside it: it stood
+  at the plate's end for ever (Node, seen failing) and the plate stayed down. An aground crate now steps up a lip one cell high, as the
+  player walks up two, and on the GPU a shove from the plate's left carried it from 232 to 282.8 and the plate came up. Nothing in
+  levels one to ten has a crate.
+- **The crate is left on the plate only if something stops it there.** As first drawn, with the drain at the far end of a trough past the plate,
+  the draining water carried it on over the plate to the grate (x 267.7 for a plate at 224 to 248) and the plate never went down; with open floor and the
+  drain 1, 3 and 5 tiles past the plate's end it ended at 265, 289 and 293, 6 of 6 starts off the plate. A grate wall (stops the crate, not
+  the water) just past the plate's end left it at 237, on the plate, the plate down and its board open, in 10 of 10 starts (it crossed the sill, a tile high, in all 10);
+  8 pixels past the end it still rests on it (245), 16 pixels past it does not (253): so five cells, a crate being six wide with one over the plate,
+  which is the crate's `lint`. The player cannot shove it back off from the plate's far side in that drawing, there being no room, only
+  from the sill's side; the way out of the plate is the next draining.
+- **A stream over the crate wants a mouth one tile wide:** from one, a crate on the plate stayed for 60 s (905 frames of 905); from a mouth
+  two tiles wide the trough flooded with a gate 4 or 6 tiles wide and the crate floated off in 2 of 2. That is in the crate's `lint` too.
+- The sheet's plate was drawn a tile thick with a white lip, yellow dashes and a red lamp up, and dark with a green lamp down; seen in sun and
+  cave at 960 by 540 and on a phone (`tmp/look/`, not kept), up, down under the player and down under a crate; `tools/shapes.mjs` reads the two
+  states 144 apart in lightness. Its board in the pictures is a real `bars` door two tiles tall.
 
 ### What holds for all five levels
 

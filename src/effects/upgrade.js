@@ -8,6 +8,7 @@
 const GIFT = {
   twin: { flare: 'flareWarm', ring: 'ringWarm', spark: 'sparkWarm', light: 'WARM', root: 0 },
   magnet: { flare: 'flareWarm', ring: 'ringWarm', spark: 'sparkWarm', light: 'WARM', root: 2 },
+  ember: { flare: 'flareWarm', ring: 'ringWarm', spark: 'sparkWarm', light: 'WARM', root: 4 },
 };
 const giftOf = (name) => (Object.hasOwn(GIFT, name) ? GIFT[name] : GIFT.twin);
 

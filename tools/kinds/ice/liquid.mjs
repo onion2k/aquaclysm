@@ -16,7 +16,7 @@ import { CPT, TILE } from '../../../src/level.js';
 import { T } from '../../../src/tuning.js';
 import { openLab } from '../lab.js';
 import { readPng } from '../png.js';
-import scenes, { SPOTS, DAM, BURN } from './scenes.mjs';
+import scenes, { SPOTS, DAM, BURN, EMBER } from './scenes.mjs';
 
 let failed = 0;
 const check = (name, ok, detail = '') => {
@@ -334,6 +334,57 @@ await tool.close();
   );
   check('no errors on the console, with the down burn', t.errors.length === 0, [...new Set(t.errors)].slice(0, 4).join(' | '));
   await t.close();
+}
+
+// The ember, on the real liquid (`embers` in ./scenes.mjs): a plug of ice across a corridor under a
+// rock roof, wet (its water let go where it melts) and dry. Walked into with the flame lit, it is
+// stood in front of without the gift, and melted and passed with it, with its water let go.
+{
+  const walk = (tool) => (at, past, most) =>
+    tool.read(
+      ([at, past, most]) =>
+        new Promise((done) => {
+          sluice.teleport(at.x, at.y);
+          const t0 = sluice.game.time;
+          const step = sluice.tuning.step;
+          const tick = () => {
+            const g = sluice.game;
+            const t = g.time - t0;
+            if (g.player.x > past || t > most) {
+              sluice.hold({ jet: false, right: false });
+              return done({ t, x: g.player.x });
+            }
+            sluice.hold({ jet: Math.floor(t / step) % 20 < 8, right: true });
+            requestAnimationFrame(tick);
+          };
+          tick();
+        }),
+      [at, past, most],
+    );
+  const plugs = {
+    wet: { at: EMBER.wetAt, past: (EMBER.wet.x + EMBER.wet.w) * TILE + 4, cells: EMBER.wet.w * EMBER.wet.h * CPT * CPT },
+    dry: { at: EMBER.dryAt, past: (EMBER.dry.x + EMBER.dry.w) * TILE + 4, cells: EMBER.dry.w * EMBER.dry.h * CPT * CPT },
+  };
+  const lived = {};
+  for (const held of [true, false]) {
+    const t = await openLab({ levels: [{ from: 'tools/kinds/ice/scenes.mjs', name: 'embers', args: { held } }], kinds: { gauge: 'tools/kinds/ice/gauge.mjs' }, level: 'iceember', mode: gpu ? 'gpu' : 'soft', query: 'noreturn' });
+    await t.waitGame(2);
+    const was = await t.read(() => ({ n: sluice.particles, held: sluice.game.kit.has('ember') }));
+    check(`the ember ${held ? 'held' : 'not held'}: the wet plug's water is all there, frozen, and none let go`, was.n === plugs.wet.cells * T.rest && was.held === held && (await t.read(() => sluice.game.byId.wetAll.count)) === 0, `${was.n} particles`);
+    for (const id of ['wet', 'dry']) {
+      const p = plugs[id];
+      const r = await walk(t)(p.at, p.past, held ? 14 : 8);
+      await t.waitGame(2);
+      const out = await t.read(([id]) => ({ left: sluice.game.byId[id].f.left, total: sluice.game.byId[id].f.total, all: Math.round(sluice.game.byId[id + 'All'].count) }), [id]);
+      lived[`${held}${id}`] = r.t;
+      if (held)
+        check(`with the ember a player walks through the ${id} plug under the rock roof, melting it as they go${id === 'wet' ? ', and its water is let go' : ''}`, r.x > p.past && out.left === 0 && (id === 'dry' || out.all > 100), `through in ${f2(r.t)}s, ${out.left} cells left, ${out.all} counted`);
+      else check(`without it the ${id} plug stands, and the player is stopped by it`, r.x < p.past - 16 && out.left > out.total * 0.9 && out.all < 10, `x ${r.x.toFixed(1)} after ${f2(r.t)}s, ${out.left} of ${out.total} cells left, ${out.all} counted`);
+    }
+    check(`no errors on the console, with the ember ${held ? 'held' : 'not held'}`, t.errors.length === 0, [...new Set(t.errors)].slice(0, 4).join(' | '));
+    await t.close();
+  }
+  console.log(`     through the wet plug in ${f2(lived.truewet)}s and the dry in ${f2(lived.truedry)}s, walking in with the jet feathered`);
 }
 
 // Held water is not drawn as water. The liquid alone (`?flat`, every other layer hidden): over the

@@ -30,6 +30,8 @@
 //                        level's entry: the larger lamp the lever's line of lamps runs to, so that what
 //                        a lever changes is seen to be it. A part a lever drives must give one, which
 //                        tools/kinds/lever.mjs holds of every real level.
+//   rod: false           a part whose box in tiles is no valve's place in pixels: a tank it opens draws no rod to it
+//                        (`place.rods`).
 //   wiredFrom(part)      the ids of the parts it answers beside its `from`, asked of the level's entry:
 //                        `place.driven` has it among what each of them drives, so a lever's wire
 //                        runs to it (a pipe: the part that pumps it).
@@ -101,3 +103,5 @@ export { default as scales } from './scales.js';
 export { default as vine } from './vine.js';
 export { default as block } from './block.js';
 export { default as falsewall } from './falsewall.js';
+export { default as float } from './float.js';
+export { default as treadle } from './treadle.js';

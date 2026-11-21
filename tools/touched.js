@@ -25,8 +25,8 @@ import { buildLevel } from '../src/level.js';
 export const SOFT = [];
 
 // A kind whose check on the real liquid is another's: the flap and the tipper are worked
-// together at a fork, and a field of ice is the ice's.
-const LIQUID_OF = { flap: 'routing', tipper: 'routing', icefield: 'ice' };
+// together at a fork, a field of ice is the ice's, and where a crate can go (the lints of the crate and the treadle) is the crate's.
+const LIQUID_OF = { flap: 'routing', tipper: 'routing', icefield: 'ice', crateways: 'crate' };
 
 // The tools that open a page with no liquid in it. They hold the menus, the settings, a phone, a
 // pad, the sound, the tuning panel, the plays' pilot, a game kept and put back, and a session recorded and posted. Each is a file

@@ -9,6 +9,8 @@
 //                    `from` it is, and those whose picture says `wiredFrom` it
 //   socket(id)       where a wire to that part ends, level pixels { x, y }, as its picture says, or
 //                    null for a part that is not seen or says none
+//   rods(id)         whether a tank it opens draws a rod to it: false for a part whose picture says `rod: false`,
+//                    because its box is in tiles and no valve's place in pixels
 //   streams          [{ x, y }]: where liquid falls from, in level pixels, in the level's order
 //   clear            { wall, chains, mushrooms }: every part's `keep`, put together
 //   mushrooms        [{ x, y, seed }]: the middle of a clump and the top of the floor it grows on
@@ -50,6 +52,7 @@ export function placeOf(level) {
     byId,
     driven: (id) => driven[id] ?? NONE,
     socket: (id) => (byId[id] && PICTURES[byId[id].kind]?.socket?.(byId[id])) || null,
+    rods: (id) => PICTURES[byId[id]?.kind]?.rod !== false,
     streams,
     clear,
     mushrooms: findMushrooms(level, size, at, clear.mushrooms),

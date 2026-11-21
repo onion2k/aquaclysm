@@ -14,8 +14,11 @@ import { SCALES_CASES } from './scales.js';
 import { VINE_CASES } from './vine.js';
 import { BLOCK_CASES } from './block.js';
 import { FALSEWALL_CASES } from './falsewall.js';
+import { TREADLE_CASES } from './treadle.js';
 import { WIRING_CASES } from './wiring.js';
 import { LIQUID_CASES } from './liquids.js';
+import { FLOAT_CASES } from './float.js';
+import { EMBER_CASES } from './ember.js';
 
 // A level of rock with one room cut out of it, x 2 to 60 and rows 2 to 55, its floor the top of row
 // 56; `paint` lays the rest. The player stands at its left.
@@ -195,8 +198,11 @@ export const CASES = [
   ...CARRY_CASES,
   ...SCALES_CASES,
   ...VINE_CASES,
+  ...FLOAT_CASES,
   ...BLOCK_CASES,
   ...FALSEWALL_CASES,
+  ...TREADLE_CASES,
   ...WIRING_CASES,
   ...LIQUID_CASES,
+  ...EMBER_CASES,
 ];
