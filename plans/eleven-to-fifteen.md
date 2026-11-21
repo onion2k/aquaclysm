@@ -345,6 +345,25 @@ so each room's ice is one field made whole); a hole's worth of meltwater against
 
 Out of scope: ice the player makes; a level-wide field; a pool floated back up as the way on.
 
+**What building it found (Glacier, 2026-11-21, on the GPU, built on Sonnet in a worktree; the numbers are in the level's header):**
+
+- **A store the player burns must melt whole, and a free-standing column does.** A store 12 wide laid wall to wall in a rock bowl, burnt once, melted a third
+  of itself (strips held by rock at one end are not slivers) and what a hole's worth gave a bucket depended on when the block was set: before the burn the bucket
+  of 220 filled in 5 s, 30 s after it nothing came in 60 s (the rain that comes back lies on the ice's top). A column four tiles wide in a bowl of six, air a
+  tile each side, is all slivers once holed and goes in about a second, and a block set late then sends the water in under five seconds. So the plan's "store
+  over two chutes" is one store over one shaft, and **the block chooses between the drain and the bucket** (the gutter of levels six and eight, with no weirs: two
+  of them pile 768 particles, and a store holds 512 to 1,152). A block short for 180 seconds left the bucket at 0.00 (three starts).
+- **Yellow frozen in ice was seen blue,** and thaws yellow. The ice's picture is now drawn in the dye (`tinted` in `src/pictures/ice.js`: a picture and no rule); the
+  wheel that wants green stood while either dye was alone and wound, 0.00 to 0.91 in 23.6 s, when the ember let the yellow out and it fell with the water.
+- **A plug is cut from a floor.** Walking in with the ember and the jet feathered, a plug three tiles by two goes in 6.1 s; a hover at room five's plug, twelve
+  tiles over the floor, spent a tank without melting it. Room five's corridor has a shelf at its foot and a pillar to refill on, and the ice's `lint` now holds that
+  a plug for the ember has a floor at its foot (`tools/lint/ember.js`, a third made-up level). A pit twenty tiles under the room it was entered by is one way
+  (a tank climbs 158 pixels): room four's has two steps.
+- **Ice weighs in a pan where the pan is.** A slab of 256 at level in the left pan against 242 of water in the right held the door at 0.46 to 0.48 for 180 seconds (three
+  starts), and burnt, the pan leaked and the door opened in 16.7 s. The slab says `back: null`, or its water falls back into the pan as rain and weighs again.
+- Not as planned: room three has no second chute and the second block is a spare; the dyes' run is cut from the run's own side (the ember reaches a plug from either);
+  a new mural, `weight`.
+
 ### L12. Tidewater: up, by locks and a tide
 
 `src/levels/twelve.js`, `tools/plays/twelve.mjs`. The start is at the foot in the cave and the

@@ -17,23 +17,57 @@
 //                    chamber, behind a plug of ice in a corridor that ends in what looks like rock, is a false wall and the golden gem.
 //                    The exit is at the foot
 //
-// Where it is not what plans/eleven-to-fifteen.md drew, and why: see "What building it found" in that plan under L11 (every number below is
-// from this level on the GPU).
-import { sheet, maskOf, TILE, ROCK, HATCH, GRATE, EMPTY } from './grid.js';
+// Where it is not what plans/eleven-to-fifteen.md drew, and why:
+//   - Room three is not a store over two chutes: it is one store over one shaft, and a block chooses between the drain (the gap, left open) and the bucket
+//     (the gap plugged, the water run along the tunnel). That is the gutter of levels six and eight, which the lab had already measured; a store over two
+//     chutes needs a weir to keep the wrong one from taking half, and a finite store cannot fill one (below). Two blocks are held and one gap is planned:
+//     the second is the spare a player takes back and sets again.
+//   - The stores are free-standing columns (below), not a store filling a vessel, in rooms three and four.
+//   - Room four's pit has two steps in it, and room five a shelf and a pillar: a plug is cut from a floor, and a player must be able to come back up.
+//   - The ice's picture is drawn in a dye's colour where a dye is frozen in it (`tinted` in src/pictures/ice.js), a picture and no rule: it was blue.
+//   - A mural of its own, `weight` (src/pictures/mural.js), for the scales weighed with ice; the others are the kit's (down, ember, plug, mix).
+//   - One new rule, in the ice's lint: a plug for the ember has a floor to stand on at its foot (tools/lint/ember.js).
+//
+// What building it found, on the GPU at speed 4 on 2026-11-21 (other builders' plays on the same GPU), for the next level of ice:
+//   - Yellow frozen into ice was seen blue, and thaws yellow: the water store alone, the yellow behind its plug alone, and the wheel that wants green
+//     stood for 180 seconds in each (twenty starts); both, and it winds. A wheel fed by yellow that falls from the lip of a run at the wall of its pit saw
+//     nothing: the rules' flood has it fall in the wall's own column, outside the zone. The run's floor goes two tiles on, a ledge, and the yellow falls over
+//     the zone beside the water's chute.
+//   - A store the player burns must melt whole. A store 12 wide laid wall to wall in a bowl and burnt once melted 192 of 576 cells (a third stood, in strips
+//     held by rock at one end, which are not slivers), and what a hole's worth of it gave a bucket depended on when the block was set: set before the burn it
+//     filled a bucket of 220 in 5 s (384 particles), set 30 s after it nothing arrived in 60 s, with the tunnel's two weirs and with none: the water that came
+//     back as rain lay as a film on the top of the ice and the 384 particles lay in a flat tunnel. The rain falls over the whole top of the ice, wherever the hole is.
+//   - A column four tiles wide in a bowl of six, air a tile each side and the shaft under its middle, is all slivers once holed: it goes in about a second
+//     (1.0 to 1.4 s of burning) and its rain falls into the shaft. Set 30 s after the burn, the block sent the water to the bucket in 4.4 to 4.9 s, and the gate
+//     opened with it (four plays). The same column over a roofed run to a wheel (room four) wound the wheel from 0.00 to 0.91 in 23.6 s of the plug going, where a
+//     store eight wide had wound it only to 0.40 in 96 s.
+//   - A weir wants more water than a finite store has. Two weirs three tiles high pile 256 and 512 particles before a drop passes (768 of the store's 1,152); with
+//     them the late block sent nothing. With none, a store melted whole and the block short, the bucket read 0.10 of its need at 190 s (0.03 at 60 s): it creeps, and
+//     180 seconds is the length it was asked to hold for.
+//   - A plug is cut from a floor. With the ember and the jet feathered, walking in, a plug three tiles by two went in 6.1 s (both plugs on the GPU); a hover at the
+//     plug of room five's corridor, twelve tiles over the chamber's floor, spent the tank (0.19 left at the mouth) before it had melted anything. The shelf stands at the
+//     corridor's floor, two tiles wide since the left pan sweeps over what is east of it, and the pillar between the pans is four tiles tall: a climb of 96 pixels with seven
+//     tiles across needed two tanks, and with the pillar it takes three seconds.
+//   - A player's own jet melts ice they hover over: a flight to the top of a store (24 pixels over it) burnt it through, and a play lands beside a store and walks onto it.
+//   - A pit twenty tiles under the chamber it is entered from is one way (a tank climbs 158 pixels, and 20 tiles is 160): two steps in it, four tiles and four more,
+//     under the shaft. The way east to its door is flown over them.
+//   - Ice weighs in a pan where the pan is. A slab of 8 tiles (256) at level in the left pan against a pool of 242 in the right, need 200: the tilt stood at 0.46 to 0.48
+//     and the door at the same, for 180 seconds in three starts; burnt, the pan leaked and the door was open (0.9 and over) 16.7 s later, with the pans at 33 and 207.
+//     The slab's water must not come back (`back: null`), or it falls into the pan again as rain and weighs.
+//   - The proof of this level, five rooms and eight fields of ice (one to a room's plug, store or slab, each made whole), takes 10.4 s by the wall and 51 s of
+//     processor on its worker threads (`node tools/reach.mjs --level eleven`).
+//   - A gem past the exit's box is not taken: touching the exit ends the game, and a flight to a gem beyond it stopped at it.
+import { sheet, maskOf, TILE, ROCK, HATCH, EMPTY } from './grid.js';
 import { T } from '../tuning.js';
 
-// The rows of a shaft over a slab and of the tunnel over it, and the weirs, as levels six and eight have them: the shaft that the water falls
-// down, a slab two tiles thick with a gap in it for a block, a tunnel a tile or four over the slab along which the water is run when the gap is
-// plugged, and the hole at the far end that it falls through. A weir stops a run and not a splash, and is a part (a door of `bars` that nothing
-// opens), since the rules' flood cannot follow water over a wall drawn in tiles.
+// The rows of a shaft over a slab and of the tunnel beside it, as levels six and eight have them: the shaft the water falls down, a slab two tiles thick
+// with a gap in it for a block, a tunnel along which the water is run when the gap is plugged, and the hole at its far end that it falls through. It
+// has no weirs: a weir piles water four tiles deep before a drop passes, and the store here holds less than that.
 const SHAFT = 6;
 const RUN = 12;
 const GUTTER = 4;
-const WEIR_GAP = 1;
-// Where the weirs stand along the tunnel, from its start, and how many tiles each is short of the roof.
-const WEIRS = [];
 
-function gutter({ cut }, { x, t, weirs, run = RUN }) {
+function gutter({ cut }, { x, t, run = RUN }) {
   const y = t + SHAFT;
   // The tunnel runs to the left, to a hole `run` tiles from the shaft: the bucket hangs under it, and the player who falls down the shaft with the
   // water comes out on its right, between the bucket and the gate, with nothing to fly over.
@@ -42,7 +76,6 @@ function gutter({ cut }, { x, t, weirs, run = RUN }) {
   cut(hole, y - GUTTER, x - 1, y - 1);
   cut(x, y, x + 1, y + 1);
   cut(hole, y, hole + 1, y + 1);
-  for (const off of WEIRS) weirs.push({ x: x - 1 - off, y, h: GUTTER - WEIR_GAP });
   return { a: { x, y }, hole: { x: hole, y } };
 }
 
@@ -100,7 +133,6 @@ function build() {
   const cut = (x0, y0, x1, y1) => fill(x0, y0, x1, y1, EMPTY);
   fill(0, 0, size.w - 1, size.h - 1, ROCK);
   const A = AT;
-  const weirs = [];
 
   // The terrace, open to the sky, its floor the first ice.
   cut(2, 2, 61, A.ground - 1);
@@ -120,8 +152,7 @@ function build() {
   cut(c3.x0, c3.y0, c3.x1, c3.y1);
   const b3 = A.bowl3;
   cut(b3.x, b3.y, b3.x + b3.w - 1, b3.y + b3.h - 1);
-  const g3 = gutter({ cut }, { x: A.gap3.x, t: A.gap3.t, weirs });
-  const weirs3 = weirs.splice(0);
+  const g3 = gutter({ cut }, { x: A.gap3.x, t: A.gap3.t });
   // The bucket's room under the slab, its floor a drain from wall to wall (the water that falls down the gap, and what spills from the
   // bucket, goes home to the store), the gate at its east end and the passage beyond it.
   const r3 = A.r3;
@@ -175,6 +206,8 @@ function build() {
   // A shelf at the foot of the plug, level with the corridor's floor, where the player stands to cut it and fills their tank as they do: the plug is twelve tiles
   // over the chamber's floor, and cut from a hover it takes more than a tank. Two tiles wide, since the left pan sweeps over what is east of it.
   fill(c5.x0, 108, c5.x0 + 1, 109, ROCK);
+  // And a pillar four tiles tall between the pans, to stand on and fill the tank on the way up to it (the way west along the floor is flown over it).
+  fill(36, 116, 37, c5.floor - 1, ROCK);
   fill(20, 106, 20, 107, HATCH);
   cut(9, 104, 19, 107);
 
@@ -232,7 +265,7 @@ function build() {
     [46 * TILE, 77 * TILE, 2],
     [40 * TILE, 98 * TILE, 2],
     // Room 5, and the foot.
-    [36 * TILE, 118 * TILE, 3],
+    [41 * TILE, 118 * TILE, 3],
     [30 * TILE, 137 * TILE, 4],
     [24 * TILE, 134 * TILE, 4],
     // The golden gem, in the false wall's nook, at the far end of it.
@@ -246,8 +279,7 @@ function build() {
     x: tx * TILE + TILE / 2,
     y: ty * TILE + TILE / 2,
   }));
-  const bars = [...weirs3].map((w, i) => ({ kind: 'bars', id: `weir${i + 1}`, flavour: 'door', from: 'exit', x: w.x, y: w.y - w.h, w: 1, h: w.h }));
-  parts.push(...bars, ...gems.map(({ stage, ...m }) => m), ...sprouts, { kind: 'exit', id: 'exit', x: A.exit.x * TILE, y: (A.foot.floor) * TILE - 40, w: 24, h: 40 }, ...lamps);
+  parts.push(...gems.map(({ stage, ...m }) => m), ...sprouts, { kind: 'exit', id: 'exit', x: A.exit.x * TILE, y: (A.foot.floor) * TILE - 40, w: 24, h: 40 }, ...lamps);
   return {
     tiles,
     size,

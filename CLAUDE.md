@@ -644,6 +644,22 @@ Every path a new thing can reach:
   **The magnet draws a gem through a false wall that covers only the way in:** the golden gem, level with its hatch and three tiles in, came
   out through the rock to a player on the vine's leaf beside it, the wall not found. Its chamber is now a shaft with the way in under its
   roof and the gem at its foot (57 pixels from a body in the hatch, where the magnet reaches 44), and the gem's `lint` refuses the first drawing.
+- **Level eleven, Glacier, is the first level of ice** (`src/levels/eleven.js`, 64 by 180, five rooms down; its header says each finding with
+  its numbers; a hold is `GLACIER_HOLD=180 GLACIER_ONLY=n`). **A store the player burns must melt whole:** one laid wall to wall in a rock bowl
+  and burnt once left a third of itself standing (strips held by rock at one end are not slivers) and a hole's worth of water, which crosses a
+  flat tunnel only as a surge (a block set first filled the bucket in 5 s; set 30 s after the burn, nothing in 60 s, since the rain that comes
+  back lies as a film on the ice's top). **A column four tiles wide with air a tile each side (a bowl of six) is all slivers once holed** and
+  goes in about a second, and its rain falls straight down its shaft: a block set late sends the water in 4.9 s. **A weir wants more water
+  than a finite store has** (two three-tile weirs pile 768 particles before anything passes; a store of 1,152 sent nothing late), so the
+  tunnel has none and holds with the block short (fill 0.10 in 190 s). **A plug is cut from a floor or a shelf, never from a hover:** walking
+  into one with the ember and the jet feathered takes 6.1 s, more than a tank's hover (a corridor twelve tiles over a floor has a shelf at its
+  mouth and a pillar to refill on). **A pit more than a tank under the room it was entered by is one way** unless it has steps, and a player's
+  own jet melts ice they hover over (a flight to a store's top burnt it through): a play lands beside a store and walks onto it. **Ice with
+  a dye frozen in it is drawn in the dye** (`tinted` in `src/pictures/ice.js`: it was blue), and a wheel that wants green is fed by yellow
+  that falls from a lip two tiles past a wall, over its zone, or the rules' flood sees it come to nothing. **A slab in a pan weighs where the
+  pan is:** with the pool of the other pan within a tenth of it the door stands at 0.46 to 0.48, and burnt, the slab's water leaks and the door
+  is open (0.9) in 16.7 s; `back: null` on it, or its water falls back as rain into the pan and weighs again. A gem beyond the exit's box is
+  not taken: touching it ends the game.
 - **What the player holds.** `game.kit` (gifts) and `game.pack` (the jetpack's numbers as
   multiples of `T`'s). A level's `assumes` and a stage's `holds` change what
   `tools/reach.mjs` proves.

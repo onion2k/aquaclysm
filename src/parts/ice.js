@@ -87,6 +87,12 @@ export default {
           }
         }
       if (open.length) said.push(`the ice "${def.id}" is a plug for the ember, and the column at tile ${open[0]}, ${def.y} is open above it: a flame from above melts it with no gift at all; roof it with rock, or drop \`ember\``);
+      // And it is cut from a floor: walking into it with the flame feathered takes about six seconds (a plug of three tiles by two, 6.1 s on the GPU), which is
+      // more than a tank's hover, so a plug with nothing to stand on at either side of it (a corridor's mouth over a drop, twelve tiles up a wall) is cut from the air
+      // and cannot be cut: a floor, or a shelf, in front of it.
+      const floor = (tx) => (look.mask(tx * CPT + CPT / 2, (def.y + def.h) * CPT) & SOLID_PLAYER) !== 0;
+      if (!floor(def.x - 1) && !floor(def.x + def.w))
+        said.push(`the ice "${def.id}" is a plug for the ember, and nothing a player can stand on lies at either side of its foot, at tile ${def.x - 1} or ${def.x + def.w}, ${def.y + def.h}: it is cut by walking into it with the flame feathered, which takes about six seconds and more than a hover lasts; give it a floor, or a shelf, in front of it`);
     }
     const sent = look.sources().filter((s) => s.id !== def.id);
     const x0 = def.x * CPT;

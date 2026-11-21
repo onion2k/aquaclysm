@@ -21,8 +21,10 @@ import { pilotFor } from './pilot.js';
 import { AT } from '../../src/levels/eleven.js';
 
 const HOLD = Number(process.env.GLACIER_HOLD) || 30;
-const ONLY = !!process.env.GLACIER_ONLY;
-const held = () => ONLY && process.exit(0);
+// GLACIER_ONLY=n ends the run at the nth hold (1 the first, 2 the second where a beat has two).
+const ONLY = Number(process.env.GLACIER_ONLY) || 0;
+let holds = 0;
+const held = () => ONLY && ++holds >= ONLY && process.exit(0);
 
 export function setup({ read, parts, byId }) {
   const steer = pilotFor({ read }, { paced: true });
@@ -142,10 +144,10 @@ export const beats = [
     async run({ read, waitFor, waitGame, check, shot, f1, fly, take, walkTo, val, burnDown, through, setBlock, planned, state, where, wet, steer }) {
       // Room 3, meltwater. The gems, the store in its bowl, and the sprout under the gap.
       check('the gem in the far west of the chamber is flown to', await take(6, 14));
-      await fly([{ x: 46 * TILE, land: true }], 10);
+      await fly([{ x: 38 * TILE, feet: 41 * TILE, tol: 8, pass: true }, { x: 46 * TILE, land: true }], 14);
       check('and the one at the east', await take(7, 8));
       check('the bucket is empty and the gate shut', (await val('bucket3', 'fill')) === 0 && (await val('gate3', 'open')) === 0);
-      await fly([{ x: (A.gap3.x + 1) * TILE, land: true }], 14);
+      await fly([{ x: (A.gap3.x + 1) * TILE, feet: 41 * TILE, tol: 6, pass: true }, { x: (A.gap3.x + 1) * TILE, land: true }], 14);
       await walkTo((A.gap3.x + 1) * TILE, 8);
       await shot('3-store');
       const t0 = await read(() => sluice.game.time);
@@ -249,10 +251,10 @@ export const beats = [
       // The secret first: the plug in the corridor at the west wall, high up, where nothing says to cut: hovered at, the ember cuts it, and the corridor beyond
       // ends in what looks like rock and is a hatch.
       const p0 = await left('plug5');
-      // Along the floor to the foot of the west wall, and straight up it (ninety-six pixels, one tank) to the shelf at the plug's foot, where the player stands to cut
+      // Up from the floor onto the pillar between the pans, and west over the left pan to the shelf at the plug's foot, where the player stands to cut
       // it, walking into it with the flame feathered as the first plug is.
-      await walkTo(29 * TILE, 30);
-      await fly([{ x: 29 * TILE, feet: 105 * TILE, tol: 6, pass: true }, { x: 29 * TILE, land: true }], 16);
+      await walkTo(40 * TILE, 30);
+      await fly([{ x: 36.5 * TILE, feet: 113 * TILE, tol: 8, pass: true }, { x: 36.5 * TILE, land: true }, { x: 32.75 * TILE, feet: 107.25 * TILE, tol: 8, pass: true }, { x: 29 * TILE, feet: 107 * TILE, tol: 6 }, { x: 29 * TILE, land: true }], 24);
       const cut = await feather('left: true, ', `g.player.x + 5 < ${(A.plug5.x - 1) * TILE}`, 30);
       const gone = await left('plug5');
       check('the plug in the side corridor is cut with the ember, from the shelf at its foot, walking into it with the flame lit', cut.met && gone.left === 0, `through in ${f1(cut.t)}s, ${gone.left} of ${p0.total} cells left`);
@@ -282,8 +284,9 @@ export const beats = [
     stage: 'the needle lifted',
     async run({ read, check, shot, f1, fly, take, walkTo }) {
       // The way on: west along the chamber floor to the door, through it, along the passage, and down the shaft to the foot and the exit.
+      await fly([{ x: 36.5 * TILE, feet: 113 * TILE, tol: 8, pass: true }, { x: 33 * TILE, land: true }], 14);
       const to = await walkTo(27 * TILE, 20);
-      check('the floor is walked west to the door', to.met, `${f1(to.t)}s`);
+      check('the pillar is flown over and the floor walked west to the door', to.met, `${f1(to.t)}s`);
       const through = await walkTo(16 * TILE, 12);
       check('the door is walked through, and the passage', through.met, `${f1(through.t)}s`);
       const fell = await fly([{ x: 15.5 * TILE, feet: 126 * TILE, drop: true }, { x: 15.5 * TILE, land: true }], 16);
