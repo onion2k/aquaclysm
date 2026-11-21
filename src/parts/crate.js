@@ -197,7 +197,17 @@ export default {
     held = false;
     const gap = towards ? CRATE.gap : 0;
     const from = cellOf(c.x);
-    if (!slide(c, ctx, own, c.vx * dt, 0, (x, y) => keep(overlaps(p, x - gap, y, CRATE.w + 2 * gap, CRATE.h)))) {
+    const blocked = (x, y) => keep(overlaps(p, x - gap, y, CRATE.w + 2 * gap, CRATE.h));
+    let went = slide(c, ctx, own, c.vx * dt, 0, blocked);
+    // Aground, it steps up a lip one cell high, as the player walks up a ledge, so that a crate left
+    // on a plate that has gone down (a cell under the floor beside it) can be shoved off it. Lifted a
+    // cell, it goes on across, and comes down on what is there; where it still cannot go, it is put back.
+    if (!went && !held && !c.afloat && c.vx !== 0) {
+      const y = c.y;
+      if (slide(c, ctx, own, 0, -CELL, blocked) && slide(c, ctx, own, c.vx * dt, 0, blocked)) went = true;
+      else c.y = y;
+    }
+    if (!went) {
       if (!held) knock(Math.abs(c.vx), false);
       c.vx = 0;
     }

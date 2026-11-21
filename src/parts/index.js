@@ -164,6 +164,10 @@
 //   solid(cx, cy)   whether a cell, in cells, stops the player or the water now: the level, every
 //                   field and every solid as last stamped (after the last step's machines, so a
 //                   part's own solids are in it where they were). Off the grid is solid
+//   stops(cx, cy)   whether a cell, in cells, stops the player and is none of the level's own tiles and
+//                   none of this part's own solids: ice, a crate, a lift, a gate, anything a part has put
+//                   there. What stops the water alone (a block) does not. Read as `solid` is, from the mask
+//                   as last stamped, so it answers what stands over a plate and not the plate
 //   look(x, y)      asks to be shown the liquid about a point in level pixels. One window is
 //                   asked for a step, the last part's to ask, and it lands a few steps later
 //   window          the last window of the liquid to land, or null: { x0, y0, w, h, cells,
@@ -210,3 +214,4 @@ export { default as scales } from './scales.js';
 export { default as vine } from './vine.js';
 export { default as block } from './block.js';
 export { default as falsewall } from './falsewall.js';
+export { default as treadle } from './treadle.js';

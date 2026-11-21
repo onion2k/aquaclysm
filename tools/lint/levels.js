@@ -14,6 +14,7 @@ import { SCALES_CASES } from './scales.js';
 import { VINE_CASES } from './vine.js';
 import { BLOCK_CASES } from './block.js';
 import { FALSEWALL_CASES } from './falsewall.js';
+import { TREADLE_CASES } from './treadle.js';
 import { WIRING_CASES } from './wiring.js';
 import { LIQUID_CASES } from './liquids.js';
 
@@ -197,6 +198,7 @@ export const CASES = [
   ...VINE_CASES,
   ...BLOCK_CASES,
   ...FALSEWALL_CASES,
+  ...TREADLE_CASES,
   ...WIRING_CASES,
   ...LIQUID_CASES,
 ];

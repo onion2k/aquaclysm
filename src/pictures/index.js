@@ -101,3 +101,4 @@ export { default as scales } from './scales.js';
 export { default as vine } from './vine.js';
 export { default as block } from './block.js';
 export { default as falsewall } from './falsewall.js';
+export { default as treadle } from './treadle.js';

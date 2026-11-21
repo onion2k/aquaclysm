@@ -73,6 +73,7 @@ export const EFFECTS = {
   vine: (await import('./vine.js')).default,
   block: (await import('./block.js')).default,
   falsewall: (await import('./falsewall.js')).default,
+  treadle: (await import('./treadle.js')).default,
 };
 
 // Every kind's numbers for one module and one place in it, gathered into one object: the very
