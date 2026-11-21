@@ -137,6 +137,8 @@ export function touchState(level, snap, kinds = KINDS) {
   snap.parts.forEach((p, i) => {
     const k = kinds[level.parts[i].kind] ?? {};
     if (k.goal || k.touch || k.tally) out[p.id] = `out ${p.out}${p.x !== undefined ? ` at ${Math.round(p.x)},${Math.round(p.y)}` : ''}`;
+    // What a part holds as a list of places it has set (a block's): a set-down that takes one back at a touch has changed what the play depends on.
+    if (Array.isArray(p.set)) out[`${p.id} set`] = p.set.map((s) => `${s.tx},${s.ty}`).join(' ') || 'none';
     if (k.field) {
       const f = k.field(p);
       let n = 0;

@@ -387,7 +387,10 @@ Every path a new thing can reach:
   over its way out, a two-tile hatch with one open tile over it, so that it carries a floater out fed or not.
 - **A sweep leaves the game as it found it.** The stuck hunt keeps the whole game at the start
   of a stage's sweep and puts it back after it, and after any set-down that changes what the
-  play depends on (a lever turns each time it is walked into, met or not). A stage the play's
+  play depends on (a lever turns each time it is walked into, met or not; a block that is set
+  is taken back by a set-down in it, and the hunt cannot press `place`: what a part has `set`
+  is read with the rest since 2026-11-21, when one such set-down drained level twelve's second
+  lock for every place asked after it). A stage the play's
   own check failed before is not swept. A stale kept state
   stops a play begun from it and names what moved (`--stale` begins from it all the same).
 - **A lesson learned on the liquid becomes a rule.** A kind's rule may say `lint(part, level,
@@ -675,6 +678,62 @@ Every path a new thing can reach:
   **The magnet draws a gem through a false wall that covers only the way in:** the golden gem, level with its hatch and three tiles in, came
   out through the rock to a player on the vine's leaf beside it, the wall not found. Its chamber is now a shaft with the way in under its
   roof and the gem at its foot (57 pixels from a body in the hatch, where the magnet reaches 44), and the gem's `lint` refuses the first drawing.
+- **Level eleven, Glacier, is the first level of ice** (`src/levels/eleven.js`, 64 by 180, five rooms down; its header says each finding with
+  its numbers; a hold is `GLACIER_HOLD=180 GLACIER_ONLY=n`). **A store the player burns must melt whole:** one laid wall to wall in a rock bowl
+  with a hole four tiles wide melted through it left two thirds of itself standing (strips held by rock at one end are not slivers) and a hole's worth of water, which crosses a
+  flat tunnel only as a surge (a block set first filled the bucket in 5 s; set 30 s after the burn, nothing in 60 s, since the rain that comes
+  back lies as a film on the ice's top). **A column four tiles wide with air a tile each side (a bowl of six) is all slivers once holed** and
+  goes in about a second, and its rain falls straight down its shaft: a block set late sends the water in 4.5 to 4.9 s. **A weir wants more water
+  than a finite store has** (two three-tile weirs pile 768 particles before anything passes; a store of 1,152 sent nothing late), so the
+  tunnel has none and holds with the block short (fill 0.10 in 190 s). **A plug is cut from a floor or a shelf, never from a hover:** walking
+  into one with the ember and the jet feathered takes 6.1 s, more than a tank's hover (a corridor twelve tiles over a floor has a shelf at its
+  mouth and a pillar to refill on). **A pit more than a tank under the room it was entered by is one way** unless it has steps, and a player's
+  own jet melts ice they hover over (a flight to a store's top burnt it through): a play lands beside a store and walks onto it. **Ice with
+  a dye frozen in it is drawn in the dye** (`tinted` in `src/pictures/ice.js`: it was blue), and a wheel that wants green is fed by yellow
+  that falls from a lip two tiles past a wall, over its zone, or the rules' flood sees it come to nothing. **A slab in a pan weighs where the
+  pan is:** with the pool of the other pan within a tenth of it the door stands at 0.46 to 0.48, and burnt, the slab's water leaks and the door
+  is open (0.9) in 6.7 to 8.8 s; `back: null` on it, or its water falls back as rain into the pan and weighs again. A gem beyond the exit's box is
+  not taken: touching it ends the game.
+- **Level twelve, Tidewater, is a climb by locks** (`src/levels/twelve.js`, 64 by 180; its header says each finding with its numbers). **A lock is a
+  shaft four tiles wide that the player floats up, and its water need only stand 15 tiles, not 28:** a held burn from the surface climbs the other 19.8, so a
+  lock of 2,480 particles (a float's box 21 tiles tall, `high` 0.9, a tank 9 by 10 inside) does what 5,200 would, and each lock has a tank of its own (15,288
+  particles in all). **The float stops a pumped pipe, not the tank:** the tank is wired from a valve and pours into the pipe's mouth in the floor, the pipe is
+  pumped by the float (`pump: 'float1'`) and lays at the lock's foot; a reading of 0.92 stood at 15.2 tiles, filled in 6 to 8 s. The pipe's lint says water
+  laid over its own spout has nowhere to go: **a one-tile `DRAINPIT` in the shaft's far wall, over the float's line, is an overflow the water never reaches**
+  and silences it (the kit is not changed). **A lock leaks through a gap in its floor, two tiles square over a pit and a drain, and the drain returns the
+  water to the tank:** a loop at the pump's rate holds the lock at 0.06 of its box until a block is set from inside the gap, which then fills in 8 to 12 s; a
+  body that brushes the block takes it back, so the play hovers over it in the shaft until the water is up, and **the spout throws `down`, not across the
+  gap** (a stream across it held the player up at the floor). **A tide is a lock whose floor is two tiles of `bars` wired from a float that calls `'drain'`,
+  over a drain whose grate is right under the bars:** a pit under it shuts a player in; the tank's pipe has `rate: 300`, since unlimited it fills faster than
+  the door empties. Its period was 10.6 s (10.1 to 11.1 over ten turns, open 1.8 s) in a shaft four wide and 21 tall; a basin 6 by 6 under a mouth of two,
+  whose floor is a door over a pipe's mouth, turned every 4.1 to 4.8 s, and each high water dumps about 1,000 particles at the last lock's foot. **The proof
+  takes a player to be in the water with the lowest bed whose columns they are over,** and a `pit` has no bed: the last lock is a float that drives nothing
+  (`pit` now lints a float lower down in its columns). **A falling tide drags a body to the floor, past a lever there:** the lever at the shaft's foot may be
+  thrown by a descent, so a play checks its state first. A float's box is the proof's water to its top and the real water stands a third lower: the margin
+  is the burn. **A tank whose lid is a terrace's floor hangs by struts that go up through the sky:** the terrace is a row higher than a sixth climb would put
+  it, so the last tank has rock over it. Its fourth room asks nothing (the plan's "two locks, one water" went with the one body of water): the user's to say.
+- **Level thirteen, Ballast, is the first level of the treadle and the crate** (`src/levels/thirteen.js`, 64 by 180: a terrace in the sun and five rooms down
+  a spine of closets at the east, each from the second with a strip at the west; its header says each finding with its numbers; a hold is `THIRTEEN_HOLD=180
+  THIRTEEN_ONLY=1`). **A plate's `work` presses it once and it lets go within a second of the search's steps,** so a stage past a door a plate holds begins
+  `from` the player landed beyond it (and an `aside` stage in such a room comes before the door is opened, a stage of its own, since the stuck hunt sets the
+  player down on the floor trapdoor the play has opened and they fall), and such a door is nine tiles from the plate's end or more (`treadle`'s lint says so:
+  a board stopped passing a walker 32 pixels on and was shut 70 pixels on). **A crate shut in with the player is a lock:** a strip whose only way out is a
+  hatch at the floor is shut by a crate shoved flush against it (a body on the crate's lid is a tile too high for a hatch two tiles tall), so the wall has a
+  doorway of plain air three tiles tall higher up as well, and a player at the low hatch on the closet side shoves the crate back; the plate a crate is wanted
+  on is flush against a wall at one end, where it stays for good. **A block in a drain's gap does not make a trough flood:** the water is a fixed inventory (a
+  lost particle is back in its tank in one to three seconds) and a whole tank comes down in a rush, which floated the crate over the sill with the gap open
+  (3.5 tiles deep open and 4.0 shut from a tank twelve by eight; 1.5 and 1.9 from twelve by four with a mouth one wide; a two-wide gap swallowed about sixty a
+  second). What worked is six's and eight's way: the gap is in a slab over the drain, the stream falls through it and is lost, and the block sends it along a
+  tunnel to a hole over the trough (nothing in the trough with the gap open for 180 s; 2.2 tiles deep with the block set; the crate over the sill in 11 s and
+  left on the plate when the block was taken back, 10 starts in 10). A mouth two tiles wide over the shaft leaked 300 to 550 particles into the trough with
+  the gap open (the stream backs up over the drain and comes through its grate) and one start in nine left the crate afloat on the sill for ninety seconds:
+  the mouth is one tile wide. A tank must hold what the shaft and the pools between the weirs keep (700 particles were all kept there; 2,000 gave the trough
+  700, 3,000 gave it 2.2 tiles). **The rules' flood sees no board** (a `bars` is no tile): a floor hole a board shuts is listed in the block's `plan` as a
+  group of its own, which the flood takes as shut and which no player reaches. **A tank pours whole at a touch, and a few drops of one dye turn all of the
+  other they meet,** so a plate that opens a tank is on no walk (the player's, in the fourth room, is in the top of a platform two tiles up), and the dyes
+  meet at the end of a shelf and not in a pool, which kept the green (one pass over the plate wound the wheel for good). **A flight is a leg of a tank:** a
+  climb, a crossing and a hover is more than one, and each leg ends on a perch, hovered over and then landed on; and a stream's column is not hovered in from
+  a floor fourteen rows under it: the block is set from the top of the grate wall, beside the column.
 - **What the player holds.** `game.kit` (gifts) and `game.pack` (the jetpack's numbers as
   multiples of `T`'s). A level's `assumes` and a stage's `holds` change what
   `tools/reach.mjs` proves.
