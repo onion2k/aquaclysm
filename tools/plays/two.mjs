@@ -269,6 +269,8 @@ export const beats = [
       await burn(`g.byId.wheel.progress > 0.5`, 40);
       const wound = await waitFor(() => sluice.game.byId.door.open >= 1, 90);
       check('the wheel turns, and the door opens', wound, `wheel ${f1(await read(() => sluice.game.byId.wheel.progress))}`);
+      // The watcher notes the door on the step after the one that opens it: at real time, a step a frame, the script can be here before that step.
+      await waitFor(() => sluice.wheelClock.open !== null, 5);
       const clock = await read(() => sluice.wheelClock);
       const took = clock.open !== null && clock.first !== null ? clock.open - clock.first : Infinity;
       check(
