@@ -21,9 +21,9 @@ is being grown; _What is not held_ is long.
                               since origin/main (tools/touched.js says which), the liquid ones on the GPU, with the time each took.
                               --list says what would run and why and runs nothing; --all runs every one (26 min on 2026-11-15);
                               a file named is asked about as if it had changed. Words alone: the quick check. A level: about 8 min.
-    npm run full              the full check: the quick check, then house, settings, phone, pad, pilot, kept, the recording in a page (tools/watch/dry.mjs), panel, hear, liquid, lens, every kind's
+    npm run full              the full check: the quick check, then house, settings, phone, pad, pilot, kept, the recording in a page (tools/watch/dry.mjs), panel, hear, liquid, mixing, lens, every kind's
                               check on the real liquid (tools/kinds/<k>/liquid.mjs), a level of another size on it (tools/tall/liquid.mjs) and level one's play, on the CPU adapter: run only when the user asks
-                              for it (69 min on 2026-11-18, 27 of them the lens and 24 the seven kinds' checks on the liquid; about 100 on 2026-11-15)
+                              for it (85 min on 2026-11-21, with ten levels: 33 of them the lens and 29 the nine kinds' checks on the liquid; 69 on 2026-11-18)
     node tools/play.mjs --gpu the same play on the machine's GPU, at four times speed (~15 s); --speed 1 is real time;
                               --keep saves the game and its water at each stage, --from "<stage>" begins there (seconds)
     node tools/rules.mjs      gems and sprouts, in Node, with made-up sensor readings
@@ -724,7 +724,7 @@ cannot let one through. A line is added there to make a kind of change quicker, 
 change past a check. Nothing is started behind a push. When the user asks for the full check it is
 run on `main`, on the CPU adapter, with nothing else on that adapter, every stage run whether or not
 one before it failed, and each stage's result is said; a red one is the next thing mended, before
-anything else lands, and is said to the user with the check's name and its numbers. The last was on 2026-11-18, of `32a8c41`: all twenty stages held, in 69 minutes, 51 of them the lens and the kinds' checks on the liquid, which the landing runs had held on the GPU. The run before it that day stopped at the house check, on a test that raced on a slow machine: that was all the slow machine found. What this
+anything else lands, and is said to the user with the check's name and its numbers. The last was on 2026-11-21, of `71aa5ac`, with ten levels: all twenty-four stages held, in 85 minutes, 62 of them the lens and the nine kinds' checks on the liquid, which the landing runs had held on the GPU. It plays level one alone: no other level's play has been on the CPU adapter. The one before it, on 2026-11-18 of `32a8c41`, held all twenty in 69 minutes, and the run before that stopped at the house check, on a test that raced on a slow machine: that was all the slow machine found. What this
 gives up: `main` may hold a change the CPU adapter would have refused (its readings come 12 steps
 late, and a slow frame may have no step of the game in it) for as long as nobody asks, and a report
 does not say the slow machine was tried unless it was.
