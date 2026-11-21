@@ -383,13 +383,15 @@ function stages(gems) {
   const landed = (tx, F) => ({ x: tx * TILE, y: F * TILE - T.playerH });
   return [
     { name: 'start', worked: [], reach: ['valve1', chamber1, ...at(0)], not: [alcove1, r2.closet, r2.strip, r3.closet, r3.strip, r4.closet, r5.closet, foot, 'exit', ...later(0)] },
-    { name: 'the first door open', worked: W1, reach: [alcove1, r2.closet, r2.strip, ...at(1)], not: [r3.closet, r3.strip, r4.closet, r5.closet, foot, 'exit', ...later(1)] },
+    { name: 'the first door open', worked: W1, reach: [r2.closet, r2.strip, ...at(1)], not: [r3.closet, r3.strip, r4.closet, r5.closet, foot, 'exit', ...later(1)] },
     { name: 'the second door open', worked: W2, from: landed(A.door2.x + 0.5, A.F3), reach: [r3.closet, r3.strip, 'valve3', ...at(2)], not: [r4.closet, r5.closet, foot, 'exit', ...later(2)] },
+    // Off the main line: the golden gem in the false wall's nook, flown to from the third room's landing, over the grate wall. It follows the stage whose question it is asked, in the third room, and
+    // comes before the tank is opened: with the crate holding the third trapdoor open the sweep sets the player down on its cells, and they fall to the room below, which is the level's way on and no place to be stuck.
+    { name: 'the false wall', aside: true, worked: W2, from: landed(A.door2.x + 0.5, A.F3), reach: gems.filter((m) => m.gold).map((m) => m.id), not: [] },
+    { name: 'the tank open', worked: [...W2, 'valve3', 'tank3'], from: landed(A.door2.x + 0.5, A.F3), reach: [r3.closet, r3.strip, 'valve3', ...at(2)], not: [r4.closet, r5.closet, foot, 'exit', ...later(2)] },
     { name: 'the third door open', worked: W3, from: landed(A.door3.x + 0.5, A.F4), reach: [r4.closet, r4.strip, ...at(3)], not: [r5.closet, foot, 'exit', ...later(3)] },
     { name: 'the fourth door open', worked: W4, from: landed(A.door4.x + 0.5, A.F5), reach: [r5.closet, r5.strip, 'valve5', ...at(4)], not: [foot, 'exit', ...later(4)] },
     { name: 'the fifth door open', worked: W5, from: landed(A.door5.x + 0.5, A.foot.y1 + 1), reach: [foot, 'exit', ...at(5)], not: [] },
-    // Off the main line: the golden gem in the false wall's nook, flown to from the third room's landing (from the grate wall's top or the tank's).
-    { name: 'the false wall', aside: true, worked: W2, from: landed(A.door2.x + 0.5, A.F3), reach: gems.filter((m) => m.gold).map((m) => m.id), not: [] },
   ];
 }
 
