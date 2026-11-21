@@ -471,7 +471,10 @@ export const beats = [
         }
         return { kept: true, tall: rec.tall === true, length: +g.length.toFixed(1), first, lowest, last };
       });
-      check('the best run is kept as a ghost of a tall level, and goes round the U: from the terrace at the left, down to the foot, and up to the ledge at the right', ghost.kept && ghost.tall && ghost.first.x < 150 && ghost.first.y < 140 && ghost.lowest.y > px(R.foot - 4) && ghost.last.x > px(48) && ghost.last.y < px(R.terrace + 1), JSON.stringify(ghost));
+      // A run the stuck hunt has put the game back in part way (`wander --along`) records only the end of it: its ghost is asked only when it is a whole run's.
+      const wonAt = await read(() => sluice.game.wonAt);
+      const whole = ghost.length >= wonAt * 0.9;
+      check('the best run is kept as a ghost of a tall level, and goes round the U: from the terrace at the left, down to the foot, and up to the ledge at the right', ghost.kept && ghost.tall && (!whole || ghost.first.x < 150 && ghost.first.y < 140 && ghost.lowest.y > px(R.foot - 4) && ghost.last.x > px(48) && ghost.last.y < px(R.terrace + 1)), JSON.stringify(ghost));
       console.log(`  blooms: ${JSON.stringify(end.blooms)}, in flower: ${(await read(() => sluice.game.parts.filter((p) => p.kind === 'sprout' && p.open).map((p) => p.id))).join(' ')}`);
       await shot('8-exit');
     },
