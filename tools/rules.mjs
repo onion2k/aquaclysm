@@ -681,6 +681,11 @@ function twins() {
   const plays = readdirSync(new URL('./plays/', import.meta.url)).filter((f) => f.endsWith('.mjs'));
   const byFrame = plays.filter((f) => /requestAnimationFrame/.test(readFileSync(new URL(`./plays/${f}`, import.meta.url), 'utf8')));
   check('no play asks the page for a frame: it steers and watches once a step, through the pilot', plays.length > 0 && !byFrame.length, byFrame.join(', ') || `${plays.length} plays`);
+  // Nor does one hold a control itself and wait, or wait by the wall's clock: a control held from the tool is let go a frame or more
+  // after the wait is over, and a look every so many milliseconds sees a quarter as much of the game at four times speed. Level one's
+  // play was the last worked so.
+  const byHand = plays.filter((f) => /\bhold\(|\bhold\b\s*[,}]|waitForTimeout/.test(readFileSync(new URL(`./plays/${f}`, import.meta.url), 'utf8').replace(/\/\/.*$/gm, '')));
+  check('no play holds a control itself or waits by the wall: every control is the pilot\'s, and every wait the game\'s clock', !byHand.length, byHand.join(', ') || `${plays.length} plays`);
 
   // One name, one thing: no tile is called what a kind is called, in the grid or anywhere that
   // reads it, so that a hatch the player walks through is never taken for the flap at a fork.

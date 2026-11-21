@@ -369,6 +369,9 @@ Every path a new thing can reach:
   step lost between. The liquid answers a frame or two late at any speed, so a press timed to
   the water is paced for you, and a play whose checks hang on the water under the player
   asks for `pilotFor(kit, { paced: true })`. A result carries `at`, the game's clock.
+  A record (`steer.record`) notes a step's change on the step after it: a play that waits with
+  `waitFor` for a thing and then reads when from its record waits on the record. And a play that
+  counts a thing as it watches (a throw, a swing) counts only what it saw begin.
 - **A level's play is beats.** `tools/plays/<id>.mjs` exports `setup(kit)` (pure: helpers made
   from the level's parts), an optional `opening`, and `beats`, one `{ stage, run(kit) }` for
   each stage of the level in order. A beat uses nothing an earlier beat left in a variable,
@@ -660,13 +663,13 @@ baseline or a tolerance. Each was seen to fail with a bug put back.
   the vine shut off half way (4 of 4 alone), and level three's play, at a different beat each time (the gold
   stair, the fountain's ride). A check that fails in a landing run is run again alone before it is believed
   either way, and both results are said.
-- **The plays of levels two and five were steered once a frame until 2026-11-20, and failed in spells; level one's is still worked by
-  `hold` and a wait.** A frame at four times speed is four steps, and in a spell it was twelve (something else had the GPU), and what a
+- **The plays of levels two and five were steered once a frame until 2026-11-20, and failed in spells; level one's was worked by
+  `hold` and a wait until 2026-11-21.** A frame at four times speed is four steps, and in a spell it was twelve (something else had the GPU), and what a
   frame sees is as late as the frame is long. Level five's player was through the trough's two tiles of water and its hatch floor before a
   frame saw them wet (traced; 24 of 114 plays failed, at any commit and from any checkout), and its count of what the pump passed, made
   once a frame, read a quarter of it. Level two's magnet was "taken" 60 pixels late and its quick flight to the frozen fall was missed.
   On the pilot, counted turn about with the old play, level five's held 18 of 18 beside 11 of 18, and level two's 18 of 18 beside 11 of
-  18, both from worktrees. `tools/rules.mjs` now holds that no play asks the page for a frame.
+  18, both from worktrees. `tools/rules.mjs` now holds that no play asks the page for a frame, holds a control itself or waits by the wall.
 - **Two things are counted turn about, or not compared.** 24 plays of level five's old play held in a row over eleven minutes between
   spells that failed one in three, which looked like a commit's doing and was not. And an earlier count the same day said level two's old
   play was steady from the main checkout and not from a worktree (24 of 24 against 27 of 36 and 7 of 12, turn about): that is not
