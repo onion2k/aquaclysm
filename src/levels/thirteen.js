@@ -31,6 +31,12 @@
 import { sheet, maskOf, TILE, ROCK, GLASS, GRATE, HATCH, EMPTY } from './grid.js';
 import { T } from '../tuning.js';
 
+// A gap in a slab with a stream's shaft over it and a tunnel along the slab to a hole, as level eight's rooms have them: the rows of the shaft, of the tunnel,
+// and what is left over a weir.
+const SHAFT = 6;
+const GUTTER = 4;
+const WEIR_GAP = 1;
+
 export const AT = {
   // The terrace: the first room's tank at the west, the hole down at the middle.
   ground: 18,
@@ -53,43 +59,47 @@ export const AT = {
   plate2: { x: 8, w: 3 },
   crate2: { x: 28 },
   door2: { x: 52 },
-  // Room 3: the floor at row 92; the trough is the strip, and the plate at its middle.
+  // Room 3: the floor at row 92. The strip is a trough, its tank in rock over its west end: a shaft down to a gap in a slab (above the drain behind the grate
+  // wall), and a tunnel along the slab to a hole over the trough's east end. Open, the gap lets the stream fall to the drain; with a block in it the stream runs
+  // the tunnel and falls into the trough, which floods. The sill, the plate, the grate wall flush with the plate's west end, the drain behind it.
   F3: 92,
   door3: { x: 56 },
-  plate3: { x: 31, w: 3 },
+  strip3: 28,
+  plate3: { x: 33, w: 2 },
   sill3: { x: 37 },
-  grate3: { x: 30 },
-  gap3: { x: 28 },
-  crate3: { x: 42 },
-  tank3: { x0: 34, y0: 69, x1: 47, y1: 78, o0: 45, o1: 46 },
+  grate3: { x: 32 },
+  drain3: { x0: 28, x1: 31 },
+  crate3: { x: 41 },
+  gap3: { x: 29, t: 71, run: 14 },
+  tank3: { x0: 16, y0: 65, x1: 33, y1: 70, o0: 29, o1: 30 },
   valve3: { x: 58 },
-  nook3: { x0: 17, x1: 26, y0: 67, y1: 70, hatch: 27 },
+  nook3: { x0: 17, x1: 26, y0: 86, y1: 89, hatch: 27 },
   // Room 4: the floor at row 120.
-  F4: 120,
+  F4: 124,
   door4: { x: 52 },
   plateA: { x: 8, w: 3 },
   plateB: { x: 46, w: 3 },
   crate4: { x: 24 },
-  tankY: { x0: 17, y0: 97, x1: 27, y1: 102, o0: 25, o1: 26 },
-  tankW: { x0: 27, y0: 97, x1: 37, y1: 102, o0: 28, o1: 29 },
-  wheel4: { x: 25, y: 106, w: 5, h: 4, drain: 110 },
+  tankY: { x0: 17, y0: 101, x1: 27, y1: 106, o0: 25, o1: 26 },
+  tankW: { x0: 27, y0: 101, x1: 37, y1: 106, o0: 28, o1: 29 },
+  wheel4: { x: 25, y: 110, w: 5, h: 4, drain: 114 },
   // Room 5: the floor at row 156.
-  F5: 156,
+  F5: 158,
   door5: { x: 56 },
   plate5: { x: 8, w: 3 },
   valve5: { x: 58 },
-  tank5: { x0: 19, y0: 124, x1: 28, y1: 129, o0: 22, o1: 23 },
-  board5: { x: 22, y: 135, w: 2 },
-  wheel5: { x: 31, y: 137, w: 3, h: 4, drain: 141 },
+  tank5: { x0: 19, y0: 131, x1: 28, y1: 136, o0: 22, o1: 23 },
+  board5: { x: 22, y: 142, w: 2 },
+  wheel5: { x: 31, y: 144, w: 3, h: 4, drain: 148 },
   // The foot.
   foot: { y0: 165, y1: 175, exit: 40 },
 };
 
-function build() {
+export function build(over = null) {
   const { tiles, fill, tank, drain, size } = sheet(64, 180);
   const cut = (x0, y0, x1, y1) => fill(x0, y0, x1, y1, EMPTY);
   fill(0, 0, size.w - 1, size.h - 1, ROCK);
-  const A = AT;
+  const A = over ? { ...AT, ...over } : AT;
   const parts = [];
   const gems = [];
   const lamps = [];
@@ -130,18 +140,26 @@ function build() {
   cut(A.plate2.x, A.F2, A.plate2.x + A.plate2.w - 1, A.F2);
   cut(A.door2.x, A.F2, A.door2.x + 1, A.F3 - 13);
 
-  // Room 3: the trough is the strip, twenty-six rows tall; the tank over its near end, the sill, the plate, the grate wall, the gap and its corridor, and the nook.
-  room(A.F3, A.F3 - 26, 28);
+  // Room 3: the strip, thirty rows tall, with the mass of rock over its upper half; in it the tank, the shaft, the gap in the slab and the tunnel to the hole;
+  // under it the trough: the sill, the plate, the grate wall, the drain, and the nook behind the strip's west wall.
+  room(A.F3, A.F3 - 30, A.strip3);
+  const g3 = A.gap3;
+  const y3 = g3.t + SHAFT;
+  fill(A.strip3, A.F3 - 30, A.hatch - 1, y3 + 1, ROCK);
   const t3 = A.tank3;
   cut(t3.x0 + 1, t3.y0 + 1, t3.x1 - 1, t3.y1 - 1);
   const held3 = tank(t3.x0, t3.y0, t3.x1, t3.y1, t3.o0, t3.o1);
   fill(t3.o0, t3.y1, t3.o1, t3.y1, GRATE);
+  const hole3 = g3.x + g3.run;
+  cut(g3.x, g3.t, g3.x + 1, y3 - 1);
+  cut(g3.x + 2, y3 - GUTTER, hole3 + 1, y3 - 1);
+  cut(g3.x, y3, g3.x + 1, y3 + 1);
+  cut(hole3, y3, hole3 + 1, y3 + 1);
+  const weirs3 = [0, 5].map((off) => ({ x: g3.x + 2 + off, y: y3, h: GUTTER - WEIR_GAP }));
   fill(A.sill3.x, A.F3 - 1, A.sill3.x, A.F3 - 1, ROCK);
   cut(A.plate3.x, A.F3, A.plate3.x + A.plate3.w - 1, A.F3);
   fill(A.grate3.x, A.F3 - 9, A.grate3.x, A.F3 - 1, GRATE);
-  cut(A.gap3.x, A.F3, A.gap3.x + 1, A.F3 + 1);
-  cut(A.gap3.x, A.F3 + 2, A.gap3.x + 1, A.F3 + 4);
-  drain(A.gap3.x, A.gap3.x + 1, A.F3 + 5);
+  drain(A.drain3.x0, A.drain3.x1, A.F3);
   const n3 = A.nook3;
   cut(n3.x0, n3.y0, n3.x1, n3.y1);
   fill(n3.hatch, n3.y1 - 1, n3.hatch, n3.y1, HATCH);
@@ -169,8 +187,8 @@ function build() {
 
   // Room 5: the strip is thirty-three rows tall; a tank hangs in its middle over a shaft with a board across its foot over a drain, a shelf
   // along to a hole over a wheel; the slab of ice lies on the plate at the west end.
-  room(A.F5, A.F5 - 33);
-  fill(17, A.F5 - 33, 35, 142, ROCK);
+  room(A.F5, A.F5 - 28);
+  fill(17, A.F5 - 28, 35, A.wheel5.drain + 1, ROCK);
   const t5 = A.tank5;
   cut(t5.x0 + 1, t5.y0 + 1, t5.x1 - 1, t5.y1 - 1);
   const held5 = tank(t5.x0, t5.y0, t5.x1, t5.y1, t5.o0, t5.o1);
@@ -206,6 +224,7 @@ function build() {
   parts.push({ kind: 'tank', id: 'tank3', from: 'valve3', ...held3 });
   parts.push({ kind: 'treadle', id: 'plate3', x: A.plate3.x, y: A.F3, w: A.plate3.w });
   parts.push({ kind: 'bars', id: 'door3', flavour: 'door', from: 'plate3', x: A.door3.x, y: A.F3, w: 2, h: 1 });
+  weirs3.forEach((w, i) => parts.push({ kind: 'bars', id: `weir${i + 1}`, flavour: 'door', from: 'exit', x: w.x, y: w.y - w.h, w: 1, h: w.h }));
   parts.push({ kind: 'crate', id: 'crate3', x: A.crate3.x * TILE, y: A.F3 * TILE - 8 });
   parts.push({ kind: 'falsewall', id: 'secret', x: n3.x0 - 1, y: n3.y0 - 1, w: n3.x1 - n3.x0 + 3, h: n3.y1 - n3.y0 + 3 });
 
@@ -225,7 +244,7 @@ function build() {
   parts.push({ kind: 'wheel', id: 'wheel5', cx: ((w5.x + w5.w / 2) * TILE) | 0, cy: ((w5.y + w5.h / 2) * TILE) | 0, r: 11, zone: { x: w5.x, y: w5.y, w: w5.w, h: w5.h }, need: 200 });
   parts.push({ kind: 'bars', id: 'door5', flavour: 'door', from: 'wheel5', x: A.door5.x, y: A.F5, w: 2, h: 1 });
 
-  parts.push({ kind: 'block', id: 'blocks', count: 3, plan: [[[A.gap3.x, A.F3]], [[A.board5.x, A.board5.y]]] });
+  parts.push({ kind: 'block', id: 'blocks', count: 3, plan: [[[g3.x, y3]], [[A.board5.x, A.board5.y]]] });
 
   // Gems and sprouts and lamps.
   gem(36, 15, 0);
@@ -234,18 +253,18 @@ function build() {
   gem(58, 37, 1);
   gem(30, 56, 1);
   gem(14, 60, 1);
-  gem(40, 80, 2);
+  gem(41, 85, 2);
   gem(60, 90, 2);
-  gem(34, 90, 2);
-  gem(30, 116, 3);
-  gem(12, 116, 3);
-  gem(58, 118, 3);
-  gem(30, 150, 4);
-  gem(12, 152, 4);
+  gem(36, 88, 2);
+  gem(30, 120, 3);
+  gem(12, 120, 3);
+  gem(58, 122, 3);
+  gem(30, 154, 4);
+  gem(12, 154, 4);
   gem(30, 172, 5);
   gem(n3.x0 + 1, n3.y0 + 1, 2, true);
   const ground = (tx, row) => [tx * TILE + TILE / 2, row * TILE - T.sproutH / 2];
-  const sprouts = [ground(46, A.F1), ground(20, A.F2), ground(44, A.F3)].map(([x, y], i) => ({ kind: 'sprout', id: `sprout${i + 1}`, x, y }));
+  const sprouts = [ground(46, A.F1), ground(20, A.F2), ground(39, A.F3)].map(([x, y], i) => ({ kind: 'sprout', id: `sprout${i + 1}`, x, y }));
   [[24, 24], [40, 24], [16, 54], [34, 54], [44, 70], [54, 84], [20, 100], [44, 110], [30, 140], [12, 140], [20, 170], [48, 170]].forEach(([tx, ty]) => lamp(tx, ty));
 
   parts.push(...gems.map(({ stage, ...m }) => m), ...sprouts);
@@ -291,12 +310,12 @@ function stages(gems) {
   const alcove1 = { say: 'the alcove past the first door', rest: box(56, 30, 62, 40) };
   const room = (n, F, up) => ({
     closet: { say: `the closet of room ${n}`, rest: box(50, F - 12, 62, F) },
-    strip: { say: `the strip of room ${n}`, rest: box(8, up, 49, F) },
+    strip: { say: `the strip of room ${n}`, rest: box(n === 3 ? A.strip3 : 8, up, 49, F) },
   });
   const r2 = room(2, A.F2, A.F2 - 12);
-  const r3 = room(3, A.F3, A.F3 - 26);
+  const r3 = room(3, A.F3, A.F3 - 30);
   const r4 = room(4, A.F4, A.F4 - 24);
-  const r5 = room(5, A.F5, A.F5 - 33);
+  const r5 = room(5, A.F5, A.F5 - 28);
   const foot = { say: 'the foot of the level', rest: box(2, A.foot.y0, 62, A.foot.y1 + 1) };
   const W1 = ['valve1', 'tank1', 'plate1', 'wheel1'];
   const W2 = [...W1, 'plate2'];
@@ -318,4 +337,4 @@ function stages(gems) {
   ];
 }
 
-export default { id: 'thirteen', name: 'Ballast', build };
+export default { id: 'thirteen', name: 'Ballast', build: () => build() };
