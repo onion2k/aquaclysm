@@ -76,7 +76,7 @@ const held = (ok, what) => {
   process.exit(ok ? 0 : 1);
 };
 
-const BEATS = [
+export const beats = [
   {
     stage: 'start',
     async run({ read, waitFor, waitGame, check, shot, byId, f1, part, fly, walk, take, where, steer }) {
@@ -288,11 +288,3 @@ const BEATS = [
   },
 ];
 
-// HOIST_STOP=<stage>: the play ends once the beat begun at that stage is done (for mending a beat alone).
-export const beats = BEATS.map((b) => ({
-  ...b,
-  async run(kit) {
-    await b.run(kit);
-    if (process.env.HOIST_STOP === b.stage) process.exit(0);
-  },
-}));

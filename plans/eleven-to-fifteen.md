@@ -424,14 +424,19 @@ to its foot.
 - **The tipper's `lint` wants a drain on its throw's path**, which a closed well has none of: the throws land on a tray that is a pipe's mouth, and the pipe's
   spout is in the well, which has a drain at its brim.
 - **The raft's stream in flight lifts it:** unlimited it stood at 10 to 12 tiles with no block, a pipe with a `rate` of 160 holds it at 3.4 (5.0 at real
-  speed). Its tank must hold more than the raft reads full at (2,080), which is now the raft's `lint` (`tools/lint/raft.js`).
+  speed) in a shaft eight wide and 1.4 in four. Its tank must hold more than the raft reads full at (2,080), which is now the raft's `lint` (`tools/lint/raft.js`).
+- **A raft that is up stays up, and the stuck hunt found the eight-wide shaft a trap** (the water 10 tiles deep, the deck 24 over it, a fallen player out of a
+  burn's reach, five of five places): four wide with a tank 12 by 10 the water stands 29 deep and the hunt's places in the shaft all get out. It still reports valve3
+  and valve5 lost from the cave outside the shaft with the raft up (2 findings, one cause); a recovery flown by hand (in, afloat with the jet left alone, a burn up
+  the free column) took 4 starts of 5, the fifth taking the block back, which brings the raft down to be ridden again. The hunt's random flights do not make that
+  chain.
 - **A fountain's spray falls into a pan's open bowl and sinks it.** The first drawing's wall between the two was wiped by a later `cut` (the sections of a
   `build` paint in the order they are written), and the spray sank the pan to its stop and let the rider down; walled (glass, a hatch two tiles tall at the
   ledge, the ledge rock) the pan stays dry and the fountain carries a player to its head in 4.5 s, 10 of 10 starts.
 - **The golden gem is in the raft's shaft, 28 tiles up, not half way up a ride**: half way is within a burn and the magnet's reach of a floor.
 - **The player who leaves the last pan and waits for it to rise has no way up** (it does not sink); the hall is a cave whose only opening is the pan's column,
   so nobody falls into it from above, and a restart is the way back. The stuck hunt does not ask it.
-- Rides in ten starts each, the pilot's real controls: the lift 10 of 10 (6.3 s), the raft 10 of 10 (16 s from boarding), the tipper's lift 10 of 10 (16 to 18 s),
+- Rides in ten starts each, the pilot's real controls: the lift 10 of 10 (6.3 s), the raft 10 of 10 (13 s from boarding), the tipper's lift 10 of 10 (16 to 18 s),
   the fountain 10 of 10 (4.5 to 4.7 s), the pan 10 of 10 (9.8 to 11 s). Held for 180 s of the game with one short: the raft with no block 3 of 3, the dyes with
   no block 20 of 20, the pan with the valve left alone 3 of 3.
 

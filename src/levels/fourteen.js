@@ -38,15 +38,21 @@
 //   - The lift. A tank 10 wide and 8 deep (2,520 particles), its mouth over a well 10 by 7 with nothing between, fills the well to 0.98 (a count of 2,400) in
 //     3.9 seconds, and a lift of 28.6 tiles carries the player 27.4 tiles in 6.3 s from the valve (10 rides of 10 to the top and off). A lift rises only with
 //     the player on it, and 40 pixels a second.
-//   - The raft. Its vessel is the shaft (4 by 33, 2,440 particles when it reads full), and its stream is a pipe with a `rate` of 160: unlimited, the
-//     stream in flight (about 700 particles) lifted the raft 10 to 12 tiles with no block (in a shaft eight wide), and a raft once out of the reach of a
-//     burn is not caught by a player who boards late; at 160 it stands at a step with no block (3.4 tiles in the eight-wide shaft, 1.4 in this one) and
-//     with the block it is at the top in 10 s after it. A tank must hold more than the raft reads full at (2,080): the first, 2,016, was found by thought and
-//     is now the raft's `lint`.
-//   - A raft that is up stays up while its water stands, and the stuck hunt found the first drawing, a shaft eight wide, a trap: a player who missed the
-//     raft, or fell from it, was at the foot with the water 10 tiles deep (2,440 over 8 by 31) and the deck at the top, out of a burn's reach, and
-//     valve3 could not be got to from five places running (tmp/wander, finding-1 and -2). Four wide the same water stands 19 tiles deep and the deck is
-//     14.6 over it, which a burn from the surface reaches, and the shaft is two tiles wider than the deck for the player to rise beside it.
+//   - The raft. Its vessel is the shaft (4 by 33), its tank 12 by 10 (3,780 particles) over a pipe with a `rate` of 160. Unlimited, the stream in flight
+//     (about 700 particles) lifted the raft 10 to 12 tiles with no block, in the first drawing's shaft eight wide, and a raft that is out of a burn's reach
+//     is not caught by a player who boards late; at 160 it stands at 3.4 tiles there and at 1.4 in this one, with no block, for 180 s in three starts. With the
+//     block it is at the top 10 s after it (13 s from boarding, 10 of 10), and the water goes on rising to 3,634 (the vessel's reading, 29 tiles deep, its
+//     surface five tiles under the third room's floor). A tank must hold more than the raft reads full at (2,080): the first, 2,016, was found by
+//     thought and is now the raft's `lint`. The valve is outside the hatch and the gap just inside it, the deck beside the gap: the block is set from
+//     inside the gap and the player is on the deck a step after, before the shaft has filled enough to lift it.
+//   - A raft that is up stays up while its water stands, and the stuck hunt (`tools/wander.mjs --along`) found the first drawing a trap: a player who
+//     missed the raft, or fell from it, was at the foot with the water 10 tiles deep (2,440 over 8 by 31) and the deck 24 over its surface, out of a burn's
+//     reach, five of five places running in the shaft. Four wide, with the bigger tank, the water stands deep enough to carry them to within five tiles of
+//     the cave's floor, and the hunt's places in the shaft all got out. It still reports valve3 and then valve5 lost from five places in the cave outside
+//     it and at the foot of the first lift's shaft, with the raft up (finding-1 and -2 of its run, tmp/wander/fourteen-s1-20261121-215750): a hand-flown
+//     recovery from the cave (in by the hatch, afloat 3.6 s with nothing held, a burn of 1.7 s up the free column onto the third room's floor) took 4 of 5
+//     starts, the fifth dropped into the gap and took the block back, which lets the shaft drain and the raft down to be ridden again. What the hunt's
+//     random flights cannot do is a long walk, a hatch, a float with the jet left alone and a burn, in that order.
 //   - The tipper. A throw is 170 to 250 particles whatever the bucket (an 8 by 6 that tips at 862 and a 10 by 9 that tips at 1,714 each put 170 to 250 into
 //     a catch 12 wide), so a throw lifts a lift or a pan by a fixed step. Its `lint` wants a drain on the path of what it throws, which a closed well has
 //     none of: the throws land on a tray that is the mouth of a pipe, and the pipe's spout is in the well (a drain at its brim takes the overflow, which
