@@ -1,0 +1,22 @@
+# Netlify builds the release and publishes only that folder: the page, the manifest, the icons, the
+# picture, the modules and sw.js. Until this the repo's root was published, CLAUDE.md, plans/ and
+# tools/ with it. tools/ship.mjs writes dist/ (see its header); nothing else is configured here.
+#
+# Looked up 2026-11-21:
+#  - Node: the build image's default is 24, and a site is pinned to the version it first built with;
+#    any version nvm understands may be named by NODE_VERSION, a major (like "22") included.
+#    https://docs.netlify.com/build/configure-builds/available-software-at-build-time/
+#    https://docs.netlify.com/build/configure-builds/manage-dependencies/
+#    tools/ship.mjs uses only what Node 20 and 22 have, and 22 is named so that the build does not
+#    move when the image's default does.
+#  - A failed build is not published: the last successful deploy stays the live one until a new
+#    one succeeds (and an earlier deploy can be published again from the Deploys page).
+#    https://docs.netlify.com/deploy/manage-deploys/manage-deploys-overview
+#    https://answers.netlify.com/t/if-i-click-clear-cache-and-deploy-site-will-my-last-stable-version-available-in-live-or-not/39754
+
+[build]
+  command = "node tools/ship.mjs"
+  publish = "dist"
+
+[build.environment]
+  NODE_VERSION = "22"

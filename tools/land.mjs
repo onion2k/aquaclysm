@@ -119,6 +119,7 @@ function checkMap() {
   check('a file the map does not know asks for everything, and is named', same(stray.runs, every) && same(stray.unknown, ['src/never-heard-of.js']), stray.unknown.join(' '));
   check('the colours of the liquids ask for the mixing check, and the vessels that want one for the kinds and the plays', runs('src/palette.js').includes('mixing') && runs('tools/mixing.mjs').join() === 'mixing' && ['kind:rime', 'play:two', 'mixing'].every((n) => runs('src/parts/liquids.js').includes(n)), runs('src/parts/liquids.js').join(' '));
   check('the recorder asks for every page tool and one play, and its checks in Node for nothing more', same(runs('src/record.js'), ['house', 'settings', 'phone', 'pad', 'kept', 'watch', 'pilot', 'panel', 'hear', 'play:one']) && same(runs('tools/watch.mjs', 'tools/watch/find.js', 'tools/watch/check.mjs', 'tools/watch/corpus/v1.json'), []), runs('src/record.js').join(' '));
+  check('the worker, the tool that ships it, its check and netlify.toml ask for nothing beyond the quick check', same(runs('src/worker.js', 'tools/ship.mjs', 'tools/offline.mjs', 'netlify.toml'), []), runs('src/worker.js', 'tools/ship.mjs', 'tools/offline.mjs', 'netlify.toml').join(' '));
   check("the recording's check in a page asks for itself alone", same(runs('tools/watch/dry.mjs'), ['watch']), runs('tools/watch/dry.mjs').join(' '));
   check('what several files ask for is asked once, in the order of the list', same(runs('tools/plays/two.mjs', 'src/parts/rime.js', 'tools/plays/two.mjs'), ['kind:rime', 'play:two']));
 
