@@ -128,15 +128,17 @@
            there are no bars beside it. The game stays 16 by 9 under it. It is still the frame's
            child (src/main.js takes it off), and fixed to the viewport since nothing on #frame
            makes it a containing block; it is over the thumbs' buttons and under the card below
-           (z-index 2). The crop is anchored at the top: the lettering is in the top two fifths
-           (14% to 84% across, 3% to 40% down), and a phone of 19.5 by 9 shows 82% of the height. */
+           (z-index 2). The crop is taken from the centre, the user's choice of 2026-11-21 between
+           that and the top: the lettering is in the top two fifths (14% to 84% across, 3% to 40%
+           down), and a phone of 19.5 by 9 shows the middle 82% of the height, which cuts the top
+           of the lettering's splash and keeps the wheel at the foot. */
         #loading {
           position: fixed;
           inset: 0;
           width: 100vw;
           height: 100dvh;
           z-index: 1;
-          object-position: 50% 0;
+          object-position: 50% 50%;
         }
         #touch {
           display: block;
