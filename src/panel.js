@@ -87,6 +87,10 @@ export const HINTS = {
   'lights.gathered': { fixed: 'The pool of lights is made this size when the page loads.' },
   'lights.reach': { lo: 0.1, note: 'The lights are gathered as far off the screen as this; lens.reach is how far they light. Change the two together: tools/drawn.mjs holds them equal in the files.' },
   'lights.*.shadow': { min: 0, max: 1, lo: 0 },
+  'lights.*.air': { min: 0, max: 2, lo: 0 },
+  // The pack's glow is eased by these, and divided by them.
+  'lights.*.rise': { lo: 0.01, min: 0.01, max: 0.5 },
+  'lights.*.fade': { lo: 0.01, min: 0.01, max: 2 },
 
   // The lens is handed to its shaders every frame, all but the three numbers its textures are
   // made the size of. A number the shaders divide by, or count a loop by, is kept from nought and
