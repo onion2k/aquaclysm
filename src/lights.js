@@ -1,11 +1,15 @@
-// What gives light this frame, for the post pass to light the picture with. A light is eight
-// floats: x, y, radius, strength, red, green, blue, and how much shadow it casts, from 0 (it
-// shines through the level) to 1 (the level blocks it). Positions are level pixels.
+// What gives light this frame, for the post pass to light the picture with. A light is twelve
+// floats: x, y, radius, strength, red, green, blue, how much shadow it casts, from 0 (it shines
+// through the level) to 1 (the level blocks it), and how much of it is seen in the air about it,
+// whatever it falls on; the last three are nought, and make a light the whole number of sixteen
+// bytes a uniform is laid out in (`Light` in src/post.js). Positions are level pixels.
 // There is room for MAX_LIGHTS and the level holds more than that, so every light that could
 // reach the screen is gathered first and the ones that matter most are the ones written.
 // It knows no kind of part: each part's light is its picture's (`src/pictures/`), and what is
 // gathered here besides is the player's own, the stage's mushrooms and the effects'.
 // It only reads the game and the effects: without it the cave is lit by nothing, and still plays.
+// One thing is kept from frame to frame, how far the pack's two flames are lit, and it goes by the
+// game's clock alone, so the same play gives the same lights.
 import { T } from './tuning.js';
 import * as PICTURES from './pictures/index.js';
 import { placeOf } from './pictures/place.js';
@@ -13,7 +17,7 @@ import { lend } from './pictures/common.js';
 import { hiddenOf } from './game.js';
 
 export const MAX_LIGHTS = 24;
-export const LIGHT_FLOATS = 8;
+export const LIGHT_FLOATS = 12;
 
 // Every light's size, strength and colour. A radius is level pixels, a strength is about 1
 // for something bright, and a colour is red, green and blue from 0 to 1. What is here is the
@@ -23,11 +27,16 @@ export const LIGHT_FLOATS = 8;
 export const LIGHTS = {
   // The player carries a soft light of their own, so they are never lost in the dark.
   player: { radius: 40, strength: 0.3, rgb: [1, 0.95, 0.85] },
-  // The jetpack's flame, which flutters by `flicker` either way, many times a second.
-  flame: { radius: 60, strength: 1.2, flicker: 0.2, shadow: 1, rgb: [1, 0.6, 0.25] },
+  // The jetpack's flame, which flutters by `flicker` either way, many times a second. It is the
+  // pack's glow and not a switch: it comes up over `rise` seconds once the flame is lit and dies
+  // away over `fade` once it is out, so a run of taps is one warm light and not a blinking one.
+  // Its shadow is a soft one and `air` of it is seen in the air about it (as a casting light's cone
+  // is, `P.shaftAir`, and at the tiers that is), so that it warms the room it is in: as a hard
+  // caster it lit little but the nearest face of a platform and the streaks past its corners.
+  flame: { radius: 100, strength: 1.3, flicker: 0.2, shadow: 0.35, air: 0.4, rise: 0.06, fade: 0.35, rgb: [1, 0.6, 0.25] },
   // The down burn's flame, the jet's turned over and rising from the pack: the same light, a little
   // lower in strength and wider, since it plays on the ice or the water about the feet.
-  burn: { radius: 72, strength: 1, flicker: 0.2, shadow: 1, rgb: [1, 0.6, 0.25] },
+  burn: { radius: 110, strength: 1.1, flicker: 0.2, shadow: 0.35, air: 0.4, rise: 0.06, fade: 0.35, rgb: [1, 0.6, 0.25] },
   // Glowing mushrooms on the cave floor, each breathing slowly to its own time.
   mushroom: { radius: 20, strength: 0.8, pulse: 0.3, rgb: [0.35, 1, 0.9] },
   // How many times its radius a light really reaches: the post pass fades each light to nothing
@@ -58,7 +67,7 @@ const hidden = [];
 
 // Takes a light in if any of it can reach the screen, and scores it: brighter and larger is
 // worth more, and a light that only leans in from outside is worth less the further out it is.
-function gather(x, y, radius, strength, r, g, b, boost = 1, shadow = 0) {
+function gather(x, y, radius, strength, r, g, b, boost = 1, shadow = 0, air = 0) {
   if (gathered >= LIGHTS.gathered || !(strength > 0) || !(radius > 0)) return;
   for (let i = 0; i < hidden.length; i++) {
     const b = hidden[i];
@@ -80,13 +89,43 @@ function gather(x, y, radius, strength, r, g, b, boost = 1, shadow = 0) {
   pool[at + 5] = g;
   pool[at + 6] = b;
   pool[at + 7] = shadow;
+  pool[at + 8] = air;
   worth[gathered++] = strength * Math.sqrt(radius) * Math.max(0.05, 1 - out / reach) * boost;
 }
 
-const steady = (x, y, kind, scale = 1, boost = 1) => gather(x, y, kind.radius, kind.strength * scale, kind.rgb[0], kind.rgb[1], kind.rgb[2], boost, kind.shadow ?? 0);
+const steady = (x, y, kind, scale = 1, boost = 1) => gather(x, y, kind.radius, kind.strength * scale, kind.rgb[0], kind.rgb[1], kind.rgb[2], boost, kind.shadow ?? 0, kind.air ?? 0);
 // What a part's picture is handed to give its light with: one of LIGHTS, at a strength scaled by
 // `scale`, in its own colour unless another is given.
-const put = (x, y, light, scale = 1, rgb = light.rgb) => gather(x, y, light.radius, light.strength * scale, rgb[0], rgb[1], rgb[2], 1, light.shadow ?? 0);
+const put = (x, y, light, scale = 1, rgb = light.rgb) => gather(x, y, light.radius, light.strength * scale, rgb[0], rgb[1], rgb[2], 1, light.shadow ?? 0, light.air ?? 0);
+
+// How far each of the pack's flames is lit, from 0 to 1, in the game it was last asked of and at
+// that game's clock. A game not seen before, or one whose clock has gone back (a kept game put
+// back), is taken as it stands: lit if its flame is, dark if not, with nothing of the old glow.
+const pack = { game: null, at: 0, flame: 0, burn: 0 };
+const eased = (level, lit, dt, light) => (lit ? Math.min(1, level + dt / light.rise) : Math.max(0, level - dt / light.fade));
+function glow(game) {
+  const p = game.player;
+  const jet = !!p.thrusting;
+  const burn = !jet && !!p.burning;
+  if (pack.game !== game || !(game.time >= pack.at)) {
+    pack.game = game;
+    pack.flame = jet ? 1 : 0;
+    pack.burn = burn ? 1 : 0;
+  } else {
+    const dt = game.time - pack.at;
+    pack.flame = eased(pack.flame, jet, dt, LIGHTS.flame);
+    pack.burn = eased(pack.burn, burn, dt, LIGHTS.burn);
+  }
+  pack.at = game.time;
+  return pack;
+}
+// One of the pack's flames, at a place by the player: as strong as it is lit, eased at both ends,
+// and fluttering. It is worth more than its size says, so that the lamps do not crowd it out.
+function flameLight(x, y, f, level, t) {
+  if (!(level > 0)) return;
+  const flutter = 1 + (f.flicker * (Math.sin(t * 50) + Math.sin(t * 131 + 1))) / 2;
+  gather(x, y, f.radius, f.strength * flutter * level * level * (3 - 2 * level), f.rgb[0], f.rgb[1], f.rgb[2], 10, f.shadow ?? 0, f.air ?? 0);
+}
 
 // Fills `out` (a Float32Array of MAX_LIGHTS * LIGHT_FLOATS) and returns how many lights it wrote.
 export function collectLights(game, fx, out) {
@@ -114,16 +153,13 @@ export function collectLights(game, fx, out) {
 
   // The player's own light is worth more than its size says: it is the one that must not go out.
   steady(px, py, LIGHTS.player, 1, 100);
-  if (p.thrusting) {
-    const f = LIGHTS.flame;
-    const flutter = 1 + (f.flicker * (Math.sin(t * 50) + Math.sin(t * 131 + 1))) / 2;
-    gather(p.x + (p.facing < 0 ? 9 : 1), p.y + T.playerH + 4, f.radius, f.strength * flutter, f.rgb[0], f.rgb[1], f.rgb[2], 10, f.shadow ?? 0);
-  } else if (p.burning) {
-    // Where the turned-over flame is drawn, up the pack from its root (`drawBurn` in src/draw.js).
-    const f = LIGHTS.burn;
-    const flutter = 1 + (f.flicker * (Math.sin(t * 50) + Math.sin(t * 131 + 1))) / 2;
-    gather(p.x + (p.facing < 0 ? 9 : 1), p.y + 4, f.radius, f.strength * flutter, f.rgb[0], f.rgb[1], f.rgb[2], 10, f.shadow ?? 0);
-  }
+  // The pack's glow, under the feet for the jet and, for the down burn, where the turned-over flame
+  // is drawn, up the pack from its root (`drawBurn` in src/draw.js): each where its flame would be
+  // by the player now, for as long as it is dying away.
+  const lit = glow(game);
+  const packX = p.x + (p.facing < 0 ? 9 : 1);
+  flameLight(packX, p.y + T.playerH + 4, LIGHTS.flame, lit.flame, t);
+  flameLight(packX, p.y + 4, LIGHTS.burn, lit.burn, t);
 
   // Every part's own light, from its picture, in the level's order.
   const place = placeOf(game.level);

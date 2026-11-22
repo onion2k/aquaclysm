@@ -473,27 +473,181 @@ check('the game runs the same with none of it there', first.state === bare.state
   check("the player's own light is among them", lightAt(out, n, p.x + T.playerW / 2, p.y + T.playerH / 2) >= 0);
 
   // The jet's flame gives light under the feet, and the down burn's, the jet's turned over, up the
-  // pack: a little dimmer and wider. Neither lights while nothing burns.
+  // pack: a little dimmer and wider. Neither lights while nothing burns. The light is the pack's
+  // glow and not a switch: it comes up quickly, dies away after the flame is out, and a run of
+  // taps never lets it go dark. It is worked out from the game's clock and nothing else.
   {
-    const g = createGame(madeUpLevel());
-    const q = g.player;
-    const flameAt = (thrusting, burning) => {
-      Object.assign(q, { thrusting, burning, facing: 1 });
+    const F = lightsModule.LIGHTS.flame;
+    const B = lightsModule.LIGHTS.burn;
+    const STEP = 1 / 60;
+    // Every one of the pack's lights this frame, by where each is given: under the feet or up the pack.
+    const packLights = (g) => {
+      const q = g.player;
       const m = collectLights(g, {}, out);
+      const found = { jet: null, burn: null, floats: Array.from(out.subarray(0, m * LIGHT_FLOATS)) };
       for (let i = 0; i < m; i++) {
-        const [x, y, radius, strength] = out.subarray(i * LIGHT_FLOATS, i * LIGHT_FLOATS + 4);
-        if (Math.abs(x - (q.x + 1)) < 0.5 && (Math.abs(y - (q.y + T.playerH + 4)) < 0.5 || Math.abs(y - (q.y + 4)) < 0.5)) return { y, radius, strength };
+        const [x, y, radius, strength, , , , shadow, air] = out.subarray(i * LIGHT_FLOATS, (i + 1) * LIGHT_FLOATS);
+        if (Math.abs(x - (q.x + (q.facing < 0 ? 9 : 1))) > 0.5) continue;
+        if (Math.abs(y - (q.y + T.playerH + 4)) < 0.5) found.jet = { y, radius, strength, shadow, air };
+        else if (Math.abs(y - (q.y + 4)) < 0.5) found.burn = { y, radius, strength, shadow, air };
       }
-      return null;
+      return found;
     };
-    const none = flameAt(false, false);
-    const jet = flameAt(true, false);
-    const burn = flameAt(false, true);
+    // A game with its flame held as said for so many seconds, a frame at a time: what the last frame gave.
+    const hold = (g, seconds, thrusting, burning = false, each = null) => {
+      let last = null;
+      for (let n = Math.round(seconds / STEP); n > 0; n--) {
+        g.time += STEP;
+        Object.assign(g.player, { thrusting, burning });
+        last = packLights(g);
+        each?.(last);
+      }
+      return last;
+    };
+    const fresh = () => {
+      const g = createGame(madeUpLevel());
+      Object.assign(g.player, { thrusting: false, burning: false, facing: 1 });
+      return g;
+    };
+
+    const g = fresh();
+    const none = packLights(g);
+    const jet = hold(g, 1, true).jet;
+    hold(g, 2, false);
+    const burn = hold(g, 1, false, true).burn;
     check(
       "the down burn's flame gives light, up the pack where it is drawn, wider than the jet's and a little dimmer; with nothing burning, none",
-      !none && jet && burn && burn.y < jet.y && burn.radius > jet.radius && burn.strength < jet.strength * 1.25 && burn.strength > jet.strength * 0.5,
+      !none.jet && !none.burn && jet && burn && burn.y < jet.y && burn.radius > jet.radius && burn.strength < jet.strength * 1.25 && burn.strength > jet.strength * 0.5,
       jet && burn ? `jet ${jet.radius}px at ${jet.strength.toFixed(2)}, burn ${burn.radius}px at ${burn.strength.toFixed(2)}` : `jet ${!!jet}, burn ${!!burn}`,
     );
+    const most = (light) => light.strength * (1 + light.flicker) + 1e-6;
+    const least = (light) => light.strength * (1 - light.flicker) - 1e-6;
+
+    // Coming up: dark the frame before, at its full strength within a tenth of a second, never over it.
+    {
+      const up = fresh();
+      packLights(up);
+      const seen = [];
+      hold(up, 0.1, true, false, (f) => seen.push(f.jet?.strength ?? 0));
+      const steady = [];
+      hold(up, 1, true, false, (f) => steady.push(f.jet?.strength ?? 0));
+      check(
+        'the flame comes up over a few frames and is at its full strength within a tenth of a second, never over it',
+        F.rise > 0 && F.rise <= 0.1 && seen[0] > 0 && seen[0] < least(F) && seen.at(-1) >= least(F) && steady.every((s) => s >= least(F) && s <= most(F)),
+        `rise ${F.rise}s: ${seen.map((s) => s.toFixed(2)).join(' ')}, then from ${Math.min(...steady).toFixed(2)} to ${Math.max(...steady).toFixed(2)} of ${F.strength}`,
+      );
+    }
+
+    // Dying away: still lit a quarter of the fade after the flame is out, dimmer and dimmer, where the
+    // flame would be by the player now, and out once the fade is over.
+    {
+      const down = fresh();
+      hold(down, 1, true);
+      down.player.x += 20;
+      const seen = [];
+      hold(down, F.fade + 0.1, false, false, (f) => seen.push(f.jet?.strength ?? 0));
+      const quarter = seen[Math.floor(F.fade / 4 / STEP)];
+      const falling = seen.every((s, i) => i === 0 || s === 0 || s <= seen[i - 1] * (1 + 2 * F.flicker));
+      check(
+        "let go, the flame's light dies away over its fade, by the player wherever they have gone, and is then out",
+        F.fade >= 0.2 && F.fade <= 0.6 && quarter > F.strength * 0.4 && seen.at(-1) === 0 && falling && seen[0] > seen[seen.length - 4],
+        `fade ${F.fade}s: ${quarter.toFixed(2)} of ${F.strength} a quarter of the way, ${seen.at(-1)} at the end`,
+      );
+      const after = fresh();
+      hold(after, 1, false, true);
+      const left = [];
+      hold(after, B.fade + 0.1, false, false, (f) => left.push(f.burn?.strength ?? 0));
+      check("the down burn's light dies away the same", left[Math.floor(B.fade / 4 / STEP)] > B.strength * 0.4 && left.at(-1) === 0, `${left[Math.floor(B.fade / 4 / STEP)].toFixed(2)} of ${B.strength} a quarter of the way`);
+    }
+
+    // A run of taps, a tenth of a second on and a tenth off, is a glow that never goes out.
+    {
+      const tap = fresh();
+      hold(tap, 0.1, true);
+      let low = Infinity;
+      for (let n = 0; n < 10; n++) {
+        hold(tap, 0.1, false, false, (f) => (low = Math.min(low, f.jet?.strength ?? 0)));
+        hold(tap, 0.1, true, false, (f) => (low = Math.min(low, f.jet?.strength ?? 0)));
+      }
+      check('tapped a tenth of a second on and a tenth off, the light never falls under a third of its strength', low > F.strength / 3, `least ${low.toFixed(2)} of ${F.strength}`);
+    }
+
+    // The game's clock and the game are all it goes by: the same play gives the same lights, a game
+    // first seen with its flame lit is lit, a new game begins dark whatever the last was doing, and a
+    // clock that has gone back (a kept game put back) does not leave the old glow behind.
+    {
+      const play = () => {
+        const a = fresh();
+        const all = [];
+        hold(a, 0.3, true, false, (f) => all.push(...f.floats));
+        hold(a, 0.3, false, false, (f) => all.push(...f.floats));
+        hold(a, 0.2, false, true, (f) => all.push(...f.floats));
+        return all;
+      };
+      const one = play();
+      const two = play();
+      check('the same play gives the same lights, float for float', one.length > 0 && one.length === two.length && one.every((v, i) => v === two[i]), `${one.length} floats`);
+
+      const met = fresh();
+      Object.assign(met.player, { thrusting: true });
+      const atOnce = packLights(met).jet;
+      check('a game first seen with its flame lit is lit at once', !!atOnce && atOnce.strength >= least(F), atOnce ? atOnce.strength.toFixed(2) : 'no light');
+
+      const old = fresh();
+      hold(old, 1, true);
+      const next = fresh();
+      // Its clock is put past the old game's, so that it is the game and not the clock that is told apart.
+      next.time = old.time + STEP;
+      const dark = packLights(next);
+      check('a new game begins dark, though the last one was left burning', !dark.jet && !dark.burn);
+
+      const back = fresh();
+      hold(back, 1, false);
+      hold(back, 0.5, true);
+      back.time = 0.2;
+      Object.assign(back.player, { thrusting: false });
+      const put = packLights(back);
+      hold(back, 0.5, false);
+      back.time = 0.2;
+      Object.assign(back.player, { thrusting: true });
+      const relit = packLights(back).jet;
+      check(
+        'a game whose clock has gone back is taken as it stands: dark with its flame out, lit at once with it lit',
+        !put.jet && !put.burn && !!relit && relit.strength >= least(F) && relit.strength <= most(F),
+        relit ? relit.strength.toFixed(2) : 'no light when lit',
+      );
+
+      const before = JSON.stringify(snapshot(old));
+      for (let n = 0; n < 5; n++) packLights(old);
+      check('gathering the lights writes nothing of the game', JSON.stringify(snapshot(old)) === before);
+    }
+
+    // What the flame puts in the air is its own, the ninth float, and no other light has any; its
+    // shadow is a soft one, so that it fills the room it is in and is not only seen past the edges.
+    {
+      const air = fresh();
+      hold(air, 1, true);
+      const m = collectLights(air, {}, out);
+      let others = 0;
+      let padded = 0;
+      for (let i = 0; i < m; i++) {
+        const o = i * LIGHT_FLOATS;
+        const isFlame = Math.abs(out[o] - (air.player.x + 1)) < 0.5 && Math.abs(out[o + 1] - (air.player.y + T.playerH + 4)) < 0.5;
+        if (!isFlame && out[o + 8] !== 0) others++;
+        for (let f = 9; f < LIGHT_FLOATS; f++) if (out[o + f] !== 0) padded++;
+      }
+      const lit = packLights(air).jet;
+      check(
+        'a light is twelve floats, a whole number of the sixteen bytes a uniform is laid out in, and what is left over is nought',
+        LIGHT_FLOATS === 12 && padded === 0,
+        `${LIGHT_FLOATS} floats, ${padded} not nought`,
+      );
+      check(
+        'the flame alone says what it puts in the air, and its shadow is soft',
+        !!lit && lit.air > 0 && Math.abs(lit.air - F.air) < 1e-6 && others === 0 && lit.shadow > 0 && lit.shadow < 1 && B.air > 0 && B.shadow > 0 && B.shadow < 1,
+        lit ? `air ${lit.air.toFixed(2)}, shadow ${lit.shadow.toFixed(2)}, ${others} others with air` : 'no flame',
+      );
+    }
   }
 
   // With one gem left there is room for it, and it is lit until it is taken.

@@ -21,6 +21,8 @@
 //     changes anything. A number that changes nothing paused is played again from a fresh game in
 //     scenes that have what it is for (under water, ice, the flame in ice, a hard landing, the down
 //     burn on rock and on a grate), halved and then doubled; with --gpu every number must show in one.
+//   - the jet's flame puts light of its own in the air (`lights.flame.air`, the lights' number): halved in the panel it
+//     changes the picture of the flame lit on rock at tier 2, and at tier 0, which has no shafts, it changes nothing.
 //
 //   node tools/lens.mjs                         on Chromium's CPU adapter
 //   node tools/lens.mjs --gpu                   on the machine's GPU
@@ -639,6 +641,36 @@ if (!narrow) {
     carry.length === 0 && days > 20 && (!gpu || ofCave + shared.length > 100),
     carry.length ? `not: ${carry.map((k) => k.id).join(', ')}` : `${days} of the day's${gpu ? `, ${ofCave} in the cave and ${shared.length} shared` : ''}`,
   );
+
+  // What the jet's flame puts in the air about it (`lights.flame.air`) is the lights' number and not the lens's, and the
+  // light pass writes it with the shafts: halved in the panel, the flame lit on rock is another picture at tier 2, and at
+  // tier 0, which has no shafts, the same one to the pixel.
+  {
+    console.log("\n-- the flame's own light in the air");
+    const scene = PLAYED['flame on rock'];
+    const air = { id: 'lights.flame.air', int: false };
+    const seen = {};
+    for (const tier of [2, 0]) {
+      const t = await held({ tier, query: 'panel', level: 'five' });
+      await t.page.waitForSelector('#sluice-panel', { timeout: 10000 });
+      await fresh(t, scene.level, scene.query);
+      await scene.play(t);
+      const as = await t.picture(`live-flame-air-${tier}`);
+      const lit = await t.read(scene.is);
+      await fresh(t, scene.level, scene.query);
+      air.value = await t.read((id) => Number(document.querySelector(`#sluice-panel input[type=number][data-path="${id}"]`)?.value), air.id);
+      await set(t, air);
+      await scene.play(t);
+      seen[tier] = { ...compare(as, await t.picture()), lit, was: air.value };
+      await reset(t, air);
+      await t.close();
+    }
+    check(
+      "the flame's air, halved in the panel, changes the picture where there are shafts (tier 2) and not where there are none (tier 0)",
+      seen[2].lit && seen[0].lit && seen[2].was > 0 && seen[2].pixels > 500 && seen[0].pixels === 0,
+      `air ${seen[2].was}: ${seen[2].pixels} pixels differ at tier 2 (by ${seen[2].most} at the most), ${seen[0].pixels} at tier 0`,
+    );
+  }
 }
 
 console.log(failed ? `\n${failed} failed` : '\nthe lens knows which level it is in, holds still, and every number of it is live');
