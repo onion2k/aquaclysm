@@ -11,6 +11,7 @@ import { T } from '../../src/tuning.js';
 import { PIPE_CASES } from './pipe.js';
 import { CARRY_CASES } from './carry.js';
 import { SCALES_CASES } from './scales.js';
+import { RAFT_CASES } from './raft.js';
 import { VINE_CASES } from './vine.js';
 import { BLOCK_CASES } from './block.js';
 import { FALSEWALL_CASES } from './falsewall.js';
@@ -197,6 +198,7 @@ export const CASES = [
   ...PIPE_CASES,
   ...CARRY_CASES,
   ...SCALES_CASES,
+  ...RAFT_CASES,
   ...VINE_CASES,
   ...FLOAT_CASES,
   ...BLOCK_CASES,

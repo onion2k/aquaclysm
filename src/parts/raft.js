@@ -58,6 +58,17 @@ export default {
     make: (r) => [{ kind: 'raft', id: r.id('raft'), x: (r.x + 1) * r.tile, y: r.floor - 4, w: 24, h: 4, travel: 10 * r.tile, vessel: { x: r.x + 1, y: r.y + 2, w: 5, h: 17 } }],
     move: (raft, k) => Object.assign(raft, { rise: raft.rest.travel * k, y: raftTop(raft.rest, raft.rest.travel * k), out: k }),
   },
+  // What its builders learnt (level fourteen's first tank laid 2,016 particles over a raft that is at the top of its travel only when its vessel reads
+  // 2,080): what feeds its vessel is some source's water, and it holds more than the raft reads full at, by a twentieth for what lies about the floor.
+  lint(r, level, look) {
+    const v = r.vessel;
+    if (!v) return [];
+    const at = `the raft "${r.id}" at tile ${Math.round(r.x / TILE)}, ${Math.round(r.y / TILE)}`;
+    const fed = look.feeds(vesselOf({ rest: r }));
+    if (!fed.sources.length) return [`${at} has a vessel fed by nothing: no source's water, let go, comes into it, so the raft never rises; put a tank's mouth over it, or lead water to it`];
+    if (fed.holds < T.raftFull * 1.05) return [`${at} reads full, and is at the top of its travel, only at ${T.raftFull} particles in its vessel, and what feeds it (${fed.sources.map((s) => `"${s.id}"`).join(' and ')}) holds ${fed.holds}: it would rise short of its top; lay more water, a bigger tank`];
+    return [];
+  },
   create: (def) => ({ x: def.x, y: raftTop(def, 0), w: def.w, h: def.h, rise: 0, fill: 0, moving: false, rest: def }),
   // All of the shaft, so that water still falling counts as risen.
   probes: (r) => [vesselOf(r)],

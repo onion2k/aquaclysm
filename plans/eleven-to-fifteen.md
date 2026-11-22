@@ -1,6 +1,6 @@
 # Eleven to fifteen: ice, a tide, weight, rides, and the last level
 
-State: building, part 7 of 9. P, G, K1, K2, L11, L12 and L13 are done: Glacier, Tidewater and Ballast were built side by side on 2026-11-21, each by a builder on Sonnet in a worktree, and landed together. L14, Hoist, was built beside them and went back to its builder: its report named two places a player had only a restart from. L15 is cut when Hoist has landed, and asked for apart.
+State: building, part 8 of 9. P, G, K1, K2, L11, L12, L13 and L14 are done: Glacier, Tidewater, Ballast and Hoist were built side by side on 2026-11-21, each by a builder on Sonnet in a worktree. The first three landed together that day; Hoist went back to its builder once, for two places a player had only a restart from, and landed on 2026-11-22. L15, Sluice, is the one part left: it is brought up to what the four found before its builder begins, and is asked for apart.
 
 Agreed by the user in plan mode on 2026-11-21. Drawn up that day from `main` at `b579e14`, on
 Fable 5.2 (the house rule says a plan is made on `opus`; the session could not change its model,
@@ -76,7 +76,7 @@ Decided by me, each written so it can be said no to:
 - [x] L11. Glacier: down, through ice (2026-11-21)
 - [x] L12. Tidewater: up, by locks and a tide (2026-11-21)
 - [x] L13. Ballast: down, by weight (2026-11-21)
-- [ ] L14. Hoist: up, by rides (needs G)
+- [x] L14. Hoist: up, by rides (2026-11-22)
 - [ ] L15. Sluice: up, then the ride down (needs all of the above)
 
 G, K1 and K2 follow P and are built side by side. L11 and L14 are built beside each other once G
@@ -103,6 +103,10 @@ sprouts that stood where no water comes (all three now stand in the third room's
 the user's to say: Tidewater's fourth room, which asks nothing; Glacier's third room, one store over one shaft where the plan drew
 two chutes; Ballast's block, set once where the plan held three, and its `plan`'s second group, a floor hole no player reaches,
 listed so that the rules' flood takes a board as shut. Not tried for any of the three: the CPU adapter, a phone, a person.
+
+**L14 landed by itself on 2026-11-22,** its branch merged with `main` at `6d50e55` and held by one landing run (56 min 55 s, 38 checks
+with fourteen levels' plays among them, every one held at the first asking; the quick check in it took 6 min 11 s). What the session
+that merged it saw is under L14 ("What reviewing it found"). Not tried: the CPU adapter, a phone, a person.
 
 **If the user plays six to ten first,** what `node tools/watch.mjs` reads off those sessions is
 read before L11 is drawn, and this plan is brought up to it.
@@ -492,6 +496,53 @@ a pan that rises by throws; the raft's travel in a shaft 28 tall.
 
 Out of scope: a vine; a new ride; a ride the player can fall from into a place with no way back
 to its foot.
+
+**What building it found (the hoist, 2026-11-21, on the GPU, by a builder on Sonnet in a worktree; the level's header says each with its numbers):**
+
+- **The leak the plan draws does not exist in the kit, so the tipper's room has none:** a grate in a well's floor lets 170 particles a second through a tile and a
+  throw is 170 to 250 (whatever the bucket: an 8 by 6 and a 10 by 9 put the same into a catch), so a leaking well lost a throw in a second, and water spread
+  thin dries. The well keeps what it is given and the lift rises a step a throw, two to two and a half tiles, and stays: three or four throws, 16 to 18 s
+  from the valve, 10 of 10 to the top. The same went for the pan (240 a throw, two or three throws, 9.8 to 11 s, 10 of 10), and so a pan raised stays raised.
+- **The tipper's `lint` wants a drain on its throw's path**, which a closed well has none of: the throws land on a tray that is a pipe's mouth, and the pipe's
+  spout is in the well, which has a drain at its brim.
+- **The raft's stream in flight lifts it:** unlimited it stood at 10 to 12 tiles with no block, a pipe with a `rate` of 160 holds it at 3.4 (5.0 at real
+  speed) in a shaft eight wide and 1.4 in four. Its tank must hold more than the raft reads full at (2,080), which is now the raft's `lint` (`tools/lint/raft.js`).
+- **A raft that is up stays up, and the stuck hunt found the eight-wide shaft a trap** (the water 10 tiles deep, the deck 24 over it, a fallen player out of a
+  burn's reach, five of five places): four wide with a tank 12 by 10 the water stands 29 deep and the hunt's places in the shaft all get out. It still reports valve3
+  and valve5 lost from the cave outside the shaft with the raft up (2 findings, one cause); a recovery flown by hand (in, afloat with the jet left alone, a burn up
+  the free column) took 4 starts of 5, the fifth taking the block back, which brings the raft down to be ridden again. The hunt's random flights do not make that
+  chain.
+- **A fountain's spray falls into a pan's open bowl and sinks it.** The first drawing's wall between the two was wiped by a later `cut` (the sections of a
+  `build` paint in the order they are written), and the spray sank the pan to its stop and let the rider down; walled (glass, a hatch two tiles tall at the
+  ledge, the ledge rock) the pan stays dry and the fountain carries a player to its head in 4.5 s, 10 of 10 starts.
+- **The golden gem is in the raft's shaft, 28 tiles up, not half way up a ride**: half way is within a burn and the magnet's reach of a floor.
+- **The player who is off the last pan when it rises** (it does not sink) falls through the hatch into the pit under its column, 28 rows deep, with nothing to
+  climb by (before the mend, from the hall with the pan up: 0 of 2 reached the terrace, both at the pit's floor). The pit has a corridor out of its foot and a lift
+  (`lift5`, two tiles wide, 50 of travel, wired from the fountain's door `door4`, which any run that can be there has opened) up through the terrace to its top, flush
+  with it: 10 of 10 from the hall's ledge and 10 of 10 from the pit's floor (`node tools/hoist-trap.mjs 10 hall|pit`, the pilot's controls), and the play's seventh beat does it by real
+  controls (in by the hatch, east, up, to the exit). The proof has a stage `the pit's way up` with a `from` on the ledge; the stuck hunt's reach reported valve4 lost from the
+  corridor (a goal in the rooms below, not gone back for from the terrace), which is why the stage lists `valve4` among its worked. The pan at rest shuts the
+  column, so a player can only be there once it is up.
+- **The sprouts stand in water:** the first in the first room's well on its glass floor (the first ride fills it), the second at the foot of the raft room's gap
+  pit (the lost stream falls into it until the block is set), the third on the tipper's ledge; before, 1 of 3 flowered (the first and second in dry places), and the
+  play ends with a check that all three are in flower.
+- Rides in ten starts each, the pilot's real controls: the lift 10 of 10 (6.3 s), the raft 10 of 10 (13 s from boarding), the tipper's lift 10 of 10 (16 to 18 s),
+  the fountain 10 of 10 (4.5 to 4.7 s), the pan 10 of 10 (9.8 to 11 s). Held for 180 s of the game with one short: the raft with no block 3 of 3, the dyes with
+  no block 20 of 20, the pan with the valve left alone 3 of 3.
+
+What reviewing it found (2026-11-21 and 22, the session that merged it): the first hand-back named two places with only a restart
+out of them (off the last pan when it rises, and the pit under its column) and one or two of three sprouts in flower, and went back
+for both; the mend is the lift out of the pit and the sprouts moved into water, above. On the merged branch: the play held 53 of 53
+checks (won at 190.4 s at four times speed, 3 of 3 in flower); `node tools/hoist-trap.mjs 3 hall` and `3 pit` reached the terrace 3 of
+3 each; the terrace and the pit were looked at. The stuck hunt (`--along --minutes 0 --most 50`, with `main`'s hunt, which puts the
+game back after a set-down that takes a block back) found nothing in the seven stages it swept, in 24.1 minutes: 465 places asked,
+6 lost at the first asking and none at the second, 31 left alone (19 sealed off behind a shut gate in "the first lift ridden", 12
+inside something solid). "The raft ridden" asked all 68 of its squares with no finding, where the builder's own hunt on the same
+drawing had reported valve3 and valve5 lost from the cave outside the shaft; why the two differ was not looked into. "The golden gem"
+was not swept, since the play has no beat for it (it takes the gem on the way: 17 of 17). Left as built and the user's to say: the
+wells and the pan rise in steps and stay, where the plan drew a lift that rises and sinks with each throw; the golden gem is in the
+raft's shaft and not half way up the tipper's ride; the exit is two tiles wide, beside the lift's shaft; `tools/hoist-trap.mjs`
+stands among the tools and is in no check.
 
 ### L15. Sluice: up, then the ride down
 

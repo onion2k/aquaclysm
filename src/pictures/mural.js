@@ -710,6 +710,126 @@ export const PICTURES = {
       if (m === 3) figure(p, 'stand', 23, 2);
     },
   },
+  // A lift: a tank pours into a well in the rock, and the platform in its shaft rises as the well fills, with the figure standing on it, to a ledge at the top.
+  lift: {
+    w: 46,
+    h: 34,
+    moves: 4,
+    still: 3,
+    base(p) {
+      ground(p, 2, 31, 42);
+      // The tank, the well under it, and the shaft the platform rises in, with the ledge at its top.
+      p.rect(3, 1, 13, 1, C.steel);
+      p.rect(3, 2, 1, 5, C.steel);
+      p.rect(15, 2, 1, 5, C.steel);
+      p.rect(4, 3, 11, 3, C.blue);
+      p.rect(4, 3, 11, 1, C.cyan);
+      p.rect(4, 14, 1, 17, C.steel);
+      p.rect(15, 14, 1, 17, C.steel);
+      p.rect(4, 30, 12, 1, C.steel);
+      p.rect(27, 6, 1, 25, C.steel);
+      p.rect(41, 12, 1, 19, C.steel);
+      p.rect(41, 11, 4, 2, C.steel);
+      p.rect(41, 11, 4, 1, C.silver);
+      // A line of lamps from the well to the platform.
+      trail(p, [[16, 24], [19, 24], [22, 24], [25, 24]], C.silver);
+    },
+    move(p, m) {
+      const water = [0, 5, 10, 15][m];
+      if (m < 3) p.rect(9, 6, 1, 8, C.sky);
+      if (water) {
+        p.rect(5, 30 - water, 10, water, C.blue);
+        p.rect(5, 30 - water, 10, 1, C.cyan);
+      }
+      const up = [0, 6, 12, 19][m];
+      p.rect(28, 29 - up, 12, 2, C.silver);
+      p.rect(28, 30 - up, 12, 1, C.slate);
+      figure(p, 'stand', 33, 21 - up);
+    },
+  },
+  // A raft: the stream falls through a gap in the floor of a shaft and is lost; a block in the gap, and the water stands in the shaft and floats the raft
+  // up, with the figure on it, to the ledge at the top.
+  raft: {
+    w: 46,
+    h: 34,
+    moves: 4,
+    still: 3,
+    base(p) {
+      ground(p, 2, 31, 10);
+      ground(p, 35, 31, 9);
+      p.rect(12, 4, 1, 27, C.steel);
+      p.rect(34, 4, 1, 27, C.steel);
+      p.rect(12, 31, 7, 2, C.steel);
+      p.rect(25, 31, 9, 2, C.steel);
+      p.rect(12, 31, 7, 1, C.silver);
+      p.rect(25, 31, 9, 1, C.silver);
+      p.rect(35, 7, 9, 2, C.steel);
+      p.rect(35, 7, 9, 1, C.silver);
+      p.rect(19, 1, 6, 2, C.steel);
+    },
+    move(p, m) {
+      // The stream, through the gap while it is open.
+      if (m === 0) p.rect(21, 3, 2, 30, C.sky);
+      else p.rect(21, 3, 2, 29 - [0, 2, 9, 16][m], C.sky);
+      // The block in the gap, from the second move.
+      if (m >= 1) {
+        p.rect(19, 29, 6, 3, C.silver);
+        p.rect(20, 30, 4, 1, C.slate);
+      }
+      const water = [0, 3, 10, 17][m];
+      if (water) {
+        p.rect(13, 31 - water, 21, water, C.blue);
+        p.rect(13, 31 - water, 21, 1, C.cyan);
+      }
+      const up = [0, 2, 9, 19][m];
+      p.rect(26, 28 - up, 8, 2, C.orange);
+      figure(p, 'stand', 28, 20 - up);
+    },
+  },
+  // A tipper: a tank pours into a bucket on a pivot, which tips when it is full and throws its water across a gap into a well; a throw at a time, the well fills.
+  tipper: {
+    w: 46,
+    h: 34,
+    moves: 4,
+    still: 3,
+    base(p) {
+      ground(p, 2, 31, 14);
+      p.rect(4, 1, 11, 1, C.steel);
+      p.rect(4, 2, 1, 4, C.steel);
+      p.rect(14, 2, 1, 4, C.steel);
+      p.rect(5, 3, 9, 3, C.blue);
+      p.rect(5, 3, 9, 1, C.cyan);
+      p.rect(16, 28, 3, 4, C.steel);
+      p.rect(28, 22, 1, 10, C.steel);
+      p.rect(42, 22, 1, 10, C.steel);
+      p.rect(28, 31, 15, 1, C.steel);
+    },
+    move(p, m) {
+      // The bucket upright and filling, then tipped over its pivot, then upright again.
+      if (m === 2) {
+        for (let k = 0; k < 8; k++) {
+          p.rect(15 + k, 23 - k, 1, 2, C.silver);
+          p.rect(10 + k, 27 - Math.floor(k / 2), 1, 1, C.silver);
+        }
+        trail(p, [[20, 22], [23, 20], [26, 20], [29, 22], [32, 25]], C.sky);
+      } else {
+        p.rect(7, 20, 1, 9, C.silver);
+        p.rect(15, 20, 1, 9, C.silver);
+        p.rect(7, 28, 9, 1, C.silver);
+        const full = [3, 8, 0, 2][m];
+        if (full) {
+          p.rect(8, 28 - full, 7, full, C.blue);
+          p.rect(8, 28 - full, 7, 1, C.cyan);
+        }
+        if (m < 2) p.rect(9, 6, 1, 14 - full, C.sky);
+      }
+      const well = [0, 0, 2, 6][m];
+      if (well) {
+        p.rect(29, 31 - well, 13, well, C.blue);
+        p.rect(29, 31 - well, 13, 1, C.cyan);
+      }
+    },
+  },
   // A treadle: a plate in the floor, and the figure steps onto it; the plate goes down, its lamp turns green, and the board across the shaft at the
   // right lifts and lets the water standing on it fall onto a wheel, which turns.
   treadle: {

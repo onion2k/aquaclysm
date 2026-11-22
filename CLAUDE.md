@@ -17,7 +17,7 @@ is being grown; _What is not held_ is long.
     npm run ship              the release, written to dist/ (git ignores it): the same as node tools/ship.mjs [folder], which says the version, the files and the bytes (see _The release_)
     npm run check             the quick check: every module parses, then steady, rules, lint, golden, jet, down, unstick, slots, sparks, drawn, shapes, reach of every level (its
                               stages on worker threads), the wander's Node check, the recording's two (tools/watch/check.mjs, server.mjs), the release and its worker (tools/offline.mjs), a level of another size (tools/tall.mjs), the check of the map below, and every kind's Node check, tools/kinds/<k>.mjs
-                              (156 s on 2026-11-15, with five levels; 201 s on 2026-11-19, with seven levels, one to seven; 255 s on 2026-11-21, with ten)
+                              (156 s on 2026-11-15, with five levels; 201 s on 2026-11-19, with seven levels, one to seven; 255 s on 2026-11-21, with ten; 371 s on 2026-11-22, with fourteen)
     npm run land              what a change waits for before it lands: the quick check, then the checks that hold the files it touched
                               since origin/main (tools/touched.js says which), the liquid ones on the GPU, with the time each took.
                               --list says what would run and why and runs nothing; --all runs every one (26 min on 2026-11-15);
@@ -734,6 +734,29 @@ Every path a new thing can reach:
   meet at the end of a shelf and not in a pool, which kept the green (one pass over the plate wound the wheel for good). **A flight is a leg of a tank:** a
   climb, a crossing and a hover is more than one, and each leg ends on a perch, hovered over and then landed on; and a stream's column is not hovered in from
   a floor fourteen rows under it: the block is set from the top of the grate wall, beside the column.
+- **Level fourteen, Hoist, is five rides** (`src/levels/fourteen.js`, 64 by 180, floors at rows 172, 144, 110, 88 and 58 and the terrace at 36; its header
+  says each finding with its numbers; a hold is `HOIST_HOLD=180 HOIST_HOLD_ONLY=1`). **A throw is 170 to 250 particles, whatever the bucket** (an 8 by 6 and a
+  10 by 9 put the same into a catch), so what a tipper lifts it lifts a step at a time: a well read from its first hundred particles and kept deep and narrow
+  rises a lift 2 to 2.5 tiles a throw, and a pan the far side of four tiles takes 240 a throw. **A leak does not hold a throw** (a grate in a well's floor
+  lets 170 a second through, and water spread thin dries), so nothing sinks again, and a ride that is not undone must not leave a player below it: the hall of
+  the last room is a cave whose only opening is the pan's column, and a player who is off the pan when it rises falls into the pit under the column (28 rows,
+  one tank lifts 7), which has a corridor out of its foot and a lift (`lift5`, wired from the fountain's door) up the terrace to its top, taken in ten starts
+  of ten from the hall's ledge and from the pit's floor (`node tools/hoist-trap.mjs`, and the play's last beat, `the pit's way up`; the stage has a `from` on
+  the ledge, and `valve4` among its `worked`, since a goal in the rooms below cannot be gone back for from the terrace). Three sprouts, one in the first
+  room's well, one in the raft room's gap pit and one on the tipper's ledge, each stands where water runs in the ordinary course, and the play ends with every
+  one in flower. The tipper's `lint` wants a drain on the path of its throw, which a closed well has none of: the throws land on a tray that is the mouth of a
+  pipe whose spout is in the well, with a drain at its brim. **A lift's travel is the shaft's** (the proof works a well full and a lift to all of its travel),
+  and a well that stops short carries the rider part way, which is enough when a burn takes them the rest. **A raft's stream in flight lifts it:** a pipe with
+  a `rate` of 160 (700 and more in flight lifted it 10 to 12 tiles with no block) holds it at a step (3.4 tiles in a shaft eight wide, 1.4 in four), and a
+  late player does not catch a raft that is a burn's reach up, so the gap and the deck are at the hatch and the block is set first. **A raft that is up stays
+  up, so the water must stand deep:** in a shaft eight wide it stood 10 tiles under a deck at the top and a fallen player was out of a burn's reach (the stuck
+  hunt, five of five); four wide with a tank 12 by 10 it stands 29 tiles deep, and the hunt, which still reports the cave outside the shaft (a walk, a hatch,
+  a float with the jet left alone and a burn, in that order, are beyond its random flights), is answered by a recovery flown by hand (4 starts of 5). A raft's
+  tank must lay more than it reads full at (`T.raftFull` and a twentieth): its `lint`. **A fountain's spray falls into a pan's open bowl and sinks it** (490
+  to 600 particles in five seconds): a pan beside a fountain's head has a wall that holds water between them (glass, with a hatch two tiles tall for the
+  player; a grate in the wall's line passed the water on and a hatch at the nozzle's side was walked through by the rider), and the player's own weight sinks
+  the near pan 2.4 tiles at a `need` of 450. **A level's sections paint in the order written, and a later `cut` wipes an earlier fill:** the shell of the top
+  is cut first.
 - **What the player holds.** `game.kit` (gifts) and `game.pack` (the jetpack's numbers as
   multiples of `T`'s). A level's `assumes` and a stage's `holds` change what
   `tools/reach.mjs` proves.
