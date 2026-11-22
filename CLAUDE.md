@@ -95,6 +95,16 @@ is being grown; _What is not held_ is long.
                               It prints the report and writes report.txt and a picture for each level played (see "A session recorded")
     node tools/watch/check.mjs  the recorder, the report and the picture, in Node, with made-up recordings; watch/server.mjs the
                               server that keeps them; watch/dry.mjs the page that posts them, by real keys and a thumb, in dry mode
+    node tools/film/shoot.mjs --level <id>   films a level's own play on the GPU at the game's real speed, with its sound and without the
+                              readouts: a take, tmp/film/takes/<id>.mp4 (960 by 540, sixty frames a second) and beside it a log of every beat
+                              and event by the film's clock; --from "<stage>", --most <seconds>, --name, --readouts, --dir
+    node tools/film/sheet.mjs <take>   what is in a take: its beats and events, and sheets of small pictures with their times on them
+                              (tmp/film/sheets/); --at <s> --for <s> looks closely, --list says what takes there are
+    node tools/film/cut.mjs <film>   cuts a film from its edit list, tools/film/films/<film>.js, into tmp/film/<film>.mp4: 1920 by 1080 at
+                              sixty frames a second, with a score made in Node; --plan says the shots and cuts nothing, --draft is half size,
+                              --web writes a lighter copy beside it for sending
+    node tools/film/check.mjs  the film tools in Node (the lettering, the plan, the score), and a made-up film cut by the real cutter and
+                              read back; by hand, when they change: no check runs it (see _A film_ and _What is not held_)
 
 There is no pre-commit hook, no formatter and no linter installed. The tools drive a
 headless Chromium through Playwright borrowed from `~/projects/artshape-game-template`
@@ -221,6 +231,15 @@ nothing else running.
   `netlify.toml` has Netlify run the ship tool and publish `dist/` alone. **The game is live at https://aqua.ooer.com and a merge to `main` is a public
   deploy** (the user said so, 2026-11-21); before `5209a31` the repo's root was published, `CLAUDE.md` and `plans/` with it. What a device keeps is that
   one cache, beside the save in `localStorage`. The dev server and the tools serve the root as before, with nothing cached. `plans/installed.md` is the plan.
+- **A film.** A trailer is made by three tools in `tools/film/` and touches nothing of the game: `shoot.mjs` films a level's play (the
+  post pass's own canvas and the sound's own graph, recorded in the page as they are made, the readouts' canvas made to draw nothing), `sheet.mjs`
+  shows what a take holds so a moment can be chosen by its second, and `cut.mjs` makes a film from an edit list, a module of plain data in
+  `tools/film/films/` (`promo.js` is the first, and its header says how it is built). What a list may say is at the top of `tools/film/plan.js`
+  (a shot is a piece of a take, a still or a card of words in pixel lettering of the film's own, five by seven, in the palette's colours; it may flash in, be moved over, shaken and lettered; a
+  film may be cut to a beat), and the score's voices are in `tools/film/score.js`, made sample by sample with nothing recorded or borrowed. Takes,
+  sheets and films are written under `tmp/film/`, which git ignores: a film is made again from its list and its takes, and a take shot again is
+  not the same film, so a list's seconds are looked at again when it is. **The film tools need `ffmpeg` and `ffprobe` on the path** (Homebrew's
+  7.0.1 here), which the game and every other tool do not.
 - **Plans:** `plans/`.
 
 ## Model features
@@ -892,6 +911,10 @@ baseline or a tolerance. Each was seen to fail with a bug put back.
   fullscreen installed app (https://bugs.webkit.org/show_bug.cgi?id=264220, found through 280181, closed as its duplicate in 2026) is the nearest Apple-side word on
   fullscreen, and none on `orientation`: the upright card and the Home Screen window stand in, and none of it is confirmed by Apple or by a device.
 - **Motion is unseen.** Every picture looked at was a still.
+- **A film is held only by its numbers.** `tools/film/check.mjs` holds that a film is its size, its pace and its length to the frame, opens
+  on what it was told to and has sound that is not over full; it is run by hand, since putting it in the quick check would change `package.json`.
+  Whoever cuts a film as an agent sees it only as stills and has never heard its score: whether a cut is exciting, whether the score is music and
+  whether the takes' own sound sits under it are a person's to say. The score's voices were tuned by figures (a peak, a mean), not by ear.
 - **The report's thresholds were set on made-up recordings and two real sessions** (2026-11-15: a
   clean play of level one, and one with a dry tank burnt five times by the first valve). What a
   real player's hour reads like, and whether `WATCH`'s numbers call the right things, is not known

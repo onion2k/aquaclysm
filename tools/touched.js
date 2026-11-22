@@ -130,6 +130,9 @@ const RULES = [
   [/^tools\/offline\.mjs$/, () => [], 'a check in Node, which the quick check runs'],
   [/^netlify\.toml$/, () => [], "Netlify's own file, which no check runs"],
   [/^tools\/(?:look|perf|pour|wander)\.mjs$|^tools\/perf\.json$/, () => [], 'a tool no check runs'],
+  // The film tools (shoot, sheet, cut) read the game through a play and write only under tmp/film/; their own check, in Node and with
+  // ffmpeg, is tools/film/check.mjs, run by hand.
+  [/^tools\/film\//, () => [], 'the film tools, which no check runs but their own'],
 
   // The recorder (plans/watch.md) is told what the game did on every live step and writes nothing
   // of it, which the quick check holds in Node; what is left to see is the page with it in: every
