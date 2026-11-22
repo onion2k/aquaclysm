@@ -1,10 +1,12 @@
 // The first promotional film of Aquaclysm: twenty seconds, cut to 120 beats a minute (forty beats),
 // from takes of the levels' own plays (node tools/film/shoot.mjs --level <id>, for each level named
 // below). It opens on the title's picture, says what the game is in three cards with the shots that
-// show it, runs faster and faster through what else is in it, and lands on the title again with
-// two words. It does not say where the game is played: the user took the address off it on
-// 2026-11-22 ("it shouldn't mention the aqua.ooer.com address yet"), and it goes back as a second
-// line of the last shot's `words` when they say so.
+// show it, runs faster and faster through what else is in it, and lands on the title again, with
+// no words over it. It says neither where the game is played nor that it can be: the user took both
+// off it on 2026-11-22 ("it shouldn't mention the aqua.ooer.com address yet", and then "It shouldn't
+// say Play Now either. The game is not available to the public yet."). When it is, they go back as
+// the last shot's `words`: { say: ['PLAY NOW', 'AQUA.OOER.COM'], at: 1, y: 0.8, scale: 10,
+// ink: ['yellow', 'white'], plate: 'pitch' }.
 //
 //   node tools/film/cut.mjs promo
 //
@@ -52,8 +54,8 @@ export default {
     // One long breath before the end, at half speed: a fountain thirty tiles tall, up into the sun.
     { take: 'ten', at: 303.75, beats: 2, speed: 0.5, in: 'flash', out: 'white', outFor: 0.25, push: [1.05, 1.2], aim: [0.6, 0.35] },
 
-    // The title again, landing hard, and two words over it.
-    { picture: 'art/title.webp', beats: 8, in: 'flash', punch: 0.08, shake: 24, push: [1.14, 1.0], aim: [0.5, 0.3], words: { say: 'PLAY NOW', at: 1, y: 0.8, scale: 12, ink: 'yellow', plate: 'pitch' } },
+    // The title again, landing hard, and nothing said over it.
+    { picture: 'art/title.webp', beats: 8, in: 'flash', punch: 0.08, shake: 24, push: [1.14, 1.0], aim: [0.5, 0.3] },
   ],
   score: {
     cues: [
@@ -83,7 +85,6 @@ export default {
       { at: 32, play: 'boom', gain: 1.2 },
       { at: 32, play: 'braam', for: 5 },
       { at: 32, play: 'shimmer', for: 6 },
-      { at: 34, play: 'hit', gain: 0.8 },
     ],
   },
 };
