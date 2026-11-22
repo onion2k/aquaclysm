@@ -796,6 +796,12 @@ Every path a new thing can reach:
   in `?dry` and in Node unless a check hands one in.
 - **Twenty-four lights** at most reach the post pass (`MAX_LIGHTS`); `collectLights` picks
   the ones that matter. Six of them at most cast shadows, chosen in the post pass.
+- **The jet's light is the pack's glow, not a switch.** `src/lights.js` keeps how far each of the pack's two flames is lit and
+  eases it by the game's clock alone (`rise`, `fade` on `LIGHTS.flame` and `LIGHTS.burn`): a game not seen before, or one whose
+  clock has gone back, is taken as it stands. A light is twelve floats, the ninth its `air`: how much of it is seen in the air
+  about it whatever it falls on, written with the shafts, so at tiers 1 and 2 and not at 0. Only the flames say one (the user,
+  2026-11-22: as a hard caster the flame lit "only the corners of platforms"), and a picture's light may (`air` on its entry
+  in `lights`). `tools/sparks.mjs` holds the easing, and `tools/lens.mjs` that the air is seen.
 - **Three tiers of the post pass** (`quality` 0, 1, 2; `?quality=N` or `?tier=N` holds one).
   A new effect says which tiers it is in and eases in and out with the rest. A new thing that glows is added there, not in the post pass.
 - **The lens goes under with the player's head,** not their body: `main.js` passes the last

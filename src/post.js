@@ -30,7 +30,8 @@
 //           it does not need more, and the loop over the lights runs for one pixel in nine.
 //           A light that casts a shadow is cut where a pixel lies past its reach that way,
 //           and what it puts in the air is written beside it, as shafts: a faint cone of lit
-//           air, brighter where the light has passed an edge.
+//           air, brighter where the light has passed an edge. A light that says its own `air`
+//           (the jet's flame) adds a soft pool of it there too, edge or none.
 //   wet     the memory of where water has been: a texel a cell of the liquid's grid, over the
 //           whole level, 1 where there is water now and drying from what it was otherwise,
 //           from the edges of a patch inwards. Kept from frame to frame, in level space, so it
@@ -606,7 +607,9 @@ struct Frame {
 struct Look {
 ${LOOK.map((l) => `  ${l.name}: ${WGSL_TYPE[l.type]},`).join('\n')}
 };
-struct Light { pos: vec2f, radius: f32, strength: f32, color: vec3f, shadow: f32 };
+// Twelve floats, as src/lights.js writes them: \`air\` is the ninth, and the three after it are the
+// padding that brings a light to a whole number of sixteen bytes.
+struct Light { pos: vec2f, radius: f32, strength: f32, color: vec3f, shadow: f32, air: f32 };
 struct V { @builtin(position) pos: vec4f, @location(0) uv: vec2f };
 @vertex
 fn vs(@builtin(vertex_index) i: u32) -> V {
@@ -792,6 +795,10 @@ fn fs(in: V) -> Lit {
         shaft += full * (look.shaftAir * vis.x + vis.y) * wide * wide * dust * l.shadow * frame.shaft;
       }
     }
+    // What a light says it puts in the air about it (the jet's flame does), as much of it as
+    // arrives here past its own shadow, casting or not: a warm pool with no dust in it, written
+    // with the shafts and so seen at the tiers they are.
+    if (l.air > 0.0 && frame.shaft > 0.0 && !solid) { shaft += lit * l.air * wide * wide * frame.shaft; }
     sum += lit * (look.lightGain * wide * wide + look.coreGain * core * core);
   }
   sum = min(sum, vec3f(1.0)) + room * (1.0 - exp(-max(sum - 1.0, vec3f(0.0)) / room));
