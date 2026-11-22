@@ -2,7 +2,9 @@
 // from takes of the levels' own plays (node tools/film/shoot.mjs --level <id>, for each level named
 // below). It opens on the title's picture, says what the game is in three cards with the shots that
 // show it, runs faster and faster through what else is in it, and lands on the title again with
-// where to play.
+// two words. It does not say where the game is played: the user took the address off it on
+// 2026-11-22 ("it shouldn't mention the aqua.ooer.com address yet"), and it goes back as a second
+// line of the last shot's `words` when they say so.
 //
 //   node tools/film/cut.mjs promo
 //
@@ -50,8 +52,8 @@ export default {
     // One long breath before the end, at half speed: a fountain thirty tiles tall, up into the sun.
     { take: 'ten', at: 303.75, beats: 2, speed: 0.5, in: 'flash', out: 'white', outFor: 0.25, push: [1.05, 1.2], aim: [0.6, 0.35] },
 
-    // The title again, landing hard, and where to play.
-    { picture: 'art/title.webp', beats: 8, in: 'flash', punch: 0.08, shake: 24, push: [1.14, 1.0], aim: [0.5, 0.3], words: { say: ['PLAY NOW', 'AQUA.OOER.COM'], at: 1, y: 0.8, scale: 10, ink: ['yellow', 'white'], plate: 'pitch' } },
+    // The title again, landing hard, and two words over it.
+    { picture: 'art/title.webp', beats: 8, in: 'flash', punch: 0.08, shake: 24, push: [1.14, 1.0], aim: [0.5, 0.3], words: { say: 'PLAY NOW', at: 1, y: 0.8, scale: 12, ink: 'yellow', plate: 'pitch' } },
   ],
   score: {
     cues: [
