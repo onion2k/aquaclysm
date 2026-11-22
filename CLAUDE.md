@@ -438,7 +438,12 @@ Every path a new thing can reach:
   `waitFor` for a thing and then reads when from its record waits on the record. And a play that
   counts a thing as it watches (a throw, a swing) counts only what it saw begin. And a part listed before the part it is wired
   `from` answers the step after it (level ten's water tanks, before their wheels): a check waits for the thing it asks of, never for
-  another and then asks, since on the CPU adapter two looks one after the other may have no step between them.
+  another and then asks, since on the CPU adapter two looks one after the other may have no step between them. **A wait that runs out is said,
+  or checked:** `waitFor` and a drive give back whether what they waited for came (`met`), and a wait whose answer is thrown away goes on
+  after its time as if it had (level twelve's waited forty seconds for a reading the tide never gave, every play, and passed by where the
+  tide happened to be). A wait is for the thing itself (the step a floor shuts), not for a number it is thought to read then. **And a body
+  is steered to a place as a flight is,** towards a speed that falls off as it nears (`over` in `tools/plays/twelve.mjs`): held one way
+  until past a line and then the other, it rests anywhere in the slack, which in a shaft four tiles wide was a pixel under a door's lintel.
 - **A level's play is beats.** `tools/plays/<id>.mjs` exports `setup(kit)` (pure: helpers made
   from the level's parts), an optional `opening`, and `beats`, one `{ stage, run(kit) }` for
   each stage of the level in order. A beat uses nothing an earlier beat left in a variable,
@@ -526,7 +531,10 @@ Every path a new thing can reach:
   over a stretch (`record`), not by one look; a made-up vessel's walls stand over what pours into it; and a check says where every
   particle is (`strays` in `tools/kinds/pipe/liquid.mjs`), since a few lying on a floor look like a tolerance. A check that flies
   the player steers once a step (`sluice.steer`, or the pilot), never once a frame: the vine's climb, steered by the frame, missed
-  a leaf in 9 runs of 10 at four times speed while another program had the GPU.
+  a leaf in 9 runs of 10 at four times speed while another program had the GPU. **And a check of what a part does on a reading is paced
+  while it does it:** `pace('(g) => …')` in `tools/kinds/lab.js` steps the game as at real time, a step a frame, for as long as that holds
+  (the pilot's `realTime`). A reading that is two frames late is two steps late at real time and eight to twenty-four at four times speed,
+  which a float shutting a tank that pours 1,300 a second turns into a basin 3 to 14 pixels over its line (_What is not held_).
 - **Late sensors:** a reading is 2 to 12 steps old. Anything that uses one with the
   player's position must use `seen` for where it was read.
 - **A moving solid** can land on the player (`unstick`) or on liquid (the embedded branch
@@ -731,6 +739,12 @@ Every path a new thing can reach:
   thrown by a descent, so a play checks its state first. A float's box is the proof's water to its top and the real water stands a third lower: the margin
   is the burn. **A tank whose lid is a terrace's floor hangs by struts that go up through the sky:** the terrace is a row higher than a sixth climb would put
   it, so the last tank has rock over it. Its fourth room asks nothing (the plan's "two locks, one water" went with the one body of water): the user's to say.
+  **Measured again on 2026-11-22, when its play was mended:** the tide's low water reads 0.18 to 0.20 of the float's box for two seconds after the
+  floor shuts, and still stands four tiles deep, so a body afloat in it is over the door and over the lever: the lever is come to along the floor from
+  the door, or by a dive. The lever's box is the shaft's left two tiles and the door's lintel is over the tile to its right, 16 pixels apart for a body
+  of 10. A body crossing the tide's floor while it is open falls into it. And **the last lock stands where its tank ran out, at 0.74 to 1.08 of its
+  box** (_What is not held_): a room whose water is one tank's, shared between a basin and what the basin fills, ends with whatever the basin holds
+  under its line left in it.
 - **Level thirteen, Ballast, is the first level of the treadle and the crate** (`src/levels/thirteen.js`, 64 by 180: a terrace in the sun and five rooms down
   a spine of closets at the east, each from the second with a strip at the west; its header says each finding with its numbers; a hold is `THIRTEEN_HOLD=180
   THIRTEEN_ONLY=1`). **A plate's `work` presses it once and it lets go within a second of the search's steps,** so a stage past a door a plate holds begins
@@ -895,15 +909,34 @@ baseline or a tolerance. Each was seen to fail with a bug put back.
   leaves little room under the rectangle ceiling: 680 of 700 at the most. Level five has no
   sky. The sparks still keep a palette of their own (`src/fx.js`), and a few colours are
   written as `rgba()` where they are used: "colours said once" in `plans/bright.md` is not built.
-- **The float's check and level twelve's play are unsteady on the GPU, on `main` as on a branch, and neither is mended.** Counted turn
-  about on 2026-11-22, `main` (`f241d15`) and then a branch that changed only the player's drawing, four rounds on a machine with no other
-  check running: the float's (`tools/kinds/float/liquid.mjs`) held 3 of 4 on each and failed the same round on both, a basin 9.9 and 8.2
-  pixels under its line where the bar is a tile (8); level twelve's play held 1 of 4 on `main` and 3 of 4 on the branch, each failure the
-  same: the player is not carried up into the fourth room on a high tide (the pilot out of time at "out of lock 3"), and what follows goes
-  with it. In two landing runs of that branch the float's failed both (13.3 pixels under with 0.84 of the box read, and 9.0 with 0.81,
-  against a `high` of 0.6; _Edge cases_ has 1.5 to 5.1 and 0.69 for a roofed shaft) and held when run alone after the second, the play
-  failed the first, and the scales' failed the first ("none of its water is lost", once) and held 3 of 3 alone. Why is not known: nothing
-  was traced. Another program was drawing on the GPU for some of it (Draw Things), and whether that is the cause was not tried.
+- **The float's check and level twelve's play were unsteady on the GPU and are mended, each by a fault of the tool's and not the game's; what is
+  left is the last lock's water, which is the level's.** Counted on `main` on 2026-11-22 they held 3 of 4 and 1 of 4. Counted again that day, turn
+  about with the mended ones and with another program (Draw Things) drawing on the GPU for most of it: the old play 4 of 8 and the old check 5 of
+  8, the mended play 20 of 20 and the mended check 20 of 20. With that program idle the old play held 10 of 10: both faults are of timing, and
+  a quiet machine hides them.
+  **The float's check** fills a basin from a tank that pours 1,300 particles a second and shuts on a reading. A reading lands a frame or two
+  after it is asked for; at four times speed a frame is four steps or more, and with the GPU shared the readings stalled in the last
+  second of 5 starts in 24 (waits of 8 to 40 steps where 4 is usual): the tank shut at 3.28 to 3.68 s where it shuts at 3.05 to 3.10, and the basin stood 3 to 10 pixels **over**
+  its line (14.2 at the most in the count; the check prints it as a negative distance, and the entry that stood here said "under"). The check
+  now steps the filling as at real time (`pace`, _Edge cases_), where a reading lands every step or two: 60 starts of 60 shut at 3.0 s with 0.69 read, and 80 standings were from 0.4
+  pixels over the line to 5.9 under it.
+  **The play** waited for low water by the float reading under 0.13, and on a quiet machine low water reads 0.18 to 0.20 and never less (22
+  turns): the wait ran out after forty seconds every time, and the player walked for the lever at whatever the tide was then doing, into the
+  tide's open floor or past a lever out of reach when the phase was wrong (2 of the old play's 4 failures). And it floated them at x 74 with
+  two pixels of slack, where the door's lintel begins for a body past 75: afloat at 74.5 to 74.8 in a run that passed, wedged under the
+  lintel at 75.7 to 76.0 through four tides in one that did not. Every failure ends alike, the pilot out of time at "out of lock 3" at about
+  98, 925. It now stands in the room for the hold, walks to the lever on the step the floor shuts (0.4 to 0.5 s after it, 20 plays of 20),
+  floats between the lever's box and the lintel (71.5 to 72.4) and burns only on a rising tide. Two more faults of the play's were found by
+  the count and mended: it asked the last lock for 0.85 of its box (below), and it hovered two pixels over a block it had just set and sank
+  back into it in the one step between two drives, which takes the block back (1 play in 12).
+  **Not mended, and the user's to say:** the last lock does not always come to its line. The fifth room's water is one tank's, and what is in
+  the basin when the tank runs out stays there under its float's line: the lock stood at 0.94 to 1.08 of its box in 20 plays of 31 and at
+  0.74 to 0.90 in the other 11, the basin holding 0.62 to 0.84 of its own. By the count of the water (lock and basin together 1.06 to 1.27
+  of the lock's box, a basin under its line up to 0.39) the least is about 0.67, where a body floats a little over ten tiles up a shaft of
+  29 and a held burn clears the terrace with about ten pixels to spare, about twenty at the 0.74 that was seen. The play asks 0.65 and got out every
+  time. A bigger tank would bring it to the line every time; that is a change to the level, and was not made or tried.
+  **Not looked at:** the scales' "none of its water is lost", which failed once in a landing run that day and held 3 of 3 alone. And no
+  count here was made on a machine with nothing else on the GPU for all of it.
 - **Two liquid checks were unsteady on the GPU and are mended,** each by a fault of its own and not the GPU's. The
   ice's (4 runs in 5): a reading under its bar said to two places, and the bar asked again of what was said. The pipe's (1 in
   5; 1 in 10 counted on 2026-11-20): its made-up basin's walls were lower than its spout, and a splash over them lay on the

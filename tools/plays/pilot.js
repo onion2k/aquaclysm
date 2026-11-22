@@ -161,7 +161,7 @@ function press({ press: control, when, hold = {}, most }) {
 // `paced` is stepped as at real time while the player is in the water or falling, and as fast as the
 // page goes otherwise: level four's play asks it of every drive.
 const fast = () => Number(new URLSearchParams(location.search).get('speed')) > 1;
-function realTime() {
+export function realTime() {
   if (!fast() || window.sluice.shell.state !== 'playing') return;
   window.sluice.pause();
   requestAnimationFrame(() => window.sluice.resume());

@@ -10,6 +10,15 @@
 //   with its period said as a mean and a spread; one half as wide never empties the basin, and it never
 //   turns: that is the rule `lint` holds (`FLOAT.tide` in src/parts/float.js).
 //
+// While the float calls and its tank pours, the filling is stepped as at real time (`pace`, tools/kinds/lab.js),
+// whatever the speed: the tank pours 1,300 particles a second and shuts on a reading, a reading lands a frame or
+// two after it is asked for, and at four times speed a frame is four steps or more. Traced on the GPU with
+// another program drawing on it, 2026-11-22: in the starts that held a reading landed every 4 steps and the tank
+// shut at 3.05 to 3.10 s; in 5 starts of 24 the readings stalled in the last second (waits of 8 to 40 steps), the
+// tank shut at 3.28 to 3.68 s, and 200 to 560 particles more stood the basin 3 to 10 pixels over its line, where
+// a tile is the bar. Paced, a reading lands every step or two: 16 starts of 16 beside those shut at 3.02 s and
+// stood 1.6 to 5.4 pixels under the line, and the check then held 20 runs of 20 where it had held 5 of 8.
+//
 // Every particle is counted with `censusAt()` (the particles with the game's clock as it was when they were
 // copied, tools/kinds/lab.js), and none may be lost or made nor lie anywhere but in the tank, its fall, the
 // basin's shaft and the drain under it. The float is read every frame the game's clock moves (`record`).
@@ -105,6 +114,7 @@ async function stage(id) {
 // -- filling
 if (!only || only === 'fill') {
   const t = await stage('float-fill');
+  await t.pace('(g) => g.byId.float.out === 1');
   await t.record('(g) => [g.byId.float.out, g.byId.float.level]');
   const early = await t.censusAt();
   const c0 = said(early.all);
