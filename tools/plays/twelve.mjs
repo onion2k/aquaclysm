@@ -12,12 +12,12 @@
 //      lock is ridden up on that tide
 //   4. the lever: the lock whose tank the lever opened fills to its line, and is floated up
 //   5. the tide fills the last lock: with no block in the gap the lock stays low through every tide; a block is set in the gap, the lock rises
-//      with each tide until its tank is spent, and from where it then stands it is floated up to the terrace and the exit
+//      with each tide to its line and over it, and is floated up to the terrace and the exit, where the lock is seen to stand at its line still
 //
 // It is a set-up and then beats, each begun at a stage of the level (tools/beats.js).
 import { TILE } from '../../src/level.js';
 import { pilotFor } from './pilot.js';
-import { AT, F } from '../../src/levels/twelve.js';
+import { AT, F, HIGH } from '../../src/levels/twelve.js';
 
 export function setup({ read, byId, waitGame }) {
   const steer = pilotFor({ read });
@@ -56,9 +56,10 @@ export function setup({ read, byId, waitGame }) {
   };
   // Up a lock from the floor of its room: in by its door, up the shaft to over its top, and down on the floor of the room over it at `outX`.
   // `tide` is the float of a lock that is a tide: the burn is begun only while that float is not calling, which is while the water is rising,
-  // since a burn begun as the floor opens is dragged down by the water that falls with it. `tiles` is how far over the lock's floor their feet
-  // are carried before the burn: 13 in a lock a float fills to its line, and less in the last, whose water stands where its tank ran out.
-  const rise = async (k, outX, inside = false, centre = null, { tide = null, tiles = 13 } = {}) => {
+  // since a burn begun as the floor opens is dragged down by the water that falls with it. Their feet are carried 13 tiles over the lock's floor
+  // before the burn, which the water of a lock at its line does.
+  const rise = async (k, outX, inside = false, centre = null, { tide = null } = {}) => {
+    const tiles = 13;
     const x0 = AT.lock[k];
     const cx = centre ?? (x0 + 2) * TILE;
     const door = x0 < 30 ? (x0 + 4) * TILE + 6 : (x0 - 1) * TILE + 2;
@@ -99,10 +100,12 @@ const px = (tile) => tile * TILE;
 // (traced 2026-11-22: afloat at 74.5 to 74.8 in a run that passed, and at 75.7 to 76.0, on the floor through four tides, in one that did not;
 // steered as `over` steers, 71.5 to 72.4 in 12 plays).
 const TIDE_X = (AT.lock[3] + 3) * TILE;
-// The least the last lock is asked to stand at once its tank is spent, as a share of its float's box: just under the least it could by the count of
-// the room's water (0.67, where the beat that fills it says how that is come to; 0.74 was the least seen), and far over what it reads with no block
-// (0.18 at the most). A body afloat in a lock at 0.74 has its feet 12 tiles over the floor, and at 0.67 a little over 10.
-const LEAST = 0.65;
+// What the last lock is asked to come to with its block set, as a share of its float's box: its float's line, as every other lock's is. It comes
+// to more: the room's water is one tank's and nothing fills the lock to a line, so it rises until it runs out of the overflow in its far wall, 18
+// tiles up, where it reads 1.04 to 1.09 (16 starts of the room alone on the GPU, 2026-11-22, the block set after 20 seconds of the loop and
+// after 12 minutes of it). With no block it reads 0.25 at the most at the top of a tide (33 tides of three starts; the first after the valve
+// reads up to 0.34, which is over before the hold below is looked at), and the hold asks under 0.3.
+const LINE = HIGH;
 // Where the player stands in the third room while a tide is waited for: on its floor, three tiles clear of the lock's door.
 const BY_TIDE = px(AT.lock[3] + 7);
 // Out of the tide's shaft by its door, from anywhere in it: held against the wall the door is in, and dived (the down burn) the last of the way
@@ -222,7 +225,11 @@ export const beats = [
       await fly('onto the nook floor', [{ x: gold.x + 8, land: true }], 14);
       await waitFor(() => sluice.game.byId.float3.out === 0 && sluice.game.byId.float3.level < 0.3, 30);
       const out = await outOfTide(steer);
-      check("and the player comes down the shaft at low water and out by its door, to stand in the room", out.met && (await onFloor(read, 3)).ok, `${f1(out.t)}s, at ${f1(out.x + 5)},${f1(out.feet)}`);
+      // To stand is to have come to rest on the floor, and that is waited for: the game takes a body within two pixels over a floor to be on the ground,
+      // so the drive may end before the landing, and what comes out of the door with them may hold them off the floor a moment more (1 play in 20,
+      // 2026-11-22: the drive ended with their feet 1.2 pixels over the floor at 109.3, and a look a frame later did not find them standing).
+      const stood = await steer.wait(`g.player.onGround && Math.abs(g.player.y + 14 - ${F[3] * TILE}) < 1`, 5);
+      check("and the player comes down the shaft at low water and out by its door, to stand in the room", out.met && stood.met, `${f1(out.t)}s, at ${f1(out.x + 5)},${f1(out.feet)}, standing ${f1(stood.t)}s on`);
     },
   },
   {
@@ -288,16 +295,12 @@ export const beats = [
       const tSet = await read(() => sluice.game.time);
       await steer.drive(`const px = g.player.x + 5; return { left: px > ${(AT.lock[5] + 3) * TILE + 2}, right: px < ${(AT.lock[5] + 3) * TILE - 2}, jet: g.player.y + 14 > ${F[5] * TILE - 36} || g.player.vy > 15 };`, 'g.byId.lock5.level > 0.3', 40);
       // The room's water is one tank's, and the lock takes it a basin at a time until the tank has no more to fill the basin to its line: what is in
-      // the basin then stays in it. So the lock stands at its line or over it when the basin is left low (0.94 to 1.08 of its box with the basin at 0.18
-      // to 0.49, 20 plays of 31 on 2026-11-22) and under it when the basin is left nearly full (0.74 to 0.90 with the basin at 0.62 to 0.84, the other
-      // 11): the two together came to much the same water every time, 1.06 to 1.27 of the lock's box, of which a basin under its line holds up to 0.39,
-      // so about 0.67 is the least a lock would stand at. It is watched until it is at its line or has stood still for two looks.
-      const steps = [];
-      for (let i = 0; i < 12 && (await level('lock5')) < 0.85 && !(steps.length > 1 && steps.at(-1) >= LEAST && Math.abs(steps.at(-1) - steps.at(-2)) < 0.005); i++) {
-        await waitGame(5);
-        steps.push(await level('lock5'));
-      }
-      check('with the block set the lock rises with the tides until its tank is spent, and stands high enough to be floated out of', (await level('lock5')) >= LEAST, `${steps.join(', ')} of its box, ${f1((await read(() => sluice.game.time)) - tSet)}s after the block; ${await level('float5')} of the basin's is left in it`);
+      // the basin then stays in it, 0.61 to 0.90 of its box. The lock stood under its line in 11 plays of 31 until 2026-11-22, when the water was
+      // found to be leaving the room: what a tide splashes over the floor ran east and fell down the fourth lock's shaft, 540 to 1,000 particles of the
+      // tank's 4,056 in the two minutes a play is here and more the longer the block is left (the level's header has the count). The floor now has
+      // two drains in that run, and the lock comes to its overflow whenever the block is set.
+      const full = await steer.wait(`g.byId.lock5.level >= ${LINE}`, 60);
+      check('with the block set the lock rises with the tides to its line', full.met, `${await level('lock5')} of its box ${f1((await read(() => sluice.game.time)) - tSet)}s after the block; the basin at ${await level('float5')} of its own`);
       await shot('6-full');
     },
   },
@@ -305,7 +308,7 @@ export const beats = [
     stage: 'the last lock filled',
     async run({ read, waitFor, waitGame, check, shot, byId, f1, part, fly, walk, steer, blocks, into, level, take, rise }) {
       // The last lock is at its line and its block is set: up it to the terrace, and out.
-      const r = await rise(5, px(AT.exit.x - 4), true, (AT.lock[5] + 3) * TILE, { tiles: 10 });
+      const r = await rise(5, px(AT.exit.x - 4), true, (AT.lock[5] + 3) * TILE);
       check('the lock is floated up and the player stands on the terrace', r.ok && (await onFloor(read, 6)).ok, `feet at ${f1((await onFloor(read, 6)).feet)}`);
       await shot('7-terrace');
       check('the gem on the terrace is taken', await take('gem14', 12));
@@ -314,6 +317,9 @@ export const beats = [
       const clock = await read(() => ({ gems: sluice.game.tally.gems, blooms: sluice.game.tally.blooms, left: sluice.game.parts.filter((p) => p.kind === 'gem' && !p.taken).map((p) => p.id) }));
       check('every gem and the golden one', clock.gems.got === clock.gems.total, `${clock.gems.got} of ${clock.gems.total}${clock.left.length ? ', not ' + clock.left.join(' ') : ''}`);
       check('every sprout is in flower', clock.blooms.got === clock.blooms.total, `${clock.blooms.got} of ${clock.blooms.total}`);
+      // The tides have run their course by now, or nearly: the lock is where its tank left it, and the basin holds what it could not bring to its line.
+      const last = await read(() => ({ lock: +sluice.game.byId.lock5.level.toFixed(2), basin: +sluice.game.byId.float5.level.toFixed(2), block: sluice.game.byId.blocks.set.length, at: +sluice.game.time.toFixed(1) }));
+      check('and the last lock stands at its line still, its block in its gap', last.lock >= LINE && last.block > 0, `${last.lock} of its box and ${last.basin} of the basin's left in the basin, at ${last.at}s`);
       await shot('8-exit');
     },
   },
