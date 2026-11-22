@@ -895,7 +895,16 @@ baseline or a tolerance. Each was seen to fail with a bug put back.
   leaves little room under the rectangle ceiling: 680 of 700 at the most. Level five has no
   sky. The sparks still keep a palette of their own (`src/fx.js`), and a few colours are
   written as `rgba()` where they are used: "colours said once" in `plans/bright.md` is not built.
-- **No liquid check is known to be unsteady on the GPU, and two were,** each by a fault of its own and not the GPU's. The
+- **The float's check and level twelve's play are unsteady on the GPU, on `main` as on a branch, and neither is mended.** Counted turn
+  about on 2026-11-22, `main` (`f241d15`) and then a branch that changed only the player's drawing, four rounds on a machine with no other
+  check running: the float's (`tools/kinds/float/liquid.mjs`) held 3 of 4 on each and failed the same round on both, a basin 9.9 and 8.2
+  pixels under its line where the bar is a tile (8); level twelve's play held 1 of 4 on `main` and 3 of 4 on the branch, each failure the
+  same: the player is not carried up into the fourth room on a high tide (the pilot out of time at "out of lock 3"), and what follows goes
+  with it. In two landing runs of that branch the float's failed both (13.3 pixels under with 0.84 of the box read, and 9.0 with 0.81,
+  against a `high` of 0.6; _Edge cases_ has 1.5 to 5.1 and 0.69 for a roofed shaft) and held when run alone after the second, the play
+  failed the first, and the scales' failed the first ("none of its water is lost", once) and held 3 of 3 alone. Why is not known: nothing
+  was traced. Another program was drawing on the GPU for some of it (Draw Things), and whether that is the cause was not tried.
+- **Two liquid checks were unsteady on the GPU and are mended,** each by a fault of its own and not the GPU's. The
   ice's (4 runs in 5): a reading under its bar said to two places, and the bar asked again of what was said. The pipe's (1 in
   5; 1 in 10 counted on 2026-11-20): its made-up basin's walls were lower than its spout, and a splash over them lay on the
   floor, counted as missing. `SOFT` in `tools/touched.js` is empty and the landing run plays every one on the GPU: the pipe's
