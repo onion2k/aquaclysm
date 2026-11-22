@@ -529,6 +529,52 @@ function frontLog(art, g, cam) {
   check('the golden gem gives a warmer light of its own', !!warm && !!cold && warm[4] > warm[6] && cold[4] < cold[6] && warm[2] >= cold[2], `gold ${warm?.slice(2, 7).map((v) => v.toFixed(2))}, gem ${cold?.slice(2, 7).map((v) => v.toFixed(2))}`);
   check('and it goes out when the gem is taken', lightOf(true, true) === null);
 }
+// The player is the title's character, and so is the figure on the wall: brown hair, a face, goggles with a blue lens, a
+// steel top and leather on the hands and feet. The white suit they wore is gone, but for the glint on the lens. What is drawn
+// of the player is what a frame with them at a place has that a frame with them nowhere has not.
+{
+  const art = createArt(level);
+  const spot = { x: 250, y: 300 };
+  const cam = camOn(spot.x, spot.y);
+  const drawnWith = (player) => {
+    const g = fresh();
+    g.time = 1;
+    Object.assign(g.player, { vx: 0, vy: 0, onGround: true, thrusting: false, swimming: false, facing: 1 }, player);
+    return frontLog(art, g, cam);
+  };
+  const without = drawnWith({ x: -1000, y: -1000 });
+  const poses = { standing: {}, walking: { vx: 60, walk: 2 }, flying: { onGround: false, thrusting: true, vy: -60 }, falling: { onGround: false, vy: 200 }, swimming: { swimming: true }, 'facing left': { facing: -1 } };
+  const wears = [C.hair, C.skin, C.sky, C.steel, C.leather];
+  const short = [];
+  let whitest = 0;
+  for (const [name, pose] of Object.entries(poses)) {
+    const drawn = unlike(drawnWith({ ...spot, ...pose }), without);
+    const colours = new Set(drawn.map((r) => r[4]));
+    const lacks = wears.filter((c) => c === undefined || !colours.has(c));
+    if (lacks.length || !drawn.length) short.push(`${name} lacks ${lacks.length} of ${wears.length}`);
+    // A flame has a white root, so the white of a flight is not counted.
+    if (!pose.thrusting) whitest = Math.max(whitest, drawn.filter((r) => r[4] === C.white).reduce((n, r) => n + r[2] * r[3], 0));
+  }
+  check("the player is drawn as the title's character in every pose: hair, a face, a blue lens, a steel top, leather", !short.length, short.join('; '));
+  check('and wears no white suit: a glint on the lens and no more', whitest <= 1, `${whitest} white pixels at the most`);
+  // The wall's pictures show the same figure. Level one's are looked at one by one, at each of their moves.
+  const murals = level.parts.filter((m) => m.kind === 'mural');
+  let figures = 0;
+  const suited = [];
+  for (const m of murals) {
+    const mcam = camOn(m.x, m.y);
+    const seenIn = new Set();
+    for (let k = 0; k < 12; k++) {
+      const g = fresh();
+      g.time = 0.2 + k * 0.31;
+      Object.assign(g.player, { x: -1000, y: -1000 });
+      for (const r of inBox(drawnOf(art, g, mcam), { x: 0, y: 0 }, m.x - 4, m.y - 4, m.x + 64, m.y + 48)) seenIn.add(r[4]);
+    }
+    if (C.hair !== undefined && seenIn.has(C.hair) && seenIn.has(C.skin)) figures++;
+    if (seenIn.has(C.red) && seenIn.has(C.white) && !seenIn.has(C.hair) && m.show !== 'valve') suited.push(m.id);
+  }
+  check("the figure in the wall's pictures is the same character", figures >= 2, `${figures} of ${murals.length} pictures show hair and a face${suited.length ? `; still in the suit: ${suited.join(', ')}` : ''}`);
+}
 {
   // Each run of hatch tiles, from the level's own tiles.
   const runs = (lv) => {

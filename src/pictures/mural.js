@@ -8,7 +8,7 @@
 // from the bursts that answer what the player does.
 //
 // The pictures are drawn for anyone who has never seen the game and cannot read English: a
-// small figure in the player's suit, the flame of the jetpack, the red valve, water, ice, the
+// small figure of the player, the flame of the jetpack, the red valve, water, ice, the
 // fuel gauge as the readouts draw it, and arrows. Keys carry what their caps carry, a pad its
 // d-pad's arrows and its A, as the drawing is handed them (`view.controls`, which src/main.js hands
 // with the view: `{ show: 'keys' | 'pad' | 'thumbs', caps: { left, right, jet } }`, each cap rows of
@@ -22,13 +22,15 @@ import { sprite, seen, around, wantsPlate } from './common.js';
 const PICTURE = { muralRate: 1.6 };
 
 // The letters the pictures are drawn in, each a colour of the palette.
-const KEY = { W: C.white, S: C.silver, T: C.steel, L: C.slate, D: C.deep, N: C.night, Y: C.yellow, O: C.orange, R: C.red, P: C.plum, G: C.green, M: C.lime, B: C.blue, K: C.sky, C: C.cyan, A: C.teal };
+const KEY = { W: C.white, S: C.silver, T: C.steel, L: C.slate, D: C.deep, N: C.night, Y: C.yellow, O: C.orange, R: C.red, P: C.plum, G: C.green, M: C.lime, B: C.blue, K: C.sky, C: C.cyan, A: C.teal, H: C.hair, F: C.skin, E: C.leather };
 
-// The figure, in the player's suit and facing right: standing, flying (legs together) and
-// falling (limbs out). Its pack, in red, is on its back, and the flame comes from under it.
-const STAND = ['..WWW..', '.WWWYY.', '.WWWWW.', 'RRWWWW.', 'RRWWWWW', 'RRWWW..', '..W.W..', '..L.L..'];
-const FLY = ['..WWW..', '.WWWYY.', '.WWWWW.', 'RRWWWW.', 'RRWWWW.', 'RRWWW..', '..WW...', '..LL...'];
-const FALL = ['..WWW.W', '.WWWYYW', '.WWWWW.', 'RRWWWW.', 'RRWWWW.', 'RRWWW..', '.W...W.', '.L...L.'];
+// The figure, the player as they are drawn and facing right: standing, flying (legs together) and
+// falling (limbs out). H is their hair, K the goggles' lens, F their face and arm, T their top, S
+// their trousers and E the leather on hand and foot. The pack, steel between two orange bands, is
+// on their back, and the flame comes from under it.
+const STAND = ['..HHH..', '.HHHKK.', '.HFFFF.', 'OOTTTT.', 'SSTTTFE', 'OOTTT..', '..S.S..', '..E.E..'];
+const FLY = ['..HHH..', '.HHHKK.', '.HFFFF.', 'OOTTTT.', 'SSTTTT.', 'OOTTT..', '..SS...', '..EE...'];
+const FALL = ['..HHH.E', '.HHHKKF', '.HFFFF.', 'OOTTTT.', 'SSTTTT.', 'OOTTT..', '.S...S.', '.E...E.'];
 const FLAME = ['YW', 'OY', 'OY', '.O', '.R'];
 const UP = ['..Y..', '.YYY.', 'YYYYY', '..Y..', '..Y..', '..Y..'];
 const RIGHT = ['...Y..', '...YY.', 'YYYYYY', '...YY.', '...Y..'];
