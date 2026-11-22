@@ -61,38 +61,43 @@ export const DRAW = {
 lend(DRAW, PICTURES, 'picture');
 
 // The player, facing right, with the jetpack on their back, in three parts drawn one over the
-// other so the poses can be put together: a head, a body with its arms, and legs. W is the suit,
-// G its gloves and seams, D the boots, Y the visor, N the eye, R and P the pack, L its lamp.
-const SPRITE_KEY = { W: C.white, G: C.silver, D: C.slate, Y: C.yellow, R: C.orange, P: C.rustDark, N: C.night, L: C.lime, O: C.orange, S: C.steel };
-const HEAD = ['...WWWWW..', '..WWWWWWW.', '..GWYYYYW.', '..GGYYNYW.', '..GWWWWWG.'];
-const HEAD_BLINK = ['...WWWWW..', '..WWWWWWW.', '..GWYYYYW.', '..GGYYYYW.', '..GWWWWWG.'];
+// other so the poses can be put together: a head, a body with its arms, and legs. They are the
+// character the title's painting shows (art/title.webp), chosen by the user from a sheet on
+// 2026-11-22 in place of a white suit and a visor: H is their hair and h the light on it, K their
+// face and bare arms, F the goggles' frame and strap, B the lens, c its glint and N the eye in it,
+// T the top and t its shade, M the leather of a glove, the belt and the harness, J the trousers
+// and j the far leg, D a boot, O the pack's bands, V and S its steel, L its lamp. The top is a
+// step lighter than the painting's, which was lost against the cave.
+const SPRITE_KEY = { H: C.hair, h: C.rustDark, K: C.skin, F: C.night, B: C.sky, c: C.white, N: C.night, T: C.steel, t: C.slate, M: C.leather, J: C.silver, j: C.steel, D: C.leather, O: C.orange, V: C.silver, S: C.steel, L: C.lime };
+const HEAD = ['...H.HHhH.', '..HHhHHHH.', '..FFFFcBF.', '..HKKFBNF.', '..HKKKKK..'];
+const HEAD_BLINK = ['...H.HHhH.', '..HHhHHHH.', '..FFFFcBF.', '..HKKFBBF.', '..HKKKKK..'];
 // The body's six rows, with the near arm: hanging, swung forward, swung back, reaching up, and
 // two strokes of a paddle. Column nought and one are the pack.
 const BODY = {
-  idle: ['RR.GWWWG..', 'RLGWWWWW..', 'RRGWWWWWW.', 'PRGWWWWWG.', 'PR.DSSD...', '...GWWG...'],
-  fwd: ['RR.GWWWG..', 'RLGWWWWW..', 'RRGWWWWWWG', 'PRGWWWWG..', 'PR.DSSD...', '...GWWG...'],
-  back: ['RR.GWWWG..', 'RLGWWWWW..', 'RRGWWWWG..', 'PRGGWWWW..', 'PR.DSSD...', '...GWWG...'],
-  up: ['RR.GWWWGW.', 'RLGWWWWW..', 'RRGWWWWG..', 'PRGWWWWG..', 'PR.DSSD...', '...GWWG...'],
-  strokeA: ['RR.GWWWG.G', 'RLGWWWWWW.', 'RRGWWWWG..', 'PRGWWWWG..', 'PR.DSSD...', '...GWWG...'],
-  strokeB: ['RR.GWWWG..', 'RLGWWWWW..', 'RRGWWWWG..', 'PRGWWWWWWG', 'PR.DSSD...', '...GWWG...'],
+  idle: ['OO.TTTTT..', 'VLMTTTTT..', 'SVMTTTTKK.', 'SVtTTTTTM.', 'OO.MMMM...', '...JJJJ...'],
+  fwd: ['OO.TTTTT..', 'VLMTTTTT..', 'SVMTTTTKKM', 'SVtTTTTT..', 'OO.MMMM...', '...JJJJ...'],
+  back: ['OO.TTTTT..', 'VLMTTTTT..', 'SVMTTTTT..', 'SVMKTTTT..', 'OO.MMMM...', '...JJJJ...'],
+  up: ['OO.TTTTTK.', 'VLMTTTTT..', 'SVMTTTTT..', 'SVtTTTTT..', 'OO.MMMM...', '...JJJJ...'],
+  strokeA: ['OO.TTTTT.M', 'VLMTTTTTK.', 'SVMTTTTT..', 'SVtTTTTT..', 'OO.MMMM...', '...JJJJ...'],
+  strokeB: ['OO.TTTTT..', 'VLMTTTTT..', 'SVMTTTTT..', 'SVtTTTTKKM', 'OO.MMMM...', '...JJJJ...'],
 };
-// Three rows of legs. The far leg is in silver, so a stride reads as two legs and not one.
+// Three rows of legs. The far leg is in steel, so a stride reads as two legs and not one.
 const LEGS = {
-  stand: ['...WW.WW..', '...WW.WW..', '...DD.DDD.'],
+  stand: ['...JJ.JJ..', '...JJ.JJ..', '...DD.DDD.'],
   run: [
-    ['...GWWWW..', '..GG...WW.', '.DD.....DD'],
-    ['...WWWG...', '...WW.G...', '...DDDD...'],
-    ['...WWWGG..', '..WW...GG.', '.DD.....DD'],
-    ['...GWWW...', '...G.WW...', '...DDDD...'],
+    ['...jJJJJ..', '..jj...JJ.', '.DD.....DD'],
+    ['...JJJj...', '...JJ.j...', '...DDDD...'],
+    ['...JJJjj..', '..JJ...jj.', '.DD.....DD'],
+    ['...jJJJ...', '...j.JJ...', '...DDDD...'],
   ],
-  rise: ['...WWWW...', '..WWWW....', '..DDDD....'],
-  hover: ['...WW.WW..', '..WW..WW..', '..DD..DD..'],
-  fall: ['..WW..WW..', '.WW....WW.', '.DD....DD.'],
+  rise: ['...JJJJ...', '..JJJJ....', '..DDDD....'],
+  hover: ['...JJ.JJ..', '..JJ..JJ..', '..DD..DD..'],
+  fall: ['..JJ..JJ..', '.JJ....JJ.', '.DD....DD.'],
   kick: [
-    ['...WW.WW..', '..WW...WW.', '.DD.....D.'],
-    ['...WWWW...', '...WW.WW..', '...DD..DD.'],
+    ['...JJ.JJ..', '..JJ...JJ.', '.DD.....D.'],
+    ['...JJJJ...', '...JJ.JJ..', '...DD..DD.'],
   ],
-  squat: ['..WWWWWW..', '.DDD..DDD.'],
+  squat: ['..JJJJJJ..', '.DDD..DDD.'],
 };
 
 // The far hall: an arcade of great arches on piers, a gallery across it, and the dark beyond.
@@ -1071,7 +1076,7 @@ function drawPlayer(ctx, p, time, mem, inking = false) {
   sprite(ctx, o.body, x, y + HEAD.length + o.by, flip, SPRITE_KEY);
   sprite(ctx, o.head, at(o.hx), y + o.hy, flip, SPRITE_KEY);
   if (o.hand) {
-    ctx.fillStyle = C.silver;
+    ctx.fillStyle = C.leather;
     ctx.fillRect(at(o.hx) + (flip ? 0 : 9), y + 3 + o.hy, 1, 2);
   }
   // The pack's lamp says how much fuel there is: green, then yellow, then a red that blinks.

@@ -62,6 +62,11 @@ export const C = {
   // paler than any water, and its cool shade, so a block of it reads as cut and not poured.
   rime: '#cfe7f3',
   rimeShade: '#9dbfd6',
+  // The player's own, in the cave and in the sun, taken from the title's painting of them (art/title.webp): their hair, their
+  // face and bare arms, and the leather of their gloves, belt and boots. The rest of them is the Sweetie 16's.
+  hair: '#8f4a25',
+  skin: '#f6c79d',
+  leather: '#6e4023',
 };
 
 // The three liquids, each in the tones the liquid's drawing uses (`BODY` and `POINTS` in src/liquid.js): its body, its deep (the colour

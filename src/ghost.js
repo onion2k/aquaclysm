@@ -142,13 +142,13 @@ export function createGhost(raw, size, step = T.step) {
   };
 }
 
-// The figure: the player's outline and nothing inside it, facing right.
+// The figure: the player's outline, tufts of hair and all, and nothing inside it but the band of their goggles, facing right.
 const FIGURE = [
-  '...XXXXX..',
+  '...X.XXXX.',
   '..X.....X.',
-  '..X.XXX.X.',
-  '..X.XXX.X.',
-  '..X.....X.',
+  '..XXXXXXX.',
+  '..X..X..X.',
+  '..X....X..',
   'XX.XXXXX..',
   'X.X.....X.',
   'X.X.....X.',
