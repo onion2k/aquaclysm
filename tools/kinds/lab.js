@@ -23,7 +23,11 @@
 // LIQUIDS, or -1 for a particle that is gone), `censusAt()`, which is `{ at, all }`, that list with the game's
 // clock as it was when the particles were copied, for a check that counts a rate, and
 // `record(body)` and `stop()`, which note what a function of the game gives every frame the game's
-// clock moves, where a look from the tool now and then would miss what one frame does.
+// clock moves, where a look from the tool now and then would miss what one frame does. And `pace(body)`: while
+// that function of the game holds, the game is stepped as at real time (the pilot's `realTime`), a step a frame,
+// whatever speed the page was opened at. A reading of the liquid lands a frame or two after it is asked for, which
+// at four times speed is four to twelve steps and on a busy machine thirty, so a check of what a part does on a
+// reading (a float that shuts its tank at a line) is paced while that is happening; `pace(null)` ends it.
 import { readFileSync } from 'node:fs';
 import { open } from '../browser.mjs';
 
@@ -102,6 +106,13 @@ export async function openLab({ levels = [], kinds = {}, pictures = {}, effects 
       };
       look();
     }, String(body));
+  tool.pace = (body) =>
+    tool.read(async (body) => {
+      const m = await import('/tools/plays/pilot.js');
+      if (body === null) return m.unwatch('pace');
+      const when = new Function('g', `return (${body})(g);`);
+      m.watch('pace', (g) => when(g) && m.realTime());
+    }, body === null ? null : String(body));
   tool.stop = () =>
     tool.read(() => {
       const notes = window.__notes;
