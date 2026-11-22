@@ -20,7 +20,7 @@
 //   4. the lever    the lock whose tank the tide's lever opened: a plain lock, filled to its line
 //   5. the tide fills the last lock   a tank's stream runs into a small basin under its mouth, whose floor, a float's, opens at high water
 //                   over the mouth of a pipe that lays what falls at the foot of the last lock: the lock rises a step a tide, and
-//                   leaks through a gap in its floor, which a block holds
+//                   leaks through a gap in its floor, which a block holds; two drains in the room's floor keep the tide's splash in the room
 //
 // What building it found, each on the real liquid on the GPU (2026-11-21), for the next level that climbs by water (plans/eleven-to-fifteen.md says it
 // again, and CLAUDE.md keeps what the next builder must know):
@@ -41,17 +41,34 @@
 //     player in), and a pipe at `rate: 300` (unlimited it fills faster than the door empties): 10.6 s a turn, 10.1 to 11.1 over ten, open 1.8 s. A falling
 //     tide drags a body past the lever at its foot. The last lock's tide is a basin 6 by 6 under a mouth of two over a pipe's mouth, 4.1 to 4.8 s a turn,
 //     and the lock is at its line 7 s after the block, two tides, not a step a tide.
+//   - A tide's splash runs along the floor, and the top of the lock below is a hole in that floor. The fifth room's tank is 4,056 particles, and what
+//     each tide threw over the floor ran east as a film, seventeen tiles from the pipe's mouth to the fourth lock's shaft, and fell into a lock that is
+//     full and gives nothing back. Every particle of the tank placed, the room alone (2026-11-22): 540 to 1,000 were down that shaft after the 30 to 120 s
+//     a play leaves the room running with no block, 1,700 after five minutes and 1,900 after eight, and the lock, its block set then, stood at 0.46 to
+//     0.55 of its box, from which a float and a held burn fall 3 to 12 pixels short of the terrace: a dead end. (With what the basin keeps under its line,
+//     that was the lock that stood at 0.74 to 1.08 in 31 plays.) Two drains in the floor, three tiles a tile past the mouth and two by the shaft, give
+//     the run back to the tank: 0 to 39 lost in two minutes and 153 in twelve, and the lock at 1.04 to 1.09 of its box whenever the block is set (16
+//     starts), 1.06 to 1.20 at the end of forty plays. One drain by the mouth let a splash over it (4 to 236 lost). A tank a third bigger and no drain
+//     lost more the longer it ran (1,070 to 2,048 in two minutes; the lock at 0.88 to 1.09), and a lower line on the basin's float (0.5) made more tides
+//     and more splash (0.45 to 0.82). Not closed: a particle every five seconds or so still falls down the shaft.
+//   - The last lock rises to its overflow and not to a line: nothing pumps it, so it takes the tank a basin at a time until it runs out of the `DRAINPIT`
+//     eighteen tiles up its far wall, which is thereby measured (the lock reads 1.2 at the most and settles at 1.04 to 1.09, the excess back in the tank),
+//     and the tide stops when the basin can no longer be brought to its own line, with what it then holds left in it (0.61 to 0.90 of its box in the
+//     room alone; 0.83 to 0.90 in 36 plays of 40 and 0.07 to 0.22 in the other four, the lock then at 1.07 to 1.20).
 //   - The proof takes a player over several worked bodies to be in the one with the lowest bed, and a `pit`'s is for ever: the last lock is a float that
 //     drives nothing (`pit` now lints a float lower down in its columns). A float's box is the proof's water to its top, and the real water stands a third lower.
 //
 //   - Held for 180 seconds of the game with one thing short, each begun alone from the beat's kept start (`TWELVE_HOLD=180 TWELVE_HOLD_ONLY=1`): the second
 //     room with no block, 3 in 3 (0.05 of the lock's box, the float calling); the third room's lever left alone, 3 in 3 (the fourth lock dry, its tank shut);
-//     the last room with no block, 3 in 3 (0.02 to 0.06 through every tide).
+//     the last room with no block, 3 in 3 (0.02 to 0.06 through every tide; with the drains of 2026-11-22, which keep more of the water going
+//     round, 3 in 3 again at 0.06 to 0.19 when looked at, and 0.19 to 0.25 at the top of each of 33 tides after the first, which reads 0.31 to 0.34).
 //
-// Medals are from the play (tools/plays/twelve.mjs, GPU, 2026-11-21): three runs at speed 4 won in 304.6, 305.2 and 305.8 seconds and one at speed 1 in 303.2,
-// every gem and the golden one, each of them waiting thirty seconds three times to see that nothing opens (ninety seconds of the clock); gold is a little
-// under that, silver half as long again and bronze twice. No person has played against them. The frame is 16.7 ms and the GPU's 2.2 ms median
-// (3.7 at the 95th) in the last room with everything running, 15,288 particles.
+// Medals are from the play (tools/plays/twelve.mjs, GPU, 2026-11-22, the play as it was mended that day and the level with its drains): forty runs at
+// speed 4 won in 251.6 to 279.7 seconds (by where the tides stood when they were come to) and one at speed 1 in 275.6, every gem
+// and the golden one, each of them waiting thirty seconds three times to see that nothing opens (ninety seconds of the clock); gold is a little under the
+// least of that, silver half as long again and bronze twice. (They were 290, 430 and 580, from the play before it was mended, which won in 303 to 306.)
+// No person has played against them. The frame is 16.7 ms and the GPU's 2.2 ms median (3.7 at the 95th) in the last room with everything running, 15,288
+// particles, measured on 2026-11-21 and not again.
 import { sheet, maskOf, TILE, ROCK, HATCH, GRATE, DRAINPIT, EMPTY } from './grid.js';
 import { T } from '../tuning.js';
 
@@ -185,6 +202,11 @@ function build() {
     cut(s.x0, top, s.x1, top + s.rows - 1);
     cut(s.door.x, F[5] - 10, s.door.x + s.door.w - 1, F[5] - 10);
     cut(s.x0, F[5], s.x1, F[5]);
+    // Two drains in the floor east of the mouth, a grate the player walks over: what a tide splashes over the floor runs east, and the top of the
+    // fourth lock's shaft is a hole in this floor seventeen tiles on. The first takes the run as it leaves the mouth, the second, by the shaft,
+    // what was thrown over the first; both give it back to the tank (the header has the count).
+    drain(s.x1 + 2, s.x1 + 4, F[5]);
+    drain(L[4] - 3, L[4] - 2, F[5]);
     parts.floats.push({ kind: 'float', id: 'float5', x: s.x0, y: top, w: s.x1 - s.x0 + 1, h: s.rows, high: HIGH, low: LOW, calls: 'drain' });
     parts.bars.push({ kind: 'bars', id: 'floor5', flavour: 'door', from: 'float5', x: s.door.x, y: F[5] - 10, w: s.door.w, h: 1 });
     parts.pipes.push({ kind: 'pipe', id: 'pipe5', mouth: { x: s.x0, y: F[5], w: s.x1 - s.x0 + 1, h: 1 }, spout: { x: L[5] + 3, y: F[5] - 2, to: 'down' }, path: [{ x: s.x0, y: F[5] + 3 }, { x: L[5] + 3, y: F[5] + 3 }, { x: L[5] + 3, y: F[5] - 2 }] });
@@ -261,9 +283,9 @@ const SPLITS = [
 
 // The clock a run has to beat for each medal, in seconds, best first: from the play's runs, as the header says.
 const MEDALS = [
-  { name: 'gold', time: 290 },
-  { name: 'silver', time: 430 },
-  { name: 'bronze', time: 580 },
+  { name: 'gold', time: 240 },
+  { name: 'silver', time: 360 },
+  { name: 'bronze', time: 480 },
 ];
 
 function stages(gems) {

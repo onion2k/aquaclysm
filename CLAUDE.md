@@ -742,9 +742,22 @@ Every path a new thing can reach:
   **Measured again on 2026-11-22, when its play was mended:** the tide's low water reads 0.18 to 0.20 of the float's box for two seconds after the
   floor shuts, and still stands four tiles deep, so a body afloat in it is over the door and over the lever: the lever is come to along the floor from
   the door, or by a dive. The lever's box is the shaft's left two tiles and the door's lintel is over the tile to its right, 16 pixels apart for a body
-  of 10. A body crossing the tide's floor while it is open falls into it. And **the last lock stands where its tank ran out, at 0.74 to 1.08 of its
-  box** (_What is not held_): a room whose water is one tank's, shared between a basin and what the basin fills, ends with whatever the basin holds
-  under its line left in it.
+  of 10. A body crossing the tide's floor while it is open falls into it. **A tide's splash runs along the floor, and a hole in that floor keeps it:**
+  the top of the fourth lock's shaft is a hole in the fifth room's floor, seventeen tiles east of the pipe's mouth, and what each tide threw over the
+  floor ran to it as a film and fell into a lock that is full and gives nothing back. Every particle of the room's tank placed, the room alone
+  (2026-11-22): 540 to 1,000 of its 4,056 were down that shaft after the 30 to 120 seconds a play leaves the room running with no block, 1,700 after
+  five minutes and 1,900 after eight, and the last lock, its block set then, stood at 0.46 to 0.55 of its box, from which a float and one held burn fall 3
+  to 12 pixels short of the terrace: a dead end, 2 starts of 2 after eight minutes and twelve. This, with what the basin keeps, was the lock that "stood
+  where its tank ran out" at 0.74 to 1.08. **The floor has two drains in that run,** grates the player walks over, three tiles a tile past the mouth and
+  two by the shaft, which give the film back to the tank: 0 to 39 particles lost in two minutes, 70 in five and 153 in twelve, and the lock at 1.04 to 1.09
+  whenever the block is set (16 starts; 1.06 to 1.20 at the end of forty plays). One drain by the mouth lets a splash over it (4 to 236 lost). A tank a third bigger and no drain lost more
+  the longer it ran (1,070 to 2,048 in two minutes, the lock at 0.88 to 1.09), and a lower line on the basin's float (0.5) made more tides and more
+  splash (the lock at 0.45 to 0.82): neither is a mend. **The last lock rises to its overflow and not to a line:** nothing pumps it, so it takes the
+  tank a basin at a time until it runs out of the `DRAINPIT` eighteen tiles up its far wall (it reads 1.2 at the most and settles at 1.04 to 1.09, the
+  excess back in the tank: that overflow is thereby measured), and the tide stops when the basin can no longer be brought to its own line, with what the basin
+  then holds left in it (0.61 to 0.90 of its box in 16 starts; 0.07 to 0.22 in four plays of forty,
+  whose last tide left little behind). So **a room's water is counted, every particle placed, after it has run for minutes with one thing short,** and
+  not only held to "nothing opened": the hold said the lock stayed low and could not say the tank was emptying into the room below.
 - **Level thirteen, Ballast, is the first level of the treadle and the crate** (`src/levels/thirteen.js`, 64 by 180: a terrace in the sun and five rooms down
   a spine of closets at the east, each from the second with a strip at the west; its header says each finding with its numbers; a hold is `THIRTEEN_HOLD=180
   THIRTEEN_ONLY=1`). **A plate's `work` presses it once and it lets go within a second of the search's steps,** so a stage past a door a plate holds begins
@@ -909,8 +922,8 @@ baseline or a tolerance. Each was seen to fail with a bug put back.
   leaves little room under the rectangle ceiling: 680 of 700 at the most. Level five has no
   sky. The sparks still keep a palette of their own (`src/fx.js`), and a few colours are
   written as `rgba()` where they are used: "colours said once" in `plans/bright.md` is not built.
-- **The float's check and level twelve's play were unsteady on the GPU and are mended, each by a fault of the tool's and not the game's; what is
-  left is the last lock's water, which is the level's.** Counted on `main` on 2026-11-22 they held 3 of 4 and 1 of 4. Counted again that day, turn
+- **The float's check and level twelve's play were unsteady on the GPU and are mended, each by a fault of the tool's and not the game's; the last
+  lock's water, which was the level's, is mended in the level.** Counted on `main` on 2026-11-22 they held 3 of 4 and 1 of 4. Counted again that day, turn
   about with the mended ones and with another program (Draw Things) drawing on the GPU for most of it: the old play 4 of 8 and the old check 5 of
   8, the mended play 20 of 20 and the mended check 20 of 20. With that program idle the old play held 10 of 10: both faults are of timing, and
   a quiet machine hides them.
@@ -927,14 +940,28 @@ baseline or a tolerance. Each was seen to fail with a bug put back.
   lintel at 75.7 to 76.0 through four tides in one that did not. Every failure ends alike, the pilot out of time at "out of lock 3" at about
   98, 925. It now stands in the room for the hold, walks to the lever on the step the floor shuts (0.4 to 0.5 s after it, 20 plays of 20),
   floats between the lever's box and the lintel (71.5 to 72.4) and burns only on a rising tide. Two more faults of the play's were found by
-  the count and mended: it asked the last lock for 0.85 of its box (below), and it hovered two pixels over a block it had just set and sank
+  the count and mended: it asked the last lock for 0.85 of its box (below: it now asks its float's line, 0.9), and it hovered two pixels over a block it had just set and sank
   back into it in the one step between two drives, which takes the block back (1 play in 12).
-  **Not mended, and the user's to say:** the last lock does not always come to its line. The fifth room's water is one tank's, and what is in
-  the basin when the tank runs out stays there under its float's line: the lock stood at 0.94 to 1.08 of its box in 20 plays of 31 and at
-  0.74 to 0.90 in the other 11, the basin holding 0.62 to 0.84 of its own. By the count of the water (lock and basin together 1.06 to 1.27
-  of the lock's box, a basin under its line up to 0.39) the least is about 0.67, where a body floats a little over ten tiles up a shaft of
-  29 and a held burn clears the terrace with about ten pixels to spare, about twenty at the 0.74 that was seen. The play asks 0.65 and got out every
-  time. A bigger tank would bring it to the line every time; that is a change to the level, and was not made or tried.
+  **The last lock's water** stood here as the user's to say: the lock stood at 0.74 to 0.90 of its box in 11 plays of 31, and a bigger tank was
+  thought to be the mend. It was not the tank. The room's water was leaving the room, down the fourth lock's shaft, and after eight minutes with
+  no block the level could not be finished (_Edge cases_, level twelve, has the count and what was tried). Two drains in the fifth room's floor keep
+  it, and counted on the GPU on 2026-11-22 with Draw Things drawing throughout (46 to 81 per cent of a core, the load 2 to 6): the lock was at its
+  float's line 3.5 to 5.3 s after the block in 20 plays of 20 and stood at 1.06 to 1.17 of its box when the exit was walked to, the basin holding
+  0.83 to 0.90 of its own in 18 and 0.07 and 0.19 in two; at real speed, 0.9 after 6.4 s and 1.08 at the exit. The play asks the line and no
+  longer says how far the water must carry a body. **One play of those twenty failed, in the third room and not the fifth:** "and the player comes
+  down the shaft at low water and out by its door, to stand in the room" (1.6 s, at 109.3, 926.8, the floor at 928). The game takes a body within two
+  pixels over a floor to be on the ground, so the drive ended before they had landed, and a look a frame later did not find them standing. The play
+  now waits for the standing itself, five seconds at the most; that failure was seen once and not made to happen again, so the mend is reasoned
+  and not proved. Counted again on the play as it landed, Draw Things still drawing (43 to 90 per cent of a core, the load 2.5 to 13): 20 plays of
+  20 with nothing failed, the lock at its line 3.4 to 6.5 s after the block and at 1.06 to 1.20 at the exit, the basin at 0.84 to 0.90 in 18 and 0.18
+  and 0.22 in two, and every one of the twenty standing on the step the drive ended. With no block the lock now reads more than it did, since the
+  water stays in the room: 0.19 to 0.25 at the top of each tide (33 tides) where the play's hold asks under 0.3 of one look (0.01 to 0.23 in 40
+  plays), and held for 180 s it was 0.06 to 0.19, 3 in 3.
+  **Not held of the last room:** the drains do not close the leak. Seventy particles were down the shaft after five minutes with no block and 153
+  after twelve, about one every five seconds, which at that rate is the dead end again after some hours of the room left running; nobody has counted
+  past twelve minutes. Rooms two and three are drawn as the fifth was (a stream onto a pipe's mouth, and the top of the lock below a hole in the floor
+  14 and 17 tiles off) and their water was not counted. No lint says that a hole in a floor within a run of where a stream lands takes the room's
+  water: the lesson is a paragraph and not yet a rule. And the medals (240, 360, 480) are the play's clock, 251.6 to 279.7 s in 40 plays and 275.6 at real speed, which no person has played against.
   **Not looked at:** the scales' "none of its water is lost", which failed once in a landing run that day and held 3 of 3 alone. And no
   count here was made on a machine with nothing else on the GPU for all of it.
 - **Two liquid checks were unsteady on the GPU and are mended,** each by a fault of its own and not the GPU's. The
