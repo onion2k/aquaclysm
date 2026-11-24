@@ -1,6 +1,6 @@
 # Eleven to fifteen: ice, a tide, weight, rides, and the last level
 
-State: building, part 8 of 9. P, G, K1, K2, L11, L12, L13 and L14 are done: Glacier, Tidewater, Ballast and Hoist were built side by side on 2026-11-21, each by a builder on Sonnet in a worktree. The first three landed together that day; Hoist went back to its builder once, for two places a player had only a restart from, and landed on 2026-11-22. L15, Sluice, is the one part left: it is brought up to what the four found before its builder begins, and is asked for apart.
+State: building, part 8 of 9. P, G, K1, K2, L11, L12, L13 and L14 are done: Glacier, Tidewater, Ballast and Hoist were built side by side on 2026-11-21, each by a builder on Sonnet in a worktree. The first three landed together that day; Hoist went back to its builder once, for two places a player had only a restart from, and landed on 2026-11-22. L15, Sluice, is the one part left, and is parked: on 2026-11-24 the user chose two new wide levels for slots fifteen and sixteen (`plans/fifteen-sixteen.md`), and Sluice waits for a later slot. When it is asked for it is brought up to what the four found, and to what fifteen and sixteen find, before its builder begins.
 
 Agreed by the user in plan mode on 2026-11-21. Drawn up that day from `main` at `b579e14`, on
 Fable 5.2 (the house rule says a plan is made on `opus`; the session could not change its model,
