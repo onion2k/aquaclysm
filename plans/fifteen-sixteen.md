@@ -1,6 +1,6 @@
 # Fifteen and sixteen: two wide levels, big, with everything in them
 
-State: agreed, part 1 of 3. W is this file. L15 and L16 are built side by side, each by a `builder` on Sonnet in a worktree cut from `main`.
+State: building, part 2 of 3. W and L15 are done: Junction landed on 2026-11-24 after going back to its builder twice (its creeping cold wing accepted by the user and written under _What is not held_ in `CLAUDE.md`). L16, Reservoir, is with its builder for a second round.
 
 Agreed by the user in plan mode on 2026-11-24, drawn up that day from `main` at `6c051bb` on `opus` (Opus 5.5), as the house rule asks.
 The user asked for the plan ("I think we should plan two more levels, 14 and 15 next. These should be big, with lots to do"); fourteen
@@ -37,8 +37,8 @@ Decided by me, each written so it can be said no to:
 
 ## Parts, in the order they are built
 
-- [ ] W. The plan written into the repo, and Sluice moved aside (no builder: the session that plans)
-- [ ] L15. Junction: a hub, three wings in any order
+- [x] W. The plan written into the repo, and Sluice moved aside (no builder: the session that plans)
+- [x] L15. Junction: a hub, three wings in any order
 - [ ] L16. Reservoir: one water, carried east
 
 L15 and L16 are built side by side, each by a `builder` on Sonnet in its own worktree (the house rules: built on `sonnet`, a session
