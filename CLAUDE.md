@@ -803,7 +803,24 @@ Every path a new thing can reach:
   player; a grate in the wall's line passed the water on and a hatch at the nozzle's side was walked through by the rider), and the player's own weight sinks
   the near pan 2.4 tiles at a `need` of 450. **A level's sections paint in the order written, and a later `cut` wipes an earlier fill:** the shell of the top
   is cut first.
-- **Level sixteen, Reservoir, is the first wide level since five, and its water is a chain of causes and not one body** (`src/levels/sixteen.js`, 180 by 64, the low floor
+- **Level fifteen, Junction, is the first wide level since five and a hub** (`src/levels/fifteen.js`, 180 by 64: a pump hall in the middle, a gallery over it with the exit behind three
+  doors in a row, three wings that may be done in any order; its header says each finding with its numbers; a hold is `FIFTEEN_HOLD=180 FIFTEEN_HOLD_ONLY=n`, begun alone with `--from`).
+  **Any order is proved by stages that work one wing alone** (`the cold wing` with the hall's lift, `the weighing wing`, `the cistern`, each with the other wings' rooms in its `not`), then
+  pairs and all three, and a stage past a plate's door begins `from` its landing; the plays' beats take the wings in one order and `tools/beats.js` loads one script a level by its id,
+  so a second play taking them in reverse was not built (`tools/play.mjs` and `tools/wander.mjs` take no `--play`): the reverse is the proof's alone. **A lift rises to a player over its hole,
+  so there is no stepping into it to go down:** a player steps out over its edge and, once under the floor, steers back out of its column (the play's drive); and a hole in a floor that
+  opens on a room a dry player cannot climb out of (a lock's top) is a trap to the proof, which cannot fill it, so the cistern has a stair shaft with a shelf half way and its lock is a
+  second way out. **A wall of rock is the way to keep two dyes apart in a pit a player flies about in** (a hatch two tiles tall at its foot for them), and **a gap's tunnel leaks a film**: yellow
+  that splashes into a tunnel whose gap is open lies there for ever and creeps to its hole, and a few particles on the rock under the hole turn the first water green; a sill a tile
+  high at its mouth (a door of `bars` that nothing opens, since the rules' flood cannot see water rise over one in tiles, and a rock one made the wheel "fed by nothing"), a drain under
+  the hole and a wheel whose `need` is low (200) are what held the block short for 180 seconds (the wheel 0.31, a door passing at 0.875); a weir three tiles tall made it worse, since a
+  finite store's pile overflows it. **A ledge a raft alone is to reach is 21 tiles or more over every place a body can stand, and its lever is clear of a held burn's head**: the lever
+  was touched from the floor by the head until the ledge was 22 tiles up and the lever's box on it. **A deck at rest is flush with the floor and two tiles wide in a chimney four wide**
+  (the proof floats up beside it), a tide fills the chimney in about five seconds and the player comes up by its water; a chimney walked through by its hatches is full of water by the time
+  the player is back, so the way west from its ledge is over its open top in the two rows under the gallery's floor. **A held burn climbs 146 pixels to a corridor 18 tiles up and has 14
+  left**: a plinth of three tiles under the shaft, and the pilot's hover to a point 138 pixels up never arrives (a drive with the jet held does). **The gate of a pair of scales is a
+  two-tile doorway:** a level pair (0.5) left a door five tiles tall half open. **A second secret** is four plain gems in a room over the weighing closet (`secret2`, a shaft up from its ceiling; stage 'the hidden room', aside); the plan's vine from the cistern's overflow and a route for the quick are not built. A play leaves a shaft's top over the room's floor before the tank is out, or falls back down it. Medals 305, 460, 610 (ten speed-4 runs won in 317.0 to 321.9 s). **The cold wing's creep is found and not mended, by the user's choice of 2026-11-24:** with the block short a ten-minute hold read 0.035 and then 1.0 at about 540 s in one pit run, 0.113 at 633 s in another, 0.061 at 634 s with nobody in the pit (the header has what stands there and the three tries that stopped it, each stopping the block too).
+- **Level sixteen, Reservoir, is the second wide level since five (fifteen the first), and its water is a chain of causes and not one body** (`src/levels/sixteen.js`, 180 by 64, the low floor
   at row 52, the mid at 30 and the terrace at 10; its header says each finding with its numbers; a hold is `SIXTEEN_HOLD=180 SIXTEEN_HOLD_ONLY=1`, and a play begun at the
   second room can be held from there). **Carried water leaves a quarter of itself behind as film on flat floor, and a pipe leaves none:** 5,082 particles let through a gate two
   tiles wide at the foot of a basin 37 wide and on along 30 tiles of flat floor to a pit put 3,675 in the pit at 63 s, 767 still lying in the basin and 439 on the floor and
@@ -930,6 +947,7 @@ baseline or a tolerance. Each was seen to fail with a bug put back.
   cistern should be deepened or the check held on the GPU alone, the user said, 2026-11-21, "Leave it as is.": the level and the play are as they
   were, the check goes on failing on the CPU adapter, and that is known and not a thing to mend. The full check does not play level four; if it ever
   does, this is asked again first.
+- **Junction's gate one can open by itself.** A player who waits about nine minutes in the cold wing's pit with both stores burnt and no block may have the wheel wound by the creeping yellow and gate one opened for them: seen once in two ten-minute runs (1.0 at about 540 s; 0.113 at 633 s in the other), and the three tries that stopped it also stopped the block from working. Accepted by the user, 2026-11-24.
 - **Undertow has not been finished by a person since its dive was changed.** A script now reaches the deep's
   floor in one dive with a quarter of the tank left and burns the lid in one; the two overhangs are rests no
   one needs, and the golden gem under them is no harder than the floor. Whether the level is now too easy, or
