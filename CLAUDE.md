@@ -870,7 +870,8 @@ Every path a new thing can reach:
   what it was (`tools/kinds/keel.mjs` reads the old `src/game.js` from git); dry, and with a direction held, nothing is read. In Node half under at 100 px/s a
   body goes 35 px/s or more (49 after three seconds), and a walk held against 280 px/s, wholly under, gains what it did without the keel. **On the GPU,
   `node tools/ride.mjs --channel first --gift keel`, no `--tune`:** 20 of 20 reached the foot, in 72.6 / 82.4 / 98.8 s (least / median / most). The other
-  channels, run and not barred: see `plans/finale.md`. **What keeps a gift that moves a player from stranding one** is said in `src/parts/upgrade.js`:
+  channels, 20 starts each, barred nothing: `sill1` 0 of 20 (stopped on the first shelf, afloat, 1.9 to 4.1 px moved in the last 20 s), `deep2` 0 of 20 (stopped on the second shelf, wet 0.9),
+  `roof2` 0 of 20 (stopped on the first shelf against the roof, 16 px/s), `roof3` 4 of 20 (94.1 / 102.8 / 118.9 s); a stream a body is carried by is a shallow one, the keel does not lift or float a body. **What keeps a gift that moves a player from stranding one** is said in `src/parts/upgrade.js`:
   only a body that holds no direction is moved, so any player can take the game as it was by holding one, and the proof feels no water. A body is carried
   along a floor and down a fall and not upward.
 - **Ice** is mask bit 8 (`ICE`), put there by a kind's `field` of cells; the liquid in an
