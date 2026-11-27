@@ -2,9 +2,12 @@
 
 A jetpack platformer in bright pixel art. (The game is called Aquaclysm where a player sees its
 name; in its code, its saves and this folder it is still Sluice, and `water`.) Fly between platforms, fly into a valve to open a tank,
-and the liquid that pours out fills something that opens the next part of the level. One
-level, four mechanisms: a bucket whose weight lifts a gate, a well that powers a lift, a
-waterwheel that winds a door open, and a pit that has to be flooded to float across.
+and the liquid that pours out works something that opens the next part of the level. The
+first level has four mechanisms: a bucket whose weight lifts a gate, a well that powers a lift, a
+waterwheel that winds a door open, and a pit that has to be flooded to float across. The levels
+after it add ice to melt, blocks that turn a stream, dyes that mix, scales, vines, locks and tides,
+crates and rides, most of them in tall levels worked from the top down or the foot up. The title
+screen lists every level there is.
 
 It began as a throwaway to find out whether the game is fun, and is being grown. It has no
 build and no dependencies. `CLAUDE.md` says how it is changed and what is not yet held.
@@ -46,10 +49,11 @@ This is built and tested in headless Chromium; no phone or Safari has run it yet
 
 - `src/tuning.js` holds every game and liquid number: jetpack, gravity, liquid stiffness, how
   much each mechanism needs. Sound, light, effects and camera keep theirs at the top of their own files.
-- `src/level.js` is the level, drawn with rectangles of tiles.
-- `node tools/reach.mjs` plays the level without a browser and says whether it can still be
-  finished and cannot be skipped. Run it after changing either file. `--map` prints the level as text.
-- `node tools/play.mjs` plays it through in a headless browser with the real liquid, on the
+- `src/levels/` holds the levels, a file each, drawn with rectangles of tiles; `src/levels/index.js`
+  lists them in the order they are played.
+- `node tools/reach.mjs --level <id>` plays a level without a browser and says whether it can still be
+  finished and cannot be skipped. Run it after changing a level or a number. `--map` prints the level as text.
+- `node tools/play.mjs --level <id>` plays it through in a headless browser with the real liquid, on the
   CPU adapter, and `node tools/look.mjs` takes a picture at a place. Both borrow Playwright
   from the game template's install.
 - In the browser console, `sluice.teleport(x, y)`, `sluice.hold({ right: true, jet: true })`

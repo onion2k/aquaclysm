@@ -1,6 +1,6 @@
 # Faster levels: ten of them, each made and proved in an hour or two
 
-State: parked, the levels it serves are paused after level five, and a tool that says where water stands is still owed.
+State: parked, the levels it served are built (sixteen by 2026-11-24), and of the one box open the tool that says where each tank's water lies is part T of `plans/finale.md` (2026-11-27); how deep a dive goes, and pools the proof can feel without a pit, are taken up by nothing.
 
 Asked for by the user on 2026-11-13: "Creating new levels takes a very long time. I want to have at least 10 eventually." Read against `main` on 2026-11-18. Parts A, C and D landed on 2026-11-14, and levels four and five were built with them, in 68 minutes (`ede2775`) and in 3 hours 55 minutes (`83349e5`), neither of them of rooms: their two boxes are ticked for that. Part B, the rooms, was set aside on 2026-11-14 and its box is marked dropped. Of what level four's builder asked for, the kept state that says what changed landed (`8790897`); the tool that says where each body of water stands, and pools the proof can feel without a pit over them, are not built, and that box stays open. Built on the branch `juice`, since brought to `main` and deleted.
 

@@ -1,0 +1,206 @@
+# The finale: Sluice, and the loose ends
+
+State: building, part 2 of 10.
+
+Agreed by the user in plan mode on 2026-11-27, drawn up that day from `main` at `4d62126` on Fable 5.2 (the house rule says a plan is
+made on `opus`; the session could not change its model, said so, and the user did not switch). The user asked for "planning the last
+pieces", and chose "Sluice and loose ends". W, this file and the books, landed the same day.
+
+## Context
+
+Sixteen levels are on `main` and live. One level is still planned: **Sluice**, the finale `plans/eleven-to-fifteen.md` drew as L15 on
+2026-11-21 and the user parked on 2026-11-24. It is now level **seventeen**, and its drawing predates what levels eleven to sixteen
+found. Beside it are loose ends no plan holds as a part: a leak in level twelve, two checks that fail now and then, a tool owed since
+level four, stuck hunts and looks not on record, stale books, and the slow machine never tried past level ten.
+
+Chosen by the user on 2026-11-27:
+
+- **Accept all as built:** Tidewater's fourth room (asks nothing), Junction's unbuilt vine and quick route, Reservoir's golden gem
+  (its door never shuts). With them, decided by me and sayable no: Glacier's third room and Ballast's single block (each measured not
+  to work as first drawn), and Reservoir's own tanks from its fourth room on.
+- **An ending is decided after the user has played Sluice** (box E). Nothing of one is built before.
+- **The slow machine at the very end:** the full check, then levels eleven to seventeen played once each on the CPU adapter (box S).
+
+Decided by me, each sayable no:
+
+- **Sluice stays tall** (64 by 180), with no new kind and no new gift; it assumes the twin burner, the magnet and the ember.
+- **Sluice is built last,** after the tool, the lint and the ride's measurement it leans on.
+- **`plans/freeze.md` box C is dropped** (its plan is parked and its tool gone); `perf.mjs` is left as it is.
+
+## Parts, in the order they are built
+
+- [x] W. Written down, and the books put straight (2026-11-27)
+- [ ] T. The water count: a tool that says where each tank's water lies
+- [ ] L12. Tidewater: every room's water counted, the lesson made a rule, the leaks closed
+- [ ] K. Two checks that fail now and then: the tipper's fifth throw, the scales' "none is lost"
+- [ ] C. Colours said once (`plans/bright.md` part 5)
+- [ ] H. The hunts and looks not on record, levels eleven to sixteen
+- [ ] M. The ride measured, before a room of Sluice is drawn
+- [ ] L17. Sluice: up, then the ride down
+- [ ] S. The slow machine: the full check, and eleven to seventeen played on the CPU adapter
+- [ ] E. The user plays Sluice, and says whether the game gets an ending
+
+W is the planning session's. T is built first and lands alone. L12, K, C, H and M are then built side by side, each by a `builder`
+on Sonnet in a worktree and a port of its own, each writing scratch files under a name of its own; **a count that decides a bar is
+run with nothing else on the GPU**. L12, K and C are merged into one branch and held by one landing run; H and M land when green.
+L17 is cut when T, L12 and M have landed. Whoever merges replays what a builder hands back before it lands, pushes `main` (a public
+deploy), then reads the live `sw.js` and runs `node tools/offline/dry.mjs --at https://aqua.ooer.com/`. A builder never pushes.
+
+### W. Written down
+
+Words only; the quick check.
+
+- `plans/finale.md`: this plan.
+- `plans/eleven-to-fifteen.md`: its L15 box dropped (`- [-]`, taken up here as L17) and its State line moved to match.
+- `plans/great.md`: tick the two boxes sixteen levels satisfy (lines 107 and 114, each with a note); the phone box stays; State line made to agree with the boxes.
+- `plans/faster-levels.md`: State line says the owed tool is this plan's T; `plans/freeze.md`: box C dropped.
+- `README.md`: its first paragraph ("One level, four mechanisms") and lines 49 to 52 say what the game now is, without a count that goes stale.
+- `CLAUDE.md`: the questions accepted above are said as accepted, with the date, where each stands.
+
+### T. The water count
+
+What three builders each wrote and threw away (twelve, fifteen, sixteen), kept. It also pays the first third of the open box in `plans/faster-levels.md`.
+
+- New `tools/water.mjs`, by hand, on the GPU: `--level <id>`, `--from "<stage>"` (a kept state, as `tools/play.mjs --keep` writes:
+  `planFrom` and `putBack` in `tools/kept/keep.js`), `--minutes N` (5), `--every <s>` (60), `--speed` (4), `--box name=x,y,w,h` in tiles.
+  The game runs on from the kept state with nobody playing, and at each mark it prints a table: a row a room, a column a source by
+  its part's id, then waiting to come back, gone, and the total.
+- Rooms: `export const rooms = [{ name, x, y, w, h }]` in tiles in `tools/plays/<id>.mjs`, where a play has it; `--box` otherwise.
+  Added for twelve, sixteen (and seventeen, by its builder).
+- New `tools/water/count.js`: pure, no page. `count(all, rooms, sources)` bins what `censusAt()` gives (`tools/kinds/lab.js:84`,
+  reused, not copied) and `table(...)` words it. New `tools/water/check.mjs` holds it in Node with made-up particles, and joins `check` in `package.json`.
+- `tools/touched.js`: `tools/water.mjs` among the tools no check runs; `tools/water/` asks for its own check.
+- **Proved by:** the Node check seen failing with a bin's edge off by one; and the tool, run on level twelve's fifth room with no
+  block, reads inside what `CLAUDE.md` has (0 to 39 down the shaft at two minutes, about 70 at five), and on sixteen's dye room after
+  five minutes reads what `src/levels/sixteen.js` says. Figures outside those are said, not bent.
+- Out of scope: how deep a dive goes; pools the proof can feel without a `pit`.
+- Cost: `package.json` asks the landing run for every check (about an hour on the GPU, an estimate from 57 minutes with fourteen levels).
+
+### L12. Tidewater's water
+
+`src/levels/twelve.js`, `tools/plays/twelve.mjs`, `src/levels/index.js`, `tools/lint/`.
+
+- **Count** rooms two, three and four with T, each alone with no block, at 2, 5 and 12 minutes: their holes (the top of the lock
+  below, x 6 to 9 on rows 144 and 88, x 54 to 57 on row 116) are 14 and 17 tiles from a pipe's mouth and have no drain between.
+- **The rule:** in `lintLevel`, by `look.flood`: a hole in a floor within `RUN` of where a stream lands, with no drain between, takes
+  the room's water. A made-up level in `tools/lint/` breaks it and is silent put right (the pattern of `tools/lint/float.js`).
+  If the flood cannot see it (its `rest` is said only where no drain is found), that is said and the rule is drawn from the tiles alone.
+- **Mend** each room the count or the rule finds, with drains as the fifth room has (three tiles by the mouth, two by the hole).
+- **The fifth room to an hour:** counted at 15, 30 and 60 minutes with no block. Bar: a block set at 60 minutes still brings the
+  last lock to its float's line (0.9) and the player to the terrace, 3 starts of 3. If not, the film is stopped at the hole and
+  what was tried is said (already tried and no mend: one drain, a bigger tank, a lower line on the basin's float).
+- **Proved by:** `node tools/lint.mjs`, `node tools/reach.mjs --level twelve`, the play 20 of 20 at `--speed 4` and once at
+  `--speed 1` on the GPU, the stuck hunt along the play with its table read, `npm run land`.
+
+### K. Two unsteady checks
+
+- **The tipper** (`tools/kinds/routing/liquid.mjs:179`, the bar `gap.every((v) => v < 0.2)`). Counted alone on the GPU: 20 runs with
+  all five shares printed, and one run of ten throws. If the fifth throw is the tail of the same spread as the others, the bar becomes
+  the median with a worst case, as the check under it (`:181`) already is; it must still fail a throw that drops half at the pivot
+  (the bug put back). If the fifth is another distribution, the throw is traced in `src/parts/tipper.js` and what is found is put to the user before the rule changes.
+- **The scales** (`tools/kinds/scales/liquid.mjs:380`): one check asks four things. It is split into four, each named, so a failure
+  says which; then 20 runs alone and 5 beside a play. A cause found is mended; none found is said with the counts.
+- `CLAUDE.md` "What is not held": both entries rewritten with the counts.
+
+### C. Colours said once
+
+`plans/bright.md` part 5, as written there, less one bullet: `src/liquid.js` already reads `LIQUID` and is left alone.
+
+- `src/palette.js` exports `see(hex, alpha)` (moved from `src/pictures/ice.js:21`); the `rgba(` literals of `src/hud.js` (10),
+  `src/settings-screen.js` (3) and `src/draw.js` (2) are made from `C` with it; `src/fx.js` loses its seventeen and reads `C`. `src/panel.js` is not touched.
+- **Proved by:** `tools/drawn.mjs` gains "no two keys of the palette are one colour", seen failing with a key doubled;
+  `node tools/lens.mjs --gpu --against 4d62126` the same to the pixel; `shapes`, `sparks`, `hear` green; `npm run land`. `plans/bright.md` box 5 ticked.
+
+### H. Hunts and looks not on record
+
+No file changes unless something is found.
+
+- `node tools/wander.mjs --gpu --level <id> --along --minutes 0` for eleven, thirteen and fifteen, and fourteen's "the golden gem"; each table read and said.
+- `tools/look.mjs` at 960x540 and `--phone --size 844x390`, every room of eleven to sixteen, each picture looked at.
+- A place lost, or a thing that does not read: a mend of a tile, a drain or a lamp is made and proved by that level's play and proof;
+  anything larger is put to the user with its picture.
+
+### M. The ride measured
+
+The finale's point is a body carried down by the stream, and nothing in the repo has measured one (`src/game.js:677-683`: the
+player takes half the water's mean speed, scaled by how much of their body is wet).
+
+- New `tools/ride.mjs` and `tools/ride/level.js`, by hand, through `openLab`: a made-up channel two tiles wide with walls, five
+  shelves of 6 to 16 tiles with falls between, fed by a mouth two wide. A player set down at its head with no control held, 20 starts.
+- **Said:** how many of 20 reach the foot, in how long, where one stops, and the same with the channel one and three tiles deep.
+- **20 of 20:** Sluice's way down is ridden, in a channel of that shape. **Fewer:** the figures go to the user before L17 is drawn;
+  the standing fallback is the old plan's, the way down flown through the channel the player opened.
+- `tools/touched.js`: both among the tools no check runs.
+
+### L17. Sluice: up, then the ride down
+
+New `src/levels/seventeen.js` (`id: 'seventeen'`, `name: 'Sluice'`, `sheet(64, 180)`), `tools/plays/seventeen.mjs` (with `rooms`).
+Changed: `src/levels/index.js` (import and `LEVELS`), `tools/rules.mjs:1331` (`TALL_LEVELS` gains `'seventeen'`), `CLAUDE.md` (an
+Edge cases entry). The builder reads first `src/levels/ten.js`, `six.js`, `twelve.js` and `sixteen.js` with their plays.
+
+As the old plan drew it (`plans/eleven-to-fifteen.md`, "L15. Sluice"): start and exit at the foot; the exit shut by a door a wheel
+winds; a channel down the whole level in five pieces, each broken; a room a piece going up, each with a small tank behind a valve,
+and a piece joined is what feeds the room's way up; a terrace in the sun with the great tank's valve; then the way down through
+every room. Four blocks. Rooms: 1 a gap and a block, a vine; 2 a board held by a crate on its treadle, a lock; 3 a plug of ice
+(`ember: true`), a well and a lift; 4 two dyes and a wheel that wants green, a fountain; 5 scales whose needle is a door, the last pan.
+
+Brought up to what eleven to sixteen found (mine, sayable no):
+
+- **A gate in each piece, opened from the terrace.** Each piece runs: head, the break, **a two-wide hole in its floor shut by `bars`
+  wired `from` the great valve**, then the room's vessel and its drain. Shut, the gate is floor and the room's stream goes on to its
+  vessel and comes home. Open, the stream and the rider fall through to the next piece's head. So no room's water reaches the
+  foot, and a wheel there, which only ever sums, is wound by nothing until the valve is thrown.
+- **The great tank is small** (about 3,000): it feeds the stretch over room five; below, the rooms' own streams join it.
+- **Shelves of 16 tiles or under with falls between, never a long flat run** (sixteen: a quarter left as film); the channel as M measured it.
+- **Nothing below the fourth room `wants` a liquid:** the stream is green from there down. The foot wheel says no `wants`.
+- **A weir or a rim is a `bars` part nothing opens** (six); the landing under a gate is the next head and wants no drain, every other hole in a floor is drained (ten, and L12's rule).
+- **The lock** is twelve's: a shaft four wide, 15 tiles of water, a float that drives nothing for the proof. **The fountain** has a pillar up its side (ten) and a wall between it and any pan (fourteen).
+- **Every way up still stands after the ride,** and a rider who leaves the channel is in a room they can climb out of dry.
+- **The third secret:** the golden gem off the channel at a shelf the stream passes, behind a false wall, to the gem's own `lint`.
+- Estimated, to be counted by the builder: 8 sources of 16, 16 sensors of 32, about 15,300 particles of 20,000.
+
+Measured first, in `openLab`, before a room is drawn: the particles with every stream running at once; the foot wheel wound by
+the whole stream within a minute and by no room's tank in 180 s; a gate that drops a rider and not a room's stream.
+
+What holds, as for every tall level since eleven: never stuck, nothing hurts, taught on the wall; `stages` with an aside, the last
+proving the exit from the terrace by the channel; `splits`, `medals` from the builder's runs; 12 gems or more with one golden, three
+sprouts; `checkLevel`, the proof, the play three times at `--speed 4` and once at `--speed 1` on the GPU; each room held 180 s with
+one thing short (`SEVENTEEN_HOLD`); **each room's water counted with T after five minutes with one thing short**; the stuck hunt
+along the play, its table read; every room looked at at both sizes; the GPU's frame time with everything running; `npm run land`.
+What building finds goes in the file's header with its numbers, and a limit of the kit becomes a `lint`.
+
+Out of scope: a new kind; a way down outside the channel; an ending (E).
+
+### S. The slow machine
+
+On `main`, once everything above has landed, with nothing else on the CPU adapter: `npm run full`, every stage run whether or not
+one before it failed, each result said (about 90 minutes, an estimate); then `node tools/play.mjs --level <id>` for eleven to
+seventeen, one after another (about two hours, an estimate). Level four is not played there, as the user said on 2026-11-21. A
+play's own fault is mended; a level's is put to the user with the check's name and numbers. `CLAUDE.md` says what was run and when.
+
+### E. The user's
+
+The user plays Sluice (and eleven to sixteen, if they will); `node tools/watch.mjs` reads the sessions. They say whether the game
+gets an ending. If yes, two or three mock pictures are shown first and it is planned apart.
+
+## What stays the user's, and is no part here
+
+A real phone (`plans/installed.md` part 5, and the phone box of `plans/great.md`); Undertow's difficulty; every medal, a script's
+until a person plays; a frame-time baseline (`node tools/perf.mjs --update` on a quiet machine); telling anyone the game exists.
+
+## Out of scope
+
+The rules' flood seeing a board or a basin run over; a second play of Junction in the other order; `perf.mjs` playing more than
+level one; Junction's creeping cold wing and level four on the CPU adapter (both accepted); the rooms accepted as built above.
+
+## What will not be known when this is built
+
+Whether Sluice is fun and its ride a ride; anything moving; any phone. Why the tipper or the scales failed, if the counts do not show it.
+
+## Verification, end to end
+
+`npm run land` green on `main` after each landing; `node tools/play.mjs --gpu --level seventeen` three times at `--speed 4` and once
+at `--speed 1`; `node tools/reach.mjs --level seventeen` and `--level twelve` with every stage held; `node tools/water.mjs` tables for
+twelve's five rooms and Sluice's five; the title shows seventeen levels over three pages, Sluice shut until Reservoir is cleared,
+and Reservoir's cleared screen now offers NEXT; a best run of Sluice replays its ghost up and back down; the live site read after
+each deploy; then S, and its results said stage by stage.
