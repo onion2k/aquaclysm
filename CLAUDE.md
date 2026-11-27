@@ -763,7 +763,12 @@ Every path a new thing can reach:
   tank a basin at a time until it runs out of the `DRAINPIT` eighteen tiles up its far wall (it reads 1.2 at the most and settles at 1.04 to 1.09, the
   excess back in the tank: that overflow is thereby measured), and the tide stops when the basin can no longer be brought to its own line, with what the basin
   then holds left in it (0.61 to 0.90 of its box in 16 starts; 0.07 to 0.22 in four plays of forty,
-  whose last tide left little behind). So **a room's water is counted, every particle placed, after it has run for minutes with one thing short,** and
+  whose last tide left little behind). **Counted again on 2026-11-27:** room two's tank put 22, 177 and 553 particles into the first lock's shaft at two, five and twelve
+  minutes (17 tiles from where its stream lands, no drain between), rooms three and four none (0 of 2,808 in twelve minutes); the three floors now have the fifth
+  room's two drains (three tiles a tile past the pipe's mouth, two a tile short of the hole), and room two puts 0, 0 and 2. The fifth room, no block, loses 67, 162, 324
+  and 535 of its 4,056 at five, fifteen, thirty and sixty minutes, and with a block set at sixty minutes the last lock still came to 0.90 to 0.91 of its box in 6 s and
+  the player to the terrace (3 of 3). `lintLevel` says it now: a tank's stream landing within a run of a hole in a floor four tiles deep or more, no drain between and
+  none at its foot. So **a room's water is counted, every particle placed, after it has run for minutes with one thing short,** and
   not only held to "nothing opened": the hold said the lock stayed low and could not say the tank was emptying into the room below.
 - **Level thirteen, Ballast, is the first level of the treadle and the crate** (`src/levels/thirteen.js`, 64 by 180: a terrace in the sun and five rooms down
   a spine of closets at the east, each from the second with a strip at the west; its header says each finding with its numbers; a hold is `THIRTEEN_HOLD=180
@@ -999,11 +1004,17 @@ baseline or a tolerance. Each was seen to fail with a bug put back.
   and 0.22 in two, and every one of the twenty standing on the step the drive ended. With no block the lock now reads more than it did, since the
   water stays in the room: 0.19 to 0.25 at the top of each tide (33 tides) where the play's hold asks under 0.3 of one look (0.01 to 0.23 in 40
   plays), and held for 180 s it was 0.06 to 0.19, 3 in 3.
-  **Not held of the last room:** the drains do not close the leak. Seventy particles were down the shaft after five minutes with no block and 153
-  after twelve, about one every five seconds, which at that rate is the dead end again after some hours of the room left running; nobody has counted
-  past twelve minutes. Rooms two and three are drawn as the fifth was (a stream onto a pipe's mouth, and the top of the lock below a hole in the floor
-  14 and 17 tiles off) and their water was not counted. No lint says that a hole in a floor within a run of where a stream lands takes the room's
-  water: the lesson is a paragraph and not yet a rule. And the medals (240, 360, 480) are the play's clock, 251.6 to 279.7 s in 40 plays and 275.6 at real speed, which no person has played against.
+  **Not held of the last room:** the drains do not close the leak, and it was counted to an hour on 2026-11-27 (`tools/water.mjs`, the GPU, no block, the
+  room begun from "the lever thrown" with its valve opened): of the tank's 4,056, 67 were down the fourth lock's shaft at five minutes, 162 at fifteen, 324 at
+  thirty and 535 at sixty, about one a minute and slowing, and a block set at sixty minutes still brought the last lock to 0.90 to 0.91 of its box in 6
+  seconds and the player to the terrace, 3 starts of 3 (the play begun from that state with `TWELVE_HOLD=3600`; each is 15 minutes at speed 4). It is not
+  closed: past an hour is not counted. Rooms two to four were counted the same day, each begun alone from its kept stage: room two lost 22, 177 and 553 of
+  its tank into the first lock's shaft at two, five and twelve minutes (the stream lands 17 tiles from the hole) and, with the fifth room's two drains in
+  its floor, 0, 0 and 2; rooms three and four lost none to the shafts below them, before or after (0 of 2,808 in twelve minutes). **The rule is
+  in `lintLevel` now** (a tank's stream lands within a run of a hole in the floor four tiles deep or more with no drain in the floor between and none at
+  the hole's foot), drawn from the tiles, since the flood follows water at its slowest and the film crosses the walls of the pit a stream lands in;
+  it speaks of rooms two to four of twelve (mended: they have the drains) and also of levels one, three, seven, eight, nine and ten and a made-up level of
+  `tools/lint/carry.js`, which were not mended on this part: the merger decides. And the medals (240, 360, 480) are the play's clock, 251.6 to 279.7 s in 40 plays and 275.6 at real speed (250.5 to 276.4 s in 20 plays on 2026-11-27, with the drains of rooms two to four), which no person has played against.
   **Not looked at:** the scales' "none of its water is lost", which failed once in a landing run that day and held 3 of 3 alone. And no
   count here was made on a machine with nothing else on the GPU for all of it.
 - **Two liquid checks were unsteady on the GPU and are mended,** each by a fault of its own and not the GPU's. The

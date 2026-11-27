@@ -51,6 +51,13 @@
 //     starts), 1.06 to 1.20 at the end of forty plays. One drain by the mouth let a splash over it (4 to 236 lost). A tank a third bigger and no drain
 //     lost more the longer it ran (1,070 to 2,048 in two minutes; the lock at 0.88 to 1.09), and a lower line on the basin's float (0.5) made more tides
 //     and more splash (0.45 to 0.82). Not closed: a particle every five seconds or so still falls down the shaft.
+//   - Counted with tools/water.mjs (2026-11-27, GPU, each room begun alone from its kept stage with no block set in its own lock): the tank of room two put 22,
+//     177 and 553 particles into the first lock's shaft by two, five and twelve minutes (the hole is 17 tiles from its stream), and rooms three and four put in
+//     none of theirs (0 of 2,808 each in twelve minutes), so the rule in lintLevel, which speaks of all three, is a rule about the tiles and not a count of
+//     each room. All three floors have the fifth room's two drains now (three tiles a tile past the pipe's mouth, two a tile short of the hole): room two 0, 0
+//     and 2 at the same minutes. The fifth room, left to run with no block, had 67 of its 4,056 down the shaft at five minutes, 162 at fifteen, 324 at thirty
+//     and 535 at sixty (an eighth), about one a minute and slowing; and a block set at sixty minutes still brought the last lock to 0.90 to 0.91 of its box in
+//     6 seconds and the player to the terrace, 3 starts of 3 (`TWELVE_HOLD=3600`, the play begun from "the lever thrown").
 //   - The last lock rises to its overflow and not to a line: nothing pumps it, so it takes the tank a basin at a time until it runs out of the `DRAINPIT`
 //     eighteen tiles up its far wall, which is thereby measured (the lock reads 1.2 at the most and settles at 1.04 to 1.09, the excess back in the tank),
 //     and the tide stops when the basin can no longer be brought to its own line, with what it then holds left in it (0.61 to 0.90 of its box in the
