@@ -728,7 +728,7 @@ Every path a new thing can reach:
   mouth and a pillar to refill on). **A pit more than a tank under the room it was entered by is one way** unless it has steps, and a player's
   own jet melts ice they hover over (a flight to a store's top burnt it through): a play lands beside a store and walks onto it. **Ice with
   a dye frozen in it is drawn in the dye** (`tinted` in `src/pictures/ice.js`: it was blue), and a wheel that wants green is fed by yellow
-  that falls from a lip two tiles past a wall, over its zone, or the rules' flood sees it come to nothing. **A slab in a pan weighs where the
+  that falls from a lip two tiles past a wall, over its zone, or the rules' flood sees it come to nothing. **Where a slab's pan rests is set in the level's first steps:** until the liquid's first readings come the other pan reads empty and the slab's sinks at the scales' speed, then holds, since a pan with that much in it is lifted only in strides; readings 2 to 48 steps late left the tilt at 0.29 to 0.46 in Node (the play alone 0.42, the stuck hunt 0.37 and 0.32), the door shut at each, so a check, or a room, that wants a pair level at the start is fragile. **A slab in a pan weighs where the
   pan is:** with the pool of the other pan within a tenth of it the door stands at 0.46 to 0.48, and burnt, the slab's water leaks and the door
   is open (0.9) in 6.7 to 8.8 s; `back: null` on it, or its water falls back as rain into the pan and weighs again. A gem beyond the exit's box is
   not taken: touching it ends the game.
@@ -870,12 +870,13 @@ Every path a new thing can reach:
   starts over five shapes, because with no direction held `stepPlayer` takes `T.frictionGround` (1,100 px/s a second) or `T.frictionAir` (150) off the
   body each step and the water gives it at most 1.5 times `wet` of its speed a second: half under in water at 100 px/s a body went 1.3 px/s (Node) and 1.1
   (GPU). With `frictionGround` 0 it was 43.5 px/s in Node and 5 of 5 rode the channel as drawn on the GPU. **The rule:** `PACK` has `grip`, 1, and the keel
-  multiplies it by nothing; the friction of a body holding no direction is scaled by `1 - (1 - grip) * min(1, wet / T.keelWet)` (`T.keelWet` 0.5, on the
-  panel), so a body half under is not held at all and one wet to the ankle is held a little less. With no keel `grip` is one and the game is step for step
+  multiplies it by nothing; the friction of a body holding no direction is scaled by `1 - (1 - grip) * min(1, wet / T.keelWet)` (`T.keelWet` 0.25, on the
+  panel), so a body a quarter under is not held at all and one wet to the ankle is held a little less. With no keel `grip` is one and the game is step for step
   what it was (`tools/kinds/keel.mjs` reads the old `src/game.js` from git); dry, and with a direction held, nothing is read. In Node half under at 100 px/s a
   body goes 35 px/s or more (49 after three seconds), and a walk held against 280 px/s, wholly under, gains what it did without the keel. **On the GPU,
-  `node tools/ride.mjs --channel first --gift keel`, no `--tune`:** 20 of 20 reached the foot, in 72.6 / 82.4 / 98.8 s (least / median / most). The other
-  channels, 20 starts each, barred nothing: `sill1` 0 of 20 (stopped on the first shelf, afloat, 1.9 to 4.1 px moved in the last 20 s), `deep2` 0 of 20 (stopped on the second shelf, wet 0.9),
+  `node tools/ride.mjs --channel first --gift keel`, no `--tune`:** 20 of 20 reached the foot, in 25.9 / 30.3 / 39.5 s (least / median / most). **The threshold was a half as first built** and the same 20 took 72.6 / 82.4 / 98.8 s: the stream there is half a tile deep and wets a standing body by about three tenths, so the ground still held it in part
+  wherever the water was no deeper; at a quarter 6 of 6 took 27.6 / 30.2 / 32.1 s and at a tenth 21.2 / 23.8 / 30.2 s (`--tune keelWet=`), beside 27.0 with no friction at all. The other
+  channels, 20 starts each, read at a half and not again at a quarter, barred nothing: `sill1` 0 of 20 (stopped on the first shelf, afloat, 1.9 to 4.1 px moved in the last 20 s), `deep2` 0 of 20 (stopped on the second shelf, wet 0.9),
   `roof2` 0 of 20 (stopped on the first shelf against the roof, 16 px/s), `roof3` 4 of 20 (94.1 / 102.8 / 118.9 s); a stream a body is carried by is a shallow one, the keel does not lift or float a body. **What keeps a gift that moves a player from stranding one** is said in `src/parts/upgrade.js`:
   only a body that holds no direction is moved, so any player can take the game as it was by holding one, and the proof feels no water. A body is carried
   along a floor and down a fall and not upward.

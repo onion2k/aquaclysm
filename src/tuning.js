@@ -53,8 +53,9 @@ export const T = {
   buoyancy: 1.4,
   waterDrag: 3,
   // The keel (src/parts/upgrade.js): the share of wetness at which the ground and the air hold a body that holds no direction no more at
-  // all. Under it they hold it less the wetter it is, so half under a body is carried by a stream and a body only wet to the ankle is not.
-  keelWet: 0.5,
+  // all. Under it they hold it less the wetter it is. A quarter: a stream half a tile deep wets a standing body by about three tenths, and
+  // at a half the body was let go only in the deeper stretches (a made-up channel ridden in 82 s by the median, 30 s at a quarter, 24 at a tenth).
+  keelWet: 0.25,
 
   // Mechanisms. Needs are in particles.
   bucketNeed: 1150,
