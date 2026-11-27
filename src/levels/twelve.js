@@ -144,6 +144,20 @@ function build() {
     const sy = F[k] + 3;
     parts.pipes.push({ kind: 'pipe', id: `pipe${k}`, mouth: { x: mx, y: F[k], w: 6, h: 1 }, spout, path: [{ x: b.o0, y: sy }, { x: sx, y: sy }, { x: sx, y: F[k] - 1 }], ...(pump ? { pump } : {}), ...(rate ? { rate } : {}) });
   };
+  // Two drains in the floor of room k, on the run from the pipe's mouth to the hole in that floor which is the top of the lock below (west of the
+  // mouth for the locks on the left, east for the locks on the right): three tiles a tile past the mouth, and two a tile short of the hole, which
+  // give back to the tank what the stream splashes over the floor or lets creep along it (level five's count is in the header).
+  const guard = (k, b) => {
+    const mx = b.o0 - 2;
+    const west = L[k - 1] < 30;
+    if (west) {
+      drain(mx - 4, mx - 2, F[k]);
+      drain(L[k - 1] + 5, L[k - 1] + 6, F[k]);
+    } else {
+      drain(mx + 7, mx + 9, F[k]);
+      drain(L[k - 1] - 3, L[k - 1] - 2, F[k]);
+    }
+  };
   const floatOf = (k, calls) => {
     const x0 = L[k];
     parts.floats.push({ kind: 'float', id: `float${k}`, x: x0, y: F[k] - BOX, w: 4, h: BOX, high: HIGH, low: LOW, ...(calls ? { calls } : {}) });
@@ -167,6 +181,7 @@ function build() {
     const b = tankOf(2, 'valve2');
     floatOf(2);
     pipeOf(2, b, 'float2', 'down', L[2], null);
+    guard(2, b);
     const g = AT.gap2;
     cut(g.x, g.y, g.x + 1, g.y + 4);
     drain(g.x, g.x + 1, g.y + 5);
@@ -177,6 +192,7 @@ function build() {
     const b = tankOf(3, 'valve3');
     floatOf(3, 'drain');
     pipeOf(3, b, null, 'down', L[3], 300);
+    guard(3, b);
     const f = AT.floor3;
     cut(f.x, F[3], f.x + f.w - 1, F[3] + 1);
     drain(f.x, f.x + f.w - 1, F[3] + 2);
@@ -191,6 +207,7 @@ function build() {
     const b = tankOf(4, 'lever3');
     floatOf(4);
     pipeOf(4, b, 'float4', 'left', L[4] + 3, null);
+    guard(4, b);
   }
   // 5. The tide fills the last lock: a basin under the tank's mouth, its floor a door over the mouth of the pipe, and a gap in the lock's floor.
   {
