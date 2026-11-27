@@ -1031,6 +1031,9 @@ baseline or a tolerance. Each was seen to fail with a bug put back.
   5 runs beside a play of level two on the same GPU, 35 ok and none failed, and again with that play at `--speed 1` (66 s by the wall, won at 64.2 s of the game, its 34 checks held), which was running at the start and at the end of all
   5 runs: 35 ok and none failed, so 10 runs beside a play in all (the first five with a play of four times speed that was over in 17 s and ran beside only the first two or three). No cause was found and nothing
   was mended: the failure of 2026-11-22 is not made to happen again, and which of the four it was is not known. No count here was made on a machine with nothing else on the GPU for all of it.
+  **The scales' swings are unsteady too, and are not mended:** "the pans swung full tilt to level and back three times throw out four in a hundred of their water or less" failed in the landing run of 2026-11-27 (90 out of 678)
+  and in one of 2026-11-18 (65 of 787). Alone on the GPU that day the branch that landed held 3 of 5 (95 and 39 out in the two that failed) and then, turn about with `main`, 10 of 10 beside `main`'s 15 of 15 in all (none over 8 out).
+  No cause is known; `plans/finale.md` has the count.
 - **Two liquid checks were unsteady on the GPU and are mended,** each by a fault of its own and not the GPU's. The
   ice's (4 runs in 5): a reading under its bar said to two places, and the bar asked again of what was said. The pipe's (1 in
   5; 1 in 10 counted on 2026-11-20): its made-up basin's walls were lower than its spout, and a splash over them lay on the
