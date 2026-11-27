@@ -4,7 +4,7 @@
 // the wet; and where the flame is on it, a sheen of water, a warm glow, and cracks. All of it is drawn from the field's own cells, so
 // a hole melted in it is a hole in the picture. Its rule is in `src/parts/ice.js`.
 import { CELL } from '../level.js';
-import { C, LIQUID } from '../palette.js';
+import { C, LIQUID, see } from '../palette.js';
 import { hash, seen, runs, outline } from './common.js';
 import rule from '../parts/ice.js';
 
@@ -16,9 +16,7 @@ const LIGHTS = {
   iceMelt: { radius: 28, strength: 0.6, shadow: 0, rgb: [1, 0.7, 0.4], cells: 40 },
 };
 
-// A palette colour with some of what is behind it let through, as glass is drawn, so the ice is
-// seen into: the wall behind it, and its own depth.
-const see = (hex, a) => `rgba(${parseInt(hex.slice(1, 3), 16)},${parseInt(hex.slice(3, 5), 16)},${parseInt(hex.slice(5, 7), 16)},${a})`;
+// The ice is drawn as glass is, with some of what is behind it let through (`see`): the wall behind it, and its own depth.
 // What each pixel of the ice is, by how far it is under the ice's open top, and its edges:
 //   1, 2   the top face: its hard white lip, and the band under it
 //   3      the first cell under the face, and the frozen ripples in wet ice

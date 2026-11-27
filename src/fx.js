@@ -18,36 +18,14 @@ import { CELL, sizeOf, SOLID_WATER, mulberry32 } from './level.js';
 import { PROBE, PROBES, TINT, hiddenOf } from './game.js';
 import { T } from './tuning.js';
 import { gather, effectsOf, partOf, answer } from './effects/index.js';
-import { LIQUID } from './palette.js';
-
-// The Sweetie 16 colours the pixel art in draw.js is drawn with. They are said again here
-// because draw.js keeps its own to itself, and a particle that is not one of them looks pasted on.
-const P = {
-  night: '#1a1c2c',
-  plum: '#5d275d',
-  red: '#b13e53',
-  orange: '#ef7d57',
-  yellow: '#ffcd75',
-  lime: '#a7f070',
-  green: '#38b764',
-  teal: '#257179',
-  navy: '#29366f',
-  blue: '#3b5dc9',
-  sky: '#41a6f6',
-  cyan: '#73eff6',
-  white: '#f4f4f4',
-  silver: '#94b0c2',
-  steel: '#566c86',
-  slate: '#333c57',
-  deep: '#232840',
-};
+import { C, LIQUID } from './palette.js';
 
 // The ramp of each particle water throws up (a drop, mist, a bubble) in a liquid's tones (`LIQUID` in src/palette.js): white, the pale band, the
 // body and the deep, as `drop`, `mist` and `bubble` have always gone in water's. They are said here once, for all three liquids.
 const wet = (t) => ({
-  drop: [P.white, t.band, t.band, t.body, t.body, t.deep],
-  mist: [P.white, P.white, t.band, t.body, t.deep],
-  bubble: [P.white, t.band, t.band, t.body],
+  drop: [C.white, t.band, t.band, t.body, t.body, t.deep],
+  mist: [C.white, C.white, t.band, t.body, t.deep],
+  bubble: [C.white, t.band, t.band, t.body],
 });
 const WET = { water: wet(LIQUID.water), yellow: wet(LIQUID.yellow), green: wet(LIQUID.green) };
 
@@ -118,14 +96,14 @@ export const FX = {
   // many pixels long each way, shrinking as it ages. `keep` marks the ones that take a place
   // in a full pool rather than being dropped.
   kinds: {
-    flame: { layer: 'front', gravity: 0, drag: 5, hit: 'die', ramp: [P.white, P.yellow, P.yellow, P.orange, P.orange, P.red, P.plum], big: 0.55, fat: 1 },
+    flame: { layer: 'front', gravity: 0, drag: 5, hit: 'die', ramp: [C.white, C.yellow, C.yellow, C.orange, C.orange, C.red, C.plum], big: 0.55, fat: 1 },
     ember: {
       layer: 'front',
       gravity: 240,
       drag: 1,
       hit: 'bounce',
       tail: true,
-      ramp: [P.white, P.yellow, P.yellow, P.orange, P.orange, P.red, P.plum],
+      ramp: [C.white, C.yellow, C.yellow, C.orange, C.orange, C.red, C.plum],
       glow: WARM,
     },
     smoke: {
@@ -133,13 +111,13 @@ export const FX = {
       gravity: -45,
       drag: 2.5,
       hit: 'none',
-      ramp: [P.steel, P.steel, P.slate, P.slate, P.slate, P.deep, P.deep],
+      ramp: [C.steel, C.steel, C.slate, C.slate, C.slate, C.deep, C.deep],
       big: 0.6,
       fat: 0.5,
       sway: 10,
       swayRate: 5,
     },
-    dust: { layer: 'front', gravity: 30, drag: 4, hit: 'none', ramp: [P.white, P.silver, P.silver, P.steel, P.steel, P.slate], big: 0.3, fat: 0.3 },
+    dust: { layer: 'front', gravity: 30, drag: 4, hit: 'none', ramp: [C.white, C.silver, C.silver, C.steel, C.steel, C.slate], big: 0.3, fat: 0.3 },
     drop: { layer: 'front', gravity: 420, drag: 0.4, hit: 'die', tail: true, ramp: WET.water.drop, big: 0.5, fat: 0.3 },
     mist: { layer: 'front', gravity: 160, drag: 3, hit: 'die', ramp: WET.water.mist },
     bubble: { layer: 'front', gravity: -90, drag: 3.5, hit: 'die', ramp: WET.water.bubble, big: 1, fat: 0.35, sway: 12, swayRate: 7 },
@@ -155,23 +133,23 @@ export const FX = {
       gravity: -60,
       drag: 2.5,
       hit: 'none',
-      ramp: [P.white, P.white, P.silver, P.silver, P.steel],
+      ramp: [C.white, C.white, C.silver, C.silver, C.steel],
       big: 0.6,
       fat: 0.7,
       sway: 8,
       swayRate: 4,
     },
-    sparkWarm: spark([P.white, P.yellow, P.yellow, P.orange, P.red, P.plum], WARM),
-    sparkCool: spark([P.white, P.white, P.cyan, P.sky, P.blue, P.navy], COOL),
-    sparkLime: spark([P.white, P.lime, P.lime, P.green, P.teal, P.navy], LIME),
-    ringWarm: ring([P.white, P.yellow, P.orange, P.red]),
-    ringCool: ring([P.white, P.cyan, P.sky, P.blue]),
-    ringLime: ring([P.white, P.lime, P.green, P.teal]),
-    flareWarm: flare([P.white, P.white, P.yellow, P.orange]),
-    flareCool: flare([P.white, P.white, P.cyan, P.sky]),
-    flareLime: flare([P.white, P.white, P.lime, P.green]),
-    glint: { layer: 'front', gravity: -20, drag: 2, hit: 'none', ramp: [P.white, P.cyan, P.white, P.yellow], cycle: 9, sway: 6, swayRate: 3 },
-    pollen: { layer: 'front', gravity: -14, drag: 2, hit: 'none', ramp: [P.yellow, P.lime, P.white, P.lime], cycle: 5, sway: 10, swayRate: 2 },
+    sparkWarm: spark([C.white, C.yellow, C.yellow, C.orange, C.red, C.plum], WARM),
+    sparkCool: spark([C.white, C.white, C.cyan, C.sky, C.blue, C.navy], COOL),
+    sparkLime: spark([C.white, C.lime, C.lime, C.green, C.teal, C.navy], LIME),
+    ringWarm: ring([C.white, C.yellow, C.orange, C.red]),
+    ringCool: ring([C.white, C.cyan, C.sky, C.blue]),
+    ringLime: ring([C.white, C.lime, C.green, C.teal]),
+    flareWarm: flare([C.white, C.white, C.yellow, C.orange]),
+    flareCool: flare([C.white, C.white, C.cyan, C.sky]),
+    flareLime: flare([C.white, C.white, C.lime, C.green]),
+    glint: { layer: 'front', gravity: -20, drag: 2, hit: 'none', ramp: [C.white, C.cyan, C.white, C.yellow], cycle: 9, sway: 6, swayRate: 3 },
+    pollen: { layer: 'front', gravity: -14, drag: 2, hit: 'none', ramp: [C.yellow, C.lime, C.white, C.lime], cycle: 5, sway: 10, swayRate: 2 },
     petal: {
       layer: 'front',
       gravity: 50,
@@ -179,7 +157,7 @@ export const FX = {
       hit: 'settle',
       keep: true,
       pick: true,
-      ramp: [P.red, P.orange, P.yellow, P.lime, P.white],
+      ramp: [C.red, C.orange, C.yellow, C.lime, C.white],
       flip: 7,
       sway: 26,
       swayRate: 4,
@@ -191,12 +169,12 @@ export const FX = {
       hit: 'settle',
       keep: true,
       pick: true,
-      ramp: [P.red, P.orange, P.yellow, P.lime, P.green, P.sky, P.cyan, P.white, P.blue],
+      ramp: [C.red, C.orange, C.yellow, C.lime, C.green, C.sky, C.cyan, C.white, C.blue],
       flip: 9,
       sway: 34,
       swayRate: 5,
     },
-    portal: { layer: 'front', gravity: -30, drag: 1, hit: 'none', ramp: [P.white, P.lime, P.lime, P.green, P.teal] },
+    portal: { layer: 'front', gravity: -30, drag: 1, hit: 'none', ramp: [C.white, C.lime, C.lime, C.green, C.teal] },
   },
 };
 
@@ -671,7 +649,7 @@ export function createFx() {
         const sy = Math.floor(moteY[i]) - cam.y;
         if (sx < 0 || sy < 0 || sx >= w || sy >= h) continue;
         const turn = Math.sin(clock * 1.3 + i * 5.1);
-        ctx.fillStyle = turn > 0.85 ? P.silver : turn > 0.2 ? P.steel : P.slate;
+        ctx.fillStyle = turn > 0.85 ? C.silver : turn > 0.2 ? C.steel : C.slate;
         ctx.fillRect(sx, sy, 1, 1);
       }
 

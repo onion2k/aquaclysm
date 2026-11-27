@@ -456,6 +456,12 @@ check('nothing throws while drawing', !problems.has('throw'), problems.get('thro
 check('every rectangle and copy is at whole pixels', !problems.has('fraction'), problems.get('fraction'));
 check('nothing empty is drawn', !problems.has('empty'), problems.get('empty'));
 check('every colour is the palette', !problems.has('colour'), problems.get('colour'));
+{
+  const keysOf = new Map();
+  for (const [k, v] of Object.entries(C)) keysOf.set(v.toLowerCase(), [...(keysOf.get(v.toLowerCase()) ?? []), k]);
+  const doubled = [...keysOf.values()].filter((ks) => ks.length > 1).map((ks) => ks.join(' = '));
+  check('no two keys of the palette are one colour', !doubled.length, doubled.length ? doubled.join('; ') : `${Object.keys(C).length} keys`);
+}
 check('images are copies of canvases the drawing made, unscaled and inside them', !problems.has('image'), problems.get('image'));
 check('every save has its restore', !problems.has('stack'), problems.get('stack'));
 check('the game is never written to', !problems.has('write'), problems.get('write'));

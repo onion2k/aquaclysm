@@ -7,7 +7,7 @@
 // part's picture gives. How the game is played is shown on the walls of the first level (the
 // `mural` kind), never said here.
 import * as PICTURES from './pictures/index.js';
-import { C } from './palette.js';
+import { C, see } from './palette.js';
 import { drawText, textWidth, centred, eachCell } from './font.js';
 import { sprite, GEM, GEM_KEY, GOLD, GOLD_SMALL, GOLD_KEY, FLOWER, PLANT_KEY } from './draw.js';
 import { SHELL, PER_PAGE } from './shell.js';
@@ -85,7 +85,7 @@ function say(ctx, s, x, y, color, scale = 1) {
 
 // A plate behind a line of text, as wide as the text and a pixel or two over.
 function plate(ctx, x, y, w, h, alpha = 0.86) {
-  ctx.fillStyle = `rgba(26,28,44,${alpha})`;
+  ctx.fillStyle = see(C.night, alpha);
   ctx.fillRect(x, y, w, h);
 }
 
@@ -95,7 +95,7 @@ function shade(ctx, y0, y1, dark, light) {
   for (let y = y0; y < y1; y += step) {
     const k = (y - y0) / (y1 - y0);
     const a = dark + (light - dark) * k;
-    ctx.fillStyle = `rgba(11,12,20,${a.toFixed(3)})`;
+    ctx.fillStyle = see(C.pitch, a.toFixed(3));
     ctx.fillRect(0, y, ctx.canvas.width, step);
   }
 }
@@ -261,7 +261,7 @@ function drawName(ctx, ui) {
   const sw = w + 28;
   const sy = y0 - 10;
   const sh = h + 20;
-  ctx.fillStyle = 'rgba(11,12,20,0.78)';
+  ctx.fillStyle = see(C.pitch, 0.78);
   ctx.fillRect(sx, sy, sw, sh);
   ctx.fillStyle = C.slate;
   ctx.fillRect(sx, sy, sw, 1);
@@ -290,7 +290,7 @@ function drawName(ctx, ui) {
   else ctx.fillRect(dx, Math.round(py + 6 + (drip - 0.35) ** 2 * 220), 1, 2);
 
   // A long soft shadow, then a hard outline a pixel round, so the name sits off the level.
-  ctx.fillStyle = 'rgba(11,12,20,0.55)';
+  ctx.fillStyle = see(C.pitch, 0.55);
   for (const [x, y] of cells) ctx.fillRect(x + 3, y + 5, s, s);
   ctx.fillStyle = C.pitch;
   for (const [x, y] of cells) ctx.fillRect(x - 1, y - 1, s + 2, s + 2);
@@ -323,9 +323,9 @@ function drawName(ctx, ui) {
       }
     }
     // A bevel: a lit edge on top and a dark one at the foot of every cell that ends there.
-    ctx.fillStyle = 'rgba(244,244,244,0.35)';
+    ctx.fillStyle = see(C.white, 0.35);
     ctx.fillRect(x, y, s, 1);
-    ctx.fillStyle = 'rgba(11,12,20,0.35)';
+    ctx.fillStyle = see(C.pitch, 0.35);
     ctx.fillRect(x, y + s - 1, s, 1);
   }
   // A rivet on every other cell, in a fixed pattern so it does not crawl.
@@ -369,7 +369,7 @@ export const PAIRS = [
 // A button the screens draw: a dark plate with a rim, lit (a yellow rim on the deep blue) when it
 // is the one chosen or the one to press first, and dim (steel) when it cannot be pressed yet.
 function button(ctx, x, y, w, h, { lit = false, dim = false, rim = null } = {}) {
-  ctx.fillStyle = lit ? C.deep : 'rgba(11,12,20,0.9)';
+  ctx.fillStyle = lit ? C.deep : see(C.pitch, 0.9);
   ctx.fillRect(x, y, w, h);
   ctx.fillStyle = rim ?? (dim ? C.slate : lit ? C.yellow : C.steel);
   ctx.fillRect(x, y, w, 1);
@@ -516,7 +516,7 @@ const splitName = (g, i) => g.level?.splits?.[i]?.say ?? '';
 function drawPause(ctx, g, ui, targets) {
   const W = ctx.canvas.width;
   const H = ctx.canvas.height;
-  ctx.fillStyle = 'rgba(11,12,20,0.72)';
+  ctx.fillStyle = see(C.pitch, 0.72);
   ctx.fillRect(0, 0, W, H);
   centred(ctx, 'PAUSED', HUD.pausedY, C.white, 4);
   const items = [
@@ -548,12 +548,12 @@ function drawCleared(ctx, g, ui, targets) {
   const W = ctx.canvas.width;
   const H = ctx.canvas.height;
   const k = ease(ui.since / HUD.slideTime);
-  ctx.fillStyle = `rgba(11,12,20,${(0.55 * k).toFixed(3)})`;
+  ctx.fillStyle = see(C.pitch, (0.55 * k).toFixed(3));
   ctx.fillRect(0, 0, W, H);
   const { panelW: pw, panelH: ph } = HUD;
   const px = Math.round((W - pw) / 2);
   const py = Math.round(HUD.panelY + (1 - k) * HUD.slide);
-  ctx.fillStyle = 'rgba(26,28,44,0.94)';
+  ctx.fillStyle = see(C.night, 0.94);
   ctx.fillRect(px, py, pw, ph);
   ctx.fillStyle = C.slate;
   ctx.fillRect(px, py, pw, 1);
