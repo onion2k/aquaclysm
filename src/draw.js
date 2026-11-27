@@ -20,7 +20,7 @@
 // so the same states draw the same picture.
 import { TILE, CELL, ROCK, METAL, GLASS, GRATE, DRAINPIT, LIP, HATCH, EMPTY } from './level.js';
 import { T } from './tuning.js';
-import { C } from './palette.js';
+import { C, see } from './palette.js';
 import * as PICTURES from './pictures/index.js';
 import { placeOf } from './pictures/place.js';
 import { skyOf, sunny } from './places.js';
@@ -650,9 +650,9 @@ export function createArt(level) {
           }
         }
       } else if (t === GLASS) {
-        x.fillStyle = 'rgba(148,176,194,0.28)';
+        x.fillStyle = see(C.silver, 0.28);
         x.fillRect(px, py, TILE, TILE);
-        x.fillStyle = 'rgba(244,244,244,0.55)';
+        x.fillStyle = see(C.white, 0.55);
         x.fillRect(px + 1, py, 1, TILE);
         x.fillStyle = C.silver;
         if (at(tx, ty - 1) !== GLASS) x.fillRect(px, py, TILE, 1);

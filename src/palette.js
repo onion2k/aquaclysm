@@ -69,6 +69,10 @@ export const C = {
   leather: '#6e4023',
 };
 
+// A palette colour with some of it let through, as glass is drawn, written as the rgba() a canvas takes. The alpha is said as it is
+// to be written, so `see(C.night, 0.5)` and a computed `see(C.night, a.toFixed(3))` are both exactly what rgba() spelt out would be.
+export const see = (hex, a) => `rgba(${parseInt(hex.slice(1, 3), 16)},${parseInt(hex.slice(3, 5), 16)},${parseInt(hex.slice(5, 7), 16)},${a})`;
+
 // The three liquids, each in the tones the liquid's drawing uses (`BODY` and `POINTS` in src/liquid.js): its body, its deep (the colour
 // of still water under nine and eighteen pixels of itself) and the pale band under its surface, which also dresses its spray and its
 // droplets. The line where it meets the air is the same white for all of them. Water is the blue it has always been, the Sweetie 16's
