@@ -51,6 +51,13 @@
 //     starts), 1.06 to 1.20 at the end of forty plays. One drain by the mouth let a splash over it (4 to 236 lost). A tank a third bigger and no drain
 //     lost more the longer it ran (1,070 to 2,048 in two minutes; the lock at 0.88 to 1.09), and a lower line on the basin's float (0.5) made more tides
 //     and more splash (0.45 to 0.82). Not closed: a particle every five seconds or so still falls down the shaft.
+//   - Counted with tools/water.mjs (2026-11-27, GPU, each room begun alone from its kept stage with no block set in its own lock): the tank of room two put 22,
+//     177 and 553 particles into the first lock's shaft by two, five and twelve minutes (the hole is 17 tiles from its stream), and rooms three and four put in
+//     none of theirs (0 of 2,808 each in twelve minutes), so the rule in lintLevel, which speaks of all three, is a rule about the tiles and not a count of
+//     each room. All three floors have the fifth room's two drains now (three tiles a tile past the pipe's mouth, two a tile short of the hole): room two 0, 0
+//     and 2 at the same minutes. The fifth room, left to run with no block, had 67 of its 4,056 down the shaft at five minutes, 162 at fifteen, 324 at thirty
+//     and 535 at sixty (an eighth), ten a minute over the first half hour and seven over the second; and a block set at sixty minutes still brought the last lock to 0.90 to 0.91 of its box in
+//     6 seconds and the player to the terrace, 3 starts of 3 (`TWELVE_HOLD=3600`, the play begun from "the lever thrown").
 //   - The last lock rises to its overflow and not to a line: nothing pumps it, so it takes the tank a basin at a time until it runs out of the `DRAINPIT`
 //     eighteen tiles up its far wall, which is thereby measured (the lock reads 1.2 at the most and settles at 1.04 to 1.09, the excess back in the tank),
 //     and the tide stops when the basin can no longer be brought to its own line, with what it then holds left in it (0.61 to 0.90 of its box in the
@@ -144,6 +151,20 @@ function build() {
     const sy = F[k] + 3;
     parts.pipes.push({ kind: 'pipe', id: `pipe${k}`, mouth: { x: mx, y: F[k], w: 6, h: 1 }, spout, path: [{ x: b.o0, y: sy }, { x: sx, y: sy }, { x: sx, y: F[k] - 1 }], ...(pump ? { pump } : {}), ...(rate ? { rate } : {}) });
   };
+  // Two drains in the floor of room k, on the run from the pipe's mouth to the hole in that floor which is the top of the lock below (west of the
+  // mouth for the locks on the left, east for the locks on the right): three tiles a tile past the mouth, and two a tile short of the hole, which
+  // give back to the tank what the stream splashes over the floor or lets creep along it (level five's count is in the header).
+  const guard = (k, b) => {
+    const mx = b.o0 - 2;
+    const west = L[k - 1] < 30;
+    if (west) {
+      drain(mx - 4, mx - 2, F[k]);
+      drain(L[k - 1] + 5, L[k - 1] + 6, F[k]);
+    } else {
+      drain(mx + 7, mx + 9, F[k]);
+      drain(L[k - 1] - 3, L[k - 1] - 2, F[k]);
+    }
+  };
   const floatOf = (k, calls) => {
     const x0 = L[k];
     parts.floats.push({ kind: 'float', id: `float${k}`, x: x0, y: F[k] - BOX, w: 4, h: BOX, high: HIGH, low: LOW, ...(calls ? { calls } : {}) });
@@ -167,6 +188,7 @@ function build() {
     const b = tankOf(2, 'valve2');
     floatOf(2);
     pipeOf(2, b, 'float2', 'down', L[2], null);
+    guard(2, b);
     const g = AT.gap2;
     cut(g.x, g.y, g.x + 1, g.y + 4);
     drain(g.x, g.x + 1, g.y + 5);
@@ -177,6 +199,7 @@ function build() {
     const b = tankOf(3, 'valve3');
     floatOf(3, 'drain');
     pipeOf(3, b, null, 'down', L[3], 300);
+    guard(3, b);
     const f = AT.floor3;
     cut(f.x, F[3], f.x + f.w - 1, F[3] + 1);
     drain(f.x, f.x + f.w - 1, F[3] + 2);
@@ -191,6 +214,7 @@ function build() {
     const b = tankOf(4, 'lever3');
     floatOf(4);
     pipeOf(4, b, 'float4', 'left', L[4] + 3, null);
+    guard(4, b);
   }
   // 5. The tide fills the last lock: a basin under the tank's mouth, its floor a door over the mouth of the pipe, and a gap in the lock's floor.
   {

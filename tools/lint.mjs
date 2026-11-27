@@ -12,6 +12,7 @@
 import './steady.mjs';
 import { LEVELS, checkLevel, lintLevel, climb, floats, BUDGET, POUR } from '../src/levels/index.js';
 import { CASES } from './lint/levels.js';
+import { farRoom } from './lint/film.js';
 import * as KINDS from '../src/parts/index.js';
 
 let failed = 0;
@@ -39,6 +40,7 @@ for (const c of CASES.filter((c) => c.carrier)) {
   const said = lintLevel(c.make(false), without).find((s) => /is fed by nothing/.test(s));
   check(`${c.rule} (${c.holder}): only by its carries, since with ${c.carrier.join(' and ')}'s left out the level put right is fed by nothing`, !!said, said ?? 'nothing said of it');
 }
+check('a hole in the floor past a run of where a tank'+"'"+'s stream lands is not said', lintLevel(farRoom()).length === 0, lintLevel(farRoom()).join(' / '));
 const holders = new Set(CASES.map((c) => c.holder));
 const linted = Object.entries(KINDS).filter(([, k]) => k.lint).map(([name]) => name);
 check('every kind with a lint has a rule broken here', linted.every((k) => holders.has(k)), `kinds that lint: ${linted.join(', ')}`);

@@ -1,6 +1,6 @@
 # The finale: Sluice, and the loose ends
 
-State: building, part 4 of 11.
+State: building, part 7 of 11.
 
 Agreed by the user in plan mode on 2026-11-27, drawn up that day from `main` at `4d62126` on Fable 5.2 (the house rule says a plan is
 made on `opus`; the session could not change its model, said so, and the user did not switch). The user asked for "planning the last
@@ -36,9 +36,9 @@ Decided by me, each sayable no:
 
 - [x] W. Written down, and the books put straight (2026-11-27)
 - [x] T. The water count: a tool that says where each tank's water lies (2026-11-27)
-- [ ] L12. Tidewater: every room's water counted, the lesson made a rule, the leaks closed
-- [ ] K. Two checks that fail now and then: the tipper's fifth throw, the scales' "none is lost"
-- [ ] C. Colours said once (`plans/bright.md` part 5)
+- [x] L12. Tidewater: every room's water counted, the lesson made a rule, the leaks closed (2026-11-27)
+- [x] K. Two checks that fail now and then: the tipper's fifth throw, the scales' "none is lost" (2026-11-27)
+- [x] C. Colours said once (`plans/bright.md` part 5) (2026-11-27)
 - [ ] H. The hunts and looks not on record, levels eleven to sixteen
 - [x] M. The ride measured, before a room of Sluice is drawn (2026-11-27)
 - [ ] R. The ride's rule: the keel, a gift that lets a stream carry a standing body
@@ -51,6 +51,18 @@ on Sonnet in a worktree and a port of its own, each writing scratch files under 
 run with nothing else on the GPU**. L12, K and C are merged into one branch and held by one landing run; H and M land when green.
 L17 is cut when T, L12, M and R have landed. Whoever merges replays what a builder hands back before it lands, pushes `main` (a public
 deploy), then reads the live `sw.js` and runs `node tools/offline/dry.mjs --at https://aqua.ooer.com/`. A builder never pushes.
+
+**L12, K and C landed together on 2026-11-27,** as one branch held by one landing run (52 min 38 s on the GPU, after 28 minutes in the
+builders' queue): 33 of its 34 checks held, all sixteen plays among them, and `kind:scales` failed, not in the leak K split but in the
+swings before it ("at the tuning's speed, 40 pixels a second, the pans swung full tilt to level and back three times throw out four in
+a hundred of their water or less": 90 out of 678). Run again alone, the pour by itself: the branch 3 of 5 (95, 0, 21, 39 and 0 out) and
+`main` 5 of 5 (0, 1, 7, 0, 3), the branch's five first and a builder's quick check starting a minute into them; then turn about, ten
+each, the load printed beside every run (1.6 to 11): the branch 10 of 10 (2, 8, 1, 2, 2, 0, 0, 4, 0, 0 out) and `main` 10 of 10 (1, 0,
+0, 0, 2, 0, 0, 0, 0, 0). So 13 of 15 against 15 of 15 alone, and nothing between them counted turn about. The user, told of the failure,
+said "If it holds alone, push it"; it was pushed on the turn-about count. **Not known:** what made the swings throw out a tenth of
+their water three times in sixteen (the same check did so in a landing run on 2026-11-18, 65 of 787); the two failures alone were
+not under the highest load seen, and nothing the branch changes is read by the pans or the liquid. **The queue cost hours:** one
+command at a time across four builders, the reruns waited 120 and 88 minutes for 6 and 13 minutes of running.
 
 ### W. Written down
 
@@ -104,6 +116,19 @@ What three builders each wrote and threw away (twelve, fifteen, sixteen), kept. 
   what was tried is said (already tried and no mend: one drain, a bigger tank, a lower line on the basin's float).
 - **Proved by:** `node tools/lint.mjs`, `node tools/reach.mjs --level twelve`, the play 20 of 20 at `--speed 4` and once at
   `--speed 1` on the GPU, the stuck hunt along the play with its table read, `npm run land`.
+- **Built 2026-11-27.** Counted with T, each room alone from its kept stage with no block: room two lost 22, 177 and 553 of its tank
+  down the first lock's shaft at 2, 5 and 12 minutes, and 0, 0 and 2 with the fifth room's two drains in its floor; rooms three and
+  four lost none, before or after (0 of 2,808 in twelve minutes), and have the drains all the same. The fifth room, no block, lost 67,
+  162, 324 and 535 of 4,056 at 5, 15, 30 and 60 minutes (about ten a minute, then seven), and the bar held 3 starts of 3: a block set
+  at sixty minutes brought the last lock to 0.90 to 0.91 of its box in 6.1 to 6.3 s and the player to the terrace. The play held 20
+  of 20 at speed 4 (won in 250.5 to 276.4 s) and once at speed 1 (267.9 s); the hunt found nothing in seven stages, 576 places.
+  **The rule is drawn from the tiles,** as the plan allowed: the flood follows water at its slowest and the film crosses the walls of
+  the pit a stream lands in. As the builder wrote it, it spoke of six other levels (one, three, seven, eight, nine, ten) and turned
+  the quick check red; the merger narrowed it to a hole that keeps what falls down it (one the source's own flood does not come
+  down, with no drain and no carrier's mouth at its foot), and every level is silent, twelve as it was still spoken of for rooms two
+  and three. **What this plan had wrong:** the holes are 17, 19 and 19 tiles from where each stream lands, not 14 and 17 from a
+  pipe's mouth, and only room two leaked. **Not known:** the six other levels' holes were judged by their tiles and not counted on
+  the liquid; the fifth room's leak is not closed, and past an hour is not counted.
 
 ### K. Two unsteady checks
 
@@ -114,6 +139,12 @@ What three builders each wrote and threw away (twelve, fifteen, sixteen), kept. 
 - **The scales** (`tools/kinds/scales/liquid.mjs:380`): one check asks four things. It is split into four, each named, so a failure
   says which; then 20 runs alone and 5 beside a play. A cause found is mended; none found is said with the counts.
 - `CLAUDE.md` "What is not held": both entries rewritten with the counts.
+- **Built 2026-11-27.** The tipper, alone on the GPU: 20 runs and one of ten throws, none failed; 16 of the 20 read the same five
+  shares (12, 6, 17, 11, 9 per cent), and over all of them the third throw read 17 as often as the fifth did, so the fifth is the tail
+  of one spread and the bar is the median under 15 per cent with none over 30 (`GAP`), seen to fail with the last throw read as if
+  half had dropped at the pivot (`K_BUG=pivot`: 54 per cent). The scales' check is four, each named: 20 runs of 20 alone and 10
+  beside a play of level two held, and no cause was found. **Not known:** why the tipper read 21 per cent in two landing runs, which
+  of the scales' four failed on 2026-11-22, and the 21 runs were about three trajectories and not 21 independent ones.
 
 ### C. Colours said once
 
@@ -123,6 +154,8 @@ What three builders each wrote and threw away (twelve, fifteen, sixteen), kept. 
   `src/settings-screen.js` (3) and `src/draw.js` (2) are made from `C` with it; `src/fx.js` loses its seventeen and reads `C`. `src/panel.js` is not touched.
 - **Proved by:** `tools/drawn.mjs` gains "no two keys of the palette are one colour", seen failing with a key doubled;
   `node tools/lens.mjs --gpu --against 4d62126` the same to the pixel; `shapes`, `sparks`, `hear` green; `npm run land`. `plans/bright.md` box 5 ticked.
+- **Built 2026-11-27,** as written: `see` is the palette's, and the readouts, the settings screen, the stage and the sparks read `C`.
+  The lens against `4d62126` was the same to the pixel in the builder's run, and the new check failed with a key doubled.
 
 ### H. Hunts and looks not on record
 

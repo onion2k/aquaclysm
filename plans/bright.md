@@ -1,6 +1,6 @@
 # Bright: the title picture while it loads, the name Aquaclysm, and sun outside with lamps inside
 
-State: parked, eight of its nine parts are on `main` and part 5, colours said once, is not built.
+State: done, 2026-11-27: part 5, colours said once, was built as part C of `plans/finale.md`.
 
 Read against `main` on 2026-11-18. The eight landed on 2026-11-15, the last at `9945805`. Part 5 is as it was: `src/fx.js` still keeps a palette of its own, `createLiquid` takes no colours, and the `rgba()` written where it is used is still there. The three faults of Floodgate's shaft this line used to speak of are overtaken: the shaft was rebuilt without the freeze tool on 2026-11-18 (`2d568a5`, `plans/playtest.md`), so what is said below of a frost press in it is how it was.
 
@@ -249,7 +249,7 @@ needs from the mock.
 - [x] 2. The name. `tools/phone.mjs`, `tools/house.mjs`.
 - [x] 3. The look sheet, put to the user: D chosen, with sun outside and lamps inside.
 - [x] 4. The pass for parts 1 and 2: `npm run full`, the mutations, the pictures.
-- [ ] 5. Colours said once. `tools/drawn.mjs`, `tools/lens.mjs --gpu --against 042090e`.
+- [x] 5. Colours said once (2026-11-27, as part C of `plans/finale.md`). `tools/drawn.mjs`, `tools/lens.mjs --gpu --against 4d62126`.
 - [x] 6. A level's `sky`. `daylightAt` in Node, the lint rule, `tools/rules.mjs`.
 - [x] 7. The sunny world, drawn once. `tools/drawn.mjs`.
 - [x] 8. Daylight in the post pass, and level one shown to the user. `tools/lens.mjs`.
