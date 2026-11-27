@@ -1011,7 +1011,7 @@ baseline or a tolerance. Each was seen to fail with a bug put back.
   **The scales' "none of its water is lost"** failed once in a landing run that day and held 3 of 3 alone. It asked four things at once; it is now four checks, each named
   (`leak: no particle has gone from the level`, `every particle laid is still counted`, `none lies in a solid at the end`, `none lay in a solid beyond the pan floor's own row`). Counted on the GPU on 2026-11-27:
   20 runs alone of `node tools/kinds/scales/liquid.mjs --gpu --only leak`, 140 ok and none failed (930 laid and 930 counted every run, 0 gone, 0 in a solid, level 16.9 to 20.8 s after the tank shut);
-  5 runs beside a play of level two on the same GPU, 35 ok and none failed, and again with that play at `--speed 1` (66 s by the wall, won at 64.2 s of the game, its 17 checks held), which was running at the start and at the end of all
+  5 runs beside a play of level two on the same GPU, 35 ok and none failed, and again with that play at `--speed 1` (66 s by the wall, won at 64.2 s of the game, its 34 checks held), which was running at the start and at the end of all
   5 runs: 35 ok and none failed, so 10 runs beside a play in all (the first five with a play of four times speed that was over in 17 s and ran beside only the first two or three). No cause was found and nothing
   was mended: the failure of 2026-11-22 is not made to happen again, and which of the four it was is not known. No count here was made on a machine with nothing else on the GPU for all of it.
 - **Two liquid checks were unsteady on the GPU and are mended,** each by a fault of its own and not the GPU's. The
