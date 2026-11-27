@@ -1,6 +1,8 @@
 # Great: the road from a good level to a great game
 
-State: building, part 19 of 23.
+State: building, part 23 of 23.
+
+Brought up to date on 2026-11-27 (`plans/finale.md`, part W): sixteen levels are on `main`, so the two boxes for faster levels and for levels four to ten are ticked, each with what it leaves. The phone pass is the one box open, and it waits on the user and a phone (`plans/installed.md` part 5). The paragraph below is as it was read on 2026-11-18.
 
 Read against `main` on 2026-11-18. Passes 1 to 5 have landed: pass 4 with level three on 2026-11-14 (`2df7d35`) and pass 5 the same day (`271e9a2`). The branch `juice` is gone: `main` was brought up to it on 2026-11-14 at the user's word ("commit and push everything to main now", `27e7a05`). Comfort and access was ticked on 2026-11-18 from `plans/finish.md`, whose five parts landed (`2bcb81a` the last merge). Three boxes stay open, each partly done: faster levels (the tools landed, the rooms were set aside, and five levels of the ten exist), levels four to ten (four and five landed, with the kinds for the two after; the rest is paused by the user's word), and the phone pass (built as far as it can be without a phone, and no phone has tried it). The freeze tool, ticked below as Z, was taken out again on 2026-11-18 (`plans/playtest.md`), so the game has four controls. Landed since this was written: `plans/bright.md` but for one part, `plans/watch.md` and `plans/playtest.md`. In hand: `plans/tall.md`, which makes levels six and seven, and lays them and every level after them out tall.
 
@@ -104,14 +106,14 @@ rule lives in one file. This pass makes room.
 
 ### Faster levels (`plans/faster-levels.md`, planned)
 
-- [ ] Asked for by the user on 2026-11-13: at least ten levels eventually, each made and
+- [x] (Ticked 2026-11-27: sixteen levels are built, with the tools at speed, the play begun at a stage, one pilot and the rules; the rooms were set aside, `plans/faster-levels.md` part B.) Asked for by the user on 2026-11-13: at least ten levels eventually, each made and
   proved far faster than the four hours levels two and three took. Tools at speed, a play
   that begins at a stage, rooms made once and used again, one pilot, the kit's lessons as
   rules. The user's order (2026-11-13): after pass 5. Levels four and five are built with it and timed.
 
 ### More levels (`plans/more-levels.md`, planned)
 
-- [ ] Levels four to ten, each with the new thing it teaches: the down burn (the user's
+- [x] (Ticked 2026-11-27: levels four to ten landed by 2026-11-21, `plans/eight-to-ten.md`; the sluice board became the treadle's door, and the level Sluice is L17 of `plans/finale.md`.) Levels four to ten, each with the new thing it teaches: the down burn (the user's
   "burn in place", made one control that also dives), the pipe and pump, the scales, the
   vine, a level cut out of ice, the float valve and a tide, the sluice board. Invented
   while the user was away, with their leave, and written so each can be said no to.
