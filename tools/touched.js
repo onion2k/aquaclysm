@@ -129,7 +129,9 @@ const RULES = [
   [/^src\/(?:worker|offline)\.js$|^tools\/ship\.mjs$|^tools\/offline\/dry\.mjs$/, () => ['offline'], 'the release, its worker and the page that keeps itself, in a page'],
   [/^tools\/offline\.mjs$/, () => [], 'a check in Node, which the quick check runs'],
   [/^netlify\.toml$/, () => [], "Netlify's own file, which no check runs"],
-  [/^tools\/(?:look|perf|pour|wander|water)\.mjs$|^tools\/perf\.json$/, () => [], 'a tool no check runs'],
+  [/^tools\/(?:look|perf|pour|wander|water|ride)\.mjs$|^tools\/perf\.json$/, () => [], 'a tool no check runs'],
+  // The ride (plans/finale.md, M): a body carried down a made-up channel by a stream, measured by hand on the GPU. No check runs it or parses its level.
+  [/^tools\/ride\//, () => [], 'the ride\'s made-up channel, which no check runs'],
   // The water count (tools/water/count.js) is read by the tool of that name and held in Node by tools/water/check.mjs, which the quick check runs.
   [/^tools\/water\//, () => [], 'a check in Node, which the quick check runs'],
   // The film tools (shoot, sheet, cut) read the game through a play and write only under tmp/film/; their own check, in Node and with

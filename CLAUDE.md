@@ -31,6 +31,9 @@ is being grown; _What is not held_ is long.
     node tools/lint.mjs       the kit's lessons as rules, in Node: each made-up level breaks one rule and is silent put
                               right. A real level meets the same rules through `checkLevel`, in about a twentieth of a second
     node tools/pour.mjs       what a tank's mouth pours, measured on the GPU; by hand, when the liquid's numbers change
+    node tools/ride.mjs       a body carried down a channel by a stream, measured by hand on the GPU in a made-up level (tools/ride/level.js, which no check parses):
+                              --channel <name> sets the player down at the head of the running stream, no control held, twenty starts, and says how many reach a
+                              box at the foot in 120 s, in how long, and where the rest stop; --list, --probe (the stream's depth alone), --shots <dir>
     node tools/golden.mjs     a recorded trace of level one, in Node; --check fails at the first step that differs, and
                               again with the placing control held through it
     node tools/down.mjs       the down burn, in Node: standing, falling, diving, and never a way up; with down unpressed
