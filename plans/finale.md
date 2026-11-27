@@ -1,6 +1,6 @@
 # The finale: Sluice, and the loose ends
 
-State: building, part 3 of 10.
+State: building, part 4 of 11.
 
 Agreed by the user in plan mode on 2026-11-27, drawn up that day from `main` at `4d62126` on Fable 5.2 (the house rule says a plan is
 made on `opus`; the session could not change its model, said so, and the user did not switch). The user asked for "planning the last
@@ -20,10 +20,15 @@ Chosen by the user on 2026-11-27:
   to work as first drawn), and Reservoir's own tanks from its fourth room on.
 - **An ending is decided after the user has played Sluice** (box E). Nothing of one is built before.
 - **The slow machine at the very end:** the full check, then levels eleven to seventeen played once each on the CPU adapter (box S).
+- **The way down is ridden, in Sluice only** ("Ride, in Sluice only", 2026-11-27, once M had measured that the game as it stood
+  carries nobody: 0 of 100). Offered beside it and not chosen: the way down flown, and the rule changed for every level. Part R.
 
 Decided by me, each sayable no:
 
-- **Sluice stays tall** (64 by 180), with no new kind and no new gift; it assumes the twin burner, the magnet and the ember.
+- **Sluice stays tall** (64 by 180), with no new kind; it assumes the twin burner, the magnet and the ember. "No new gift" stood
+  here until M: the ride the user chose is a fourth gift, the keel, taken on Sluice's terrace (part R).
+- **The ride's rule is a gift and not a flag on the level:** a level starts with what it assumes whatever the save says, so a gift
+  taken in Sluice is held in Sluice alone; and taken at the top, it leaves the climb as every other level plays.
 - **Sluice is built last,** after the tool, the lint and the ride's measurement it leans on.
 - **`plans/freeze.md` box C is dropped** (its plan is parked and its tool gone); `perf.mjs` is left as it is.
 
@@ -35,7 +40,8 @@ Decided by me, each sayable no:
 - [ ] K. Two checks that fail now and then: the tipper's fifth throw, the scales' "none is lost"
 - [ ] C. Colours said once (`plans/bright.md` part 5)
 - [ ] H. The hunts and looks not on record, levels eleven to sixteen
-- [ ] M. The ride measured, before a room of Sluice is drawn
+- [x] M. The ride measured, before a room of Sluice is drawn (2026-11-27)
+- [ ] R. The ride's rule: the keel, a gift that lets a stream carry a standing body
 - [ ] L17. Sluice: up, then the ride down
 - [ ] S. The slow machine: the full check, and eleven to seventeen played on the CPU adapter
 - [ ] E. The user plays Sluice, and says whether the game gets an ending
@@ -43,7 +49,7 @@ Decided by me, each sayable no:
 W is the planning session's. T is built first and lands alone. L12, K, C, H and M are then built side by side, each by a `builder`
 on Sonnet in a worktree and a port of its own, each writing scratch files under a name of its own; **a count that decides a bar is
 run with nothing else on the GPU**. L12, K and C are merged into one branch and held by one landing run; H and M land when green.
-L17 is cut when T, L12 and M have landed. Whoever merges replays what a builder hands back before it lands, pushes `main` (a public
+L17 is cut when T, L12, M and R have landed. Whoever merges replays what a builder hands back before it lands, pushes `main` (a public
 deploy), then reads the live `sw.js` and runs `node tools/offline/dry.mjs --at https://aqua.ooer.com/`. A builder never pushes.
 
 ### W. Written down
@@ -138,6 +144,45 @@ player takes half the water's mean speed, scaled by how much of their body is we
 - **20 of 20:** Sluice's way down is ridden, in a channel of that shape. **Fewer:** the figures go to the user before L17 is drawn;
   the standing fallback is the old plan's, the way down flown through the channel the player opened.
 - `tools/touched.js`: both among the tools no check runs.
+- **Built 2026-11-27.** No body was carried to the foot: 0 of 20 in each of five channels, 120 s of the game a start, on the GPU.
+  As drawn (shelves 14, 10, 16, 8, 12, the stream 0.4 to 0.7 tiles deep at about 100 px/s): all 20 on the second shelf, having taken
+  103 to 111 s over the first. A sill a tile high (1.7 to 1.8 deep, 7 to 11 px/s) and shelves of six with a sill of two (3.1 to 3.3
+  deep, 9 to 12 px/s): all 20 on the first shelf, afloat. A roof two tiles over the bed (104 to 155 px/s): 18 against the roof over
+  the first hole. A roof of three: spread over shelves one to four, one start as far as the fourth. With a tank of 3,000 a sill is
+  the only thing that makes depth and it makes a pond: no shape had depth and speed together.
+  **Why, read by the merger and stepped in Node:** with no direction held the game takes `T.frictionGround` (1,100 px/s a second) off
+  a standing body's speed each step and `T.frictionAir` (150) off a floating one's, and the water gives at most 1.5 times `wet` times
+  its speed a second: the ground holds unless the water runs at 733 px/s (the fastest fall is 280), and a float unless it is fast
+  and deep at once. `createGame` with a made-up reading, half under in water at 100 px/s: 1.3 px/s (the GPU: 1.1); with
+  `frictionGround` 0, 43.5. **And on the GPU with `--tune frictionGround=0`** (the flag is the merger's): 5 of 5 rode the channel as
+  drawn to its foot in 19.8 to 30.9 s, median 27.0. Friction was off on dry ground too in that probe, and it was five starts.
+  The user was asked and chose the ride in Sluice only: part R. The queue for the GPU cost this part hours (waits of 14 to 44
+  minutes a command once it was first come first served, and far longer before).
+
+### R. The ride's rule
+
+By the user's choice of 2026-11-27. A fourth gift, **the keel**: held, a stream carries a body that holds no direction. As the
+ember was added, and its commit is the pattern: `GIFTS` and the header of `src/parts/upgrade.js`, its picture and name in
+`src/pictures/upgrade.js`, its answer in `src/effects/upgrade.js`, a lesson in `src/pictures/mural.js`, the title's marks
+(`tools/house.mjs` holds three and will hold four), and a check of its own, `tools/kinds/keel.mjs`.
+
+- **The rule,** in `stepPlayer` (`src/game.js`), read as `g.kit.has('keel')`: with no direction held and the body wet, the ground
+  and the air hold it less the wetter it is, to nothing at a share of wetness that is a number of the gift's (lent to the panel
+  with the gifts' others). Dry, and with a direction held, the game is what it was. The builder may find another form; what holds
+  is below.
+- **Held in Node first, each seen failing** (`tools/kinds/keel.mjs`, on the ember's): without the keel the game is step for step
+  what it was, wet and dry, against `src/game.js` as it was before (the way `tools/down.mjs` does it); with it, a body standing
+  half under in water at 100 px/s goes 35 px/s or more with the stream, and one standing dry stops as it always did; a walk
+  against the fastest stream there is (280 px/s, wholly under) still makes headway; it is kept in a snapshot and put back and a
+  restart has not got it; a plinth gives it. `tools/golden.mjs`, `tools/jet.mjs`, `tools/down.mjs` and `tools/reach.mjs` unmoved.
+- **Then on the GPU,** with `tools/ride.mjs` given `--gift keel` (the made-up level assumes it) and no `--tune`: the channel as
+  drawn, 20 of 20 to the foot inside 120 s. The other four channels are run and said, and bar nothing. If the first is not 20 of
+  20 after three forms of the rule, the figures go to the user.
+- **The header of `upgrade.js` says a gift only ever adds.** The keel moves a player who stands in a stream: the sentence is put
+  right, and what keeps it from stranding anyone is said (a direction held is the game as it was, and the proof feels no water).
+- `CLAUDE.md`: _What the player holds_ says four gifts, and an Edge cases entry says what M and R measured.
+- Out of scope: any level (Sluice's plinth and its mural's place are L17's); the sound of a ride; a body carried upward.
+- Cost: `src/game.js` asks the landing run for every check, about an hour on the GPU.
 
 ### L17. Sluice: up, then the ride down
 
@@ -158,7 +203,10 @@ Brought up to what eleven to sixteen found (mine, sayable no):
   vessel and comes home. Open, the stream and the rider fall through to the next piece's head. So no room's water reaches the
   foot, and a wheel there, which only ever sums, is wound by nothing until the valve is thrown.
 - **The great tank is small** (about 3,000): it feeds the stretch over room five; below, the rooms' own streams join it.
-- **Shelves of 16 tiles or under with falls between, never a long flat run** (sixteen: a quarter left as film); the channel as M measured it.
+- **Shelves of 16 tiles or under with falls between, never a long flat run** (sixteen: a quarter left as film); the channel as M and R
+  measured it: corridors five tall, no sill and no low roof, a stream half a tile deep at about 100 px/s.
+- **The keel stands on a plinth on the terrace, by the great valve,** with its lesson on the wall there: the climb is flown as every
+  level is, and the ride begins at the top. A rider who lets the stream carry them needs no control; the play rides with none held.
 - **Nothing below the fourth room `wants` a liquid:** the stream is green from there down. The foot wheel says no `wants`.
 - **A weir or a rim is a `bars` part nothing opens** (six); the landing under a gate is the next head and wants no drain, every other hole in a floor is drained (ten, and L12's rule).
 - **The lock** is twelve's: a shaft four wide, 15 tiles of water, a float that drives nothing for the proof. **The fountain** has a pillar up its side (ten) and a wall between it and any pan (fourteen).
