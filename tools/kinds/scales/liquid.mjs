@@ -377,7 +377,13 @@ async function leak() {
   const end = await t.tally(boxes);
   const LEVEL_IN = 60;
   check(`left to leak, it lightens by itself and the scales are level again, to within a cell, within ${LEVEL_IN} seconds of the tank shutting`, level.done && took <= LEVEL_IN, `level ${f1(took)}s after; the pan began to rise ${rose ? f1(rose.t - shut) : '-'}s after`);
-  check('and none of its water is lost: it went down the drain and came back to the tank', end.gone === 0 && end.total === at0.total && end.solid === 0 && Math.max(level.solid, full.solid) <= rowOf(S.pan), `${end.pans[0]} in the pan, ${end.tank} in the tank, ${end.waiting} waiting, ${end.elsewhere} elsewhere, ${end.gone} gone of ${end.total}; in a solid at most ${Math.max(level.solid, full.solid)}`);
+  // One check asked four things, and a failure said none of them. Each is its own now, with the same figures under it.
+  const where = `${end.pans[0]} in the pan, ${end.tank} in the tank, ${end.waiting} waiting, ${end.elsewhere} elsewhere, ${end.gone} gone of ${end.total}`;
+  const inSolid = Math.max(level.solid, full.solid);
+  check('leak: no particle has gone from the level', end.gone === 0, where);
+  check('leak: every particle laid is still counted, as many at the end as at the start', end.total === at0.total, `${end.total} at the end, ${at0.total} laid`);
+  check('leak: none lies in a solid at the end', end.solid === 0, `${end.solid} in a solid; ${where}`);
+  check('leak: and none lay in a solid beyond the pan floor\'s own row while it filled and leaked', inSolid <= rowOf(S.pan), `in a solid at most ${inSolid}, the row holds ${rowOf(S.pan)}`);
 
   check('no errors on the console', t.errors.length === 0, [...new Set(t.errors)].slice(0, 3).join(' | '));
   await t.close();
