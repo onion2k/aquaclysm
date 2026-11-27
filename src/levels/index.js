@@ -263,6 +263,61 @@ export function lintLevel(level, kinds = KINDS) {
       }
     }
   }
+  // A hole in a floor takes the water of a room whose stream lands within a run of it: a tank's stream breaks over the floor where it lands, and what
+  // is splashed or creeps along it runs on to the first hole there is, as far as RUN, and a hole that lets it down into a shaft with no drain at its
+  // foot never gives it back. Level twelve's fifth room lost 540 to 1,000 of a tank's 4,056 particles down the top of the lock below in two minutes, and
+  // 1,900 in eight (2026-11-22, on the GPU); the flood cannot say it, since it follows the water as it runs at its slowest and the film crosses the
+  // walls of the pit the stream lands in, so this is drawn from the tiles: along the floor a tank's stream lands on, and the row over the first tile of
+  // a pit, until a wall, a drain (in the floor, or at the foot of a hole) or RUN, a hole `HOLE` tiles deep or more. And only a hole that keeps what
+  // falls down it: as first written (2026-11-27) the rule spoke of six other levels, four of them of a stream that lands on the lip of the shaft it is
+  // meant to go down and one (eight) of a chute whose foot is a pipe's mouth; the flood is asked from the hole's foot, and those are silent.
+  const taken = (f, [x0, y0, x1, y1]) => {
+    for (let cy = y0; cy < y1; cy++) for (let cx = x0; cx < x1; cx++) if (f.seen(cx, cy)) return true;
+    return false;
+  };
+  for (const s of look.sources()) {
+    const plug = s.def.plug;
+    if (s.kind !== 'tank' || !plug) continue;
+    const cx0 = Math.floor((plug.x + plug.w / 2) * CPT);
+    let land = (plug.y + 1) * CPT;
+    while (look.open(cx0, land) && !(look.mask(cx0, land) & DRAIN) && land < size.gh) land++;
+    if (land >= size.gh || look.mask(cx0, land) & DRAIN) continue;
+    land--;
+    const holes = new Map();
+    for (const r of [land, land - CPT]) {
+      for (const way of [-1, 1]) {
+        for (let n = 1, cx = cx0 + way; n <= RUN && look.open(cx, r); n++, cx += way) {
+          const under = look.mask(cx, r + 1);
+          if (under & DRAIN) break;
+          if (under & SOLID_WATER) continue;
+          let d = 1;
+          let drained = false;
+          while (r + 1 + d < size.gh && look.open(cx, r + 1 + d) && !(drained = !!(look.mask(cx, r + 1 + d) & DRAIN))) d++;
+          if (drained && d < HOLE * CPT) break;
+          if (drained) continue;
+          // A hole the source's own water is known to come down is where it is meant to go, and what falls down one and finds a drain comes home, as
+          // what comes into a part that carries water is carried on (a floor that is a pipe's mouth, which is no tile): none of these is a loss. The
+          // blocks the level plans stand, as they do for a source's flood (a lock with its gap plugged gives nothing back).
+          const foot = r + d;
+          if (look.feeds([cx, foot, cx + 1, foot + 1]).sources.some((f) => f.id === s.id)) continue;
+          const fell = look.flood([[cx, foot]], look.planned);
+          if (fell.drain || look.carries().some((c) => taken(fell, c.takes))) continue;
+          if (d >= HOLE * CPT && !holes.has(Math.floor(cx / CPT))) holes.set(Math.floor(cx / CPT), { tx: Math.floor(cx / CPT), ty: Math.floor((r + 1) / CPT), away: Math.round(n / CPT), deep: Math.round(d / CPT) });
+        }
+      }
+    }
+    // A hole is one hole, however many tiles wide: the nearest of each run of its tiles speaks.
+    const near = [];
+    let prev = null;
+    for (const h of [...holes.values()].sort((p, q) => p.tx - q.tx)) {
+      if (prev && h.tx === prev.tx + 1 && h.ty === prev.ty) {
+        if (h.away < near.at(-1).away) near[near.length - 1] = h;
+      } else near.push(h);
+      prev = h;
+    }
+    for (const h of near)
+      wrong.push(`${name}: the tank "${s.id}" lets its stream down at tile ${Math.floor(cx0 / CPT)}, ${Math.floor(land / CPT)}, and ${h.away} tiles along the floor, at tile ${h.tx}, ${h.ty}, there is a hole in it ${h.deep} tiles deep with no drain between or at its foot: the water that splashes over the floor or creeps along it runs into the hole and is lost to the room (level twelve's fifth room lost a quarter of its tank in two minutes so); put a drain in the floor between, three tiles wide, and another by the hole, as the fifth room has`);
+  }
   for (const def of level.parts) {
     const lint = kinds[def.kind]?.lint;
     if (!lint) continue;
@@ -289,6 +344,8 @@ const pours = (mouth) => (mouth <= 4 ? POUR.first[mouth - 1] : (POUR.first[3] * 
 // Water let go runs along a flat floor this far, in cells, and no further: past it, it is taken to
 // lie there as a film. Twenty tiles, past the longest run to a drain the levels have (twelve).
 const RUN = 20 * CPT;
+// A hole in a floor, for the rule about the water that runs into one: this many tiles deep or more (a step down is walked over).
+const HOLE = 4;
 
 // A room of floor and walls with nothing in it, the player on its floor: where the jetpack's climb
 // and a float are measured, as tools/jet.mjs measures them.
@@ -579,6 +636,6 @@ export function makeLook(level, kinds = KINDS) {
     return kept;
   }
 
-  const look = { tile, mask, open, flood, stands, sources, carries, hidden, feeds, climb: (gifts) => climb(gifts, kinds), floats: () => floats(kinds) };
+  const look = { tile, mask, open, flood, planned: stopsAt, stands, sources, carries, hidden, feeds, climb: (gifts) => climb(gifts, kinds), floats: () => floats(kinds) };
   return look;
 }
