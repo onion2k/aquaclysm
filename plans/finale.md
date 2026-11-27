@@ -1,6 +1,6 @@
 # The finale: Sluice, and the loose ends
 
-State: building, part 2 of 10.
+State: building, part 3 of 10.
 
 Agreed by the user in plan mode on 2026-11-27, drawn up that day from `main` at `4d62126` on Fable 5.2 (the house rule says a plan is
 made on `opus`; the session could not change its model, said so, and the user did not switch). The user asked for "planning the last
@@ -30,7 +30,7 @@ Decided by me, each sayable no:
 ## Parts, in the order they are built
 
 - [x] W. Written down, and the books put straight (2026-11-27)
-- [ ] T. The water count: a tool that says where each tank's water lies
+- [x] T. The water count: a tool that says where each tank's water lies (2026-11-27)
 - [ ] L12. Tidewater: every room's water counted, the lesson made a rule, the leaks closed
 - [ ] K. Two checks that fail now and then: the tipper's fifth throw, the scales' "none is lost"
 - [ ] C. Colours said once (`plans/bright.md` part 5)
@@ -75,6 +75,13 @@ What three builders each wrote and threw away (twelve, fifteen, sixteen), kept. 
   five minutes reads what `src/levels/sixteen.js` says. Figures outside those are said, not bent.
 - Out of scope: how deep a dive goes; pools the proof can feel without a `pit`.
 - Cost: `package.json` asks the landing run for every check (about an hour on the GPU, an estimate from 57 minutes with fourteen levels).
+- **Built 2026-11-27.** The landing run took 62 min 54 s with sixteen levels, every check held the first time. The Node check is 40
+  checks, seen failing with the right edge and again with the bottom edge let in. No beat of twelve's play begins at the fifth room: it is counted from the kept
+  state of "the lever thrown" with the room's valve opened by `--do "g.byId.valve5.open = true; g.byId.valve5.out = 1"` (how rooms two to four are begun alone is L12's to find).
+  Down the fourth lock's shaft with no block, two runs: 10 and 21 at two minutes, 54 and 66 at five, 123 and 169 at twelve (`CLAUDE.md`:
+  0 to 39, about 70, 153). Sixteen from "the dye room", yellow's valve open, five minutes, two runs: the hall 691 and 718 (the header: 684), the great tank 431
+  and 454 (436), the raft shaft 381 and 381 (375), gone 309 and 309 (313); the dye room's landing read 11 and 21 where the header says 38, the header not saying
+  its box. Not held by any check: the boxes in the plays, and `--soft`, which was never run.
 
 ### L12. Tidewater's water
 
