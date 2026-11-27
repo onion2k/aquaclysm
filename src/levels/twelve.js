@@ -56,7 +56,7 @@
 //     none of theirs (0 of 2,808 each in twelve minutes), so the rule in lintLevel, which speaks of all three, is a rule about the tiles and not a count of
 //     each room. All three floors have the fifth room's two drains now (three tiles a tile past the pipe's mouth, two a tile short of the hole): room two 0, 0
 //     and 2 at the same minutes. The fifth room, left to run with no block, had 67 of its 4,056 down the shaft at five minutes, 162 at fifteen, 324 at thirty
-//     and 535 at sixty (an eighth), about one a minute and slowing; and a block set at sixty minutes still brought the last lock to 0.90 to 0.91 of its box in
+//     and 535 at sixty (an eighth), ten a minute over the first half hour and seven over the second; and a block set at sixty minutes still brought the last lock to 0.90 to 0.91 of its box in
 //     6 seconds and the player to the terrace, 3 starts of 3 (`TWELVE_HOLD=3600`, the play begun from "the lever thrown").
 //   - The last lock rises to its overflow and not to a line: nothing pumps it, so it takes the tank a basin at a time until it runs out of the `DRAINPIT`
 //     eighteen tiles up its far wall, which is thereby measured (the lock reads 1.2 at the most and settles at 1.04 to 1.09, the excess back in the tank),

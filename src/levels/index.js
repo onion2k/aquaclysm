@@ -268,7 +268,13 @@ export function lintLevel(level, kinds = KINDS) {
   // foot never gives it back. Level twelve's fifth room lost 540 to 1,000 of a tank's 4,056 particles down the top of the lock below in two minutes, and
   // 1,900 in eight (2026-11-22, on the GPU); the flood cannot say it, since it follows the water as it runs at its slowest and the film crosses the
   // walls of the pit the stream lands in, so this is drawn from the tiles: along the floor a tank's stream lands on, and the row over the first tile of
-  // a pit, until a wall, a drain (in the floor, or at the foot of a hole) or RUN, a hole `HOLE` tiles deep or more.
+  // a pit, until a wall, a drain (in the floor, or at the foot of a hole) or RUN, a hole `HOLE` tiles deep or more. And only a hole that keeps what
+  // falls down it: as first written (2026-11-27) the rule spoke of six other levels, four of them of a stream that lands on the lip of the shaft it is
+  // meant to go down and one (eight) of a chute whose foot is a pipe's mouth; the flood is asked from the hole's foot, and those are silent.
+  const taken = (f, [x0, y0, x1, y1]) => {
+    for (let cy = y0; cy < y1; cy++) for (let cx = x0; cx < x1; cx++) if (f.seen(cx, cy)) return true;
+    return false;
+  };
   for (const s of look.sources()) {
     const plug = s.def.plug;
     if (s.kind !== 'tank' || !plug) continue;
@@ -289,6 +295,13 @@ export function lintLevel(level, kinds = KINDS) {
           while (r + 1 + d < size.gh && look.open(cx, r + 1 + d) && !(drained = !!(look.mask(cx, r + 1 + d) & DRAIN))) d++;
           if (drained && d < HOLE * CPT) break;
           if (drained) continue;
+          // A hole the source's own water is known to come down is where it is meant to go, and what falls down one and finds a drain comes home, as
+          // what comes into a part that carries water is carried on (a floor that is a pipe's mouth, which is no tile): none of these is a loss. The
+          // blocks the level plans stand, as they do for a source's flood (a lock with its gap plugged gives nothing back).
+          const foot = r + d;
+          if (look.feeds([cx, foot, cx + 1, foot + 1]).sources.some((f) => f.id === s.id)) continue;
+          const fell = look.flood([[cx, foot]], look.planned);
+          if (fell.drain || look.carries().some((c) => taken(fell, c.takes))) continue;
           if (d >= HOLE * CPT && !holes.has(Math.floor(cx / CPT))) holes.set(Math.floor(cx / CPT), { tx: Math.floor(cx / CPT), ty: Math.floor((r + 1) / CPT), away: Math.round(n / CPT), deep: Math.round(d / CPT) });
         }
       }
@@ -623,6 +636,6 @@ export function makeLook(level, kinds = KINDS) {
     return kept;
   }
 
-  const look = { tile, mask, open, flood, stands, sources, carries, hidden, feeds, climb: (gifts) => climb(gifts, kinds), floats: () => floats(kinds) };
+  const look = { tile, mask, open, flood, planned: stopsAt, stands, sources, carries, hidden, feeds, climb: (gifts) => climb(gifts, kinds), floats: () => floats(kinds) };
   return look;
 }
