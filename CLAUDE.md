@@ -933,8 +933,8 @@ baseline or a tolerance. Each was seen to fail with a bug put back.
   throws falls in the first four tiles past the pivot. The first four read 12, 6 to 13, 9 to 17 and 10 to 18 per cent in earlier counts, the fifth 6 to 16 alone (13 runs of 13, 2026-11-21) and 21 in
   two landing runs of two, each after forty minutes of other checks. Counted again alone on the GPU on 2026-11-27 (20 runs, and one run of ten throws): no FAIL in 21 runs, and the runs were nearly one run: 17 of 20 read the same five shares, as the check printed them (12, 6, 17, 11, 9 per cent in 16 runs and 12, 6, 17, 11, 8 in one), and three read 12, 8, 11, 11, 16; 12, 9, 11, 11, 16 and 12, 9, 11, 12, 17.
   By throw, over the 20 runs: first 12, second 6 to 9, third 11 to 17 (17 in 17 runs), fourth 11 to 12, fifth 8 to 17, so the most any throw read was 17, as often by the third as by the fifth.
-  The ten throws read 12, 6, 17, 11, 9, 8, 16, 11, 10, 6. So the fifth is the same spread as the others, the third as often as high as the fifth, and the 21 per cent of the landing runs is not seen alone, which
-  alone is not shown (whether load did it is not known). The bar is now: the median of the throws under 15 per cent and none over 30
+  The ten throws read 12, 6, 17, 11, 9, 8, 16, 11, 10, 6. So the fifth is the same spread as the others, the third as often as high as the fifth, and the 21 per cent of the landing runs was not seen alone
+  (whether load did it is not known). The bar is now: the median of the throws under 15 per cent and none over 30
   (`GAP` there), which a throw that dropped half its water at the pivot (50 per cent or more) fails by the worst case alone: seen on the GPU with `K_BUG=pivot`, which reads the last throw's gauges as if it had (the fifth read 54, the check failed, the median 12): the bug is put into the reading and not into `tipper.js`.
   **Not known:** how a landing run's load moves a throw (the 21 was not seen again), and only about three different trajectories were seen in 21 runs, so 21 runs say less than 21 independent ones would.
   Not changed: `src/parts/tipper.js`.

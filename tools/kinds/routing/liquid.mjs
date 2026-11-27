@@ -187,8 +187,9 @@ for (const [k, s] of landed.entries()) console.log(`     throw ${k + 1}: ${s.sha
 // A throw that carries anything held about 20 particle-seconds on the gauges or more, on both
 // adapters (the readings above, at sixty and twenty frames a second).
 // How much of a throw falls in the first four tiles past the pivot is the liquid's to say, and it is a spread, not a number: counted alone on the GPU
-// on 2026-11-27, 21 runs (105 throws, and one run of ten) read 11 to 12 for the first throw, 6 to 9 the second, 11 to 17 the third, 11 the fourth and 8 to 18 the fifth, so the fifth is
-// the tail of the same spread and not another thing (the third read 17 in 18 runs). The bar was each throw under a fifth, which the fifth stood near in landing runs; it is now
+// on 2026-11-27, 20 runs of five throws read 12 for the first throw, 6 to 9 the second, 11 to 17 the third, 11 to 12 the fourth and 8 to 17 the fifth (and one run of ten throws
+// 12, 6, 17, 11, 9, 8, 16, 11, 10, 6), so the fifth is the tail of the same spread and not another thing (the third read 17 in 17 of the 20). The bar was each throw under a fifth, which
+// the fifth stood over in two landing runs (21); it is now
 // the median of the throws under 15 per cent, with no throw over 30: a throw that drops half its water at the pivot reads 50 or more, and fails the worst case alone.
 const GAP = { median: 0.15, worst: 0.3 };
 check(
