@@ -966,8 +966,8 @@ baseline or a tolerance. Each was seen to fail with a bug put back.
 - **The bright look is unseen on any phone or pad,** and the join between sun and cave is a
   hard edge where a sky box crosses open air (the top of Floodgate's first room). The outline
   leaves little room under the rectangle ceiling: 680 of 700 at the most. Level five has no
-  sky. The sparks still keep a palette of their own (`src/fx.js`), and a few colours are
-  written as `rgba()` where they are used: "colours said once" in `plans/bright.md` is not built.
+  sky. The colours are said once, in `src/palette.js`: the sparks (`src/fx.js`), the readouts, the settings screen and the glass read `C` and make a
+  translucent one with its `see(hex, alpha)`, and `tools/drawn.mjs` holds that no two keys of the palette are one colour.
 - **The float's check and level twelve's play were unsteady on the GPU and are mended, each by a fault of the tool's and not the game's; the last
   lock's water, which was the level's, is mended in the level.** Counted on `main` on 2026-11-22 they held 3 of 4 and 1 of 4. Counted again that day, turn
   about with the mended ones and with another program (Draw Things) drawing on the GPU for most of it: the old play 4 of 8 and the old check 5 of

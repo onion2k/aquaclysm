@@ -19,7 +19,7 @@
 // The controls line opens a list of the four controls, each with up to three keys: a slot is chosen
 // and the next key pressed is given to it. It is shown where keys can be pressed: on a fine pointer,
 // or once a key has been (`screen.keys`), and not on a phone that has only been touched.
-import { C } from './palette.js';
+import { C, see } from './palette.js';
 import { drawText, textWidth, centred, eachCell } from './font.js';
 import { CHOICES, CONTROLS, MOST_KEYS } from './settings.js';
 
@@ -191,7 +191,7 @@ export function screenTouch(screen, on) {
 
 // A plate a button is drawn on: dark, a slate rim and a lit top edge.
 function button(ctx, x, y, w, h, lit) {
-  ctx.fillStyle = lit ? C.deep : 'rgba(11,12,20,0.86)';
+  ctx.fillStyle = lit ? C.deep : see(C.pitch, 0.86);
   ctx.fillRect(x, y, w, h);
   ctx.fillStyle = lit ? C.yellow : C.slate;
   ctx.fillRect(x, y, w, 1);
@@ -238,13 +238,13 @@ export function drawScreen(ctx, ui, targets) {
   const { line, values } = ui.settings;
   const LINES = linesOf(ui.settings);
   const list = ui.settings.controls;
-  ctx.fillStyle = 'rgba(11,12,20,0.72)';
+  ctx.fillStyle = see(C.pitch, 0.72);
   ctx.fillRect(0, 0, W, H);
 
   // The panel, riveted as the title's plates are, with its name on a band across the top.
   const px = Math.round((W - L.w) / 2);
   const py = L.y;
-  ctx.fillStyle = 'rgba(26,28,44,0.96)';
+  ctx.fillStyle = see(C.night, 0.96);
   ctx.fillRect(px, py, L.w, L.h);
   ctx.fillStyle = C.slate;
   ctx.fillRect(px, py, L.w, 1);
