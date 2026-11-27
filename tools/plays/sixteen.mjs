@@ -139,6 +139,37 @@ export async function opening({ read, waitGame, shot }) {
   await shot('0-start');
 }
 
+// Where the water of the level is counted (tools/water.mjs), in tiles, read off the level's own numbers. A box that is inside another is named before it (the first box
+// named has a particle that lies in two): the pits, the gaps' pits and the tanks stand in rooms, and the hall's chute in the way down to the dye room. "The dye room" is
+// the landing under the hall's door and the room of the two tanks, the wheel and the gap's pit is `gap pit 5`; "the sluice's pit" is `sluice pit`.
+const box = (name, b) => ({ name, x: b.x0, y: b.y0, w: b.x1 - b.x0 + 1, h: b.y1 - b.y0 + 1 });
+export const rooms = [
+  box('gap pit 3', { x0: AT.gap3.x, y0: AT.gap3.y, x1: AT.gap3.x + 1, y1: AT.gap3.y + 2 }),
+  box('gap pit 3b', { x0: AT.gap3b.x, y0: AT.gap3b.y, x1: AT.gap3b.x + 1, y1: AT.gap3b.y + 2 }),
+  box('gap pit 5', { x0: AT.gap5.x, y0: AT.gap5.y, x1: AT.gap5.x + 1, y1: AT.gap5.y + 5 }),
+  box('sluice pit', { x0: AT.pit.x0, y0: AT.pit.top, x1: AT.pit.x1, y1: AT.pit.mouth }),
+  box('great tank', AT.tank1),
+  box('vine tank', AT.tank3),
+  box('yellow tank', AT.tankY),
+  box('water tank', AT.tankW),
+  box('tide tank', AT.tank6),
+  box('tide basin', AT.basin),
+  box('raft shaft', { x0: AT.shaft.x0, y0: AT.shaft.top, x1: AT.shaft.x1, y1: F.low - 1 }),
+  box('gallery chute', { x0: AT.chute.x0, y0: F.mid, x1: AT.chute.x1, y1: 42 }),
+  box('hall chute', { x0: AT.door3.x, y0: AT.door3.y, x1: AT.door3.x + AT.door3.w - 1, y1: 42 }),
+  box('vine', { x0: AT.vine3.x - 1, y0: F.mid, x1: AT.vine3.x + 1, y1: AT.lower.floor - 1 }),
+  box('lower cave', { x0: AT.lower.x0, y0: AT.lower.y0, x1: AT.lower.x1, y1: AT.lower.y1 }),
+  box('fountain shaft', { x0: AT.fountain.x0, y0: F.high, x1: AT.fountain.x1, y1: F.low - 1 }),
+  box('terrace', { x0: 150, y0: 2, x1: 177, y1: F.high - 1 }),
+  box('start cave', { x0: 2, y0: 43, x1: 18, y1: 51 }),
+  box('sluice cave', { x0: 27, y0: 43, x1: 56, y1: 51 }),
+  box('vine cave', { x0: 58, y0: 43, x1: 67, y1: 56 }),
+  box('gallery', { x0: 27, y0: 21, x1: 62, y1: F.mid - 1 }),
+  box('hall', { x0: AT.hall.x0, y0: AT.hall.y0, x1: AT.hall.x1, y1: F.mid - 1 }),
+  box('dye room', { x0: 112, y0: 43, x1: 153, y1: 51 }),
+  box('tide room', { x0: 155, y0: 43, x1: AT.fountain.x1, y1: 51 }),
+];
+
 export const beats = [
   {
     stage: 'start',

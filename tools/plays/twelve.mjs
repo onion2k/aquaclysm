@@ -15,7 +15,7 @@
 //      with each tide to its line and over it, and is floated up to the terrace and the exit, where the lock is seen to stand at its line still
 //
 // It is a set-up and then beats, each begun at a stage of the level (tools/beats.js).
-import { TILE } from '../../src/level.js';
+import { TILE, buildLevel } from '../../src/level.js';
 import { pilotFor } from './pilot.js';
 import { AT, F, HIGH } from '../../src/levels/twelve.js';
 
@@ -130,6 +130,21 @@ const onFloor = async (read, k) => {
   const there = await read(() => ({ y: sluice.game.player.y + 14, on: sluice.game.player.onGround }));
   return { ok: there.on && Math.abs(there.y - F[k] * TILE) < 1, feet: there.y };
 };
+
+// Where the water of the level is counted (tools/water.mjs), in tiles, read off the level's own numbers: each lock's shaft first, since a lock's foot stands in
+// its room and a shaft is a room's own count (the first box named has a particle that lies in two), then the basin of the last room, the tanks and the rooms
+// (a cave and the pit rows of its floor: a gap's pit, a tide's drain), and the terrace. "Down the fourth lock's shaft" is the row `lock4`.
+const tankBox = (k) => {
+  const t = buildLevel('twelve').parts.find((p) => p.id === `tank${k}`);
+  return { name: `tank${k}`, x: t.x - 1, y: t.y - 1, w: t.w + 2, h: t.h + 2 };
+};
+export const rooms = [
+  ...[1, 2, 3, 4, 5].map((k) => ({ name: `lock${k}`, x: AT.lock[k], y: F[k + 1], w: 4, h: F[k] - F[k + 1] })),
+  { name: 'basin5', x: AT.basin5.x0, y: F[5] - 16, w: AT.basin5.x1 - AT.basin5.x0 + 1, h: AT.basin5.rows },
+  ...[1, 2, 3, 4, 5].map(tankBox),
+  ...[1, 2, 3, 4, 5].map((k) => ({ name: `room${k}`, x: 2, y: F[k] - 10, w: 60, h: 16 })),
+  { name: 'terrace', x: 2, y: 2, w: 60, h: F[6] - 2 },
+];
 
 export const beats = [
   {

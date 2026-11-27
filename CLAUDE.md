@@ -16,7 +16,7 @@ is being grown; _What is not held_ is long.
     node serve.mjs            the game at http://localhost:5190 (or $PORT); every session played from it is kept in recordings/
     npm run ship              the release, written to dist/ (git ignores it): the same as node tools/ship.mjs [folder], which says the version, the files and the bytes (see _The release_)
     npm run check             the quick check: every module parses, then steady, rules, lint, golden, jet, down, unstick, slots, sparks, drawn, shapes, reach of every level (its
-                              stages on worker threads), the wander's Node check, the recording's two (tools/watch/check.mjs, server.mjs), the release and its worker (tools/offline.mjs), a level of another size (tools/tall.mjs), the check of the map below, and every kind's Node check, tools/kinds/<k>.mjs
+                              stages on worker threads), the wander's Node check, the recording's two (tools/watch/check.mjs, server.mjs), the water count's (tools/water/check.mjs), the release and its worker (tools/offline.mjs), a level of another size (tools/tall.mjs), the check of the map below, and every kind's Node check, tools/kinds/<k>.mjs
                               (156 s on 2026-11-15, with five levels; 201 s on 2026-11-19, with seven levels, one to seven; 255 s on 2026-11-21, with ten; 371 s on 2026-11-22, with fourteen)
     npm run land              what a change waits for before it lands: the quick check, then the checks that hold the files it touched
                               since origin/main (tools/touched.js says which), the liquid ones on the GPU, with the time each took.
@@ -76,6 +76,13 @@ is being grown; _What is not held_ is long.
                               is asked the main line's question, and a target lost from five places running is
                               given up as one finding. Level one
                               takes about 15 minutes and level two 7. Read its table before trusting "found nothing"
+    node tools/water.mjs      where each tank's water lies, read off a game nobody plays: the level (or a kept state, --from "<stage>", as play.mjs --from
+                              begins one; --stale as there) runs on its own clock and at each mark (--every <s> of the game, 60; --minutes N, 5; --speed N, 4)
+                              every particle is binned into boxes by the part that laid it, a row a box and a column a source by its id, with what waits to
+                              come back and what is gone. The boxes are `export const rooms = [{ name, x, y, w, h }]` (tiles) in tools/plays/<id>.mjs (twelve,
+                              sixteen), and --box name=x,y,w,h replaces the one of that name or is added after them; the first box named has a particle that
+                              lies in two; --do "<js>" runs once first (a valve opened: g.byId.valve5.open = true; g.byId.valve5.out = 1). On the GPU by
+                              hand, --soft for the CPU adapter; no check runs it, tools/water/check.mjs holds its counting in Node
     node tools/lens.mjs       the post pass: its map of what lets light through is the level's being played, a held
                               moment is the same picture twice, and every number of the lens is live where it is for, the
                               cave's on level five and the day's on level five under a made-up sky (all 159 with --gpu, ~5 min there;
