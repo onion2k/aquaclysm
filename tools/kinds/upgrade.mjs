@@ -59,6 +59,7 @@ const PLINTH = PLINTH_FOOT;
 const plinth = (id, gift, x) => ({ kind: 'upgrade', id, gift, x, y: FLOOR - PLINTH });
 const packOf = (g) => JSON.stringify(g.pack);
 const twinPack = JSON.stringify({ ...PACK, ...GIFTS.twin });
+const keelPack = JSON.stringify({ ...PACK, ...GIFTS.keel });
 
 // How high one tank lifts the player off flat ground, as tools/reach.mjs measures it, and how
 // long a full tank burns, in seconds, and the fastest they climb.
@@ -82,11 +83,11 @@ function lift(holds = []) {
 
 console.log('-- each gift, and what it changes');
 {
-  check('there are three gifts: the twin burner, the magnet and the ember', Object.keys(GIFTS).join() === 'twin,magnet,ember');
+  check('there are four gifts: the twin burner, the magnet, the ember and the keel', Object.keys(GIFTS).join() === 'twin,magnet,ember,keel');
   for (const gift of Object.keys(GIFTS)) {
     const g = createGame(room([], () => {}, 4, { assumes: [gift] }));
-    const want = gift === 'twin' ? twinPack : JSON.stringify(PACK);
-    check(`assuming the ${gift}, the player holds it alone and the pack is ${gift === 'twin' ? 'the twin burner' : 'the plain pack'}`, [...g.kit].join() === gift && packOf(g) === want, packOf(g));
+    const want = gift === 'twin' ? twinPack : gift === 'keel' ? keelPack : JSON.stringify(PACK);
+    check(`assuming the ${gift}, the player holds it alone and the pack is ${gift === 'twin' ? 'the twin burner' : gift === 'keel' ? 'the plain pack with no grip' : 'the plain pack'}`, [...g.kit].join() === gift && packOf(g) === want, packOf(g));
   }
   check(
     'the twin burner is a tank 1.6 times as long and a pack that climbs a little faster, and nothing more',
@@ -368,7 +369,7 @@ console.log('-- what has been found, in the saved record');
   const everything = store();
   noteFound([], new Set(Object.keys(GIFTS)), [], everything);
   const g = createGame(room([], () => {}, 4, { assumes: ['magnet'] }));
-  check('a level starts with what it assumes, whatever has been found', loadFound(everything).length === 3 && [...g.kit].join() === 'magnet' && packOf(g) === JSON.stringify(PACK));
+  check('a level starts with what it assumes, whatever has been found', loadFound(everything).length === 4 && [...g.kit].join() === 'magnet' && packOf(g) === JSON.stringify(PACK));
 }
 
 console.log('-- the pictures, whole pixels in the palette');
@@ -444,6 +445,10 @@ console.log('-- the pictures, whole pixels in the palette');
   const three = picture.found(['ember', 'magnet', 'twin']);
   check('the title shows all three, in the order they are listed, the ember last, each seven pixels wide', three.text === 'TWIN MAGNET EMBER' && three.icon[0].length === 7 * 3 + 2 * 2 && three.icon.length === 7 && three.icon.every((r) => r.length === three.icon[0].length), three.text);
   const lone = createGame(room([], () => {}, 4, { assumes: ['ember'] }));
+  const four = picture.found(['keel', 'ember', 'magnet', 'twin']);
+  check('the title shows all four, in the order they are listed, the keel last, each seven pixels wide', four.text === 'TWIN MAGNET EMBER KEEL' && four.icon[0].length === 7 * 4 + 3 * 2 && four.icon.length === 7 && four.icon.every((r) => r.length === four.icon[0].length), four.text);
+  const keeled = createGame(room([], () => {}, 4, { assumes: ['keel'] }));
+  check('a level that assumes the keel shows it on the readouts, and it is told from the other three by its picture', picture.kindReadout(keeled)?.icon[0].length === 7 && ['twin', 'magnet', 'ember'].every((o) => picture.found(['keel']).icon.join() !== picture.found([o]).icon.join()));
   check('a level that assumes the ember shows it on the readouts, and the ember is told from the other two by its picture', picture.kindReadout(lone)?.icon[0].length === 7 && picture.found(['ember']).icon.join() !== picture.found(['magnet']).icon.join() && picture.found(['ember']).icon.join() !== picture.found(['twin']).icon.join());
 }
 

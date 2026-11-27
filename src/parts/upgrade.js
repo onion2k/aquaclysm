@@ -4,7 +4,7 @@
 // holds (one the level assumes, or one taken from another plinth) is not on its plinth: the
 // plinth stands empty and touching it does nothing. Its `out` is 1 once it is taken or empty.
 //
-//   { kind: 'upgrade', id, x, y, gift: 'twin' | 'magnet' | 'ember', carries? }
+//   { kind: 'upgrade', id, x, y, gift: 'twin' | 'magnet' | 'ember' | 'keel', carries? }
 //
 // `carries` says the climb the gift is for, { from, to }, the rows in tiles of the floor the
 // player burns from and the floor they are to reach. Nothing in the game reads it: it is for the
@@ -17,8 +17,14 @@
 // What each gift does is said here and nowhere else: the twin burner changes the jetpack, and
 // only through the game's `pack`, which holds multiples of T's numbers, so the tuning panel still
 // reaches the player at once; the magnet changes nothing here, and is read by the kind it is for
-// (a gem drifts when `ctx.kit.has('magnet')`), as the ember is by the ice (it melts all round when `ctx.kit.has('ember')`). A gift only ever adds, so holding one can never leave the
-// player stuck where they would not have been without it.
+// (a gem drifts when `ctx.kit.has('magnet')`), as the ember is by the ice (it melts all round when `ctx.kit.has('ember')`); the keel
+// changes the pack's `grip`, which the player's rule reads for a body that holds no direction in water.
+//
+// A gift only ever adds, but the keel adds a way to be moved, so what keeps a gift from stranding anyone is said here. The twin burner, the magnet
+// and the ember only add what a player can do. The keel moves a body that stands wet in a stream, and only while no direction is held: a direction
+// held is the game as it was, to the pixel (tools/kinds/keel.mjs), so a player who walks, jets or dives with it goes where they would without it, and
+// holding nothing, they can always hold something. And the proof (tools/reach.mjs) feels no water, which is all the keel works through, so what it
+// proves is proved with and without the gift.
 
 import { TILE } from '../levels/grid.js';
 
@@ -33,6 +39,9 @@ export const GIFTS = {
   // The ember: while a flame is lit the ice melts a tile either side of the player and over their
   // head, not only under the flame. The ice's rule does it, through `thaw` in icefield.js.
   ember: {},
+  // The keel: a stream carries a body that stands in it and holds no direction. The ground's and the air's hold on such a body is `pack.grip`
+  // of their number, less the wetter it is, and the keel takes the grip to nothing, so that it is gone from `T.keelWet` of wetness (`stepPlayer`).
+  keel: { grip: 0 },
 };
 
 export const UPGRADE = {

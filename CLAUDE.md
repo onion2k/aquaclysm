@@ -851,7 +851,7 @@ Every path a new thing can reach:
 - **What the player holds.** `game.kit` (gifts) and `game.pack` (the jetpack's numbers as
   multiples of `T`'s). A level's `assumes` and a stage's `holds` change what
   `tools/reach.mjs` proves.
-  **Three gifts:** the twin burner (numbers in `GIFTS`), the magnet (read by the gem) and **the ember**
+  **Four gifts:** the twin burner (numbers in `GIFTS`), the magnet (read by the gem), **the keel** (next entry) and **the ember**
   (`src/parts/upgrade.js`, no numbers; the ice reads `ctx.kit.has('ember')` and passes it to `thaw`). While a
   flame is lit (the jet or the down burn) the heat also reaches `HEAT.ember.side` (13 pixels, a tile past the
   player's edge) either side of their middle and `HEAT.ember.above` (22, a tile over their head) over their feet,
@@ -860,6 +860,19 @@ Every path a new thing can reach:
   into it with the jet lit, a tile of it at a time (a plug three tiles by two in 2.8 s in Node). An ice entry says
   `ember: true` for a plug meant for it: its `lint` wants the level to assume the ember or have a plinth for it,
   and rock over every column of the plug. `tools/kinds/ember.mjs` holds it; levels twelve to fifteen assume it.
+- **The keel lets a stream carry a body that stands in it** (`GIFTS.keel`, 2026-11-27; the user chose "ride, in Sluice only", and a gift is held only where a
+  level `assumes` it or has its plinth). **Measured first (`tools/ride.mjs`, plan parts M and R):** nobody was carried to the foot of a channel, 0 of 100
+  starts over five shapes, because with no direction held `stepPlayer` takes `T.frictionGround` (1,100 px/s a second) or `T.frictionAir` (150) off the
+  body each step and the water gives it at most 1.5 times `wet` of its speed a second: half under in water at 100 px/s a body went 1.3 px/s (Node) and 1.1
+  (GPU). With `frictionGround` 0 it was 43.5 px/s in Node and 5 of 5 rode the channel as drawn on the GPU. **The rule:** `PACK` has `grip`, 1, and the keel
+  multiplies it by nothing; the friction of a body holding no direction is scaled by `1 - (1 - grip) * min(1, wet / T.keelWet)` (`T.keelWet` 0.5, on the
+  panel), so a body half under is not held at all and one wet to the ankle is held a little less. With no keel `grip` is one and the game is step for step
+  what it was (`tools/kinds/keel.mjs` reads the old `src/game.js` from git); dry, and with a direction held, nothing is read. In Node half under at 100 px/s a
+  body goes 35 px/s or more (49 after three seconds), and a walk held against 280 px/s, wholly under, gains what it did without the keel. **On the GPU,
+  `node tools/ride.mjs --channel first --gift keel`, no `--tune`:** 20 of 20 reached the foot, in 72.6 / 82.4 / 98.8 s (least / median / most). The other
+  channels, run and not barred: see `plans/finale.md`. **What keeps a gift that moves a player from stranding one** is said in `src/parts/upgrade.js`:
+  only a body that holds no direction is moved, so any player can take the game as it was by holding one, and the proof feels no water. A body is carried
+  along a floor and down a fall and not upward.
 - **Ice** is mask bit 8 (`ICE`), put there by a kind's `field` of cells; the liquid in an
   ice cell is held still, and `ctx.ice(box)` counts it, since no sensor does.
 - **A rule's numbers** are lent to the panel under `rules` (a kind's `knobs`), as a

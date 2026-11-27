@@ -349,6 +349,26 @@ export const PICTURES = {
         ].forEach(([x, y]) => p.rect(x, y, 1, 1, C.sky));
     },
   },
+  // The keel: the figure stands in a stream with no key pressed and no flame lit, half under, and the stream carries it
+  // along, a pace at a time, the water running by its legs.
+  keel: {
+    w: 40,
+    h: 30,
+    moves: 4,
+    still: 3,
+    base(p) {
+      ground(p, 2, 25, 36);
+      p.spr(RIGHT, 14, 4);
+    },
+    move(p, m) {
+      const x = [3, 9, 15, 21][m];
+      figure(p, 'stand', x, 17);
+      p.rect(2, 22, 36, 3, C.blue);
+      p.rect(2, 22, 36, 1, C.cyan);
+      trail(p, [[x - 2, 23], [x - 3, 24]], C.sky);
+      trail(p, [[x + 10, 23], [x + 13, 24], [x + 15, 23]], C.sky);
+    },
+  },
   // A lever is walked into, and swings over.
   lever: {
     w: 36,

@@ -52,6 +52,9 @@ export const T = {
   // Buoyancy as a multiple of gravity when fully under, and how fast water drags the player along.
   buoyancy: 1.4,
   waterDrag: 3,
+  // The keel (src/parts/upgrade.js): the share of wetness at which the ground and the air hold a body that holds no direction no more at
+  // all. Under it they hold it less the wetter it is, so half under a body is carried by a stream and a body only wet to the ankle is not.
+  keelWet: 0.5,
 
   // Mechanisms. Needs are in particles.
   bucketNeed: 1150,

@@ -82,6 +82,9 @@ export const PACK = Object.freeze({
   fuelSeconds: 1,
   refillGround: 1,
   refillWater: 1,
+  // How much of the ground's and the air's hold on a body with no direction held is left to it while it is wet (`T.keelWet`): one, the
+  // game as it was, and nothing with the keel, which lets a stream carry it. Dry, and with a direction held, it is not read.
+  grip: 1,
 });
 
 // Which sensor is which. Each reading is four floats: count, summed x velocity, summed y
@@ -638,7 +641,9 @@ function stepPlayer(g, input, sensors, seen, dt) {
     p.vx += dir * (p.onGround ? T.accelGround : T.accelAir) * dt;
     p.vx = clamp(p.vx, -T.maxRun, T.maxRun);
   } else {
-    const f = (p.onGround ? T.frictionGround : T.frictionAir) * dt;
+    // The ground and the air hold a body still. A wet one is held less: by `1 - (1 - grip) * wet / keelWet` at the most, so with the
+    // keel's grip of nothing the hold is gone at `T.keelWet` of wetness; with a grip of one it is exactly what it was.
+    const f = (p.onGround ? T.frictionGround : T.frictionAir) * dt * (1 - (1 - pack.grip) * Math.min(1, p.wet / T.keelWet));
     p.vx = Math.abs(p.vx) <= f ? 0 : p.vx - Math.sign(p.vx) * f;
   }
 
