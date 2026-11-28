@@ -289,6 +289,15 @@ function build() {
     parts.valves.push({ kind: 'valve', id: 'valveP5', x: A.valveP5.x * TILE, y: A.valveP5.y * TILE, w: 16, h: 16 });
   }
 
+  // ---- The third secret: a chamber in the tower's west wall off shelf A of section four, its way in a hatch two tiles tall at the west end of that shelf, under the chamber's roof, and the golden gem at its
+  // foot, 70 pixels from the hatch (the magnet reaches 44) and behind rock from the shelf. Found by a player who walks the tower before the valve (the cave's hatch, shelf B, up through the hole) or rides it after.
+  {
+    const f = F[4];
+    cut(2, f - 17, 4, f - 6);
+    fill(5, f - 17, 5, f - 16, HATCH);
+    parts.more.push({ kind: 'falsewall', id: 'secret', x: 5, y: f - 17, w: 1, h: 2 });
+  }
+
   // The fifth cave is a column wider than the others, so that the shaft two wide from the fountain's chamber (columns 61 and 62) comes up into it whole.
   cut(62, F[5] - 9, 62, F[5] - 1);
 
@@ -323,7 +332,14 @@ function build() {
     [47, F[4] - 6, 3],
     [32, F[5] - 3, 4],
     [59, F[5] - 3, 4],
-  ].map(([x, y, stage], i) => ({ kind: 'gem', id: `gem${i + 1}`, x: x * TILE, y: y * TILE, stage }));
+    [40, F[6] - 3, 5],
+    [44, F[6] - 3, 5],
+    [57, F[6] - 3, 5],
+    [3, F[4] - 7.5, 3, true],
+  ].map(([x, y, stage, gold], i) => ({ kind: 'gem', id: `gem${i + 1}`, x: x * TILE, y: y * TILE, ...(gold ? { gold } : {}), stage }));
+  // Three sprouts, each where water runs in the ordinary course: on the first cave's floor where the stream comes out of the pocket, on the second's behind the board, and on the fourth's before the pit.
+  const ground = (tx, row) => [tx * TILE + TILE / 2, row * TILE - T.sproutH / 2];
+  const sprouts = [ground(28, F[1]), ground(27, F[2]), ground(29, F[4])].map(([x, y], i) => ({ kind: 'sprout', id: `sprout${i + 1}`, x, y }));
   const murals = [
     { kind: 'mural', id: 'mural-keel', x: 52 * TILE, y: 6 * TILE, show: 'keel' },
     { kind: 'mural', id: 'mural-valve', x: 42 * TILE, y: (F[1] - 8) * TILE, show: 'valve', until: 'valve1' },
@@ -331,6 +347,8 @@ function build() {
     { kind: 'mural', id: 'mural-crate', x: 30 * TILE, y: (F[2] - 8) * TILE, show: 'crate', until: 'plate2' },
     { kind: 'mural', id: 'mural-treadle', x: 44 * TILE, y: (F[2] - 8) * TILE, show: 'treadle', until: 'plate2' },
     { kind: 'mural', id: 'mural-plug', x: 33 * TILE, y: (F[1] - 8) * TILE, show: 'plug', until: 'vine1' },
+    // The tower is the way down, after the valve: the keel's lesson at each cave's hatch.
+    ...[1, 2, 3, 4, 5].map((k) => ({ kind: 'mural', id: `mural-down${k}`, x: (k === 2 ? 26 : 27) * TILE, y: (F[k] - 8) * TILE, show: 'keel' })),
   ];
   const lamps = [[10, 8], [30, 8], [56, 8], [28, 160], [50, 160], [12, 172], [36, 172], [30, 132], [46, 132], [60, 132]].map(([tx, ty], i) => ({ kind: 'lamp', id: `lamp${i + 1}`, x: tx * TILE + TILE / 2, y: ty * TILE + TILE / 2 }));
 
@@ -339,7 +357,7 @@ function build() {
     size,
     base: maskOf(tiles, size.w, size.h),
     start: { x: 44 * TILE, y: F[1] * TILE - T.playerH },
-    parts: [...parts.valves, ...parts.first, ...parts.pipes, ...parts.bars, ...parts.tanks, ...parts.more, { kind: 'block', id: 'blocks', count: 3, plan: [...sets, ...plan] }, keel, ...gems.map(({ stage, ...m }) => m), exit, ...murals, ...lamps],
+    parts: [...parts.valves, ...parts.first, ...parts.pipes, ...parts.bars, ...parts.tanks, ...parts.more, { kind: 'block', id: 'blocks', count: 3, plan: [...sets, ...plan] }, keel, ...sprouts, ...gems.map(({ stage, ...m }) => m), exit, ...murals, ...lamps],
     assumes: ['twin', 'magnet', 'ember'],
     stages: stages(gems),
     medals: [],
@@ -351,7 +369,8 @@ function build() {
 function stages(gems) {
   const box = (x0, y0, x1, y1) => [x0 * TILE, y0 * TILE, x1 * TILE, y1 * TILE];
   const at = (n) => gems.filter((m) => m.stage === n && !m.gold).map((m) => m.id);
-  const later = (n) => gems.filter((m) => m.stage > n).map((m) => m.id);
+  const later = (n) => gems.filter((m) => m.stage > n && !m.gold).map((m) => m.id);
+  const gold = gems.filter((m) => m.gold).map((m) => m.id);
   const cave = (k, say) => ({ say, rest: box(25, F[k] - 9, 62, F[k]) });
   // A section of the tower is an annex of its cave until the great valve is thrown: shelf B by the hatch, shelf A by its hole, the head up to the underside of the gate above.
   const tower = (k, say) => ({ say, rest: box(5, F[k] - 26, 25, F[k] + 1) });
@@ -365,6 +384,10 @@ function stages(gems) {
   const W3 = [...W2, 'valve3', 'tank3', 'plug3', 'well3', 'lift3'];
   const W4 = [...W3, 'valve4', 'tank4', 'valveY4', 'tankY4', 'wheel4', 'fountain4'];
   const W5 = [...W4, 'valve5', 'tank5', 'valveP5', 'tankP5', 'scales5', 'tankV5', 'vine5'];
+  // The great valve as thrown (a valve has no `work` for the proof): open, and its out 1, which the gates and the tank read.
+  const GREAT = { valveG: { open: true, out: 1, spin: 1 } };
+  const G = ['valveG', 'tankG', 'gate1', 'gate2', 'gate3', 'gate4', 'gate5', 'gate6', 'wheelF', 'tankF', 'doorF'];
+  const chamber = { say: 'the chamber in the tower wall', rest: box(2, F[4] - 17, 5, F[4] - 5) };
   return [
     { name: 'start', worked: [], reach: ['valve1', c[1], t[1], ...at(0)], not: [c[2], t[2], c[3], t[3], c[4], t[4], c[5], t[5], terrace, foot, alcove, 'exit', ...later(0)] },
     { name: 'the first vine grown', worked: W1, reach: [c[2], 'valve2', ...at(1)], not: [c[3], t[3], c[4], t[4], c[5], t[5], terrace, foot, alcove, 'exit', ...later(1)] },
@@ -372,6 +395,9 @@ function stages(gems) {
     { name: 'the third lift raised', worked: W3, reach: [c[4], 'valve4', ...at(3)], not: [c[5], t[5], terrace, foot, alcove, 'exit', ...later(3)] },
     { name: 'the fountain on', worked: W4, reach: [c[5], 'valve5', ...at(4)], not: [terrace, foot, alcove, 'exit', ...later(4)] },
     { name: 'the needle up', worked: W5, reach: [terrace, 'valveG', ...at(5)], not: [foot, alcove, 'exit', ...later(5)] },
+    { name: 'the golden gem', aside: true, worked: W3, reach: [chamber, ...gold], not: [] },
+    { name: 'the great valve thrown', worked: [...W5, ...G], put: GREAT, reach: [foot, alcove, 'exit'], not: [] },
+    ...[1, 2, 3, 4, 5].map((k) => ({ name: `from the ${['', 'first', 'second', 'third', 'fourth', 'fifth'][k]} cave`, worked: G, put: GREAT, from: { x: [0, 44, 46, 50, 42, 56][k] * TILE, y: F[k] * TILE - T.playerH }, reach: [foot, alcove, 'exit'], not: [] })),
   ];
 }
 
