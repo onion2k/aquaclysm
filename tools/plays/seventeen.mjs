@@ -366,7 +366,8 @@ export const beats = [
       await waitGame(6);
       const col = await steer.drive('return { right: true };', `g.player.y + 14 <= ${fl - (RISE4 - 2) * TILE} || t > 25`, 30);
       const head = await where();
-      check("the fountain takes the player up its column to its head", col.met && head.feet < fl - (RISE4 - 3) * TILE, JSON.stringify(head));
+      const fs = await read(() => ({ out: sluice.game.byId.fountain4.out, wheel: +sluice.game.byId.wheel4.progress.toFixed(3), water: sluice.game.byId.tank4.open, wet: +sluice.game.player.wet.toFixed(2), vy: Math.round(sluice.game.player.vy) }));
+      check("the fountain takes the player up its column to its head", col.met && head.feet < fl - (RISE4 - 3) * TILE, `${JSON.stringify(head)} ${JSON.stringify(fs)}`);
       await drive('return { right: true };', `g.player.onGround && g.player.x + 5 > ${px(AT.fountain4.x + 2)}`, 12);
       const ledge = await where();
       check('and steps off onto the ledge', ledge.on && ledge.feet < fl - (RISE4 - 2) * TILE, JSON.stringify(ledge));

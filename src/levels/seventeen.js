@@ -1,5 +1,5 @@
 // Level seventeen, Sluice: up through five rooms, then the way down ridden. 64 tiles across and 180 down, a tall level; it assumes the twin burner, the magnet and the
-// ember, and the player holds blocks. THIS FILE IS BEING BUILT (plans/finale.md, L17): the tower and the ride are drawn first, and the rooms one at a time.
+// ember, and the player holds blocks. Built (plans/finale.md, L17); the Built notes there and the entry for it in CLAUDE.md say each finding with its numbers.
 //
 // The drawing, which is not the old plan's serpentine (plans/eleven-to-fifteen.md, L15) and why: a room needs a cave nine rows tall to be worked in, a tank over a shelf
 // needs eight, and a shelf seven, so a room's piece of the channel does not fit over its cave in thirty rows; and a block set in a gap in the floor of the channel is
@@ -29,6 +29,21 @@
 // four (0.62 left at the top). It is out of a dry burn's reach from every place a body can stand in the cave: the upper hatch's sill and its ledge are three tiles up, a dry burn from there reaches 22.8 tiles, and the
 // recess is at 24 (the hatch was five up first, a dry burn 24.8, which reaches the recess without the water). A third cave reached with the lock dry is what the proof says it is not (the stage 'the first vine
 // grown' has it in `not`), by 1.2 tiles.
+//
+// THE TERRACE. The great valve stands on the terrace's floor at tile 40 and the tower's head at 17 to 22, and between them lie the vine of the last room's hole (tiles 37 to 39, three wide, a drop to the fifth cave's
+// floor) and the great tank (tiles 20 to 32, open at the top, its glass walls one tile thick and ten tall). A player who falls down the vine's hole loses the walk back and nothing else: they land at the vine's foot, the vine
+// stands (a vine never shrinks), and they climb it again (the stage "from the vine's foot"). A player who comes down into the great tank, full or emptied, burns out over a wall (72 pixels over its floor, a held burn climbs 158:
+// the stages "from the great tank" and "from the great tank emptied"); the play crosses it by the tops of its two walls. The proof's stages that need the valve thrown say `put` (tools/reach.mjs): a valve has no `work`, and
+// without it they fail (the foot, the exit not reached, in "the great valve thrown" and "from the first cave": seen with `put` taken out).
+//
+// WHERE THE ORDER IS NOT THE PLAYER'S. The fourth room's water valve (valve4, tile 40) and the fifth room's stream valve (valve5, tile 58) stand on the landing, where the player steps off the lift and the fountain's shaft:
+// they are opened on arrival, and the other valve (the yellow, valveY4 at tile 50; the pan valve, valveP5 at tile 58 up the wall) is the player's. So "the yellow alone" and "the pan's valve before the stream" cannot be made by
+// an ordinary walk, and what is left of each is held: room four with its water valve open and the yellow shut keeps its wheel under its bar and the fountain off for 180 seconds, and room five with its stream valve open and the
+// pan valve shut keeps its vine's tank shut and the vine a shoot (the play's `SEVENTEEN_HOLD=180 SEVENTEEN_HOLD_ONLY=1`, from each stage).
+//
+// What the user did (2026-11-28, a session recorded): a block set at the foot of the first room's gap's pit (tile 31, 168) grew the vine eight seconds later, because the pit fills over its covered drain and the stream stands on
+// the water the block holds as it would on a block in the gap. Accepted: it is the same thing done a tile lower, and the "no block" hold (180 seconds, nothing set) is not what it moves.
+
 import { sheet, maskOf, TILE, ROCK, HATCH, GLASS, GRATE, DRAINPIT, EMPTY } from './grid.js';
 import { T } from '../tuning.js';
 
@@ -246,7 +261,9 @@ function build() {
     // in a hole nine wide.
     cut(fo.x0, F[5] + 2, fo.x1, f - 1);
     fill(fo.x + 1, top, fo.x + 2, f - 1, ROCK);
-    drain(fo.x0, fo.x1, f);
+    // The drain runs one tile west of the shaft, over the rock between it and the lift's shaft (tiles 46 to 49): the spray that runs west along the floor fell down that hole into the third cave and its lock, which keeps
+    // it (1,065 of the fountain's particles lay in the lock at three minutes, and the column thinned from about 265 in its box to 91: the player who came late to it was not carried, 4 plays in 17).
+    drain(fo.x0 - 1, fo.x1, f);
     // The ledge: the pillar's top, with a niche over it and east of it (a chamber four tiles tall, its floor drain so that the spray falls through) behind a hatch two tiles tall in its west wall: the head of
     // the column is a tile over the ledge, the hatch holds the water and passes the player, and the chamber is dry, since a burn begun in the spray of the column's head climbed 5 tiles on a full tank (traced:
     // the tank went in 1.28 s); the shaft two wide from the chamber up to the fifth cave.
