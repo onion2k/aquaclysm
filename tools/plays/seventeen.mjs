@@ -418,7 +418,8 @@ export const beats = [
         await waitGame(5);
         console.log('     vine: ' + JSON.stringify(await read(() => { const v = sluice.game.byId.vine5; return [v.grown.toFixed(1), v.leaves.filter((l) => l !== null).length, (sluice.game.player.x + 5).toFixed(0), (sluice.game.player.y + 14).toFixed(0)]; })));
       }
-      const up = await climb('vine5', px(AT.vine5.x + 3), 150);
+      // The vine grows its 28 tiles in 138 to 150 seconds (the stream at its foot is the last room's, 0.8 of a tile every five seconds): the climb is given 240, since 150 ran out twice in six whole plays.
+      const up = await climb('vine5', px(AT.vine5.x + 3), 240);
       check('the vine is climbed to the terrace', !up.failed, up.failed ?? `${f1(up.took)}s`);
       const there = await read(() => ({ y: sluice.game.player.y + 14, on: sluice.game.player.onGround }));
       check('and the player stands on the terrace', there.on && Math.abs(there.y - F[6] * TILE) < 1, `feet at ${f1(there.y)}`);
