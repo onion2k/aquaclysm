@@ -5,6 +5,7 @@
 //   - in a shelf B, or afloat in the pocket or the head: east, to the pocket over the gate, and down with the burn if it is afloat (a swimmer over the open gate is not carried through it);
 //   - in a cave (east of the tower): west along the floor and, under the hatch's sill, the jet, to the hatch two tiles tall in the cave's west wall, which leads into shelf B;
 //   - on the foot's floor, under the last gate: east, to the door and the exit.
+// Ten seconds on and still where it stood, the jet is pulsed (half a second on, half off) besides: a stream held one to the sill of a hatch for 118 seconds with only `left` held (start 11 of the second twenty).
 // `arg.n` counts the steps it held something (sixtieths of a second, the game's step). `F` is the list of the cave floors' rows (the first cave's first). `arg` is the rule's own memory.
 export const RULE = `
   const out = (() => {
@@ -16,10 +17,12 @@ export const RULE = `
   const row = feet / 8, sec = F.find((f) => f >= row - 0.01);
   if (sec === undefined) { arg.walking = true; return { right: true }; }
   const d = sec - row, wet = p.wet > 0.5;
+  // Still where it stood ten seconds on: the jet in pulses of half a second, to lift it off a floor a stream is holding it to.
+  const pulse = t - arg.mv.t > 10 && Math.floor(t * 2) % 2 === 0;
   arg.walking = true;
-  if (cx > 23 * 8) return { left: true, jet: feet > (sec - 6) * 8 + 2 };
-  if (d >= 11.5) return { left: true };
-  if (d > 4) return { right: true, down: wet };
+  if (cx > 23 * 8) return { left: true, jet: feet > (sec - 6) * 8 + 2 || pulse };
+  if (d >= 11.5) return { left: true, jet: pulse };
+  if (d > 4) return { right: true, down: wet && !pulse, jet: pulse };
   arg.walking = false;
   return wet ? { down: true } : {};
   })();
