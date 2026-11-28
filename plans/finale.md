@@ -1,6 +1,6 @@
 # The finale: Sluice, and the loose ends
 
-State: building, part 7 of 11.
+State: building, part 9 of 11.
 
 Agreed by the user in plan mode on 2026-11-27, drawn up that day from `main` at `4d62126` on Fable 5.2 (the house rule says a plan is
 made on `opus`; the session could not change its model, said so, and the user did not switch). The user asked for "planning the last
@@ -39,9 +39,9 @@ Decided by me, each sayable no:
 - [x] L12. Tidewater: every room's water counted, the lesson made a rule, the leaks closed (2026-11-27)
 - [x] K. Two checks that fail now and then: the tipper's fifth throw, the scales' "none is lost" (2026-11-27)
 - [x] C. Colours said once (`plans/bright.md` part 5) (2026-11-27)
-- [ ] H. The hunts and looks not on record, levels eleven to sixteen
+- [x] H. The hunts and looks not on record, levels eleven to sixteen (2026-11-27)
 - [x] M. The ride measured, before a room of Sluice is drawn (2026-11-27)
-- [ ] R. The ride's rule: the keel, a gift that lets a stream carry a standing body
+- [x] R. The ride's rule: the keel, a gift that lets a stream carry a standing body (2026-11-27)
 - [ ] L17. Sluice: up, then the ride down
 - [ ] S. The slow machine: the full check, and eleven to seventeen played on the CPU adapter
 - [ ] E. The user plays Sluice, and says whether the game gets an ending
@@ -165,6 +165,16 @@ No file changes unless something is found.
 - `tools/look.mjs` at 960x540 and `--phone --size 844x390`, every room of eleven to sixteen, each picture looked at.
 - A place lost, or a thing that does not read: a mend of a tile, a drain or a lamp is made and proved by that level's play and proof;
   anything larger is put to the user with its picture.
+- **Built 2026-11-27,** by two builders. The hunts along the plays, on the GPU: eleven's six stages, 473 places, nothing found;
+  thirteen's eight, 182 places, nothing; fourteen's seven, 465 places, nothing; fifteen's six, 475 places, nothing. 112 pictures
+  were looked at, one a room at each size, and fourteen's terrace after them. **One thing was found, and it was a play's:** eleven's
+  "the needle lifted" was not swept at first, because the play's check that the pans hang level failed under the hunt (tilt 0.37 and
+  0.32 where the play alone reads 0.42). Where the slab's pan rests is set by how late the liquid's first readings are at the start
+  of the level (2 to 48 steps late: 0.29 to 0.46 in Node), the door is shut at every one and the level finished from each; the check
+  now asks the pan down and the door shut, 0.25 to 0.6, and the stage was swept: 127 places, nothing found. **Not swept, and not
+  to be by this tool:** fourteen's "the golden gem" and fifteen's "the hidden room", "the golden gem", "the trapdoor", "the weighing
+  wing" and "the cistern", which no beat of a play comes to and the plain carry cannot work; no flag was built for them. **Noticed
+  and left:** on a phone the thumbs' buttons lie over a corner gem in two pictures (fifteen's west basin, sixteen's sluice).
 
 ### M. The ride measured
 
@@ -216,6 +226,15 @@ ember was added, and its commit is the pattern: `GIFTS` and the header of `src/p
 - `CLAUDE.md`: _What the player holds_ says four gifts, and an Edge cases entry says what M and R measured.
 - Out of scope: any level (Sluice's plinth and its mural's place are L17's); the sound of a ride; a body carried upward.
 - Cost: `src/game.js` asks the landing run for every check, about an hour on the GPU.
+- **Built 2026-11-27,** in the first form: `PACK` has `grip`, 1, the keel takes it to nothing (`GIFTS.keel`, applied by `strengthen`,
+  so the game names no gift), and the friction of a body holding no direction is scaled by `1 - (1 - grip) * min(1, wet / T.keelWet)`.
+  Every Node check was seen failing first; the merger ran `tools/kinds/keel.mjs` again and it held. **On the GPU the bar held, and
+  the number moved after it:** at a threshold of a half, 20 of 20 on `first` in 72.6 / 82.4 / 98.8 s, three times M's 27 s with no
+  friction, since the stream wets a standing body by only about three tenths; the merger tried a quarter (6 of 6, median 30.2 s)
+  and a tenth (6 of 6, 23.8 s), set it to a quarter, and the bar again: 20 of 20 in 25.9 / 30.3 / 39.5 s. The other channels, at a
+  half and not read again: `sill1` 0 of 20, `deep2` 0 of 20, `roof2` 0 of 20, `roof3` 4 of 20. So the keel carries a body along a
+  shallow open stream and down its falls; a sill a tile high, a pool and a roof of two or three tiles each stop it. **Not known:**
+  the four channels at a quarter; whether 30 s for five shelves is a ride (a person's to say); nothing of it was heard.
 
 ### L17. Sluice: up, then the ride down
 
@@ -228,6 +247,8 @@ winds; a channel down the whole level in five pieces, each broken; a room a piec
 and a piece joined is what feeds the room's way up; a terrace in the sun with the great tank's valve; then the way down through
 every room. Four blocks. Rooms: 1 a gap and a block, a vine; 2 a board held by a crate on its treadle, a lock; 3 a plug of ice
 (`ember: true`), a well and a lift; 4 two dyes and a wheel that wants green, a fountain; 5 scales whose needle is a door, the last pan.
+H found that where a slab's pan rests is set by the liquid's first readings (a tilt of 0.29 to 0.46): the fifth room's scales are
+not asked to hang level at the start, only to hold their door shut until they are worked.
 
 Brought up to what eleven to sixteen found (mine, sayable no):
 

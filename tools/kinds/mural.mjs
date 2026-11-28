@@ -24,7 +24,7 @@ import { check, done, play } from './routing/kit.mjs';
 
 // The palette, and the tones the liquids are drawn in (`LIQUID`), which the plate a vessel wears and a picture of the dyes are drawn in, as tools/drawn.mjs holds the pictures of the level to.
 const PALETTE = new Set([...Object.values(C), ...Object.values(LIQUID).flatMap((tones) => Object.values(tones))].map((s) => s.toLowerCase()));
-const SHOWS = ['controls', 'fly', 'valve', 'refuel', 'melt', 'ember', 'lever', 'fountain', 'bloom', 'down', 'dive', 'pump'];
+const SHOWS = ['controls', 'fly', 'valve', 'refuel', 'melt', 'ember', 'keel', 'lever', 'fountain', 'bloom', 'down', 'dive', 'pump'];
 
 // A canvas that records rectangles and refuses anything else, as tools/drawn.mjs does.
 function recorder() {

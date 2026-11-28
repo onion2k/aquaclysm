@@ -9,6 +9,7 @@
 //   --probe         the stream alone: depth and speed of each shelf, no starts      runs before the player is set down
 //   --shots dir     a picture of the stream running at each of three shelves, at 960x540
 //   --out file      the raw output as JSON (default tmp/ride-<channel>.json)
+//   --gift keel     the made-up level assumes this gift (src/parts/upgrade.js), held from the first step, as a real level's `assumes` is; none if not said
 //   --tune k=v,k=v  numbers of src/tuning.js set in the page before anything runs, to ask what a rule changed would do (frictionGround=0:
 //                   a ground that does not hold a body); what was set is said with the result
 //
@@ -165,14 +166,15 @@ function summarise(L, notes, limit) {
   };
 }
 
-async function measure(name, { starts, limit, settle, probeOnly, shots, out, mode, tune }) {
+async function measure(name, { starts, limit, settle, probeOnly, shots, out, mode, tune, gift }) {
   const ch = CHANNELS[name];
   if (!ch) throw new Error(`no channel "${name}": --list says which there are`);
   const L = layout(ch.shape);
   console.log(`== channel ${name}: ${ch.about}`);
   console.log(`   shelves (tiles): ${L.rows.map((r) => `${r.length}${r.dir > 0 ? '>' : '<'}`).join(' ')}, corridor ${L.s.hh} tall, mouth ${L.s.mouth}, tank ${L.s.tank.join('x')}${L.s.sill ? `, sill ${L.s.sill}` : ''}; rows from ${L.rows[0].top} to ${L.rows.at(-1).bed + 1}; foot box x ${L.foot.x0}..${L.foot.x1}, rows ${L.foot.y0}..${L.foot.y1}`);
-  const t = await open(name, ch.shape, mode);
-  const result = { channel: name, about: ch.about, shape: L.s, mode, limit, settle, tune, starts: [] };
+  if (gift) console.log(`   the level assumes: ${gift}`);
+  const t = await open(name, gift ? { ...ch.shape, gift } : ch.shape, mode);
+  const result = { channel: name, about: ch.about, shape: L.s, gift: gift || null, mode, limit, settle, tune, starts: [] };
   try {
     if (tune.length) {
       const was = await t.read((pairs) => pairs.map(([k, v]) => {
@@ -253,9 +255,10 @@ if (process.argv.includes('--list')) {
       shots: arg('--shots'),
       out: arg('--out', `tmp/ride-${name}.json`),
       mode: 'gpu',
+      gift: arg('--gift', null),
       tune: (arg('--tune') || '').split(',').filter(Boolean).map((kv) => [kv.split('=')[0], Number(kv.split('=')[1])]),
     });
   }
 } else {
-  console.log('node tools/ride.mjs --list | --channel <name> [--probe] [--starts 20] [--limit 120] [--settle 20] [--shots dir] [--out file]');
+  console.log('node tools/ride.mjs --list | --channel <name> [--probe] [--starts 20] [--limit 120] [--settle 20] [--shots dir] [--gift name] [--out file]');
 }

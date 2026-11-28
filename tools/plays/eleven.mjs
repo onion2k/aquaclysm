@@ -242,7 +242,13 @@ export const beats = [
       // Room 5, ice as weight. The scales hold the door half shut, the slab in the left pan weighed against the water in the right.
       check('the gem in the chamber is taken', await take(14, 12));
       const s0 = await read(() => ({ tilt: sluice.game.byId.scales5.tilt, door: sluice.game.byId.door5.open, w: sluice.game.byId.scales5.weight.map(Math.round) }));
-      check('the pans hang about level, the slab against the water, and the door is shut', Math.abs(s0.tilt - 0.5) < 0.1 && s0.door < 0.6, `tilt ${s0.tilt.toFixed(2)}, the pans hold ${s0.w}, the door ${s0.door.toFixed(2)}`);
+      // Where the pans rest is the liquid's doing at the start of the level, not the level's: the slab alone weighs 256 and the right pan reads empty until the liquid's
+      // first readings come, so the left pan sinks at 40 pixels a second for as many steps as they are late, and then holds (a pan with that much in it is lifted only in
+      // strides of `T.scalesStride`, 16 pixels, which the 5 to 10 it is off is not). Made in Node from the start of the level with the right pan reading 207 after
+      // 2, 4, 8, 12, 16 and 48 steps of nothing: tilt 0.46, 0.42, 0.37, 0.32, 0.29 and 0.33, the left pan weighing 224, 224, 192, 160, 160 and 160 as the pan's box
+      // lets rows of the slab go. The play alone read 0.42 (224), and the stuck hunt, whose page is busier, 0.37 (192) three times and 0.32 (160) once: the level
+      // is finished from each, and the door is shut at each (it passes a body at 0.85). So the bar is the left pan down and the door shut, from 0.25 to 0.6.
+      check('the pans hang near level, the slab against the water, and the door is shut', s0.tilt > 0.25 && s0.tilt < 0.6 && s0.door < 0.6, `tilt ${s0.tilt.toFixed(2)}, the pans hold ${s0.w}, the door ${s0.door.toFixed(2)}`);
       await shot('5-scales');
       await waitGame(HOLD);
       const s1 = await val('door5', 'open');

@@ -16,6 +16,7 @@
 //     sill     a one-tile-wide step this many tiles high in each bed just upstream of its hole (0)
 //     drop     each shelf from the second is this many tiles lower in its bed than its corridor's floor would be, stepping down at its middle (0)
 //     top      the first corridor's first row, 12
+//     gift     a gift the level assumes (src/parts/upgrade.js), held from the first step; none if not said
 import { sheet, maskOf, TILE, ROCK, EMPTY, sizeOf } from '../../src/levels/grid.js';
 import { T } from '../../src/tuning.js';
 
@@ -77,7 +78,7 @@ export const channel = {
       { kind: 'lamp', id: 'tap', x: (L.pocket.x + 1) * TILE, y: (L.pocket.y + 2) * TILE },
       { kind: 'tank', id: 'tank', from: 'tap', ...held },
     ];
-    return { tiles, size, base: maskOf(tiles, size.w, size.h), start: { x: (L.pocket.x + 1) * TILE, y: (L.pocket.y + L.pocket.h) * TILE - T.playerH }, parts, stages: [], medals: [], splits: [] };
+    return { tiles, size, assumes: s.gift ? [s.gift] : [], base: maskOf(tiles, size.w, size.h), start: { x: (L.pocket.x + 1) * TILE, y: (L.pocket.y + L.pocket.h) * TILE - T.playerH }, parts, stages: [], medals: [], splits: [] };
   },
 };
 

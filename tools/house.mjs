@@ -1228,8 +1228,8 @@ console.log('-- what has been found, kept and shown on the title');
   await page.keyboard.press('Space');
   const second = await read(() => ({ level: sluice.level.id, kit: [...sluice.game.kit], fuel: sluice.game.pack.fuelSeconds, time: sluice.game.time }));
   check('the level with a gift in it, entered from the title, starts with what it assumes, whatever the record has found, and one it lists that the game no longer has (frost) is no harm', second.level === 'gifts' && second.kit.join() === 'twin,magnet' && second.fuel === 1.6, JSON.stringify(second));
-  // The title shows a mark for each gift found: the twin burner, the magnet and the ember.
-  await read(() => localStorage.setItem('sluice.save.v2', JSON.stringify({ v: 2, levels: { one: { time: 100 } }, found: ['twin', 'magnet', 'ember'] })));
+  // The title shows a mark for each gift found: the twin burner, the magnet, the ember and the keel.
+  await read(() => localStorage.setItem('sluice.save.v2', JSON.stringify({ v: 2, levels: { one: { time: 100 } }, found: ['twin', 'magnet', 'ember', 'keel'] })));
   await fresh('?dry&quality=2');
   const threeMarks = await corner();
   const edge = await read(() => {
@@ -1239,7 +1239,7 @@ console.log('-- what has been found, kept and shown on the title');
     for (let y = 0; y < 18; y++) for (let x = 0; x < c.width; x++) if (d[(y * c.width + x) * 4 + 3] > 200 && d[(y * c.width + x) * 4] + d[(y * c.width + x) * 4 + 1] + d[(y * c.width + x) * 4 + 2] > 300) far = Math.max(far, x);
     return { far, found: sluice.found.join() };
   });
-  check('with all three gifts found, the title shows three marks, more than it did for one, and the ember among them', threeMarks > shown && edge.found.split(',').includes('ember'), `${threeMarks} bright pixels in the corner against ${shown}, furthest at ${edge.far}, found ${edge.found}`);
+  check('with all four gifts found, the title shows four marks, more than it did for one, and the ember and the keel among them', threeMarks > shown && edge.found.split(',').includes('ember') && edge.found.split(',').includes('keel'), `${threeMarks} bright pixels in the corner against ${shown}, furthest at ${edge.far}, found ${edge.found}`);
   if (shots) {
     await fresh('?dry&quality=2');
     await tool.shot(`${shots}/title-found-all-960.png`);
