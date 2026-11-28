@@ -18,6 +18,10 @@ export const F = [null, 165, 137, 109, 81, 53, 25];
 // The tower's columns: the shaft of a head and a gate, the hole at the end of shelf A, the way the player drops in from the terrace.
 // What a vine drinks, in particle-seconds a tile: nine's number for a vine fed along the floor.
 const NEED = 24;
+// The lock's float counts this many rows of its shaft from the floor, and is full at `HIGH` of what its box holds (twelve's).
+export const BOX = 14;
+const HIGH = 0.9;
+const LOW = 0.25;
 export const TOWER = { x0: 6, x1: 20, head: 17, wide: 6, hole: 6, holeWide: 4, drop: 14 };
 
 export const AT = {
@@ -34,6 +38,7 @@ export const AT = {
   weir1: { x: 33 },
   vine1: { x: 36 },
   // 2. A board held by a crate on its treadle, a lock. The board across the stream just out of the pocket, a mouth over a pipe past it, the vine's hole, then the dry half of the cave.
+  lock2: { x: 54 },
   board2: { x: 27, y: 134, w: 2, h: 3 },
   mouth2: { x: 30, w: 5 },
   plate2: { x: 41, w: 3 },
@@ -45,7 +50,7 @@ function build() {
   const cut = (x0, y0, x1, y1) => fill(x0, y0, x1, y1, EMPTY);
   fill(0, 0, size.w - 1, size.h - 1, ROCK);
   const A = AT;
-  const parts = { valves: [], tanks: [], bars: [], more: [] };
+  const parts = { valves: [], first: [], pipes: [], tanks: [], bars: [], more: [] };
   // The groups of the block's plan: each gate's three blocks (a gate is six wide, a block two), which no player sets. The rules' flood sees no `bars`, so a gate is a hole to it and
   // a room's stream falls through it and feeds nothing in the cave; it takes the cells of a plan as shut, so a shut gate is a floor to it and the stream runs out of the pocket's
   // slot to the vessels (planned in half a gate, the flood fell through the other half and the cave was fed by nothing). The flood of the rules then sees nothing fall into the foot,
@@ -66,12 +71,13 @@ function build() {
   // The five sections of the tower, and the cave on each one's floor.
   for (let k = 1; k <= 5; k++) {
     const f = F[k];
-    const t = { x0: 4, y0: f - 26, x1: 16, y1: f - 18, o0: 11, o1: 11 };
+    // Room two's tank is taller (three rows into the rock over it): its lock wants more water than the shelves leave of a tank of the plain size.
+    const t = { x0: 4, y0: f - (k === 2 ? 29 : 26), x1: 16, y1: f - 18, o0: 11, o1: 11 };
     cut(t.x0 + 1, t.y0 + 1, t.x1 - 1, t.y1 - 1);
     const held = tank(t.x0, t.y0, t.x1, t.y1, t.o0, t.o1);
     fill(t.o0, t.y1, t.o1, t.y1, GRATE);
     parts.tanks.push({ kind: 'tank', id: `tank${k}`, from: `valve${k}`, ...held });
-    parts.valves.push({ kind: 'valve', id: `valve${k}`, x: (k === 2 ? 53 : 40) * TILE, y: f * TILE - 16, w: 16, h: 16 });
+    parts.valves.push({ kind: 'valve', id: `valve${k}`, x: (k === 2 ? 50 : 40) * TILE, y: f * TILE - 16, w: 16, h: 16 });
     // The head: a shaft two wide from the gate above to shelf A's east end.
     cut(TOWER.head, k === 5 ? F[6] : F[k + 1] + 2, TOWER.head + (k === 5 ? 5 : TOWER.wide - 1), f - 18);
     // Shelf A: five tall and eighteen long, a hole at its west end.
@@ -123,12 +129,22 @@ function build() {
     fill(b.x, f - 4, b.x, f - 4, DRAINPIT);
     parts.bars.push({ kind: 'bars', id: 'board2', flavour: 'door', from: 'plate2', ...b });
     const m = A.mouth2;
-    drain(m.x, m.x + m.w - 1, f);
+    cut(m.x, f, m.x + m.w - 1, f);
+    // The lock: a shaft four wide from the third cave's floor to this one's, walled in the cave (a hatch two tiles tall at its foot on the west, rock over it; rock on the east with a tile of
+    // drain over the float's line, an overflow the water never reaches), as twelve's. Its pipe: the mouth in the floor past the board, its spout at the lock's foot, pumped by the float.
+    const L = A.lock2.x;
+    cut(L, F[3], L + 3, f - 1);
+    fill(L - 1, f - 9, L - 1, f - 1, ROCK);
+    fill(L - 1, f - 2, L - 1, f - 1, HATCH);
+    fill(L + 4, f - 9, L + 4, f - 1, ROCK);
+    fill(L + 4, f - BOX + 2, L + 4, f - BOX + 2, DRAINPIT);
+    parts.first.push({ kind: 'float', id: 'float2', x: L, y: f - BOX, w: 4, h: BOX, high: HIGH, low: LOW });
+    parts.pipes.push({ kind: 'pipe', id: 'pipe2', mouth: { x: m.x, y: f, w: m.w, h: 1 }, spout: { x: L, y: f - 2, to: 'down' }, path: [{ x: m.x + 2, y: f + 3 }, { x: L, y: f + 3 }, { x: L, y: f - 1 }], pump: 'float2' });
     const pl = A.plate2;
     cut(pl.x, f, pl.x + pl.w - 1, f);
     fill(pl.x - 1, f - 2, pl.x - 1, f - 1, ROCK);
-    parts.more.push({ kind: 'treadle', id: 'plate2', x: pl.x, y: f, w: pl.w });
-    parts.more.push({ kind: 'crate', id: 'crate2', x: Math.round(A.crate2.x * TILE), y: (f - 1) * TILE });
+    parts.first.push({ kind: 'treadle', id: 'plate2', x: pl.x, y: f, w: pl.w });
+    parts.first.push({ kind: 'crate', id: 'crate2', x: Math.round(A.crate2.x * TILE), y: (f - 1) * TILE });
   }
 
   // The foot: the chamber under the first gate, the wheel the stream falls through, a drain under it, and the door the wheel winds over the exit.
@@ -155,7 +171,7 @@ function build() {
   const gems = [
     [46, F[1] - 3, 0],
     [54, F[1] - 3, 0],
-    [50, F[2] - 3, 1],
+    [46, F[2] - 3, 1],
   ].map(([x, y, stage], i) => ({ kind: 'gem', id: `gem${i + 1}`, x: x * TILE, y: y * TILE, stage }));
   const murals = [
     { kind: 'mural', id: 'mural-keel', x: 52 * TILE, y: 6 * TILE, show: 'keel' },
@@ -169,7 +185,7 @@ function build() {
     size,
     base: maskOf(tiles, size.w, size.h),
     start: { x: 44 * TILE, y: F[1] * TILE - T.playerH },
-    parts: [...parts.valves, ...parts.bars, ...parts.tanks, ...parts.more, { kind: 'block', id: 'blocks', count: 3, plan: [...sets, ...plan] }, keel, ...gems.map(({ stage, ...m }) => m), exit, ...murals, ...lamps],
+    parts: [...parts.valves, ...parts.first, ...parts.pipes, ...parts.bars, ...parts.tanks, ...parts.more, { kind: 'block', id: 'blocks', count: 3, plan: [...sets, ...plan] }, keel, ...gems.map(({ stage, ...m }) => m), exit, ...murals, ...lamps],
     assumes: ['twin', 'magnet', 'ember'],
     stages: stages(gems),
     medals: [],
@@ -191,9 +207,11 @@ function stages(gems) {
   const foot = { say: 'the foot', rest: box(2, 167, 29, 177) };
   const alcove = { say: 'the exit', rest: box(32, 172, 41, 177) };
   const W1 = ['valve1', 'tank1', 'vine1'];
+  const W2 = [...W1, 'valve2', 'tank2', 'plate2', 'pipe2', 'float2'];
   return [
     { name: 'start', worked: [], reach: ['valve1', c[1], t[1], ...at(0)], not: [c[2], t[2], c[3], t[3], c[4], t[4], c[5], t[5], terrace, foot, alcove, 'exit', ...later(0)] },
-    { name: 'the first vine grown', worked: W1, reach: [c[2], ...at(1)], not: [c[3], t[3], c[4], t[4], c[5], t[5], terrace, foot, alcove, 'exit', ...later(1)] },
+    { name: 'the first vine grown', worked: W1, reach: [c[2], 'valve2', ...at(1)], not: [c[3], t[3], c[4], t[4], c[5], t[5], terrace, foot, alcove, 'exit', ...later(1)] },
+    { name: 'the second lock filled', worked: W2, reach: [c[3], 'valve3', ...at(2)], not: [c[4], t[4], c[5], t[5], terrace, foot, alcove, 'exit', ...later(2)] },
   ];
 }
 
