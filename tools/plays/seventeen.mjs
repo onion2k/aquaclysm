@@ -1,5 +1,11 @@
-// Level seventeen, Sluice: its play. (Being built: stage A has only the rooms for tools/water.mjs.)
-import { F } from '../../src/levels/seventeen.js';
+// Level seventeen, Sluice: its play, played through by tools/play.mjs on the real liquid (stage B: the first room). Every flight, walk and press is the plays' pilot's
+// (tools/plays/pilot.js), the real controls held for every step of the game, so at any speed alike. What is timed is timed by the game's clock.
+//
+//   1. a gap and a block, a vine   the valve opens the first tank, whose stream comes out of the pocket's slot and, with no block in the gap, falls through it and goes
+//                                  home; a block is set from inside the gap, the stream runs on over the weir to the vine's foot, and the vine is climbed to the second cave
+import { TILE } from '../../src/level.js';
+import { pilotFor } from './pilot.js';
+import { AT, F } from '../../src/levels/seventeen.js';
 
 // The boxes tools/water.mjs bins the water into, in tiles: the great tank, then for each room its tank, its shelf A, its shelf B, its pocket and its cave, then the foot.
 export const rooms = [
@@ -9,10 +15,172 @@ export const rooms = [
     return [
       { name: `tank${k}`, x: 5, y: f - 25, w: 11, h: 7 },
       { name: `A${k}`, x: 6, y: f - 17, w: 15, h: 5 },
-      { name: `B${k}`, x: 6, y: f - 10, w: 15, h: 5 },
+      { name: `B${k}`, x: 6, y: f - 10, w: 17, h: 5 },
       { name: `pocket${k}`, x: 17, y: f - 3, w: 6, h: 3 },
       { name: `cave${k}`, x: 25, y: f - 9, w: 37, h: 9 },
     ];
   }),
   { name: 'foot', x: 2, y: 167, w: 27, h: 10 },
+];
+
+export function setup({ read, byId, waitGame }) {
+  const steer = pilotFor({ read });
+  const f1 = (v) => v.toFixed(1);
+  const part = (id, pick) => read(([id, pick]) => new Function('p', `return ${pick};`)(sluice.game.byId[id]), [id, pick]);
+  const fly = async (name, points, limit = 12) => {
+    const r = await steer.fly(points, limit);
+    if (!r.ok) console.log(`     the pilot did not finish "${name}": point ${r.i + 1} of ${points.length}, at ${f1(r.x)},${f1(r.feet)} after ${f1(r.t)}s (${r.why})`);
+    return r;
+  };
+  const walk = (x, most = 10) => steer.walkTo(x, most);
+  const where = () => read(() => ({ x: +(sluice.game.player.x + 5).toFixed(1), feet: +(sluice.game.player.y + 14).toFixed(1), on: sluice.game.player.onGround, fuel: +sluice.game.player.fuel.toFixed(2) }));
+  const blocks = () => read(() => sluice.game.byId.blocks.set.map((s) => [s.tx, s.ty]));
+  // What a vine's foot reads, how much of it has grown, and how many leaves are out.
+  const vine = (id) =>
+    read((id) => {
+      const g = sluice.game;
+      const v = g.byId[id];
+      let out = 0;
+      while (out < v.leaves.length && v.leaves[out] !== null) out++;
+      return { grown: +v.grown.toFixed(2), full: v.full, leaves: out, foot: Math.round(sluice.sensors[v.slot * 4]), out: +v.out.toFixed(2) };
+    }, id);
+  // Lowered slowly into a gap with the middle of the body at its middle and the jet held against the fall, and `place` pressed on the step
+  // the middle of the body is level with the gap's middle: a block is set in the gap (the plan's tile `[tx, ty]`). Then the player is flown up
+  // out of the gap to `feet` (the floor the shaft's door is on) and across to `exitX`, all in one task: left to fall, they would fly back up
+  // through the block and take it back. Gives back what the task gave, and whether a block was set.
+  const into = async (tx, ty, feet, exitX, most = 16) => {
+    const cx = (tx + 1) * TILE;
+    const cy = (ty + 1) * TILE;
+    const body = `const px = g.player.x + 5, feet = g.player.y + 14;
+      if (!arg.set) {
+        if (Math.abs(px - ${cx}) <= 3 && Math.abs(g.player.y + 7 - ${cy}) <= 3) { arg.set = true; return { place: true, jet: true }; }
+        return { left: px > ${cx + 1}, right: px < ${cx - 1}, jet: g.player.vy > 25 };
+      }
+      const up = feet <= ${feet + 3};
+      const to = up ? ${exitX} : ${cx};
+      return { left: px > to + 2, right: px < to - 2, jet: feet > ${feet} || (up && g.player.vy > 20) };`;
+    const r = await steer.drive(body, `arg.set && Math.abs(g.player.x + 5 - ${exitX}) <= 6 && g.player.y + 14 <= ${feet + 4}`, most, { set: false });
+    return { ...r, set: r.arg?.set };
+  };
+  // A vine climbed leaf by leaf as it grows: from the floor at its foot, a burn up to the highest leaf out (no more than seventeen over the one
+  // stood on, which a tank carries) and a landing on it, and again, waiting for leaves when there are none above, until the top leaf is stood on.
+  // Then a walk on to `offX`. Gives back how long it took and the leaves landed on.
+  const climb = async (id, offX, most = 120) => {
+    const v = byId[id];
+    const side = v.lean === 'left' ? -1 : 1;
+    // The middle of the body over the leaf, as near the shaft's wall as a body ten pixels wide can be (the shaft is three tiles, 24 pixels).
+    const cx = side > 0 ? (v.x + 2) * TILE - 7 : (v.x - 1) * TILE + 7;
+    const floor = (v.y + 1) * TILE;
+    const t0 = await read(() => sluice.game.time);
+    const landed = [];
+    let failed = null;
+    for (;;) {
+      const now = await read(() => sluice.game.time);
+      if (now - t0 > most) {
+        failed = 'out of time';
+        break;
+      }
+      const s = await read(
+        ([id, floor]) => {
+          const g = sluice.game;
+          const v = g.byId[id];
+          let out = 0;
+          while (out < v.leaves.length && v.leaves[out] !== null) out++;
+          return { out, k: Math.round((floor - (g.player.y + 14)) / 8), on: g.player.onGround, x: g.player.x + 5 };
+        },
+        [id, floor],
+      );
+      if (s.k >= v.height && s.on) break;
+      // The player's body is in the box of the leaf over the one they stand on, and a leaf waits for a body in its way: so the top of what is
+      // grown is not stood on while it is growing, or the next leaf never opens (a player on the leaf at the top of a growing vine held it at 18); a leaf is four pixels thick and a body fourteen tall, so a player on leaf k holds leaves k+1 and k+2 shut, and the one stood on is two under the top.
+      const frontier = s.out >= v.height ? v.height : s.out - 2;
+      const target = Math.min(frontier, s.k + 17, v.height);
+      if (target <= s.k) {
+        await waitGame(0.4);
+        continue;
+      }
+      const top = floor - target * TILE;
+      // Under the leaf's column first, if the player is not there: along the floor.
+      if (s.k === 0 && Math.abs(s.x - cx) > 3) await walk(cx, 8);
+      const r = await steer.fly([{ x: cx, feet: top - 6, tol: 2 }, { x: cx, land: true, tol: 2 }], 12);
+      if (!r.ok) {
+        failed = `a flight to leaf ${target} ended: ${r.why} at ${f1(r.x)},${f1(r.feet)}`;
+        break;
+      }
+      landed.push(target);
+    }
+    if (!failed) await walk(offX, 8);
+    return { took: (await read(() => sluice.game.time)) - t0, landed, failed };
+  };
+  // The gem `id` flown to, and whether it was taken.
+  const take = async (id, limit = 10, via = []) => {
+    const g = byId[id];
+    await fly(`to ${id}`, [...via, { x: g.x, feet: g.y + 9, tol: 5, pass: true }], limit);
+    const taken = await part(id, 'p.taken');
+    if (!taken) console.log(`     the gem ${id} was not taken: the player at ${JSON.stringify(await where())}, the gem at ${g.x}, ${g.y}`);
+    return taken;
+  };
+  return { steer, f1, part, fly, walk, where, blocks, vine, into, climb, take };
+}
+
+
+const px = (tile) => tile * TILE;
+
+// How long a room that wants more than one thing is held with one short, in seconds of the game: thirty in a play, and a hundred and eighty when a beat is begun alone to be
+// held (`SEVENTEEN_HOLD=180`; `SEVENTEEN_HOLD_ONLY=1` ends the play there, with the hold's result as its status).
+const HOLD = Number(process.env.SEVENTEEN_HOLD ?? 30);
+const held = (ok, what) => {
+  if (!process.env.SEVENTEEN_HOLD_ONLY) return;
+  console.log(`HELD ${HOLD}s: ${ok ? 'nothing opened' : 'SOMETHING OPENED'}: ${what}`);
+  process.exit(ok ? 0 : 1);
+};
+
+export const beats = [
+  {
+    stage: 'start',
+    async run({ read, waitFor, waitGame, check, shot, byId, f1, part, fly, walk, take, climb, vine, into, blocks, where }) {
+      // Room one. Before the valve: the tank shut, the vine a shoot.
+      const before = await read(() => ({ tank: sluice.game.byId.tank1.open, valve: sluice.game.byId.valve1.open, grown: sluice.game.byId.vine1.grown }));
+      check('the first room: the valve shut, the tank shut, the vine a shoot', !before.tank && !before.valve && before.grown === 0);
+      check('the first gem is taken', await take('gem1', 8));
+      check('the second gem, past the vine, is taken', await take('gem2', 10));
+      const fl = F[1] * TILE;
+      console.log('     after gems: ' + JSON.stringify(await where()));
+      await fly('down to the floor by the valve', [{ x: px(44), land: true }], 10);
+      const valve = await walk(byId.valve1.x + 12, 10);
+      check('the valve is walked into and opens, and the tank with it', valve.met && (await part('valve1', 'p.open')) && (await part('tank1', 'p.open')), `${f1(valve.t)}s`);
+      const t0 = await read(() => sluice.game.time);
+      await shot('1-valve');
+      // No block: the stream falls through the gap and goes home, and the vine drinks none of it.
+      await waitGame(HOLD);
+      const dry = await vine('vine1');
+      held(dry.grown < 1.5, JSON.stringify(dry));
+      check(`with no block in the gap the vine drinks none of the stream in ${HOLD} seconds`, dry.grown < 1.5 && dry.foot < 12, `${dry.grown} tiles, the foot reads ${dry.foot}, ${f1((await read(() => sluice.game.time)) - t0)}s after the valve`);
+      await shot('1-lost');
+      // The block, from inside the gap, and on over the weir to the vine's foot.
+      const g = byId.blocks.plan[0][0];
+      console.log('     before the hop: ' + JSON.stringify(await where()));
+      await fly('over the vine and the weir to the gap', [{ x: px(AT.weir1.x + 2), feet: fl - 18, tol: 6, pass: true }, { x: px(AT.gap1.x + 1), feet: fl - 16, tol: 2 }], 14);
+      console.log('     after the hop: ' + JSON.stringify(await where()));
+      const set = await into(g[0], g[1], fl - 2, px(AT.gap1.x + 2) + 4, 18);
+      if (!set.set) console.log(`     no block: the player at ${JSON.stringify(await where())} after ${f1(set.t)}s`);
+      check('a block is set in the gap from inside it, and the plan names that place', set.set && (await blocks()).some(([x, y]) => x === g[0] && y === g[1]), `${JSON.stringify(await blocks())}`);
+      await fly('over the weir to the vine', [{ x: px(AT.weir1.x) + 4, feet: fl - 24, tol: 6, pass: true }, { x: px(AT.vine1.x - 2) + 4, land: true }], 12);
+      await shot('1-set');
+      const tSet = await read(() => sluice.game.time);
+      const grew = await waitFor(() => sluice.game.byId.vine1.grown > 2, 40);
+      check("the stream stands on the block and runs on over the weir to the vine's foot, and the vine begins to grow", grew, `${f1((await read(() => sluice.game.time)) - tSet)}s after the block`);
+      const up = await climb('vine1', px(AT.vine1.x + 3), 120);
+      check('the vine is climbed leaf by leaf as it grows, to the second cave', !up.failed, up.failed ?? `${f1(up.took)}s, landed on leaves ${up.landed.join(', ')}`);
+      const there = await read(() => ({ y: sluice.game.player.y + 14, on: sluice.game.player.onGround }));
+      check('and the player stands on the floor of the second cave', there.on && Math.abs(there.y - F[2] * TILE) < 1, `feet at ${f1(there.y)}`);
+      check('the gem in the second cave is taken', await take('gem3', 10));
+    },
+  },
+  {
+    stage: 'the first vine grown',
+    async run({ check, part }) {
+      check('the second room is not yet built: the first vine is full', await part('vine1', 'p.full'));
+    },
+  },
 ];

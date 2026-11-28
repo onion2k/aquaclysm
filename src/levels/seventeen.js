@@ -16,6 +16,8 @@ import { T } from '../tuning.js';
 // The floor of each room's cave, the first row of rock under its open air (and the first row of its gate); the terrace is the sixth. A section is thirty rows.
 export const F = [null, 165, 137, 109, 81, 53, 25];
 // The tower's columns: the shaft of a head and a gate, the hole at the end of shelf A, the way the player drops in from the terrace.
+// What a vine drinks, in particle-seconds a tile: nine's number for a vine fed along the floor.
+const NEED = 24;
 export const TOWER = { x0: 6, x1: 20, head: 17, wide: 6, hole: 6, holeWide: 4, drop: 14 };
 
 export const AT = {
@@ -27,6 +29,10 @@ export const AT = {
   wheelF: { cx: 17, cy: 172, zone: { x: 13, y: 169, w: 10, h: 7 } },
   doorF: { x: 29, y: 174, w: 3, h: 3 },
   exit: { x: 34 },
+  // 1. A gap and a block, and a vine, on the first cave's floor run.
+  gap1: { x: 30 },
+  weir1: { x: 33 },
+  vine1: { x: 36 },
 };
 
 function build() {
@@ -40,6 +46,8 @@ function build() {
   // slot to the vessels (planned in half a gate, the flood fell through the other half and the cave was fed by nothing). The flood of the rules then sees nothing fall into the foot,
   // which is why the wheel there has a tank of its own (below).
   const plan = [];
+  // And the places the player sets a block, a group each, which come first in the plan (a play reads them by their place in it).
+  const sets = [];
 
   // The terrace, in the sun, with the great tank standing on its ground over the head of the first shelf, and a hole in the ground west of the tank the player drops through.
   cut(2, 2, 61, F[6] - 1);
@@ -58,14 +66,14 @@ function build() {
     const held = tank(t.x0, t.y0, t.x1, t.y1, t.o0, t.o1);
     fill(t.o0, t.y1, t.o1, t.y1, GRATE);
     parts.tanks.push({ kind: 'tank', id: `tank${k}`, from: `valve${k}`, ...held });
-    parts.valves.push({ kind: 'valve', id: `valve${k}`, x: 30 * TILE, y: f * TILE - 16, w: 16, h: 16 });
+    parts.valves.push({ kind: 'valve', id: `valve${k}`, x: 40 * TILE, y: f * TILE - 16, w: 16, h: 16 });
     // The head: a shaft two wide from the gate above to shelf A's east end.
     cut(TOWER.head, k === 5 ? F[6] : F[k + 1] + 2, TOWER.head + (k === 5 ? 5 : TOWER.wide - 1), f - 18);
     // Shelf A: five tall and eighteen long, a hole at its west end.
     cut(TOWER.x0, f - 17, TOWER.x1 + (k === 5 ? 2 : 0), f - 13);
     cut(TOWER.hole, f - 12, TOWER.hole + TOWER.holeWide - 1, f - 11);
     // Shelf B: the same, running east to the pocket.
-    cut(TOWER.x0, f - 10, TOWER.x1, f - 6);
+    cut(TOWER.x0, f - 10, TOWER.x1 + 2, f - 6);
     cut(TOWER.head, f - 5, TOWER.head + TOWER.wide - 1, f - 4);
     // The pocket, three tall, open on its east to the cave, and the gate that is its floor.
     cut(TOWER.head, f - 3, TOWER.head + TOWER.wide - 1, f - 1);
@@ -80,6 +88,22 @@ function build() {
     plan.push([[TOWER.head, f], [TOWER.head + 2, f], [TOWER.head + 4, f]]);
     cut(TOWER.head + TOWER.wide + 2, f - 9, 61, f - 1);
     drain(52, 60, f);
+  }
+
+  // ---- 1. A gap and a block, a vine. The stream of the first tank, out of the pocket's slot, runs east along the cave's floor to a gap two tiles square over a pit and a drain
+  // (twelve's second room): left open the stream falls through it and goes home; a block set in it from inside, the stream runs on over a weir a tile high (what trickles past
+  // a gap) to the foot of a vine's shaft, and grows it. The vine's shaft is three wide and drained under all three, as nine's.
+  {
+    const f = F[1];
+    const g = A.gap1;
+    cut(g.x, f, g.x + 1, f + 3);
+    drain(g.x, g.x + 1, f + 4);
+    sets.push([[g.x, f]]);
+    parts.bars.push({ kind: 'bars', id: 'weir1', flavour: 'door', from: 'exit', x: A.weir1.x, y: f - 1, w: 1, h: 1 });
+    const v = A.vine1.x;
+    cut(v - 1, F[2], v + 1, f - 1);
+    drain(v - 1, v + 1, f);
+    parts.more.push({ kind: 'vine', id: 'vine1', x: v, y: f - 1, height: F[1] - F[2], lean: 'right', need: NEED });
   }
 
   // The foot: the chamber under the first gate, the wheel the stream falls through, a drain under it, and the door the wheel winds over the exit.
@@ -102,21 +126,50 @@ function build() {
 
   // The keel, on its plinth on the terrace by the great valve, with its lesson on the wall behind it.
   const keel = { kind: 'upgrade', id: 'keel', gift: 'keel', x: (A.plinth.x + 0.5) * TILE, y: F[6] * TILE - 14 };
-  const murals = [{ kind: 'mural', id: 'mural-keel', x: 52 * TILE, y: 6 * TILE, show: 'keel' }];
+  // Each gem's stage is the first of the stages below at which it is meant to be reachable (the gems of the rooms not yet built are not here).
+  const gems = [
+    [46, F[1] - 3, 0],
+    [54, F[1] - 3, 0],
+    [50, F[2] - 3, 1],
+  ].map(([x, y, stage], i) => ({ kind: 'gem', id: `gem${i + 1}`, x: x * TILE, y: y * TILE, stage }));
+  const murals = [
+    { kind: 'mural', id: 'mural-keel', x: 52 * TILE, y: 6 * TILE, show: 'keel' },
+    { kind: 'mural', id: 'mural-valve', x: 42 * TILE, y: (F[1] - 8) * TILE, show: 'valve', until: 'valve1' },
+    { kind: 'mural', id: 'mural-plug', x: 33 * TILE, y: (F[1] - 8) * TILE, show: 'plug', until: 'vine1' },
+  ];
   const lamps = [[10, 8], [30, 8], [56, 8], [28, 160], [50, 160], [12, 172], [36, 172]].map(([tx, ty], i) => ({ kind: 'lamp', id: `lamp${i + 1}`, x: tx * TILE + TILE / 2, y: ty * TILE + TILE / 2 }));
 
   return {
     tiles,
     size,
     base: maskOf(tiles, size.w, size.h),
-    start: { x: 26 * TILE, y: F[1] * TILE - T.playerH },
-    parts: [...parts.valves, ...parts.bars, ...parts.tanks, ...parts.more, { kind: 'block', id: 'blocks', count: 3, plan }, keel, exit, ...murals, ...lamps],
+    start: { x: 44 * TILE, y: F[1] * TILE - T.playerH },
+    parts: [...parts.valves, ...parts.bars, ...parts.tanks, ...parts.more, { kind: 'block', id: 'blocks', count: 3, plan: [...sets, ...plan] }, keel, ...gems.map(({ stage, ...m }) => m), exit, ...murals, ...lamps],
     assumes: ['twin', 'magnet', 'ember'],
-    stages: [],
+    stages: stages(gems),
     medals: [],
     splits: [],
     sky: [{ x: 2, y: 2, w: 60, h: F[6] - 2 }],
   };
+}
+
+function stages(gems) {
+  const box = (x0, y0, x1, y1) => [x0 * TILE, y0 * TILE, x1 * TILE, y1 * TILE];
+  const at = (n) => gems.filter((m) => m.stage === n && !m.gold).map((m) => m.id);
+  const later = (n) => gems.filter((m) => m.stage > n).map((m) => m.id);
+  const cave = (k, say) => ({ say, rest: box(25, F[k] - 9, 62, F[k]) });
+  // A section of the tower is an annex of its cave until the great valve is thrown: shelf B by the hatch, shelf A by its hole, the head up to the underside of the gate above.
+  const tower = (k, say) => ({ say, rest: box(5, F[k] - 26, 25, F[k] + 1) });
+  const c = [null, 1, 2, 3, 4, 5].map((k, i) => (k ? cave(k, ['', 'the first cave', 'the second cave', 'the third cave', 'the fourth cave', 'the fifth cave'][i]) : null));
+  const t = [null, 1, 2, 3, 4, 5].map((k, i) => (k ? tower(k, ['', "the first section of the tower", 'the second section of the tower', 'the third section of the tower', 'the fourth section of the tower', 'the fifth section of the tower'][i]) : null));
+  const terrace = { say: 'the terrace', rest: box(2, 3, 61, F[6]) };
+  const foot = { say: 'the foot', rest: box(2, 167, 29, 177) };
+  const alcove = { say: 'the exit', rest: box(32, 172, 41, 177) };
+  const W1 = ['valve1', 'tank1', 'vine1'];
+  return [
+    { name: 'start', worked: [], reach: ['valve1', c[1], t[1], ...at(0)], not: [c[2], t[2], c[3], t[3], c[4], t[4], c[5], t[5], terrace, foot, alcove, 'exit', ...later(0)] },
+    { name: 'the first vine grown', worked: W1, reach: [c[2], ...at(1)], not: [c[3], t[3], c[4], t[4], c[5], t[5], terrace, foot, alcove, 'exit', ...later(1)] },
+  ];
 }
 
 export default { id: 'seventeen', name: 'Sluice', build };
