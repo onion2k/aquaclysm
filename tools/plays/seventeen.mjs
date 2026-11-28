@@ -29,12 +29,28 @@ export function setup({ read, byId, waitGame }) {
   const steer = pilotFor({ read });
   const f1 = (v) => v.toFixed(1);
   const part = (id, pick) => read(([id, pick]) => new Function('p', `return ${pick};`)(sluice.game.byId[id]), [id, pick]);
+  // A flight, a walk or a drive that ran out of time is said where it ran out and counted: each beat ends by `finished`, which fails if any did (a wait whose answer is thrown away goes on as if it came).
+  const unfinished = [];
+  const finished = (check) => {
+    const n = unfinished.splice(0);
+    check('every flight, walk and drive of the beat came to what it was for', n.length === 0, n.join('; '));
+  };
   const fly = async (name, points, limit = 12) => {
     const r = await steer.fly(points, limit);
+    if (!r.ok) unfinished.push(`${name}: point ${r.i + 1} of ${points.length} (${r.why})`);
     if (!r.ok) console.log(`     the pilot did not finish "${name}": point ${r.i + 1} of ${points.length}, at ${f1(r.x)},${f1(r.feet)} after ${f1(r.t)}s (${r.why})`);
     return r;
   };
-  const walk = (x, most = 10) => steer.walkTo(x, most);
+  const walk = async (x, most = 10) => {
+    const r = await steer.walkTo(x, most);
+    if (!r.met) unfinished.push(`walk to ${Math.round(x)}: ${f1(r.x)} after ${f1(r.t)}s`);
+    return r;
+  };
+  const drive = async (body, until, most, a) => {
+    const r = await steer.drive(body, until, most, a);
+    if (!r.met) unfinished.push(`drive until ${until.slice(0, 50)}: out of time at ${f1(r.t)}s`);
+    return r;
+  };
   const where = () => read(() => ({ x: +(sluice.game.player.x + 5).toFixed(1), feet: +(sluice.game.player.y + 14).toFixed(1), on: sluice.game.player.onGround, fuel: +sluice.game.player.fuel.toFixed(2) }));
   const blocks = () => read(() => sluice.game.byId.blocks.set.map((s) => [s.tx, s.ty]));
   // What a vine's foot reads, how much of it has grown, and how many leaves are out.
@@ -144,7 +160,7 @@ export function setup({ read, byId, waitGame }) {
     const landed = await where();
     return { ok: first.met && up.met && r.ok, floated, up, tilesUp: +((F[2] * TILE - surface.feet) / TILE).toFixed(1), fuel: landed.fuel, fuelAtTop: up.arg?.f, fuelLanding };
   };
-  return { steer, f1, part, fly, walk, where, blocks, vine, into, climb, take, rise };
+  return { steer, drive, finished, f1, part, fly, walk, where, blocks, vine, into, climb, take, rise };
 }
 
 
@@ -162,7 +178,7 @@ const held = (ok, what) => {
 export const beats = [
   {
     stage: 'start',
-    async run({ read, waitFor, waitGame, check, shot, byId, f1, part, fly, walk, take, climb, vine, into, blocks, where }) {
+    async run({ finished, drive, read, waitFor, waitGame, check, shot, byId, f1, part, fly, walk, take, climb, vine, into, blocks, where }) {
       // Room one. Before the valve: the tank shut, the vine a shoot.
       const before = await read(() => ({ tank: sluice.game.byId.tank1.open, valve: sluice.game.byId.valve1.open, grown: sluice.game.byId.vine1.grown }));
       check('the first room: the valve shut, the tank shut, the vine a shoot', !before.tank && !before.valve && before.grown === 0);
@@ -200,11 +216,12 @@ export const beats = [
       check('and the player stands on the floor of the second cave', there.on && Math.abs(there.y - F[2] * TILE) < 1, `feet at ${f1(there.y)}`);
       await waitGame(4);
       check('the gem in the second cave is taken', await take('gem3', 12, [{ x: px(41), feet: F[2] * TILE - 26, tol: 6, pass: true }]));
+      finished(check);
     },
   },
   {
     stage: 'the first vine grown',
-    async run({ read, waitFor, waitGame, check, shot, byId, f1, part, fly, walk, where, rise, steer }) {
+    async run({ finished, drive, read, waitFor, waitGame, check, shot, byId, f1, part, fly, walk, where, rise, steer }) {
       // Room two. A board across the stream, held by a crate on its treadle. Before the valve the tank, the board and the plate are shut.
       const fl = F[2] * TILE;
       const st = () => read(() => ({ tank: sluice.game.byId.tank2.open, valve: sluice.game.byId.valve2.open, board: sluice.game.byId.board2.open, plate: sluice.game.byId.plate2.out, lock: +sluice.game.byId.float2.level.toFixed(2), crate: +sluice.game.byId.crate2.x.toFixed(1) }));
@@ -250,11 +267,12 @@ export const beats = [
       check('the lock is floated up and the player is burnt out of its top onto the third cave', up.ok, `the burn began ${up.tilesUp} tiles over the floor, ${f1(up.floated.t)}s afloat; fuel left landing in the recess ${up.fuelLanding === undefined ? '?' : up.fuelLanding.toFixed(2)} and at the top of the last hop ${up.fuelAtTop === undefined ? '?' : up.fuelAtTop.toFixed(2)}${up.ok ? '' : ' ' + JSON.stringify(await where())}`);
       const there = await read(() => ({ y: sluice.game.player.y + 14, on: sluice.game.player.onGround }));
       check('and the player stands on the floor of the third cave', there.on && Math.abs(there.y - F[3] * TILE) < 1, `feet at ${f1(there.y)}`);
+      finished(check);
     },
   },
   {
     stage: 'the second lock filled',
-    async run({ read, waitFor, waitGame, check, shot, byId, f1, part, fly, walk, where, steer, take }) {
+    async run({ finished, drive, read, waitFor, waitGame, check, shot, byId, f1, part, fly, walk, where, steer, take }) {
       // Room three. A plug of ice in a roofed tunnel stops the stream, which goes home; melted from the mouth with the jet lit, the stream runs into the well, which raises the lift.
       const fl = F[3] * TILE;
       const st = () => read(() => ({ tank: sluice.game.byId.tank3.open, valve: sluice.game.byId.valve3.open, plug: +sluice.game.byId.plug3.out.toFixed(2), well: +sluice.game.byId.well3.out.toFixed(2), lift: +sluice.game.byId.lift3.out.toFixed(2) }));
@@ -298,11 +316,12 @@ export const beats = [
       const out = await fly('out of the lift shaft', [{ x: px(42), feet: F[4] * TILE - 14, tol: 8 }, { x: px(42), land: true }], 20);
       const there = await read(() => ({ y: sluice.game.player.y + 14, on: sluice.game.player.onGround }));
       check('and the player stands on the floor of the fourth cave', burn.met && out.ok && there.on && Math.abs(there.y - F[4] * TILE) < 1, `feet at ${f1(there.y)} ${JSON.stringify(await st())}`);
+      finished(check);
     },
   },
   {
     stage: 'the third lift raised',
-    async run({ read, waitFor, waitGame, check, shot, byId, f1, part, fly, walk, where, take, steer }) {
+    async run({ finished, drive, read, waitFor, waitGame, check, shot, byId, f1, part, fly, walk, where, take, steer }) {
       // Room four. The stream is yellow and runs to a pit with a wheel that wants green; the water is a small tank over the cave whose stream falls into the same pit.
       const fl = F[4] * TILE;
       const st = () => read(() => ({ water: sluice.game.byId.tank4.open, yellow: sluice.game.byId.tankY4.open, wheel: +sluice.game.byId.wheel4.progress.toFixed(3) }));
@@ -335,23 +354,24 @@ export const beats = [
       const col = await steer.drive('return { right: true };', `g.player.y + 14 <= ${fl - (RISE4 - 2) * TILE} || t > 25`, 30);
       const head = await where();
       check("the fountain takes the player up its column to its head", col.met && head.feet < fl - (RISE4 - 3) * TILE, JSON.stringify(head));
-      await steer.drive('return { right: true };', `g.player.onGround && g.player.x + 5 > ${px(AT.fountain4.x + 2)}`, 12);
+      await drive('return { right: true };', `g.player.onGround && g.player.x + 5 > ${px(AT.fountain4.x + 2)}`, 12);
       const ledge = await where();
       check('and steps off onto the ledge', ledge.on && ledge.feet < fl - (RISE4 - 2) * TILE, JSON.stringify(ledge));
       const refuelled = await waitFor(() => sluice.game.player.fuel >= 0.99, 20);
       check('the tank is full again on the ledge (the chamber is dry)', refuelled, JSON.stringify(await where()));
       const cx5 = px(AT.fountain4.x + 3);
       // In the middle of the chamber first (the shaft over it is two tiles wide and a body ten pixels), then straight up.
-      await steer.drive(`return { right: g.player.x + 5 < ${cx5 - 1}, left: g.player.x + 5 > ${cx5 + 1} };`, `Math.abs(g.player.x + 5 - ${cx5}) <= 2 && Math.abs(g.player.vx) < 8`, 8);
+      await drive(`return { right: g.player.x + 5 < ${cx5 - 1}, left: g.player.x + 5 > ${cx5 + 1} };`, `Math.abs(g.player.x + 5 - ${cx5}) <= 2 && Math.abs(g.player.vx) < 8`, 8);
       const up5 = await steer.drive(`arg.f = g.player.fuel; (arg.tr ||= []).push([Math.round(g.player.x + 5), Math.round(g.player.y + 14), +g.player.fuel.toFixed(2), Math.round(g.player.vy)]); const want = Math.max(-60, Math.min(60, (${cx5} - (g.player.x + 5)) * 6)); return { left: g.player.vx > want + 3, right: g.player.vx < want - 3, jet: true };`, `g.player.y + 14 <= ${F[5] * TILE - 18} || g.player.fuel <= 0`, 20, { f: 1, tr: [] });
       const out5 = await fly('out of the shaft', [{ x: px(57), feet: F[5] * TILE - 14, tol: 8 }, { x: px(57), land: true }], 20);
       const there5 = await read(() => ({ y: sluice.game.player.y + 14, on: sluice.game.player.onGround }));
       check('and burns up the shaft onto the floor of the fifth cave', up5.met && out5.ok && there5.on && Math.abs(there5.y - F[5] * TILE) < 1, `feet at ${f1(there5.y)}, the tank left at the top ${up5.arg?.f?.toFixed(2)}`);
+      finished(check);
     },
   },
   {
     stage: 'the fountain on',
-    async run({ read, waitFor, waitGame, check, shot, byId, f1, part, fly, walk, where, take, climb, vine, steer }) {
+    async run({ finished, drive, read, waitFor, waitGame, check, shot, byId, f1, part, fly, walk, where, take, climb, vine, steer }) {
       // Room five. A door across the stream, wired from a pair of scales (a level pair leaves it shut); a small tank over the right pan, with its own valve, weighs it; the stream runs on to the last vine.
       const fl = F[5] * TILE;
       const st = () => read(() => ({ tank: sluice.game.byId.tank5.open, pan: sluice.game.byId.tankP5.open, tilt: +sluice.game.byId.scales5.out.toFixed(2), door: +sluice.game.byId.tankV5.open, vine: +sluice.game.byId.vine5.grown.toFixed(2) }));
@@ -376,7 +396,8 @@ export const beats = [
       const t0 = await read(() => sluice.game.time);
       const open = await waitFor(() => sluice.game.byId.tankV5.open, 90);
       check('the right pan fills, the needle comes to its full tilt and the vine\'s tank opens', open, `${JSON.stringify(await st())} ${f1((await read(() => sluice.game.time)) - t0)}s`);
-      await fly('over the pans to the vine', [{ x: px(50), feet: fl - 40, tol: 8, pass: true }, { x: px(38), feet: fl - 40, tol: 8, pass: true }, { x: px(AT.vine5.x - 2) + 4, land: true, tol: 6 }], 30);
+      // Along the floor under the pans (a way a player wide is left under a pan at either end of its swing) to the vine's foot.
+      await walk(px(AT.vine5.x - 2) + 4, 40);
       const grew = await waitFor(() => sluice.game.byId.vine5.grown > 2, 60);
       check("the stream runs through the door to the vine's foot and the vine grows", grew, JSON.stringify(await st()));
       for (let q = 0; q < 4; q++) {
@@ -387,11 +408,12 @@ export const beats = [
       check('the vine is climbed to the terrace', !up.failed, up.failed ?? `${f1(up.took)}s`);
       const there = await read(() => ({ y: sluice.game.player.y + 14, on: sluice.game.player.onGround }));
       check('and the player stands on the terrace', there.on && Math.abs(there.y - F[6] * TILE) < 1, `feet at ${f1(there.y)}`);
+      finished(check);
     },
   },
   {
     stage: 'the needle up',
-    async run({ read, waitFor, waitGame, check, byId, f1, part, fly, walk, where, take, steer }) {
+    async run({ finished, drive, read, waitFor, waitGame, check, byId, f1, part, fly, walk, where, take, steer }) {
       // The terrace. The gems, the keel, the great valve, and then the way down: the player rides the tower holding nothing while they move and, once they have not moved 8 pixels in 5 seconds,
       // holding the way the channel goes on from where they stand (west on a shelf A, east on a shelf B and on the foot's floor), until they move again.
       const fl = F[6] * TILE;
@@ -425,6 +447,7 @@ export const beats = [
       console.log('     ride: ' + JSON.stringify(ride.arg?.tr));
       const won = await read(() => ({ won: sluice.game.won, at: sluice.game.wonAt, time: +sluice.game.time.toFixed(1) }));
       check('the player rides the tower down on the great tank\'s water, walking only where it stopped them, and wins the level', won.won, `${f1(ride.t)}s of the ride, ${JSON.stringify(won)}, at ${JSON.stringify(await where())}`);
+      finished(check);
     },
   },
 ];
