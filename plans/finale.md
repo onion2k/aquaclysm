@@ -330,6 +330,18 @@ Out of scope: a new kind; a way down outside the channel; an ending (E).
   minutes, `tools/water.mjs --from "start"`** (`tmp/l17-water-room1.txt`, before the weir was made two tiles): tank 472, shelf A 697, B 293, pocket 212, cave 171, the foot 0, 15,435 alive and 375 waiting of 15,810. `node tools/reach.mjs --level seventeen`: nine checks, all hold. Looked at, 960 by 540 and
   844 by 390 (`tmp/l17-look-1.png`, `tmp/l17-look-1p.png`). **Not built:** room two (a board held by a crate on its treadle, a lock as twelve's), rooms three to five, the terrace's stages, the golden gem and the sprouts; the last stage that proves the exit from the terrace.
 
+- **Built (stage B, piece one of room two, 2026-11-28): the crate, the plate and the board.** Cave two (floor row 137): the stream comes out of the pocket's slot at column 25 and runs
+  east to a wall two tiles wide at columns 27 and 28 with a doorway three tiles tall at its foot shut by `board2` (a `bars` wired from `plate2`) and one `DRAINPIT` tile in the wall's west
+  face over the doorway, so that what stands behind a shut board goes home; then the mouth of the pipe (columns 30 to 34, a drain for now), then the first vine's hole (35 to 37, drained at
+  its foot), then the dry half of the cave: a plate three tiles wide at columns 41 to 43 with a wall two tiles high at its west end (column 40), and the crate lying east of it (x 356), which the
+  player shoves west, flush against the wall. **The plate is in the dry half, not beside the board:** a crate on the stream's side would be carried by it, and the play's player arrives from the vine at
+  column 38, west of the plate, hops the wall and the plate to the valve (x 400, column 50) and shoves the crate west from the east. **Measured** (`tools/water.mjs --from "the first vine grown"`, five minutes, valve two open,
+  `tmp/l17-water-room2-shut.txt` and `-open.txt`): with the crate where it lay the board is shut and nothing passes it (0 in the mouth, the hole and the rest of the cave; 265 stand behind the board, 617
+  in the pocket, 475 on shelf A, 213 on B, 303 in the tank); with the crate set on the plate (`--do "g.byId.crate2.x = 328"`) the stream passes (49 in the mouth's box, which drains) and nothing stands behind
+  it (49). **The play** (the beat `the first vine grown`): the board, tank and valve shut and the crate where it lay; the valve; the crate left alone 30 s, plate 0, board 0; the crate shoved to x 327.3 (the
+  wall's face is 328), the player stepping off the plate and the plate still pressed 2 s later, the board up (1): all held (`tmp/l17-play-l.txt`, 17 checks). Foot wheel, the rooms' valves open and the great valve
+  shut, 550 s: wheelF 0.000 and 0 in the foot at every minute (`tmp/l17-wheel-10min.txt`; 13,800 to 14,400 alive, 1,400 to 2,000 waiting). **Not yet:** the lock, the pipe, the held 180 s, the stages.
+
 ### S. The slow machine
 
 On `main`, once everything above has landed, with nothing else on the CPU adapter: `npm run full`, every stage run whether or not

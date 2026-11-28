@@ -17,6 +17,7 @@ export const rooms = [
       { name: `A${k}`, x: 6, y: f - 17, w: 15, h: 5 },
       { name: `B${k}`, x: 6, y: f - 10, w: 17, h: 5 },
       { name: `pocket${k}`, x: 17, y: f - 3, w: 6, h: 3 },
+      ...(k === 2 ? [{ name: 'c2board', x: 25, y: f - 9, w: 4, h: 9 }, { name: 'c2mouth', x: 29, y: f - 9, w: 6, h: 9 }, { name: 'c2hole', x: 35, y: f - 9, w: 3, h: 9 }] : []),
       { name: `cave${k}`, x: 25, y: f - 9, w: 37, h: 9 },
     ];
   }),
@@ -170,17 +171,42 @@ export const beats = [
       const tSet = await read(() => sluice.game.time);
       const grew = await waitFor(() => sluice.game.byId.vine1.grown > 2, 40);
       check("the stream stands on the block and runs on over the weir to the vine's foot, and the vine begins to grow", grew, `${f1((await read(() => sluice.game.time)) - tSet)}s after the block`);
-      const up = await climb('vine1', px(AT.vine1.x + 3), 120);
+      const up = await climb('vine1', px(AT.vine1.x + 2), 120);
       check('the vine is climbed leaf by leaf as it grows, to the second cave', !up.failed, up.failed ?? `${f1(up.took)}s, landed on leaves ${up.landed.join(', ')}`);
       const there = await read(() => ({ y: sluice.game.player.y + 14, on: sluice.game.player.onGround }));
       check('and the player stands on the floor of the second cave', there.on && Math.abs(there.y - F[2] * TILE) < 1, `feet at ${f1(there.y)}`);
-      check('the gem in the second cave is taken', await take('gem3', 10));
+      await waitGame(4);
+      check('the gem in the second cave is taken', await take('gem3', 12, [{ x: px(41), feet: F[2] * TILE - 26, tol: 6, pass: true }]));
     },
   },
   {
     stage: 'the first vine grown',
-    async run({ check, part }) {
-      check('the second room is not yet built: the first vine is full', await part('vine1', 'p.full'));
+    async run({ read, waitFor, waitGame, check, shot, byId, f1, part, fly, walk, where }) {
+      // Room two. A board across the stream, held by a crate on its treadle. Before the valve the tank, the board and the plate are shut.
+      const fl = F[2] * TILE;
+      const st = () => read(() => ({ tank: sluice.game.byId.tank2.open, valve: sluice.game.byId.valve2.open, board: sluice.game.byId.board2.open, plate: sluice.game.byId.plate2.out, crate: +sluice.game.byId.crate2.x.toFixed(1) }));
+      const before = await st();
+      check('the second room: the valve shut, the tank shut, the board shut, the crate where it lay', !before.tank && !before.valve && before.board === 0 && before.plate === 0, JSON.stringify(before));
+      // Over the wall and the plate, to the valve.
+      await fly('over the wall and the plate to the valve', [{ x: px(41), feet: fl - 26, tol: 6, pass: true }, { x: px(48), feet: fl - 26, tol: 10, pass: true }, { x: px(51), land: true, tol: 8 }], 20);
+      const valve = await walk(byId.valve2.x + 12, 10);
+      check('the valve is walked into and opens, and the tank with it', valve.met && (await part('valve2', 'p.open')) && (await part('tank2', 'p.open')), `${f1(valve.t)}s`);
+      await shot('2-valve');
+      // With the crate where it lay the plate is not pressed and the board stays shut: the stream stands behind it and goes home.
+      await waitGame(HOLD);
+      const shut = await st();
+      held(shut.board === 0 && shut.plate === 0, JSON.stringify(shut));
+      check(`the crate where it lay, the plate is not pressed and the board is shut after ${HOLD} seconds`, shut.board === 0 && shut.plate === 0, JSON.stringify(shut));
+      // The crate shoved west along the floor onto the plate, flush against the wall.
+      await fly('over to the east of the crate', [{ x: px(51), land: true, tol: 8 }], 8);
+      const shove = await walk(px(42), 10);
+      // Off the plate, so that it is the crate that holds it.
+      await walk(px(51), 8);
+      await waitGame(2);
+      const after = await st();
+      check('the crate is shoved west onto the plate, flush against the wall, and the plate is pressed', after.plate > 0.9 && after.crate < px(41) + 4 && after.crate > px(41) - 2, JSON.stringify(after));
+      check('and the board is up', after.board > 0.99, `${after.board}`);
+      await shot('2-board');
     },
   },
 ];

@@ -10,7 +10,7 @@
 //   - THE CAVES, the east forty tiles, nine rows tall, one on each section's floor. A room's stream is its tank's: A, B and the pocket, and out along the cave's floor to
 //     the room's break and its vessel. The gate shut is the pocket's floor, so a room's stream goes on to its cave and comes home; the gate open, the stream, and the rider,
 //     fall to the next section's head. So no room's tank reaches the foot, and the wheel there is wound by nothing until the great valve is thrown.
-import { sheet, maskOf, TILE, ROCK, HATCH, GLASS, GRATE, EMPTY } from './grid.js';
+import { sheet, maskOf, TILE, ROCK, HATCH, GLASS, GRATE, DRAINPIT, EMPTY } from './grid.js';
 import { T } from '../tuning.js';
 
 // The floor of each room's cave, the first row of rock under its open air (and the first row of its gate); the terrace is the sixth. A section is thirty rows.
@@ -33,6 +33,11 @@ export const AT = {
   gap1: { x: 30 },
   weir1: { x: 33 },
   vine1: { x: 36 },
+  // 2. A board held by a crate on its treadle, a lock. The board across the stream just out of the pocket, a mouth over a pipe past it, the vine's hole, then the dry half of the cave.
+  board2: { x: 27, y: 134, w: 2, h: 3 },
+  mouth2: { x: 30, w: 5 },
+  plate2: { x: 41, w: 3 },
+  crate2: { x: 44.5 },
 };
 
 function build() {
@@ -66,7 +71,7 @@ function build() {
     const held = tank(t.x0, t.y0, t.x1, t.y1, t.o0, t.o1);
     fill(t.o0, t.y1, t.o1, t.y1, GRATE);
     parts.tanks.push({ kind: 'tank', id: `tank${k}`, from: `valve${k}`, ...held });
-    parts.valves.push({ kind: 'valve', id: `valve${k}`, x: 40 * TILE, y: f * TILE - 16, w: 16, h: 16 });
+    parts.valves.push({ kind: 'valve', id: `valve${k}`, x: (k === 2 ? 53 : 40) * TILE, y: f * TILE - 16, w: 16, h: 16 });
     // The head: a shaft two wide from the gate above to shelf A's east end.
     cut(TOWER.head, k === 5 ? F[6] : F[k + 1] + 2, TOWER.head + (k === 5 ? 5 : TOWER.wide - 1), f - 18);
     // Shelf A: five tall and eighteen long, a hole at its west end.
@@ -87,7 +92,7 @@ function build() {
     fill(TOWER.head + TOWER.wide, f - 8, TOWER.head + TOWER.wide + 1, f - 7, HATCH);
     plan.push([[TOWER.head, f], [TOWER.head + 2, f], [TOWER.head + 4, f]]);
     cut(TOWER.head + TOWER.wide + 2, f - 9, 61, f - 1);
-    drain(52, 60, f);
+    if (k !== 2) drain(52, 60, f);
   }
 
   // ---- 1. A gap and a block, a vine. The stream of the first tank, out of the pocket's slot, runs east along the cave's floor to a gap two tiles square over a pit and a drain
@@ -104,6 +109,26 @@ function build() {
     cut(v - 1, F[2], v + 1, f - 1);
     drain(v - 1, v + 1, f);
     parts.more.push({ kind: 'vine', id: 'vine1', x: v, y: f - 1, height: F[1] - F[2], lean: 'right', need: NEED });
+  }
+
+  // ---- 2. A board held by a crate on its treadle. The stream of the second tank comes out of the pocket and runs east over the floor to a wall two tiles wide across the cave, with
+  // a doorway three tiles tall at its foot shut by a board (a `bars`, wired from the plate) and a tile of drain in its west face over the doorway, which takes what stands behind
+  // the board (the stream goes home); past it the mouth of a pipe, then the hole of the first vine (the shaft is drained at its foot, so what runs past the mouth is a loop).
+  // The plate is in the dry half of the cave, east of that hole, with a wall two tiles high at its west end; the crate lies east of it, and is shoved west onto it, flush against the wall.
+  {
+    const f = F[2];
+    const b = A.board2;
+    fill(b.x, f - 6, b.x + b.w - 1, f - 1, ROCK);
+    cut(b.x, b.y, b.x + b.w - 1, b.y + b.h - 1);
+    fill(b.x, f - 4, b.x, f - 4, DRAINPIT);
+    parts.bars.push({ kind: 'bars', id: 'board2', flavour: 'door', from: 'plate2', ...b });
+    const m = A.mouth2;
+    drain(m.x, m.x + m.w - 1, f);
+    const pl = A.plate2;
+    cut(pl.x, f, pl.x + pl.w - 1, f);
+    fill(pl.x - 1, f - 2, pl.x - 1, f - 1, ROCK);
+    parts.more.push({ kind: 'treadle', id: 'plate2', x: pl.x, y: f, w: pl.w });
+    parts.more.push({ kind: 'crate', id: 'crate2', x: Math.round(A.crate2.x * TILE), y: (f - 1) * TILE });
   }
 
   // The foot: the chamber under the first gate, the wheel the stream falls through, a drain under it, and the door the wheel winds over the exit.
