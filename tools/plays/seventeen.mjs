@@ -224,10 +224,9 @@ export const beats = [
       const inside = await where();
       check('the player is inside the lock by the upper hatch, walked in from the ledge', inside.x > px(54), JSON.stringify(inside));
       await waitFor(() => sluice.game.player.onGround && sluice.game.player.y + 14 > 1090, 6);
-      console.log('     in the shaft: ' + JSON.stringify(await where()));
       // What stood behind the board while the player stood on the plate came through and part-filled the lock, so the way along its floor is a dive (the down burn), west through the low hatch.
-      const west = await steer.drive('return { left: true, down: g.player.wet > 0.2 && g.player.y + 14 < '+(fl-2)+' };', `g.player.x + 5 <= ${px(43)}`, 20);
-      console.log('     west: ' + JSON.stringify(await where()) + ' ' + JSON.stringify(west));
+      const west = await steer.drive('return { left: true, down: g.player.wet > 0.2 && g.player.y + 14 < '+(fl-2)+' };', `g.byId.crate2.x <= ${px(41) + 2}`, 24);
+      check('the dive west through the low hatch ends with the crate against the plate\'s wall', west.met, `${f1(west.t)}s`);
       await walk(px(51), 10);
       await waitGame(2);
       const after = await st();
@@ -244,6 +243,53 @@ export const beats = [
       check('the lock is floated up and the player is burnt out of its top onto the third cave', up.ok, `the burn began ${up.tilesUp} tiles over the floor, ${f1(up.floated.t)}s afloat; fuel left over the third cave's floor ${up.fuelAtTop === undefined ? '?' : up.fuelAtTop.toFixed(2)}${up.ok ? '' : ' ' + JSON.stringify(await where())}`);
       const there = await read(() => ({ y: sluice.game.player.y + 14, on: sluice.game.player.onGround }));
       check('and the player stands on the floor of the third cave', there.on && Math.abs(there.y - F[3] * TILE) < 1, `feet at ${f1(there.y)}`);
+    },
+  },
+  {
+    stage: 'the second lock filled',
+    async run({ read, waitFor, waitGame, check, shot, byId, f1, part, fly, walk, where, steer, take }) {
+      // Room three. A plug of ice in a roofed tunnel stops the stream, which goes home; melted from the mouth with the jet lit, the stream runs into the well, which raises the lift.
+      const fl = F[3] * TILE;
+      const st = () => read(() => ({ tank: sluice.game.byId.tank3.open, valve: sluice.game.byId.valve3.open, plug: +sluice.game.byId.plug3.out.toFixed(2), well: +sluice.game.byId.well3.out.toFixed(2), lift: +sluice.game.byId.lift3.out.toFixed(2) }));
+      const before = await st();
+      check('the third room: the plug standing, the well empty, the lift down', before.plug === 0 && before.well === 0 && before.lift === 0, JSON.stringify(before));
+      const g4 = await take('gem4', 12);
+      await fly('down to the floor to refuel', [{ x: px(51), land: true, tol: 8 }], 10);
+      await waitGame(3);
+      const g5 = await take('gem5', 12, [{ x: px(56), feet: fl - 30, tol: 8, pass: true }]);
+      check('the gems in the third cave are taken', g5 && g4);
+      await fly('down by the valve', [{ x: px(60), land: true, tol: 4 }], 14);
+      if (!(await st()).valve) {
+        const valve = await walk(byId.valve3.x + 12, 10);
+        check('the valve is walked into and opens, and the tank with it', valve.met && (await part('valve3', 'p.open')) && (await part('tank3', 'p.open')), `${f1(valve.t)}s`);
+      }
+      await waitGame(4);
+      // The plug standing, the stream goes home behind it and the well drinks none of it.
+      await waitGame(HOLD);
+      const shut = await st();
+      held(shut.plug === 0 && shut.well < 0.05, JSON.stringify(shut));
+      check(`the plug standing, the well is empty after ${HOLD} seconds`, shut.plug === 0 && shut.well < 0.05, JSON.stringify(shut));
+      // Over the pit to the tunnel's mouth, and into the plug with the jet lit.
+      await fly('over the well to the tunnel mouth', [{ x: px(47), feet: fl - 26, tol: 8, pass: true }, { x: px(38), feet: fl - 26, tol: 8, pass: true }, { x: px(34) + 4, land: true, tol: 5 }], 24);
+      await waitGame(3);
+      const melt = await steer.drive('return { left: true, jet: k % 20 < 8 };', `g.player.x + 5 < ${px(AT.plug3.x)} || t > 25`, 28);
+      await waitGame(1);
+      const burnt = await st();
+      check('the plug is walked into with the jet lit and melts, all of it as the player goes', melt.met && burnt.plug > 0.9, `${JSON.stringify(burnt)} in ${f1(melt.t)}s`);
+      await shot('3-melted');
+      const t1 = await read(() => sluice.game.time);
+      const full = await waitFor(() => sluice.game.byId.well3.out > 0.3, 90);
+      check('the stream runs into the well and it fills', full, `${JSON.stringify(await st())} ${f1((await read(() => sluice.game.time)) - t1)}s after the melt`);
+      // The lift: on it, up as far as the well takes it, and a burn out of the shaft onto the fourth cave's floor.
+      await fly('out of the tunnel to the lift', [{ x: px(38), feet: fl - 26, tol: 8, pass: true }, { x: px(48), land: true, tol: 3 }], 24);
+      await waitGame(6);
+      const risen = await st();
+      check('the lift rises with the player aboard', risen.lift > 0.2, JSON.stringify(risen));
+      const cx = px(48);
+      const burn = await steer.drive(`const want = Math.max(-60, Math.min(60, (${cx} - (g.player.x + 5)) * 6)); if (g.player.y + 14 <= ${F[4] * TILE}) return { right: true, jet: true }; return { left: g.player.vx > want + 3, right: g.player.vx < want - 3, jet: true };`, `g.player.y + 14 <= ${F[4] * TILE - 18} || g.player.fuel <= 0`, 20);
+      const out = await fly('out of the lift shaft', [{ x: px(42), feet: F[4] * TILE - 14, tol: 8 }, { x: px(42), land: true }], 20);
+      const there = await read(() => ({ y: sluice.game.player.y + 14, on: sluice.game.player.onGround }));
+      check('and the player stands on the floor of the fourth cave', burn.met && out.ok && there.on && Math.abs(there.y - F[4] * TILE) < 1, `feet at ${f1(there.y)} ${JSON.stringify(await st())}`);
     },
   },
 ];

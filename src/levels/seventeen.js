@@ -51,6 +51,11 @@ export const AT = {
   vine1: { x: 36 },
   // 2. A board held by a crate on its treadle, a lock. The board across the stream just out of the pocket, a mouth over a pipe past it, the vine's hole, then the dry half of the cave.
   lock2: { x: 54 },
+  // 3. A plug of ice, a well, a lift. A roofed tunnel at the foot of the cave, the plug in it, and past its mouth a pit in the floor that is the well, and the lift's shaft beside it.
+  tunnel3: { x0: 26, x1: 32 },
+  plug3: { x: 28, w: 3 },
+  well3: { x: 36, w: 6, y: 110, h: 8 },
+  lift3: { x: 46, w: 4 },
   board2: { x: 27, y: 134, w: 2, h: 3 },
   mouth2: { x: 30, w: 5 },
   plate2: { x: 41, w: 3 },
@@ -84,12 +89,12 @@ function build() {
   for (let k = 1; k <= 5; k++) {
     const f = F[k];
     // Room two's tank is taller (three rows into the rock over it): its lock wants more water than the shelves leave of a tank of the plain size.
-    const t = { x0: 4, y0: f - (k === 2 ? 30 : 26), x1: 16, y1: f - 18, o0: 11, o1: 11 };
+    const t = { x0: 4, y0: f - (k === 2 ? 30 : k === 3 ? 28 : 26), x1: 16, y1: f - 18, o0: 11, o1: 11 };
     cut(t.x0 + 1, t.y0 + 1, t.x1 - 1, t.y1 - 1);
     const held = tank(t.x0, t.y0, t.x1, t.y1, t.o0, t.o1);
     fill(t.o0, t.y1, t.o1, t.y1, GRATE);
     parts.tanks.push({ kind: 'tank', id: `tank${k}`, from: `valve${k}`, ...held });
-    parts.valves.push({ kind: 'valve', id: `valve${k}`, x: (k === 2 ? 38 : 40) * TILE, y: f * TILE - 16, w: 16, h: 16 });
+    parts.valves.push({ kind: 'valve', id: `valve${k}`, x: (k === 2 ? 38 : k === 3 ? 59 : 40) * TILE, y: f * TILE - 16, w: 16, h: 16 });
     // The head: a shaft two wide from the gate above to shelf A's east end.
     cut(TOWER.head, k === 5 ? F[6] : F[k + 1] + 2, TOWER.head + (k === 5 ? 5 : TOWER.wide - 1), f - 18);
     // Shelf A: five tall and eighteen long, a hole at its west end.
@@ -164,6 +169,27 @@ function build() {
     parts.first.push({ kind: 'crate', id: 'crate2', x: Math.round(A.crate2.x * TILE), y: (f - 1) * TILE });
   }
 
+  // ---- 3. A plug of ice, a well, a lift. The stream of the third tank comes out of the pocket and runs east into a tunnel two tiles tall roofed with rock (the cave over it is shut off
+  // for seven tiles: the ember melts all round, so the rock must lie over every column of the plug), where a plug of ice three tiles wide stops it: what stands behind it goes into a tile
+  // of drain in the tunnel's roof (the stream goes home). The player melts it from the tunnel's east mouth by walking into it with the jet lit (the gift's lesson; it is the ember's second
+  // plug and its first use is safe and alone: `eleven`'s). Past the mouth the stream runs into a pit in the floor that is the well (within the flood's reach of column 17), and the well wires a lift in a
+  // shaft beside it up to the fourth cave: the lift rises as far as the well is full, and a burn takes the rider the rest.
+  {
+    const f = F[3];
+    const t3 = A.tunnel3;
+    fill(t3.x0, f - 9, t3.x1, f - 3, ROCK);
+    cut(t3.x0 - 1, f - 2, t3.x1, f - 1);
+    fill(t3.x0 + 1, f - 3, t3.x0 + 1, f - 3, DRAINPIT);
+    parts.more.push({ kind: 'ice', id: 'plug3', x: A.plug3.x, y: f - 2, w: A.plug3.w, h: 2, ember: true });
+    const w = A.well3;
+    cut(w.x, f, w.x + w.w - 1, w.y + w.h - 1);
+    drain(w.x + w.w + 1, w.x + w.w + 3, f);
+    parts.more.push({ kind: 'well', id: 'well3', x: w.x, y: w.y, w: w.w, h: w.h });
+    const l = A.lift3;
+    cut(l.x, F[4], l.x + l.w - 1, f - 1);
+    parts.more.push({ kind: 'lift', id: 'lift3', from: 'well3', x: l.x, y: f, w: l.w, travel: (f - F[4]) * TILE });
+  }
+
   // The foot: the chamber under the first gate, the wheel the stream falls through, a drain under it, and the door the wheel winds over the exit.
   const ft = A.foot;
   cut(2, ft.top, 28, ft.floor - 1);
@@ -189,6 +215,8 @@ function build() {
     [46, F[1] - 3, 0],
     [54, F[1] - 3, 0],
     [46, F[2] - 3, 1],
+    [51, F[3] - 3, 2],
+    [60, F[3] - 5, 2],
   ].map(([x, y, stage], i) => ({ kind: 'gem', id: `gem${i + 1}`, x: x * TILE, y: y * TILE, stage }));
   const murals = [
     { kind: 'mural', id: 'mural-keel', x: 52 * TILE, y: 6 * TILE, show: 'keel' },
@@ -227,10 +255,12 @@ function stages(gems) {
   const alcove = { say: 'the exit', rest: box(32, 172, 41, 177) };
   const W1 = ['valve1', 'tank1', 'vine1'];
   const W2 = [...W1, 'valve2', 'tank2', 'plate2', 'pipe2', 'float2'];
+  const W3 = [...W2, 'valve3', 'tank3', 'plug3', 'well3', 'lift3'];
   return [
     { name: 'start', worked: [], reach: ['valve1', c[1], t[1], ...at(0)], not: [c[2], t[2], c[3], t[3], c[4], t[4], c[5], t[5], terrace, foot, alcove, 'exit', ...later(0)] },
     { name: 'the first vine grown', worked: W1, reach: [c[2], 'valve2', ...at(1)], not: [c[3], t[3], c[4], t[4], c[5], t[5], terrace, foot, alcove, 'exit', ...later(1)] },
     { name: 'the second lock filled', worked: W2, reach: [c[3], 'valve3', ...at(2)], not: [c[4], t[4], c[5], t[5], terrace, foot, alcove, 'exit', ...later(2)] },
+    { name: 'the third lift raised', worked: W3, reach: [c[4], 'valve4', ...at(3)], not: [c[5], t[5], terrace, foot, alcove, 'exit', ...later(3)] },
   ];
 }
 
