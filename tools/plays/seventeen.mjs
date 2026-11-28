@@ -5,7 +5,7 @@
 //                                  home; a block is set from inside the gap, the stream runs on over the weir to the vine's foot, and the vine is climbed to the second cave
 import { TILE } from '../../src/level.js';
 import { pilotFor } from './pilot.js';
-import { AT, F, BOX, RISE4 } from '../../src/levels/seventeen.js';
+import { AT, F, BOX, RISE4, TOWER } from '../../src/levels/seventeen.js';
 
 // The boxes tools/water.mjs bins the water into, in tiles: the great tank, then for each room its tank, its shelf A, its shelf B, its pocket and its cave, then the foot.
 export const rooms = [
@@ -387,6 +387,44 @@ export const beats = [
       check('the vine is climbed to the terrace', !up.failed, up.failed ?? `${f1(up.took)}s`);
       const there = await read(() => ({ y: sluice.game.player.y + 14, on: sluice.game.player.onGround }));
       check('and the player stands on the terrace', there.on && Math.abs(there.y - F[6] * TILE) < 1, `feet at ${f1(there.y)}`);
+    },
+  },
+  {
+    stage: 'the needle up',
+    async run({ read, waitFor, waitGame, check, byId, f1, part, fly, walk, where, take, steer }) {
+      // The terrace. The gems, the keel, the great valve, and then the way down: the player rides the tower holding nothing while they move and, once they have not moved 8 pixels in 5 seconds,
+      // holding the way the channel goes on from where they stand (west on a shelf A, east on a shelf B and on the foot's floor), until they move again.
+      const fl = F[6] * TILE;
+      check('the three gems on the terrace are taken', (await take('gem10', 14)) && (await take('gem11', 14)) && (await take('gem12', 16)));
+      await fly('down to the keel', [{ x: px(AT.plinth.x + 0.5), land: true, tol: 6 }], 16);
+      await waitGame(1);
+      check('the keel is taken from its plinth', await read(() => sluice.game.kit.has('keel')), JSON.stringify(await where()));
+      const v = await walk(byId.valveG.x + 12, 14);
+      check('the great valve is walked into and opens, and the tank over the tower with it', v.met && (await part('valveG', 'p.open')) && (await part('tankG', 'p.open')), `${f1(v.t)}s`);
+      // West over the vine's shaft (three wide, in the terrace) and the great tank (open at the top, its glass walls one tile thick, ten tall), by the tops of its two walls, to the open gate over the tower's head.
+      const tankE = px(AT.tankG.x1) + 4;
+      const tankW = px(AT.tankG.x0) + 4;
+      const w0 = await fly('up to the tank\'s east wall', [{ x: px(36), feet: fl - 90, tol: 8, pass: true }, { x: tankE, feet: AT.tankG.y0 * TILE - 6, tol: 3, pass: true }, { x: tankE, land: true, tol: 3 }], 20);
+      const w1 = w0.ok ? await fly('across to its west wall', [{ x: px(26), feet: AT.tankG.y0 * TILE - 30, tol: 6, pass: true }, { x: tankW, feet: AT.tankG.y0 * TILE - 6, tol: 3, pass: true }, { x: tankW, land: true, tol: 3 }], 20) : w0;
+      const w2 = w1.ok ? await fly('down to the open gate', [{ x: px(TOWER.head + 1.5), feet: fl - 50, tol: 5, pass: true }], 12) : w1;
+      console.log('     walked to the head: ' + JSON.stringify(w2) + ' ' + JSON.stringify(await where()));
+      // The rule, in the page: the rows of each shelf's bed are the room's floor less twelve (A) and five (B).
+      const floors = JSON.stringify(F.slice(1));
+      const body = `const p = g.player, feet = p.y + 14, F = ${floors};
+        arg.moved ??= { x: p.x, y: p.y, t }; arg.tr ??= []; if (arg.tr.length === 0 || t - arg.tr[arg.tr.length - 1][0] >= 4) arg.tr.push([Math.round(t), Math.round(p.x + 5), Math.round(feet), Math.round(p.vx), +p.wet.toFixed(2)]);
+        if (Math.hypot(p.x - arg.moved.x, p.y - arg.moved.y) >= 8) arg.moved = { x: p.x, y: p.y, t };
+        if (t - arg.moved.t < 5) { arg.on = false; return {}; }
+        const row = feet / 8, sec = F.find((f) => f >= row - 0.01);
+        const d = sec === undefined ? 99 : sec - row;
+        arg.on = true;
+        if (feet >= 177 * 8 - 1) return { right: true };
+        if (d > 11 && d < 13) return { left: true };
+        if (d > 4 && d < 6) return { right: true };
+        return {};`;
+      const ride = await steer.drive(body, 'g.won || t > 420', 430, {});
+      console.log('     ride: ' + JSON.stringify(ride.arg?.tr));
+      const won = await read(() => ({ won: sluice.game.won, at: sluice.game.wonAt, time: +sluice.game.time.toFixed(1) }));
+      check('the player rides the tower down on the great tank\'s water, walking only where it stopped them, and wins the level', won.won, `${f1(ride.t)}s of the ride, ${JSON.stringify(won)}, at ${JSON.stringify(await where())}`);
     },
   },
 ];
