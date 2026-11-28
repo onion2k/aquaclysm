@@ -349,4 +349,44 @@ export const beats = [
       check('and burns up the shaft onto the floor of the fifth cave', up5.met && out5.ok && there5.on && Math.abs(there5.y - F[5] * TILE) < 1, `feet at ${f1(there5.y)}, the tank left at the top ${up5.arg?.f?.toFixed(2)}`);
     },
   },
+  {
+    stage: 'the fountain on',
+    async run({ read, waitFor, waitGame, check, shot, byId, f1, part, fly, walk, where, take, climb, vine, steer }) {
+      // Room five. A door across the stream, wired from a pair of scales (a level pair leaves it shut); a small tank over the right pan, with its own valve, weighs it; the stream runs on to the last vine.
+      const fl = F[5] * TILE;
+      const st = () => read(() => ({ tank: sluice.game.byId.tank5.open, pan: sluice.game.byId.tankP5.open, tilt: +sluice.game.byId.scales5.out.toFixed(2), door: +sluice.game.byId.tankV5.open, vine: +sluice.game.byId.vine5.grown.toFixed(2) }));
+      const before = await st();
+      check('the fifth room: the vine tank shut, the pans level, the vine a shoot', before.door === 0 && before.tilt > 0.3 && before.tilt < 0.7 && before.vine === 0, JSON.stringify(before));
+      check('the gems in the fifth cave are taken', (await take('gem9', 14)) && (await take('gem8', 14)));
+      await fly('down by the valve', [{ x: px(57), land: true, tol: 6 }], 16);
+      await waitGame(3);
+      if (!(await st()).tank) {
+        const v = await walk(byId.valve5.x + 12, 10);
+        check('the valve is walked into and opens, and the tank with it', v.met && (await part('tank5', 'p.open')), `${f1(v.t)}s`);
+      }
+      await waitGame(HOLD);
+      const shut = await st();
+      held(shut.door === 0 && shut.vine < 1.5, JSON.stringify(shut));
+      check(`the pans level, the vine's tank is shut and the vine drinks none of the stream in ${HOLD} seconds`, shut.door === 0 && shut.vine < 1.5, JSON.stringify(shut));
+      // The pan's own valve, between the pans: the right pan fills, the needle rises and the door with it.
+      await waitGame(2);
+      const pvf = await fly('up to the pan valve', [{ x: px(59), feet: byId.valveP5.y + 14, tol: 5 }], 14);
+      const pv = { met: await part('valveP5', 'p.open'), t: pvf.t };
+      check('the pan valve is walked into and opens', pv.met && (await part('tankP5', 'p.open')), `${f1(pv.t)}s`);
+      const t0 = await read(() => sluice.game.time);
+      const open = await waitFor(() => sluice.game.byId.tankV5.open, 90);
+      check('the right pan fills, the needle comes to its full tilt and the vine\'s tank opens', open, `${JSON.stringify(await st())} ${f1((await read(() => sluice.game.time)) - t0)}s`);
+      await fly('over the pans to the vine', [{ x: px(50), feet: fl - 40, tol: 8, pass: true }, { x: px(38), feet: fl - 40, tol: 8, pass: true }, { x: px(AT.vine5.x - 2) + 4, land: true, tol: 6 }], 30);
+      const grew = await waitFor(() => sluice.game.byId.vine5.grown > 2, 60);
+      check("the stream runs through the door to the vine's foot and the vine grows", grew, JSON.stringify(await st()));
+      for (let q = 0; q < 4; q++) {
+        await waitGame(5);
+        console.log('     vine: ' + JSON.stringify(await read(() => { const v = sluice.game.byId.vine5; return [v.grown.toFixed(1), v.leaves.filter((l) => l !== null).length, (sluice.game.player.x + 5).toFixed(0), (sluice.game.player.y + 14).toFixed(0)]; })));
+      }
+      const up = await climb('vine5', px(AT.vine5.x + 3), 150);
+      check('the vine is climbed to the terrace', !up.failed, up.failed ?? `${f1(up.took)}s`);
+      const there = await read(() => ({ y: sluice.game.player.y + 14, on: sluice.game.player.onGround }));
+      check('and the player stands on the terrace', there.on && Math.abs(there.y - F[6] * TILE) < 1, `feet at ${f1(there.y)}`);
+    },
+  },
 ];

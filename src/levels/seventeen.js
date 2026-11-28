@@ -48,7 +48,7 @@ export const TOWER = { x0: 6, x1: 20, head: 17, wide: 6, hole: 6, holeWide: 4, d
 export const AT = {
   valveG: { x: 40 },
   plinth: { x: 48 },
-  tankG: { x0: 20, y0: 15, x1: 33, y1: 24, o0: 21, o1: 22 },
+  tankG: { x0: 20, y0: 15, x1: 32, y1: 24, o0: 21, o1: 22 },
   // The foot: the chamber the last gate opens into, the wheel under it, and the exit behind a door the wheel winds.
   foot: { top: 167, floor: 177 },
   wheelF: { cx: 17, cy: 172, zone: { x: 13, y: 169, w: 10, h: 7 } },
@@ -73,6 +73,13 @@ export const AT = {
   valveY4: { x: 50 },
   // The fountain: a nozzle at the west of a shaft nine wide (the kit wants nine or more) from the fifth cave's floor to this one's, the nozzle at its east end, a pillar two tiles wide against its east side, the whole floor drain; it throws to
   // a head `RISE4` tiles over the floor, 21 tiles under which stands a ledge of grate in a niche in the rock over the pillar's top, out of a dry burn's reach (19.8) from the floor of the cave.
+  // 5. Scales whose needle is a door, and a vine to the terrace. The stream of the fifth tank comes out of the pocket to a wall with a doorway shut by a door wired from a pair of scales; a small tank over the
+  // right pan, with its own valve, weighs it, and the needle lifts the door; past it the stream runs to the foot of the last vine, which climbs to the terrace.
+  tankV5: { x0: 28, y0: 36, x1: 33, y1: 40, o: 32 },
+  vine5: { x: 35 },
+  scales5: { x: 47, arm: 6 },
+  tankP5: { x0: 50, y0: 35, x1: 55, y1: 39, o: 52 },
+  valveP5: { x: 58, y: 46 },
   fountain4: { x: 59, x0: 51, x1: 59 },
   board2: { x: 27, y: 134, w: 2, h: 3 },
   mouth2: { x: 30, w: 5 },
@@ -111,12 +118,12 @@ function build() {
   for (let k = 1; k <= 5; k++) {
     const f = F[k];
     // Room two's tank is taller (three rows into the rock over it): its lock wants more water than the shelves leave of a tank of the plain size.
-    const t = { x0: 4, y0: f - (k === 2 ? 30 : k === 3 ? 28 : k === 1 ? 26 : k === 5 ? 24 : 26), x1: 16, y1: f - 18, o0: 11, o1: 11 };
+    const t = { x0: 4, y0: f - (k === 2 ? 30 : k === 3 ? 27 : k === 4 ? 24 : 26), x1: 16, y1: f - 18, o0: 11, o1: 11 };
     cut(t.x0 + 1, t.y0 + 1, t.x1 - 1, t.y1 - 1);
     const held = tank(t.x0, t.y0, t.x1, t.y1, t.o0, t.o1);
     fill(t.o0, t.y1, t.o1, t.y1, GRATE);
     parts.tanks.push({ kind: 'tank', id: `tank${k}`, from: `valve${k}`, ...held });
-    parts.valves.push({ kind: 'valve', id: `valve${k}`, x: (k === 2 ? 38 : k === 3 ? 59 : 40) * TILE, y: f * TILE - 16, w: 16, h: 16 });
+    parts.valves.push({ kind: 'valve', id: `valve${k}`, x: (k === 2 ? 38 : k === 3 ? 59 : k === 5 ? 58 : 40) * TILE, y: f * TILE - 16, w: 16, h: 16 });
     // The head: a shaft two wide from the gate above to shelf A's east end.
     cut(TOWER.head, k === 5 ? F[6] : F[k + 1] + 2, TOWER.head + (k === 5 ? 5 : TOWER.wide - 1), f - 18);
     // Shelf A: five tall and eighteen long, a hole at its west end.
@@ -252,6 +259,36 @@ function build() {
     parts.more.push({ kind: 'wheel', id: 'wheel4', cx: (q.x + 2) * TILE, cy: (f + 3) * TILE, r: 14, zone: { x: q.x, y: f + 1, w: q.w, h: q.depth - 2 }, need: 300, wants: 'green' });
   }
 
+  // ---- 5. Scales whose needle opens a tank, and a vine to the terrace. The stream of the fifth tank runs out of the pocket into a drain (it goes home); the small tank over the right pan, with its own valve,
+  // weighs it: the left pan leaks, the right is heavy, and the needle rises as the right pan fills. A tank wired from the scales opens at a full tilt (a tank opens at a signal of one) and its stream falls on the floor
+  // three tiles from the foot of the last vine and runs to it, and the vine climbs to the terrace. (A door wired from the needle was first: it is as far open as the tilt, so a level pair left it half open and the
+  // stream through it grew the vine 19 tiles in 30 s.)
+  {
+    const f = F[5];
+    drain(26, 29, f);
+    parts.bars.push({ kind: 'bars', id: 'weir5', flavour: 'door', from: 'exit', x: 30, y: f - 2, w: 1, h: 2 });
+    const v = A.vine5.x;
+    cut(v - 1, F[6], v + 1, f - 1);
+    drain(v - 1, v + 1, f);
+    parts.more.push({ kind: 'vine', id: 'vine5', x: v, y: f - 1, height: F[5] - F[6], lean: 'right', need: NEED });
+    const sc = A.scales5;
+    parts.first.push({ kind: 'scales', id: 'scales5', x: sc.x, y: f - 9, arm: sc.arm, pan: { w: 4, h: 2 }, travel: 1, need: 150, leak: 'left', heavy: 'right' });
+    const tv = A.tankV5;
+    cut(tv.x0 + 1, tv.y0 + 1, tv.x1 - 1, tv.y1 - 1);
+    const heldV = tank(tv.x0, tv.y0, tv.x1, tv.y1, tv.o, tv.o);
+    fill(tv.o, tv.y1, tv.o, tv.y1, GRATE);
+    cut(tv.o, tv.y1 + 1, tv.o, f - 10);
+    parts.tanks.push({ kind: 'tank', id: 'tankV5', from: 'scales5', ...heldV });
+    const tp = A.tankP5;
+    cut(tp.x0 + 1, tp.y0 + 1, tp.x1 - 1, tp.y1 - 1);
+    const heldP = tank(tp.x0, tp.y0, tp.x1, tp.y1, tp.o, tp.o);
+    fill(tp.o, tp.y1, tp.o, tp.y1, GRATE);
+    cut(tp.o, tp.y1 + 1, tp.o, f - 10);
+    parts.tanks.push({ kind: 'tank', id: 'tankP5', from: 'valveP5', ...heldP });
+    // The pan's valve is up the wall, six tiles over the floor, flown into: the walk to the stream's valve and the burn out of the fountain's chamber do not touch it.
+    parts.valves.push({ kind: 'valve', id: 'valveP5', x: A.valveP5.x * TILE, y: A.valveP5.y * TILE, w: 16, h: 16 });
+  }
+
   // The fifth cave is a column wider than the others, so that the shaft two wide from the fountain's chamber (columns 61 and 62) comes up into it whole.
   cut(62, F[5] - 9, 62, F[5] - 1);
 
@@ -284,6 +321,8 @@ function build() {
     [60, F[3] - 5, 2],
     [42, F[4] - 3, 3],
     [47, F[4] - 6, 3],
+    [32, F[5] - 3, 4],
+    [59, F[5] - 3, 4],
   ].map(([x, y, stage], i) => ({ kind: 'gem', id: `gem${i + 1}`, x: x * TILE, y: y * TILE, stage }));
   const murals = [
     { kind: 'mural', id: 'mural-keel', x: 52 * TILE, y: 6 * TILE, show: 'keel' },
@@ -325,12 +364,14 @@ function stages(gems) {
   const W2 = [...W1, 'valve2', 'tank2', 'plate2', 'pipe2', 'float2'];
   const W3 = [...W2, 'valve3', 'tank3', 'plug3', 'well3', 'lift3'];
   const W4 = [...W3, 'valve4', 'tank4', 'valveY4', 'tankY4', 'wheel4', 'fountain4'];
+  const W5 = [...W4, 'valve5', 'tank5', 'valveP5', 'tankP5', 'scales5', 'tankV5', 'vine5'];
   return [
     { name: 'start', worked: [], reach: ['valve1', c[1], t[1], ...at(0)], not: [c[2], t[2], c[3], t[3], c[4], t[4], c[5], t[5], terrace, foot, alcove, 'exit', ...later(0)] },
     { name: 'the first vine grown', worked: W1, reach: [c[2], 'valve2', ...at(1)], not: [c[3], t[3], c[4], t[4], c[5], t[5], terrace, foot, alcove, 'exit', ...later(1)] },
     { name: 'the second lock filled', worked: W2, reach: [c[3], 'valve3', ...at(2)], not: [c[4], t[4], c[5], t[5], terrace, foot, alcove, 'exit', ...later(2)] },
     { name: 'the third lift raised', worked: W3, reach: [c[4], 'valve4', ...at(3)], not: [c[5], t[5], terrace, foot, alcove, 'exit', ...later(3)] },
     { name: 'the fountain on', worked: W4, reach: [c[5], 'valve5', ...at(4)], not: [terrace, foot, alcove, 'exit', ...later(4)] },
+    { name: 'the needle up', worked: W5, reach: [terrace, 'valveG', ...at(5)], not: [foot, alcove, 'exit', ...later(5)] },
   ];
 }
 
