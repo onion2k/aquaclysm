@@ -37,6 +37,8 @@ export const F = [null, 165, 137, 109, 81, 53, 25];
 // The tower's columns: the shaft of a head and a gate, the hole at the end of shelf A, the way the player drops in from the terrace.
 // What a vine drinks, in particle-seconds a tile: nine's number for a vine fed along the floor.
 const NEED = 24;
+// How high the fountain of the fourth room holds a player over its floor, in tiles.
+export const RISE4 = 22;
 // The lock's float counts this many rows of its shaft from the floor, and is full at `HIGH` of what its box holds (twelve's).
 export const BOX = 19;
 const HIGH = 0.9;
@@ -63,6 +65,15 @@ export const AT = {
   plug3: { x: 28, w: 3 },
   well3: { x: 36, w: 6, y: 110, h: 8 },
   lift3: { x: 46, w: 4 },
+  // 4. Two dyes and a wheel that wants green. The room's own stream is yellow (so the tower's fourth section carries yellow, and what the ride brings meets it: green from there down), runs
+  // east along the floor to a pit with the wheel in it; the water is a small tank in the rock over the cave whose stream falls through a shaft into the same pit; the wheel winds
+  // with both and not with one. Each has its valve.
+  pit4: { x: 34, w: 4, depth: 9 },
+  tankY4: { x0: 33, y0: 60, x1: 38, y1: 63, o: 35 },
+  valveY4: { x: 50 },
+  // The fountain: a nozzle at the west of a shaft nine wide (the kit wants nine or more) from the fifth cave's floor to this one's, the nozzle at its east end, a pillar two tiles wide against its east side, the whole floor drain; it throws to
+  // a head `RISE4` tiles over the floor, 21 tiles under which stands a ledge of grate in a niche in the rock over the pillar's top, out of a dry burn's reach (19.8) from the floor of the cave.
+  fountain4: { x: 59, x0: 51, x1: 59 },
   board2: { x: 27, y: 134, w: 2, h: 3 },
   mouth2: { x: 30, w: 5 },
   plate2: { x: 41, w: 3 },
@@ -92,11 +103,15 @@ function build() {
   parts.tanks.push({ kind: 'tank', id: 'tankG', from: 'valveG', ...heldG });
   parts.valves.push({ kind: 'valve', id: 'valveG', x: A.valveG.x * TILE, y: F[6] * TILE - 16, w: 16, h: 16 });
 
+  // The way down into the tower from the terrace is shut until the great valve is thrown (a gate like the others, over the player's side of the shaft: the tank's mouth beside it is grated), or the fifth
+  // section of the tower, an annex of the fifth cave, would be a way up to the terrace.
+  parts.bars.push({ kind: 'bars', id: 'gate6', flavour: 'gate', from: 'valveG', x: TOWER.head, y: F[6], w: 4, h: 2 });
+
   // The five sections of the tower, and the cave on each one's floor.
   for (let k = 1; k <= 5; k++) {
     const f = F[k];
     // Room two's tank is taller (three rows into the rock over it): its lock wants more water than the shelves leave of a tank of the plain size.
-    const t = { x0: 4, y0: f - (k === 2 ? 30 : k === 3 ? 28 : 26), x1: 16, y1: f - 18, o0: 11, o1: 11 };
+    const t = { x0: 4, y0: f - (k === 2 ? 30 : k === 3 ? 28 : k === 1 ? 26 : k === 5 ? 24 : 26), x1: 16, y1: f - 18, o0: 11, o1: 11 };
     cut(t.x0 + 1, t.y0 + 1, t.x1 - 1, t.y1 - 1);
     const held = tank(t.x0, t.y0, t.x1, t.y1, t.o0, t.o1);
     fill(t.o0, t.y1, t.o1, t.y1, GRATE);
@@ -202,6 +217,42 @@ function build() {
     parts.more.push({ kind: 'lift', id: 'lift3', from: 'well3', x: l.x, y: f, w: l.w, travel: (f - F[4]) * TILE });
   }
 
+  // ---- 4. Two dyes and a wheel that wants green. The stream of the fourth tank is water and comes out of the pocket and runs east to a pit with the wheel that wants green in it; the yellow is a
+  // small tank (a few hundred) in the rock over the cave, its stream falling down a shaft into the same pit; with water alone or yellow alone the wheel stands, and with both it winds (green).
+  {
+    const f = F[4];
+    const q = A.pit4;
+    cut(q.x, f, q.x + q.w - 1, f + q.depth - 1);
+    drain(q.x, q.x + q.w - 1, f + q.depth);
+    const wt = A.tankY4;
+    cut(wt.x0 + 1, wt.y0 + 1, wt.x1 - 1, wt.y1 - 1);
+    const heldW = tank(wt.x0, wt.y0, wt.x1, wt.y1, wt.o, wt.o);
+    fill(wt.o, wt.y1, wt.o, wt.y1, GRATE);
+    cut(wt.o, wt.y1 + 1, wt.o, f - 10);
+    parts.tanks.push({ kind: 'tank', id: 'tankY4', from: 'valveY4', liquid: 'yellow', ...heldW });
+    parts.valves.push({ kind: 'valve', id: 'valveY4', x: A.valveY4.x * TILE, y: f * TILE - 16, w: 16, h: 16 });
+    // The fountain, wired from the wheel that wants green: a shaft nine tiles wide from the fifth cave's floor, the whole floor of the cave under it drain, the pillar against the nozzle's west side up to
+    // the ledge (a niche in the rock, its floor grate so that the spray falls through, a tile under the feet at the head), and a shaft two wide from the niche up to the fifth cave.
+    const fo = A.fountain4;
+    const top = f - RISE4 + 1;
+    cut(fo.x0, F[5], fo.x1, f - 1);
+    fill(fo.x + 1, top, fo.x + 2, f - 1, ROCK);
+    drain(fo.x0, fo.x1, f);
+    // The ledge: the pillar's top, with a niche over it and east of it (a chamber four tiles tall, its floor drain so that the spray falls through) behind a hatch two tiles tall in its west wall: the head of
+    // the column is a tile over the ledge, the hatch holds the water and passes the player, and the chamber is dry, since a burn begun in the spray of the column's head climbed 5 tiles on a full tank (traced:
+    // the tank went in 1.28 s); the shaft two wide from the chamber up to the fifth cave.
+    cut(fo.x + 1, top - 4, fo.x + 3, top - 1);
+    fill(fo.x + 1, top - 4, fo.x + 1, top - 3, ROCK);
+    fill(fo.x + 1, top - 2, fo.x + 1, top - 1, HATCH);
+    drain(fo.x + 1, fo.x + 3, top);
+    cut(fo.x + 2, F[5], fo.x + 3, top - 5);
+    parts.more.push({ kind: 'fountain', id: 'fountain4', from: 'wheel4', x: fo.x, y: f, rise: RISE4 });
+    parts.more.push({ kind: 'wheel', id: 'wheel4', cx: (q.x + 2) * TILE, cy: (f + 3) * TILE, r: 14, zone: { x: q.x, y: f + 1, w: q.w, h: q.depth - 2 }, need: 300, wants: 'green' });
+  }
+
+  // The fifth cave is a column wider than the others, so that the shaft two wide from the fountain's chamber (columns 61 and 62) comes up into it whole.
+  cut(62, F[5] - 9, 62, F[5] - 1);
+
   // The foot: the chamber under the first gate, the wheel the stream falls through, a drain under it, and the door the wheel winds over the exit.
   const ft = A.foot;
   cut(2, ft.top, 28, ft.floor - 1);
@@ -214,7 +265,7 @@ function build() {
   parts.bars.push({ kind: 'bars', id: 'doorF', flavour: 'door', from: 'wheelF', ...A.doorF });
   // The tank over the foot's wheel, in the rock under the first gate: wired from the door the wheel winds, so that it pours only once the wheel is wound, and then what is left
   // on the wheel's drain. It is here for the rules: their flood sees every gate a hole and every gate planned shut, and the wheel must be fed by a source the flood sees.
-  const tf = { x0: 9, y0: 162, x1: 16, y1: 166, o0: 13, o1: 14 };
+  const tf = { x0: 11, y0: 162, x1: 16, y1: 166, o0: 13, o1: 14 };
   cut(tf.x0 + 1, tf.y0 + 1, tf.x1 - 1, tf.y1 - 1);
   const heldF = tank(tf.x0, tf.y0, tf.x1, tf.y1, tf.o0, tf.o1);
   parts.more.push({ kind: 'tank', id: 'tankF', from: 'doorF', ...heldF });
@@ -229,10 +280,13 @@ function build() {
     [46, F[2] - 3, 1],
     [51, F[3] - 3, 2],
     [60, F[3] - 5, 2],
+    [42, F[4] - 3, 3],
+    [47, F[4] - 6, 3],
   ].map(([x, y, stage], i) => ({ kind: 'gem', id: `gem${i + 1}`, x: x * TILE, y: y * TILE, stage }));
   const murals = [
     { kind: 'mural', id: 'mural-keel', x: 52 * TILE, y: 6 * TILE, show: 'keel' },
     { kind: 'mural', id: 'mural-valve', x: 42 * TILE, y: (F[1] - 8) * TILE, show: 'valve', until: 'valve1' },
+    { kind: 'mural', id: 'mural-mix', x: 30 * TILE, y: (F[4] - 8) * TILE, show: 'mix', until: 'wheel4' },
     { kind: 'mural', id: 'mural-crate', x: 30 * TILE, y: (F[2] - 8) * TILE, show: 'crate', until: 'plate2' },
     { kind: 'mural', id: 'mural-treadle', x: 44 * TILE, y: (F[2] - 8) * TILE, show: 'treadle', until: 'plate2' },
     { kind: 'mural', id: 'mural-plug', x: 33 * TILE, y: (F[1] - 8) * TILE, show: 'plug', until: 'vine1' },
@@ -268,11 +322,13 @@ function stages(gems) {
   const W1 = ['valve1', 'tank1', 'vine1'];
   const W2 = [...W1, 'valve2', 'tank2', 'plate2', 'pipe2', 'float2'];
   const W3 = [...W2, 'valve3', 'tank3', 'plug3', 'well3', 'lift3'];
+  const W4 = [...W3, 'valve4', 'tank4', 'valveY4', 'tankY4', 'wheel4', 'fountain4'];
   return [
     { name: 'start', worked: [], reach: ['valve1', c[1], t[1], ...at(0)], not: [c[2], t[2], c[3], t[3], c[4], t[4], c[5], t[5], terrace, foot, alcove, 'exit', ...later(0)] },
     { name: 'the first vine grown', worked: W1, reach: [c[2], 'valve2', ...at(1)], not: [c[3], t[3], c[4], t[4], c[5], t[5], terrace, foot, alcove, 'exit', ...later(1)] },
     { name: 'the second lock filled', worked: W2, reach: [c[3], 'valve3', ...at(2)], not: [c[4], t[4], c[5], t[5], terrace, foot, alcove, 'exit', ...later(2)] },
     { name: 'the third lift raised', worked: W3, reach: [c[4], 'valve4', ...at(3)], not: [c[5], t[5], terrace, foot, alcove, 'exit', ...later(3)] },
+    { name: 'the fountain on', worked: W4, reach: [c[5], 'valve5', ...at(4)], not: [terrace, foot, alcove, 'exit', ...later(4)] },
   ];
 }
 

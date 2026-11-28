@@ -5,7 +5,7 @@
 //                                  home; a block is set from inside the gap, the stream runs on over the weir to the vine's foot, and the vine is climbed to the second cave
 import { TILE } from '../../src/level.js';
 import { pilotFor } from './pilot.js';
-import { AT, F, BOX } from '../../src/levels/seventeen.js';
+import { AT, F, BOX, RISE4 } from '../../src/levels/seventeen.js';
 
 // The boxes tools/water.mjs bins the water into, in tiles: the great tank, then for each room its tank, its shelf A, its shelf B, its pocket and its cave, then the foot.
 export const rooms = [
@@ -298,6 +298,56 @@ export const beats = [
       const out = await fly('out of the lift shaft', [{ x: px(42), feet: F[4] * TILE - 14, tol: 8 }, { x: px(42), land: true }], 20);
       const there = await read(() => ({ y: sluice.game.player.y + 14, on: sluice.game.player.onGround }));
       check('and the player stands on the floor of the fourth cave', burn.met && out.ok && there.on && Math.abs(there.y - F[4] * TILE) < 1, `feet at ${f1(there.y)} ${JSON.stringify(await st())}`);
+    },
+  },
+  {
+    stage: 'the third lift raised',
+    async run({ read, waitFor, waitGame, check, shot, byId, f1, part, fly, walk, where, take, steer }) {
+      // Room four. The stream is yellow and runs to a pit with a wheel that wants green; the water is a small tank over the cave whose stream falls into the same pit.
+      const fl = F[4] * TILE;
+      const st = () => read(() => ({ water: sluice.game.byId.tank4.open, yellow: sluice.game.byId.tankY4.open, wheel: +sluice.game.byId.wheel4.progress.toFixed(3) }));
+      const before = await st();
+      check('the fourth room: the wheel that wants green stands', before.wheel === 0, JSON.stringify(before));
+      check('the gems in the fourth cave are taken', (await take('gem7', 12)) && (await take('gem6', 12)));
+      await fly('down by the valves', [{ x: px(43), land: true, tol: 8 }], 12);
+      await waitGame(3);
+      if (!(await st()).water) {
+        const v = await walk(byId.valve4.x + 12, 10);
+        check('the water valve is walked into and opens', v.met && (await part('tank4', 'p.open')), `${f1(v.t)}s`);
+      }
+      // Water alone: the stream goes down the pit and the wheel, which wants green, stands.
+      await waitGame(HOLD);
+      const one = await st();
+      held(one.wheel < 0.05, JSON.stringify(one));
+      check(`with the water alone the wheel that wants green stands for ${HOLD} seconds`, one.water && !one.yellow && one.wheel < 0.05, JSON.stringify(one));
+      // The yellow: its valve, and the two meet in the pit.
+      await waitGame(8);
+      await fly('over the lift\'s shaft to the yellow valve', [{ x: px(47), feet: fl - 30, tol: 8, pass: true }, { x: px(50) + 8, land: true, tol: 5 }], 24);
+      const w = { met: await part('valveY4', 'p.open'), t: 0 };
+      if (!w.met) w.met = (await walk(byId.valveY4.x + 12, 8)).met;
+      check('the yellow valve is walked into and opens', w.met && (await part('tankY4', 'p.open')), `${f1(w.t)}s`);
+      const t0 = await read(() => sluice.game.time);
+      const wound = await waitFor(() => sluice.game.byId.wheel4.progress >= 0.99, 60);
+      check('the yellow and the water meet in the pit and make green, and the wheel winds', wound, `${JSON.stringify(await st())} ${f1((await read(() => sluice.game.time)) - t0)}s after the yellow`);
+      // The fountain, wired from the wheel: walked into the pillar from over the nozzle, it takes them up to its head; they step east onto the ledge and burn up the shaft to the fifth cave.
+      await fly('to the nozzle', [{ x: px(50), feet: fl - 20, tol: 8, pass: true }, { x: px(56), land: true, tol: 8 }], 20);
+      await waitGame(6);
+      const col = await steer.drive('return { right: true };', `g.player.y + 14 <= ${fl - (RISE4 - 2) * TILE} || t > 25`, 30);
+      const head = await where();
+      check("the fountain takes the player up its column to its head", col.met && head.feet < fl - (RISE4 - 3) * TILE, JSON.stringify(head));
+      await steer.drive('return { right: true };', `g.player.onGround && g.player.x + 5 > ${px(AT.fountain4.x + 2)}`, 12);
+      const ledge = await where();
+      check('and steps off onto the ledge', ledge.on && ledge.feet < fl - (RISE4 - 2) * TILE, JSON.stringify(ledge));
+      const refuelled = await waitFor(() => sluice.game.player.fuel >= 0.99, 20);
+      check('the tank is full again on the ledge (the chamber is dry)', refuelled, JSON.stringify(await where()));
+      const cx5 = px(AT.fountain4.x + 3);
+      // In the middle of the chamber first (the shaft over it is two tiles wide and a body ten pixels), then straight up.
+      await steer.drive(`return { right: g.player.x + 5 < ${cx5 - 1}, left: g.player.x + 5 > ${cx5 + 1} };`, `Math.abs(g.player.x + 5 - ${cx5}) <= 2 && Math.abs(g.player.vx) < 8`, 8);
+      const up5 = await steer.drive(`arg.f = g.player.fuel; (arg.tr ||= []).push([Math.round(g.player.x + 5), Math.round(g.player.y + 14), +g.player.fuel.toFixed(2), Math.round(g.player.vy)]); const want = Math.max(-60, Math.min(60, (${cx5} - (g.player.x + 5)) * 6)); return { left: g.player.vx > want + 3, right: g.player.vx < want - 3, jet: true };`, `g.player.y + 14 <= ${F[5] * TILE - 18} || g.player.fuel <= 0`, 20, { f: 1, tr: [] });
+      console.log('     trace: ' + JSON.stringify((up5.arg?.tr ?? []).filter((_, i) => i % 6 === 0)));
+      const out5 = await fly('out of the shaft', [{ x: px(55), feet: F[5] * TILE - 14, tol: 8 }, { x: px(55), land: true }], 20);
+      const there5 = await read(() => ({ y: sluice.game.player.y + 14, on: sluice.game.player.onGround }));
+      check('and burns up the shaft onto the floor of the fifth cave', up5.met && out5.ok && there5.on && Math.abs(there5.y - F[5] * TILE) < 1, `feet at ${f1(there5.y)}, the tank left at the top ${up5.arg?.f?.toFixed(2)}`);
     },
   },
 ];
