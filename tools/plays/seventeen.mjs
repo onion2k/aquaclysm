@@ -130,10 +130,12 @@ export function setup({ read, byId, waitGame }) {
     await walk((x0 - 1) * TILE + 2, 12);
     const top = F[3] * TILE - 18;
     const floated = await steer.drive(`${over(cx)} };`, `g.player.y + 14 <= ${F[2] * TILE - tiles * TILE} && g.player.fuel >= 0.99`, 40);
+    const surface = await where();
     if (!floated.met) console.log(`     the water did not carry the player ${tiles} tiles up the lock in ${f1(floated.t)}s: ${JSON.stringify(await where())}`);
-    const up = await steer.drive(`if (g.player.y + 14 <= ${F[3] * TILE}) return { ${outX > cx ? 'right' : 'left'}: true, jet: true }; ${over(cx)}, jet: true };`, `g.player.y + 14 <= ${top} || g.player.fuel <= 0`, 30);
+    const up = await steer.drive(`arg.f = g.player.fuel; if (g.player.y + 14 <= ${F[3] * TILE}) return { ${outX > cx ? 'right' : 'left'}: true, jet: true }; ${over(cx)}, jet: true };`, `g.player.y + 14 <= ${top} || g.player.fuel <= 0`, 30, { f: 1 });
     const r = await fly('out of the lock', [{ x: outX, feet: F[3] * TILE - 14, tol: 8 }, { x: outX, land: true }], 20);
-    return { ok: up.met && r.ok, floated, up };
+    const landed = await where();
+    return { ok: up.met && r.ok, floated, up, tilesUp: +((F[2] * TILE - surface.feet) / TILE).toFixed(1), fuel: landed.fuel, fuelAtTop: up.arg?.f };
   };
   return { steer, f1, part, fly, walk, where, blocks, vine, into, climb, take, rise };
 }
@@ -195,27 +197,38 @@ export const beats = [
   },
   {
     stage: 'the first vine grown',
-    async run({ read, waitFor, waitGame, check, shot, byId, f1, part, fly, walk, where, rise }) {
+    async run({ read, waitFor, waitGame, check, shot, byId, f1, part, fly, walk, where, rise, steer }) {
       // Room two. A board across the stream, held by a crate on its treadle. Before the valve the tank, the board and the plate are shut.
       const fl = F[2] * TILE;
       const st = () => read(() => ({ tank: sluice.game.byId.tank2.open, valve: sluice.game.byId.valve2.open, board: sluice.game.byId.board2.open, plate: sluice.game.byId.plate2.out, lock: +sluice.game.byId.float2.level.toFixed(2), crate: +sluice.game.byId.crate2.x.toFixed(1) }));
       const before = await st();
-      check('the second room: the valve shut, the tank shut, the board shut, the crate where it lay', !before.tank && !before.valve && before.board === 0 && before.plate === 0, JSON.stringify(before));
-      // Over the wall and the plate, to the valve.
-      await fly('over the wall and the plate to the valve', [{ x: px(41), feet: fl - 26, tol: 6, pass: true }, { x: px(48), feet: fl - 26, tol: 10, pass: true }, { x: px(51), land: true, tol: 8 }], 20);
-      const valve = await walk(byId.valve2.x + 12, 10);
-      check('the valve is walked into and opens, and the tank with it', valve.met && (await part('valve2', 'p.open')) && (await part('tank2', 'p.open')), `${f1(valve.t)}s`);
+      check('the second room: the board shut, the plate unpressed, the crate where it lay (the valve is on the landing: opened as they stepped off the vine)', before.board === 0 && before.plate === 0 && before.crate === 356, JSON.stringify(before));
+      if (!before.valve) {
+        const valve = await walk(byId.valve2.x + 8, 8);
+        check('the valve is walked into and opens, and the tank with it', valve.met && (await part('valve2', 'p.open')), `${f1(valve.t)}s`);
+      }
       await shot('2-valve');
       // With the crate where it lay the plate is not pressed and the board stays shut: the stream stands behind it and goes home.
       await waitGame(HOLD);
       const shut = await st();
       held(shut.board === 0 && shut.plate === 0 && shut.lock < 0.3, JSON.stringify(shut));
-      check(`the crate where it lay, the plate is not pressed, the board is shut and the lock is low after ${HOLD} seconds`, shut.board === 0 && shut.plate === 0 && shut.lock < 0.3, JSON.stringify(shut));
-      // The crate shoved west along the floor onto the plate, flush against the wall.
-      await fly('over to the east of the crate', [{ x: px(51), land: true, tol: 8 }], 8);
-      const shove = await walk(px(42), 10);
-      // Off the plate, so that it is the crate that holds it.
-      await walk(px(51), 8);
+      check(`the crate where it lay, the plate is not pressed, the board is shut and the lock is low after ${HOLD} seconds`, shut.tank && shut.board === 0 && shut.plate === 0 && shut.lock < 0.3, JSON.stringify(shut));
+      // The wrong way, on purpose: set down on the plate and walked east, the crate is shoved as far as it goes, flush against the lock's low hatch, and the board stays shut.
+      await fly('over the wall onto the plate', [{ x: px(41), feet: fl - 26, tol: 6, pass: true }, { x: px(42) + 4, land: true, tol: 6 }], 14);
+      await walk(px(51), 14);
+      const wrong = await st();
+      check("the crate shoved east is flush against the lock's low hatch and the board is shut", wrong.crate > px(51) + 4 && wrong.board === 0, JSON.stringify(wrong));
+      // And put right: in by the upper hatch, down to the shaft's floor, and west through the low one, shoving the crate back to the plate.
+      await fly('up to the lock\'s upper hatch', [{ x: px(51), feet: fl - 52, tol: 6, pass: true }, { x: px(52), land: true, tol: 4 }], 20);
+      await walk(px(55), 8);
+      const inside = await where();
+      check('the player is inside the lock by the upper hatch, walked in from the ledge', inside.x > px(54), JSON.stringify(inside));
+      await waitFor(() => sluice.game.player.onGround && sluice.game.player.y + 14 > 1090, 6);
+      console.log('     in the shaft: ' + JSON.stringify(await where()));
+      // What stood behind the board while the player stood on the plate came through and part-filled the lock, so the way along its floor is a dive (the down burn), west through the low hatch.
+      const west = await steer.drive('return { left: true, down: g.player.wet > 0.2 && g.player.y + 14 < '+(fl-2)+' };', `g.player.x + 5 <= ${px(43)}`, 20);
+      console.log('     west: ' + JSON.stringify(await where()) + ' ' + JSON.stringify(west));
+      await walk(px(51), 10);
       await waitGame(2);
       const after = await st();
       check('the crate is shoved west onto the plate, flush against the wall, and the plate is pressed', after.plate > 0.9 && after.crate < px(41) + 4 && after.crate > px(41) - 2, JSON.stringify(after));
@@ -227,8 +240,8 @@ export const beats = [
       const lv = await read(() => +sluice.game.byId.float2.level.toFixed(2));
       check("the pipe lays the stream at the lock's foot and the lock fills to its line", full, `${lv} of its box ${f1((await read(() => sluice.game.time)) - t1)}s after the board`);
       await shot('2-lock');
-      const up = await rise(px(45), Math.round(BOX * 0.72));
-      check('the lock is floated up and the player is burnt out of its top onto the third cave', up.ok, up.ok ? '' : JSON.stringify(await where()));
+      const up = await rise(px(45), Math.floor(BOX * 0.7));
+      check('the lock is floated up and the player is burnt out of its top onto the third cave', up.ok, `the burn began ${up.tilesUp} tiles over the floor, ${f1(up.floated.t)}s afloat; fuel left over the third cave's floor ${up.fuelAtTop === undefined ? '?' : up.fuelAtTop.toFixed(2)}${up.ok ? '' : ' ' + JSON.stringify(await where())}`);
       const there = await read(() => ({ y: sluice.game.player.y + 14, on: sluice.game.player.onGround }));
       check('and the player stands on the floor of the third cave', there.on && Math.abs(there.y - F[3] * TILE) < 1, `feet at ${f1(there.y)}`);
     },

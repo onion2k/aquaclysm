@@ -15,6 +15,13 @@
 // that is the pocket at columns 17 to 22, so a vessel a stream is to feed stands within about 18 tiles of column 17 (to about column 35); further east it is fed through a pipe, which
 // carries it (room two's lock, at 54, by its pipe's mouth at 30 to 34), at a source each. The gates are in the block's plan so that the flood sees them shut, and the foot wheel has a tank
 // of its own (`tankF`) because the flood then sees no stream fall to it. A room's tank holds 2,442 particles and about half lies in its own shelves while its valve is open.
+//
+// A crate that can be shoved and left is a dead end unless the player can reach its far side (thirteen's finding, found again here by the merger): in room two the valve was east of the crate,
+// so the walk to it shoved the crate east along the floor to the lock's west wall, flush over the low hatch, and nobody could get east of it to shove it back (Node, no liquid: 356 to 412.3, the
+// furthest east a body got 414, on the crate's lid). Mended in the drawing, as thirteen's was: a second hatch two tiles tall higher in the wall of the lock (rock between, no run of hatch over two
+// tiles) with a ledge a tile wide under it on the cave's side to walk in from, so a player drops to the lock's floor and shoves the crate west through the low hatch; and the valve moved to the
+// landing, where the vine's top leaves them (opened as they step off). `tmp/l17-crate.mjs` says it in Node; the play's room-two beat does the wrong shove on purpose and recovers it.
+// A player who shoves it east after standing on the plate has opened the board for a moment, so the lock holds some water and the way back along its floor is a dive.
 import { sheet, maskOf, TILE, ROCK, HATCH, GLASS, GRATE, DRAINPIT, EMPTY } from './grid.js';
 import { T } from '../tuning.js';
 
@@ -24,7 +31,7 @@ export const F = [null, 165, 137, 109, 81, 53, 25];
 // What a vine drinks, in particle-seconds a tile: nine's number for a vine fed along the floor.
 const NEED = 24;
 // The lock's float counts this many rows of its shaft from the floor, and is full at `HIGH` of what its box holds (twelve's).
-export const BOX = 14;
+export const BOX = 16;
 const HIGH = 0.9;
 const LOW = 0.25;
 export const TOWER = { x0: 6, x1: 20, head: 17, wide: 6, hole: 6, holeWide: 4, drop: 14 };
@@ -77,12 +84,12 @@ function build() {
   for (let k = 1; k <= 5; k++) {
     const f = F[k];
     // Room two's tank is taller (three rows into the rock over it): its lock wants more water than the shelves leave of a tank of the plain size.
-    const t = { x0: 4, y0: f - (k === 2 ? 29 : 26), x1: 16, y1: f - 18, o0: 11, o1: 11 };
+    const t = { x0: 4, y0: f - (k === 2 ? 30 : 26), x1: 16, y1: f - 18, o0: 11, o1: 11 };
     cut(t.x0 + 1, t.y0 + 1, t.x1 - 1, t.y1 - 1);
     const held = tank(t.x0, t.y0, t.x1, t.y1, t.o0, t.o1);
     fill(t.o0, t.y1, t.o1, t.y1, GRATE);
     parts.tanks.push({ kind: 'tank', id: `tank${k}`, from: `valve${k}`, ...held });
-    parts.valves.push({ kind: 'valve', id: `valve${k}`, x: (k === 2 ? 50 : 40) * TILE, y: f * TILE - 16, w: 16, h: 16 });
+    parts.valves.push({ kind: 'valve', id: `valve${k}`, x: (k === 2 ? 38 : 40) * TILE, y: f * TILE - 16, w: 16, h: 16 });
     // The head: a shaft two wide from the gate above to shelf A's east end.
     cut(TOWER.head, k === 5 ? F[6] : F[k + 1] + 2, TOWER.head + (k === 5 ? 5 : TOWER.wide - 1), f - 18);
     // Shelf A: five tall and eighteen long, a hole at its west end.
@@ -141,6 +148,11 @@ function build() {
     cut(L, F[3], L + 3, f - 1);
     fill(L - 1, f - 9, L - 1, f - 1, ROCK);
     fill(L - 1, f - 2, L - 1, f - 1, HATCH);
+    // A second way into the shaft, a hatch two tiles tall higher in the same wall with rock between (no run of hatch up a wall is taller than a player, `DOOR`): a crate shoved east
+    // along the floor ends flush against the low hatch and shuts it, and a player who flies in by the upper one stands inside the low hatch and shoves the crate back west (thirteen's way).
+    fill(L - 1, f - 7, L - 1, f - 6, HATCH);
+    // A ledge a tile wide under it on the cave's side, its top flush with the hatch's sill: a body is fourteen pixels in a gap of sixteen, so it is walked into from a ledge and not flown into.
+    fill(L - 2, f - 5, L - 2, f - 5, ROCK);
     fill(L + 4, f - 9, L + 4, f - 1, ROCK);
     fill(L + 4, f - BOX + 2, L + 4, f - BOX + 2, DRAINPIT);
     parts.first.push({ kind: 'float', id: 'float2', x: L, y: f - BOX, w: 4, h: BOX, high: HIGH, low: LOW });
@@ -181,9 +193,11 @@ function build() {
   const murals = [
     { kind: 'mural', id: 'mural-keel', x: 52 * TILE, y: 6 * TILE, show: 'keel' },
     { kind: 'mural', id: 'mural-valve', x: 42 * TILE, y: (F[1] - 8) * TILE, show: 'valve', until: 'valve1' },
+    { kind: 'mural', id: 'mural-crate', x: 30 * TILE, y: (F[2] - 8) * TILE, show: 'crate', until: 'plate2' },
+    { kind: 'mural', id: 'mural-treadle', x: 44 * TILE, y: (F[2] - 8) * TILE, show: 'treadle', until: 'plate2' },
     { kind: 'mural', id: 'mural-plug', x: 33 * TILE, y: (F[1] - 8) * TILE, show: 'plug', until: 'vine1' },
   ];
-  const lamps = [[10, 8], [30, 8], [56, 8], [28, 160], [50, 160], [12, 172], [36, 172]].map(([tx, ty], i) => ({ kind: 'lamp', id: `lamp${i + 1}`, x: tx * TILE + TILE / 2, y: ty * TILE + TILE / 2 }));
+  const lamps = [[10, 8], [30, 8], [56, 8], [28, 160], [50, 160], [12, 172], [36, 172], [30, 132], [46, 132], [60, 132]].map(([tx, ty], i) => ({ kind: 'lamp', id: `lamp${i + 1}`, x: tx * TILE + TILE / 2, y: ty * TILE + TILE / 2 }));
 
   return {
     tiles,
