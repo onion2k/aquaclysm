@@ -41,6 +41,14 @@
 // an ordinary walk, and what is left of each is held: room four with its water valve open and the yellow shut keeps its wheel under its bar and the fountain off for 180 seconds, and room five with its stream valve open and the
 // pan valve shut keeps its vine's tank shut and the vine a shoot (the play's `SEVENTEEN_HOLD=180 SEVENTEEN_HOLD_ONLY=1`, from each stage).
 //
+// THE FOUNTAIN'S WATER. A fountain's spray falls down any hole in the floor it reaches, and a drain a tile wide between them does not stop it: the fourth room's spray splashed west over the drain at tile 50 into the top of the
+// lift's shaft (tiles 46 to 49), fell into the third cave and ran on into the top of the second room's lock, which is full and keeps what falls into it, giving its own water back at its overflow in exchange. Counted on the GPU from
+// "the fountain on" with nobody playing (`tools/water.mjs`, the fountain's own particles in the lock): 588 at ten minutes, 750 at twenty, 855 at thirty, 938, 979 and 1,014 at sixty, of about 2,200. And a player set down beside the
+// nozzle and walked into the column, three tries a mark: carried to the ledge 3 of 3 at the start, 1 of 3 at ten minutes, 0 of 3 at thirty and at sixty (their feet a tenth of a tile off the floor), and the ledge is out of a dry burn's
+// reach by design: a dead end for anyone who came to the fountain late, or came back to it. Mended in the drawing: the top of the lift's shaft is a row of hatch, which passes the rider and holds water, so the spray that lands there
+// runs to the drain at tile 50 or west to the wheel's pit and comes home. Counted again the same way: 13 to 52 of the fountain's particles under the fourth cave's floor at every mark to sixty minutes (the pit's), 422 to 445 in the
+// column's box, and 12 tries of 12 carried to the ledge in 2.9 to 4.3 seconds. Past an hour is not counted.
+//
 // What the user did (2026-11-28, a session recorded): a block set at the foot of the first room's gap's pit (tile 31, 168) grew the vine eight seconds later, because the pit fills over its covered drain and the stream stands on
 // the water the block holds as it would on a block in the gap. Accepted: it is the same thing done a tile lower, and the "no block" hold (180 seconds, nothing set) is not what it moves.
 
@@ -236,6 +244,9 @@ function build() {
     parts.more.push({ kind: 'well', id: 'well3', x: w.x, y: w.y, w: w.w, h: w.h });
     const l = A.lift3;
     cut(l.x, F[4], l.x + l.w - 1, f - 1);
+    // The top of the lift's shaft, in the fourth cave's floor, is a row of hatch: it passes the rider and holds water. The spray of the fourth room's fountain fell down this shaft into the third cave and on into the
+    // second room's lock, which is full and keeps what falls into it; half an hour on the fountain lifted nobody (the header has the count).
+    fill(l.x, F[4], l.x + l.w - 1, F[4], HATCH);
     parts.more.push({ kind: 'lift', id: 'lift3', from: 'well3', x: l.x, y: f, w: l.w, travel: (f - F[4]) * TILE });
   }
 
