@@ -99,7 +99,7 @@ function build() {
     cut(g.x, f, g.x + 1, f + 3);
     drain(g.x, g.x + 1, f + 4);
     sets.push([[g.x, f]]);
-    parts.bars.push({ kind: 'bars', id: 'weir1', flavour: 'door', from: 'exit', x: A.weir1.x, y: f - 1, w: 1, h: 1 });
+    parts.bars.push({ kind: 'bars', id: 'weir1', flavour: 'door', from: 'exit', x: A.weir1.x, y: f - 2, w: 1, h: 2 });
     const v = A.vine1.x;
     cut(v - 1, F[2], v + 1, f - 1);
     drain(v - 1, v + 1, f);

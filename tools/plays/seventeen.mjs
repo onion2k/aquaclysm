@@ -160,12 +160,12 @@ export const beats = [
       // The block, from inside the gap, and on over the weir to the vine's foot.
       const g = byId.blocks.plan[0][0];
       console.log('     before the hop: ' + JSON.stringify(await where()));
-      await fly('over the vine and the weir to the gap', [{ x: px(AT.weir1.x + 2), feet: fl - 18, tol: 6, pass: true }, { x: px(AT.gap1.x + 1), feet: fl - 16, tol: 2 }], 14);
+      await fly('over the vine and the weir to the gap', [{ x: px(AT.weir1.x + 2), feet: fl - 22, tol: 6, pass: true }, { x: px(AT.gap1.x + 1), feet: fl - 16, tol: 2 }], 14);
       console.log('     after the hop: ' + JSON.stringify(await where()));
       const set = await into(g[0], g[1], fl - 2, px(AT.gap1.x + 2) + 4, 18);
       if (!set.set) console.log(`     no block: the player at ${JSON.stringify(await where())} after ${f1(set.t)}s`);
       check('a block is set in the gap from inside it, and the plan names that place', set.set && (await blocks()).some(([x, y]) => x === g[0] && y === g[1]), `${JSON.stringify(await blocks())}`);
-      await fly('over the weir to the vine', [{ x: px(AT.weir1.x) + 4, feet: fl - 24, tol: 6, pass: true }, { x: px(AT.vine1.x - 2) + 4, land: true }], 12);
+      await fly('over the weir to the vine', [{ x: px(AT.weir1.x) + 4, feet: fl - 26, tol: 6, pass: true }, { x: px(AT.vine1.x - 2) + 4, land: true }], 12);
       await shot('1-set');
       const tSet = await read(() => sluice.game.time);
       const grew = await waitFor(() => sluice.game.byId.vine1.grown > 2, 40);
