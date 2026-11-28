@@ -22,6 +22,13 @@
 // tiles) with a ledge a tile wide under it on the cave's side to walk in from, so a player drops to the lock's floor and shoves the crate west through the low hatch; and the valve moved to the
 // landing, where the vine's top leaves them (opened as they step off). `tmp/l17-crate.mjs` says it in Node; the play's room-two beat does the wrong shove on purpose and recovers it.
 // A player who shoves it east after standing on the plate has opened the board for a moment, so the lock holds some water and the way back along its floor is a dive.
+//
+// A burn begun afloat climbs about three tiles less than one from a floor (16.8 tiles of the tank and not 19.8), and the water of a lock stands lower than its float's box says (0.7 of it): at a box of 16 the burn
+// from the surface (11.2 tiles) reached the third cave's floor with 0.01 of the tank, which holds on the pilot at speed 4 and is no margin for a person. So room two's lock has a landing under its top: a recess two
+// tiles deep and three tall in the shaft's east wall, its floor 24 tiles over the lock's floor, where the player lands (with 0.23 to 0.31 of the tank left at box 19, in six whole plays), fills it, and hops the last
+// four (0.62 left at the top). It is out of a dry burn's reach from every place a body can stand in the cave: the upper hatch's sill and its ledge are three tiles up, a dry burn from there reaches 22.8 tiles, and the
+// recess is at 24 (the hatch was five up first, a dry burn 24.8, which reaches the recess without the water). A third cave reached with the lock dry is what the proof says it is not (the stage 'the first vine
+// grown' has it in `not`), by 1.2 tiles.
 import { sheet, maskOf, TILE, ROCK, HATCH, GLASS, GRATE, DRAINPIT, EMPTY } from './grid.js';
 import { T } from '../tuning.js';
 
@@ -31,7 +38,7 @@ export const F = [null, 165, 137, 109, 81, 53, 25];
 // What a vine drinks, in particle-seconds a tile: nine's number for a vine fed along the floor.
 const NEED = 24;
 // The lock's float counts this many rows of its shaft from the floor, and is full at `HIGH` of what its box holds (twelve's).
-export const BOX = 16;
+export const BOX = 19;
 const HIGH = 0.9;
 const LOW = 0.25;
 export const TOWER = { x0: 6, x1: 20, head: 17, wide: 6, hole: 6, holeWide: 4, drop: 14 };
@@ -155,9 +162,14 @@ function build() {
     fill(L - 1, f - 2, L - 1, f - 1, HATCH);
     // A second way into the shaft, a hatch two tiles tall higher in the same wall with rock between (no run of hatch up a wall is taller than a player, `DOOR`): a crate shoved east
     // along the floor ends flush against the low hatch and shuts it, and a player who flies in by the upper one stands inside the low hatch and shoves the crate back west (thirteen's way).
-    fill(L - 1, f - 7, L - 1, f - 6, HATCH);
+    fill(L - 1, f - 5, L - 1, f - 4, HATCH);
     // A ledge a tile wide under it on the cave's side, its top flush with the hatch's sill: a body is fourteen pixels in a gap of sixteen, so it is walked into from a ledge and not flown into.
-    fill(L - 2, f - 5, L - 2, f - 5, ROCK);
+    fill(L - 2, f - 3, L - 2, f - 3, ROCK);
+    // A landing in the shaft under its top: a recess two tiles deep and three tall in its east wall, its floor 24 tiles over the lock's floor. A burn begun afloat climbs about three tiles
+    // less than one from a floor (16.8 and not 19.8), and the water stands 11.3 tiles, which left 0.01 of the tank over the third cave's floor with nothing in hand: from the recess the player
+    // lands, fills the tank and hops the last four. It is out of a dry burn's reach from every place a body can stand in the cave: the hatch's sill and the ledge are three tiles up, a dry burn
+    // from there 22.8, the recess 24 (the upper hatch was five up at first, 24.8, which reaches it dry).
+    cut(L + 4, F[3] + 1, L + 5, F[3] + 3);
     fill(L + 4, f - 9, L + 4, f - 1, ROCK);
     fill(L + 4, f - BOX + 2, L + 4, f - BOX + 2, DRAINPIT);
     parts.first.push({ kind: 'float', id: 'float2', x: L, y: f - BOX, w: 4, h: BOX, high: HIGH, low: LOW });
