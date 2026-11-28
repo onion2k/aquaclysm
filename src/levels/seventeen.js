@@ -396,7 +396,12 @@ function stages(gems) {
     { name: 'the fountain on', worked: W4, reach: [c[5], 'valve5', ...at(4)], not: [terrace, foot, alcove, 'exit', ...later(4)] },
     { name: 'the needle up', worked: W5, reach: [terrace, 'valveG', ...at(5)], not: [foot, alcove, 'exit', ...later(5)] },
     { name: 'the golden gem', aside: true, worked: W3, reach: [chamber, ...gold], not: [] },
-    { name: 'the great valve thrown', worked: [...W5, ...G], put: GREAT, reach: [foot, alcove, 'exit'], not: [] },
+    { name: 'the great valve thrown', worked: [...W5, ...G], put: GREAT, from: { x: 42 * TILE, y: F[6] * TILE - T.playerH }, reach: [foot, alcove, 'exit'], not: [] },
+    // A fall from the terrace down the vine's hole lands at the vine's foot, which stands (a vine never shrinks): the climb back is there. And the great tank is open at the top: a player who comes down into it, full or
+    // emptied, burns out over a wall (72 pixels over its floor, a held burn climbs 158).
+    { name: "from the vine's foot", worked: W5, from: { x: AT.vine5.x * TILE + 12, y: F[5] * TILE - T.playerH }, reach: [terrace, 'valveG'], not: [] },
+    { name: 'from the great tank', worked: W5, from: { x: 26 * TILE, y: AT.tankG.y1 * TILE - T.playerH }, reach: [terrace, 'valveG'], not: [] },
+    { name: 'from the great tank emptied', worked: [...W5, ...G], put: GREAT, from: { x: 26 * TILE, y: AT.tankG.y1 * TILE - T.playerH }, reach: [terrace, foot, 'exit'], not: [] },
     ...[1, 2, 3, 4, 5].map((k) => ({ name: `from the ${['', 'first', 'second', 'third', 'fourth', 'fifth'][k]} cave`, worked: G, put: GREAT, from: { x: [0, 44, 46, 50, 42, 56][k] * TILE, y: F[k] * TILE - T.playerH }, reach: [foot, alcove, 'exit'], not: [] })),
   ];
 }
