@@ -280,6 +280,34 @@ What building finds goes in the file's header with its numbers, and a limit of t
 
 Out of scope: a new kind; a way down outside the channel; an ending (E).
 
+- **Built (stage A, 2026-11-28): the tower and the ride.** **The drawing was changed by the builder and accepted by the merger on 2026-11-28; the user has not yet
+  been asked.** The old order (a room's channel piece: head, break, gate, vessel) does not fit and does not ride. A room's tank needs about eight rows over a shelf of
+  seven, a cave nine, and a section is 28 rows; and a block set in a gap in the channel's floor is no obstacle to a body (a block stops water and not the player), so
+  a rider falls through a plugged gap and takes the block back. So the level is two columns. **The tower**, the west twenty-odd tiles, is the channel from the terrace to
+  the foot and nothing in it is worked: for each of five sections a tank over a shelf A (15 tiles, running west to a four-wide hole), a shelf B under it (running east to
+  a five-wide hole), a pocket under B's end whose floor is the gate (`bars`, five wide, wired from the great valve) and, under the gate, the head of the next section.
+  **The caves**, the east thirty-nine tiles, nine rows tall, one on each section's floor `F = [_, 165, 137, 109, 81, 53, 25]` (a 28-row step), take the room's stream
+  out of the pocket's top slot and along the floor to the room's break and vessel (not yet built: stage B on). The gate shut is the pocket's floor, so a room's stream goes
+  to its cave and home; open, the stream and the rider fall to the next head. **Built and measured so far:** the terrace (the great tank 12 by 8 on the ground over the
+  head shaft, the great valve, the keel on its plinth, its mural), the five sections, the foot (a chamber under gate one: the wheel `wheelF` its zone under the shaft's
+  five columns, a drain, a door `doorF` wired from the wheel over the exit). `checkLevel` is silent and `tools/rules.mjs` holds; no stages, medals or splits yet.
+  **The ride, with every room's valve open and the great valve thrown, the keel taken from its plinth and the player dropped into the hole in the terrace at the head
+  shaft, no control held (`tmp/l17-ride.mjs`, GPU): 20 of 20 reached the foot in 64.1 / 75.2 / 86.2 s (least / median / most).** What it took, each read on the GPU:
+  as first drawn (a two-wide hole, a one-tile sill, room mouths two wide) 0 of 1 (stopped at the end of shelf A with a wet of 0.22, `T.keelWet` is 0.25: the stream at
+  the far end of a shelf under tank five's pour was thin) and then 0 of 6 with all valves open, stopped in a pool above a two-wide hole (A1 held 1,500 to 1,600
+  particles, B1 800: six tanks' streams through one hole); holes four wide in A and five wide in B and the gate, with the mouth of each room tank a tile wide (half the
+  pour): 5 of 6, 7 of 8, 10 of 10; the failures were all one: the rider comes off the end of B with the stream's speed (about 66 pixels a second) and the keel's no
+  hold in the air, and falls slowly through the water of the fall, so they crossed the open gate and out through a hatch in the pocket's wall (a hatch passes a player
+  whatever carries them): the pocket's wall is rock to the floor but for a one-tile slot at its top that lets a shut gate's stream out, and then 12 of 12 and 20 of 20.
+  A gate seven wide and the hatch beyond it made it worse (1 of 12): the rider crosses further, not less. **Counts:** with the great valve and every room valve open
+  (`tmp/l17-wheel.mjs`, 180 s) 13,400 to 13,800 alive and 1,500 to 1,900 waiting to come back, 15,200 of the 20,000, 6 sources of 16, and the wheel at its need by 20 s
+  (`need` 600; wound by the whole stream within a minute); with only the five room valves open and the gates shut, 180 s: the wheel at 0.000 and no particle in the foot
+  (0 of 14,200), so no room's tank winds it. **Not read:** the frame time; the sensors (nothing but the foot wheel reads one yet); a gate that drops a rider and a room's
+  stream with the gate shut, as a table of where each room's stream lies (the room alone, with its cave, is stage B's). **Two things the drawing leaves for the next
+  stages:** a cave is not joined to the tower by anything a player walks, so a player who falls down a vessel's hole into a cave after the great valve is thrown has only
+  that vessel to leave by (the merger's "every place leads to the exit" is to be made true in stage B on, by a hole in each cave that drops into the next head, if
+  the proof allows it, or by the stages); and the shelves and the mouth's place are the ride's, not a room's: a room tank's pour is one tile wide.
+
 ### S. The slow machine
 
 On `main`, once everything above has landed, with nothing else on the CPU adapter: `npm run full`, every stage run whether or not
