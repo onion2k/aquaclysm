@@ -10,6 +10,11 @@
 //   - THE CAVES, the east forty tiles, nine rows tall, one on each section's floor. A room's stream is its tank's: A, B and the pocket, and out along the cave's floor to
 //     the room's break and its vessel. The gate shut is the pocket's floor, so a room's stream goes on to its cave and comes home; the gate open, the stream, and the rider,
 //     fall to the next section's head. So no room's tank reaches the foot, and the wheel there is wound by nothing until the great valve is thrown.
+//
+// What a room may stand where (found by building, the Built note in plans/finale.md has the numbers): the rules' flood follows a stream 20 tiles from where it last fell, and in a cave
+// that is the pocket at columns 17 to 22, so a vessel a stream is to feed stands within about 18 tiles of column 17 (to about column 35); further east it is fed through a pipe, which
+// carries it (room two's lock, at 54, by its pipe's mouth at 30 to 34), at a source each. The gates are in the block's plan so that the flood sees them shut, and the foot wheel has a tank
+// of its own (`tankF`) because the flood then sees no stream fall to it. A room's tank holds 2,442 particles and about half lies in its own shelves while its valve is open.
 import { sheet, maskOf, TILE, ROCK, HATCH, GLASS, GRATE, DRAINPIT, EMPTY } from './grid.js';
 import { T } from '../tuning.js';
 
