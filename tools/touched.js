@@ -90,6 +90,8 @@ const RULES = [
   [/^src\/levels\/(\w+)\.js$/, (m) => [`play:${m[1]}`, 'house', 'phone', 'pad', 'pilot', 'kept', ...(m[1] === 'five' ? ['lens'] : []), ...(m[1] === 'one' ? ['liquid'] : []), ...(m[1] === 'six' ? ['tall'] : [])], 'a level'],
   [/^tools\/plays\/pilot\.js$|^tools\/beats\.js$/, () => ['plays', 'pilot'], 'what every play is built on'],
   [/^tools\/plays\/(\w+)\.mjs$/, (m) => [`play:${m[1]}`], 'a play'],
+  // The walking rule of level seventeen's ride: its play drives by it, and tools/ride.mjs --level runs it by hand (a tool no check runs).
+  [/^tools\/plays\/walking\.js$/, () => ['play:seventeen'], "level seventeen's ride rule"],
 
   // A kind of part: its rules, its picture and its sound. Its own check on the real liquid, and
   // the play of every level that has one.

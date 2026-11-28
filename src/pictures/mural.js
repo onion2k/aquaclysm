@@ -369,6 +369,29 @@ export const PICTURES = {
       trail(p, [[x + 10, 23], [x + 13, 24], [x + 15, 23]], C.sky);
     },
   },
+  // The tower is the way down (level seventeen): a channel of rock with a stream in it, the figure carried down it with nothing pressed, an arrow down beside it, and the arrow up crossed out in red.
+  tower: {
+    w: 40,
+    h: 30,
+    moves: 4,
+    still: 3,
+    base(p) {
+      p.rect(2, 2, 3, 26, C.slate);
+      p.rect(25, 2, 3, 26, C.slate);
+      p.rect(5, 2, 20, 26, C.night);
+      p.spr(DOWN, 31, 3);
+      p.spr(UP, 31, 15);
+      [[30, 14], [31, 15], [32, 16], [33, 17], [34, 18], [35, 19], [36, 20], [36, 14], [35, 15], [34, 16], [33, 17], [32, 18], [31, 19], [30, 20]].forEach(([x, y]) => p.rect(x, y + 3, 1, 1, C.red));
+    },
+    move(p, m) {
+      const y = [3, 9, 15, 17][m];
+      p.rect(8, 2, 14, 26, C.blue);
+      p.rect(8, 2, 1, 26, C.cyan);
+      p.rect(21, 2, 1, 26, C.cyan);
+      figure(p, 'stand', 11, y);
+      trail(p, [[10, y + 9], [12, y + 10], [20, y + 7], [18, y + 9]], C.sky);
+    },
+  },
   // A lever is walked into, and swings over.
   lever: {
     w: 36,

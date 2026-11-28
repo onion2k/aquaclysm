@@ -57,9 +57,11 @@ function maxRise(level, kinds = KINDS) {
 // A stage is the level with some of its parts already worked, each as its kind says: its state
 // put as if the liquid had done it, its sensors reading what they would, step after step, and
 // any water it would leave standing felt by the player.
-function stage(level, kinds, worked, holds) {
+function stage(level, kinds, worked, holds, put = {}) {
   const kindOf = (part) => kinds[part.kind];
   const g = gameOf(level, kinds, holds);
+  // A part whose kind has no `work` (a valve) is put as it stands once thrown by a stage that says so: `put: { id: { field: value } }`, no part else touched.
+  for (const [id, fields] of Object.entries(put)) Object.assign(g.byId[id], fields);
   // Long enough to hold each sensor's yellow and green too, which a `work`'s reading may say, and which are nought when it says none.
   const sensors = new Float32Array(PROBES * 6);
   const seen = new Float32Array(PROBES * 4);
@@ -112,8 +114,8 @@ const overlaps = (p, r) => p.x < r.x + r.w && p.x + T.playerW > r.x && p.y < r.y
 
 // `from` puts the player somewhere other than the start before the search begins. `kinds` is
 // every kind there is, unless a check hands it others besides, as `createGame` takes them.
-export function explore(level, { worked, reach, not, from = null, holds = [] }, kinds = KINDS, seed = 7) {
-  const { g, sensors, seen, feel } = stage(level, kinds, worked, holds);
+export function explore(level, { worked, reach, not, from = null, holds = [], put = {} }, kinds = KINDS, seed = 7) {
+  const { g, sensors, seen, feel } = stage(level, kinds, worked, holds, put);
   const tick = (input) => {
     feel();
     step(g, input, sensors, seen, dt);
