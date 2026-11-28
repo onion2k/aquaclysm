@@ -366,6 +366,12 @@ function build() {
     { kind: 'mural', id: 'mural-plug', x: 33 * TILE, y: (F[1] - 8) * TILE, show: 'plug', until: 'vine1' },
     // The tower is the way down, after the valve: the keel's lesson at each cave's hatch.
     ...[1, 2, 3, 4, 5].map((k) => ({ kind: 'mural', id: `mural-down${k}`, x: (k === 2 ? 26 : 27) * TILE, y: (F[k] - 8) * TILE, show: 'keel' })),
+    // And in the tower itself, on the back wall of each shelf A and shelf B: the way is down, with the stream, and nothing pressed (the user burnt up at gate five four times from shelf A of the fourth section,
+    // 2026-11-28, in a tower that had no picture in it).
+    ...[1, 2, 3, 4, 5].flatMap((k) => [
+      { kind: 'mural', id: `mural-tower-a${k}`, x: 10 * TILE, y: (F[k] - 16) * TILE, show: 'tower' },
+      { kind: 'mural', id: `mural-tower-b${k}`, x: 10 * TILE, y: (F[k] - 9) * TILE, show: 'tower' },
+    ]),
   ];
   const lamps = [[10, 8], [30, 8], [56, 8], [28, 160], [50, 160], [12, 172], [36, 172], [30, 132], [46, 132], [60, 132]].map(([tx, ty], i) => ({ kind: 'lamp', id: `lamp${i + 1}`, x: tx * TILE + TILE / 2, y: ty * TILE + TILE / 2 }));
 
