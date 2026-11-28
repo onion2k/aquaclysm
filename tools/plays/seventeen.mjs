@@ -344,8 +344,7 @@ export const beats = [
       // In the middle of the chamber first (the shaft over it is two tiles wide and a body ten pixels), then straight up.
       await steer.drive(`return { right: g.player.x + 5 < ${cx5 - 1}, left: g.player.x + 5 > ${cx5 + 1} };`, `Math.abs(g.player.x + 5 - ${cx5}) <= 2 && Math.abs(g.player.vx) < 8`, 8);
       const up5 = await steer.drive(`arg.f = g.player.fuel; (arg.tr ||= []).push([Math.round(g.player.x + 5), Math.round(g.player.y + 14), +g.player.fuel.toFixed(2), Math.round(g.player.vy)]); const want = Math.max(-60, Math.min(60, (${cx5} - (g.player.x + 5)) * 6)); return { left: g.player.vx > want + 3, right: g.player.vx < want - 3, jet: true };`, `g.player.y + 14 <= ${F[5] * TILE - 18} || g.player.fuel <= 0`, 20, { f: 1, tr: [] });
-      console.log('     trace: ' + JSON.stringify((up5.arg?.tr ?? []).filter((_, i) => i % 6 === 0)));
-      const out5 = await fly('out of the shaft', [{ x: px(55), feet: F[5] * TILE - 14, tol: 8 }, { x: px(55), land: true }], 20);
+      const out5 = await fly('out of the shaft', [{ x: px(57), feet: F[5] * TILE - 14, tol: 8 }, { x: px(57), land: true }], 20);
       const there5 = await read(() => ({ y: sluice.game.player.y + 14, on: sluice.game.player.onGround }));
       check('and burns up the shaft onto the floor of the fifth cave', up5.met && out5.ok && there5.on && Math.abs(there5.y - F[5] * TILE) < 1, `feet at ${f1(there5.y)}, the tank left at the top ${up5.arg?.f?.toFixed(2)}`);
     },

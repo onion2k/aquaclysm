@@ -235,7 +235,9 @@ function build() {
     // the ledge (a niche in the rock, its floor grate so that the spray falls through, a tile under the feet at the head), and a shaft two wide from the niche up to the fifth cave.
     const fo = A.fountain4;
     const top = f - RISE4 + 1;
-    cut(fo.x0, F[5], fo.x1, f - 1);
+    // The shaft is roofed two tiles under the fifth cave's floor (the column's head is 22 tiles up and the roof 26): a body that comes up out of the chamber's shaft lands on the floor beside it and not
+    // in a hole nine wide.
+    cut(fo.x0, F[5] + 2, fo.x1, f - 1);
     fill(fo.x + 1, top, fo.x + 2, f - 1, ROCK);
     drain(fo.x0, fo.x1, f);
     // The ledge: the pillar's top, with a niche over it and east of it (a chamber four tiles tall, its floor drain so that the spray falls through) behind a hatch two tiles tall in its west wall: the head of
