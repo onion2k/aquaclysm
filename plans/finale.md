@@ -308,6 +308,28 @@ Out of scope: a new kind; a way down outside the channel; an ending (E).
   that vessel to leave by (the merger's "every place leads to the exit" is to be made true in stage B on, by a hole in each cave that drops into the next head, if
   the proof allows it, or by the stages); and the shelves and the mouth's place are the ride's, not a room's: a room tank's pour is one tile wide.
 
+- **Built (stage B, 2026-11-28, so far): the hatches, the flood, and room one.** **The way out of a cave after the valve** is a hatch two tiles tall in the rock between
+  cave k and the east end of its own shelf B, a tile over B's bed (rows `f - 8`, `f - 7`, columns 23 and 24; shelf B's corridor is two tiles longer to meet it): from the cave a hop up
+  the wall, through, and the player is over B's hole, so after the valve every cave leads into the channel; before it, section k of the tower is an annex of cave k (the stages
+  say so in their `not`). **Measured with the hatches in, 12 starts:** a gate four wide, 4 of 12 (the lowest section backed up, riders floating in a pool in B1); the gate six
+  wide, 12 of 12 in 68.0 / 90.5 / 137.0 s; and with the final drawing (shelf B two tiles longer, the weir of room one in) 12 of 12 in 72.4 / 95.9 / 149.1 s (`tmp/l17-ride-q.txt`;
+  the first drawing's 20 of 20 were 64.1 / 75.2 / 86.2 s: the tail is the hatch's and the wider gate's, and 149 is close to the 160 s a start was given). **The rules' flood sees no
+  board:** every source's flood fell through every gate (five wide, nothing fed in any cave: tank1's flood in cave one 0 cells). The gate is listed in the block's `plan` as three
+  groups' worth of blocks (the six-wide gate is three blocks), which the flood takes as shut; and the pocket's way out onto the cave's floor is a slot a tile tall at the floor
+  (water rising to a slot higher up the flood cannot follow): tank1's flood then reaches cave one (57 cells). The foot wheel is then fed by nothing in the flood (every gate shut to it), so
+  it has a tank of its own, `tankF`, a small one in the rock over it wired from the door the wheel winds, so that it pours only once the door is open, and the wheel's `need` is 50.
+  **A gate half planned fed neither:** the flood falls at one cell of a hole, the leftmost, and a floor of planned blocks under half of it left the other half open. **A run of 20 tiles
+  is counted from where the water last fell,** and the pocket is where it falls, so a vessel in a cave is within 18 tiles of column 17: room one's vine is at x 36.
+  **Room one** (`src/levels/seventeen.js`, its play `tools/plays/seventeen.mjs`): the valve at x 40, east of the vine so that the player does not cross a gap and a weir
+  to throw it; a gap two tiles square at x 30 over a pit four deep and a drain; a weir two tiles high at x 33; the vine's shaft at x 35 to 37, three wide, drained under all three,
+  height 28, `need` 24; blocks 3 (the gates' groups are no player's). **The weir is two tiles and not one:** with one, 180 s with no block grew the vine 3.93 tiles (the stream that runs past a
+  gap takes only part of it), and a vine eleven tiles grown and a burn reach the next floor, so that was eight minutes of waiting for a way up; with two, 0.02 tiles in 180 s
+  (`tmp/l17-hold-1b.txt`). **The play** (the first beat, `start`): the two gems, the valve, 30 s with no block (the vine under a tile), a block set from a hover over the gap, the stream stands
+  on it and runs on over the weir and the vine grows, and the vine is climbed to the second cave in 85 s, taking gem three: 154.5 s of the game, all checks held at speed 4 (`tmp/l17-play-h.txt`).
+  Held 180 s with no block (`SEVENTEEN_HOLD=180 SEVENTEEN_HOLD_ONLY=1 node tools/play.mjs --gpu --level seventeen --from "start"`): nothing opened. **Water, room one, valve open and no block, five
+  minutes, `tools/water.mjs --from "start"`** (`tmp/l17-water-room1.txt`, before the weir was made two tiles): tank 472, shelf A 697, B 293, pocket 212, cave 171, the foot 0, 15,435 alive and 375 waiting of 15,810. `node tools/reach.mjs --level seventeen`: nine checks, all hold. Looked at, 960 by 540 and
+  844 by 390 (`tmp/l17-look-1.png`, `tmp/l17-look-1p.png`). **Not built:** room two (a board held by a crate on its treadle, a lock as twelve's), rooms three to five, the terrace's stages, the golden gem and the sprouts; the last stage that proves the exit from the terrace.
+
 ### S. The slow machine
 
 On `main`, once everything above has landed, with nothing else on the CPU adapter: `npm run full`, every stage run whether or not
