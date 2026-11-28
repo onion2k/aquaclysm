@@ -262,7 +262,7 @@ function build() {
     cut(fo.x0, F[5] + 2, fo.x1, f - 1);
     fill(fo.x + 1, top, fo.x + 2, f - 1, ROCK);
     // The drain runs one tile west of the shaft, over the rock between it and the lift's shaft (tiles 46 to 49): the spray that runs west along the floor fell down that hole into the third cave and its lock, which keeps
-    // it (1,065 of the fountain's particles lay in the lock at three minutes, and the column thinned from about 265 in its box to 91: the player who came late to it was not carried, 4 plays in 17).
+    // it (1,065 of the fountain's particles lay in the lock at three minutes, and the column thinned from about 265 in its box to 91: the player who came late to it was not carried, in four plays).
     drain(fo.x0 - 1, fo.x1, f);
     // The ledge: the pillar's top, with a niche over it and east of it (a chamber four tiles tall, its floor drain so that the spray falls through) behind a hatch two tiles tall in its west wall: the head of
     // the column is a tile over the ledge, the hatch holds the water and passes the player, and the chamber is dry, since a burn begun in the spray of the column's head climbed 5 tiles on a full tank (traced:
