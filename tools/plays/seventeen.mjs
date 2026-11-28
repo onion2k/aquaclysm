@@ -10,8 +10,8 @@ export const rooms = [
       { name: `tank${k}`, x: 5, y: f - 25, w: 11, h: 7 },
       { name: `A${k}`, x: 6, y: f - 17, w: 15, h: 5 },
       { name: `B${k}`, x: 6, y: f - 10, w: 15, h: 5 },
-      { name: `pocket${k}`, x: 17, y: f - 3, w: 5, h: 3 },
-      { name: `cave${k}`, x: 23, y: f - 9, w: 39, h: 9 },
+      { name: `pocket${k}`, x: 17, y: f - 3, w: 6, h: 3 },
+      { name: `cave${k}`, x: 25, y: f - 9, w: 37, h: 9 },
     ];
   }),
   { name: 'foot', x: 2, y: 167, w: 27, h: 10 },

@@ -16,7 +16,7 @@ import { T } from '../tuning.js';
 // The floor of each room's cave, the first row of rock under its open air (and the first row of its gate); the terrace is the sixth. A section is thirty rows.
 export const F = [null, 165, 137, 109, 81, 53, 25];
 // The tower's columns: the shaft of a head and a gate, the hole at the end of shelf A, the way the player drops in from the terrace.
-export const TOWER = { x0: 6, x1: 20, head: 17, wide: 5, hole: 6, holeWide: 4, drop: 14 };
+export const TOWER = { x0: 6, x1: 20, head: 17, wide: 6, hole: 6, holeWide: 4, drop: 14 };
 
 export const AT = {
   valveG: { x: 40 },
@@ -24,7 +24,7 @@ export const AT = {
   tankG: { x0: 20, y0: 15, x1: 33, y1: 24, o0: 21, o1: 22 },
   // The foot: the chamber the last gate opens into, the wheel under it, and the exit behind a door the wheel winds.
   foot: { top: 167, floor: 177 },
-  wheelF: { cx: 19, cy: 172, zone: { x: 17, y: 169, w: 5, h: 7 } },
+  wheelF: { cx: 17, cy: 172, zone: { x: 13, y: 169, w: 10, h: 7 } },
   doorF: { x: 29, y: 174, w: 3, h: 3 },
   exit: { x: 34 },
 };
@@ -35,6 +35,11 @@ function build() {
   fill(0, 0, size.w - 1, size.h - 1, ROCK);
   const A = AT;
   const parts = { valves: [], tanks: [], bars: [], more: [] };
+  // The groups of the block's plan: each gate's three blocks (a gate is six wide, a block two), which no player sets. The rules' flood sees no `bars`, so a gate is a hole to it and
+  // a room's stream falls through it and feeds nothing in the cave; it takes the cells of a plan as shut, so a shut gate is a floor to it and the stream runs out of the pocket's
+  // slot to the vessels (planned in half a gate, the flood fell through the other half and the cave was fed by nothing). The flood of the rules then sees nothing fall into the foot,
+  // which is why the wheel there has a tank of its own (below).
+  const plan = [];
 
   // The terrace, in the sun, with the great tank standing on its ground over the head of the first shelf, and a hole in the ground west of the tank the player drops through.
   cut(2, 2, 61, F[6] - 1);
@@ -66,11 +71,14 @@ function build() {
     cut(TOWER.head, f - 3, TOWER.head + TOWER.wide - 1, f - 1);
     cut(TOWER.head, f, TOWER.head + TOWER.wide - 1, f + 1);
     parts.bars.push({ kind: 'bars', id: `gate${k}`, flavour: 'gate', from: 'valveG', x: TOWER.head, y: f, w: TOWER.wide, h: 2 });
-    // The pocket's wall to the cave is rock to the floor but for a slot one tile tall at the pocket's top, which the stream that stands over a shut gate runs out
-    // of onto the cave's floor. A hatch there was passed by the rider, who is carried over the open gate by the speed of the stream and falls slowly through the
-    // water of the fall (11 of 12 starts with the gate seven wide and the hatch beyond it); rock stops them, and they fall down it into the gate.
-    cut(TOWER.head + TOWER.wide, f - 3, TOWER.head + TOWER.wide, f - 3);
-    cut(TOWER.head + TOWER.wide + 1, f - 9, 61, f - 1);
+    // The pocket's wall to the cave is rock, two tiles thick (the wall of shelf B's end), but for a slot one tile tall at the floor: a shut gate's stream runs out of
+    // it onto the cave's floor, and the flood of the rules can follow it (water rising to a slot higher up it cannot); a rider cannot pass a tile, and was carried
+    // through a hatch there at the speed of the stream over the open gate (11 of 12 starts with the gate seven wide). A hatch two tiles tall, a tile over shelf B's bed, is
+    // the way from the cave into the channel: a player hops up the cave's west wall, through it, and falls into the pocket and, the gate open, the next head.
+    cut(TOWER.head + TOWER.wide, f - 1, TOWER.head + TOWER.wide + 1, f - 1);
+    fill(TOWER.head + TOWER.wide, f - 8, TOWER.head + TOWER.wide + 1, f - 7, HATCH);
+    plan.push([[TOWER.head, f], [TOWER.head + 2, f], [TOWER.head + 4, f]]);
+    cut(TOWER.head + TOWER.wide + 2, f - 9, 61, f - 1);
     drain(52, 60, f);
   }
 
@@ -80,10 +88,16 @@ function build() {
   cut(TOWER.head, F[1] + 2, TOWER.head + TOWER.wide - 1, ft.top);
   const wf = A.wheelF;
   drain(wf.zone.x - 1, wf.zone.x + wf.zone.w, ft.floor);
-  parts.more.push({ kind: 'wheel', id: 'wheelF', cx: wf.cx * TILE, cy: wf.cy * TILE, r: 14, zone: { ...wf.zone }, need: 600 });
+  parts.more.push({ kind: 'wheel', id: 'wheelF', cx: wf.cx * TILE, cy: wf.cy * TILE, r: 14, zone: { ...wf.zone }, need: 50 });
   cut(29, A.doorF.y, 31, ft.floor - 1);
   cut(32, ft.floor - 5, 40, ft.floor - 1);
   parts.bars.push({ kind: 'bars', id: 'doorF', flavour: 'door', from: 'wheelF', ...A.doorF });
+  // The tank over the foot's wheel, in the rock under the first gate: wired from the door the wheel winds, so that it pours only once the wheel is wound, and then what is left
+  // on the wheel's drain. It is here for the rules: their flood sees every gate a hole and every gate planned shut, and the wheel must be fed by a source the flood sees.
+  const tf = { x0: 9, y0: 162, x1: 16, y1: 166, o0: 13, o1: 14 };
+  cut(tf.x0 + 1, tf.y0 + 1, tf.x1 - 1, tf.y1 - 1);
+  const heldF = tank(tf.x0, tf.y0, tf.x1, tf.y1, tf.o0, tf.o1);
+  parts.more.push({ kind: 'tank', id: 'tankF', from: 'doorF', ...heldF });
   const exit = { kind: 'exit', id: 'exit', x: A.exit.x * TILE, y: ft.floor * TILE - 40, w: 24, h: 40 };
 
   // The keel, on its plinth on the terrace by the great valve, with its lesson on the wall behind it.
@@ -96,7 +110,7 @@ function build() {
     size,
     base: maskOf(tiles, size.w, size.h),
     start: { x: 26 * TILE, y: F[1] * TILE - T.playerH },
-    parts: [...parts.valves, ...parts.bars, ...parts.tanks, ...parts.more, keel, exit, ...murals, ...lamps],
+    parts: [...parts.valves, ...parts.bars, ...parts.tanks, ...parts.more, { kind: 'block', id: 'blocks', count: 3, plan }, keel, exit, ...murals, ...lamps],
     assumes: ['twin', 'magnet', 'ember'],
     stages: [],
     medals: [],
