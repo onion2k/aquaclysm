@@ -1359,6 +1359,34 @@ console.log('-- the menus, by click and by key, on a desk');
   await last.close();
 }
 
+console.log('-- the real registry: seventeen levels, three pages, the last shut until the one before it is cleared');
+{
+  const ids = LEVELS.map((l) => l.id);
+  const pages = Math.ceil(LEVELS.length / PER_PAGE);
+  check('the registry ends with Sluice, level seventeen, on a third page of six to a page', ids.at(-1) === 'seventeen' && ids.at(-2) === 'sixteen' && ids.length === 17 && pages === 3 && Math.floor((ids.length - 1) / PER_PAGE) === 2, `${ids.length} levels, ${pages} pages, the last "${ids.at(-1)}"`);
+  const tool = await open({ mode: 'dry', title: true });
+  const { page, read } = tool;
+  const cleared = (list) => JSON.stringify({ v: 2, levels: Object.fromEntries(list.map((id) => [id, { time: 70, gems: 1, blooms: 0, gold: false }])) });
+  const opens = async (list) => {
+    await read((rec) => localStorage.setItem('sluice.save.v2', rec), cleared(list));
+    await page.reload();
+    await page.waitForFunction(() => window.sluice);
+    await page.waitForTimeout(300);
+    return read(() => sluice.title.open.slice());
+  };
+  const none = await opens([]);
+  check('with no record only the first of the seventeen is open', none.length === 17 && none[0] === true && none.slice(1).every((o) => o === false), none.join());
+  const to15 = await opens(ids.slice(0, 15));
+  check('with fifteen cleared, Reservoir is open and Sluice is shut', to15[15] === true && to15[16] === false, to15.slice(14).join());
+  const to16 = await opens(ids.slice(0, 16));
+  check('with Reservoir cleared, Sluice is open', to16[16] === true && to16.every((o) => o === true), to16.slice(14).join());
+  const named = await open({ mode: 'dry', level: 'seventeen' });
+  check('and a shut Sluice named in the address is played, for the tools', (await named.read(() => sluice.level.id)) === 'seventeen', '');
+  await named.close();
+  check('no errors on the registry', tool.errors.length === 0, tool.errors.join(' | '));
+  await tool.close();
+}
+
 console.log('-- the five controls');
 {
   const tool = await open({ mode: 'dry' });

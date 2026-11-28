@@ -377,8 +377,21 @@ function build() {
     parts: [...parts.valves, ...parts.first, ...parts.pipes, ...parts.bars, ...parts.tanks, ...parts.more, { kind: 'block', id: 'blocks', count: 3, plan: [...sets, ...plan] }, keel, ...sprouts, ...gems.map(({ stage, ...m }) => m), exit, ...murals, ...lamps],
     assumes: ['twin', 'magnet', 'ember'],
     stages: stages(gems),
-    medals: [],
-    splits: [],
+    // The splits are where a room is begun (its valve, on the landing) and the terrace's great valve, which begins the ride. The medals are the play's clock (680.8 to 712.5 s in six whole plays at four times speed,
+    // 689.0 and 697.5 at real speed, 2026-11-28) at the proportions of fifteen's (0.96, 1.44 and 1.91 of the play): which no person has played against.
+    medals: [
+      { name: 'gold', time: 670 },
+      { name: 'silver', time: 1000 },
+      { name: 'bronze', time: 1350 },
+    ],
+    splits: [
+      { event: 'valve', id: 'valve2', say: 'TWO' },
+      { event: 'valve', id: 'valve3', say: 'THREE' },
+      { event: 'valve', id: 'valve4', say: 'FOUR' },
+      { event: 'valve', id: 'valve5', say: 'FIVE' },
+      { event: 'valve', id: 'valveG', say: 'TERRACE' },
+      { event: 'win', id: 'exit', say: 'EXIT' },
+    ],
     sky: [{ x: 2, y: 2, w: 60, h: F[6] - 2 }],
   };
 }
