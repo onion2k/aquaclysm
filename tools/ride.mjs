@@ -4,6 +4,7 @@
 // what happened and decides nothing.
 //
 //   node tools/ride.mjs --list                      the channels there are, and their shapes
+//   node tools/ride.mjs --level seventeen [--walk] [--cave k]   the ride in the real level, twenty starts: with nothing held (a figure) or under the walking rule (the bar); tools/ride/real.mjs says how
 //   node tools/ride.mjs --channel first             twenty starts of one channel and its stream's depth, as a table, and raw output in --out
 //   --starts 20     how many starts            --limit 120   the game's seconds a start is given      --settle 20   the game's seconds the stream
 //   --probe         the stream alone: depth and speed of each shelf, no starts      runs before the player is set down
@@ -239,7 +240,12 @@ async function measure(name, { starts, limit, settle, probeOnly, shots, out, mod
   return result;
 }
 
-if (process.argv.includes('--list')) {
+if (process.argv.includes('--level')) {
+  // A real level (tools/ride/real.mjs says how, and the walking rule, tools/plays/walking.js).
+  const { rideLevel } = await import('./ride/real.mjs');
+  const id = arg('--level');
+  await rideLevel({ id, starts: Number(arg('--starts', 20)), limit: Number(arg('--limit', 170)), settle: Number(arg('--settle', 30)), walk: process.argv.includes('--walk'), cave: Number(arg('--cave', 0)), hatch: Number(arg('--hatch', 0)), out: arg('--out', `tmp/ride-${id}.json`) });
+} else if (process.argv.includes('--list')) {
   for (const [name, c] of Object.entries(CHANNELS)) {
     const L = layout(c.shape);
     console.log(`${name.padEnd(10)} ${c.about}\n           ${JSON.stringify(L.s)}`);

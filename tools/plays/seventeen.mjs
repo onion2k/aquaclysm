@@ -5,6 +5,7 @@
 //                                  home; a block is set from inside the gap, the stream runs on over the weir to the vine's foot, and the vine is climbed to the second cave
 import { TILE } from '../../src/level.js';
 import { pilotFor } from './pilot.js';
+import { RULE } from './walking.js';
 import { AT, F, BOX, RISE4, TOWER } from '../../src/levels/seventeen.js';
 
 // The boxes tools/water.mjs bins the water into, in tiles: the great tank, then for each room its tank, its shelf A, its shelf B, its pocket and its cave, then the foot.
@@ -169,6 +170,8 @@ const px = (tile) => tile * TILE;
 // How long a room that wants more than one thing is held with one short, in seconds of the game: thirty in a play, and a hundred and eighty when a beat is begun alone to be
 // held (`SEVENTEEN_HOLD=180`; `SEVENTEEN_HOLD_ONLY=1` ends the play there, with the hold's result as its status).
 const HOLD = Number(process.env.SEVENTEEN_HOLD ?? 30);
+// SEVENTEEN_SPEND=1: room one's three blocks are all spent on the cave's floor before the block is set in the gap (a press with none in hand brings the oldest).
+const SPEND = !!process.env.SEVENTEEN_SPEND;
 const held = (ok, what) => {
   if (!process.env.SEVENTEEN_HOLD_ONLY) return;
   console.log(`HELD ${HOLD}s: ${ok ? 'nothing opened' : 'SOMETHING OPENED'}: ${what}`);
@@ -197,6 +200,16 @@ export const beats = [
       held(dry.grown < 1.5, JSON.stringify(dry));
       check(`with no block in the gap the vine drinks none of the stream in ${HOLD} seconds`, dry.grown < 1.5 && dry.foot < 12, `${dry.grown} tiles, the foot reads ${dry.foot}, ${f1((await read(() => sluice.game.time)) - t0)}s after the valve`);
       await shot('1-lost');
+      if (SPEND) {
+        // All three blocks spent in the wrong places, on the cave's floor (one east of the vine, two by the stream's mouth), anywhere a player can stand: a press with none in hand brings the oldest to where they are.
+        for (const x of [57, 28, 26]) {
+          await fly(`to the floor at ${x}`, [{ x: px(x) + 8, feet: fl - 24, tol: 8, pass: true }, { x: px(x) + 8, land: true, tol: 4 }], 20);
+          await drive('arg.n = (arg.n ?? 0) + 1; return { place: arg.n === 3 };', 'arg.n >= 8', 3, {});
+        }
+        const spent = await blocks();
+        check('SPEND: all three blocks are set on the floor, none in hand', spent.length === 3, JSON.stringify(spent));
+        await waitGame(2);
+      }
       // The block, from inside the gap, and on over the weir to the vine's foot.
       const g = byId.blocks.plan[0][0];
       console.log('     before the hop: ' + JSON.stringify(await where()));
@@ -430,21 +443,11 @@ export const beats = [
       const w1 = w0.ok ? await fly('across to its west wall', [{ x: px(26), feet: AT.tankG.y0 * TILE - 30, tol: 6, pass: true }, { x: tankW, feet: AT.tankG.y0 * TILE - 6, tol: 3, pass: true }, { x: tankW, land: true, tol: 3 }], 20) : w0;
       const w2 = w1.ok ? await fly('down to the open gate', [{ x: px(TOWER.head + 1.5), feet: fl - 50, tol: 5, pass: true }], 12) : w1;
       console.log('     walked to the head: ' + JSON.stringify(w2) + ' ' + JSON.stringify(await where()));
-      // The rule, in the page: the rows of each shelf's bed are the room's floor less twelve (A) and five (B).
-      const floors = JSON.stringify(F.slice(1));
-      const body = `const p = g.player, feet = p.y + 14, F = ${floors};
-        arg.moved ??= { x: p.x, y: p.y, t }; arg.tr ??= []; if (arg.tr.length === 0 || t - arg.tr[arg.tr.length - 1][0] >= 4) arg.tr.push([Math.round(t), Math.round(p.x + 5), Math.round(feet), Math.round(p.vx), +p.wet.toFixed(2)]);
-        if (Math.hypot(p.x - arg.moved.x, p.y - arg.moved.y) >= 8) arg.moved = { x: p.x, y: p.y, t };
-        if (t - arg.moved.t < 5) { arg.on = false; return {}; }
-        const row = feet / 8, sec = F.find((f) => f >= row - 0.01);
-        const d = sec === undefined ? 99 : sec - row;
-        arg.on = true;
-        if (feet >= 177 * 8 - 1) return { right: true };
-        if (d > 11 && d < 13) return { left: true };
-        if (d > 4 && d < 6) return { right: true };
-        return {};`;
+      // The rule (tools/plays/walking.js), in the page: nothing held while the rider moves.
+      const body = `const F = ${JSON.stringify(F.slice(1))}; ${RULE}`;
       const ride = await steer.drive(body, 'g.won || t > 420', 430, {});
-      console.log('     ride: ' + JSON.stringify(ride.arg?.tr));
+      const walked = ((ride.arg?.n ?? 0) / 60).toFixed(1);
+      console.log(`     ride: ${f1(ride.t)}s, walked ${walked}s`);
       const won = await read(() => ({ won: sluice.game.won, at: sluice.game.wonAt, time: +sluice.game.time.toFixed(1) }));
       check('the player rides the tower down on the great tank\'s water, walking only where it stopped them, and wins the level', won.won, `${f1(ride.t)}s of the ride, ${JSON.stringify(won)}, at ${JSON.stringify(await where())}`);
       finished(check);
