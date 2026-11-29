@@ -766,31 +766,41 @@ const reload = async (tool) => {
   await tool.close();
 }
 
-console.log("-- the last screen (Sluice cleared, the whole game's), with motion still and full");
+console.log("-- the curtain and the last screen (Sluice cleared), with motion still and full");
 for (const motion of ['still', 'full']) {
-  const tool = await open({ mode: 'dry', level: 'seventeen', context: motion === 'still' ? { reducedMotion: 'reduce' } : {} });
+  const tool = await open({ mode: 'dry', level: 'seventeen', curtain: true, context: motion === 'still' ? { reducedMotion: 'reduce' } : {} });
   const { read } = tool;
   await read(() => localStorage.clear());
   await reload(tool);
   await tool.waitGame(0.3);
   const exit = await read(() => sluice.game.parts.find((p) => p.kind === 'exit'));
   await tool.teleport(exit.x + 4, exit.y + 10);
-  await tool.waitFor(() => sluice.shell.state === 'cleared', 3);
-  const s = await read(() => ({ motion: sluice.settings.motion, last: !!sluice.run.last, quicker: sluice.run.quicker }));
-  check(`with ${motion}, Sluice cleared is on the last screen with a new best`, s.motion === motion && s.last === true && s.quicker === true, JSON.stringify(s));
+  const foot = await read(() => ({ x: sluice.camera.x, y: sluice.camera.y }));
+  await tool.waitFor(() => sluice.shell.state !== 'playing', 3);
+  const view = () => read(() => ({ state: sluice.shell.state, x: sluice.camera.x, y: sluice.camera.y, curtain: sluice.curtain, motion: sluice.settings.motion }));
+  const first = await view();
   if (motion === 'still') {
+    // A cut: the last screen at the win, the view at the end at once, and the readouts' pixels stand.
+    check('with still there is no curtain: the win is the cleared screen, the view at the end of the climb at once', first.motion === 'still' && first.state === 'cleared' && first.curtain && first.y < foot.y - 1000 && first.curtain.t === first.curtain.of, JSON.stringify({ foot, first }));
     const hashes = await clearedHashes(tool);
-    check('with still, the last screen is the same pixels a second apart: the figures stand at their values and nothing blinks', new Set(hashes).size === 1, `${new Set(hashes).size} pictures in five`);
+    const sure = await read(() => ({ last: !!sluice.run.last, quicker: sluice.run.quicker }));
+    check('with still, the last screen is the same pixels a second apart, the view standing at the end: the figures stand at their values and nothing blinks', new Set(hashes).size === 1 && sure.last && sure.quicker === true && Math.abs((await view()).y - first.y) < 0.01, `${new Set(hashes).size} pictures in five`);
   } else {
-    // Its figures count up and its new best blinks: in the first second the picture moves.
+    // The climb moves the view; and after a skip the last screen counts up and its new best blinks.
+    await tool.page.waitForTimeout(500);
+    const second = await view();
+    check('with full the win is the curtain and the view moves', first.motion === 'full' && first.state === 'curtain' && second.y < first.y - 0.5, JSON.stringify({ first, second }));
+    await waitShell(tool, 1.4 + 0.2);
+    await tool.page.keyboard.press('Enter');
     const early = [];
     for (let i = 0; i < 5; i++) {
       early.push(await hudHash(read));
       await tool.page.waitForTimeout(120);
     }
-    check('with full, the last screen moves: its figures count up and its new best blinks', new Set(early).size > 1, `${new Set(early).size} pictures in five`);
+    const after = await view();
+    check('with full, skipped, the last screen moves (its figures count up and its new best blinks) over the view at the end', after.state === 'cleared' && new Set(early).size > 1, `${after.state}; ${new Set(early).size} pictures in five`);
   }
-  check(`no errors on the last screen with ${motion}`, tool.errors.length === 0, tool.errors.join(' | '));
+  check(`no errors in the curtain with ${motion}`, tool.errors.length === 0, tool.errors.join(' | '));
   await tool.close();
 }
 

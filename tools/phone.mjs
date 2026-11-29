@@ -604,6 +604,53 @@ for (const size of SIZES) {
 }
 safeNow = null;
 
+console.log("\n-- the curtain by thumb: SKIP's size and place at both sizes and each notch side, a thumb on it, and held upright");
+for (const size of SIZES) {
+  for (const [side, inset] of Object.entries(SIDES)) {
+    const where = `${size.width}x${size.height}${side === 'none' ? '' : `, notch ${side}`}`;
+    const tool = await phone(size, { level: 'seventeen', curtain: true });
+    const { page, read } = tool;
+    await insets(page, inset);
+    await page.waitForTimeout(600);
+    safeNow = { x: inset.left, y: inset.top, right: size.width - inset.right, bottom: size.height - inset.bottom };
+    const state = () => read(() => ({ shell: sluice.shell.state, level: sluice.level.id, time: sluice.game.time, t: sluice.curtain?.t ?? null }));
+    await tool.waitGame(0.3);
+    const exit = await read(() => sluice.game.parts.find((p) => p.kind === 'exit'));
+    await tool.teleport(exit.x + 4, exit.y + exit.h - T.playerH);
+    await tool.waitFor(() => sluice.shell.state === 'curtain', 3);
+    let s = await state();
+    check(`${where}: Sluice cleared is in the curtain, with its clock running`, s.shell === 'curtain' && s.t !== null, JSON.stringify(s));
+    await page.waitForFunction(() => sluice.shell.since > 1.6, null, { timeout: 60000 });
+    await frames(page);
+    const list = await thumbs(where, 'the curtain', tool, 1);
+    check(`${where}: SKIP is the one target of the curtain`, list.map((b) => nameOf(b.on)).join() === 'skip', list.map((b) => nameOf(b.on)).join());
+    if (shots && side === 'none') await tool.shot(`${shots}/curtain-${where}.png`);
+    if (side === 'none') {
+      // Held upright the curtain's clock stands, and goes on when it is turned back.
+      const upright = { width: size.height, height: size.width };
+      await page.setViewportSize(upright);
+      await page.waitForTimeout(200);
+      const a = await state();
+      await page.waitForTimeout(800);
+      const b = await state();
+      check(`${where}: held upright, the curtain's clock and the game's stand still`, a.shell === 'curtain' && b.shell === 'curtain' && b.t === a.t && b.time === a.time, `${a.t} then ${b.t}`);
+      await page.setViewportSize(size);
+      await page.waitForTimeout(800);
+      const c = await state();
+      check(`${where}: turned back, it goes on from where it was`, c.shell === 'curtain' && c.t > b.t, `${b.t} then ${c.t}`);
+      await insets(page, inset);
+      await page.waitForTimeout(300);
+    }
+    await tapAt(page, await targetBox(tool, (t) => t.on === 'skip'));
+    await frames(page);
+    s = await state();
+    check(`${where}: a thumb on SKIP skips the curtain, to the last screen`, s.shell === 'cleared' && s.level === 'seventeen', JSON.stringify(s));
+    check(`${where}: no errors in the curtain`, tool.errors.length === 0, tool.errors.join(' | '));
+    await tool.close();
+  }
+}
+safeNow = null;
+
 console.log('\n     the smallest target on each screen, CSS pixels');
 for (const line of thumbTable) say(line);
 

@@ -410,8 +410,8 @@ function build() {
       { event: 'win', id: 'exit', say: 'EXIT' },
     ],
     sky: [{ x: 2, y: 2, w: 60, h: F[6] - 2 }],
-    // Where the view of the ending comes to rest (tiles): the climb that follows the exit ends with the view centred here, over the tower's head.
-    curtain: { x: 30, y: 17 },
+    // Where the view of the ending comes to rest (tiles): the climb that follows the exit ends with the view centred here, over the tower's head and the great tank (the level is 512 pixels wide and the view 480, so the view rests at the east edge, the great valve at x 40 at the edge of the list's column).
+    curtain: { x: 36, y: 17 },
   };
 }
 

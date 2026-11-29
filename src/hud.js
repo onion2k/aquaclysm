@@ -62,7 +62,7 @@ export const HUD = {
   // take to slide in; the height of a line of the list; and the SKIP button in the lower band.
   curtainX: 296,
   bandTop: 24,
-  bandFoot: 48,
+  bandFoot: 60,
   bandTime: 0.8,
   lineH: 19,
   skipW: 110,
@@ -706,7 +706,8 @@ function drawCurtain(ctx, ui, targets) {
   const ready = !!ui.ready;
   const { skipW: w, skipH: h } = HUD;
   const bx = Math.round((W - w) / 2);
-  const by = H - foot + Math.floor((HUD.bandFoot - h) / 2);
+  // Toward the top of the band, not its middle: a phone's foot inset (the home bar) takes the rest of the screen's bottom, and the button stays above it.
+  const by = H - foot + 6;
   if (foot > 0) {
     button(ctx, bx, by, w, h, { lit: ready, dim: !ready });
     word(ctx, 'SKIP', bx, by, w, h, ready ? C.yellow : C.steel);

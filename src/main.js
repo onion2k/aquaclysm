@@ -16,6 +16,7 @@ import { createArt, drawBack, drawFront, DRAW } from './draw.js';
 import { drawHud } from './hud.js';
 import { createInput, CONTROLS } from './input.js';
 import { createCamera, CAM } from './camera.js';
+import { createCurtain, CURTAIN } from './curtain.js';
 import { createFx, FX } from './fx.js';
 import { createSound, S } from './sound.js';
 import { collectLights, MAX_LIGHTS, LIGHT_FLOATS, LIGHTS } from './lights.js';
@@ -29,6 +30,7 @@ import { T } from './tuning.js';
 import { LOAD, createLoading, holdFrom } from './loading.js';
 import { createOffline } from './offline.js';
 import { skyOf, daylightIn } from './places.js';
+import { TILE } from './levels/grid.js';
 
 const SEED = 1;
 
@@ -194,6 +196,12 @@ let muted = false;
 let shown = 0;
 // Where the view came from when play began on the title, eased into the camera's over a moment.
 let blend = null;
+// The ending, when the level has one (`curtain` on its entry) and it has been won: the line the view climbs (`cur`), the seconds of the game it
+// has taken so far (`t`, counted in steps here and not by any clock) and the corner the view is at (`at`). It is handed to the camera and the
+// sound from the win until the run is begun again, so that the last screen stands over the end of the climb. Null otherwise.
+let ending = null;
+// `?curtain=0` is for the tools: no climb, and the view stays on the player as it did before there was one.
+const curtainAsked = query.get('curtain') !== '0';
 const BLEND = 1.1;
 // Every control let go: the cleared screen steps the game with this, so the player lands and
 // the jet cuts while the screen is up.
@@ -242,6 +250,12 @@ const restart = (by = 'restart') => {
   lastSplit = null;
   run = null;
   blend = null;
+  // A bare restart in the middle of the curtain (the test API's, and a kept state put back) leaves it for play.
+  ending = null;
+  if (shell.state === 'curtain') {
+    shell.again();
+    document.body.dataset.shell = shell.state;
+  }
   record.begin(game, wall());
   send();
 };
@@ -293,7 +307,14 @@ function act(what) {
   } else if (what === 'start' && shell.start()) blend = { view: titleView(), at: shell.clock };
   else if (what === 'shut') shutAt = shell.clock;
   else if (what === 'pageOn' || what === 'pageBack') shell.page(what === 'pageOn' ? 1 : -1);
-  else if (what === 'pause') shell.pause();
+  else if (what === 'skip') {
+    // The climb is cut: the view goes to the end and the last screen comes up over it.
+    if (ending && shell.state === 'curtain') {
+      ending.t = ending.cur.of;
+      ending.at = ending.cur.end;
+      shell.clear();
+    }
+  } else if (what === 'pause') shell.pause();
   else if (what === 'resume') shell.resume();
   else if (what === 'restart' || what === 'again') {
     restart();
@@ -335,7 +356,7 @@ function act(what) {
 // spent stepping the game and the liquid, how many steps that was, the post pass's quality, and the
 // GPU's own time for the post pass and the liquid (`{ post, liquid, now }` in ms, or `{ none }` saying why not).
 const stats = { frames: 0, frameMs: 0, stepMs: 0, steps: 0, quality, gpu: null };
-const knobs = { game: T, sparks: FX, camera: CAM, lights: LIGHTS, lens: P, sound: S, picture: DRAW, rules: ruleKnobs() };
+const knobs = { game: T, sparks: FX, camera: CAM, curtain: CURTAIN, lights: LIGHTS, lens: P, sound: S, picture: DRAW, rules: ruleKnobs() };
 let panel = null;
 let panelAsked = false;
 async function togglePanel() {
@@ -505,12 +526,11 @@ function lastOf() {
   const got = (i, name) => Math.min(bests[i][name] ?? 0, FACTS[i].totals[name]);
   const done = LEVELS.map((_, i) => bests[i].time !== null && bests[i].time !== undefined);
   const sum = (f) => LEVELS.reduce((n, _, i) => n + f(i), 0);
-  const total = (f) => LEVELS.reduce((n, _, i) => n + f(i), 0);
   return {
     sum: { time: sum((i) => (done[i] ? bests[i].time : 0)), cleared: done.filter(Boolean).length, of: LEVELS.length },
-    gems: { got: sum((i) => got(i, 'gems')), of: total((i) => FACTS[i].totals.gems) },
-    blooms: { got: sum((i) => got(i, 'blooms')), of: total((i) => FACTS[i].totals.blooms) },
-    golden: { got: sum((i) => (FACTS[i].golden && bests[i].gold === true ? 1 : 0)), of: total((i) => (FACTS[i].golden ? 1 : 0)) },
+    gems: { got: sum((i) => got(i, 'gems')), of: sum((i) => FACTS[i].totals.gems) },
+    blooms: { got: sum((i) => got(i, 'blooms')), of: sum((i) => FACTS[i].totals.blooms) },
+    golden: { got: sum((i) => (FACTS[i].golden && bests[i].gold === true ? 1 : 0)), of: sum((i) => (FACTS[i].golden ? 1 : 0)) },
     medals: { got: sum((i) => (medalFor(bests[i].time, FACTS[i].medals) === 'gold' ? 1 : 0)), of: LEVELS.length },
   };
 }
@@ -547,7 +567,26 @@ function clearRun() {
   run.last = level.curtain ? lastOf() : null;
   shell.open = openNow();
   run.opened = shell.onward && !wasOpen && shell.isOpen(shell.chosen + 1) ? LEVELS[shell.chosen + 1].name : null;
-  shell.clear();
+  // The ending: the view climbs by itself to where the level says, with the list of the results going up, and then the last screen. With motion
+  // still it is cut, the view at the end at once; with `?curtain=0` there is none.
+  ending = null;
+  if (level.curtain && curtainAsked) {
+    const cur = createCurtain({
+      from: { x: camera.x, y: camera.y },
+      to: { x: level.curtain.x * TILE + TILE / 2 - VIEW_W / 2, y: level.curtain.y * TILE + TILE / 2 - VIEW_H / 2 },
+      size: level.size,
+      view: { w: VIEW_W, h: VIEW_H },
+      lines: LEVELS.length,
+    });
+    if (motion > 0) {
+      ending = { cur, t: 0, at: { x: camera.x, y: camera.y } };
+      blend = null;
+      shell.curtain();
+    } else {
+      ending = { cur, t: cur.of, at: cur.end };
+      shell.clear();
+    }
+  } else shell.clear();
   document.body.dataset.shell = shell.state;
 }
 
@@ -558,8 +597,9 @@ function world() {
   liquid.step({ player: game.player, rects: probeRects(game, rects), mask: game.maskDirty ? game.mask : null });
   game.maskDirty = false;
   fx.update(game, liquid.sensors, T.step);
-  sound.update(game, liquid.sensors, T.step);
-  camera.follow(game, T.step);
+  // With the ending in hand the view is where the climb is, and what is heard is heard from the middle of it.
+  sound.update(game, liquid.sensors, T.step, ending ? { x: ending.at.x + VIEW_W / 2, y: ending.at.y + VIEW_H / 2 } : null);
+  camera.follow(game, T.step, ending ? ending.at : null);
 }
 
 // One step of the game. A live step is the run itself: it is split, recorded and buzzed for.
@@ -599,10 +639,21 @@ let steer = null;
 function tick() {
   shell.tick(T.step);
   if (shell.state === 'paused') return;
+  // Held upright, the curtain is held under the card: nothing moves, and its clock stands.
+  if (shell.state === 'curtain' && upright.matches) return;
   shown += T.step;
   if (shell.state === 'playing') advance(steer ? Object.assign(input.state, steer(game)) : input.state, true);
   else if (shell.state === 'cleared') advance((steer?.(game), LET_GO), false);
-  else world();
+  else if (shell.state === 'curtain') {
+    // The game goes on behind it as it does behind the cleared screen; the climb is counted in its steps.
+    ending.t = Math.min(ending.t + T.step, ending.cur.of);
+    ending.at = ending.cur.done(ending.t) ? ending.cur.end : ending.cur.at(ending.t);
+    advance((steer?.(game), LET_GO), false);
+    if (shell.state === 'curtain' && ending.cur.done(ending.t)) {
+      shell.clear();
+      document.body.dataset.shell = shell.state;
+    }
+  } else world();
 }
 
 // The title's view: it starts where the player stands and drifts slowly out across the level
@@ -661,6 +712,7 @@ function ui() {
     splits: splits.times,
     against,
     run,
+    curtain: shell.state === 'curtain' && ending ? { t: ending.t, of: ending.cur.of, scroll: ending.cur.scroll(ending.t) } : undefined,
     found,
     // How much of the screen's motion is shown: with none, the readouts blink nothing.
     motion,
@@ -723,12 +775,13 @@ function frame(now) {
   // A player floating with their head out is mostly wet, and the lens should not be: it goes
   // under only over the last quarter, as the head does. Under, the picture is tinted whatever the
   // motion, and wobbles and splits its colour as much as motion allows.
-  passed.wet = Math.max(0, (game.player.wet - 0.75) * 4);
+  passed.wet = ending ? 0 : Math.max(0, (game.player.wet - 0.75) * 4);
   // Which liquid they are under: the shares of what their body's sensor counts that are yellow and that are green, kept as they last were
   // while it counts next to nothing, so that the tint does not slip back to water as the player surfaces. A liquid with only water in it
   // reads nought of each.
   const around = liquid.sensors[PROBE.PLAYER * 4];
-  if (around > 4 && liquid.sensors.length >= TINT + PROBES * 2) {
+  if (ending) passed.yellow = passed.green = 0;
+  else if (around > 4 && liquid.sensors.length >= TINT + PROBES * 2) {
     passed.yellow = Math.min(1, liquid.sensors[TINT + PROBE.PLAYER * 2] / around);
     passed.green = Math.min(1, liquid.sensors[TINT + PROBE.PLAYER * 2 + 1] / around);
   }
@@ -813,6 +866,14 @@ const testApi = {
   fx,
   sound,
   restart,
+  // The ending's climb while the view is in its hand, from the win until the run begins again: `{ t, of, x, y }`, the seconds it has gone, how many it
+  // takes and the corner of the view; null when there is none. And `skip()`, which cuts it as the button does.
+  get curtain() {
+    return ending ? { t: ending.t, of: ending.cur.of, x: ending.at.x, y: ending.at.y } : null;
+  },
+  skip() {
+    act('skip');
+  },
   // What the session has recorded so far (`src/record.js`), as it would be posted, how many posts the
   // dev server kept, whether one is in flight, and whether posting has stopped for good.
   get record() {

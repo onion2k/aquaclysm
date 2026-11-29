@@ -96,7 +96,7 @@ console.log('-- every number, listed');
   // row of numbers is one number for each place in it, and an object reached by two paths is
   // counted under both.
   const got = await read(async () => {
-    const files = { game: ['tuning', 'T'], sparks: ['fx', 'FX'], camera: ['camera', 'CAM'], lights: ['lights', 'LIGHTS'], lens: ['post', 'P'], sound: ['sound', 'S'], picture: ['draw', 'DRAW'] };
+    const files = { game: ['tuning', 'T'], sparks: ['fx', 'FX'], camera: ['camera', 'CAM'], curtain: ['curtain', 'CURTAIN'], lights: ['lights', 'LIGHTS'], lens: ['post', 'P'], sound: ['sound', 'S'], picture: ['draw', 'DRAW'] };
     const want = [];
     const walk = (v, path) => {
       if (typeof v === 'number') want.push(path);
