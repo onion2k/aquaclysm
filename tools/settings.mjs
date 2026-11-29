@@ -766,5 +766,33 @@ const reload = async (tool) => {
   await tool.close();
 }
 
+console.log("-- the last screen (Sluice cleared, the whole game's), with motion still and full");
+for (const motion of ['still', 'full']) {
+  const tool = await open({ mode: 'dry', level: 'seventeen', context: motion === 'still' ? { reducedMotion: 'reduce' } : {} });
+  const { read } = tool;
+  await read(() => localStorage.clear());
+  await reload(tool);
+  await tool.waitGame(0.3);
+  const exit = await read(() => sluice.game.parts.find((p) => p.kind === 'exit'));
+  await tool.teleport(exit.x + 4, exit.y + 10);
+  await tool.waitFor(() => sluice.shell.state === 'cleared', 3);
+  const s = await read(() => ({ motion: sluice.settings.motion, last: !!sluice.run.last, quicker: sluice.run.quicker }));
+  check(`with ${motion}, Sluice cleared is on the last screen with a new best`, s.motion === motion && s.last === true && s.quicker === true, JSON.stringify(s));
+  if (motion === 'still') {
+    const hashes = await clearedHashes(tool);
+    check('with still, the last screen is the same pixels a second apart: the figures stand at their values and nothing blinks', new Set(hashes).size === 1, `${new Set(hashes).size} pictures in five`);
+  } else {
+    // Its figures count up and its new best blinks: in the first second the picture moves.
+    const early = [];
+    for (let i = 0; i < 5; i++) {
+      early.push(await hudHash(read));
+      await tool.page.waitForTimeout(120);
+    }
+    check('with full, the last screen moves: its figures count up and its new best blinks', new Set(early).size > 1, `${new Set(early).size} pictures in five`);
+  }
+  check(`no errors on the last screen with ${motion}`, tool.errors.length === 0, tool.errors.join(' | '));
+  await tool.close();
+}
+
 console.log(failed ? `\n${failed} FAILED` : '\nall held');
 process.exit(failed ? 1 : 0);

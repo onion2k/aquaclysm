@@ -499,6 +499,22 @@ for (const type of ['pointerdown', 'pointerup']) document.getElementById('rotate
 const NONE = { got: 0, total: 0, at: null };
 const tallies = () => ({ gems: game.tally.gems ?? NONE, blooms: game.tally.blooms ?? NONE });
 
+// The whole game's figures for the last screen, from the bests as the title lists them and each level's facts. A level with no best is
+// left out of its sums and of how many are cleared; what a save says of a level is held to what the level has (a save may say anything).
+function lastOf() {
+  const got = (i, name) => Math.min(bests[i][name] ?? 0, FACTS[i].totals[name]);
+  const done = LEVELS.map((_, i) => bests[i].time !== null && bests[i].time !== undefined);
+  const sum = (f) => LEVELS.reduce((n, _, i) => n + f(i), 0);
+  const total = (f) => LEVELS.reduce((n, _, i) => n + f(i), 0);
+  return {
+    sum: { time: sum((i) => (done[i] ? bests[i].time : 0)), cleared: done.filter(Boolean).length, of: LEVELS.length },
+    gems: { got: sum((i) => got(i, 'gems')), of: total((i) => FACTS[i].totals.gems) },
+    blooms: { got: sum((i) => got(i, 'blooms')), of: total((i) => FACTS[i].totals.blooms) },
+    golden: { got: sum((i) => (FACTS[i].golden && bests[i].gold === true ? 1 : 0)), of: total((i) => (FACTS[i].golden ? 1 : 0)) },
+    medals: { got: sum((i) => (medalFor(bests[i].time, FACTS[i].medals) === 'gold' ? 1 : 0)), of: LEVELS.length },
+  };
+}
+
 function clearRun() {
   record.end('win', wall());
   send();
@@ -527,6 +543,8 @@ function clearRun() {
   run.added = marksAdded(marksOf(prev, facts.totals, facts.medals, facts.golden), marksOf(save.best, facts.totals, facts.medals, facts.golden));
   const wasOpen = shell.isOpen(shell.chosen + 1);
   bests[shell.chosen] = save.best;
+  // A level that has an ending says how the game went as a whole, from every level's best: the last screen's figures.
+  run.last = level.curtain ? lastOf() : null;
   shell.open = openNow();
   run.opened = shell.onward && !wasOpen && shell.isOpen(shell.chosen + 1) ? LEVELS[shell.chosen + 1].name : null;
   shell.clear();

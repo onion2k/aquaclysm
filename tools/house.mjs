@@ -26,6 +26,7 @@ import { createRecorder, createGhost, cleanGhost, GHOST } from '../src/ghost.js'
 import { levelById, LEVELS } from '../src/levels/index.js';
 import { sizeOf } from '../src/levels/grid.js';
 import { EFFECTS } from '../src/effects/index.js';
+import * as KINDS from '../src/parts/index.js';
 
 // Level one's medals and splits, which are the level's own.
 const { medals: MEDALS, splits: SPLITS } = levelById('one').build();
@@ -1366,9 +1367,19 @@ console.log('-- the menus, by click and by key, on a desk');
   check('no errors with the menus', tool.errors.length === 0, tool.errors.join(' | '));
   await tool.close();
 
-  // The last level in the registry: its cleared screen has no NEXT, and Enter plays it again.
-  const lastId = LEVELS[LEVELS.length - 1].id;
-  const last = await open({ mode: 'dry', title: true, level: lastId });
+  // The last level of a registry that says no `curtain`: its cleared screen is the panel, without NEXT, and has no last screen to it; Enter plays it again.
+  // (Sluice, the real registry's last, says one: its ending is the next block's.)
+  const lastId = 'm2';
+  const built1 = levelById('one').build();
+  const last = await open({ mode: 'dry', title: true });
+  const servedLast = registry(`const m2 = { id: 'm2', name: 'Last', build: () => one.build() };`, 'one, m2');
+  await last.page.route('**/src/levels/index.js', (route) => route.fulfill({ contentType: 'text/javascript', body: servedLast }));
+  {
+    const url = new URL(last.page.url());
+    url.search = `?dry&quality=2&hold=0&level=${lastId}`;
+    await last.page.goto(url.href);
+    await last.page.waitForFunction(() => window.sluice, null, { timeout: 20000 });
+  }
   await last.page.waitForTimeout(300);
   await last.page.keyboard.press('Enter');
   await last.waitGame(0.3);
@@ -1377,11 +1388,83 @@ console.log('-- the menus, by click and by key, on a desk');
   await last.waitFor(() => sluice.shell.state === 'cleared', 2);
   await waitShell(last, SHELL.clearedHold + 0.2);
   const lastOn = (await last.read(async () => (await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))), sluice.title.targets))).map((t) => JSON.stringify(t.on)).join(' ');
+  const lastRun = await last.read(() => ({ level: sluice.level.id, last: sluice.run.last ?? null }));
   await last.page.keyboard.press('Enter');
   const again = await last.read(() => ({ shell: sluice.shell.state, level: sluice.level.id, time: sluice.game.time }));
-  check('the last level cleared has AGAIN and MENU and no NEXT, and Enter plays it again', lastOn === '"again" "menu"' && again.shell === 'playing' && again.level === lastId && again.time < 0.3, `${lastOn}; ${JSON.stringify(again)}`);
+  check('the last level cleared, with no curtain, has AGAIN and MENU and no NEXT, and Enter plays it again', lastRun.level === lastId && lastOn === '"again" "menu"' && again.shell === 'playing' && again.level === lastId && again.time < 0.3, `${lastOn}; ${JSON.stringify(again)}`);
+  check('a level that says no curtain has no last screen: its run has no `last`, and its panel is the one it always was', built1.curtain === undefined && lastRun.last === null, JSON.stringify(lastRun));
   check('no errors on the last level', last.errors.length === 0, last.errors.join(' | '));
   await last.close();
+}
+
+console.log("-- Sluice cleared: the last screen, the whole game's, in place of the panel");
+{
+  const waitShell = async (tool, seconds) => {
+    const until = (await tool.read(() => sluice.shell.clock)) + seconds;
+    while ((await tool.read(() => sluice.shell.clock)) < until) await tool.page.waitForTimeout(50);
+  };
+  const ids = LEVELS.map((l) => l.id).slice(0, -1);
+  const built = Object.fromEntries(LEVELS.map((l) => [l.id, l.build()]));
+  const talliesOf = (id, name) => built[id].parts.filter((p) => KINDS[p.kind]?.tally === name).length;
+  const hasGolden = (id) => built[id].parts.some((p) => p.gold);
+  // Sluice cleared from a save that holds the levels in `saved` (times of 70 and a little, one gem and one bloom each, gold for the first three).
+  const played = async (saved) => {
+    const tool = await open({ mode: 'dry', level: 'seventeen' });
+    const levels = Object.fromEntries(saved.map((id, i) => [id, { time: 70 + i, gems: 1, blooms: 1, gold: i < 3 }]));
+    await tool.read((rec) => localStorage.setItem('sluice.save.v2', rec), JSON.stringify({ v: 2, levels }));
+    await tool.page.reload();
+    await tool.page.waitForFunction(() => window.sluice);
+    await tool.page.waitForTimeout(300);
+    await tool.waitGame(0.3);
+    const exit = await tool.read(() => sluice.game.parts.find((p) => p.kind === 'exit'));
+    await tool.teleport(exit.x + 4, exit.y + 10);
+    await tool.waitFor(() => sluice.shell.state === 'cleared', 2);
+    await waitShell(tool, SHELL.clearedHold + 0.2);
+    const got = await tool.read(() => ({ last: sluice.run.last ?? null, time: sluice.run.time, medal: sluice.run.medal, gems: sluice.run.gems, blooms: sluice.run.blooms }));
+    const on = (await tool.read(async () => (await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))), sluice.title.targets))).map((t) => JSON.stringify(t.on)).join(' ');
+    return { tool, got, on };
+  };
+  const expect = (saved, own) => {
+    const mine = Object.fromEntries(saved.map((id, i) => [id, { time: 70 + i, gold: i < 3 }]));
+    const sum = (f) => saved.reduce((n, id) => n + f(id, mine[id]), 0);
+    return {
+      time: sum((id, b) => b.time) + own.time,
+      gems: sum((id) => Math.min(1, talliesOf(id, 'gems'))) + Math.min(own.gems, talliesOf('seventeen', 'gems')),
+      blooms: sum((id) => Math.min(1, talliesOf(id, 'blooms'))) + Math.min(own.blooms, talliesOf('seventeen', 'blooms')),
+      golden: sum((id, b) => (hasGolden(id) && b.gold ? 1 : 0)),
+      medals: sum((id, b) => (medalFor(b.time, built[id].medals) === 'gold' ? 1 : 0)) + (own.medal === 'gold' ? 1 : 0),
+      goldenOf: LEVELS.filter((l) => hasGolden(l.id)).length,
+      gemsOf: LEVELS.reduce((n, l) => n + talliesOf(l.id, 'gems'), 0),
+      bloomsOf: LEVELS.reduce((n, l) => n + talliesOf(l.id, 'blooms'), 0),
+    };
+  };
+  const whole = await played(ids);
+  const w = whole.got.last;
+  const ew = expect(ids, whole.got);
+  check('Sluice says a curtain, a whole point of the level', Number.isInteger(built.seventeen.curtain?.x) && Number.isInteger(built.seventeen.curtain?.y), JSON.stringify(built.seventeen.curtain));
+  check(
+    'Sluice cleared has a `last`, its sums the bests added up: all seventeen cleared, their clocks, medals, gems, golden gems and blooms',
+    !!w && w.sum.of === 17 && w.sum.cleared === 17 && near(w.sum.time, ew.time, 1e-6) && w.gems.got === ew.gems && w.gems.of === ew.gemsOf && w.blooms.got === ew.blooms && w.blooms.of === ew.bloomsOf && w.golden.got === ew.golden && w.golden.of === ew.goldenOf && w.medals.got === ew.medals && w.medals.of === 17,
+    `${JSON.stringify(w)} against ${JSON.stringify(ew)}`,
+  );
+  await whole.tool.page.keyboard.press('Enter');
+  const replayed = await whole.tool.read(() => ({ s: sluice.shell.state, l: sluice.level.id, t: sluice.game.time }));
+  check('its targets are AGAIN and MENU, and Enter plays Sluice again', whole.on === '"again" "menu"' && replayed.s === 'playing' && replayed.l === 'seventeen' && replayed.t < 0.3, `${whole.on}; ${JSON.stringify(replayed)}`);
+  check('no errors on the last screen', whole.tool.errors.length === 0, whole.tool.errors.join(' | '));
+  await whole.tool.close();
+
+  // A save with one level missing says so, and sums the rest.
+  const missing = ids.filter((id) => id !== 'five');
+  const part = await played(missing);
+  const p = part.got.last;
+  const ep = expect(missing, part.got);
+  check(
+    'with one level never cleared, the last screen says 16 of 17 and sums the rest',
+    !!p && p.sum.of === 17 && p.sum.cleared === 16 && near(p.sum.time, ep.time, 1e-6) && p.gems.got === ep.gems && p.blooms.got === ep.blooms && p.golden.got === ep.golden && p.medals.got === ep.medals,
+    `${JSON.stringify(p)} against ${JSON.stringify(ep)}`,
+  );
+  check('and its buttons are the same two', part.on === '"again" "menu"', part.on);
+  await part.tool.close();
 }
 
 console.log('-- the real registry: seventeen levels, three pages, the last shut until the one before it is cleared');
