@@ -13,7 +13,7 @@
 //                    runs out of the shaft and drops through a hole onto a second gap in the floor of a lower cave and is lost again; a block set in that from inside (dry: the player
 //                    drops into the lower cave by a chute, sets it, and climbs out) sends it over a weir along the lower floor to the foot of a vine thirty tiles tall, the way up to the hall
 //   4. the scales    the hall. The right pan of a pair of scales is filled by the pipe from the sluice's pit (a pan holds about 365), a slab of ice weighing 320 lies in the left; the
-//                    needle is a door in the hall's floor, shut at a tilt of 0.55. Burnt (the down burn from the slab's top), the left pan leaks its water away, the needle goes to
+//                    needle is a door in the hall's floor, shut where the needle rests (0.54 to 0.60: the findings say why it is no one number). Burnt (the down burn from the slab's top), the left pan leaks its water away, the needle goes to
 //                    its stop and the door opens: the way down to the dye room
 //   5. the dyes      the yellow's tank over a shaft with a block's gap in its floor: with no block the yellow falls into a pit and is lost; with it the stream runs out of the
 //                    shaft and along the floor, over a weir, into the grated mouth of a pipe, which carries it up through the rock and lays it over the water's fall; the water's small
@@ -70,6 +70,16 @@
 //     0.55 (the door at 0.55, shut for 180 s in 3 starts of 3), and after the burn the left pan held 68 to 93, the tilt was 1.00 and the door open 7.7 to 8.1 s after the burn (5.6
 //     to 6.0 s of down burn from the slab's top). A pan fed by a pipe overflows and its stream splashes: the hall's floor is drain between the pans and under the right (x 100 to
 //     115), and under the left; with drain only under the pans the splash ran across the middle of the floor as a sheet.
+//   - Where the needle rests against the slab is a spread and not a number (2026-11-29, a play traced every frame and 59 rests read on the GPU). The slab is ice in the level
+//     and does not move, and a pan weighs only the cells of it inside the pan where the pan is: with nothing in the right pan the left sinks at once to a tilt of 0.14, six
+//     cells down, weighing 192; it is lifted only in a stride (a pan that weighs more than a film is), so it waits until the right pan, filling, has the aim half the scale
+//     over it (311 in the right pan, three seconds after the stream came), then rises in a third of a second through level (352) and stops where it meets the smoothed aim, a cell or
+//     two over level: 320 weighed at 0.536 to 0.584 in 58 rests, 288 at 0.603 in one. After that nothing stirs it: the aim stands at about 0.60 and a stride wants 0.5 more, and
+//     6,000 made-up fillings in Node (a ramp of 40 to 500 a second to 340 to 400, noise to 60, 2 to 24 steps late) rested at 0.50 to 0.69, none stirring in the minute after.
+//     The door is two tiles of `bars` in the floor, a floor to the player and to the water until 0.94, so every one of those rests is shut. Each cell the pan rises loses a
+//     row of the slab, 32 lighter, which says 0.064 more tilt, and a cell is 0.0625: only the stride keeps the pan from climbing its own answer (with `T.scalesStride` at 1 in
+//     the page the needle crept a cell at a time, unburnt, to 0.64 in ten seconds, 0.71 in fifty and 0.78 in two minutes). A slab's scales rest on the stride, and a level
+//     that wants a door held by one keeps the door's passing tilt far over where one stride can leave the needle.
 //   - The tide: a basin 6 by 6 under a mouth one tile wide, its floor two tiles of bars wired from a float (`high` 0.8, `low` 0.2) over a wheel two wide, turns every 4.8 s and is
 //     open 1.3 to 1.4 s; the first dump winds a wheel of 500, 1.0 to 3.3 s after the valve in the plays, and the fountain wired from that wheel stays on, which a fountain wired from
 //     the float would not (it would run 1.4 s of every 4.8).

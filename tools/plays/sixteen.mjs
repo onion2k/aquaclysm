@@ -337,14 +337,20 @@ export const beats = [
       check('the gem between the pans is taken', await take('gem14', 12));
       check('the gem over the beam is taken', await take('gem15', 12));
       check('the gem east of the right pan is taken', await take('gem16', 14));
-      // The right pan has been filled by the pipe the wheel pumps; the slab in the left holds the needle.
+      // The right pan has been filled by the pipe the wheel pumps; the slab in the left holds the needle. Where it holds it is no one number: the left pan, sunk to
+      // 0.14 at the level's start, comes up in one stride as the right fills and stops where it meets the scales' smoothed aim, and it weighs only the rows of the
+      // slab that are inside it there (320 with ten, 288 with nine). In 59 plays on the GPU (2026-11-29) it rested at 0.536 to 0.603, 58 of them under 0.585, and did not stir after, and 6,000
+      // made-up fillings in Node, wider than any measured, rested at 0.50 to 0.69. The door is a floor until 0.94 (`bars` keeps a row of cells until then), so the
+      // check asks that it is far from that and has not stirred in the hold. It asked "under 0.6", which that one rest was over. Seen to fail with the scales' stride put
+      // down to a pixel in the page (`sluice.tuning.scalesStride = 1`): the needle crept to 0.78 unburnt.
       const s0 = await read(() => ({ tilt: sluice.game.byId.scales4.tilt, door: sluice.game.byId.door3.open, w: sluice.game.byId.scales4.weight.map(Math.round) }));
       console.log(`     the scales: ${JSON.stringify(s0)}`);
       const t0 = await read(() => sluice.game.time);
       await waitGame(HOLD);
       const s1 = await read(() => ({ tilt: sluice.game.byId.scales4.tilt, door: sluice.game.byId.door3.open, w: sluice.game.byId.scales4.weight.map(Math.round) }));
-      held(s1.door < 0.6, JSON.stringify(s1));
-      check(`with the slab not burnt the door stays shut for ${HOLD} seconds`, s1.door < 0.6, `${JSON.stringify(s1)} after ${f1((await read(() => sluice.game.time)) - t0)}s`);
+      const shut = s1.door < 0.75 && Math.abs(s1.tilt - s0.tilt) < 0.001;
+      held(shut, JSON.stringify(s1));
+      check(`with the slab not burnt the door stays shut for ${HOLD} seconds`, shut, `${JSON.stringify(s1)} after ${f1((await read(() => sluice.game.time)) - t0)}s, the needle where it was`);
       // Onto the slab from above, and the down burn until it is gone.
       await walk(px(97), 20);
       const land = await fly('onto the slab', [{ x: px(97), feet: (A.slab.y - 1) * TILE - 12, tol: 8, pass: true }, { x: px(A.slab.x + 2), feet: (A.slab.y - 1) * TILE - 14, tol: 8 }, { x: px(A.slab.x + 2), land: true }], 14);
