@@ -254,7 +254,7 @@ nothing else running.
   sheets and films are written under `tmp/film/`, which git ignores: a film is made again from its list and its takes, and a take shot again is
   not the same film, so a list's seconds are looked at again when it is. **The film tools need `ffmpeg` and `ffprobe` on the path** (Homebrew's
   7.0.1 here), which the game and every other tool do not.
-- **Plans:** `plans/`. None is in hand. The last was `plans/finale.md` (agreed 2026-11-27, done 2026-11-29): the last level, Sluice, as level seventeen, and the loose ends before it. The user played Sluice and said, 2026-11-29, "it works nicely. I think that means the game content is complete."
+- **Plans:** `plans/`. The one in hand is `plans/ending.md` (agreed 2026-11-29): the curtain call, in which the camera climbs Sluice by itself after its exit while the seventeen results go by, and a last screen for the whole game. The one before it was `plans/finale.md` (agreed 2026-11-27, done 2026-11-29): the last level, Sluice, as level seventeen, and the loose ends before it. The user played Sluice and said, 2026-11-29, "it works nicely. I think that means the game content is complete."
 
 ## Model features
 
