@@ -1,6 +1,6 @@
 # The ending: the curtain call, and the last screen
 
-State: building, part 2 of 5 (part 1 landed 2026-11-29).
+State: built; parts W, 1, 2 and 3 landed 2026-11-29. Part 4, the user's, is open: nobody has watched it or heard it.
 
 Agreed by the user in plan mode on 2026-11-29, drawn up that day from `main` at `c095a29` on Fable 5.2 (the house rule says a plan is
 made on `opus`; the session cannot change its model, said so, and the user did not switch). It follows `plans/finale.md`, which is done.
@@ -47,8 +47,8 @@ through to the playing answers for a state it does not know; and "the last of th
 
 - [x] W. Written down (2026-11-29)
 - [x] 1. The pieces: the curtain's rule, a camera that can be sent, a fifth state, the two drawings, the ear (2026-11-29)
-- [ ] 2. The last screen, wired
-- [ ] 3. The curtain, wired
+- [x] 2. The last screen, wired (2026-11-29)
+- [x] 3. The curtain, wired (2026-11-29)
 - [ ] 4. The user watches it, and hears it
 
 W is this session's. 1, 2 and 3 are each built by a `builder` on Sonnet in a worktree of its own, one after another (2 and 3 both
@@ -203,3 +203,42 @@ on `922976b` first: three in `tools/sparks.mjs`, the shell's in `tools/house.mjs
 - **The ear, measured and not heard:** with the player left at the start and the ear moved, the wheel's water reads -20.7 dB
   with the ear beside it and -43.9 with the ear far off (as `tools/hear.mjs` prints them), and comes from the side it is on; with no ear the render differs from the old by 1.56e-7 at the most.
 - **Seen only as stills** drawn by a canvas of rectangles over a made-up backdrop, never in a page.
+
+## Done: parts 2 and 3 (2026-11-29)
+
+Built one after the other by one `builder` on Sonnet in one worktree (2: `db92dbb`, `c791cfb`, `a178f0b`; 3: `158decc`), read, replayed
+and merged by the session that planned it, and landed together as the plan said.
+
+**The landing run asked for every check** (`src/main.js` does), the first time all of them were timed with seventeen levels: 41 of its 42 stages held in 70 min 10 s on
+the GPU (the quick check 9 min, the lens 15, the phone 6, the crate's check 5 1/2, the seventeen plays 20 between them; Sluice's own play 56 ok, won at 707.6 s). **`play:sixteen`
+failed**, one check of 78: "and down the chute again, to the vine", the pilot out of its fourteen seconds at 483, 467 over a floor at 480. **It is not the ending's.** Counted that
+day, turn about, each from a worktree on the GPU: `main` without parts 2 and 3 (`c1769f4`) held 2 plays of 6 and the branch 5 of 6, every failure that check. The play was mended
+on a branch of its own (`sixteen-chute`: the descent asks for the drop and not a landing in a pool; 8 plays of 8 on that check), and CLAUDE.md's _What is not held_ has the count,
+what is not known of it (`main` before part 1 held 6 of 6 in a second sitting) and a second check of that play, the scales' door held shut, that failed once in the day's 26 plays and
+is not mended. Told of the first, the user said, 2026-11-29, "Push the ending once the mend holds." The mend's own landing run held (the quick check and
+level sixteen's play, 10 min 50 s); this branch was then merged up to date with it, and the quick check and level sixteen's play were run on the result and held. The other forty
+stages of the long run were not run again after that merge, which changed one play and words.
+
+- **Each new check was seen failing first.** Part 2's in `tools/house.mjs` (3 FAIL), `tools/phone.mjs` (12, two of them a slip in
+  the test's own quoting, put right), `tools/settings.mjs` (2), `tools/lint.mjs` (2), `tools/rules.mjs` (1) and `tools/drawn.mjs` (1). Part 3's without the code: `tools/house.mjs` 6 FAIL and then a crash, `tools/settings.mjs` 3, `tools/phone.mjs` 4
+  and a crash on the SKIP that was not there, `tools/pad.mjs` 1; with it 320, 158, 442 and 50 ok and none failed.
+- **Sluice's point is `{ x: 36, y: 17 }`, not the plan's `{ x: 30, y: 17 }`.** The level is 512 pixels wide and the view 480, so the view
+  rests at the east edge (the corner at 32, 5) whatever x says short of the west; at 30 the great valve was wholly behind the list's
+  column, at 36 it stands at the column's edge, half under it. The tower's head and the great tank are in the view either way.
+- **The lower band is 60 pixels and not 48, and SKIP sits 6 pixels under its top:** at 844 by 390 with a notch either side the button
+  as first drawn ran into the bottom inset (`tools/phone.mjs`). With the top band's 24 the level is seen in 186 of the picture's 270.
+- **The climb takes 37.4 s in Sluice** (1,165 pixels at 36 a second, 3 s of easing, 2 s held), not "about 35".
+- **A real play to its win with the curtain on** (the merger's, `tmp/ending-3-real.mjs`, the play's own beats on the GPU at speed 4, once):
+  56 checks of the play held, won at 701.2 s; in `'curtain'` on the step of the win with `run.last` made; 527 looks at the climb, its clock
+  from 0.05 to 37.30 of 37.36 and never back, the view from y 1,170 to 5 and never down; `'cleared'` by itself with the view at (32, 5);
+  the lens not under water; no error on the console. `tools/play.mjs` has no way to ask for the curtain and was not given one. **In that
+  last view the great tank stands empty,** since the ride threw it open, and the list's sixteen other lines are grey in a save that has only
+  Sluice: the pictures the user was sent are of that play.
+- **Skip takes the view on the frame after the press:** `act('skip')` moves the corner and the camera is handed it at the next step.
+- **Held upright, everything stands:** the curtain's clock, the game and the picture's clock, as when paused.
+- **The panel's four numbers are read when the line is made,** so a change shows at the next clear; `pitch` is also read by the list as it
+  is drawn, and the hint says so. `tools/panel.mjs` lists and changes them; nobody tried them on a climb.
+- **`lastOf` counts a level as cleared when it has a best time,** adds only those clocks, and holds each count to the level's total.
+  A level never cleared has its number in slate in the last screen's row, so it reads apart from one cleared with no medal.
+- **Not done, and said in `CLAUDE.md` under _What is not held_:** the climb in motion, the ear by ear, any phone, the CPU adapter,
+  the stuck hunt, a second play with the curtain on.

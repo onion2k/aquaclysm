@@ -767,6 +767,12 @@ function frontLog(art, g, cam) {
   const panel = draw({ ...base, state: 'cleared', since: 3, ready: true, run: run(null) });
   check('the ordinary cleared panel still has its two buttons, and no readouts of play are taken from it', panel.on.map((t) => t.on).join() === 'again,menu');
   check('a gap in the levels is said, and the whole is said otherwise: the two drawings differ', JSON.stringify(all.log) !== JSON.stringify(missing.log));
+  // A level cleared with no medal and a level never cleared are both an empty outline in the row; the numbers under them tell them apart:
+  // the one never cleared is in the dimmer colour (C.slate), the one cleared in C.steel.
+  const numbersIn = (d, c) => d.log.filter(([, y, w, h, col]) => col === c && y >= HUD.lastY + 63 && y < HUD.lastY + 71 && w <= 2 && h <= 2).length;
+  const allDone = draw(lastUi({ list: list.map((l) => ({ ...l, time: l.time ?? 100 })) }));
+  const never = draw(lastUi({ list }));
+  check('in the last screen\'s row a level never cleared has its number in the dimmer slate, and a level cleared has it in steel', numbersIn(never, C.slate) > 0 && numbersIn(allDone, C.slate) === 0 && numbersIn(never, C.steel) < numbersIn(allDone, C.steel), `slate ${numbersIn(never, C.slate)} against ${numbersIn(allDone, C.slate)}; steel ${numbersIn(never, C.steel)} against ${numbersIn(allDone, C.steel)}`);
   // Counted up, and cut with motion still: a second later the figures stand, and with motion still they stand at once.
   const early = draw(lastUi({ since: 0.5, motion: 1 }));
   const still = draw(lastUi({ since: 0.5, motion: 0 }));

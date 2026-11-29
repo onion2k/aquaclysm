@@ -556,6 +556,101 @@ for (const size of SIZES) {
 }
 safeNow = null;
 
+console.log("\n-- the last screen (Sluice cleared, the whole game's) by thumb, at both sizes, with a notch on either side or none");
+for (const size of SIZES) {
+  for (const [side, inset] of Object.entries(SIDES)) {
+    const where = `${size.width}x${size.height}${side === 'none' ? '' : `, notch ${side}`}`;
+    const tool = await phone(size, { level: 'seventeen' });
+    const { page, read } = tool;
+    await insets(page, inset);
+    await page.waitForTimeout(600);
+    safeNow = { x: inset.left, y: inset.top, right: size.width - inset.right, bottom: size.height - inset.bottom };
+    const state = () => read(() => ({ shell: sluice.shell.state, level: sluice.level.id, time: sluice.game.time, last: !!sluice.run?.last }));
+    const tapOn = async (test, what) => {
+      const box = await targetBox(tool, test);
+      if (!box) return check(`${where}: there is ${what} to tap`, false);
+      await tapAt(page, box);
+      await frames(page);
+    };
+    const clear = async () => {
+      await tool.waitGame(0.3);
+      const exit = await read(() => sluice.game.parts.find((p) => p.kind === 'exit'));
+      await tool.teleport(exit.x + 4, exit.y + exit.h - T.playerH);
+      await tool.waitFor(() => sluice.shell.state === 'cleared', 3);
+      await page.waitForTimeout(1800);
+      await frames(page);
+    };
+    await clear();
+    let s = await state();
+    check(`${where}: Sluice cleared comes up on the last screen`, s.shell === 'cleared' && s.level === 'seventeen' && s.last === true, JSON.stringify(s));
+    const list = await thumbs(where, 'the last screen', tool, 2);
+    check(`${where}: the last screen's two buttons are AGAIN and MENU`, list.map((b) => nameOf(b.on)).join(' ') === 'again menu', list.map((b) => nameOf(b.on)).join(' '));
+    if (shots && side === 'none') await tool.shot(`${shots}/last-${where}.png`);
+    const { frame, k } = await frameOf(page);
+    for (const [x, y] of [[240, 10], [20, 135], [460, 135], [240, 262]]) await page.touchscreen.tap(frame.x + x * k, frame.y + y * k);
+    await frames(page);
+    s = await state();
+    check(`${where}: on the last screen a tap on nothing does nothing`, s.shell === 'cleared' && s.level === 'seventeen', JSON.stringify(s));
+    await tapOn((t) => t.on === 'again', 'AGAIN');
+    s = await state();
+    check(`${where}: on the last screen a tap on AGAIN plays Sluice again`, s.shell === 'playing' && s.level === 'seventeen' && s.time < 0.5, JSON.stringify(s));
+    await clear();
+    await tapOn((t) => t.on === 'menu', 'MENU');
+    s = await state();
+    check(`${where}: on the last screen a tap on MENU goes to the title`, s.shell === 'title' && s.time === 0, JSON.stringify(s));
+    check(`${where}: no errors on the last screen`, tool.errors.length === 0, tool.errors.join(' | '));
+    await tool.close();
+  }
+}
+safeNow = null;
+
+console.log("\n-- the curtain by thumb: SKIP's size and place at both sizes and each notch side, a thumb on it, and held upright");
+for (const size of SIZES) {
+  for (const [side, inset] of Object.entries(SIDES)) {
+    const where = `${size.width}x${size.height}${side === 'none' ? '' : `, notch ${side}`}`;
+    const tool = await phone(size, { level: 'seventeen', curtain: true });
+    const { page, read } = tool;
+    await insets(page, inset);
+    await page.waitForTimeout(600);
+    safeNow = { x: inset.left, y: inset.top, right: size.width - inset.right, bottom: size.height - inset.bottom };
+    const state = () => read(() => ({ shell: sluice.shell.state, level: sluice.level.id, time: sluice.game.time, t: sluice.curtain?.t ?? null }));
+    await tool.waitGame(0.3);
+    const exit = await read(() => sluice.game.parts.find((p) => p.kind === 'exit'));
+    await tool.teleport(exit.x + 4, exit.y + exit.h - T.playerH);
+    await tool.waitFor(() => sluice.shell.state === 'curtain', 3);
+    let s = await state();
+    check(`${where}: Sluice cleared is in the curtain, with its clock running`, s.shell === 'curtain' && s.t !== null, JSON.stringify(s));
+    await page.waitForFunction(() => sluice.shell.since > 1.6, null, { timeout: 60000 });
+    await frames(page);
+    const list = await thumbs(where, 'the curtain', tool, 1);
+    check(`${where}: SKIP is the one target of the curtain`, list.map((b) => nameOf(b.on)).join() === 'skip', list.map((b) => nameOf(b.on)).join());
+    if (shots && side === 'none') await tool.shot(`${shots}/curtain-${where}.png`);
+    if (side === 'none') {
+      // Held upright the curtain's clock stands, and goes on when it is turned back.
+      const upright = { width: size.height, height: size.width };
+      await page.setViewportSize(upright);
+      await page.waitForTimeout(200);
+      const a = await state();
+      await page.waitForTimeout(800);
+      const b = await state();
+      check(`${where}: held upright, the curtain's clock and the game's stand still`, a.shell === 'curtain' && b.shell === 'curtain' && b.t === a.t && b.time === a.time, `${a.t} then ${b.t}`);
+      await page.setViewportSize(size);
+      await page.waitForTimeout(800);
+      const c = await state();
+      check(`${where}: turned back, it goes on from where it was`, c.shell === 'curtain' && c.t > b.t, `${b.t} then ${c.t}`);
+      await insets(page, inset);
+      await page.waitForTimeout(300);
+    }
+    await tapAt(page, await targetBox(tool, (t) => t.on === 'skip'));
+    await frames(page);
+    s = await state();
+    check(`${where}: a thumb on SKIP skips the curtain, to the last screen`, s.shell === 'cleared' && s.level === 'seventeen', JSON.stringify(s));
+    check(`${where}: no errors in the curtain`, tool.errors.length === 0, tool.errors.join(' | '));
+    await tool.close();
+  }
+}
+safeNow = null;
+
 console.log('\n     the smallest target on each screen, CSS pixels');
 for (const line of thumbTable) say(line);
 

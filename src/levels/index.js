@@ -33,6 +33,10 @@
 //            inside the level, `MAX_SKY` of them at most, `light` from 0 to 1 (1 if left out). Left
 //            out, the level is all cave. It is the picture's alone (src/places.js): the game, the
 //            parts and the proof never read it, which tools/rules.mjs holds.
+//   curtain  where the view of the level's ending comes to rest, `{ x, y }` in tiles: the climb that follows
+//            its exit ends with the view centred there, and the last screen stands over it. A whole point
+//            inside the level. Left out, the level has no ending and its cleared screen is the ordinary
+//            one. It is the picture's alone, as `sky` is: the game, the parts and the proof never read it.
 //
 // `checkLevel` says what is wrong with one, and tools/rules.mjs runs it over the registry: what a
 // level must give back, and then what the levels' builders learnt by experiment on the real
@@ -183,6 +187,12 @@ export function lintLevel(level, kinds = KINDS) {
         wrong.push(`${name}: sky box ${i} (${b?.x}, ${b?.y}, ${b?.w} by ${b?.h}) does not lie inside the level, which is ${size.w} tiles by ${size.h}`);
       if (b?.light !== undefined && !(b.light >= 0 && b.light <= 1)) wrong.push(`${name}: sky box ${i} has a light of ${b.light}, and it is from 0 to 1`);
     });
+  }
+  // Where an ending's view comes to rest: a whole point inside the level, or the camera is sent somewhere that is not on it.
+  if (level.curtain !== undefined) {
+    const c = level.curtain;
+    if (!Number.isInteger(c?.x) || !Number.isInteger(c?.y) || c.x < 0 || c.y < 0 || c.x >= size.w || c.y >= size.h)
+      wrong.push(`${name}: curtain (${c?.x}, ${c?.y}) does not lie inside the level, which is ${size.w} tiles by ${size.h}`);
   }
   // The proof stands a pit's water by its `work`, whatever turns the pipe that brings it, so a stage that
   // works a pit whose only water comes through a pipe pumped by a part the player works (a lever, which

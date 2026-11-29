@@ -116,7 +116,7 @@ export const SPEED = 4;
 // serve in place of the repo's (a release made by tools/ship.mjs), `base` the path the game is at under it
 // ('/' unless said: '/games/sluice/'), and `compress` answers text gzipped, as the live site does. `address` opens a page
 // that is already served (the live site's), with no server of ours: `level`, `query` and the rest go on it as ever.
-export async function open({ mode = 'soft', level = null, query = '', viewport = { width: 960, height: 540 }, context = {}, title = false, governor = false, speed = 1, loading = false, recordings = null, workers = false, root = undefined, base = '/', compress = false, address = null } = {}) {
+export async function open({ mode = 'soft', level = null, query = '', viewport = { width: 960, height: 540 }, context = {}, title = false, governor = false, speed = 1, loading = false, recordings = null, workers = false, curtain = false, root = undefined, base = '/', compress = false, address = null } = {}) {
   const slot = mode === 'soft' ? await softSlot() : () => {};
   const server = address ? null : await serve(0, { recordings, root, compress });
   const args = ['--autoplay-policy=no-user-gesture-required'];
@@ -129,7 +129,7 @@ export async function open({ mode = 'soft', level = null, query = '', viewport =
   page.on('console', (m) => m.type() === 'error' && !m.text().includes('404') && errors.push(m.text()));
   page.on('pageerror', (e) => errors.push(e.message));
   const pin = governor || /(^|&)quality=/.test(query) ? '' : 'quality=2';
-  const flags = [mode === 'gpu' ? '' : mode, title ? '' : 'play', loading ? '' : 'hold=0', pin, level === null ? '' : `level=${encodeURIComponent(level)}`, speed > 1 ? `speed=${speed}` : '', query].filter(Boolean).join('&');
+  const flags = [mode === 'gpu' ? '' : mode, title ? '' : 'play', loading ? '' : 'hold=0', pin, level === null ? '' : `level=${encodeURIComponent(level)}`, speed > 1 ? `speed=${speed}` : '', curtain || /(^|&)curtain=/.test(query) ? '' : 'curtain=0', query].filter(Boolean).join('&');
   const origin = address ? new URL(address).href.replace(/[?#].*$/, '') : `http://localhost:${server.address().port}${base}`;
   const began = Date.now();
   await page.goto(`${origin}?${flags}`);

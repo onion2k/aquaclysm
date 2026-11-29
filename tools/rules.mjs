@@ -672,6 +672,20 @@ function twins() {
   }
   check('the game, the parts and the proof never read where a level is open to the sky', blind.length >= 25 && looked.length === 0, looked.slice(0, 6).join('; ') || `${blind.length} files`);
 
+  // Where a level's ending comes to rest is the picture's alone, as the sky is: a level's `curtain` is read by the page (src/main.js) and the
+  // lint, never by the game, the parts or the proof, so that an ending can never change what happens in a level.
+  const ended = [];
+  for (const u of blind) {
+    readFileSync(u, 'utf8')
+      .replace(/\/\*[\s\S]*?\*\//g, (c) => c.replace(/[^\n]/g, ' '))
+      .split('\n')
+      .map((l) => l.replace(/(^|\s)\/\/.*$/, ''))
+      .forEach((line, i) => {
+        if (/\.curtain\b|\bcurtain\s*[:\]]|curtain\.js/i.test(line)) ended.push(`${u.pathname.split('/').slice(-2).join('/')}:${i + 1}: ${line.trim().slice(0, 80)}`);
+      });
+  }
+  check('the game, the parts and the proof never read where a level\'s ending comes to rest', blind.length >= 25 && ended.length === 0, ended.slice(0, 6).join('; ') || `${blind.length} files`);
+
   // keeps state of its own in a WeakMap, where a copy of the game would not reach it.
   const kept = readdirSync(new URL('parts/', src)).filter((f) => /new WeakMap/.test(readFileSync(new URL(`parts/${f}`, src), 'utf8')));
   check('no rule keeps a part\'s state off the part, where a copy of the game would not reach it', !kept.length, kept.join(', ') || `${readdirSync(new URL('parts/', src)).length} files`);

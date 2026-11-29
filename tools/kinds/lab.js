@@ -60,7 +60,7 @@ function servedKinds(file, more) {
   return `${list}\n${Object.entries(more).map(([k, from]) => `export { default as ${k} } from '${url(from)}';`).join('\n')}\n`;
 }
 
-export async function openLab({ levels = [], kinds = {}, pictures = {}, effects = {}, level, mode = 'soft', query = '', viewport, context, play = true, speed = 1 } = {}) {
+export async function openLab({ levels = [], kinds = {}, pictures = {}, effects = {}, level, mode = 'soft', query = '', viewport, context, play = true, speed = 1, curtain = false } = {}) {
   const tool = await open({ mode, title: true, viewport, context, speed });
   const { page } = tool;
   const serve = (pattern, body) => body !== null && page.route(pattern, (route) => route.fulfill({ contentType: 'text/javascript', body }));
@@ -72,7 +72,7 @@ export async function openLab({ levels = [], kinds = {}, pictures = {}, effects 
   const lent = liquid.replace('export async function createLiquid(', 'async function createLiquid0(') + '\nexport async function createLiquid(...a) { const l = await createLiquid0(...a); window.__liquid = l; return l; }\n';
   if (lent === liquid) throw new Error('the liquid could not be lent to the check: src/liquid.js has no `export async function createLiquid(`');
   await serve('**/src/liquid.js', lent);
-  const flags = [mode === 'gpu' ? '' : mode, play ? 'play' : '', /(^|&)quality=/.test(query) ? '' : 'quality=2', level ? `level=${encodeURIComponent(level)}` : '', speed > 1 ? `speed=${speed}` : '', query].filter(Boolean).join('&');
+  const flags = [mode === 'gpu' ? '' : mode, play ? 'play' : '', /(^|&)quality=/.test(query) ? '' : 'quality=2', level ? `level=${encodeURIComponent(level)}` : '', speed > 1 ? `speed=${speed}` : '', curtain || /(^|&)curtain=/.test(query) ? '' : 'curtain=0', query].filter(Boolean).join('&');
   const at = new URL(page.url());
   at.search = `?${flags}`;
   tool.errors.length = 0;

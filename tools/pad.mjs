@@ -339,6 +339,36 @@ console.log('-- the screens, by pad');
   await tool.close();
 }
 
+console.log("-- the curtain, by pad: nothing before the hold, then A skips");
+{
+  const tool = await opened({ level: 'seventeen', curtain: true });
+  const { read } = tool;
+  await read(() => __pad(0));
+  const tap = async (b) => {
+    await read((b) => __press(0, b, true), b);
+    await frames(read);
+    await read((b) => __press(0, b, false), b);
+    await frames(read);
+  };
+  await tool.waitGame(0.3);
+  const exit = await read(() => sluice.game.parts.find((p) => p.kind === 'exit'));
+  await tool.teleport(exit.x + 4, exit.y + 10);
+  await tool.waitFor(() => sluice.shell.state === 'curtain', 3);
+  await tap(A);
+  await tap(B);
+  await tap(START);
+  let s = await read(() => ({ state: sluice.shell.state, since: sluice.shell.since }));
+  check('in the curtain A, B and Start do nothing before the hold has gone', s.state === 'curtain' && s.since < 1.4, JSON.stringify(s));
+  await read(async () => {
+    while (sluice.shell.since < 1.6) await new Promise((r) => setTimeout(r, 50));
+  });
+  await tap(A);
+  s = await read(() => ({ state: sluice.shell.state, last: !!sluice.run.last, curtain: sluice.curtain }));
+  check('then A skips it, to the last screen', s.state === 'cleared' && s.last && s.curtain?.t === s.curtain?.of, JSON.stringify(s));
+  check('no errors in the curtain by pad', tool.errors.length === 0, tool.errors.join(' | '));
+  await tool.close();
+}
+
 console.log('-- the rumble');
 {
   const win = buzzFor({ type: 'win' });

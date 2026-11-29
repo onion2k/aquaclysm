@@ -20,7 +20,7 @@ is being grown; _What is not held_ is long.
                               (156 s on 2026-11-15, with five levels; 201 s on 2026-11-19, with seven levels, one to seven; 255 s on 2026-11-21, with ten; 371 s on 2026-11-22, with fourteen; 575 s on 2026-11-28, with seventeen)
     npm run land              what a change waits for before it lands: the quick check, then the checks that hold the files it touched
                               since origin/main (tools/touched.js says which), the liquid ones on the GPU, with the time each took.
-                              --list says what would run and why and runs nothing; --all runs every one (26 min on 2026-11-15);
+                              --list says what would run and why and runs nothing; --all runs every one (26 min on 2026-11-15, with five levels; 70 min on 2026-11-29, with seventeen);
                               a file named is asked about as if it had changed. Words alone: the quick check. A level: about 8 min.
     npm run full              the full check: the quick check, then house, settings, phone, pad, pilot, kept, the recording in a page (tools/watch/dry.mjs), the release in a page (tools/offline/dry.mjs), panel, hear, liquid, mixing, lens, every kind's
                               check on the real liquid (tools/kinds/<k>/liquid.mjs), a level of another size on it (tools/tall/liquid.mjs) and level one's play, on the CPU adapter: run only when the user asks
@@ -126,7 +126,7 @@ headless Chromium through Playwright borrowed from `~/projects/artshape-game-tem
 
 The address takes `?level=id` (a level from the registry; the first if none is named), `?noreturn` (spilled water is lost, as it was before it came back), `?panel` (the tuning panel, which the backtick key also opens), `?play` (straight into play, past the title), `?quality=N` (the post
 pass held at tier 0, 1 or 2, the governor left out), `?worker` (the page registers its worker on `http:` too, which it does only on `https:` otherwise; for `tools/offline/dry.mjs` alone), `?dry` (no liquid, no GPU), `?soft` (liquid on the browser's CPU
-adapter, about a fifth of real speed) and `?flat` (liquid, no post pass). The tools use
+adapter, about a fifth of real speed), `?flat` (liquid, no post pass) and `?curtain=0` (a level that has an ending is cleared with no climb, its last screen up at once and the view left on the player: every tool's page says it unless the tool asks for `curtain: true`). The tools use
 `soft` unless told `--gpu`, so a check never lands on the GPU by accident. Since 2026-11-12
 the GPU is free to use: `--gpu` is the quick way to play and to look, and the CPU adapter
 is the slow machine that shows up what a quick one hides (its readings come 12 steps late).
@@ -197,14 +197,14 @@ nothing else running.
   no ghost, and a call handed none throws: none of save, ghost or recording imports a level); one of a level taller than it
   is wide says `tall: true`, and keeps x in ten bits and y in eleven, where ten bits of y stop at 1,023
   pixels. A record that says nothing reads as it always did.
-- **The front of house:** `src/shell.js` (title, playing, paused, cleared; medals, splits,
+- **The front of house:** `src/shell.js` (title, playing, paused, curtain, cleared; medals, splits,
   the governor that sets the post pass's quality) and `src/ghost.js` (the best run's path,
   recorded and replayed). `src/main.js` steps the game only while playing. The title shows
   every level in the registry as a big button in a grid, six to a page, turned by its arrows (its number, name, padlock, or medal
   and best clock); a level is shut until the one before it has been cleared once, and
   `?level=id` opens any of them for the tools. Every screen is worked by its drawn buttons
   alone (the pause: RESUME, RESTART, SETTINGS, MENU, FULLSCREEN; the cleared screen: NEXT,
-  AGAIN, MENU): a touch or click on nothing does nothing. A touch is found on a button by the
+  AGAIN, MENU; the curtain: SKIP; the last screen: AGAIN, MENU): a touch or click on nothing does nothing. A touch is found on a button by the
   frame's box (`#frame`), never the readouts' canvas, which the post pass hides.
 - **Two places, one game:** a level says where it is open to the sky (`sky`, boxes in tiles;
   `src/places.js` answers `daylightAt`). There the stage is drawn as a sunny works (the sky,
@@ -254,7 +254,7 @@ nothing else running.
   sheets and films are written under `tmp/film/`, which git ignores: a film is made again from its list and its takes, and a take shot again is
   not the same film, so a list's seconds are looked at again when it is. **The film tools need `ffmpeg` and `ffprobe` on the path** (Homebrew's
   7.0.1 here), which the game and every other tool do not.
-- **Plans:** `plans/`. The one in hand is `plans/ending.md` (agreed 2026-11-29): the curtain call, in which the camera climbs Sluice by itself after its exit while the seventeen results go by, and a last screen for the whole game. The one before it was `plans/finale.md` (agreed 2026-11-27, done 2026-11-29): the last level, Sluice, as level seventeen, and the loose ends before it. The user played Sluice and said, 2026-11-29, "it works nicely. I think that means the game content is complete."
+- **Plans:** `plans/`. The one in hand is `plans/ending.md` (agreed 2026-11-29): the curtain call, in which the camera climbs Sluice by itself after its exit while the seventeen results go by, and a last screen for the whole game. It is built and landed (2026-11-29) but for its last part, which is the user's: nobody has watched the climb or heard it. The one before it was `plans/finale.md` (agreed 2026-11-27, done 2026-11-29): the last level, Sluice, as level seventeen, and the loose ends before it. The user played Sluice and said, 2026-11-29, "it works nicely. I think that means the game content is complete."
 
 ## Model features
 
@@ -274,9 +274,9 @@ nothing else running.
 `game.byId[id]`, the counts are `game.tally.gems` and `game.tally.blooms`), `level` and
 `levels`, `sensors`,
 `particles`, `best`, `posted`, `log` (the last 400 events), `tuning`, `camera`, `fx`,
-`sound`, `restart()`, `use(id)` (plays another level of the registry in the page, as choosing it does, for `tools/tall/liquid.mjs`), `teleport(x, y)`, `hold({ left, right, jet, down, place })`, `held`, `window`, `kept` (`take()` and `put(kept)`: the whole game and every particle, for a play begun at a stage), `passed` (what the post pass is handed), `settings`, `snapshot(withLevel)` and `water()` (the whole game and where its water lies, as text, for `tools/wander.mjs` alone); and for the front of
+`sound`, `restart()`, `curtain` (`{ t, of, x, y }` while the ending has the view in its hand, from the win until the run is begun again: the seconds the climb has gone, how many it takes and the view's corner; null otherwise) and `skip()` (cuts the climb, as its button does, hold or no hold), `use(id)` (plays another level of the registry in the page, as choosing it does, for `tools/tall/liquid.mjs`), `teleport(x, y)`, `hold({ left, right, jet, down, place })`, `held`, `window`, `kept` (`take()` and `put(kept)`: the whole game and every particle, for a play begun at a stage), `passed` (what the post pass is handed), `settings`, `snapshot(withLevel)` and `water()` (the whole game and where its water lies, as text, for `tools/wander.mjs` alone); and for the front of
 house `shell`, `start()`, `pause()`, `resume()`, `again()`, `menu()`, `ghost`, `ghostDrawn`, `save`,
-`run`, `splits`, `quality`, `governor`, `offline` (`{ state, version, kept }`: `state` one of `none`, `installing`, `ready`, `waiting`, `refused`; `version` the active worker's, `kept` what `persist()` answered), and `record` (`{ recording, sent, sending, off }`: the session as it would be posted, the posts the server kept, and whether posting has stopped). `tools/browser.mjs`'s `open` takes `workers`, `root` (a folder to serve in place of the repo's), `base` (the path the game is at under it), `compress` (text answered gzipped) and `address` (a page already served: no server of ours), and gives back `server`, `origin` and `loaded` (the milliseconds from the address to `window.sluice`); **service workers are blocked in every tool's browser unless it asks for `workers`**. It opens the game for a tool (with `recordings: dir` its server keeps the page's session there; without, as every tool but the recording's own opens it, the one post is answered 204 and the page posts no more),
+`run`, `splits`, `quality`, `governor`, `offline` (`{ state, version, kept }`: `state` one of `none`, `installing`, `ready`, `waiting`, `refused`; `version` the active worker's, `kept` what `persist()` answered), and `record` (`{ recording, sent, sending, off }`: the session as it would be posted, the posts the server kept, and whether posting has stopped). `tools/browser.mjs`'s `open` takes `curtain` (true for a page whose levels end as a player's do; without it the address says `curtain=0`, and `openLab` does the same), `workers`, `root` (a folder to serve in place of the repo's), `base` (the path the game is at under it), `compress` (text answered gzipped) and `address` (a page already served: no server of ours), and gives back `server`, `origin` and `loaded` (the milliseconds from the address to `window.sluice`); **service workers are blocked in every tool's browser unless it asks for `workers`**. It opens the game for a tool (with `recordings: dir` its server keeps the page's session there; without, as every tool but the recording's own opens it, the one post is answered 204 and the page posts no more),
 straight into play with the quality held at 2 unless asked for `title` or `governor`, and
 adds `waitGame(seconds)` and `waitFor(fn, seconds)`, which wait on the game's clock. Time
 is not yet stepped from a test: the page runs its own frames, and a tool waits for the
@@ -495,8 +495,9 @@ Every path a new thing can reach:
 - **Two clocks.** `game.time` stands still on the title and while paused; the picture's
   clock (`view.clock` in a picture) runs whenever the picture is alive. What should move on
   the title uses the second; what follows the game or its light uses the first.
-- **Four states:** title, playing, paused, cleared. The game steps only while playing; the
-  liquid, effects and sound run on the title too. A new thing must be right in all four.
+- **Five states:** title, playing, paused, curtain, cleared. The game steps live only while playing (behind the curtain and the
+  cleared screen it steps on with every control let go); the liquid, effects and sound run on the title too. A new thing must be right in all five.
+  `sluice.shell.state` and the body's `data-shell` say which.
 - **Restart** (`R`, the touch button): `createGame` again, the liquid reset, and `reset()`
   on camera and effects. Readings from before the restart are dropped (`epoch`).
 - **Water comes back.** A drain or a dried film is not the end of a particle: a few
@@ -881,6 +882,27 @@ Every path a new thing can reach:
   reads as "this is the way down" is a person's to say. **What the watch report says of it:** "the first vine grown: passed over" is the vine's `out` (its growth over its height) read at 0.98 of full by `tools/wander/ask.js` and the report, which a player who climbs on from the
   top leaf before the last tile has grown never reaches; left, since any mend takes the vine out of the stage's `worked`, and accepted by the user, 2026-11-29 ("I'll accept the two faults."). And **the watch picture of a tall level is drawn 180 by 64 for every tall level** (`tools/watch/picture.js` takes its size from `grid.js`): the tool's, left, and accepted by the user with the other, 2026-11-29.
   The play: 56 checks, won in 684.6 to 726.4 s of the game at speed 4 (three) and 686.7 s at real speed, every landing with 0.2 of the tank or more (the lock's recess 0.23 to 0.30, its top 0.62, the fountain's 0.47). Medals 670, 1000 and 1350: the play's clock, and no person's.
+- **An ending is the level's that says it, never "the last of the registry".** `curtain: { x, y }` on a level's entry (tiles: where the middle of
+  the view comes to rest; `lintLevel` holds it to a whole point inside the level; only Sluice says one, `{ x: 36, y: 17 }`) makes its clear the game's
+  ending (`plans/ending.md`). `clearRun` in `src/main.js` does all it did, so the save is made at the win, works out the whole game's figures
+  (`run.last`, from `bests` and `FACTS`: each count the lesser of a best and its total, since a save may say anything; null for any other level) and
+  makes the line the view climbs (`createCurtain` in `src/curtain.js`, pure, its numbers `CURTAIN` on the panel and read when the line is made: 36
+  pixels a second, eased over 3 s, held 2 s at the end). The shell goes to `'curtain'`, the game steps on behind it with every control let go, the
+  camera is handed the line's corner each step (`camera.follow(game, dt, at)`: exactly there, its shake still going), and at the line's end the
+  shell goes to `'cleared'` by itself, where the last screen (`drawLast` in `src/hud.js`) is drawn in place of the cleared panel. **The corner is
+  kept in hand from the win until the run is begun again** (`ending` in `src/main.js`, dropped by `restart()`, which AGAIN, MENU and a kept state
+  put back all go through), so the last screen stands over the end of the climb; while it is in hand the lens is not under water or tinted,
+  whatever the player is standing in. With motion still there is no `'curtain'`: the view is at the end at once and it is `'cleared'`. With
+  `?curtain=0` there is no corner at all. SKIP, and Enter, Space and Escape, and A, B or Start on a pad, are taken only once the curtain has stood
+  `SHELL.clearedHold` (1.4 s); R, P and every control of play answer nothing in it (M and F as everywhere). A phone held upright holds the curtain's clock, the game and the
+  picture under its card. **What a new ending costs:** the level's `curtain`, and a look at where the view rests: the list's column covers the
+  right 184 of the view's 480 pixels and the bands its top 24 and bottom 60 (`HUD.curtainX`, `bandTop`, `bandFoot`; the foot band is that tall so
+  that SKIP clears a phone's bottom inset), and the view is held to the level, so in Sluice, 512 pixels wide, it rests at the east edge whatever
+  x says and the great valve stands at the column's edge. A new way out of the curtain is said to the shell (`answer` in `src/shell.js`) and
+  wants a drawn button. **What is heard follows what is seen:** while the corner is in hand `sound.update` is handed the middle of the view as
+  its ear, every sound is placed against it and not the player, and the muffle of a player under water is open; `tools/hear.mjs` holds it by
+  figures. The game, the parts and the proof never read a level's `curtain` (`tools/rules.mjs`), and the recorder is owed nothing: the run ended
+  `win` before the curtain began.
 - **What the player holds.** `game.kit` (gifts) and `game.pack` (the jetpack's numbers as
   multiples of `T`'s). A level's `assumes` and a stage's `holds` change what
   `tools/reach.mjs` proves.
@@ -1120,6 +1142,16 @@ baseline or a tolerance. Each was seen to fail with a bug put back.
   fullscreen installed app (https://bugs.webkit.org/show_bug.cgi?id=264220, found through 280181, closed as its duplicate in 2026) is the nearest Apple-side word on
   fullscreen, and none on `orientation`: the upright card and the Home Screen window stand in, and none of it is confirmed by Apple or by a device.
 - **Motion is unseen.** Every picture looked at was a still.
+- **The ending has been watched and heard by nobody.** Whoever built it and whoever merged it saw stills of the climb (its start, a third, two
+  thirds, its end, the last screen, at 960 by 540 and at a phone's 844 by 390) and numbers: that the view goes up and never back, ends where the
+  level says and stands there (Sluice's own play to its win with the curtain on, once on the GPU: 37.4 s, the view from y 1,170 to 5, no error;
+  the great tank, thrown open for the ride, stands empty in the last view, its water in the tower). Whether thirty-seven seconds of it is good to watch, whether the list is read at that pace, whether the bands (84
+  of the picture's 270 pixels) are too heavy, and whether the great valve half under the list's column matters are a person's to say. **The ear
+  is measured and unheard** (`tools/hear.mjs`: the foot's wheel near and far, each side), and it is a change to how the game sounds: during the
+  climb the foot's wheel fades, each cave's water is heard as the view passes it, and the tower's own streams have no voice. On no phone. On the
+  CPU adapter the climb is counted in the game's steps, so it is about five times as long by the wall, and was not run there. The tuning
+  panel's four numbers of the curtain are listed and changed by `tools/panel.mjs` and were not tried on a climb. Part 4 of `plans/ending.md`
+  (the user watches it and hears it) is not done.
 - **A film is held only by its numbers.** `tools/film/check.mjs` holds that a film is its size, its pace and its length to the frame, opens
   on what it was told to and has sound that is not over full; it is run by hand, since putting it in the quick check would change `package.json`.
   Whoever cuts a film as an agent sees it only as stills and has never heard its score: whether a cut is exciting, whether the score is music and

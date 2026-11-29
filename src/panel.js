@@ -33,6 +33,7 @@ export const FILES = {
   game: { file: 'src/tuning.js', name: 'T' },
   sparks: { file: 'src/fx.js', name: 'FX' },
   camera: { file: 'src/camera.js', name: 'CAM' },
+  curtain: { file: 'src/curtain.js', name: 'CURTAIN' },
   lights: { file: 'src/lights.js', name: 'LIGHTS' },
   lens: { file: 'src/post.js', name: 'P' },
   sound: { file: 'src/sound.js', name: 'S' },
@@ -83,6 +84,12 @@ export const HINTS = {
   'sparks.kinds.*.star': { int: true, lo: 0, min: 0, max: 12 },
 
   'camera.anchorY': { min: 0, max: 1 },
+
+  // The ending's climb reads its numbers when it is made, at the win of a level that has one: a change shows at the next clear.
+  'curtain.speed': { lo: 1, min: 4, max: 120, note: 'Read when the climb is made, at the win: a change shows at the next clear of Sluice.' },
+  'curtain.ease': { lo: 0, min: 0, max: 8, note: 'Read when the climb is made, at the win: a change shows at the next clear of Sluice.' },
+  'curtain.hold': { lo: 0, min: 0, max: 10, note: 'Read when the climb is made, at the win: a change shows at the next clear of Sluice.' },
+  'curtain.pitch': { int: true, lo: 8, min: 12, max: 64, note: 'Read by the list as it is drawn, but the climb (made at the win) scrolls by the one it was made with: a change shows at the next clear of Sluice.' },
 
   'lights.gathered': { fixed: 'The pool of lights is made this size when the page loads.' },
   'lights.reach': { lo: 0.1, note: 'The lights are gathered as far off the screen as this; lens.reach is how far they light. Change the two together: tools/drawn.mjs holds them equal in the files.' },
