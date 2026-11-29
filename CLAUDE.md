@@ -1032,6 +1032,15 @@ baseline or a tolerance. Each was seen to fail with a bug put back.
   cistern should be deepened or the check held on the GPU alone, the user said, 2026-11-21, "Leave it as is.": the level and the play are as they
   were, the check goes on failing on the CPU adapter, and that is known and not a thing to mend. The full check does not play level four; if it ever
   does, this is asked again first.
+- **Level sixteen's play was unsteady in one check, which is mended, and is in another, which is not.** The landing run of 2026-11-29 (the ending's parts 2 and 3) failed
+  "and down the chute again, to the vine": the pilot out of its fourteen seconds with the feet at 467 over a floor at 480. Counted that day on the GPU on a quiet machine, turn about, each from a
+  worktree: `main` at `c1769f4` held 2 plays of 6 and the ending's branch 5 of 6, every failure that check with the feet at 466 to 471; `main` as it was before the ending's first part (`922976b`)
+  held 6 of 6, counted in a second sitting beside the mended play and not beside the other two. The stream is running by that descent and stands at the lower cave's dead end deep enough to cover
+  a body, so a landing is one touch of the floor and then the body floats; the play now asks for the drop alone (8 of 8 on that check, the player wholly under a moment on in 5, nine tenths in 2, dry in 1).
+  **Not known:** why the three commits differ (nothing of the ending's first part is in the game's step, and 6 and 12 plays in two sittings are few), and so whether the first part moved it.
+  **Not mended:** "with the slab not burnt the door stays shut for 30 seconds" failed once in the 26 plays of that day, in a play with the mend: the slab weighed 288 where it weighed 320 in the other 25,
+  already when the hold began, the needle at 0.603 for a bar of 0.6 (0.55 to 0.56 otherwise). A tenth of the slab had gone before the hold, most likely to the player's own flame in the flights for the
+  hall's four gems (a jet melts ice it is over): that is a guess, nothing was traced, and it was not made to happen again.
 - **Junction's gate one can open by itself.** A player who waits about nine minutes in the cold wing's pit with both stores burnt and no block may have the wheel wound by the creeping yellow and gate one opened for them: seen once in two ten-minute runs (1.0 at about 540 s; 0.113 at 633 s in the other), and the three tries that stopped it also stopped the block from working. Accepted by the user, 2026-11-24.
 - **Undertow has not been finished by a person since its dive was changed.** A script now reaches the deep's
   floor in one dive with a quarter of the tank left and burns the lid in one; the two overhangs are rests no
