@@ -22,6 +22,7 @@ import { T } from '../src/tuning.js';
 import { C, LIQUID } from '../src/palette.js';
 import * as drawModule from '../src/draw.js';
 import { drawHud, HUD } from '../src/hud.js';
+import { createCurtain } from '../src/curtain.js';
 import * as KINDS from '../src/parts/index.js';
 import { collectLights, LIGHTS, MAX_LIGHTS, LIGHT_FLOATS } from '../src/lights.js';
 import * as PICTURES from '../src/pictures/index.js';
@@ -690,6 +691,96 @@ function frontLog(art, g, cam) {
   check('the cleared screen offers NEXT when the next level is open', open.on === 'next,again,menu' && open.hole === 0, JSON.stringify(open));
   check('and draws it shut, with its padlock and nothing to press, when it is not', shut.on === 'again,menu' && shut.hole > 0, JSON.stringify(shut));
   check('and leaves it out on the last level', last.on === 'again,menu' && last.hole === 0, JSON.stringify(last));
+}
+
+// The ending: the curtain's screen and the last screen. Each draws only rectangles of its canvas's kind, in the
+// palette's colours, whole and none empty, with no readouts under it, at the start, the middle and the end of the
+// scroll; SKIP is there to be pressed when the shell takes it and not before; the last screen's buttons are the
+// cleared panel's own row; and the ordinary cleared panel is the drawing it was.
+{
+  const hud = recordingCanvas(VIEW_W, VIEW_H);
+  const SPLITS = level.splits;
+  const NAMES = ['Floodgate', 'Undertow', 'Coldstore', 'Dyeworks', 'Spillway', 'Counterweight', 'Greenhouse', 'Confluence', 'Glacier', 'Tidewater', 'Ballast', 'Hoist', 'Junction', 'Reservoir', 'Sluice'];
+  const medals = ['gold', 'silver', 'bronze', null];
+  const list = NAMES.map((name, i) => ({ name, time: i === 7 ? null : 60 + i * 13.7, medal: medals[i % 4], open: true }));
+  const chosen = NAMES.length - 1;
+  const run = (last) => ({ time: 612.4, gems: 11, blooms: 3, totals: { gems: 13, blooms: 3 }, splits: [], prev: { time: 700.1, splits: [] }, quicker: true, medal: 'silver', next: null, ghost: false, gold: false, opened: null, ...(last ? { last } : {}) });
+  const whole = { sum: { time: 5862.6, cleared: NAMES.length, of: NAMES.length }, gems: { got: 201, of: 214 }, blooms: { got: 49, of: 49 }, golden: { got: 11, of: 15 }, medals: { got: 5, of: 15 } };
+  const gap = { ...whole, sum: { ...whole.sum, cleared: NAMES.length - 1 }, golden: { got: 0, of: 0 } };
+  const base = { clock: 3, touch: false, muted: false, full: false, best: { time: 612.4 }, medal: 'silver', totals: { gems: 13, blooms: 3 }, reach: 'gold', split: null, splits: [], against: [], list, chosen, onward: null, nextOpen: false };
+  const curtainUi = (t, ready, touch = false) => {
+    const cur = createCurtain({ from: { x: 0, y: 100 }, to: { x: 0, y: 0 }, size: SIZE, view: { w: VIEW_W, h: VIEW_H }, lines: list.length });
+    return { ...base, touch, state: 'curtain', since: t, ready, curtain: { t, of: cur.of, scroll: cur.scroll(t) }, run: run(null) };
+  };
+  const lastUi = (extra = {}, last = whole) => ({ ...base, state: 'cleared', since: 3, ready: true, run: run(last), ...extra });
+  const draw = (ui) => {
+    hud.state.log = [];
+    hud.state.problems = null;
+    const before = problems.size;
+    const on = drawHud(hud.ctx, fresh(), ui);
+    const log = hud.state.log;
+    hud.state.log = null;
+    return { on, log, fresh: problems.size === before };
+  };
+  // In-play readouts are plates at the top left, a tank of fuel and a clock: what stands in the first rows.
+  const readoutPlates = (log) => log.filter(([x, y, , h, c]) => y === 5 && h === 9 && c === C.night && x < 200).length;
+  const one = createCurtain({ from: { x: 0, y: 100 }, to: { x: 0, y: 0 }, size: SIZE, view: { w: VIEW_W, h: VIEW_H }, lines: list.length });
+  const moments = { start: 0, middle: one.of / 2, end: one.of };
+  const plain = draw({ ...base, state: 'playing', since: 3, ready: true, run: null });
+  check('the readouts of play have plates to look for', readoutPlates(plain.log) >= 3, `${readoutPlates(plain.log)} plates`);
+  for (const [name, t] of Object.entries(moments)) {
+    const d = draw(curtainUi(t, true));
+    check(`the curtain at the ${name} of the scroll draws rectangles in the palette, whole and none empty, with no readouts under it`, d.log.length > (name === 'start' ? 1 : 20) && d.fresh && readoutPlates(d.log) === 0, `${d.log.length} rectangles${d.fresh ? '' : ', and a problem was recorded'}`);
+    const lines = d.log.filter(([x, , , , c]) => x >= HUD.curtainX && c === C.white).length;
+    check(`and the list is in it at the ${name}, once it has come in`, (name === 'start' ? true : lines > 0), `${lines} white`);
+  }
+  // The scroll is the list's: the last line is in the middle of the column at its end, and the first is off the screen.
+  const end = draw(curtainUi(one.of, true));
+  const midY = Math.round(VIEW_H / 2);
+  const lastName = end.log.filter(([x, y, , , c]) => x > HUD.curtainX && c === C.yellow && y >= midY - 4 && y < midY + 14).length;
+  check("at the end of the scroll the last line (this run's) is lit at the middle of the column", lastName > 0, `${lastName} lit rectangles there`);
+  // The bands: opaque, sliding in, so at the very start they are out of the screen and by a second they are in.
+  const first = draw(curtainUi(0, false));
+  const later = draw(curtainUi(HUD.bandTime + 0.1, false));
+  const band = (log, y, h) => log.some(([x, yy, w, hh, c]) => x === 0 && yy === y && w === VIEW_W && hh === h && c === C.pitch);
+  check('the bands are opaque, out of the screen at the start of the curtain and across it once they have slid in', !band(first.log, VIEW_H - HUD.bandFoot, HUD.bandFoot) && band(later.log, VIEW_H - HUD.bandFoot, HUD.bandFoot) && band(later.log, 0, HUD.bandTop));
+  // SKIP: dim, and not to be pressed, until the shell takes it.
+  const notYet = draw(curtainUi(one.of / 2, false));
+  const ready = draw(curtainUi(one.of / 2, true));
+  const target = ready.on.find((t) => t.on === 'skip');
+  check('SKIP is not a target before the shell takes it, and is the only one once it does', notYet.on.length === 0 && ready.on.length === 1 && !!target, JSON.stringify(ready.on));
+  check('its target is 38 pixels tall or more, whole, and inside the lower band', target && target.h >= 38 && target.w >= 38 && target.y >= VIEW_H - HUD.bandFoot - HUD.reach && target.y + target.h <= VIEW_H + HUD.reach && [target.x, target.y, target.w, target.h].every(Number.isInteger), JSON.stringify(target));
+  check('SKIP is dim before and lit after: the two drawings differ', JSON.stringify(notYet.log) !== JSON.stringify(ready.log));
+  const touched = draw(curtainUi(one.of / 2, true, true));
+  check('on a phone it says no key, and still has its target', touched.on.length === 1 && touched.log.length < ready.log.length);
+
+  // The last screen.
+  const all = draw(lastUi());
+  const missing = draw(lastUi({}, gap));
+  check('the last screen, all cleared and with a level missing, draws only what its canvas allows, with no readouts under it', all.fresh && missing.fresh && all.log.length > 40 && missing.log.length > 40 && readoutPlates(all.log) === 0 && readoutPlates(missing.log) === 0, `${all.log.length} and ${missing.log.length} rectangles`);
+  check('and every rectangle of it is on the screen', [all, missing].every((d) => d.log.every(([x, y, w, h]) => x >= 0 && y >= 0 && x + w <= VIEW_W && y + h <= VIEW_H)));
+  check('its buttons are the last level\'s: AGAIN and MENU, and it has no NEXT', all.on.map((t) => t.on).join() === 'again,menu' && missing.on.map((t) => t.on).join() === 'again,menu', all.on.map((t) => t.on).join());
+  const onward = draw(lastUi({ onward: 'Coldstore', nextOpen: true }));
+  check('and with a level after it they are NEXT, AGAIN and MENU, as the cleared panel has them', onward.on.map((t) => t.on).join() === 'next,again,menu', onward.on.map((t) => t.on).join());
+  const waiting = draw(lastUi({ ready: false }));
+  check('and are not targets until the shell takes them', waiting.on.length === 0);
+  const panel = draw({ ...base, state: 'cleared', since: 3, ready: true, run: run(null) });
+  check('the ordinary cleared panel still has its two buttons, and no readouts of play are taken from it', panel.on.map((t) => t.on).join() === 'again,menu');
+  check('a gap in the levels is said, and the whole is said otherwise: the two drawings differ', JSON.stringify(all.log) !== JSON.stringify(missing.log));
+  // Counted up, and cut with motion still: a second later the figures stand, and with motion still they stand at once.
+  const early = draw(lastUi({ since: 0.5, motion: 1 }));
+  const still = draw(lastUi({ since: 0.5, motion: 0 }));
+  const done = draw(lastUi({ since: 2, motion: 1 }));
+  const stillDone = draw(lastUi({ since: 2, motion: 0 }));
+  check('the last screen counts up over 1.6 seconds, and is the same drawing from then on, its flash over', JSON.stringify(early.log) !== JSON.stringify(done.log) && JSON.stringify(draw(lastUi({ since: 3.1 })).log) === JSON.stringify(draw(lastUi({ since: 5 })).log));
+  check('with motion still it has counted already and does not flash', JSON.stringify(still.log) === JSON.stringify(stillDone.log) && JSON.stringify(draw(lastUi({ since: 3.1, motion: 0 })).log) === JSON.stringify(draw(lastUi({ since: 3.35, motion: 0 })).log));
+  // The ordinary cleared panel is the drawing it was: its rectangles, summed, as the panel before the last screen drew them.
+  const sum = (log) => log.reduce((s, r) => (Math.imul(s ^ (r.join('|').split('').reduce((h, ch) => (Math.imul(h, 31) + ch.charCodeAt(0)) | 0, 7)), 16777619) >>> 0), 2166136261);
+  const clearedLog = (onward) => draw({ ...base, state: 'cleared', since: 3, ready: true, run: run(null), onward, nextOpen: !!onward });
+  // The sums of the drawing as it was before the last screen (main at 922976b).
+  const was = { none: 2297576587, next: 2600707280 };
+  const now = { none: sum(clearedLog(null).log), next: sum(clearedLog('Coldstore').log) };
+  check('the ordinary cleared panel, with and without a next level, is the drawing it was', now.none === was.none && now.next === was.next, `${now.none}, ${now.next}; was ${was.none}, ${was.next}`);
 }
 
 // The readouts lay out whatever the level's parts' pictures give, after the gems and the blooms

@@ -11,6 +11,7 @@ import { C, see } from './palette.js';
 import { drawText, textWidth, centred, eachCell } from './font.js';
 import { sprite, GEM, GEM_KEY, GOLD, GOLD_SMALL, GOLD_KEY, FLOWER, PLANT_KEY } from './draw.js';
 import { SHELL, PER_PAGE } from './shell.js';
+import { CURTAIN } from './curtain.js';
 import { drawScreen, drawEntry } from './settings-screen.js';
 
 // Every number of the screens' look, in canvas pixels and seconds of the shell's clock.
@@ -56,6 +57,21 @@ export const HUD = {
   clearGap: 8,
   nextW: 150,
   againW: 72,
+  // The curtain, the ending's climb: the dimmed column the list goes up, on the right, and where its lines
+  // sit in it; the bands that close over the top and the foot of the screen, how tall each is and how long they
+  // take to slide in; the height of a line of the list; and the SKIP button in the lower band.
+  curtainX: 296,
+  bandTop: 24,
+  bandFoot: 48,
+  bandTime: 0.8,
+  lineH: 19,
+  skipW: 110,
+  skipH: 34,
+  // The last screen, the whole game's: its panel, and how long its figures take to count up to their values.
+  lastW: 432,
+  lastY: 30,
+  lastH: 204,
+  lastCount: 1.6,
   // The readouts that parts give run along the top after the gems and the blooms, and onto a
   // second row under them when the first is full: on a phone they keep left of this, clear of
   // the buttons along the top right, and on a desk left of this.
@@ -590,7 +606,15 @@ function drawCleared(ctx, g, ui, targets) {
   sprite(ctx, FLOWER, x, fy + 1, false, PLANT_KEY);
   say(ctx, `${run.blooms}/${run.totals.blooms}`, x + 13, fy, run.blooms >= run.totals.blooms ? C.yellow : C.white, 2);
 
-  // The buttons, in a row along the foot of the panel.
+  clearedButtons(ctx, ui, run, py + ph - HUD.clearH - 8, targets);
+}
+
+// The cleared screen's row of buttons, its top at `by`: NEXT with the next level's name (none on the last level, and
+// shut with its padlock if it is not open), AGAIN and MENU, dim and doing nothing until `ui.ready`, each saying its key
+// on a desk. Shared by the panel and the last screen, so that the buttons are the shell's answers on either. Records
+// each, to be touched.
+function clearedButtons(ctx, ui, run, by, targets) {
+  const W = ctx.canvas.width;
   const ready = !!ui.ready;
   const last = !ui.onward;
   const shut = !last && ui.nextOpen === false;
@@ -602,7 +626,6 @@ function drawCleared(ctx, g, ui, targets) {
   ];
   const total = items.reduce((n, it) => n + it.w, 0) + gap * (items.length - 1);
   let bx = Math.round((W - total) / 2);
-  const by = py + ph - h - 8;
   for (const it of items) {
     const first = it === items[0];
     const can = ready && !(it.on === 'next' && shut);
@@ -621,7 +644,154 @@ function drawCleared(ctx, g, ui, targets) {
   }
 }
 
-// Everything on the readouts' layer for one frame. `ui` is what the shell knows: { state,
+// A clock with hours, which `clock` has none of: 1:37:42.6, or the plain one under an hour.
+const clockLong = (t) => {
+  if (!(t >= 3600)) return clock(t, true);
+  const m = Math.floor((t % 3600) / 60);
+  return `${Math.floor(t / 3600)}:${String(m).padStart(2, '0')}:${String(Math.floor(t % 60)).padStart(2, '0')}.${Math.floor((t % 1) * 10)}`;
+};
+
+// The curtain, the ending's climb: the game goes on behind it, with no readouts, and a list of every level's
+// result goes up a dimmed column on the right (`ui.curtain.scroll`, whole pixels: line i has its top at
+// `height - scroll + i * pitch`, as src/curtain.js has it), each line its number, name, best clock and medal, and the
+// line of the level just played this run's, with NEW BEST! or the best it beat. Two opaque bands close over the top
+// and the foot of the screen, and SKIP stands in the lower one, dim until the shell takes it (`ui.ready`). Records
+// SKIP, once it can be pressed, to be touched.
+function drawCurtain(ctx, ui, targets) {
+  const W = ctx.canvas.width;
+  const H = ctx.canvas.height;
+  const list = ui.list ?? [];
+  const scroll = Math.round(ui.curtain?.scroll ?? 0);
+  const pitch = CURTAIN.pitch;
+  const k = ease((ui.curtain?.t ?? 0) / HUD.bandTime);
+  ctx.fillStyle = see(C.pitch, 0.62);
+  ctx.fillRect(HUD.curtainX, 0, W - HUD.curtainX, H);
+  ctx.fillStyle = C.slate;
+  ctx.fillRect(HUD.curtainX, 0, 1, H);
+  const cx = HUD.curtainX + 10;
+  list.forEach((l, i) => {
+    const y = H - scroll + i * pitch;
+    if (y + HUD.lineH <= 0 || y >= H) return;
+    const mine = i === ui.chosen && ui.run;
+    const time = mine ? ui.run.time : l.time;
+    const done = time !== null && time !== undefined;
+    const medal = mine ? ui.run.medal : l.medal;
+    drawText(ctx, String(i + 1), cx, y + 1, mine ? C.yellow : C.steel);
+    drawMedal(ctx, done ? medal : null, cx, y + 8, 1);
+    say(ctx, l.name.toUpperCase(), cx + 22, y, mine ? C.yellow : done ? C.white : C.steel, 2);
+    const clocked = done ? clock(time, true) : '-:--.-';
+    drawText(ctx, clocked, cx + 22, y + 13, mine ? C.white : done ? C.sky : C.slate);
+    if (mine) {
+      const flash = ui.run.quicker && ui.motion !== 0 && (ui.curtain?.t ?? 0) % 0.5 < 0.25;
+      const best = ui.run.quicker ? 'NEW BEST!' : `BEST ${clock(ui.run.prev.time, true)}`;
+      drawText(ctx, best, cx + 22 + textWidth(clocked) + 6, y + 13, ui.run.quicker ? (flash ? C.white : C.yellow) : C.sky);
+    }
+  });
+
+  // The bands slide in from the edges, opaque, with a rim along their inner edges.
+  const top = Math.round(HUD.bandTop * k);
+  const foot = Math.round(HUD.bandFoot * k);
+  if (top > 0) {
+    ctx.fillStyle = C.pitch;
+    ctx.fillRect(0, 0, W, top);
+    ctx.fillStyle = C.slate;
+    ctx.fillRect(0, top - 1, W, 1);
+  }
+  if (foot > 0) {
+    ctx.fillStyle = C.pitch;
+    ctx.fillRect(0, H - foot, W, foot);
+    ctx.fillStyle = C.slate;
+    ctx.fillRect(0, H - foot, W, 1);
+  }
+  const ready = !!ui.ready;
+  const { skipW: w, skipH: h } = HUD;
+  const bx = Math.round((W - w) / 2);
+  const by = H - foot + Math.floor((HUD.bandFoot - h) / 2);
+  if (foot > 0) {
+    button(ctx, bx, by, w, h, { lit: ready, dim: !ready });
+    word(ctx, 'SKIP', bx, by, w, h, ready ? C.yellow : C.steel);
+    if (!ui.touch) keyTag(ctx, 'ENTER', bx, by, w, ready ? C.silver : C.slate);
+  }
+  if (ready && foot >= HUD.bandFoot) targets.push(reach('skip', bx, by, w, h));
+}
+
+// The last screen, the whole game's, in place of the cleared panel on the last level that has an ending: the
+// bests added up, every level's medal in a row (this one's number lit), this run's clock and whether it is a new
+// best, what was taken of how many (yellow when whole), and the cleared panel's own row of buttons. Its figures
+// count up over `HUD.lastCount` seconds, and with motion still stand at their values.
+function drawLast(ctx, ui, targets) {
+  const run = ui.run;
+  const last = run.last;
+  const W = ctx.canvas.width;
+  const H = ctx.canvas.height;
+  const list = ui.list ?? [];
+  const k = ease(ui.since / HUD.slideTime);
+  const up = ui.motion === 0 ? 1 : ease(ui.since / HUD.lastCount);
+  ctx.fillStyle = see(C.pitch, (0.55 * k).toFixed(3));
+  ctx.fillRect(0, 0, W, H);
+  const { lastW: pw, lastH: ph } = HUD;
+  const px = Math.round((W - pw) / 2);
+  const py = Math.round(HUD.lastY + (1 - k) * HUD.slide);
+  ctx.fillStyle = see(C.night, 0.94);
+  ctx.fillRect(px, py, pw, ph);
+  ctx.fillStyle = C.slate;
+  ctx.fillRect(px, py, pw, 1);
+  ctx.fillRect(px, py + ph - 1, pw, 1);
+  ctx.fillRect(px, py, 1, ph);
+  ctx.fillRect(px + pw - 1, py, 1, ph);
+  ctx.fillStyle = C.deep;
+  ctx.fillRect(px + 1, py + 1, pw - 2, 22);
+  say(ctx, 'THE WORKS RUN', Math.round((W - textWidth('THE WORKS RUN', 3)) / 2), py + 5, C.lime, 3);
+  const all = last.sum.cleared >= last.sum.of;
+  centred(ctx, all ? `ALL ${last.sum.of} LEVELS CLEAR` : `${last.sum.cleared} OF ${last.sum.of} LEVELS CLEAR`, py + 29, all ? C.sky : C.white);
+
+  // Every level's medal, with its number under it; this one's lit. An empty outline is a level with no clock.
+  const n = Math.max(1, list.length);
+  const gap = Math.min(24, Math.floor((pw - 16) / n));
+  const mx0 = Math.round((W - gap * n) / 2);
+  list.forEach((l, i) => {
+    const x = mx0 + i * gap + Math.floor((gap - 14) / 2);
+    const mine = i === ui.chosen;
+    const medal = mine ? run.medal : l.medal;
+    const done = mine || (l.time !== null && l.time !== undefined);
+    drawMedal(ctx, done ? medal : null, x, py + 40, 2);
+    const num = String(i + 1);
+    drawText(ctx, num, x + 7 - Math.round(textWidth(num) / 2), py + 63, mine ? C.white : C.steel);
+    if (mine) {
+      ctx.fillStyle = C.yellow;
+      ctx.fillRect(x + 4, py + 70, 6, 1);
+    }
+  });
+
+  // This run's clock and its best, and the bests added up.
+  const lx = px + 24;
+  drawText(ctx, 'THIS RUN', lx, py + 78, C.steel);
+  say(ctx, clock(run.time * up, true), lx, py + 87, C.white, 3);
+  const best = run.quicker ? 'NEW BEST!' : `BEST ${clock(run.prev.time, true)}`;
+  const flash = run.quicker && ui.motion !== 0 && ui.since % 0.5 < 0.25 && ui.since < 3;
+  say(ctx, best, lx, py + 106, run.quicker ? (flash ? C.white : C.yellow) : C.sky, 1);
+  drawText(ctx, 'ALL LEVELS', lx, py + 120, C.steel);
+  say(ctx, clockLong(last.sum.time * up), lx, py + 129, C.white, 3);
+  drawText(ctx, all ? 'BEST OF EACH LEVEL, ADDED' : 'BEST OF EACH CLEARED LEVEL, ADDED', lx, py + 148, C.sky);
+
+  // What was taken, of how many.
+  const rx = px + 250;
+  [
+    ['GEMS', last.gems],
+    ['GOLDEN', last.golden],
+    ['BLOOMS', last.blooms],
+    ['GOLD MEDALS', last.medals],
+  ].forEach(([label, c], i) => {
+    const y = py + 80 + i * 18;
+    drawText(ctx, label, rx, y + 5, C.steel);
+    say(ctx, `${Math.floor(c.got * up)}/${c.of}`, rx + 84, y, c.of > 0 && c.got >= c.of ? C.yellow : C.white, 2);
+  });
+  clearedButtons(ctx, ui, run, py + ph - HUD.clearH - 8, targets);
+}
+
+// Everything on the readouts' layer for one frame. In the curtain `ui.curtain` is `{ t, of, scroll }` and `ui.list` the levels'
+// results; a cleared `ui.run` with a `last` is the whole game's: `{ sum: { time, cleared, of }, gems: { got, of }, blooms, golden, medals }`.
+// `ui` is what the shell knows: { state,
 // clock, since, ready, touch, muted, full, best, medal, medals, totals, reach, split, splits,
 // against, run, levels, list, top, shutAt, chosen, onward, nextOpen, found }, where `found` is the names of the gifts ever
 // found, and `best.gold` and `run.gold` say whether the golden gem was ever found and found in
@@ -638,6 +808,9 @@ export function drawHud(ctx, g, ui, pictures = PICTURES) {
     drawTitle(ctx, ui, targets, pictures);
     return targets;
   }
+  // The ending has no readouts under it: the curtain, and the last screen that follows it.
+  if (state === 'curtain') return (drawCurtain(ctx, ui, targets), targets);
+  if (state === 'cleared' && ui.run?.last) return (drawLast(ctx, ui, targets), targets);
   readouts(ctx, g, ui, pictures);
   if (state === 'paused') drawPause(ctx, g, ui, targets);
   else if (state === 'cleared') drawCleared(ctx, g, ui, targets);
