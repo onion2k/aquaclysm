@@ -20,6 +20,7 @@ import * as KINDS from '../src/parts/index.js';
 import { T } from '../src/tuning.js';
 import { createFx } from '../src/fx.js';
 import { createCamera } from '../src/camera.js';
+import { createCurtain, CURTAIN } from '../src/curtain.js';
 import * as lightsModule from '../src/lights.js';
 
 const { collectLights, MAX_LIGHTS, LIGHT_FLOATS } = lightsModule;
@@ -383,6 +384,129 @@ check('the game runs the same with none of it there', first.state === bare.state
   }
   check('the view stays inside the level in every corner at full shake', !bad, bad);
   check('a shake in the open moves the view', moved > 8, `${moved} places`);
+}
+
+// The camera, handed a corner (the ending's climb), is exactly there, in whole pixels inside the level at every
+// step, with the shake still decaying over it and without one; handed none it is what it was.
+{
+  const game = createGame(madeUpLevel());
+  const run = (corners, shake) => {
+    const camera = createCamera(VIEW_W, VIEW_H, SIZE);
+    Object.assign(game.player, { x: 100, y: 200, vx: 0, vy: 0 });
+    camera.reset();
+    camera.follow(game, dt);
+    let bad = '';
+    let moved = false;
+    for (let i = 0; i < 400; i++) {
+      if (shake && i % 50 === 0) for (let k = 0; k < 10; k++) camera.event({ type: 'doorOpen' }, game);
+      const at = corners(i);
+      camera.follow(game, dt, at);
+      const v = camera.view();
+      const maxX = SIZE.pxW - VIEW_W;
+      const maxY = SIZE.pxH - VIEW_H;
+      const wantX = Math.min(maxX, Math.max(0, at.x));
+      const wantY = Math.min(maxY, Math.max(0, at.y));
+      if (!(Number.isInteger(v.x) && Number.isInteger(v.y) && v.x >= 0 && v.y >= 0 && v.x <= maxX && v.y <= maxY)) bad ||= `step ${i}: view ${v.x},${v.y}`;
+      if (!shake && (v.x !== Math.round(wantX) || v.y !== Math.round(wantY))) bad ||= `step ${i}: view ${v.x},${v.y} for corner ${at.x},${at.y}`;
+      if (shake && (Math.abs(v.x - wantX) > 6 || Math.abs(v.y - wantY) > 6)) bad ||= `step ${i}: shaken view ${v.x},${v.y} further than 6 from ${wantX},${wantY}`;
+      if (shake && (v.x !== Math.round(wantX) || v.y !== Math.round(wantY))) moved = true;
+      if (!camera.placed) bad ||= 'not placed';
+    }
+    return { bad, moved };
+  };
+  const ride = (i) => ({ x: 20 + i * 0.37, y: SIZE.pxH - VIEW_H - i * 1.3 });
+  const calm = run(ride, false);
+  const shaken = run(ride, true);
+  const outside = run((i) => (i < 200 ? { x: -400 + i, y: -900 } : { x: SIZE.pxW + 900, y: SIZE.pxH + 900 - i }), false);
+  check('handed a corner, the view is that corner in whole pixels inside the level at every step', !calm.bad, calm.bad);
+  check('handed a corner, a shake still moves the view over it, within a few pixels, whole and inside the level', !shaken.bad && shaken.moved, shaken.bad || `moved ${shaken.moved}`);
+  check('a corner outside the level is cut to the level', !outside.bad, outside.bad);
+  // Handed none it is what it was: a fixed script, its trace summed, as the old camera gave it.
+  const trace = (explicitNull) => {
+    const camera = createCamera(VIEW_W, VIEW_H, SIZE);
+    const g = createGame(madeUpLevel());
+    let sum = 0;
+    for (let i = 0; i < 900; i++) {
+      Object.assign(g.player, { x: 80 + ((i * 7) % 700), y: 120 + ((i * 3) % 300), vx: ((i % 40) - 20) * 6, vy: ((i % 30) - 10) * 30, facing: i % 90 < 45 ? 1 : -1 });
+      if (i % 60 === 0) camera.event({ type: 'land', speed: 100 + (i % 180) }, g);
+      if (i % 75 === 0) camera.event({ type: 'doorOpen' }, g);
+      if (explicitNull) camera.follow(g, dt, null);
+      else camera.follow(g, dt);
+      const v = camera.view();
+      sum = (sum * 31 + v.x * 7 + v.y * 13 + Math.round(camera.shake * 1000)) % 1000003;
+    }
+    return sum;
+  };
+  // The sum of this script's views and shakes from the camera as it was before it could be sent a corner (main at 922976b).
+  const was = 68091;
+  check('handed none, or null, the view is step for step what it was', trace(false) === trace(true) && trace(false) === was, `${trace(false)}, ${trace(true)}, was ${was}`);
+}
+
+// The curtain's line: bounded, ending at its end, never going back, the same twice, and its list a whole number
+// of pixels that never goes back. It is handed seconds and reads no clock or chance (the guard above).
+{
+  const view = { w: VIEW_W, h: VIEW_H };
+  const from = { x: 12, y: SIZE.pxH - VIEW_H };
+  const to = { x: 150, y: 4 };
+  const make = () => createCurtain({ from, to, size: SIZE, view, lines: 17 });
+  // It asks the language for no chance and the machine for no time, as the storm does not.
+  Math.random = forbid('Math.random');
+  Date.now = forbid('Date.now');
+  performance.now = forbid('performance.now');
+  let cur, twin;
+  try {
+    cur = make();
+    twin = make();
+    for (let i = 0; i < 600; i++) (cur.at(i * dt), cur.scroll(i * dt), cur.done(i * dt));
+  } finally {
+    Math.random = real.random;
+    Date.now = real.now;
+    performance.now = real.perf;
+  }
+  let bad = '';
+  let back = '';
+  let last = null;
+  let lastScroll = -1;
+  let same = true;
+  const maxX = SIZE.pxW - VIEW_W;
+  const maxY = SIZE.pxH - VIEW_H;
+  const n = Math.ceil((cur.of + 3) / dt);
+  for (let i = 0; i <= n; i++) {
+    const t = i * dt;
+    const p = cur.at(t);
+    const q = twin.at(t);
+    if (p.x !== q.x || p.y !== q.y || cur.scroll(t) !== twin.scroll(t)) same = false;
+    if (!(p.x >= 0 && p.x <= maxX && p.y >= 0 && p.y <= maxY && p.y >= to.y - 1e-9 && p.y <= from.y + 1e-9 && p.x >= from.x - 1e-9 && p.x <= to.x + 1e-9)) bad ||= `at ${t.toFixed(2)}: ${p.x},${p.y}`;
+    if (last && (p.y > last.y + 1e-9 || p.x < last.x - 1e-9)) back ||= `at ${t.toFixed(2)}: ${p.x},${p.y} after ${last.x},${last.y}`;
+    const sc = cur.scroll(t);
+    if (!Number.isInteger(sc) || sc < lastScroll) back ||= `scroll ${sc} after ${lastScroll} at ${t.toFixed(2)}`;
+    last = p;
+    lastScroll = sc;
+  }
+  const start = cur.at(0);
+  const end = cur.at(cur.of);
+  check('the curtain begins at the corner it was given and ends at the corner it was sent to', start.x === from.x && start.y === from.y && end.x === to.x && end.y === to.y, `${start.x},${start.y} to ${end.x},${end.y}`);
+  check('the curtain\'s line stays on the straight line between them, inside the level', !bad, bad);
+  check('the curtain never goes back: the view, and the list, only go on', !back, back);
+  check('the curtain is the same twice over the same seconds', same);
+  check('the curtain is as long as its climb at its speed, eased, and then its hold', cur.of > Math.hypot(to.x - from.x, to.y - from.y) / CURTAIN.speed + CURTAIN.hold && cur.of < Math.hypot(to.x - from.x, to.y - from.y) / CURTAIN.speed + CURTAIN.ease + CURTAIN.hold + 1e-9, `${cur.of.toFixed(2)} s`);
+  check('it is done at its length and not before', cur.done(cur.of) && !cur.done(cur.of - 0.01) && !cur.done(0) && cur.at(cur.of + 50).y === to.y && cur.at(-5).y === from.y);
+  // The list: its first line comes in as the climb begins, its last is in the middle of the column as it ends.
+  const top = (i, t) => VIEW_H - cur.scroll(t) + i * CURTAIN.pitch;
+  check('the first line is at the foot of the screen as the climb begins, and the last is in its middle as it ends', top(0, 0) === VIEW_H && top(16, cur.of) === Math.round(VIEW_H / 2), `${top(0, 0)}, ${top(16, cur.of)}`);
+  check('the climb eases in and out: slower in its first second than its middle, and at rest at its ends', cur.at(1).y > from.y - 36 * 1 && Math.abs(cur.at(0).y - cur.at(0.01).y) < 0.2 * Math.abs(cur.at(cur.of / 2).y - cur.at(cur.of / 2 + 0.01).y));
+  const fixed = createCurtain({ from: { x: 5, y: 5 }, to: { x: -90, y: SIZE.pxH + 900 }, size: SIZE, view, lines: 0 });
+  const e = fixed.at(fixed.of);
+  check('a corner sent outside the level is clamped to it, and a list of no lines does not scroll', e.x === 0 && e.y === maxY && fixed.scroll(fixed.of) === 0, `${e.x},${e.y}`);
+  const still = createCurtain({ from: to, to, size: SIZE, view, lines: 3 });
+  check('a curtain that goes nowhere is eased over its time all the same, and is done', still.at(1).x === to.x && still.scroll(still.of) > 0 && still.done(still.of));
+  let threw = false;
+  try {
+    createCurtain({ from, to, view, lines: 1 });
+  } catch {
+    threw = true;
+  }
+  check('a curtain with no size for the level throws, as the camera does', threw);
 }
 
 // The camera looks ahead of the player and eases there.

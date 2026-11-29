@@ -84,6 +84,8 @@ function install() {
       game: game.createGame(L),
       sensors: new Float32Array(game.PROBES * 4),
       sound: sound.buildSound(ctx),
+      // Where the sound is heard from, in level pixels, when it is not the player's place (null: as it always was).
+      ear: null,
       PROBE: game.PROBE,
       TILE: level.TILE,
       // The parts of the made-up game, found by kind as a tool may: every one of a kind, the first
@@ -135,7 +137,7 @@ function install() {
       const events = step(t, i) ?? [];
       const before = picture(stage.game);
       for (const e of events) stage.sound.event(e, stage.game);
-      stage.sound.update(stage.game, stage.sensors, DT);
+      stage.sound.update(stage.game, stage.sensors, DT, stage.ear);
       if (picture(stage.game) !== before) wrote++;
       voices = Math.max(voices, stage.sound.voices());
       if (i + 1 < steps) ctx.suspend((i + 1) * DT).then(() => tick(i + 1));
@@ -216,6 +218,26 @@ function install() {
     water: (x, y) => (s) => (t) => {
       s.at(x, y);
       if (t >= 0.5) s.flow(s.one('wheel').slot, 900, 0, 30000);
+    },
+
+    // The same, with the player left where they are and the sound heard from `ear`, `{ x, y }` (or from nowhere
+    // in particular, null, which is the player's place): the ending's camera climbs on its own.
+    earWater: (stand, ear) => (s) => (t) => {
+      s.at(stand.x, stand.y);
+      s.ear = ear;
+      if (t >= 0.5) s.flow(s.one('wheel').slot, 900, 0, 30000);
+    },
+
+    // The player under water, or not, heard from `ear` or from themselves.
+    earJet: (wet, ear) => (s) => (t) => {
+      Object.assign(s.game.player, { thrusting: t >= 0.5, fuel: 1, wet });
+      s.ear = ear;
+    },
+
+    // A splash at a place, half a second in, heard from `ear` while the player stands at the start.
+    earSplash: (at, ear) => (s) => (t, i) => {
+      s.ear = ear;
+      if (i === 30) return [{ type: 'splash', x: at.x, y: at.y, speed: 240 }];
     },
 
     // The made-up level with two wheels: water going through one of them, heard from a place.
@@ -530,6 +552,46 @@ try {
   check('and is quieter from far off', far.rms < near.rms - 12, `${f(far.rms)} dB from the start`);
   check('and comes from its side', leftOf.right > leftOf.left + 3 && rightOf.left > rightOf.right + 3, `left of it: L ${f(leftOf.left)} R ${f(leftOf.right)}; right of it: L ${f(rightOf.left)} R ${f(rightOf.right)}`);
   for (const n of ['low', 'under', 'far', 'leftOf', 'rightOf', 'near', 'jet']) await read((n) => hear.drop(n), n);
+
+  // The ear: the player is left at the start and the sound is heard from somewhere else, as the ending's view
+  // climbs on its own. What is heard follows the ear and not the player; with none it is as it was.
+  {
+    const stand = { x: start.x, y: start.y };
+    await take('earNear', 3, 'earWater', stand, { x: wheel.cx, y: wheel.cy });
+    await take('earFar', 3, 'earWater', stand, { x: start.x, y: start.y });
+    await take('earLeft', 3, 'earWater', stand, { x: wheel.cx - 120, y: wheel.cy });
+    await take('earRight', 3, 'earWater', stand, { x: wheel.cx + 120, y: wheel.cy });
+    const [eNear, eFar, eLeft, eRight] = await Promise.all(['earNear', 'earFar', 'earLeft', 'earRight'].map((n) => measure(n, 'idle', 1, 3)));
+    check('with an ear beside the wheel and the player at the start, the water is heard beside it', eNear.rms > HEARD + 6, `${f(eNear.rms)} dB over the bed`);
+    check('and is quieter with the ear where the player is, far off', eFar.rms < eNear.rms - 12, `${f(eFar.rms)} dB`);
+    check('and comes from its side of the ear', eLeft.right > eLeft.left + 3 && eRight.left > eRight.right + 3, `ear left of it: L ${f(eLeft.left)} R ${f(eLeft.right)}; ear right of it: L ${f(eRight.left)} R ${f(eRight.right)}`);
+    // With no ear, a render is what it was; and an ear at the player is the same as none.
+    await take('noEar', 3, 'earWater', stand, null);
+    await take('oldWay', 3, 'water', start.x, start.y);
+    const same = await measure('noEar', 'oldWay', 1, 3);
+    const plain = await measure('noEar', null, 1, 3);
+    const gap = same.rms - plain.rms;
+    check('with no ear the render is the render without the argument, as before: a difference no more than the file says two renders differ by', same.peak < 1e-3 && (!Number.isFinite(gap) || gap < -60), `${f(gap)} dB under the take, peak ${same.peak.toExponential(2)}`);
+    await take('earOnPlayer', 3, 'earWater', stand, { x: start.x, y: start.y });
+    const atPlayer = await measure('earOnPlayer', 'noEar', 1, 3);
+    check('an ear at the middle of the player is the player\'s own place', atPlayer.peak < 1e-3, `peak of the difference ${atPlayer.peak.toExponential(2)}, ${f(atPlayer.rms - plain.rms)} dB under the take`);
+    // A one-shot is placed by the ear too.
+    const at = { x: wheel.cx, y: wheel.cy };
+    await take('shotNear', 3, 'earSplash', at, at);
+    await take('shotFar', 3, 'earSplash', at, { x: wheel.cx + 700, y: wheel.cy });
+    await take('shotLeft', 3, 'earSplash', at, { x: wheel.cx + 120, y: wheel.cy });
+    await take('shotRight', 3, 'earSplash', at, { x: wheel.cx - 120, y: wheel.cy });
+    const [sNear, sFar, sLeft, sRight] = await Promise.all(['shotNear', 'shotFar', 'shotLeft', 'shotRight'].map((n) => measure(n, 'idle', 0.4, 1.5)));
+    check('a one-shot is loud with the ear beside it and quieter with the ear far off', sNear.rms > HEARD + 3 && sFar.rms < sNear.rms - 3, `${f(sNear.rms)} dB beside, ${f(sFar.rms)} dB 700 pixels off`);
+    check('and comes from its side of the ear', sLeft.left > sLeft.right + 1 && sRight.right > sRight.left + 1, `ear right of it: L ${f(sLeft.left)} R ${f(sLeft.right)}; ear left of it: L ${f(sRight.left)} R ${f(sRight.right)}`);
+    // Under water the top comes off everything; with an ear it is open whatever the player is in.
+    await take('wetNoEar', 3, 'earJet', 1, null);
+    await take('wetEar', 3, 'earJet', 1, { x: start.x + 200, y: start.y });
+    await take('dryNoEar', 3, 'earJet', 0, null);
+    const [wetNo, wetEar, dryNo] = await Promise.all([measure('wetNoEar', null, 0.7, 3), measure('wetEar', null, 0.7, 3), measure('dryNoEar', null, 0.7, 3)]);
+    check('with an ear the sound is not muffled by the player being under water', wetNo.bright < dryNo.bright - 12 && wetEar.bright > wetNo.bright + 12, `brightness ${f(dryNo.bright)} dB dry, ${f(wetNo.bright)} dB under, ${f(wetEar.bright)} dB under with an ear`);
+    for (const n of ['earNear', 'earFar', 'earLeft', 'earRight', 'noEar', 'oldWay', 'earOnPlayer', 'shotNear', 'shotFar', 'shotLeft', 'shotRight', 'wetNoEar', 'wetEar', 'dryNoEar']) await read((n) => hear.drop(n), n);
+  }
 
   // Two wheels, in a made-up level that is level one with a second wheel far to the left of the
   // first: water through either one is heard where that one is, louder beside it than beside the

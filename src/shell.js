@@ -125,6 +125,9 @@ const QUIET = /^(Shift|Control|Alt|Meta|OS|Tab|CapsLock|F\d+|Audio|Media|Launch|
 // column across, a row up or down. The keys that play, and that go on from the cleared screen.
 const MOVES = { ArrowLeft: -1, KeyA: -1, ArrowRight: 1, KeyD: 1, ArrowUp: -SHELL.columns, KeyW: -SHELL.columns, ArrowDown: SHELL.columns, KeyS: SHELL.columns };
 const PLAY = new Set(['Enter', 'NumpadEnter', 'Space']);
+// The keys that skip the curtain, the ending's climb: and no others, a control pressed again a moment after
+// the win is not a wish to lose it.
+const SKIP = new Set(['Enter', 'NumpadEnter', 'Space', 'Escape']);
 const ONWARD = new Set(['Enter', 'NumpadEnter', 'Space', 'KeyN']);
 // The pause's keys: these go on, R starts again, Q goes back to the menu.
 const RESUME = new Set(['Escape', 'KeyP', 'Enter', 'NumpadEnter']);
@@ -178,6 +181,7 @@ export function createShell(state = 'title', levels = 1, chosen = 0, open = null
       return null;
     }
     if (s.state === 'paused') return RESUME.has(code) ? 'resume' : code === 'KeyR' ? 'restart' : code === 'KeyQ' ? 'menu' : null;
+    if (s.state === 'curtain') return s.ready && SKIP.has(code) ? 'skip' : null;
     if (s.state === 'cleared') {
       if (!s.ready) return null;
       if (ONWARD.has(code)) return first();
@@ -234,7 +238,10 @@ export function createShell(state = 'title', levels = 1, chosen = 0, open = null
     start: () => s.state === 'title' && s.isOpen(s.chosen) && to('playing'),
     pause: () => s.state === 'playing' && to('paused'),
     resume: () => s.state === 'paused' && to('playing'),
-    clear: () => s.state === 'playing' && to('cleared'),
+    // The curtain: the ending's climb, in place of the cleared screen when the level has one, which it
+    // is followed by (`clear`). In it the keys are the shell's alone (`answer`), and the game steps on.
+    curtain: () => s.state === 'playing' && to('curtain'),
+    clear: () => (s.state === 'playing' || s.state === 'curtain') && to('cleared'),
     // A new run from anywhere but the title, which only `start` leaves.
     again: () => s.state !== 'title' && to('playing'),
     // Back to the title from the pause or the cleared screen, the level that was being played left
@@ -248,7 +255,7 @@ export function createShell(state = 'title', levels = 1, chosen = 0, open = null
     unscreen: () => !!s.settings && !(s.settings = null),
     // Whether the cleared screen has stood long enough for its buttons to be taken.
     get ready() {
-      return s.state !== 'cleared' || s.since >= SHELL.clearedHold;
+      return (s.state !== 'cleared' && s.state !== 'curtain') || s.since >= SHELL.clearedHold;
     },
     // Whether the cleared screen's NEXT may be taken: there is a next level and it is open.
     get nextOpen() {
@@ -257,7 +264,8 @@ export function createShell(state = 'title', levels = 1, chosen = 0, open = null
     // What a freshly pressed key asks for: on the title `{ choose: i }` (the highlight moved to the
     // level at that place), 'start' or 'shut' (a start asked of a level that is shut, which the title
     // answers by saying what opens it); in play 'pause' or 'restart'; on the pause 'resume',
-    // 'restart' or 'menu'; on the cleared screen 'onward', 'again' or 'menu'; 'settings' (O on the
+    // 'restart' or 'menu'; on the cleared screen 'onward', 'again' or 'menu'; in the curtain 'skip' (Enter, Space or Escape, once it has stood
+    // as long as the cleared screen's hold) and nothing else; 'settings' (O on the
     // title or the pause), 'mute', 'fullscreen' or null; and while the settings screen is open, what
     // it says a key means (`screenKey` in src/settings-screen.js). It changes nothing: the caller
     // does what is asked.
@@ -287,6 +295,7 @@ export function createShell(state = 'title', levels = 1, chosen = 0, open = null
       if (s.state === 'playing') return button === 'start' ? 'pause' : null;
       if (s.state === 'paused') return button === 'a' || button === 'b' || button === 'start' ? 'resume' : button === 'x' ? 'restart' : button === 'y' ? 'menu' : null;
       if (s.state === 'title') return button === 'a' || button === 'start' || Object.hasOwn(PAD_MOVES, button) ? answer(PAD_KEYS[button] ?? 'Enter') : null;
+      if (s.state === 'curtain') return s.ready && (button === 'a' || button === 'b' || button === 'start') ? 'skip' : null;
       if (s.state === 'cleared') return button === 'a' || button === 'start' ? answer('Enter') : button === 'x' ? answer('KeyR') : button === 'b' || button === 'y' ? answer('Escape') : null;
       return null;
     },
@@ -313,6 +322,7 @@ export function createShell(state = 'title', levels = 1, chosen = 0, open = null
       if (on === 'menu') return (st === 'paused' || (st === 'cleared' && s.ready)) ? 'menu' : null;
       if (on === 'next') return st === 'cleared' && s.ready && nextOpen() ? 'onward' : null;
       if (on === 'again') return st === 'cleared' && s.ready ? 'again' : null;
+      if (on === 'skip') return st === 'curtain' && s.ready ? 'skip' : null;
       if (on === 'mute') return 'mute';
       if (on === 'full') return st === 'paused' ? 'fullscreen' : null;
       return null;
