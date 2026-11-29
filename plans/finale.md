@@ -44,7 +44,7 @@ Decided by me, each sayable no:
 - [x] R. The ride's rule: the keel, a gift that lets a stream carry a standing body (2026-11-27)
 - [x] L17. Sluice: up, then the ride down (2026-11-28)
 - [x] S. The slow machine: the full check, and eleven to seventeen played on the CPU adapter (2026-11-29)
-- [x] E. The user plays Sluice, and says whether the game gets an ending (2026-11-29: played, and no ending asked for)
+- [x] E. The user plays Sluice, and says whether the game gets an ending (2026-11-29: played; an ending asked for the same day, and planned apart in `plans/ending.md`)
 
 W is the planning session's. T is built first and lands alone. L12, K, C, H and M are then built side by side, each by a `builder`
 on Sonnet in a worktree and a port of its own, each writing scratch files under a name of its own; **a count that decides a bar is
@@ -403,7 +403,7 @@ gets an ending. If yes, two or three mock pictures are shown first and it is pla
 
 - **Done 2026-11-29.** The user's words: "I've played Sluice and it works nicely. I think that means the game content is complete. Clean up all the old branches and worktrees. I'll accept the two faults." No session of that play is in `recordings/` (the newest there is of
   2026-11-28, of the unfinished level), so it was not read with `tools/watch.mjs`: where it was played is not known here, and the live site keeps no recording.
-  **No ending was asked for and none is built:** that is read from "the game content is complete", and is the user's to say otherwise. **The two faults accepted**
+  **No ending was asked for and none is built:** that is read from "the game content is complete", and is the user's to say otherwise. **Said otherwise the same day:** asked, the user answered "Plan an ending", was shown three mock pictures and chose the third, the curtain call, which is `plans/ending.md`. **The two faults accepted**
   are the session reader's, left as they are: `tools/watch/picture.js` draws every tall level 180 by 64, and the report says "the first vine grown: passed over"
   of a player who climbs on before the vine's last tile has grown. The worktree the unfinished level was played from (`l17-try`, at `2cc5ff8`) was removed that
   day; no branch but `main` is left, here or at `origin`.
