@@ -116,9 +116,9 @@ const RULES = [
 
   // The page round the game: menus, settings, the loading picture, touch and pad, the panel.
   [/^index\.html$|^manifest\.json$|^icons\/|^art\/|^src\/(?:hud|shell|settings-screen|settings|loading|panel)\.js$/, () => ['page'], 'the page round the game'],
-  // The ending's climb (plans/ending.md): the curtain's line, which the quick check holds in Node (`sparks`, which has no page and so no name in
-  // the catalogue) and the page round it, and the last level, whose end it is the camera's and the list's to show.
-  [/^src\/curtain\.js$/, () => ['page', 'sparks', 'play:seventeen'], "the ending's curtain"],
+  // The ending's climb (plans/ending.md): the curtain's line is held in Node by `tools/sparks.mjs`, which the quick check runs and which
+  // so has no name here; what it asks for beside that is the page round it, and the play of the last level, whose end it is.
+  [/^src\/curtain\.js$/, () => ['page', 'play:seventeen'], "the ending's curtain"],
   [/^src\/sound\.js$/, () => ['hear', 'house', 'settings', 'pad'], 'the sound'],
 
   // The tools that are checks answer for themselves; the ones the quick check runs, and the ones
