@@ -1,6 +1,6 @@
 # The ending: the curtain call, and the last screen
 
-State: building, part 1 of 5.
+State: building, part 2 of 5 (part 1 landed 2026-11-29).
 
 Agreed by the user in plan mode on 2026-11-29, drawn up that day from `main` at `c095a29` on Fable 5.2 (the house rule says a plan is
 made on `opus`; the session cannot change its model, said so, and the user did not switch). It follows `plans/finale.md`, which is done.
@@ -46,7 +46,7 @@ through to the playing answers for a state it does not know; and "the last of th
 ## Parts, in the order they are built
 
 - [x] W. Written down (2026-11-29)
-- [ ] 1. The pieces: the curtain's rule, a camera that can be sent, a fifth state, the two drawings, the ear
+- [x] 1. The pieces: the curtain's rule, a camera that can be sent, a fifth state, the two drawings, the ear (2026-11-29)
 - [ ] 2. The last screen, wired
 - [ ] 3. The curtain, wired
 - [ ] 4. The user watches it, and hears it
@@ -182,3 +182,24 @@ with five on 2026-11-15; an estimate of 60 to 90).
 screen; SKIP, AGAIN and MENU each do what they say; with motion still it cuts; level sixteen's cleared screen is what it was;
 `node tools/house.mjs`, `settings`, `phone`, `pad`, `sparks`, `drawn`, `hear` green; the play of seventeen green as above; pictures
 of the curtain's start, middle and end and of the last screen at both sizes, each looked at; the live site read after the deploy.
+
+## Done: part 1 (2026-11-29)
+
+Built by a `builder` on Sonnet in a worktree (`34f1b0d`, `8c7834d`), replayed and merged by the session that planned it. Nothing of it
+is reached by the page yet. `npm run land` green on the branch twice (the builder's, 40 min 25 s; the replay, 36 min 46 s: the quick
+check, the page checks, hear, lens, tall, mixing and the play of seventeen, won at 696.6 and 708.0 s). Each new check was seen failing
+on `922976b` first: three in `tools/sparks.mjs`, the shell's in `tools/house.mjs` (`c.curtain is not a function`), fourteen in
+`tools/drawn.mjs`, six in `tools/hear.mjs`.
+
+- **As built, where the plan gave no number:** `CURTAIN.ease` 3 s, so the climb is its distance over 36 and 3 s more, then 2 s held;
+  `pitch` 28. `createCurtain` also gives `end` (the clamped corner, for a cut) and `most` (how far the list goes up).
+- **`ui.curtain` is `{ t, of, scroll }`,** and `src/hud.js` reads the pitch from `CURTAIN` itself.
+- **The last screen says** THIS RUN and ALL LEVELS over its two clocks, and `BEST OF EACH LEVEL, ADDED`, or `BEST OF EACH CLEARED
+  LEVEL, ADDED` when one is missing. The curtain's top band has no words.
+- **A level cleared with no medal and a level never cleared are the same empty outline** in the last screen's row; in the list the
+  second is greyed and has no clock. Looked at again in part 2.
+- **`shell.again()` from `'curtain'` is `'playing'`,** as from anywhere but the title, and the shell's check holds it.
+- **Left for part 3:** the curtain's numbers are not on the tuning panel (`knobs` in `src/main.js` and `FILES` in `src/panel.js`).
+- **The ear, measured and not heard:** with the player left at the start and the ear moved, the wheel's water reads -20.7 dB
+  with the ear beside it and -43.9 with the ear far off (as `tools/hear.mjs` prints them), and comes from the side it is on; with no ear the render differs from the old by 1.56e-7 at the most.
+- **Seen only as stills** drawn by a canvas of rectangles over a made-up backdrop, never in a page.
