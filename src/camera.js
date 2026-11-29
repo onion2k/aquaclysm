@@ -104,24 +104,35 @@ export function createCamera(viewW, viewH, size) {
         knock(CAM.shakes[e.type]);
       }
     },
-    follow(game, dt) {
+    // `at`, a corner `{ x, y }` in level pixels, sends the view exactly there (cut to the level, no
+    // lead and no ease): the ending's climb is the game's and not the player's. The shake, the lurch
+    // and the rumble go on as ever over it. With none, the view follows the player.
+    follow(game, dt, at = null) {
       const p = game.player;
       clock += dt;
 
-      // The lead is eased by itself, apart from the view, so a turn swings the view round
-      // rather than snapping it, and the view can still keep up with a fast fall.
-      const k = Math.min(1, CAM.leadEase * dt);
-      const wantX = p.facing * CAM.leadFacing + p.vx * CAM.leadSpeed;
-      const wantY = clamp(p.vy * CAM.leadVertical, -CAM.leadUp, CAM.leadDown);
-      leadX = c.placed ? leadX + (wantX - leadX) * k : 0;
-      leadY = c.placed ? leadY + (wantY - leadY) * k : 0;
+      if (at && Number.isFinite(at.x) && Number.isFinite(at.y)) {
+        c.x = clamp(at.x, 0, maxX);
+        c.y = clamp(at.y, 0, maxY);
+        // The lead picks up from nothing when the player is followed again.
+        leadX = leadY = 0;
+        c.placed = true;
+      } else {
+        // The lead is eased by itself, apart from the view, so a turn swings the view round
+        // rather than snapping it, and the view can still keep up with a fast fall.
+        const k = Math.min(1, CAM.leadEase * dt);
+        const wantX = p.facing * CAM.leadFacing + p.vx * CAM.leadSpeed;
+        const wantY = clamp(p.vy * CAM.leadVertical, -CAM.leadUp, CAM.leadDown);
+        leadX = c.placed ? leadX + (wantX - leadX) * k : 0;
+        leadY = c.placed ? leadY + (wantY - leadY) * k : 0;
 
-      const tx = clamp(p.x + T.playerW / 2 - viewW / 2 + leadX, 0, maxX);
-      const ty = clamp(p.y + T.playerH / 2 - viewH * CAM.anchorY + leadY, 0, maxY);
-      const follow = c.placed ? Math.min(1, CAM.ease * dt) : 1;
-      c.x += (tx - c.x) * follow;
-      c.y += (ty - c.y) * follow;
-      c.placed = true;
+        const tx = clamp(p.x + T.playerW / 2 - viewW / 2 + leadX, 0, maxX);
+        const ty = clamp(p.y + T.playerH / 2 - viewH * CAM.anchorY + leadY, 0, maxY);
+        const follow = c.placed ? Math.min(1, CAM.ease * dt) : 1;
+        c.x += (tx - c.x) * follow;
+        c.y += (ty - c.y) * follow;
+        c.placed = true;
+      }
 
       // A part that is hauled open over a second or two is felt for as long as it moves.
       for (const { effect, parts } of game.parts ? effectsOf(game) : []) {

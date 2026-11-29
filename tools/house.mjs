@@ -139,6 +139,31 @@ console.log('-- the shell, stepped by hand');
   check('MENU goes from the pause to the title, once, and the level stays chosen', s.menu() && s.state === 'title' && s.chosen === 3 && !s.menu() && s.settings === null);
   check('MENU is not there in play', ((p) => p.start() && p.key('KeyQ') === null && p.touch('menu') === null && !p.menu() && p.state === 'playing')(createShell('title', 2)));
 
+  // The ending's curtain: a fifth state, worked by its own keys alone, and left by `clear`.
+  {
+    const c = createShell('title', 4, 3);
+    c.start();
+    check('the curtain is entered from play, once, and the shell is in it', c.curtain() && c.state === 'curtain' && !c.curtain());
+    check('in the curtain nothing is ready, and no key or touch is taken, before the hold', !c.ready && ['Enter', 'NumpadEnter', 'Space', 'Escape', 'KeyR', 'KeyP'].every((k) => c.key(k) === null) && c.pad('a') === null && c.pad('start') === null && c.touch('skip') === null);
+    check('in the curtain R, P and Escape answer neither restart nor pause, even before the hold', ['KeyR', 'KeyP', 'Escape', 'KeyQ', 'KeyN'].every((k) => c.key(k) !== 'restart' && c.key(k) !== 'pause'));
+    check('in the curtain M and F answer at once, as everywhere', c.key('KeyM') === 'mute' && c.key('KeyF') === 'fullscreen');
+    stand(c);
+    check('after the hold it is ready', c.ready && c.state === 'curtain');
+    check('then Enter, NumpadEnter, Space and Escape skip it', ['Enter', 'NumpadEnter', 'Space', 'Escape'].every((k) => c.key(k) === 'skip'));
+    check('R, P, Q, N and an arrow still answer nothing', ['KeyR', 'KeyP', 'KeyQ', 'KeyN', 'ArrowLeft', 'KeyX', 'KeyO'].every((k) => c.key(k) === null));
+    check('and A, B and Start on a pad skip it, X, Y and the d-pad do not', ['a', 'b', 'start'].every((b) => c.pad(b) === 'skip') && ['x', 'y', 'select', 'up', 'down'].every((b) => c.pad(b) === null));
+    check('and a touch on SKIP skips it, and on any other button or nothing does nothing', c.touch('skip') === 'skip' && ['screen', 'again', 'menu', 'next', 'restart', 'pause', 'resume', 'full'].every((t) => c.touch(t) === null));
+    check('SKIP is the curtain\'s alone: nowhere else is it answered', ((p) => p.start() && p.touch('skip') === null)(createShell('title', 2)) && c.clear() && c.touch('skip') === null);
+    check('clear() from the curtain is the cleared screen, which then waits its hold as it always does', c.state === 'cleared' && !c.ready && c.key('Enter') === null && (stand(c), c.key('Enter') === 'again'));
+    const d = createShell('title', 4, 1);
+    d.start();
+    check('a shell that never calls curtain() clears from play as it did', d.clear() && d.state === 'cleared' && !d.clear() && !d.curtain());
+    const e = createShell('title', 2);
+    e.start();
+    e.curtain();
+    check('the curtain is not paused, restarted or left to the title by anything of the shell\'s', !e.pause() && !e.menu() && e.again() && e.state === 'playing');
+  }
+
   // The title's levels are a grid, two across: left and right go a level, up and down a row.
   const four = createShell('title', 4);
   check(`the title is a grid ${SHELL.columns} across and ${SHELL.rows} down`, SHELL.columns === 2 && SHELL.rows === 3 && four.rows === 6);

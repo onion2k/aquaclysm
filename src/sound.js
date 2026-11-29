@@ -373,9 +373,12 @@ export function buildSound(ctx) {
   };
 
   // --- Where things are. A sound's loudness and side come from where it is against the player. ---
+  // The ear is where the sound is heard from: the player, unless the caller hands another (the
+  // ending's camera, which climbs on its own) in `update`, and then it stays there until it is told another.
+  let ear = null;
   const place = (game, x, y, w = 0, h = 0) => {
-    const px = game.player.x + T.playerW / 2;
-    const py = game.player.y + T.playerH / 2;
+    const px = ear ? ear.x : game.player.x + T.playerW / 2;
+    const py = ear ? ear.y : game.player.y + T.playerH / 2;
     const dx = clamp(px, x, x + w) - px;
     const dy = clamp(py, y, y + h) - py;
     return { near: 1 / (1 + (dx * dx + dy * dy) / (S.hearing * S.hearing)), pan: clamp(dx / S.panWidth, -1, 1) * S.panMost };
@@ -552,9 +555,10 @@ export function buildSound(ctx) {
       say.game = game;
       answer(e, game, 'sounds', (sound, part) => sound(say, e, part));
     },
-    update(game, sensors, dt) {
+    update(game, sensors, dt, heardFrom = null) {
       const t = ctx.currentTime;
       const p = game.player;
+      ear = heardFrom && Number.isFinite(heardFrom.x) && Number.isFinite(heardFrom.y) ? heardFrom : null;
 
       // The jetpack. The last of the fuel drops its pitch and breaks it up.
       const fuel = clamp(p.fuel, 0, 1);
@@ -583,7 +587,7 @@ export function buildSound(ctx) {
         site.skip = Math.max(0, site.skip - 1);
         site.rate += (change - site.rate) * 0.08;
         site.count = count;
-        const spot = part ? place(game, v.x, v.y, v.w, v.h) : HERE;
+        const spot = part ? place(game, v.x, v.y, v.w, v.h) : ear ? place(game, p.x, p.y, T.playerW, T.playerH) : HERE;
         aim(site.out.gain, site.k.level * Math.sqrt(clamp(Math.max(speed, site.rate / S.water.fillFull), 0, 1)) * spot.near, S.ease.slow);
         aim(site.pan.pan, spot.pan, S.ease.slow);
       }
@@ -615,7 +619,7 @@ export function buildSound(ctx) {
       }
 
       // Under water the top comes off everything.
-      aim(under.frequency, S.under.open * (S.under.shut / S.under.open) ** clamp(p.wet, 0, 1), 0.08);
+      aim(under.frequency, S.under.open * (S.under.shut / S.under.open) ** clamp(ear ? 0 : p.wet, 0, 1), 0.08);
 
       // The bed and the tune. A long gap (a hidden tab, a stall) is skipped, not caught up.
       const level = worked(game);
@@ -670,8 +674,10 @@ export function createSound() {
       engine?.event(e, game);
     },
     // Called once a step.
-    update(game, sensors, dt) {
-      engine?.update(game, sensors, dt);
+    // `ear`, `{ x, y }` in level pixels, is where it is heard from when that is not the player (the
+    // ending's climbing view); with none it is the player's.
+    update(game, sensors, dt, ear = null) {
+      engine?.update(game, sensors, dt, ear);
     },
   };
   return s;
