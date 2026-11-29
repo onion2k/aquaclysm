@@ -1,6 +1,6 @@
 # The finale: Sluice, and the loose ends
 
-State: building, part 9 of 11.
+State: building, part 10 of 11.
 
 Agreed by the user in plan mode on 2026-11-27, drawn up that day from `main` at `4d62126` on Fable 5.2 (the house rule says a plan is
 made on `opus`; the session could not change its model, said so, and the user did not switch). The user asked for "planning the last
@@ -43,7 +43,7 @@ Decided by me, each sayable no:
 - [x] M. The ride measured, before a room of Sluice is drawn (2026-11-27)
 - [x] R. The ride's rule: the keel, a gift that lets a stream carry a standing body (2026-11-27)
 - [x] L17. Sluice: up, then the ride down (2026-11-28)
-- [ ] S. The slow machine: the full check, and eleven to seventeen played on the CPU adapter
+- [x] S. The slow machine: the full check, and eleven to seventeen played on the CPU adapter (2026-11-29)
 - [ ] E. The user plays Sluice, and says whether the game gets an ending
 
 W is the planning session's. T is built first and lands alone. L12, K, C, H and M are then built side by side, each by a `builder`
@@ -383,6 +383,18 @@ On `main`, once everything above has landed, with nothing else on the CPU adapte
 one before it failed, each result said (about 90 minutes, an estimate); then `node tools/play.mjs --level <id>` for eleven to
 seventeen, one after another (about two hours, an estimate). Level four is not played there, as the user said on 2026-11-21. A
 play's own fault is mended; a level's is put to the user with the check's name and numbers. `CLAUDE.md` says what was run and when.
+
+- **Built 2026-11-28 to 29,** of `1480cf3`, by a runner that ran each stage of `npm run full` apart, every one whether or not one before it failed (`npm run full` itself stops at
+  the first), with nothing else on the CPU adapter: 4 h 22 min in all. **The full check, 126 minutes, 25 of 26 stages held:** the quick check 8 min 27 s, house 1:35, settings 0:37,
+  phone 4:30, pad 0:25, kept 0:09, the recording 0:21, the release 0:23, pilot 0:09, panel 0:09, hear 0:15, liquid 2:13, mixing 2:05, lens 32:15, the kinds on the liquid (block 3:53,
+  crate 23:28 FAILED, falsewall 1:33, float 17:47, fountain 1:17, ice 3:28, pipe 4:35, routing 0:50, scales 5:18, vine 4:43), the tall level 1:27, level one's play 4:04 (22 checks,
+  won at 55.0 s). **The plays, 136 minutes, every check held:** eleven 9:26 (59 checks, won at 308.9 s of the game), twelve 15:16 (47, 253.3), thirteen 13:35 (63, 289.9), fourteen
+  11:32 (53, 191.2), fifteen 20:48 (74, 333.8), sixteen 20:13 (78, 382.4), seventeen 44:52 (56, 683.5). Level four was not played. **The crate's check** failed on "it stays on the
+  plate with a stream running over it for 60 seconds of the game" (294 of 302 frames; 299 of 302 alone), a fault of the check's: at four times speed on the CPU adapter a frame is
+  twelve steps and the crate's reading that stale; at real speed it held there (1,203 of 1,203) and on the GPU. Mended (that minute at real speed: 3 of 3 on the CPU adapter). Run
+  again, the same tool's "never twitches" failed in 2 of 4 whole runs and 2 of 21 of its half alone, a turn at 0.50 s under a bar of 0.5 with the water going 12 to 14 pixels; its bar
+  is 0.4 s now and still fails the crate's reading taken raw (turns at 0.02 to 0.10 s). The whole mended check then held on the CPU adapter, 20 checks in 23 minutes. `CLAUDE.md`, _What is not held_, has the counts and what is not known. No level and no play
+  was changed. The tables are in `tmp/full-2026-11-28/`, which git ignores.
 
 ### E. The user's
 

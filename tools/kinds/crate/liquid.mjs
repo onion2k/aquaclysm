@@ -7,6 +7,7 @@
 //   node tools/kinds/crate/liquid.mjs --gpu        on the machine's GPU
 //   --shots dir                                   a picture at each moment worth seeing, at 960x540,
 //   --phone                                       or at 844x390 on a touch screen
+//   --only basin | trough                         one half alone, for counting a check that is unsteady: the basin and the channel, or the trough and its plate
 //
 // And the crate made ready for the treadle (tools/kinds/crate/trough.js, a trough 24 tiles across with a sill a
 // tile high, a plate in its floor past the sill, a grate wall just past the plate and a drain with a gate
@@ -151,18 +152,23 @@ async function crate(check) {
     while ((await t.gameTime()) < t0 + 4) await t.page.waitForTimeout(50);
     const notes = await t.stop();
     const late = notes.map(([, y]) => y);
-    // A twitch is a move of a cell back the way it came within half a second of the move before it:
+    // A twitch is a move of a cell back the way it came within 0.4 seconds of the move before it:
     // a crate chasing its own late reading, which the water does not do. Following the slosh, it
     // turns at a crest or a trough: untouched, its quickest turn was 0.75 seconds after the move
     // before it, and it twitched in none of the 22 runs whose every move was noted, 17 on the GPU and 5 on the CPU adapter. With its reading taken raw, without its
     // slack or its smoothing, it turned 0.02 seconds after on the GPU (26 to 51 twitches in four
-    // seconds) and 0.05 to 0.25 on the CPU adapter (1 to 3).
+    // seconds) and 0.05 to 0.25 on the CPU adapter (1 to 3). The bar was half a second until 2026-11-29, when the
+    // water's own turn was seen at it: of 21 runs of this half alone on the CPU adapter, 14 turned at all, 2 of them
+    // 0.50 seconds after the move before it (the water beside it going 12 and 14 pixels, the most seen), which failed,
+    // and the rest 0.55 to 0.85. So the bar stands between what the water does and what a raw reading does.
     let twitches = 0;
     let last = null;
+    let quickest = Infinity;
     for (let i = 1; i < notes.length; i++) {
       if (late[i] === late[i - 1]) continue;
       const way = Math.sign(late[i] - late[i - 1]);
-      if (last && way !== last.way && notes[i][0] - last.at < 0.5) twitches++;
+      if (last && way !== last.way) quickest = Math.min(quickest, notes[i][0] - last.at);
+      if (last && way !== last.way && notes[i][0] - last.at < 0.4) twitches++;
       last = { way, at: notes[i][0] };
     }
     // And it goes up and down no further than the water beside it does, and a cell for its slack.
@@ -172,7 +178,7 @@ async function crate(check) {
     check(
       'never jumping, and settled with the water: it bobs no further than the water beside it, and never twitches',
       jumps === 0 && twitches === 0 && spread <= water + 2 && looks.length === 16,
-      `${jumps} jumps in ${rows.length} frames; over four seconds it moved between ${Math.min(...late)} and ${Math.max(...late)} as the water beside it went between ${Math.min(...beside)} and ${Math.max(...beside)}, twitching ${twitches} times in ${late.length} frames`,
+      `${jumps} jumps in ${rows.length} frames; over four seconds it moved between ${Math.min(...late)} and ${Math.max(...late)} as the water beside it went between ${Math.min(...beside)} and ${Math.max(...beside)}, twitching ${twitches} times in ${late.length} frames${quickest < Infinity ? `, its quickest turn ${quickest.toFixed(2)} s after the move before it` : ''}`,
     );
     const c = await t.read(() => ({ x: sluice.game.byId.crate.x }));
     // It sits in the water, half under: its waterline, half way down it, at the surface the
@@ -284,8 +290,13 @@ async function trough(check) {
   );
 
   // 2. Sixty seconds of the game with a stream from a mouth one tile wide running over it, and the crate on the plate.
+  // At the game's real speed: the crate floats on a reading, and at four times speed on the CPU adapter a frame is twelve
+  // steps, a reading that stale. There (2026-11-29, the first time this was run on it) the crate bobbed 6 pixels where it
+  // bobs 2 to 3, and the plate was let go in 8, 3 and 26 frames of 302, once for long enough to shut its board for a second;
+  // at real speed, three steps a frame at the most as any slow machine runs, it was down in 1,203 frames of 1,203 on the
+  // CPU adapter and 3,605 of 3,605 on the GPU.
   {
-    const t = await stage('crate-trough', 'stream=1&mouthw=1&crateon=232', { from, speed: 4 });
+    const t = await stage('crate-trough', 'stream=1&mouthw=1&crateon=232', { from, speed: 1 });
     await t.read(() => {
       sluice.game.byId.tap.out = 1;
       sluice.game.byId.lift.out = 1;
@@ -370,7 +381,12 @@ async function trough(check) {
   }
 }
 
-await crate(check);
-await trough(check);
+const only = arg('--only');
+if (only !== null && only !== 'basin' && only !== 'trough') {
+  console.log(`--only takes basin or trough, and was given "${only}"`);
+  process.exit(2);
+}
+if (only !== 'trough') await crate(check);
+if (only !== 'basin') await trough(check);
 console.log(failed ? `\n${failed} failed` : '\nthe crate holds, on the real liquid');
 process.exit(failed ? 1 : 0);
