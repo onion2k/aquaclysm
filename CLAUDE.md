@@ -254,7 +254,7 @@ nothing else running.
   sheets and films are written under `tmp/film/`, which git ignores: a film is made again from its list and its takes, and a take shot again is
   not the same film, so a list's seconds are looked at again when it is. **The film tools need `ffmpeg` and `ffprobe` on the path** (Homebrew's
   7.0.1 here), which the game and every other tool do not.
-- **Plans:** `plans/`. The one in hand is `plans/finale.md` (agreed 2026-11-27): the last level, Sluice, as level seventeen, and the loose ends before it.
+- **Plans:** `plans/`. None is in hand. The last was `plans/finale.md` (agreed 2026-11-27, done 2026-11-29): the last level, Sluice, as level seventeen, and the loose ends before it. The user played Sluice and said, 2026-11-29, "it works nicely. I think that means the game content is complete."
 
 ## Model features
 
@@ -879,7 +879,7 @@ Every path a new thing can reach:
   stream valve open and the pan valve shut its vine's tank shut and the vine a shoot, 180 seconds each, as do rooms one to three with one thing short. With all three blocks spent on the floor, one in the air, room one is worked all the same (a press with none in hand brings the oldest).
   **The tower has a picture in each shelf** (`show: 'tower'` in `src/pictures/mural.js`: a stream down a channel, the figure carried, an arrow down, the arrow up crossed out) since the user burnt up at gate five from shelf A of the fourth section four times in a tower with none; whether it
   reads as "this is the way down" is a person's to say. **What the watch report says of it:** "the first vine grown: passed over" is the vine's `out` (its growth over its height) read at 0.98 of full by `tools/wander/ask.js` and the report, which a player who climbs on from the
-  top leaf before the last tile has grown never reaches; left, since any mend takes the vine out of the stage's `worked`. And **the watch picture of a tall level is drawn 180 by 64 for every tall level** (`tools/watch/picture.js` takes its size from `grid.js`): the tool's, left.
+  top leaf before the last tile has grown never reaches; left, since any mend takes the vine out of the stage's `worked`, and accepted by the user, 2026-11-29 ("I'll accept the two faults."). And **the watch picture of a tall level is drawn 180 by 64 for every tall level** (`tools/watch/picture.js` takes its size from `grid.js`): the tool's, left, and accepted by the user with the other, 2026-11-29.
   The play: 56 checks, won in 684.6 to 726.4 s of the game at speed 4 (three) and 686.7 s at real speed, every landing with 0.2 of the tank or more (the lock's recess 0.23 to 0.30, its top 0.62, the fountain's 0.47). Medals 670, 1000 and 1350: the play's clock, and no person's.
 - **What the player holds.** `game.kit` (gifts) and `game.pack` (the jetpack's numbers as
   multiples of `T`'s). A level's `assumes` and a stage's `holds` change what
