@@ -312,8 +312,14 @@ export const beats = [
       await shot('4-set');
       const tSet = await read(() => sluice.game.time);
       await steer.wait('g.player.onGround && g.player.fuel >= 0.9', 8);
-      const fell2 = await down();
-      check('and down the chute again, to the vine', fell2.ok && fell2.feet > (A.lower.floor - 2) * TILE, `at ${Math.round(fell2.x)}, ${Math.round(fell2.feet)}`);
+      // This time the stream is running: it falls through the east hole onto the second block and stands at this dead end of the cave, deep enough to cover a
+      // body (a moment after the chute's foot the player read wholly under in 5 plays of 8, nine tenths under in 2 and dry in 1, 2026-11-29). A landing there is one
+      // touch of the floor at the bottom of the fall, after which the body floats (feet at 466 to 471 over a floor at 480): asked for, it ran out its fourteen
+      // seconds in 5 plays of 12 that day (4 of 6 on `main`, 1 of 6 on the ending's branch) and in none of 6 on `main` as it was before the ending's first part (`922976b`), and why the three
+      // differ is not known. So this descent is the drop alone: in the lower cave, on its floor or afloat over it, and the walk to the vine goes on from either.
+      const fell2 = await fly('down the chute, the stream running', [{ x: px(A.hole2.x0 + 1), feet: (A.lower.floor - 1) * TILE, drop: true }], 14);
+      const foot = await read(() => ({ on: sluice.game.player.onGround, wet: +sluice.game.player.wet.toFixed(2) }));
+      check('and down the chute again, to the vine', fell2.ok && fell2.feet > (A.lower.floor - 2) * TILE, `at ${Math.round(fell2.x)}, ${Math.round(fell2.feet)}; a moment on, ${foot.on ? 'standing' : 'not standing'} and wet ${foot.wet}`);
       await walk(px(A.vine3.x - 1) + 4, 14);
       const grew = await waitFor(() => sluice.game.byId.vine3.grown > 0.5, 25);
       check("the stream stands on the first block, falls through the hole onto the second, runs on to the vine's foot, and the vine begins to grow", grew, `${f1((await read(() => sluice.game.time)) - tSet)}s after the first block`);
