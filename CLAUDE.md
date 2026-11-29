@@ -20,7 +20,7 @@ is being grown; _What is not held_ is long.
                               (156 s on 2026-11-15, with five levels; 201 s on 2026-11-19, with seven levels, one to seven; 255 s on 2026-11-21, with ten; 371 s on 2026-11-22, with fourteen; 575 s on 2026-11-28, with seventeen)
     npm run land              what a change waits for before it lands: the quick check, then the checks that hold the files it touched
                               since origin/main (tools/touched.js says which), the liquid ones on the GPU, with the time each took.
-                              --list says what would run and why and runs nothing; --all runs every one (26 min on 2026-11-15);
+                              --list says what would run and why and runs nothing; --all runs every one (26 min on 2026-11-15, with five levels; 70 min on 2026-11-29, with seventeen);
                               a file named is asked about as if it had changed. Words alone: the quick check. A level: about 8 min.
     npm run full              the full check: the quick check, then house, settings, phone, pad, pilot, kept, the recording in a page (tools/watch/dry.mjs), the release in a page (tools/offline/dry.mjs), panel, hear, liquid, mixing, lens, every kind's
                               check on the real liquid (tools/kinds/<k>/liquid.mjs), a level of another size on it (tools/tall/liquid.mjs) and level one's play, on the CPU adapter: run only when the user asks
@@ -254,7 +254,7 @@ nothing else running.
   sheets and films are written under `tmp/film/`, which git ignores: a film is made again from its list and its takes, and a take shot again is
   not the same film, so a list's seconds are looked at again when it is. **The film tools need `ffmpeg` and `ffprobe` on the path** (Homebrew's
   7.0.1 here), which the game and every other tool do not.
-- **Plans:** `plans/`. The one in hand is `plans/ending.md` (agreed 2026-11-29): the curtain call, in which the camera climbs Sluice by itself after its exit while the seventeen results go by, and a last screen for the whole game. The one before it was `plans/finale.md` (agreed 2026-11-27, done 2026-11-29): the last level, Sluice, as level seventeen, and the loose ends before it. The user played Sluice and said, 2026-11-29, "it works nicely. I think that means the game content is complete."
+- **Plans:** `plans/`. The one in hand is `plans/ending.md` (agreed 2026-11-29): the curtain call, in which the camera climbs Sluice by itself after its exit while the seventeen results go by, and a last screen for the whole game. It is built and landed (2026-11-29) but for its last part, which is the user's: nobody has watched the climb or heard it. The one before it was `plans/finale.md` (agreed 2026-11-27, done 2026-11-29): the last level, Sluice, as level seventeen, and the loose ends before it. The user played Sluice and said, 2026-11-29, "it works nicely. I think that means the game content is complete."
 
 ## Model features
 
