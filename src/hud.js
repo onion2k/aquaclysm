@@ -745,7 +745,7 @@ function drawLast(ctx, ui, targets) {
   const all = last.sum.cleared >= last.sum.of;
   centred(ctx, all ? `ALL ${last.sum.of} LEVELS CLEAR` : `${last.sum.cleared} OF ${last.sum.of} LEVELS CLEAR`, py + 29, all ? C.sky : C.white);
 
-  // Every level's medal, with its number under it; this one's lit. An empty outline is a level with no clock.
+  // Every level's medal, with its number under it; this one's lit. An empty outline is a level with no medal, its number steel if it has a clock and slate if it has none.
   const n = Math.max(1, list.length);
   const gap = Math.min(24, Math.floor((pw - 16) / n));
   const mx0 = Math.round((W - gap * n) / 2);
@@ -756,7 +756,8 @@ function drawLast(ctx, ui, targets) {
     const done = mine || (l.time !== null && l.time !== undefined);
     drawMedal(ctx, done ? medal : null, x, py + 40, 2);
     const num = String(i + 1);
-    drawText(ctx, num, x + 7 - Math.round(textWidth(num) / 2), py + 63, mine ? C.white : C.steel);
+    // A level cleared with no medal and one never cleared are both an empty outline: the number is dimmer where it was never cleared.
+    drawText(ctx, num, x + 7 - Math.round(textWidth(num) / 2), py + 63, mine ? C.white : done ? C.steel : C.slate);
     if (mine) {
       ctx.fillStyle = C.yellow;
       ctx.fillRect(x + 4, py + 70, 6, 1);
