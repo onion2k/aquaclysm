@@ -82,6 +82,10 @@ export const HUD = {
   // from the moment the server kept the newest note.
   notedFor: 1.5,
   notedY: 38,
+  // NOT SAVED, said when the run could not be written to the browser's storage (`ui.run.unkept`): on the cleared panel, centred, this far
+  // under the panel's top (between the gems and the buttons); and on the last screen, at this place from the panel's top left (under the figures' column).
+  unkeptY: 96,
+  unkeptLast: { x: 250, y: 152 },
 };
 
 const MEDAL = {
@@ -617,6 +621,7 @@ function drawCleared(ctx, g, ui, targets) {
   sprite(ctx, FLOWER, x, fy + 1, false, PLANT_KEY);
   say(ctx, `${run.blooms}/${run.totals.blooms}`, x + 13, fy, run.blooms >= run.totals.blooms ? C.yellow : C.white, 2);
 
+  if (run.unkept) say(ctx, 'NOT SAVED', Math.round((W - textWidth('NOT SAVED')) / 2), py + HUD.unkeptY, C.orange);
   clearedButtons(ctx, ui, run, py + ph - HUD.clearH - 8, targets);
 }
 
@@ -799,6 +804,7 @@ function drawLast(ctx, ui, targets) {
     drawText(ctx, label, rx, y + 5, C.steel);
     say(ctx, `${Math.floor(c.got * up)}/${c.of}`, rx + 84, y, c.of > 0 && c.got >= c.of ? C.yellow : C.white, 2);
   });
+  if (run.unkept) say(ctx, 'NOT SAVED', px + HUD.unkeptLast.x, py + HUD.unkeptLast.y, C.orange);
   clearedButtons(ctx, ui, run, py + ph - HUD.clearH - 8, targets);
 }
 

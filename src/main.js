@@ -28,11 +28,25 @@ import { controlsShown } from './settings-screen.js';
 import { loadSettings, saveSettings, putBack, nextChoice, withChoice, withKey, motionOf, pictureOf, asksReducedMotion } from './settings.js';
 import { T } from './tuning.js';
 import { LOAD, createLoading, holdFrom } from './loading.js';
+import { createFaults, localStoreOf, wordsOf } from './fault.js';
 import { createOffline } from './offline.js';
 import { skyOf, daylightIn } from './places.js';
 import { TILE } from './levels/grid.js';
 
 const SEED = 1;
+
+// What went wrong, and what the page does about it (`src/fault.js`, the rule; `halt` below, the doing). The browser's storage is read through
+// `store()` and nowhere else: a browser that refuses it throws at the read itself, and then there is no store, which costs the save and nothing else.
+const faults = createFaults();
+let stored;
+let storeLooked = false;
+const store = () => {
+  if (!storeLooked) {
+    stored = localStoreOf(globalThis);
+    storeLooked = true;
+  }
+  return stored;
+};
 
 // The title's picture over the frame while the game loads. What it does and when is the rule's
 // (`src/loading.js`); this tells it what the page sees, and draws what it says. It is told the
@@ -135,14 +149,14 @@ const governor = createGovernor();
 // What the player chose of how the game is shown and heard (`src/settings.js`): how much the
 // screen moves, the post pass held at a tier or left to the governor, and the sound. The game
 // never reads them. A tier the address pins comes before the player's, for the tools.
-let settings = loadSettings(globalThis.localStorage, { reducedMotion: asksReducedMotion() });
+let settings = loadSettings(store(), { reducedMotion: asksReducedMotion() });
 // How much of the screen's motion is shown, from 0 to 1: handed to the camera, and multiplied
 // into the shake and the flashes the post pass is passed.
 let motion = 1;
 const held = () => pinned ?? pictureOf(settings);
 let quality = held() ?? 2;
 function useSettings(next, keep = true) {
-  settings = keep ? saveSettings(next) : next;
+  settings = keep ? saveSettings(next, store()) : next;
   motion = motionOf(settings);
   camera.motion = motion;
   muted = settings.sound === 'off';
@@ -161,7 +175,7 @@ const FACTS = LEVELS.map((l) => {
 });
 // Each level's best as the saved record keeps it, in the levels' order, for the title to list
 // and for which are open to be worked out from.
-let bests = LEVELS.map((l) => loadSave(l.id, undefined, sizeOfLevel).best);
+let bests = LEVELS.map((l) => loadSave(l.id, store(), sizeOfLevel).best);
 // Which levels may be started from the title: those the record says are open, and the one the
 // address names, whatever the record says. The address is how the tools reach a level to check
 // it (`?level=id`, and `open({ level })` in tools/browser.mjs), so a level named there is open
@@ -173,9 +187,9 @@ const shell = createShell(query.has('play') ? 'playing' : 'title', LEVELS.length
 // When a start was last asked of a level that is shut, by the shell's clock, for the title to
 // say what opens it.
 let shutAt = null;
-let save = loadSave(level.id, undefined, sizeOfLevel);
+let save = loadSave(level.id, store(), sizeOfLevel);
 // Every gift ever found, in any level, for the title to show.
-let found = loadFound();
+let found = loadFound(store());
 let ghost = createGhost(save.ghost, level.size);
 let ghostDrawn = false;
 let recorder = createRecorder(level.size);
@@ -207,7 +221,7 @@ const BLEND = 1.1;
 // the jet cuts while the screen is up.
 const LET_GO = Object.fromEntries(CONTROLS.map((k) => [k, false]));
 
-const quieten = () => sound.setMuted(muted || shell.state === 'paused');
+const quieten = () => sound.setMuted(muted || shell.state === 'paused' || faults.stopped !== null);
 // The settings as they were left, put to use: the camera's motion, the tier, the sound.
 useSettings(settings, false);
 quieten();
@@ -223,7 +237,7 @@ let pressedOn = '';
 function switchLevel(id) {
   if (id === level.id) return;
   useLevel(id);
-  save = loadSave(level.id, undefined, sizeOfLevel);
+  save = loadSave(level.id, store(), sizeOfLevel);
   restart('level');
 }
 
@@ -292,6 +306,8 @@ function toggleFullscreen() {
 
 // Does what the shell said a key or a tap means.
 function act(what) {
+  // A game that has stopped on a fault answers nothing: the message and its button are the page's.
+  if (faults.stopped) return;
   const was = shell.state;
   const chosen = () => LEVELS[shell.chosen].id;
   // The highlight moved on the title: the level chosen is the one shown behind it.
@@ -325,7 +341,7 @@ function act(what) {
   else if (what === 'fullscreen') toggleFullscreen();
   else if (what === 'settings') shell.screen();
   else if (what === 'back') shell.unscreen();
-  else if (what === 'putBack') useSettings(putBack(globalThis.localStorage, { reducedMotion: asksReducedMotion() }), false);
+  else if (what === 'putBack') useSettings(putBack(store(), { reducedMotion: asksReducedMotion() }), false);
   else if (what && typeof what === 'object' && shell.settings) {
     // What the settings screen asked for: a line chosen, a setting moved on or set.
     if (Number.isInteger(what.line)) shell.settings.line = what.line;
@@ -502,7 +518,7 @@ addEventListener(
 // marked in the recording first, so that the pause that follows reads as the tab's doing. A tab
 // that was paused already has no pause to post at, and is posted here.
 document.addEventListener('visibilitychange', () => {
-  if (!document.hidden) return;
+  if (!document.hidden || faults.stopped) return;
   const was = shell.state;
   record.mark('hidden', wall());
   act('pause');
@@ -569,7 +585,11 @@ function clearRun() {
     medal: medalFor(time, level.medals),
     next: nextMedal(time, level.medals),
   };
-  save = saveRun(level.id, save, { time, gems: run.gems, blooms: run.blooms, splits: run.splits, ghost: recorder.finish(), gold: run.gold }, undefined, sizeOfLevel);
+  const written = saveRun(level.id, save, { time, gems: run.gems, blooms: run.blooms, splits: run.splits, ghost: recorder.finish(), gold: run.gold }, store(), sizeOfLevel);
+  // A save that no store would take is held for this visit all the same, and the cleared screens say it was not kept.
+  const { unkept, ...kept } = written;
+  save = kept;
+  if (unkept === true) run.unkept = true;
   run.ghost = !!save.ghost;
   // The four marks this run made, and those it added to the level's record; and the level after
   // it, if this run is what opened it.
@@ -642,7 +662,7 @@ function advance(controls, live) {
     record.sample(game, controls);
     if (++liveSteps % 1800 === 0) send();
   }
-  if (live) found = noteFound(found, game.kit, level.assumes, undefined, sizeOfLevel);
+  if (live) found = noteFound(found, game.kit, level.assumes, store(), sizeOfLevel);
   world();
   if (won) clearRun();
 }
@@ -742,12 +762,65 @@ const passed = { shake: 0, flash: 1, wet: 0, motion: 1, yellow: 0, green: 0 };
 // What the post pass was last handed of the daylight: the level's sky boxes and the share of the view in day.
 const daylight = { boxes: [], share: 0 };
 
+// The game stops, and says so. Called by a graphics device that was lost (whatever its reason) and by a throw anywhere in a frame; the first
+// fault is the one told, and a second changes nothing. The message is the page's own element and not a drawn screen, since a frame that threw
+// cannot draw; the device is not made again in place, and RELOAD (the button, Enter or Space: index.html's script, which a page that never
+// started needs too) begins the page afresh, the save as it was and the run lost. Each part of it is tried alone, so that no failure in
+// one keeps the message from the player.
+let leaving = false;
+addEventListener('pagehide', () => (leaving = true));
+addEventListener('pageshow', () => (leaving = false));
+function halt(by, error) {
+  if (leaving || !faults.stop(by, error)) return;
+  const at = faults.stopped;
+  try {
+    dropPicture();
+    document.body.dataset.fault = at.by;
+    const msg = document.getElementById('msg');
+    const words = document.createElement('p');
+    words.textContent = wordsOf(at);
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.textContent = 'RELOAD';
+    msg.replaceChildren(words, button);
+    msg.hidden = false;
+    button.focus({ preventScroll: true });
+  } catch (err) {
+    console.error('the fault could not be shown:', err);
+  }
+  try {
+    sound.setMuted(true);
+  } catch {
+    // The sound is the least of it.
+  }
+  try {
+    record.mark('fault', wall());
+    record.end('fault', wall());
+    send();
+  } catch {
+    // What could not be recorded is not.
+  }
+  console.error(`the game stopped (${at.by}): ${at.message}`);
+}
+// A device lost for any reason stops the game, a destroyed one included.
+liquid.device?.lost?.then?.((info) => halt('lost', `${info?.reason ?? 'lost'}${info?.message ? `: ${info.message}` : ''}`));
+// Every other error is counted and marked in the recording (the first twenty of a session), and stops nothing: a handler that threw leaves the game as it was.
+const counted = (error) => {
+  try {
+    if (faults.note(error)) record.mark('error', wall());
+  } catch {
+    // Counting is not allowed to throw in its turn.
+  }
+};
+addEventListener('error', (e) => counted(e.error ?? e.message));
+addEventListener('unhandledrejection', (e) => counted(e.reason));
+
 let last = performance.now();
 let owed = 0;
 let pictureReady = false;
 // `?speed=N`, for the tools: N steps are owed for each one, and as many as 3N run in a frame.
 const speed = Math.max(1, Math.floor(Number(query.get('speed'))) || 1);
-function frame(now) {
+function drawFrame(now) {
   input.poll();
   const ms = now - last;
   last = now;
@@ -826,6 +899,21 @@ function frame(now) {
   // at the foot of the module: the sign every tool waits for then means "a frame has been drawn",
   // so that a key or a tap a tool sends at once is not taken by the title's picture as a press.
   window.sluice ??= testApi;
+  // A page that said it could not start (index.html's script, on an error before the first frame) and has drawn one after all started: the words go.
+  if (document.body.dataset.fault === 'start') {
+    document.getElementById('msg').hidden = true;
+    delete document.body.dataset.fault;
+  }
+}
+// A frame that throws is the end of the game, told; one that does not asks for the next. After a fault no frame is asked for.
+function frame(now) {
+  if (faults.stopped) return;
+  try {
+    drawFrame(now);
+  } catch (err) {
+    halt('error', err);
+    return;
+  }
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
@@ -889,6 +977,17 @@ const testApi = {
   },
   skip() {
     act('skip');
+  },
+  // What has gone wrong, if anything (`src/fault.js`): `{ stopped, errors, count }`, `stopped` null or `{ by: 'lost' | 'error', message }` once the game has stopped
+  // and said so, `errors` the messages of the last twenty errors that stopped nothing, `count` how many there have been. And, for tools alone, `lose()`, which destroys
+  // the graphics device as a real loss would (false where there is none: `?dry`), and which the game answers as it answers any loss.
+  get fault() {
+    return { stopped: faults.stopped, errors: faults.errors, count: faults.count };
+  },
+  lose() {
+    if (typeof liquid.device?.destroy !== 'function') return false;
+    liquid.device.destroy();
+    return true;
   },
   // The notes made this session and how many of them the server holds: `{ n, kept }`.
   get noted() {

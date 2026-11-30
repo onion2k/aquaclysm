@@ -75,7 +75,7 @@ const at = (list, step) => {
 // A clean run, read in seconds. `dt` is the recording's own clock (its `step`), handed in. `first` is the number the
 // run's first note takes (notes are counted from 1 through the session's runs, in order, which a run alone cannot know).
 // A note's `stage` is null here: the stage a run had come to is told from the run read (`stagesOf`), and `analyse` writes it in.
-export function readRun(run, level, dt, { first = 1 } = {}) {
+export function readRun(run, level, dt, { first = 1, firstError = 1 } = {}) {
   const samples = readSamples(run).map((s) => ({ ...s, t: s.step * dt }));
   const events = run.events.map(([step, x, y, type, fields]) => ({ ...fields, step, t: step * dt, x, y, type }));
   const held = run.held.map(([step, bits]) => ({ step, bits }));
@@ -98,6 +98,13 @@ export function readRun(run, level, dt, { first = 1 } = {}) {
       const s = samples[Math.max(0, at(samples, step))];
       return { n: first + i, step, wall, x: s?.x ?? 0, y: s?.y ?? 0, stage: null };
     });
+  // An error is a mark named `error` (the page counted something thrown outside a frame, `src/fault.js`), placed and numbered as a note is.
+  const errors = run.marks
+    .filter(([, , what]) => what === 'error')
+    .map(([step, wall], i) => {
+      const s = samples[Math.max(0, at(samples, step))];
+      return { n: firstError + i, step, wall, x: s?.x ?? 0, y: s?.y ?? 0, stage: null };
+    });
   const steps = run.end ? run.end.step : (samples.at(-1)?.step ?? 0);
   return {
     level: run.level,
@@ -111,6 +118,7 @@ export function readRun(run, level, dt, { first = 1 } = {}) {
     outs: run.outs.map(([step, id, out]) => ({ step, id, out })),
     marks: run.marks.map(([step, wall, what]) => ({ step, wall, what })),
     notes,
+    errors,
     steps,
     seconds: steps * dt,
     end: run.end ?? null,
@@ -325,10 +333,14 @@ export async function analyse(recording, { level: only = null } = {}) {
   for (const run of recording.runs) if (!order.includes(run.level)) order.push(run.level);
   // Notes are numbered through the session's runs in the order they were played, whatever level each was of.
   const firstNote = [];
+  const firstError = [];
   let counted = 0;
+  let countedErrors = 0;
   for (const run of recording.runs) {
     firstNote.push(counted + 1);
+    firstError.push(countedErrors + 1);
     counted += run.marks.filter(([, , what]) => what === 'note').length;
+    countedErrors += run.marks.filter(([, , what]) => what === 'error').length;
   }
   const out = [];
   for (const id of order.filter((id) => only === null || id === only)) {
@@ -341,9 +353,10 @@ export async function analyse(recording, { level: only = null } = {}) {
     const runs = [];
     recording.runs.forEach((run, index) => {
       if (run.level !== id) return;
-      const read = readRun(run, level, recording.step, { first: firstNote[index] });
+      const read = readRun(run, level, recording.step, { first: firstNote[index], firstError: firstError[index] });
       const stages = stagesOf(read, level, line);
       for (const note of read.notes) note.stage = stages.stageAt(note.step);
+      for (const error of read.errors) error.stage = stages.stageAt(error.step);
       runs.push({ n: runs.length + 1, index, run, read, stages, found: findings(read, stages, level, line) });
     });
     out.push({ id, known: true, level, line, runs, count: runs.length });
