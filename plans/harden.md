@@ -74,7 +74,7 @@ What was read before this was written (three readers, their claims then checked 
 - [x] 2. A note in the report (2026-11-30)
 - [ ] 3. The note key
 - [ ] 4. A fault is seen
-- [ ] 5. Rooms for nine levels
+- [x] 5. Rooms for nine levels (2026-11-30)
 - [ ] 6. The count, ten levels
 - [ ] 7. The user plays, and the notes are read
 

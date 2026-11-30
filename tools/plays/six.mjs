@@ -25,7 +25,7 @@
 // player is not moved. What is timed is timed by the game's clock.
 //
 // It is a set-up and then beats, each begun at a stage of the level (tools/beats.js).
-import { TILE } from '../../src/level.js';
+import { TILE, buildLevel } from '../../src/level.js';
 import { T } from '../../src/tuning.js';
 import { pilotFor } from './pilot.js';
 
@@ -95,6 +95,42 @@ export async function opening({ read, waitGame, shot }) {
 
 // Every block set is where the level means one to be (or at the column's foot).
 const wherePlanned = (check, name, r, planned, foot) => check(name, r.ok && (planned.has(r.here) || r.here === foot), `set ${r.here}; in hand ${r.after.left}; the list ${r.after.set.join(' ')}; the press ${JSON.stringify({ met: r.press.met, t: r.press.t })}`);
+
+// Where the water of the level is counted (tools/water.mjs), in tiles, read off the level's own parts and rows: a box for the tank, each vessel and the shafts and tunnels the stream is carried through, then the rooms as bands of rows, each pipe's spout at the head of the next.
+// The small boxes come first and the bands after them, since the first box named has a particle that lies in two; the bands run the level's whole height without a gap, so a
+// room's row is what lies in that room outside its vessels and shafts, and "elsewhere" is nothing that is in the level at all. tools/water/check.mjs holds the boxes
+// to the level (inside it, one name each, every source's water laid in one).
+const rmLevel = buildLevel('six');
+const rmPart = (id) => rmLevel.parts.find((p) => p.id === id);
+const rmAround = (id, name = id) => {
+  const t = rmPart(id);
+  return { name, x: t.x - 1, y: t.y - 1, w: t.w + 2, h: t.h + 2 };
+};
+const rmZone = (id, name = id) => {
+  const z = rmPart(id).zone;
+  return { name, x: z.x, y: z.y, w: z.w, h: z.h };
+};
+const rmBands = (list) => list.map(([name, y0, y1]) => ({ name, x: 0, y: y0, w: 64, h: y1 - y0 + 1 }));
+export const rooms = [
+  rmAround('tank'),
+  { name: 'column', x: 52, y: 128, w: 4, h: 24 },
+  rmAround('bucket1'),
+  rmAround('bucket3'),
+  { name: 'wheel2', x: 27, y: 65, w: 8, h: 10 },
+  { name: 'gap and tunnel 1', x: 8, y: 20, w: 24, h: 10 },
+  { name: 'stair 2', x: 42, y: 46, w: 16, h: 12 },
+  { name: 'head of room 3', x: 3, y: 80, w: 8, h: 12 },
+  ...rmBands([
+    ['terrace', 0, 19],
+    ['roof 1', 20, 29],
+    ['chamber 1', 30, 45],
+    ['room 2', 46, 79],
+    ['room 3', 80, 121],
+    ['column room', 122, 153],
+    ['corridor', 154, 165],
+    ['foot', 166, 179],
+  ]),
+];
 
 export const beats = [
   {

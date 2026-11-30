@@ -15,7 +15,7 @@
 // The real controls are held for every walk, flight and press by the pilot every step of the game, so at any speed alike. What is timed is
 // timed by the game's clock. EIGHT_HOLD=180 holds each "one short" for that many seconds of the game, for the starts the plan asks for.
 // It is a set-up and then beats, each begun at a stage of the level (tools/beats.js).
-import { TILE } from '../../src/level.js';
+import { TILE, buildLevel } from '../../src/level.js';
 import { T } from '../../src/tuning.js';
 import { pilotFor } from './pilot.js';
 import { AT, topOf } from '../../src/levels/eight.js';
@@ -99,6 +99,49 @@ const wherePlanned = (check, name, r, planned) => check(name, r.ok && planned.ha
 const R = AT.R;
 const top = topOf();
 const F = R + AT.scales4.travel + 11;
+
+// Where the water of the level is counted (tools/water.mjs), in tiles, read off the level's own parts and rows: a box for the tank and the two tanks of dyes, each pair of scales as the two pans' whole swing, the chute and the nook, then the rooms, each with the slab under it.
+// The small boxes come first and the bands after them, since the first box named has a particle that lies in two; the bands run the level's whole height without a gap, so a
+// room's row is what lies in that room outside its vessels and shafts, and "elsewhere" is nothing that is in the level at all. tools/water/check.mjs holds the boxes
+// to the level (inside it, one name each, every source's water laid in one).
+const rmLevel = buildLevel('eight');
+const rmPart = (id) => rmLevel.parts.find((p) => p.id === id);
+const rmAround = (id, name = id) => {
+  const t = rmPart(id);
+  return { name, x: t.x - 1, y: t.y - 1, w: t.w + 2, h: t.h + 2 };
+};
+const rmZone = (id, name = id) => {
+  const z = rmPart(id).zone;
+  return { name, x: z.x, y: z.y, w: z.w, h: z.h };
+};
+const rmBands = (list) => list.map(([name, y0, y1]) => ({ name, x: 0, y: y0, w: 64, h: y1 - y0 + 1 }));
+const rmPans = (id) => {
+  const s = rmPart(id);
+  const outer = s.pan.w + 2;
+  return [
+    ['left', s.x - s.arm],
+    ['right', s.x + s.arm],
+  ].map(([side, c]) => ({ name: `${id} ${side} pan`, x: c - Math.floor(outer / 2), y: s.y + 3 - s.travel, w: outer, h: s.pan.h + 1 + 2 * s.travel }));
+};
+export const rooms = [
+  rmAround('tank'),
+  rmAround('tankY'),
+  rmAround('tankW'),
+  ...['scales1', 'scales2', 'scales3', 'scales4'].flatMap(rmPans),
+  { name: 'chute', x: 4, y: 103, w: 4, h: 64 },
+  { name: 'secret', x: 15, y: 106, w: 13, h: 6 },
+  ...rmBands([
+    ['terrace', 0, 19],
+    ['room 1', 20, 40],
+    ['floor 1', 41, 50],
+    ['room 2', 51, 67],
+    ['floor 2', 68, 71],
+    ['room 3', 72, 97],
+    ['floor 3', 98, 101],
+    ['hall', 102, 132],
+    ['foot', 133, 179],
+  ]),
+];
 
 export const beats = [
   {

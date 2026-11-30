@@ -86,8 +86,8 @@ is being grown; _What is not held_ is long.
     node tools/water.mjs      where each tank's water lies, read off a game nobody plays: the level (or a kept state, --from "<stage>", as play.mjs --from
                               begins one; --stale as there) runs on its own clock and at each mark (--every <s> of the game, 60; --minutes N, 5; --speed N, 4)
                               every particle is binned into boxes by the part that laid it, a row a box and a column a source by its id, with what waits to
-                              come back and what is gone. The boxes are `export const rooms = [{ name, x, y, w, h }]` (tiles) in tools/plays/<id>.mjs (twelve,
-                              sixteen), and --box name=x,y,w,h replaces the one of that name or is added after them; the first box named has a particle that
+                              come back and what is gone. The boxes are `export const rooms = [{ name, x, y, w, h }]` (tiles) in tools/plays/<id>.mjs (levels six to seventeen all
+                              say them; tools/water/check.mjs holds them to their level), and --box name=x,y,w,h replaces the one of that name or is added after them; the first box named has a particle that
                               lies in two; --do "<js>" runs once first (a valve opened: g.byId.valve5.open = true; g.byId.valve5.out = 1). On the GPU by
                               hand, --soft for the CPU adapter; no check runs it, tools/water/check.mjs holds its counting in Node
     node tools/lens.mjs       the post pass: its map of what lets light through is the level's being played, a held

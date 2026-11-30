@@ -16,7 +16,7 @@
 //   7. a player who missed the pan, set down in the hall with the pan up: the pit, its corridor and its lift, and the exit
 //
 // It is a set-up and then beats, each begun at a stage of the level (tools/beats.js).
-import { TILE } from '../../src/level.js';
+import { TILE, buildLevel } from '../../src/level.js';
 import { pilotFor } from './pilot.js';
 import { AT, F, R, TOP } from '../../src/levels/fourteen.js';
 
@@ -76,6 +76,54 @@ const held = (ok, what) => {
   console.log(`HELD ${HOLD}s: ${ok ? 'nothing opened' : 'SOMETHING OPENED'}: ${what}`);
   process.exit(ok ? 0 : 1);
 };
+
+// Where the water of the level is counted (tools/water.mjs), in tiles, read off the level's own parts and rows: a box for each tank and well, the lifts' and the raft's shafts, the wheels, the fountain's shaft, the pan's two columns, then the rooms from the foot up, each with the slab over it.
+// The small boxes come first and the bands after them, since the first box named has a particle that lies in two; the bands run the level's whole height without a gap, so a
+// room's row is what lies in that room outside its vessels and shafts, and "elsewhere" is nothing that is in the level at all. tools/water/check.mjs holds the boxes
+// to the level (inside it, one name each, every source's water laid in one).
+const rmLevel = buildLevel('fourteen');
+const rmPart = (id) => rmLevel.parts.find((p) => p.id === id);
+const rmAround = (id, name = id) => {
+  const t = rmPart(id);
+  return { name, x: t.x - 1, y: t.y - 1, w: t.w + 2, h: t.h + 2 };
+};
+const rmZone = (id, name = id) => {
+  const z = rmPart(id).zone;
+  return { name, x: z.x, y: z.y, w: z.w, h: z.h };
+};
+const rmBands = (list) => list.map(([name, y0, y1]) => ({ name, x: 0, y: y0, w: 64, h: y1 - y0 + 1 }));
+const rmPans = (id) => {
+  const s = rmPart(id);
+  const outer = s.pan.w + 2;
+  return [
+    ['left', s.x - s.arm],
+    ['right', s.x + s.arm],
+  ].map(([side, c]) => ({ name: `${id} ${side} pan`, x: c - Math.floor(outer / 2), y: s.y + 3 - s.travel, w: outer, h: s.pan.h + 1 + 2 * s.travel }));
+};
+export const rooms = [
+  ...['tank1', 'well1', 'tank2', 'tank3', 'well3', 'tankY4', 'tankW4', 'tank5'].map((id) => rmAround(id)),
+  { name: 'raft shaft', x: 20, y: 111, w: 4, h: 33 },
+  { name: 'lift 1 shaft', x: 50, y: 144, w: 6, h: 28 },
+  { name: 'lift 3 shaft', x: 11, y: 88, w: 6, h: 23 },
+  { name: 'lift 5 shaft', x: 60, y: 36, w: 2, h: 52 },
+  rmZone('wheelY4'),
+  rmZone('wheel4'),
+  { name: 'fountain shaft', x: 40, y: 57, w: 11, h: 32 },
+  ...rmPans('scales5'),
+  ...rmBands([
+    ['terrace', 0, 35],
+    ['hall 5', 36, 57],
+    ['slab 5', 58, 83],
+    ['room 4', 84, 89],
+    ['slab 4', 90, 101],
+    ['room 3', 102, 110],
+    ['slab 3', 111, 134],
+    ['room 2', 135, 143],
+    ['slab 2', 144, 162],
+    ['room 1', 163, 171],
+    ['foot', 172, 179],
+  ]),
+];
 
 export const beats = [
   {

@@ -17,7 +17,7 @@
 //   7. the exit
 //
 // It is a set-up and then beats, each begun at a stage of the level (tools/beats.js).
-import { TILE } from '../../src/level.js';
+import { TILE, buildLevel } from '../../src/level.js';
 import { pilotFor } from './pilot.js';
 import { AT, F, PIT } from '../../src/levels/nine.js';
 
@@ -137,6 +137,48 @@ const held = (ok, what) => {
   console.log(`HELD ${HOLD}s: ${ok ? 'nothing opened' : 'SOMETHING OPENED'}: ${what}`);
   process.exit(ok ? 0 : 1);
 };
+
+// Where the water of the level is counted (tools/water.mjs), in tiles, read off the level's own parts and rows: a box for each tank and each vine's shaft (three tiles wide, the stem's and one either side), the two gaps' pits and the wheels, then the rooms from the foot up, each with the slab over it.
+// The small boxes come first and the bands after them, since the first box named has a particle that lies in two; the bands run the level's whole height without a gap, so a
+// room's row is what lies in that room outside its vessels and shafts, and "elsewhere" is nothing that is in the level at all. tools/water/check.mjs holds the boxes
+// to the level (inside it, one name each, every source's water laid in one).
+const rmLevel = buildLevel('nine');
+const rmPart = (id) => rmLevel.parts.find((p) => p.id === id);
+const rmAround = (id, name = id) => {
+  const t = rmPart(id);
+  return { name, x: t.x - 1, y: t.y - 1, w: t.w + 2, h: t.h + 2 };
+};
+const rmZone = (id, name = id) => {
+  const z = rmPart(id).zone;
+  return { name, x: z.x, y: z.y, w: z.w, h: z.h };
+};
+const rmBands = (list) => list.map(([name, y0, y1]) => ({ name, x: 0, y: y0, w: 64, h: y1 - y0 + 1 }));
+const rmShaft = (id, name = id) => {
+  const v = rmPart(id);
+  return { name, x: v.x - 1, y: v.y - v.height, w: 3, h: v.height + 2 };
+};
+export const rooms = [
+  ...['tank1', 'tank2', 'tank3', 'tankY4', 'tankW4', 'tank5'].map((id) => rmAround(id)),
+  { name: 'gap pit 2', x: 32, y: 144, w: 2, h: 7 },
+  { name: 'gap pit 4', x: 18, y: 88, w: 2, h: 7 },
+  rmZone('wheelY4'),
+  rmZone('wheel4'),
+  ...['vine1', 'vine2', 'vineA', 'vineB', 'vine4', 'vine5'].map((id) => rmShaft(id, `shaft of ${id}`)),
+  ...rmBands([
+    ['terrace', 0, 35],
+    ['slab 5', 36, 54],
+    ['room 5', 55, 63],
+    ['slab 4', 64, 83],
+    ['room 4', 84, 91],
+    ['slab 3', 92, 106],
+    ['room 3', 107, 115],
+    ['slab 2', 116, 134],
+    ['room 2', 135, 143],
+    ['slab 1', 144, 162],
+    ['room 1', 163, 171],
+    ['foot', 172, 179],
+  ]),
+];
 
 export const beats = [
   {

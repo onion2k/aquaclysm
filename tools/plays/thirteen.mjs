@@ -18,7 +18,7 @@
 //
 // THIRTEEN_HOLD=180 holds each "one short" for that many seconds of the game, and THIRTEEN_ONLY=1 ends a run at the check that holds it, for the many
 // starts the plan asks for (each begun alone with --from).
-import { TILE } from '../../src/level.js';
+import { TILE, buildLevel } from '../../src/level.js';
 import { T } from '../../src/tuning.js';
 import { pilotFor } from './pilot.js';
 import { AT } from '../../src/levels/thirteen.js';
@@ -107,6 +107,51 @@ const EAST = (A.hatch - 1.6) * TILE;
 // The top of the sill, a perch half way, and the floor over the plate.
 const SILLX = (A.sill3.x + 0.5) * TILE;
 const PLATEF = (A.plate3.x + A.plate3.w / 2) * TILE;
+
+// Where the water of the level is counted (tools/water.mjs), in tiles, read off the level's own parts and rows: a box for each tank, the glass shaft of the first room, the third room's tunnel, drain, trough and nook, the fourth room's wheel and the fifth's shaft and wheel, then the rooms, each with the floor under it.
+// The small boxes come first and the bands after them, since the first box named has a particle that lies in two; the bands run the level's whole height without a gap, so a
+// room's row is what lies in that room outside its vessels and shafts, and "elsewhere" is nothing that is in the level at all. tools/water/check.mjs holds the boxes
+// to the level (inside it, one name each, every source's water laid in one).
+const rmLevel = buildLevel('thirteen');
+const rmPart = (id) => rmLevel.parts.find((p) => p.id === id);
+const rmAround = (id, name = id) => {
+  const t = rmPart(id);
+  return { name, x: t.x - 1, y: t.y - 1, w: t.w + 2, h: t.h + 2 };
+};
+const rmZone = (id, name = id) => {
+  const z = rmPart(id).zone;
+  return { name, x: z.x, y: z.y, w: z.w, h: z.h };
+};
+const rmBands = (list) => list.map(([name, y0, y1]) => ({ name, x: 0, y: y0, w: 64, h: y1 - y0 + 1 }));
+export const rooms = [
+  rmAround('tank1'),
+  { name: 'shaft 1', x: 12, y: 18, w: 3, h: 22 },
+  rmAround('tank3'),
+  { name: 'tunnel 3', x: 29, y: 71, w: 17, h: 6 },
+  { name: 'secret 3', x: 16, y: 87, w: 12, h: 6 },
+  { name: 'drain 3', x: 28, y: 80, w: 4, h: 13 },
+  { name: 'trough 3', x: 32, y: 80, w: 17, h: 12 },
+  rmAround('tankY'),
+  rmAround('tankW'),
+  rmZone('wheel4'),
+  rmAround('tank5'),
+  { name: 'shaft 5', x: 22, y: 137, w: 2, h: 13 },
+  rmZone('wheel5'),
+  ...rmBands([
+    ['terrace', 0, 19],
+    ['room 1', 20, 39],
+    ['floor 1', 40, 49],
+    ['room 2', 50, 61],
+    ['floor 2', 62, 64],
+    ['room 3', 65, 91],
+    ['floor 3', 92, 99],
+    ['room 4', 100, 124],
+    ['floor 4', 125, 130],
+    ['room 5', 131, 157],
+    ['floor 5', 158, 164],
+    ['foot', 165, 179],
+  ]),
+];
 
 export const beats = [
   {

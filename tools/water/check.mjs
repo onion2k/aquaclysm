@@ -5,7 +5,11 @@
 //
 //   node tools/water/check.mjs
 import '../steady.mjs';
+import { existsSync } from 'node:fs';
 import { TILE } from '../../src/levels/grid.js';
+import { LEVELS } from '../../src/levels/index.js';
+import { buildLevel, sources as sourcesOf } from '../../src/level.js';
+import { returnTable } from '../../src/returns.js';
 import { count, table } from './count.js';
 
 let failed = 0;
@@ -109,6 +113,81 @@ check('a particle at a negative place is elsewhere and not an error', count([p(-
   check('elsewhere is a row of its own', /^elsewhere\s+0\s+1\s+0\s+1$/.test(lines.find((l) => l.startsWith('elsewhere')) ?? ''), `${lines.find((l) => l.startsWith('elsewhere'))}`);
   check('the table says what waits, what is gone and the total', /waiting to come back 1/.test(text) && /gone 1/.test(text) && /total 6/.test(text), lines.slice(-2).join(' / '));
   check('a count read without a clock is worded without one', !/NaN|undefined/.test(table(count(all, [box], sources))));
+}
+
+// The boxes of the plays (tools/plays/<id>.mjs, `export const rooms`), held against their own level in Node: a play that says its rooms says them inside the level, once
+// each by name, and every source of the level has a place it lays its water at (its inlet, where a drain gives it back; a tank's, an ice store's or a pool's own box; a pipe's
+// mouth) inside some box, since a source with none would have all of its water counted "elsewhere" and the count would say nothing of it. The levels that must say them are
+// those the plan of 2026-11-30 (plans/harden.md, part 5) names, besides the three that did before.
+const MUST = ['six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve', 'thirteen', 'fourteen', 'fifteen', 'sixteen', 'seventeen'];
+const inside = (r, tx, ty) => tx >= r.x && tx < r.x + r.w && ty >= r.y && ty < r.y + r.h;
+// What is wrong with `rooms` for `level`: sentences, none if it is right.
+function audit(level, rooms) {
+  const bad = [];
+  const lost = [];
+  const { w, h } = level.size;
+  const seen = new Set();
+  for (const r of rooms) {
+    if (typeof r?.name !== 'string' || !r.name) {
+      bad.push(`a box has no name: ${JSON.stringify(r)}`);
+      continue;
+    }
+    if (seen.has(r.name)) bad.push(`two boxes are named "${r.name}"`);
+    seen.add(r.name);
+    if (![r.x, r.y, r.w, r.h].every(Number.isInteger) || r.w <= 0 || r.h <= 0) bad.push(`the box "${r.name}" is not whole tiles of some size: ${r.x}, ${r.y}, ${r.w}, ${r.h}`);
+    else if (r.x < 0 || r.y < 0 || r.x + r.w > w || r.y + r.h > h) bad.push(`the box "${r.name}" (${r.x}, ${r.y}, ${r.w} by ${r.h}) is not inside the level (${w} by ${h})`);
+  }
+  const table = returnTable(level);
+  const defs = new Map(level.parts.map((p) => [p.id, p]));
+  for (const s of sourcesOf(level)) {
+    const def = defs.get(s.id);
+    const at = [];
+    const e = table[s.source];
+    if (e) at.push(['its inlet', (e.x + e.w / 2) / TILE, (e.y + e.h / 2) / TILE]);
+    if (s.kind !== 'pipe' && [def.x, def.y, def.w, def.h].every(Number.isFinite)) at.push(['its own box', def.x + def.w / 2, def.y + def.h / 2]);
+    // A pipe lays its water at its spout, which is its inlet, and a mouth is where it takes water in, which is the room above's water and no business of this source's; so a
+    // mouth is looked for only if the pipe has no inlet to look for.
+    if (def.mouth && !e) at.push(['its mouth', def.mouth.x + def.mouth.w / 2, def.mouth.y + def.mouth.h / 2]);
+    if (!at.length) lost.push(`the source "${s.id}" has no place to look for`);
+    for (const [what, x, y] of at) if (!rooms.some((r) => inside(r, Math.floor(x), Math.floor(y)))) lost.push(`the source "${s.id}" (${s.kind}) has ${what} at tile ${Math.floor(x)}, ${Math.floor(y)} in no box`);
+  }
+  return { bad, lost };
+}
+{
+  // The audit itself, on a made-up level of two tanks and a pipe: it must say what is wrong, and nothing of what is right.
+  const made = buildLevel('six');
+  const all = [{ name: 'all', x: 0, y: 0, w: made.size.w, h: made.size.h }];
+  check('a box that covers the level, and nothing else wrong, has nothing said of it', audit(made, all).bad.length + audit(made, all).lost.length === 0, JSON.stringify(audit(made, all)));
+  check('a box that is off the level is said', audit(made, [...all, { name: 'off', x: 60, y: 170, w: 10, h: 20 }]).bad.some((s) => /"off".*not inside/.test(s)));
+  check('a box with no name, one of two names, and one of no size are said', audit(made, [...all, { x: 0, y: 0, w: 1, h: 1 }]).bad.length === 1 && audit(made, [...all, { ...all[0] }]).bad.length === 1 && audit(made, [...all, { name: 'flat', x: 0, y: 0, w: 0, h: 1 }]).bad.length === 1);
+  const tank = made.parts.find((p) => p.kind === 'tank');
+  const missed = audit(made, [{ name: 'low', x: 0, y: 100, w: 64, h: 80 }]).lost;
+  check('a level whose boxes do not take in a tank is told so, by the tank', missed.some((s) => s.includes(`"${tank.id}"`)), `${missed.length} said`);
+  check('and so is a level with no boxes at all, of every source', audit(made, []).lost.filter((s) => /in no box/.test(s)).length >= sourcesOf(made).length);
+}
+for (const id of MUST) {
+  const file = new URL(`../plays/${id}.mjs`, import.meta.url);
+  const rooms = existsSync(file) ? (await import(file.href)).rooms : undefined;
+  if (!Array.isArray(rooms) || !rooms.length) {
+    check(`the play of level ${id} says its rooms`, false, 'no `export const rooms` in tools/plays/' + id + '.mjs');
+    continue;
+  }
+  const level = buildLevel(id);
+  const { bad, lost } = audit(level, rooms);
+  const all = [...bad, ...lost];
+  // Sixteen's and seventeen's boxes were written before this check, and each leaves a source's water unplaced (their lists above, said below as a note and not mended here:
+  // plans/harden.md, part 5, adds boxes to nine plays and changes no other). Their boxes are held to the first half of the rule, and a new play is held to both.
+  const early = ['sixteen', 'seventeen'].includes(id);
+  check(`the boxes of level ${id} are named once each, inside the level${early ? '' : ', and every source of it lies in one'}`, bad.length === 0 && (early || lost.length === 0), all.length ? all.slice(0, 4).join('; ') : `${rooms.length} boxes, ${sourcesOf(level).length} sources`);
+  if (early && lost.length) console.log(`note level ${id}: ${lost.length} source place${lost.length > 1 ? 's' : ''} in no box: ${lost.join('; ')}`);
+}
+// And any other play that says its rooms is held the same, so that a new one is not exempt for not being on the list.
+for (const { id } of LEVELS.filter((l) => !MUST.includes(l.id))) {
+  const file = new URL(`../plays/${id}.mjs`, import.meta.url);
+  const rooms = existsSync(file) ? (await import(file.href)).rooms : undefined;
+  if (!Array.isArray(rooms)) continue;
+  const { bad, lost } = audit(buildLevel(id), rooms);
+  check(`the boxes of level ${id} are held`, bad.length + lost.length === 0, [...bad, ...lost].slice(0, 4).join('; '));
 }
 
 process.exit(failed ? 1 : 0);

@@ -16,7 +16,7 @@
 //
 // GATE_HOLD: FIFTEEN_HOLD=180 holds each "one short" for that many seconds of the game, and FIFTEEN_HOLD_ONLY=n ends the run at the nth hold of the beat it begins
 // (begun alone with --from), with the hold's result as its status.
-import { TILE } from '../../src/level.js';
+import { TILE, buildLevel } from '../../src/level.js';
 import { T } from '../../src/tuning.js';
 import { pilotFor } from './pilot.js';
 import { AT, G, H, K } from '../../src/levels/fifteen.js';
@@ -135,6 +135,71 @@ const wa = A.wa;
 const GRATEX = (wa.grate + 0.5) * TILE;
 const SILLX = (wa.sill + 0.5) * TILE;
 const HF = H * TILE;
+
+// Where the water of the level is counted (tools/water.mjs), in tiles, read off the level's own parts and rows: a box for each tank, store, lock, basin and chimney, the shafts, tunnels and troughs of the wings, each pair of scales as the two pans' whole swing, then the wings and the hall as bands of the level's width (the cold wing x 0 to 59, the hall x 60 to 119, the weighing wing x 120 to 179, the gallery across the top of the first two).
+// The small boxes come first and the bands after them, since the first box named has a particle that lies in two; the bands run the level's whole width and height without a gap, so a
+// room's row is what lies in that room outside its vessels and shafts, and "elsewhere" is nothing that is in the level at all. tools/water/check.mjs holds the boxes
+// to the level (inside it, one name each, every source's water laid in one).
+const rmLevel = buildLevel('fifteen');
+const rmPart = (id) => rmLevel.parts.find((p) => p.id === id);
+const rmAround = (id, name = id) => {
+  const t = rmPart(id);
+  return { name, x: t.x - 1, y: t.y - 1, w: t.w + 2, h: t.h + 2 };
+};
+const rmZone = (id, name = id) => {
+  const z = rmPart(id).zone;
+  return { name, x: z.x, y: z.y, w: z.w, h: z.h };
+};
+const rmPans = (id) => {
+  const s = rmPart(id);
+  const outer = s.pan.w + 2;
+  return [
+    ['left', s.x - s.arm],
+    ['right', s.x + s.arm],
+  ].map(([side, c]) => ({ name: `${id} ${side} pan`, x: c - Math.floor(outer / 2), y: s.y + 3 - s.travel, w: outer, h: s.pan.h + 1 + 2 * s.travel }));
+};
+export const rooms = [
+  { name: 'secret', x: 7, y: 5, w: 16, h: 6 },
+  { name: 'secret2', x: 118, y: 13, w: 12, h: 11 },
+  rmAround('tankH'),
+  { name: 'wheel pit', x: 70, y: 21, w: 3, h: 9 },
+  { name: 'storeY', x: 46, y: 26, w: 6, h: 8 },
+  { name: 'storeW', x: 31, y: 26, w: 6, h: 8 },
+  rmZone('wheelC'),
+  { name: 'water chute', x: 33, y: 32, w: 2, h: 8 },
+  { name: 'yellow shaft', x: 48, y: 32, w: 3, h: 6 },
+  { name: 'tunnel', x: 36, y: 34, w: 14, h: 6 },
+  { name: 'cold shaft', x: 24, y: 10, w: 4, h: 4 },
+  rmAround('tankW'),
+  { name: 'tank W shaft', x: 149, y: 15, w: 2, h: 8 },
+  { name: 'tunnel W', x: 135, y: 17, w: 18, h: 4 },
+  { name: 'trough W', x: 131, y: 23, w: 16, h: 13 },
+  { name: 'drain W', x: 147, y: 23, w: 5, h: 15 },
+  { name: 'closet W', x: 118, y: 24, w: 13, h: 12 },
+  { name: 'trapdoor shaft', x: 122, y: 36, w: 2, h: 4 },
+  ...rmPans('scalesB'),
+  ...rmPans('scalesC'),
+  rmAround('tankC'),
+  rmAround('tankT'),
+  rmAround('tank1'),
+  { name: 'lock', x: 99, y: 36, w: 4, h: 23 },
+  { name: 'raft chimney', x: 106, y: 14, w: 4, h: 22 },
+  { name: 'stair', x: 82, y: 36, w: 4, h: 14 },
+  { name: 'tide basin', x: 70, y: 50, w: 6, h: 6 },
+  { name: 'tide drain', x: 70, y: 56, w: 6, h: 5 },
+  { name: 'pump room', x: 78, y: 50, w: 20, h: 11 },
+  { name: 'gallery', x: 40, y: 0, w: 80, h: 10 },
+  { name: 'cold chamber', x: 0, y: 0, w: 60, h: 14 },
+  { name: 'stores room', x: 0, y: 14, w: 60, h: 14 },
+  { name: 'stores rock', x: 0, y: 28, w: 60, h: 12 },
+  { name: 'pit', x: 0, y: 40, w: 60, h: 6 },
+  { name: 'cold drain', x: 0, y: 46, w: 60, h: 18 },
+  { name: 'hall', x: 60, y: 10, w: 60, h: 28 },
+  { name: 'cistern', x: 60, y: 38, w: 60, h: 26 },
+  { name: 'weighing', x: 120, y: 0, w: 60, h: 36 },
+  { name: 'weighing chamber', x: 120, y: 36, w: 60, h: 19 },
+  { name: 'weighing foot', x: 120, y: 55, w: 60, h: 9 },
+];
 
 export const beats = [
   {
