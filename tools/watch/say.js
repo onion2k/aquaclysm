@@ -114,6 +114,8 @@ function sayRun(r, entry, total, full) {
   const how = end.by === 'left' ? `had no end recorded (the page was closed, or the session goes on); it was in ${q(stageEnded)}, ${where_}` : `ended by ${ENDED[end.by]}${end.by === 'win' ? '' : ` in ${q(stageEnded)}, ${where_}`}`;
   lines.push(`Run ${r.n} of ${total}, ${clock(read.seconds)}, ${how}.`);
   if (read.changed) lines.push(`  The level has changed since this run was recorded, so the places in it may be wrong.`);
+  // Every note, whether or not this run is said in full and whether or not its stage is long.
+  for (const n of read.notes) lines.push(`  NOTE ${n.n} at ${clock(n.step * read.dt)}, in ${q(n.stage)}, ${where(level, n.x, n.y)}`);
   if (!full) return lines;
 
   const mains = stages.filter((e) => !e.aside);
@@ -214,6 +216,8 @@ export function say(recording, perLevel) {
   );
   const speed = speedOf(all);
   if (speed !== null && speed < 0.9) lines.push(`The game ran at ${Math.round(speed * 100)}% of full speed.`);
+  const noted = recording.runs.reduce((n, r) => n + r.marks.filter(([, , what]) => what === 'note').length, 0);
+  if (noted) lines.push(`The session holds ${plural(noted, 'note')}.`);
   if (recording.full) lines.push(`The session was cut short: it reached the most the recording keeps, so what came after is not here.`);
   for (const entry of perLevel) {
     lines.push('');

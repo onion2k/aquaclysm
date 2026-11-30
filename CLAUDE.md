@@ -308,7 +308,12 @@ The user plays, and says a level is hard in a sentence. What they meant is read 
    first dive", "the plug" and "the deep"), and one with neither is named with the stage before it
    (Floodgate's "the fountain running"). The report says which. It reports what happened, never
    why: a long wait may be the level's own (a bucket filling). And it is a still: nothing replays.
-5. **A play can be recorded too:** `node tools/play.mjs --gpu --level <id> --record <dir>`, for
+5. **A note is a mark named `note`** (`plans/harden.md`: the player's key, part 3, makes it; the report reads it from part 2). It reads as
+   `NOTE 3 at 2:13, in "the lift raised", by lift1 (1010, 300)` under its run, every note whether or not its stage is long, with the
+   count of them at the head of the report: the number counts from 1 through the session's runs in order, the place is the run's sample
+   at that step and the stage the one the run had come to. On the picture it is an upright cross, with its number beside it, in the key
+   as `NOTE`. A mark of another name is said nowhere. The picture is drawn at the size of the level it is of, found by the level's id.
+6. **A play can be recorded too:** `node tools/play.mjs --gpu --level <id> --record <dir>`, for
    what a clean run of a level reads like beside the user's.
 
 ## Edge cases
@@ -880,7 +885,7 @@ Every path a new thing can reach:
   stream valve open and the pan valve shut its vine's tank shut and the vine a shoot, 180 seconds each, as do rooms one to three with one thing short. With all three blocks spent on the floor, one in the air, room one is worked all the same (a press with none in hand brings the oldest).
   **The tower has a picture in each shelf** (`show: 'tower'` in `src/pictures/mural.js`: a stream down a channel, the figure carried, an arrow down, the arrow up crossed out) since the user burnt up at gate five from shelf A of the fourth section four times in a tower with none; whether it
   reads as "this is the way down" is a person's to say. **What the watch report says of it:** "the first vine grown: passed over" is the vine's `out` (its growth over its height) read at 0.98 of full by `tools/wander/ask.js` and the report, which a player who climbs on from the
-  top leaf before the last tile has grown never reaches; left, since any mend takes the vine out of the stage's `worked`, and accepted by the user, 2026-11-29 ("I'll accept the two faults."). And **the watch picture of a tall level is drawn 180 by 64 for every tall level** (`tools/watch/picture.js` takes its size from `grid.js`): the tool's, left, and accepted by the user with the other, 2026-11-29.
+  top leaf before the last tile has grown never reaches; left, since any mend takes the vine out of the stage's `worked`, and accepted by the user, 2026-11-29 ("I'll accept the two faults."). And **the watch picture of a tall level was drawn 180 by 64 for every tall level** (`tools/watch/picture.js` took its size from `grid.js`): mended, 2026-11-30, in `plans/harden.md` part 2 (the picture is the size of its level, found by the level's id).
   The play: 56 checks, won in 684.6 to 726.4 s of the game at speed 4 (three) and 686.7 s at real speed, every landing with 0.2 of the tank or more (the lock's recess 0.23 to 0.30, its top 0.62, the fountain's 0.47). Medals 670, 1000 and 1350: the play's clock, and no person's.
 - **An ending is the level's that says it, never "the last of the registry".** `curtain: { x, y }` on a level's entry (tiles: where the middle of
   the view comes to rest; `lintLevel` holds it to a whole point inside the level; only Sluice says one, `{ x: 36, y: 17 }`) makes its clear the game's

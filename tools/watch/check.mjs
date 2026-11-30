@@ -27,7 +27,7 @@ import { LEVELS } from '../../src/levels/index.js';
 import { made, SESSION } from './made.js';
 import { loadRecording, lineOf, readRun, outsAt, stagesOf, shapeNow, analyse, levelFor } from './read.js';
 import { WATCH, findings, placeOf, across, boxesOf } from './find.js';
-import { drawLevel, encodePng, PICTURE } from './picture.js';
+import { drawLevel, encodePng, PICTURE, centreOf } from './picture.js';
 import { readPng } from '../kinds/png.js';
 import { PX_W, PX_H, TILE, W as GRID_W, H as GRID_H, ROCK, EMPTY } from '../../src/levels/grid.js';
 import { say } from './say.js';
@@ -934,6 +934,76 @@ const within = (v, to, by) => Math.abs(v - to) <= by;
   const text = run(join(dir, 'text.json'), '--out', dir);
   check('watch.mjs: a file that is not JSON is refused too', text.status === 1 && /not JSON/.test(text.stderr));
   rmSync(dir, { recursive: true, force: true });
+}
+
+// A note: a mark named `note`, read as a place, a stage and a number, said under its run, and drawn as an upright cross.
+{
+  const A = { x: 300, y: 200 };
+  const B = { x: V2.x, y: V2.y };
+  const m = made('one').at(A.x, A.y).stand(5).mark('note');
+  gate(m).at(B.x, B.y).stand(5).mark('note').end('restart').again().at(A.x, A.y).stand(3).mark('note').stand(1).end('restart');
+  const r = await rep(m);
+  const n1 = r.runs[0].read.notes;
+  const n2 = r.runs[1].read.notes;
+  check('notes: a run with two notes reads as two, numbered from 1, each at the place the player stood on its step, in the stage come to', Array.isArray(n1) && n1.length === 2 && n1[0].n === 1 && n1[1].n === 2 && n1[0].x === A.x && n1[0].y === A.y && n1[1].x === B.x && n1[1].y === B.y && n1[0].stage === 'start' && n1[1].stage === 'gate open', J(n1));
+  check('notes: a note has its step and wall as the mark had them, and the next run goes on counting', n1?.every((n) => Number.isInteger(n.step) && Number.isFinite(n.wall)) && n2?.length === 1 && n2[0].n === 3 && n2[0].stage === 'start', J(n2));
+  check('notes: the words say each note with its time, its stage and its place, whether or not its stage is long', /^ *NOTE 1 at 0:05, in "start", \(300, 200\)$/m.test(r.text) && new RegExp(`^ *NOTE 2 at 0:10, in "gate open", by valve2 \\(${B.x}, ${B.y}\\)`, 'm').test(r.text) && /^ *NOTE 3 at 0:03, in "start", \(300, 200\)$/m.test(r.text) && kind(r, 'long').length === 0, r.text);
+  check('notes: the head of the report says how many the session holds', /^The session holds 3 notes\.$/m.test(r.text), r.text);
+  const o = await rep(made('one').stand(2).mark('wibble').stand(1).end('restart'));
+  check('notes: a mark of an unknown name is no note, is said nowhere, and breaks nothing', o.runs[0].read.notes?.length === 0 && !/wibble|NOTE|notes/i.test(o.text) && o.runs[0].read.marks.some((x) => x.what === 'wibble'), o.text);
+  const none = await rep(made('one').stand(2).end('restart'));
+  check('notes: a session with none says nothing of notes', !/NOTE|notes/i.test(none.text));
+  const hold = await rep(made('one').stand(2).mark('note').end('restart'));
+  check('notes: one note is said in the singular', /^The session holds 1 note\.$/m.test(hold.text), hold.text);
+
+  // The corpus reads as it did: none of its runs has a note.
+  for (const name of ['v1', 'v1-place', 'v1-tall']) {
+    const got = cleanRecording(JSON.parse(readFileSync(new URL(`./corpus/${name}.json`, import.meta.url), 'utf8')));
+    let ok = !!got.recording;
+    let text = '';
+    try {
+      const per = await analyse(got.recording);
+      text = say(got.recording, per);
+      ok = ok && per.every((l) => l.runs.every((x) => x.read.notes?.length === 0)) && !/NOTE|notes/.test(text);
+    } catch (e) {
+      ok = false;
+      text = e.stack;
+    }
+    check(`notes: the corpus ${name} reads through the report as before, with no note in it`, ok, text.slice(0, 200));
+  }
+
+  // The picture: the size of its level, and the cross.
+  const S = PICTURE.scale;
+  const rgba = (p, x, y) => [...p.rgba.subarray((y * S * p.width + x * S) * 4, (y * S * p.width + x * S) * 4 + 3)];
+  const is = (c, to) => c[0] === to[0] && c[1] === to[1] && c[2] === to[2];
+  const tall = await rep(made('six').stand(2).mark('note').stand(1).walkTo(120, 1000, 2).end('restart'));
+  const tn = tall.runs[0].read.notes[0];
+  const tp = drawLevel(tall.per[0].level, tall.per[0].runs);
+  check('picture: a run of a tall level (six, 64 by 180 tiles) is drawn 512 by 1,440 level pixels, scaled', tp.width === 512 * S && tp.height === 1440 * S, `${tp.width} by ${tp.height}`);
+  const wide = await rep(made('one').stand(2).end('restart'));
+  const wp = drawLevel(wide.per[0].level, wide.per[0].runs);
+  check('picture: a run of a wide level is the size it was', wp.width === PX_W * S && wp.height === PX_H * S, `${wp.width} by ${wp.height}`);
+  check('picture: the tall level\'s own rock is drawn where it lies (a tile of its last row)', (() => {
+    const lv = tall.per[0].level;
+    for (let ty = 179; ty > 150; ty--) for (let tx = 0; tx < 64; tx++) if (lv.tiles[ty * 64 + tx] === ROCK && lv.tiles[(ty - 1) * 64 + tx] === ROCK) return is(rgba(tp, tx * TILE + 4, ty * TILE + 4), PICTURE.tiles[ROCK]);
+    return false;
+  })());
+  if (PICTURE.noted) {
+    const N = PICTURE.noted.color;
+    const arm = (PICTURE.noted.size - 1) / 2;
+    const [cx, cy] = centreOf(tn);
+    const at = (dx, dy) => rgba(tp, cx + dx, cy + dy);
+    check('picture: a note is an upright cross at the place of the note, on a tall level: its centre and the tips of its four arms are the mark\'s colour', is(at(0, 0), N) && is(at(arm, 0), N) && is(at(-arm, 0), N) && is(at(0, arm), N) && is(at(0, -arm), N), J([cx, cy, at(0, 0)]));
+    check('picture: the cross is none of the X, the ring or the diamond: not on a diagonal, and its arms reach past the diamond\'s tip', !is(at(3, 3), N) && !is(at(2, 2), N) && !is(at(4, 4), N) && arm > (PICTURE.pressed.size - 1) / 2 && is(at(0, 0), N) && PICTURE.noted.size !== PICTURE.ended.size && PICTURE.noted.size !== PICTURE.dry.size && PICTURE.noted.size !== PICTURE.pressed.size);
+    let ink = 0;
+    for (let y = cy - 4; y <= cy + 3; y++) for (let x = cx + arm + 2; x <= cx + arm + 10; x++) if (is(rgba(tp, x, y), PICTURE.ink)) ink++;
+    check('picture: the note\'s number is written beside the cross, in the ink', ink > 3, `ink ${ink}`);
+    const keyed = (() => {
+      const top = PICTURE.margin + PICTURE.pad + 5 + PICTURE.row;
+      return is(rgba(wp, PICTURE.margin + PICTURE.pad + 7, top + 2 + 3 * PICTURE.row), N);
+    })();
+    check('picture: the key has the cross as its fourth mark', keyed);
+  } else check('picture: PICTURE has a `noted` mark', false);
 }
 
 if (ran < 185) check(`doing nothing is a failure: ${ran} checks ran, and 185 are the least`, false);
