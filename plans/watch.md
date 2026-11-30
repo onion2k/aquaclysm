@@ -84,7 +84,10 @@ happened, as the ghost does, and not what would make it happen again.
     the player's place, the fields rounded to whole numbers.
   - `outs`, each part's `out` when it has moved a thirty-second from what was last written: `[step, id, out]`.
     This is what lets the report say which stage the game had come to.
-  - `marks`, what the shell did: `[step, wall, what]` for `pause`, `resume` and `hidden`.
+  - `marks`, what the shell did: `[step, wall, what]` for `pause`, `resume` and `hidden`, and (`plans/harden.md`) `note`, made when
+    the player presses the note key. The report reads a `note` as a place (the run's sample at that step), a stage and a number
+    (from 1 through the session's runs), says it under its run whether or not its stage is long, and draws it on the picture as an
+    upright cross with its number; a mark of any other name is carried and said nowhere.
   - `end`, `{ step, wall, by }`: `win`, `restart`, `menu`, `level` (another was chosen), `full`, or
     absent while the run is still being played or the page was closed on it. A run in which no
     step was played is not kept.

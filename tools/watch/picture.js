@@ -7,7 +7,8 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { deflateSync, crc32 } from 'node:zlib';
-import { PX_W, PX_H, TILE, W } from '../../src/levels/grid.js';
+import { TILE } from '../../src/levels/grid.js';
+import { sizeOfLevel } from '../../src/levels/index.js';
 import { eachCell, textWidth } from '../../src/font.js';
 import { T } from '../../src/tuning.js';
 import * as KINDS from '../../src/parts/index.js';
@@ -46,14 +47,17 @@ export const PICTURE = {
   // Where the title and key sit, in level pixels, and the row each key line takes.
   margin: 0,
   row: 12,
-  // The marks: a state is told by shape as well as colour, so the three differ in shape and not only
+  // The marks: a state is told by shape as well as colour, so the four differ in shape and not only
   // in hue. A run's end is an X (two diagonals, `ended.size` level pixels across); a tank run dry is
   // an open ring (`dry.size` across); a press made again and again is a filled diamond (`pressed.size`
   // across). Each has a dark halo one level pixel wide so it reads over heat and path. The ring is the
-  // largest so that, drawn first, it holds the diamond and the X when all three are in one place.
+  // largest so that, drawn first, it holds the cross, the diamond and the X when all four are in one place.
   ended: { color: [255, 64, 160], size: 9 },
   dry: { color: [80, 255, 140], size: 15 },
   pressed: { color: [190, 130, 255], size: 11 },
+  // A note the player made (the B key): an upright cross, `noted.size` across, with its number beside it. It is the
+  // widest after the ring and drawn after it, so that a note at the place of a press or an end shows all three.
+  noted: { color: [255, 245, 110], size: 13 },
   halo: [8, 10, 18],
   // The steps of the ramp in the key, and their width in level pixels.
   ramp: 8,
@@ -62,10 +66,18 @@ export const PICTURE = {
 
 const S = PICTURE.scale;
 
+// The size of the level a picture is of, in tiles and level pixels, found by the level's id as a ghost's is (the registry's
+// `sizeOfLevel`, as tools/bound.js hands it to the recording), and never the wide level's: eleven levels are 64 by 180 tiles.
+function sizeOf(level) {
+  const size = sizeOfLevel(level.id) ?? level.size;
+  if (!size) throw new Error(`the picture has no size for level "${level.id}"`);
+  return size;
+}
+
 // The canvas: pixels in level units, scaled by `PICTURE.scale`. Every call takes whole level pixels.
-function canvas() {
-  const width = PX_W * S;
-  const height = PX_H * S;
+function canvas(size) {
+  const width = size.pxW * S;
+  const height = size.pxH * S;
   const rgba = new Uint8Array(width * height * 4);
   // One device pixel, mixed over what is there by `a` (1 replaces it).
   const put = (px, py, c, a = 1) => {
@@ -111,7 +123,7 @@ function canvas() {
   return { width, height, rgba, put, blend, rect, line, text };
 }
 
-// The marks, each the level pixels it covers round its centre: an X, an open ring, a filled diamond.
+// The marks, each the level pixels it covers round its centre: an X, an open ring, a filled diamond, an upright cross.
 function shapeOf(kind) {
   const pts = [];
   if (kind === 'ended') {
@@ -120,6 +132,9 @@ function shapeOf(kind) {
   } else if (kind === 'dry') {
     const r = (PICTURE.dry.size - 1) / 2;
     for (let dy = -r - 1; dy <= r + 1; dy++) for (let dx = -r - 1; dx <= r + 1; dx++) if (Math.abs(Math.hypot(dx, dy) - r) < 0.5) pts.push([dx, dy]);
+  } else if (kind === 'noted') {
+    const r = (PICTURE.noted.size - 1) / 2;
+    for (let d = -r; d <= r; d++) pts.push([d, 0], [0, d]);
   } else {
     const r = (PICTURE.pressed.size - 1) / 2;
     for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) if (Math.abs(dx) + Math.abs(dy) <= r) pts.push([dx, dy]);
@@ -140,25 +155,27 @@ const heatOf = (f) => ({ c: [PICTURE.heatRed, Math.round(PICTURE.heatGreen * (1 
 const clock = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 
 export function drawLevel(level, runs) {
-  const g = canvas();
+  const size = sizeOf(level);
+  const { pxW, pxH, w: tilesAcross } = size;
+  const g = canvas(size);
   const cell = PICTURE.cell;
 
   // The background and the map.
-  g.rect(0, 0, PX_W, PX_H, PICTURE.background);
+  g.rect(0, 0, pxW, pxH, PICTURE.background);
   for (let i = 0; i < level.tiles.length; i++) {
     const c = PICTURE.tiles[level.tiles[i]];
-    if (c) g.rect((i % W) * TILE, Math.floor(i / W) * TILE, TILE, TILE, c);
+    if (c) g.rect((i % tilesAcross) * TILE, Math.floor(i / tilesAcross) * TILE, TILE, TILE, c);
   }
 
   // The heat: each pair of samples within a jump of each other adds its time to the cell of the first.
-  const across = PX_W / cell;
+  const across = Math.ceil(pxW / cell);
   const heat = new Map();
   for (const r of runs) {
     const samples = r.read.samples;
     for (let i = 0; i + 1 < samples.length; i++) {
       if (dist(samples[i], samples[i + 1]) > WATCH.jump) continue;
       const [cx, cy] = centreOf(samples[i]);
-      if (cx < 0 || cy < 0 || cx >= PX_W || cy >= PX_H) continue;
+      if (cx < 0 || cy < 0 || cx >= pxW || cy >= pxH) continue;
       const k = Math.floor(cy / cell) * across + Math.floor(cx / cell);
       heat.set(k, (heat.get(k) ?? 0) + 1);
     }
@@ -193,9 +210,16 @@ export function drawLevel(level, runs) {
   // The marks, from every run's findings, the largest first (the ring, then the diamond, then the X),
   // so that three in one place all show.
   const placed = [];
-  for (const kind of ['dry', 'pressed', 'ended']) {
+  for (const kind of ['dry', 'noted', 'pressed', 'ended']) {
     for (const r of runs) {
-      for (const f of r.found) {
+      for (const f of kind === 'noted' ? r.read.notes ?? [] : r.found) {
+        if (kind === 'noted') {
+          const [cx, cy] = centreOf(f);
+          mark(g, kind, cx, cy);
+          g.text(String(f.n), cx + (PICTURE.noted.size - 1) / 2 + 3, cy - 2);
+          placed.push([cx, cy]);
+          continue;
+        }
         if (f.kind !== kind || !Number.isFinite(f.x) || !Number.isFinite(f.y)) continue;
         const [cx, cy] = centreOf(f);
         mark(g, kind, cx, cy);
@@ -209,7 +233,7 @@ export function drawLevel(level, runs) {
   for (const { id, kind, x, y, w, h } of parts) {
     if (!KINDS[kind]?.goal) continue;
     const name = id.toUpperCase();
-    const nx = Math.max(PICTURE.pad, Math.min(x, PX_W - textWidth(name) - PICTURE.pad));
+    const nx = Math.max(PICTURE.pad, Math.min(x, pxW - textWidth(name) - PICTURE.pad));
     const above = y - 6 - PICTURE.pad;
     const below = y + h + 1 + PICTURE.pad;
     const hides = (ny) => placed.some(([cx, cy]) => cx > nx - 8 && cx < nx + textWidth(name) + 8 && cy > ny - 8 && cy < ny + 12);
@@ -221,7 +245,7 @@ export function drawLevel(level, runs) {
   const title = `${String(level.name ?? level.id).toUpperCase()}: ${runs.length} ${runs.length === 1 ? 'RUN' : 'RUNS'}, ${clock(seconds)} PLAYED`;
   const m = PICTURE.margin + PICTURE.pad;
   g.text(title, m, m);
-  const keys = [['ended', 'RUN ENDED'], ['dry', 'RAN DRY'], ['pressed', 'PRESSED AGAIN']];
+  const keys = [['ended', 'RUN ENDED'], ['dry', 'RAN DRY'], ['pressed', 'PRESSED AGAIN'], ['noted', 'NOTE']];
   const wide = Math.max(...keys.map(([, s]) => textWidth(s)));
   const top = m + 5 + PICTURE.row;
   const rampWide = PICTURE.ramp * PICTURE.rampWidth;
