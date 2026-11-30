@@ -46,7 +46,8 @@ import { createRequire } from 'node:module';
 import { createServer } from 'node:http';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
-import { mkdirSync, readFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { open } from './browser.mjs';
 import { serve } from '../serve.mjs';
 import { HUD } from '../src/hud.js';
@@ -247,6 +248,126 @@ for (const size of SIZES) {
 }
 console.log('\n     size and place of every button, CSS pixels, width x height at left,top');
 for (const t of table) say(`${t.at.padEnd(22)} ${t.id.padEnd(7)} ${t.box.padEnd(28)} ${t.inside ? 'inside the safe area' : 'OUTSIDE the safe area'}`);
+
+console.log('\n-- NOTED, said once a note is kept (B by a pad or a keyboard on a phone): clear of every button, at both sizes and either notch');
+{
+  const dir = mkdtempSync(join(tmpdir(), 'sluice-phone-note-'));
+  try {
+    for (const size of SIZES) {
+      const tool = await phone(size, { recordings: dir });
+      const { page, read } = tool;
+      await read(WANT);
+      await frames(page, 4);
+      await read(() => {
+        window.__noted = null;
+        const look = () => {
+          const c = document.getElementById('hud');
+          const d = c.getContext('2d').getImageData(0, 37, c.width, 12).data;
+          let lit = 0;
+          for (let i = 3; i < d.length; i += 4) if (d[i] > 0) lit++;
+          if (lit > 0 && !window.__noted) window.__noted = true;
+          requestAnimationFrame(look);
+        };
+        look();
+      });
+      const before = await readouts(page);
+      await page.keyboard.press('KeyB');
+      await page.waitForFunction(() => window.__noted === true, null, { timeout: 5000 }).catch(() => {});
+      const hud = await readouts(page);
+      const words = hud.drawn.filter((p) => p.y >= hud.frame.y + 37 * hud.k);
+      check(`${size.width}x${size.height}: a note kept shows NOTED under the readouts' band, where nothing was drawn before`, words.length > 0 && before.drawn.filter((p) => p.y >= before.frame.y + 37 * before.k).length === 0, `${words.length} pixels drawn under row 37`);
+      for (const [side, inset] of Object.entries(SIDES)) {
+        const cdp = await insets(page, inset);
+        await frames(page, 3);
+        const list = await buttons(page);
+        const under = list.filter((b) => words.some((p) => meet(b, p))).map((b) => b.id);
+        const lo = Math.min(...words.map((p) => p.x));
+        check(`${size.width}x${size.height}, notch ${side}: no button is over the words`, under.length === 0 && words.length > 0, `words at ${r1(lo)} across, ${r1(Math.min(...words.map((p) => p.y)))} down${under.length ? '; under ' + under : ''}`);
+        await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets: SIDES.none });
+        await cdp.detach();
+      }
+      check(`${size.width}x${size.height}: the buttons are what they were with a note said`, (await buttons(page)).map((b) => b.id).sort().join() === 'down,jet,left,pause,place,right');
+      check(`${size.width}x${size.height}: no errors with a note`, tool.errors.length === 0, tool.errors.join(' | '));
+      await tool.close();
+    }
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+console.log('\n-- a fault, said on a phone: RELOAD is a button of 48 pixels or more, inside the safe area, at both sizes and either notch, and the steering is put away');
+{
+  const BREAK = () => {
+    const broke = () => {
+      throw new Error('the camera broke');
+    };
+    sluice.camera.follow = broke;
+    sluice.fx.drawBack = broke;
+  };
+  const reloadBox = (page) =>
+    page.evaluate(() => {
+      const b = document.querySelector('#msg button');
+      if (!b) return null;
+      const r = b.getBoundingClientRect();
+      const top = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
+      return { x: r.x, y: r.y, width: r.width, height: r.height, on: top === b, touch: getComputedStyle(document.getElementById('touch')).display, shown: !document.getElementById('msg').hidden };
+    });
+  for (const size of SIZES) {
+    const tool = await phone(size);
+    const { page, read } = tool;
+    await tool.waitGame(0.3);
+    await read(BREAK);
+    await page.waitForFunction(() => !document.getElementById('msg').hidden, null, { timeout: 5000 }).catch(() => {});
+    for (const [side, inset] of Object.entries(SIDES)) {
+      const cdp = await insets(page, inset);
+      await frames(page, 2);
+      const at = `${size.width}x${size.height}, notch ${side}`;
+      const b = await reloadBox(page);
+      const safe = { x: inset.left, y: inset.top, right: size.width - inset.right, bottom: size.height - inset.bottom };
+      check(`${at}: a fault shows RELOAD, ${SMALLEST} pixels each way at the least, with nothing over it`, !!b && b.shown && b.width >= SMALLEST && b.height >= SMALLEST && b.on, b ? boxText(b) : 'no button');
+      check(`${at}: and RELOAD is inside the safe area`, !!b && b.x >= safe.x - 0.01 && b.y >= safe.y - 0.01 && b.x + b.width <= safe.right + 0.01 && b.y + b.height <= safe.bottom + 0.01, b ? `${boxText(b)}; safe ${safe.x} to ${safe.right}, ${safe.y} to ${safe.bottom}` : 'no button');
+      check(`${at}: and the steering and pause buttons are put away`, !!b && b.touch === 'none');
+      await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets: SIDES.none });
+      await cdp.detach();
+    }
+    const b = await reloadBox(page);
+    await Promise.all([page.waitForEvent('load', { timeout: 8000 }).catch(() => null), page.touchscreen.tap(b.x + b.width / 2, b.y + b.height / 2)]);
+    await page.waitForFunction(() => window.sluice, null, { timeout: 20000 }).catch(() => {});
+    const again = await read(() => ({ fault: sluice.fault.stopped, hidden: document.getElementById('msg').hidden, touch: getComputedStyle(document.getElementById('touch')).display }));
+    check(`${size.width}x${size.height}: a thumb on RELOAD begins the page afresh, the steering back`, again.fault === null && again.hidden && again.touch === 'block', JSON.stringify(again));
+    check(`${size.width}x${size.height}: no errors but the ones made`, tool.errors.every((e) => /the camera broke/.test(e)), tool.errors.join(' | '));
+    await tool.close();
+  }
+  // Held upright, the card is over the message, as it is over everything, and the message is there under it for when the phone is turned.
+  {
+    const tool = await phone({ width: 844, height: 390 });
+    const { page, read } = tool;
+    await tool.waitGame(0.3);
+    await read(BREAK);
+    await page.waitForFunction(() => !document.getElementById('msg').hidden, null, { timeout: 5000 }).catch(() => {});
+    await page.setViewportSize({ width: 390, height: 844 });
+    await frames(page, 3);
+    const up = await read(() => ({ card: getComputedStyle(document.getElementById('rotate')).display, msg: !document.getElementById('msg').hidden, fault: document.body.dataset.fault ?? null }));
+    check('held upright, the card stands over a fault, and the fault stands under it', up.card === 'grid' && up.msg && up.fault === 'error', JSON.stringify(up));
+    await page.setViewportSize({ width: 844, height: 390 });
+    await frames(page, 3);
+    const back = await reloadBox(page);
+    check('turned back, the message and its button are there to be touched', !!back && back.shown && back.on && back.height >= SMALLEST, back ? boxText(back) : 'no button');
+    await tool.close();
+  }
+  // A page that never started, with the title's picture over the whole phone (fixed, above the frame): the message is over it.
+  for (const size of SIZES) {
+    const tool = await phone(size, { loading: true });
+    const { page } = tool;
+    await page.route('**/src/shell.js', (r) => r.abort());
+    await page.goto(tool.origin + '?dry&hold=5');
+    await page.waitForFunction(() => !document.getElementById('msg').hidden, null, { timeout: 15000 }).catch(() => {});
+    await frames(page, 2);
+    const b = await reloadBox(page);
+    check(`${size.width}x${size.height}: a page that never started shows its message and RELOAD over the title's picture, ${SMALLEST} pixels each way at the least`, !!b && b.on && b.width >= SMALLEST && b.height >= SMALLEST && b.shown, b ? boxText(b) : 'no button');
+    await tool.close();
+  }
+}
 
 console.log('\n-- no button over the player where they stand at the start of each level');
 for (const size of SIZES) {

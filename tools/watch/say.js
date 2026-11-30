@@ -26,7 +26,7 @@ const NUMBER = { 1: 'one', 2: 'two', 3: 'three', 4: 'four', 5: 'five', 6: 'six',
 const times = (n) => TIMES[n] ?? `${n} times`;
 const list = (items) => (items.length < 2 ? (items[0] ?? '') : `${items.slice(0, -1).join(', ')} and ${items.at(-1)}`);
 
-const ENDED = { win: 'a win', restart: 'a restart', menu: 'a quit to the menu', level: 'choosing another level', full: 'the session reaching its limit', left: 'nothing' };
+const ENDED = { win: 'a win', restart: 'a restart', menu: 'a quit to the menu', level: 'choosing another level', full: 'the session reaching its limit', fault: 'a fault that stopped the game', left: 'nothing' };
 const ON = { keys: 'keys', touch: 'touch', pad: 'a pad' };
 const LIQUID = { gpu: 'liquid on the GPU', soft: 'liquid on the CPU adapter', dry: 'no liquid' };
 
@@ -116,6 +116,8 @@ function sayRun(r, entry, total, full) {
   if (read.changed) lines.push(`  The level has changed since this run was recorded, so the places in it may be wrong.`);
   // Every note, whether or not this run is said in full and whether or not its stage is long.
   for (const n of read.notes) lines.push(`  NOTE ${n.n} at ${clock(n.step * read.dt)}, in ${q(n.stage)}, ${where(level, n.x, n.y)}`);
+  // Every error the page counted, said as a note is.
+  for (const e of read.errors) lines.push(`  ERROR ${e.n} at ${clock(e.step * read.dt)}, in ${q(e.stage)}, ${where(level, e.x, e.y)}`);
   if (!full) return lines;
 
   const mains = stages.filter((e) => !e.aside);
@@ -218,6 +220,8 @@ export function say(recording, perLevel) {
   if (speed !== null && speed < 0.9) lines.push(`The game ran at ${Math.round(speed * 100)}% of full speed.`);
   const noted = recording.runs.reduce((n, r) => n + r.marks.filter(([, , what]) => what === 'note').length, 0);
   if (noted) lines.push(`The session holds ${plural(noted, 'note')}.`);
+  const errored = recording.runs.reduce((n, r) => n + r.marks.filter(([, , what]) => what === 'error').length, 0);
+  if (errored) lines.push(`The page counted ${plural(errored, 'error')} in the session.`);
   if (recording.full) lines.push(`The session was cut short: it reached the most the recording keeps, so what came after is not here.`);
   for (const entry of perLevel) {
     lines.push('');

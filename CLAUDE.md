@@ -56,6 +56,11 @@ is being grown; _What is not held_ is long.
     node tools/drawn.mjs      the drawing, in Node: whole pixels, the palette, a ceiling of rectangles, never writing the game
     node tools/reach.mjs      the level against the jetpack, in Node: finishable, not skippable, every gem at its stage, nowhere to be stuck
     node tools/house.mjs      the front of house, in dry mode: title, pause, ghost, save, medals, the governor (~1 min)
+    node tools/fault.mjs      a fault seen (plans/harden.md, part 4): the rule in Node, then in dry mode a frame made to throw (a method of `sluice.camera` replaced from the page),
+                              an error that stops nothing, a module that fails to load, throws or does not parse, a browser that refuses `localStorage`, a save that cannot be
+                              written (NOT SAVED), each of the shell's states; and the device lost with the liquid (`sluice.lose()`) on the CPU adapter, `--gpu` on the GPU, `--dry`
+                              leaves that out; `--shots <dir>` pictures of the three messages and of NOT SAVED. In the full check and the landing run (`fault`); the landing run's is
+                              the CPU adapter's: the GPU half is run by hand
     node tools/settings.mjs   the settings screen and the still screen, in Node and dry mode: every choice kept, read
                               back as if anyone wrote it, and no shake, flash or blink with motion still
     node tools/phone.mjs      an emulated phone with touch, in dry mode: every button's size and place at two sizes and
@@ -276,7 +281,7 @@ nothing else running.
 `particles`, `best`, `posted`, `log` (the last 400 events), `tuning`, `camera`, `fx`,
 `sound`, `restart()`, `curtain` (`{ t, of, x, y }` while the ending has the view in its hand, from the win until the run is begun again: the seconds the climb has gone, how many it takes and the view's corner; null otherwise) and `skip()` (cuts the climb, as its button does, hold or no hold), `use(id)` (plays another level of the registry in the page, as choosing it does, for `tools/tall/liquid.mjs`), `teleport(x, y)`, `hold({ left, right, jet, down, place })`, `held`, `window`, `kept` (`take()` and `put(kept)`: the whole game and every particle, for a play begun at a stage), `passed` (what the post pass is handed), `settings`, `snapshot(withLevel)` and `water()` (the whole game and where its water lies, as text, for `tools/wander.mjs` alone); and for the front of
 house `shell`, `start()`, `pause()`, `resume()`, `again()`, `menu()`, `ghost`, `ghostDrawn`, `save`,
-`run`, `splits`, `quality`, `governor`, `offline` (`{ state, version, kept }`: `state` one of `none`, `installing`, `ready`, `waiting`, `refused`; `version` the active worker's, `kept` what `persist()` answered), and `record` (`{ recording, sent, sending, off }`: the session as it would be posted, the posts the server kept, and whether posting has stopped). `tools/browser.mjs`'s `open` takes `curtain` (true for a page whose levels end as a player's do; without it the address says `curtain=0`, and `openLab` does the same), `workers`, `root` (a folder to serve in place of the repo's), `base` (the path the game is at under it), `compress` (text answered gzipped) and `address` (a page already served: no server of ours), and gives back `server`, `origin` and `loaded` (the milliseconds from the address to `window.sluice`); **service workers are blocked in every tool's browser unless it asks for `workers`**. It opens the game for a tool (with `recordings: dir` its server keeps the page's session there; without, as every tool but the recording's own opens it, the one post is answered 204 and the page posts no more),
+`run`, `splits`, `quality`, `governor`, `fault` (`{ stopped, errors, count }`: `stopped` null, or `{ by: 'lost' | 'error', message }` once the game has stopped on a fault and said so; `errors` the messages of the last twenty errors that stopped nothing, `count` how many there have been) and `lose()` (for tools alone: destroys the graphics device as a real loss would, and gives false where there is none, in `?dry`), `noted` (`{ n, kept }`: the notes B has made this session and how many of them the server holds), `offline` (`{ state, version, kept }`: `state` one of `none`, `installing`, `ready`, `waiting`, `refused`; `version` the active worker's, `kept` what `persist()` answered), and `record` (`{ recording, sent, sending, off }`: the session as it would be posted, the posts the server kept, and whether posting has stopped). `tools/browser.mjs`'s `open` takes `curtain` (true for a page whose levels end as a player's do; without it the address says `curtain=0`, and `openLab` does the same), `workers`, `root` (a folder to serve in place of the repo's), `base` (the path the game is at under it), `compress` (text answered gzipped) and `address` (a page already served: no server of ours), and gives back `server`, `origin` and `loaded` (the milliseconds from the address to `window.sluice`); **service workers are blocked in every tool's browser unless it asks for `workers`**. It opens the game for a tool (with `recordings: dir` its server keeps the page's session there; without, as every tool but the recording's own opens it, the one post is answered 204 and the page posts no more),
 straight into play with the quality held at 2 unless asked for `title` or `governor`, and
 adds `waitGame(seconds)` and `waitFor(fn, seconds)`, which wait on the game's clock. Time
 is not yet stepped from a test: the page runs its own frames, and a tool waits for the
@@ -291,7 +296,10 @@ The user plays, and says a level is hard in a sentence. What they meant is read 
    restart, quit, cleared level and hidden tab, and every thirty seconds of play. Nothing is on the
    screen and nothing is turned on. The server keeps it as `recordings/<session>.json`, which git
    ignores and the server never serves back. No name, address or user agent is in it. What was
-   played in the last thirty seconds before a tab is closed outright is lost.
+   played in the last thirty seconds before a tab is closed outright is lost. **B (RB on a pad) marks a moment:** in play it puts a mark named `note` into the
+   recording at that step, posts it at once, and when the server answers that it kept it the readouts say `NOTED 3` (the session's count) for `HUD.notedFor` (1.5 s of the
+   shell's clock), under the splits' row. Where nothing keeps recordings (a tool's server answers 204, the live site 404) the key marks the recording and shows nothing, and
+   `sluice.noted.kept` stays 0. No words go with a note, no button on a phone and no sound; the report reads the mark (`tools/watch/say.js`, part 2 of `plans/harden.md`).
 2. **Read it:** `node tools/watch.mjs` (the newest), then look at the picture it names with the
    image reader. `--list` first if the user played more than once.
 3. **Reading the report.** Each run of each level is a table of its stages with the time in each
@@ -437,12 +445,34 @@ Every path a new thing can reach:
   `checkLevel` gathers them. When a level's builder finds a new limit of the kit by
   experiment, it is written as a rule with a made-up level that breaks it (`tools/lint/`),
   not as a paragraph.
+- **A fault is seen, and what a new thing that can throw owes** (`src/fault.js`, the rule; `halt` in `src/main.js`, the doing; `index.html`'s classic script, for a page that never
+  started; `tools/fault.mjs`, the check). Only two things stop the game: the graphics device lost (`device.lost`, whatever its reason, a destroyed one included) and a throw anywhere in
+  a frame (`frame` is a `try` round `drawFrame`, the whole body). `halt(by, error)` is the first fault's alone (a second changes nothing): `#msg` is shown with the words and a RELOAD button
+  (the page's own element, not a drawn screen, since a frame that threw cannot draw), the touch buttons are put away (`body[data-fault]`), the sound is quietened as a pause quietens it, the
+  recording is marked `fault` and ended `fault` and posted, and no further frame is asked for; `act` and the visibility handler answer nothing after it, so the shell is not a state of its
+  own and the run is lost and the save is not. The device is not made again in place: RELOAD, Enter and Space reload the page (index.html's script does it, since a page whose module never
+  ran needs it too). Every other error (`window`'s `error` and `unhandledrejection`) is counted (`sluice.fault.errors`, `count`) and marked `error` in the recording, the first twenty a
+  session, and stops nothing. **A new thing that can throw owes** nothing in a frame (it is caught there and ends the game told, which is the right end for a thing that cannot draw) and a
+  `try` of its own anywhere that a failure should cost only itself (the post pass, the panel, the sound's graph and the buzz already have one); a thing that reads or writes the browser's
+  storage **goes through `store()` in `src/main.js`** (`localStoreOf` in `src/fault.js`), the one helper: a browser that refuses storage throws at the read of `localStorage` itself, which in a
+  default argument (`store = globalThis.localStorage`, as `src/save.js` and `src/settings.js` still have for a call that is handed none) is a throw before the function begins, so every
+  call of theirs in the page is handed `store()`, and gets null where there is no store. A write no store took says `unkept: true` of `saveRun`'s result, `run.unkept` in the page, and the
+  cleared panel and the last screen draw `NOT SAVED` (orange, `HUD.unkeptY`, `HUD.unkeptLast`). A page that never started (a file that fails to load, a module that throws or does not
+  parse, a top-level `await` refused) says so in index.html's script, which listens on the way down for an `error` and for `unhandledrejection` until `window.sluice` is there, ignores a
+  picture or a stylesheet that fails (the page copes with those), and is withdrawn by `src/main.js` if the page then draws a frame after all; the message `src/main.js` already shows for
+  no WebGPU, or for a level that is not there, is left as the only one and has no button. Held upright on a phone the card is over the message, which stands under it. The words are the
+  user's to change (`wordsOf` in `src/fault.js`; the start-up words are in index.html). Not done, and not planned: the device made again without a reload, a word of the post pass missing,
+  a state of the shell for a fault, and an error's words kept in the recording (a mark is 24 characters, and a field would be a new `v`). The report reads it: a run ended `fault` is said
+  so and each `error` mark is said as a note is (`ERROR 1 at 0:04, in "<stage>", <place>`, and a line at the head of the report).
 - **The controls are the player's.** Left, right, jet, down and place each keep up to three
   keys in the settings (`settings.keys`; the defaults are the arrows, A and D, W and Space,
   the down arrow and S, X and Shift), a pad is a third source beside keys and thumbs, and the wall pictures show the
   controls as bound (`cam.controls`). A new control is added in all four places: the keys,
   the pad, a button on a phone, the list on the settings screen. A touch on the screen acts
-  when the finger lifts, so a thumb can scroll; a touch on a button acts as it lands.
+  when the finger lifts, so a thumb can scroll; a touch on a button acts as it lands. **B is a key the shell keeps, and is no control** (`KEPT`: it answers `note`
+  in play and nothing anywhere else, and a pad's RB, button 5, the same): it is refused to a control as R is, and a kept settings record that had a control on B reads as
+  any record with a kept key does, `cleanKeys` refusing the whole map, so its keys go back to the defaults and its motion, picture and sound stand
+  (`tools/settings.mjs`).
 - **A play flies with the pilot.** In `setup`, `const steer = pilotFor(kit)` from
   `tools/plays/pilot.js`, and every control is taken from it, never `hold` and a wait. It
   decides the controls once every step of the game, in the page (`sluice.steer`, for tools
@@ -1149,6 +1179,11 @@ baseline or a tolerance. Each was seen to fail with a bug put back.
   table says iOS ignores the manifest's `orientation` and `display: fullscreen` (fullscreen falls back to standalone), and a WebKit bug on a truly
   fullscreen installed app (https://bugs.webkit.org/show_bug.cgi?id=264220, found through 280181, closed as its duplicate in 2026) is the nearest Apple-side word on
   fullscreen, and none on `orientation`: the upright card and the Home Screen window stand in, and none of it is confirmed by Apple or by a device.
+- **A fault has been seen by nobody but a tool.** The device-loss half of `tools/fault.mjs` destroys the device from the page (`sluice.lose()`, `GPUDevice.destroy()`, reason `destroyed`) in
+  a headless Chromium on the CPU adapter and on the GPU; a loss for any other reason (a driver reset, a GPU process crash, the machine sleeping, a tab given up by the browser) has not been
+  seen, and no real one on any phone or in any Safari. No browser that refuses `localStorage` has been tried: the tool makes the read throw in Chromium (`Object.defineProperty` on `window`),
+  as a private window or blocked site data are said to. The three messages and NOT SAVED were looked at as stills only, at 960 by 540 and at an emulated phone's 844 by 390. Whether the words
+  read well, and whether a player given a RELOAD would not rather have the game go on, are the user's to say.
 - **Motion is unseen.** Every picture looked at was a still.
 - **The ending has been watched and heard by nobody.** Whoever built it and whoever merged it saw stills of the climb (its start, a third, two
   thirds, its end, the last screen, at 960 by 540 and at a phone's 844 by 390) and numbers: that the view goes up and never back, ends where the
