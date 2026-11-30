@@ -16,7 +16,7 @@
 //   6. the fountain, and the exit
 //
 // It is a set-up and then beats, each begun at a stage of the level (tools/beats.js).
-import { TILE } from '../../src/level.js';
+import { TILE, buildLevel } from '../../src/level.js';
 import { T } from '../../src/tuning.js';
 import { pilotFor } from './pilot.js';
 import { AT, R } from '../../src/levels/ten.js';
@@ -194,6 +194,53 @@ export async function opening({ read, waitGame, shot }) {
 }
 
 const wherePlanned = (check, name, r, planned) => check(name, r.ok && planned.has(r.here), `set ${r.here}; in hand ${r.after.left}; the list ${r.after.set.join(' ')}; the press ${JSON.stringify({ met: r.press.met, t: r.press.t })}`);
+
+// Where the water of the level is counted (tools/water.mjs), in tiles, read off the level's own parts and rows: a box for each tank, wheel, well and pair of scales, the two tall vines' shafts and the fountain's, then the rooms of the left (a band down x 0 to 33), of the right (x 34 to 63, down to the gallery) and the foot across the whole level.
+// The small boxes come first and the bands after them, since the first box named has a particle that lies in two; the bands run the level's whole height without a gap, so a
+// room's row is what lies in that room outside its vessels and shafts, and "elsewhere" is nothing that is in the level at all. tools/water/check.mjs holds the boxes
+// to the level (inside it, one name each, every source's water laid in one).
+const rmLevel = buildLevel('ten');
+const rmPart = (id) => rmLevel.parts.find((p) => p.id === id);
+const rmAround = (id, name = id) => {
+  const t = rmPart(id);
+  return { name, x: t.x - 1, y: t.y - 1, w: t.w + 2, h: t.h + 2 };
+};
+const rmZone = (id, name = id) => {
+  const z = rmPart(id).zone;
+  return { name, x: z.x, y: z.y, w: z.w, h: z.h };
+};
+const rmPans = (id) => {
+  const s = rmPart(id);
+  const outer = s.pan.w + 2;
+  return [
+    ['left', s.x - s.arm],
+    ['right', s.x + s.arm],
+  ].map(([side, c]) => ({ name: `${id} ${side} pan`, x: c - Math.floor(outer / 2), y: s.y + 3 - s.travel, w: outer, h: s.pan.h + 1 + 2 * s.travel }));
+};
+const rmShaft = (id, name = id) => {
+  const v = rmPart(id);
+  return { name, x: v.x - 1, y: v.y - v.height, w: 3, h: v.height + 2 };
+};
+export const rooms = [
+  ...['tankY1', 'tankW1', 'tankY2', 'tankW2', 'tank3', 'tankYF', 'tankWF', 'tankA6', 'tankB6'].map((id) => rmAround(id)),
+  rmZone('wheelY1'),
+  rmZone('wheel1'),
+  rmZone('wheelYF'),
+  rmZone('wheel5'),
+  { name: 'well pit', x: 27, y: 118, w: 12, h: 6 },
+  ...['scales2', 'scales6'].flatMap(rmPans),
+  rmShaft('vine5', 'shaft of vine5'),
+  rmShaft('vine6', 'shaft of vine6'),
+  { name: 'fountain shaft', x: 34, y: 14, w: 28, h: 31 },
+  { name: 'terrace', x: 0, y: 0, w: 34, h: 17 },
+  { name: 'room 1', x: 0, y: 17, w: 34, h: 24 },
+  { name: 'room 2', x: 0, y: 41, w: 34, h: 27 },
+  { name: 'room 3', x: 0, y: 68, w: 34, h: 24 },
+  { name: 'exit ledge', x: 34, y: 0, w: 30, h: 14 },
+  { name: 'room 6', x: 34, y: 45, w: 30, h: 35 },
+  { name: 'gallery', x: 34, y: 80, w: 30, h: 12 },
+  { name: 'foot', x: 0, y: 92, w: 64, h: 88 },
+];
 
 export const beats = [
   {

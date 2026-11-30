@@ -35,8 +35,9 @@
 //   - The leak is the line: a gap in the lock's floor, a block's size, over a pit and a drain that returns to the tank, holds the lock at 0.04 to 0.06 of its
 //     box in a loop at the pump's rate (180 s, nine starts); a block set in it from inside fills the lock in 8 to 12 s. A body that touches the block takes it
 //     back, so the play hovers over it until the water is up, and the gap is at the far side of the shaft from the door. The spout throws `down`, not
-//     across the gap: a stream across it held the player at the floor. The stuck hunt still says valve3 is lost from the second room's floor, five places
-//     running, since its random walk takes the block back (a niche over a walker's head could not be flown into, 1 run in 2): left as a finding.
+//     across the gap: a stream across it held the player at the floor. The stuck hunt said valve3 was lost from the second room's floor, five places
+//     running, since a set-down in the gap took the block back; the hunt puts the game back after such a set-down since 2026-11-21, and on 2026-11-30 it
+//     asked that stage from 67 places of 67 with none lost.
 //   - The tide is a lock whose floor is two tiles of `bars` wired from a float that calls 'drain', the drain's grate right under them (a pit shut the
 //     player in), and a pipe at `rate: 300` (unlimited it fills faster than the door empties): 10.6 s a turn, 10.1 to 11.1 over ten, open 1.8 s. A falling
 //     tide drags a body past the lever at its foot. The last lock's tide is a basin 6 by 6 under a mouth of two over a pipe's mouth, 4.1 to 4.8 s a turn,

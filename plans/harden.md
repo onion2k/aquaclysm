@@ -1,6 +1,6 @@
 # Harden: a note key, a fault that is seen, and every level hunted and counted
 
-State: building, part 2 of 8.
+State: building: W and 1 to 5 are landed, 6 (the count) is next, 7 is the user's.
 
 Agreed by the user on 2026-11-30 ("Agreed, begin"), drawn up that day from `main` at `a4236f9` on Fable 5.2 (the house rule
 says a plan is made on `opus`; a session cannot change its model).
@@ -70,11 +70,11 @@ What was read before this was written (three readers, their claims then checked 
 ## Parts, in the order they are done
 
 - [x] W. Agreed, and written down (2026-11-30)
-- [ ] 1. The hunt, every level
+- [x] 1. The hunt, every level (2026-11-30)
 - [x] 2. A note in the report (2026-11-30)
 - [x] 3. The note key (2026-11-30)
 - [x] 4. A fault is seen (2026-11-30)
-- [ ] 5. Rooms for nine levels
+- [x] 5. Rooms for nine levels (2026-11-30)
 - [ ] 6. The count, ten levels
 - [ ] 7. The user plays, and the notes are read
 
@@ -113,6 +113,61 @@ together) and a guess of ten for each of eight, twelve and sixteen, which have n
 
 | level | swept of stages | places asked | findings | whose | file |
 | ----- | --------------- | ------------ | -------- | ----- | ---- |
+| one | 6 of 9 | 745 | 0 | | `tmp/harden/hunt-one.txt` |
+| two | 6 of 6 | 421 | 0 | | `tmp/harden/hunt-two.txt` |
+| three | 7 of 12 | 421 | 0 | | `tmp/harden/hunt-three.txt` |
+| four | 9 of 9 | 270 | 0 | | `tmp/harden/hunt-four.txt` |
+| five | 8 of 8 | 510 | 1 | the tool's, owed since 2026-11-14 | `tmp/harden/hunt-five.txt`, `tmp/harden/hunt-five/finding-1` |
+| six | 6 of 6 | 472 | 0 | | `tmp/harden/hunt-six.txt` |
+| seven | 6 of 6 | 306 | 0 | | `tmp/harden/hunt-seven.txt` |
+| eight | 6 of 6 | 283 | 0 | | `tmp/harden/hunt-eight.txt` |
+| nine | 7 of 7 | 419 | 0 | | `tmp/harden/hunt-nine.txt` |
+| ten | 7 of 7 | 458 | 0 | | `tmp/harden/hunt-ten.txt` |
+| eleven | 6 of 6 | 466 | 0 | | `tmp/harden/hunt-eleven.txt` |
+| twelve | 7 of 7 | 573 | 0 | | `tmp/harden/hunt-twelve.txt` |
+| thirteen | 8 of 8 | 182 | 0 | | `tmp/harden/hunt-thirteen.txt` |
+| fourteen | 7 of 8 | 467 | 0 | | `tmp/harden/hunt-fourteen.txt` |
+| fifteen | 6 of 11 | 475 | 0 | | `tmp/harden/hunt-fifteen.txt` |
+| sixteen | 9 of 9 | 526 | 0 | | `tmp/harden/hunt-sixteen.txt` |
+| seventeen | 6 of 16 | 629 | 0 | | `tmp/harden/hunt-seventeen.txt` |
+
+**What was run (2026-11-30, of `726d765`, on the GPU, one level at a time, 274 minutes by the wall):** every hunt ended by itself, none cut
+short (exit 0 sixteen times, 1 once), each in 2 to 46 minutes. 7,623 places were asked from, in 117 of the game's 141 stages. One and
+three were carried to their stages and wandered as well (40 minutes of the game each, 431 and 349 askings); the other fifteen were swept
+along their plays with no wandering, the tool's own default, and every check of every one of those plays held (32 to 76 each). The tool
+counts 89 goals "lost at the first asking" (five 47, three 18, twelve 10, fourteen 5, fifteen 4, one and eleven 2, four 1), which its
+stronger searches then ask again; a place whose goal stayed lost after them is gone back to, and outside level five there were two,
+both in fourteen's "the raft ridden" and both found on going back. `tmp/` is not kept by git: the files are this machine's.
+
+**The one finding is the tool's.** Level five, "the loop closed": lever3 cannot be got to from five places running on the far floor (x
+806 to 904, y 434). Asked again in Node (`node tools/wander.mjs --load tmp/harden/hunt-five/finding-1`): stuck, and three of three
+stronger searches agree. The play names that stage before its water is worked (the trough reads 0.166 in the finding's kept game) and the
+proof asks with the trough full, so the hunt asks for a float the game does not yet give. `plans/levels.md` has had it as owed since
+2026-11-14 ("where a stage's water is not yet worked in the game, ask the stage before's question"). It is not mended here: a change to
+the hunt is out of this part's scope. What it costs is said by the table: 31 of the 55 places asked there lost lever3, the sweep gave the stage up
+after five running, and 56 of its 111 squares were not asked from.
+
+**What no sweep came to,** as the plan's context said it would not: 24 stages. One's three and three's five are places of their own that a
+carry does not come to; fourteen's is its golden gem, which the play takes on the way and has no beat for; fifteen's five are the hidden
+room, the golden gem, the trapdoor and the weighing wing and the cistern alone (its play takes the wings in one order); seventeen's ten
+are the golden gem, the great valve thrown and the eight stages that begin `from` a place, which are the ride. And one stage that was
+come to was hardly asked: level five's last, "the last lift", from 3 of its 127 squares. The play ends it at the top of the lift, and the
+hunt left the 124 below alone as sealed off from there. A lift rises only with the player aboard and waits at the bottom otherwise
+(`src/parts/lift.js`), so a player below is not shut out by it; but the question "can the exit be got to from the last room, the well
+full" was put by the play and the proof alone, not by the hunt.
+
+**What was left alone inside the stages swept** was each time one of the tool's two reasons, a place inside something solid now or one
+sealed off from where the play is: the most were fifteen's "the lift up" (45 of 112), fourteen's "the first lift ridden" (21 of 41) and
+eleven's "start" and "the ember held" (16 of 30 and 20 of 49), every one a stage whose later rooms are behind ice or a gate not yet
+opened.
+
+**Level twelve's standing finding is gone, and its header no longer says it stands.** `src/levels/twelve.js` said the hunt "still says
+valve3 is lost from the second room's floor". That was the hunt taking the block back by a set-down, mended in the hunt on 2026-11-21
+(`plans/eleven-to-fifteen.md`); the hunt then found nothing, and this one asked "the second lock filled" from 67 places of 67 with none
+lost, for the third room, lever3 and valve3.
+
+**Hoist's cave outside the shaft, the finding the user accepted, was not found this time:** "the raft ridden" asked 68 places of 68, two
+lost once and both found on going back.
 
 ### 2. A note in the report
 
@@ -211,6 +266,26 @@ Node alone: `tools/watch/` and its check. Nothing of `src/` changes, so it lands
   and no browser that refuses `localStorage` has been tried.
 - Out of scope: making the device again without a reload; telling the player the post pass is missing; a shell state for a
   fault; keeping an error's words in the recording (a mark is 24 characters, and a field would be a new `v`).
+
+**What landing 3 and 4 found (2026-11-30, merged as `2581fff`).** The landing run of the two together took 71 minutes on the GPU and
+held but for one check, and `node tools/fault.mjs --gpu` held 91 of 91.
+
+- **Level fifteen's play failed once, by a spread that `main` has too.** "With the block short the dyes do not meet enough to wind the
+  wheel that wants green … for 30 seconds" read the wheel at 0.67 for a bar of 0.5. Played alone on the GPU, turn about, five times
+  each: the branch held 5 of 5 (0.009, 0, 0.022, 0.00002, 0.164) and `main` at `726d765` held 5 of 5 (0.002, 0.004, 0.391, 0.230,
+  0.068); the hunt's play of that level earlier in the day read 0. Nothing of the two parts is in the game's step, and `main` came
+  within a tenth of the bar without them, so the change was landed. **Not known:** why a wheel that reads nothing in most plays reads a
+  quarter to two thirds in others within thirty seconds of the stores being burnt. It is the cold wing's, where a creep over nine
+  minutes was found and accepted on 2026-11-24 (`CLAUDE.md`, level fifteen): this is the same wheel wound much sooner, a wheel never
+  unwinds and gate one passes at 0.875, and it is put to the user, not mended here.
+- **The recording's page check was unsteady in its `NOTED` reading and is mended** (`8d56642`): it read the readouts once on the step
+  the count of kept notes turned, a frame before they are drawn, and failed 5 runs of 5 on the fault's branch and 2 of 3 on the key's
+  alone. It now waits for a lit frame: 6 of 6, and it fails with the readout's words taken out.
+- **`tools/settings.mjs` failed once for each builder and has not failed since.** Two checks of the curtain with motion still, in the
+  first run each builder made, green on the run after; 5 of 5 on `main` and 6 of 6 on the branch with the hunt running beside it, and
+  green in the landing run. No cause is known.
+- **A settings record that had a control on B** loses all its key bindings to the defaults when it is read (its motion, picture and
+  sound are kept): B is now the shell's.
 
 ### 5. Rooms for nine levels
 

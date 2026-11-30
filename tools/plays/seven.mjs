@@ -18,7 +18,7 @@
 // The real controls are held for every walk, flight and press (`hold`, from inside the page, every step of the game, by the plays'
 // pilot: so at any speed alike), a block set by a press of `place` made on the step the body is in its gap. What is timed is timed by
 // the game's clock. It is a set-up and then beats, each begun at a stage of the level (tools/beats.js).
-import { TILE } from '../../src/level.js';
+import { TILE, buildLevel } from '../../src/level.js';
 import { pilotFor } from './pilot.js';
 import { AT } from '../../src/levels/seven.js';
 
@@ -85,6 +85,41 @@ export async function opening({ read, waitGame, shot }) {
   await waitGame(1);
   await shot('0-start');
 }
+
+// Where the water of the level is counted (tools/water.mjs), in tiles, read off the level's own parts and rows: a box for each of the eight tanks, each bucket, wheel and well, then the rooms of the level, each with the slab under it.
+// The small boxes come first and the bands after them, since the first box named has a particle that lies in two; the bands run the level's whole height without a gap, so a
+// room's row is what lies in that room outside its vessels and shafts, and "elsewhere" is nothing that is in the level at all. tools/water/check.mjs holds the boxes
+// to the level (inside it, one name each, every source's water laid in one).
+const rmLevel = buildLevel('seven');
+const rmPart = (id) => rmLevel.parts.find((p) => p.id === id);
+const rmAround = (id, name = id) => {
+  const t = rmPart(id);
+  return { name, x: t.x - 1, y: t.y - 1, w: t.w + 2, h: t.h + 2 };
+};
+const rmZone = (id, name = id) => {
+  const z = rmPart(id).zone;
+  return { name, x: z.x, y: z.y, w: z.w, h: z.h };
+};
+const rmBands = (list) => list.map(([name, y0, y1]) => ({ name, x: 0, y: y0, w: 64, h: y1 - y0 + 1 }));
+export const rooms = [
+  ...['tankY1', 'tankW1', 'tankW2', 'tankY2', 'tankY3', 'tankW3', 'tankW4', 'tankY4'].map((id) => rmAround(id)),
+  rmAround('bucket1'),
+  rmAround('well4'),
+  rmZone('wheel2'),
+  rmZone('wheel3'),
+  rmZone('wheelY'),
+  ...rmBands([
+    ['room 1', 0, 37],
+    ['floor 1', 38, 43],
+    ['room 2', 44, 79],
+    ['floor 2', 80, 85],
+    ['room 3', 86, 121],
+    ['floor 3', 122, 127],
+    ['room 4', 128, 163],
+    ['floor 4', 164, 169],
+    ['foot', 170, 179],
+  ]),
+];
 
 export const beats = [
   {
