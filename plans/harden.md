@@ -1,6 +1,6 @@
 # Harden: a note key, a fault that is seen, and every level hunted and counted
 
-State: building: W and 1 to 5 are landed, 6 (the count) is next, 7 is the user's.
+State: building: W and 1 to 6 are landed; 7, the last, is the user's (they play, and the notes are read).
 
 Agreed by the user on 2026-11-30 ("Agreed, begin"), drawn up that day from `main` at `a4236f9` on Fable 5.2 (the house rule
 says a plan is made on `opus`; a session cannot change its model).
@@ -75,7 +75,7 @@ What was read before this was written (three readers, their claims then checked 
 - [x] 3. The note key (2026-11-30)
 - [x] 4. A fault is seen (2026-11-30)
 - [x] 5. Rooms for nine levels (2026-11-30)
-- [ ] 6. The count, ten levels
+- [x] 6. The count, ten levels (2026-11-30)
 - [ ] 7. The user plays, and the notes are read
 
 1 and 6 are runs, made by the session that holds this plan; 2, 3, 4 and 5 are each built by a `builder` on Sonnet in a worktree
@@ -296,6 +296,8 @@ held but for one check, and `node tools/fault.mjs --gpu` held 91 of 91.
   level's size, no two share a name, and each of a level's sources has its mouth in a box. And on the GPU, by hand, said in the
   report with its numbers: `node tools/water.mjs --level <id> --minutes 1` puts under a twentieth of what is alive in "elsewhere".
 - A play's file asks the landing run for that level's play: nine plays on the GPU.
+- **The GPU's proof, by hand (2026-11-30):** "elsewhere" 0 on all nine at one minute, and 0 for every source at every mark of part
+  6's counts of them; the numbers are in part 6.
 - Out of scope: any change to a level or to a play's beats.
 
 ### 6. The count, ten levels
@@ -319,6 +321,90 @@ Sixty-three stages at about three minutes each, three and a half hours with the 
 
 | level | stages counted | flagged (source, box, at 2 / 6 / 10 min) | at an hour | still finished | files |
 | ----- | -------------- | ---------------------------------------- | ---------- | -------------- | ----- |
+| six | 5 of 5, and 1 with a source opened | `tank` in "gap and tunnel 1" at "the third gate open": 138 / 211 / 271 | 259, 247, 261, 248, 247, 237 at each ten minutes: it does not rise | not asked | `water-six-1` to `-5`, `short-six-1`, `water-six-4-hour` |
+| seven | 5 of 5, and 2 | none | | | `water-seven-1` to `-5`, `short-seven-1`, `-4` |
+| eight | 5 of 5, and 2 | none | | | `water-eight-1` to `-5`, `short-eight-1`, `-3` |
+| nine | 6 of 6, and 1 | `tankY4` in "room 4" at "the second vine grown", 167 / 215 / 254, and at "the way on grown", 177 / 192 / 256; `tank3` in "room 3" at "the door open", 733 / 738 / 828 | from "the way on grown": `tankY4` in room 4 207, 242, 252, 248, 227, 232, which does not rise; `tank3` in room 3 689, 713, 780, 920, 1,010, 1,071, which does (its tank 381 down to 258) | yes: won at 3,796.1 s of the game after an hour in room four with no block, 22 checks of 23 | `water-nine-1` to `-6`, `short-nine-1`, `water-nine-4-hour`, `play-nine-hour` |
+| ten | 6 of 6, and 4 | `tankB6` in "scales6 right pan" at "the second door open", 3 / 6 / 39, "the third door open", 0 / 6 / 36, and "the pump turned", 7 / 17 / 58; `tankY1` in "room 1" at the start with its valve opened, 265 / 341 / 382 | from "the pump turned": the pan 43, 83, 72, 120, 152, 196, which rises; room 1 from the start 356, 376, 384, 386, 345, 356, which does not | yes: won at 3,865.8 s after an hour in room six with no block, 25 checks of 26 | `water-ten-1` to `-6`, `short-ten-1` to `-4`, `water-ten-5-hour`, `short-ten-1-hour`, `play-ten-hour` |
+| eleven | 5 of 5, and 1 | `store3` in "bucket3" at "the ember held" with the store melted whole and no block, 11 / 73 / 135 | the bucket 138, 211, 2, 10, 10, 22; "cave 3" 77, 73, 292, 305, 317, 332 and "room 4" 0, 0, 0, 10, 14, 20, which rise | yes: won at 14,579.3 s after an hour in room three with no block and an hour at each of its three other holds, 48 checks of 49 | `water-eleven-1` to `-5`, `short-eleven-2`, `short-eleven-2-hour`, `play-eleven-hour` |
+| thirteen | 7 of 7, and 3 | none | | | `water-thirteen-1` to `-7`, `short-thirteen-1`, `-3`, `-6` |
+| fourteen | 7 of 7, and 5 | none | | | `water-fourteen-1` to `-7`, `short-fourteen-1` to `-5` |
+| fifteen | 6 of 9, and 5 | `tankW` in "trough W" at "the cold wing" with its valve opened and no block, 0 / 33 / 95 | 73, 73, 86, 86, 99, 79: it does not rise | not asked | `water-fifteen-1`, `-2`, `-3`, `-5`, `-8`, `-9`, `short-fifteen-1`, `-2`, `-3`, `-5`, `-8`, `short-fifteen-2-hour`, `-3-hour` |
+| sixteen | 8 of 8, and 4 | `tank6` in "tide basin" at "the fountain running", 223 / 451 / 823; `tank3` in "lower cave" at "the door open" with its valve opened, 11 / 23 / 38 | the basin 420, 106, 293, 725, 231, 213, the tide's own rise and fall; the lower cave 38, 62, 66, 64, 65, 47: neither rises | not asked | `water-sixteen-1` to `-8`, `short-sixteen-1`, `-3`, `-6`, `-7`, `water-sixteen-8-hour`, `short-sixteen-3-hour`, `water-sixteen-8-boxes` |
+
+Counted 2026-11-30, of `ea198fd`, on the GPU, one tool at a time (`tmp/harden/count.sh`, `short-run.mjs` and `round2.mjs`; every
+file named above is `tmp/harden/<name>.txt`, which git ignores, and `tmp/harden/flags.mjs` reads them: a table's marks, what is
+alive, waiting and gone, and each series that rises at each of its last three marks).
+
+- **Two passes, because the first did not do what this part says.** The first counted each kept stage as the play left it, 60
+  of the 63 for ten minutes each. A kept state has the next room's valve shut wherever a player opens it by touch, so in those
+  rooms "the next thing still short" was a room with nothing running. The second pass counted 28 states again with the next
+  room's source opened by `--do` and nothing else worked: a valve (`open = true; out = 1`), or a store of ice melted whole as
+  the proof's `work` melts it (eleven's `store3`; fifteen's plug and both stores). So 88 counts of ten minutes, nine of an hour,
+  and one of ten minutes with two more boxes.
+- **Not counted:** three of fifteen's nine stages, "the trapdoor", "the weighing wing" and "the cistern", which no beat of its
+  play begins at (it takes the wings in one order), so nothing keeps them. No lever was thrown by `--do` (seven's `lever2`,
+  fifteen's `lever3`): a lever's doing is the next kept stage. A store melted by `--do` is not a player's burn, and nobody
+  stands in the room in any count.
+- **Nothing is gone but the three slabs that are made to go** (`back: null`): eleven's `slab5` 137 at "the needle lifted",
+  fifteen's `slab` 180 from "the cold and the weighing", sixteen's `slab` 299 at "the slab burnt" and 324 after. Every other
+  source of every count reads 0 gone at every mark.
+- **"Elsewhere" is 0 for every source at every mark on six to fifteen, all 76 of their counts of ten minutes and their seven of an hour**, which is part 5's proof made
+  again on water that runs (the one-minute counts part 5 asked for read 0 on all nine too, with nothing yet open on seven of
+  them: six 11,310 alive, seven 14,760, eight 12,920, nine 11,436, ten 14,988, eleven 2,034, thirteen 8,246, fourteen 13,296,
+  fifteen 14,604). Sixteen's boxes, which are older, leave some out: `tank1` 20 to 58 and `tank3` 18 to 36 at every mark from
+  "the door open" on, neither rising, `tankY` 9 at the most, the fountain 50 at the most, and `tank6` 45 to 227 once the tide
+  runs. With a box under the tide's tank and one under its basin (`water-sixteen-8-boxes`: "tide fall" 155,23,11,7 and "tide
+  wheel" 155,36,11,7) `tank6` reads 0 elsewhere at every mark and 46 to 99 in the fall: it is the stream in flight. Where
+  `tank1`'s and `tank3`'s few dozen lie is not said by any box.
+- **Level nine, put to the user.** At an hour from "the way on grown" room three holds 1,071 of `tank3` where it held 689, and
+  its tank 258 where it held 381: where in the room it gathers is not known, and its vines are grown by then and do not
+  shrink. The play begun there with `NINE_HOLD=3600` stood an hour in room four with no block and then won, every later check
+  holding. The one check that failed is the hold's own: the wheel that wants yellow read 0.636 after 3,600.1 s (the vine at the
+  pit's foot 0.086 of a tile, the wheel that wants green 0), where the level's 180 seconds read under 0.02. So yellow creeps
+  to that wheel at about a hundredth a minute, and at that pace it would be wound, and the water tank opened by it, in about
+  an hour and a half: an estimate, not seen.
+- **Level ten, put to the user.** With no block in room six a little of `tankB6` reaches the right pan, the one the block is
+  meant to fill: 196 in its box an hour after "the pump turned" and still rising, the left pan's box at 340 to 389. The play
+  begun there with `TEN_HOLD=3600` then won, the block opening the door in 6.7 s. The hold's own check failed: the pans weighed
+  217 and 236, the needle at 0.57 and the door 0.57 open, where it asks 0.55 and 0.6. The door was not yet a way through;
+  whether another hour makes it one was not counted.
+- **Level eleven, put to the user.** With `store3` melted whole by the tool and no block, the bucket's box held 211 at twenty
+  minutes (its `need` is 220) and 2 at thirty, and from then "cave 3" and "room 4" held what it had: it filled and its gate
+  opened. The play begun at "the ember held" with `GLACIER_HOLD=3600` says the same of a real burn: the store burnt through by
+  the player, no block, and the bucket read 1.00 after 3,600.3 s where the level's hold asks under 0.4 (it read 0.10 at 190 s
+  when the level was built). When in the hour it filled is not known from the play; the count puts it between twenty and
+  thirty minutes for a store melted at once. The play then won, at 14,579.3 s of the game, and its three other holds were an
+  hour long too and held: water alone left the wheel that wants green at 0.000, the plug short left it at 0.000 for an hour
+  more, and the slab unburnt left the needle at 0.42 and the door shut.
+- **The user's answer, 2026-11-30:** "I think it's ok if a level completes itself after an long wait. If the player does that
+  it's on them." So a room that works itself for a player who waits is accepted, as Junction's gate one was (2026-11-24), and
+  none of the three is mended. What this part looked for and did not find is the other thing: a level that can no longer be
+  finished.
+- **Level fifteen's cold wing, counted because its play failed once in the landing run of parts 3 and 4** (the wheel at 0.670
+  for a bar of 0.5 after thirty seconds with the block short, and 5 plays of 5 alone after it): with the plug and both stores
+  melted whole and no block, an hour from "the lift up", the yellow in the wheel's box was 4, 1, 0, 2, 0 and 0 at each ten
+  minutes and the water 16 to 38; with the wing done ("the cold wing") the yellow there is 26 to 45. The count does not read
+  the wheel, so it says only that with nobody in the pit the yellow does not gather at the wheel in an hour. The failure is
+  not explained. With `valveW` opened and no block, `tankW` reached "closet W" (6, 12, 28, 43, 54, 54) and the hall (11 from
+  forty minutes): neither rose at the last mark, and neither was counted further.
+- **What the rule's letter named and was not counted to an hour.** Forty-four series rise at each of their last three marks,
+  26 in the first pass and 18 in the second; fourteen of them are the table's flags (ten's pan five times over). The other thirty were read as
+  no flag, each for one of two reasons, and a reader who disagrees has the numbers. *In the source's own tank or the vessel
+  it is meant to fill:* seven `tankW4` in "well4" (3,375 to 3,524, the last two marks 2 apart) and `tankY1` in "bucket1"
+  (1,463 to 1,564, where it holds 1,449 to 1,585 in every other count); eight `tank` in "scales2 right pan"; nine `tankY4`,
+  ten `tankY2`, eleven `storeY`, thirteen `tank3` and fifteen `tankW` and `storeW` in their own tanks; fifteen `storeY` and
+  `storeW` in "wheelC" once the cold wing is done (26 to 45 and 19 to 54 over the hour from that stage); sixteen `tank6` in
+  "elsewhere", which is its fall. *Ending under where it began, or inside what an hour's count of the same box reads:* six
+  `tank` in "column room", "chamber 1" and "corridor"; eight `tank` in "floor 1"; nine `tank1` in "room 1" (480 to 517 over
+  nine's hour); ten `tankW1` in "room 1" (99 to 130 over ten's), `tankW2` in "scales2 right pan" (444 to 482) and `tankB6`
+  in "room 6" (472 to 511); fourteen `tankY4` in "room 4" and the fountain in "hall 5"; fifteen `storeY` in "cold drain" (13
+  at the most in any count), `tankH` in "wheel pit" (155 to 194 over fifteen's hours) and `tankC` in "weighing chamber" (33
+  to 109 over five counts); sixteen `tank1` in "sluice cave" (58 to 77 over its hours), "hall chute" (30 to 54) and
+  "elsewhere", and `tank3` in "vine cave" (153 to 178).
+- **Not held:** each count is one start. A flag is a rise at three marks two minutes apart, so a leak slower than the
+  scatter of a box over ten minutes is not seen (twelve's lost ten a minute and would have been). Nothing here was counted
+  past an hour, and levels one to five and twelve's and seventeen's rooms were not counted in this part.
 
 ### 7. The user plays, and the notes are read
 
@@ -332,5 +418,8 @@ taste, a thing to tune) and put to the user: nothing is mended under this plan.
 - The other five of the eight: the plays of a player who does it wrong and a fuzzer for the shell and the save; medals from
   the user's own clock; slow machines; other people's sessions; the page as a stranger meets it.
 - The stages the hunt never sweeps (ten of Sluice's, five of Junction's), and that it cannot press `place`.
-- The water of levels one to five, and of every level past the first ten minutes where nothing was flagged.
+- The water of levels one to five, of every level past the first ten minutes where nothing was flagged, and of anything past
+  an hour. Three of Junction's stages, which no beat begins at.
+- Three rooms that work themselves for a player who waits with the block left out (nine's fourth, ten's sixth, eleven's
+  third): accepted by the user, 2026-11-30, and not mended.
 - A device lost on a real machine, any Safari, any phone.
