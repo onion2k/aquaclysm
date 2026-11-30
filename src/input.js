@@ -26,7 +26,7 @@ const QUIET_PAGE = new Set(['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'Arrow
 export const PAD = { dead: 0.3, trigger: 0.5, down: 0.5 };
 const PAD_HOLDS = { left: [14], right: [15], jet: [0, 7], down: [13], place: [2, 6] };
 // The buttons the shell is told of when they are freshly pressed, by place, as `onPad(name)`.
-const PAD_NAMES = { 0: 'a', 1: 'b', 2: 'x', 3: 'y', 8: 'select', 9: 'start', 12: 'up', 13: 'down', 14: 'left', 15: 'right' };
+const PAD_NAMES = { 0: 'a', 1: 'b', 2: 'x', 3: 'y', 5: 'rb', 8: 'select', 9: 'start', 12: 'up', 13: 'down', 14: 'left', 15: 'right' };
 
 // How far a touch on the screen may move, in CSS pixels, and still be a tap: further, and it is a
 // thumb drawn across the screen.

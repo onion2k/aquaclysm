@@ -78,6 +78,10 @@ export const HUD = {
   rowTouch: 320,
   rowDesk: 470,
   rowTwoX: 73,
+  // NOTED and its number, under the splits' row (the phone's band for the readouts ends at 36), for this many seconds of the shell's clock
+  // from the moment the server kept the newest note.
+  notedFor: 1.5,
+  notedY: 38,
 };
 
 const MEDAL = {
@@ -247,6 +251,13 @@ function readouts(ctx, g, ui, pictures) {
     drawText(ctx, name, 7, sy + 2, C.steel);
     drawText(ctx, when, 11 + textWidth(name), sy + 2, C.white);
     if (d) drawText(ctx, d, 17 + textWidth(name) + textWidth(when), sy + 2, sp.delta <= 0 ? C.lime : C.orange);
+  }
+
+  // A note the server has kept, said for a moment, and not blinking.
+  if (ui.noted && ui.state !== 'cleared' && ui.clock - ui.noted.since < HUD.notedFor) {
+    const words = `NOTED ${ui.noted.n}`;
+    plate(ctx, 5, HUD.notedY, textWidth(words) + 4, 9, 0.9);
+    drawText(ctx, words, 7, HUD.notedY + 2, C.lime);
   }
 }
 
@@ -800,6 +811,7 @@ function drawLast(ctx, ui, targets) {
 // this run, `medals` are the level's, `levels` the names of the
 // levels there are, `chosen` the place of the one chosen, and `onward` the next one's name or null.
 // Gives back what was drawn to be touched, each `{ on, x, y, w, h }` in the layer's pixels.
+// `ui.noted`, when there is one, is `{ n, since }`: the note the server last kept, by its number, and the shell's clock when it did (NOTED n, in play and under the pause).
 // `pictures` is every kind's picture, unless a tool hands it others besides.
 export function drawHud(ctx, g, ui, pictures = PICTURES) {
   ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height);

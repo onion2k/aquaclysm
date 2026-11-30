@@ -320,7 +320,8 @@ function act(what) {
     restart();
     if (shell.state === 'title') shell.start();
     else shell.again();
-  } else if (what === 'mute') useSettings(withChoice(settings, 'sound', muted ? 'on' : 'off'));
+  } else if (what === 'note') note();
+  else if (what === 'mute') useSettings(withChoice(settings, 'sound', muted ? 'on' : 'off'));
   else if (what === 'fullscreen') toggleFullscreen();
   else if (what === 'settings') shell.screen();
   else if (what === 'back') shell.unscreen();
@@ -432,6 +433,17 @@ let sent = 0;
 let sending = false;
 let asked = false;
 let off = false;
+// The notes B has made this session: how many (`n`), how many the server holds (`kept`, the count the newest post it kept covered)
+// and the shell's clock when that last grew (`since`), which is when the readouts say NOTED. A note is a mark in the recording and nothing
+// more: where nothing keeps recordings (`off`) none is ever kept and nothing is shown.
+const noted = { n: 0, kept: 0, since: null };
+function note() {
+  if (shell.state !== 'playing' || record.full) return;
+  record.mark('note', wall());
+  if (record.full) return;
+  noted.n++;
+  send();
+}
 // Posts the recording as it stands, with a plain fetch: one kept alive past the page may carry 64 KB
 // at most, so what was played since the last post is lost if the tab is closed outright. Never two
 // at once; one asked for while another is in flight is sent once when that one lands. Anything but
@@ -445,14 +457,17 @@ async function send() {
   }
   sending = true;
   let landed = false;
+  const covers = noted.n;
   try {
     facts.input = input.last;
     facts.quality = quality;
     const res = await fetch(new URL('recordings', location.href), { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(record.finish()) });
     landed = true;
     const said = res.status === 200 ? await res.json().catch(() => null) : null;
-    if (said?.kept === true) sent++;
-    else off = true;
+    if (said?.kept === true) {
+      sent++;
+      if (covers > noted.kept) Object.assign(noted, { kept: covers, since: shell.clock });
+    } else off = true;
   } catch {
     // Not reached, or not answered: nothing is lost that the next post will not carry.
   } finally {
@@ -714,6 +729,7 @@ function ui() {
     run,
     curtain: shell.state === 'curtain' && ending ? { t: ending.t, of: ending.cur.of, scroll: ending.cur.scroll(ending.t) } : undefined,
     found,
+    noted: noted.since === null ? null : { n: noted.kept, since: noted.since },
     // How much of the screen's motion is shown: with none, the readouts blink nothing.
     motion,
     // The settings screen, when it is open: the line chosen, the settings, the tier the post pass is at.
@@ -873,6 +889,10 @@ const testApi = {
   },
   skip() {
     act('skip');
+  },
+  // The notes made this session and how many of them the server holds: `{ n, kept }`.
+  get noted() {
+    return { n: noted.n, kept: noted.kept };
   },
   // What the session has recorded so far (`src/record.js`), as it would be posted, how many posts the
   // dev server kept, whether one is in flight, and whether posting has stopped for good.

@@ -72,7 +72,7 @@ What was read before this was written (three readers, their claims then checked 
 - [x] W. Agreed, and written down (2026-11-30)
 - [ ] 1. The hunt, every level
 - [x] 2. A note in the report (2026-11-30)
-- [ ] 3. The note key
+- [x] 3. The note key (2026-11-30)
 - [ ] 4. A fault is seen
 - [ ] 5. Rooms for nine levels
 - [ ] 6. The count, ten levels

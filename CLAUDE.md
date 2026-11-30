@@ -276,7 +276,7 @@ nothing else running.
 `particles`, `best`, `posted`, `log` (the last 400 events), `tuning`, `camera`, `fx`,
 `sound`, `restart()`, `curtain` (`{ t, of, x, y }` while the ending has the view in its hand, from the win until the run is begun again: the seconds the climb has gone, how many it takes and the view's corner; null otherwise) and `skip()` (cuts the climb, as its button does, hold or no hold), `use(id)` (plays another level of the registry in the page, as choosing it does, for `tools/tall/liquid.mjs`), `teleport(x, y)`, `hold({ left, right, jet, down, place })`, `held`, `window`, `kept` (`take()` and `put(kept)`: the whole game and every particle, for a play begun at a stage), `passed` (what the post pass is handed), `settings`, `snapshot(withLevel)` and `water()` (the whole game and where its water lies, as text, for `tools/wander.mjs` alone); and for the front of
 house `shell`, `start()`, `pause()`, `resume()`, `again()`, `menu()`, `ghost`, `ghostDrawn`, `save`,
-`run`, `splits`, `quality`, `governor`, `offline` (`{ state, version, kept }`: `state` one of `none`, `installing`, `ready`, `waiting`, `refused`; `version` the active worker's, `kept` what `persist()` answered), and `record` (`{ recording, sent, sending, off }`: the session as it would be posted, the posts the server kept, and whether posting has stopped). `tools/browser.mjs`'s `open` takes `curtain` (true for a page whose levels end as a player's do; without it the address says `curtain=0`, and `openLab` does the same), `workers`, `root` (a folder to serve in place of the repo's), `base` (the path the game is at under it), `compress` (text answered gzipped) and `address` (a page already served: no server of ours), and gives back `server`, `origin` and `loaded` (the milliseconds from the address to `window.sluice`); **service workers are blocked in every tool's browser unless it asks for `workers`**. It opens the game for a tool (with `recordings: dir` its server keeps the page's session there; without, as every tool but the recording's own opens it, the one post is answered 204 and the page posts no more),
+`run`, `splits`, `quality`, `governor`, `noted` (`{ n, kept }`: the notes B has made this session and how many of them the server holds), `offline` (`{ state, version, kept }`: `state` one of `none`, `installing`, `ready`, `waiting`, `refused`; `version` the active worker's, `kept` what `persist()` answered), and `record` (`{ recording, sent, sending, off }`: the session as it would be posted, the posts the server kept, and whether posting has stopped). `tools/browser.mjs`'s `open` takes `curtain` (true for a page whose levels end as a player's do; without it the address says `curtain=0`, and `openLab` does the same), `workers`, `root` (a folder to serve in place of the repo's), `base` (the path the game is at under it), `compress` (text answered gzipped) and `address` (a page already served: no server of ours), and gives back `server`, `origin` and `loaded` (the milliseconds from the address to `window.sluice`); **service workers are blocked in every tool's browser unless it asks for `workers`**. It opens the game for a tool (with `recordings: dir` its server keeps the page's session there; without, as every tool but the recording's own opens it, the one post is answered 204 and the page posts no more),
 straight into play with the quality held at 2 unless asked for `title` or `governor`, and
 adds `waitGame(seconds)` and `waitFor(fn, seconds)`, which wait on the game's clock. Time
 is not yet stepped from a test: the page runs its own frames, and a tool waits for the
@@ -291,7 +291,10 @@ The user plays, and says a level is hard in a sentence. What they meant is read 
    restart, quit, cleared level and hidden tab, and every thirty seconds of play. Nothing is on the
    screen and nothing is turned on. The server keeps it as `recordings/<session>.json`, which git
    ignores and the server never serves back. No name, address or user agent is in it. What was
-   played in the last thirty seconds before a tab is closed outright is lost.
+   played in the last thirty seconds before a tab is closed outright is lost. **B (RB on a pad) marks a moment:** in play it puts a mark named `note` into the
+   recording at that step, posts it at once, and when the server answers that it kept it the readouts say `NOTED 3` (the session's count) for `HUD.notedFor` (1.5 s of the
+   shell's clock), under the splits' row. Where nothing keeps recordings (a tool's server answers 204, the live site 404) the key marks the recording and shows nothing, and
+   `sluice.noted.kept` stays 0. No words go with a note, no button on a phone and no sound; the report reads the mark (`tools/watch/say.js`, part 2 of `plans/harden.md`).
 2. **Read it:** `node tools/watch.mjs` (the newest), then look at the picture it names with the
    image reader. `--list` first if the user played more than once.
 3. **Reading the report.** Each run of each level is a table of its stages with the time in each
@@ -442,7 +445,10 @@ Every path a new thing can reach:
   the down arrow and S, X and Shift), a pad is a third source beside keys and thumbs, and the wall pictures show the
   controls as bound (`cam.controls`). A new control is added in all four places: the keys,
   the pad, a button on a phone, the list on the settings screen. A touch on the screen acts
-  when the finger lifts, so a thumb can scroll; a touch on a button acts as it lands.
+  when the finger lifts, so a thumb can scroll; a touch on a button acts as it lands. **B is a key the shell keeps, and is no control** (`KEPT`: it answers `note`
+  in play and nothing anywhere else, and a pad's RB, button 5, the same): it is refused to a control as R is, and a kept settings record that had a control on B reads as
+  any record with a kept key does, `cleanKeys` refusing the whole map, so its keys go back to the defaults and its motion, picture and sound stand
+  (`tools/settings.mjs`).
 - **A play flies with the pilot.** In `setup`, `const steer = pilotFor(kit)` from
   `tools/plays/pilot.js`, and every control is taken from it, never `hold` and a wait. It
   decides the controls once every step of the game, in the page (`sluice.steer`, for tools

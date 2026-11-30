@@ -46,7 +46,8 @@ import { createRequire } from 'node:module';
 import { createServer } from 'node:http';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
-import { mkdirSync, readFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { open } from './browser.mjs';
 import { serve } from '../serve.mjs';
 import { HUD } from '../src/hud.js';
@@ -247,6 +248,52 @@ for (const size of SIZES) {
 }
 console.log('\n     size and place of every button, CSS pixels, width x height at left,top');
 for (const t of table) say(`${t.at.padEnd(22)} ${t.id.padEnd(7)} ${t.box.padEnd(28)} ${t.inside ? 'inside the safe area' : 'OUTSIDE the safe area'}`);
+
+console.log('\n-- NOTED, said once a note is kept (B by a pad or a keyboard on a phone): clear of every button, at both sizes and either notch');
+{
+  const dir = mkdtempSync(join(tmpdir(), 'sluice-phone-note-'));
+  try {
+    for (const size of SIZES) {
+      const tool = await phone(size, { recordings: dir });
+      const { page, read } = tool;
+      await read(WANT);
+      await frames(page, 4);
+      await read(() => {
+        window.__noted = null;
+        const look = () => {
+          const c = document.getElementById('hud');
+          const d = c.getContext('2d').getImageData(0, 37, c.width, 12).data;
+          let lit = 0;
+          for (let i = 3; i < d.length; i += 4) if (d[i] > 0) lit++;
+          if (lit > 0 && !window.__noted) window.__noted = true;
+          requestAnimationFrame(look);
+        };
+        look();
+      });
+      const before = await readouts(page);
+      await page.keyboard.press('KeyB');
+      await page.waitForFunction(() => window.__noted === true, null, { timeout: 5000 }).catch(() => {});
+      const hud = await readouts(page);
+      const words = hud.drawn.filter((p) => p.y >= hud.frame.y + 37 * hud.k);
+      check(`${size.width}x${size.height}: a note kept shows NOTED under the readouts' band, where nothing was drawn before`, words.length > 0 && before.drawn.filter((p) => p.y >= before.frame.y + 37 * before.k).length === 0, `${words.length} pixels drawn under row 37`);
+      for (const [side, inset] of Object.entries(SIDES)) {
+        const cdp = await insets(page, inset);
+        await frames(page, 3);
+        const list = await buttons(page);
+        const under = list.filter((b) => words.some((p) => meet(b, p))).map((b) => b.id);
+        const lo = Math.min(...words.map((p) => p.x));
+        check(`${size.width}x${size.height}, notch ${side}: no button is over the words`, under.length === 0 && words.length > 0, `words at ${r1(lo)} across, ${r1(Math.min(...words.map((p) => p.y)))} down${under.length ? '; under ' + under : ''}`);
+        await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets: SIDES.none });
+        await cdp.detach();
+      }
+      check(`${size.width}x${size.height}: the buttons are what they were with a note said`, (await buttons(page)).map((b) => b.id).sort().join() === 'down,jet,left,pause,place,right');
+      check(`${size.width}x${size.height}: no errors with a note`, tool.errors.length === 0, tool.errors.join(' | '));
+      await tool.close();
+    }
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
 
 console.log('\n-- no button over the player where they stand at the start of each level');
 for (const size of SIZES) {
