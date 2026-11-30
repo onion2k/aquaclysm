@@ -1184,6 +1184,11 @@ baseline or a tolerance. Each was seen to fail with a bug put back.
   seen, and no real one on any phone or in any Safari. No browser that refuses `localStorage` has been tried: the tool makes the read throw in Chromium (`Object.defineProperty` on `window`),
   as a private window or blocked site data are said to. The three messages and NOT SAVED were looked at as stills only, at 960 by 540 and at an emulated phone's 844 by 390. Whether the words
   read well, and whether a player given a RELOAD would not rather have the game go on, are the user's to say.
+- **Every level was last hunted on 2026-11-30, of `726d765`, and the hunt comes to 117 of the 141 stages.** `tools/wander.mjs` on each of the seventeen in turn, on the GPU:
+  7,623 places asked from and one finding, level five's lever3 at "the loop closed", which is the tool's and owed since 2026-11-14 (`plans/levels.md`: the play names the stage
+  before its water is worked), so 56 of that stage's 111 squares were not asked from. No sweep comes to 24 stages: three of level one and five of three (places of their own),
+  the golden gem of fourteen, five of fifteen (its play takes the wings in one order) and ten of seventeen (the golden gem, the great valve thrown and the ride's eight). Level
+  five's last stage is asked from 3 of 127 squares, the rest sealed off from the top of its lift. A level changed since then has not been hunted. `plans/harden.md` has the table.
 - **Motion is unseen.** Every picture looked at was a still.
 - **The ending has been watched and heard by nobody.** Whoever built it and whoever merged it saw stills of the climb (its start, a third, two
   thirds, its end, the last screen, at 960 by 540 and at a phone's 844 by 390) and numbers: that the view goes up and never back, ends where the
