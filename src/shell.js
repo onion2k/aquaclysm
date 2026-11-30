@@ -190,6 +190,7 @@ export function createShell(state = 'title', levels = 1, chosen = 0, open = null
       return null;
     }
     if (code === 'Escape' || code === 'KeyP') return 'pause';
+    if (code === 'KeyB') return 'note';
     return code === 'KeyR' ? 'restart' : null;
   };
   const s = {
@@ -263,7 +264,7 @@ export function createShell(state = 'title', levels = 1, chosen = 0, open = null
     },
     // What a freshly pressed key asks for: on the title `{ choose: i }` (the highlight moved to the
     // level at that place), 'start' or 'shut' (a start asked of a level that is shut, which the title
-    // answers by saying what opens it); in play 'pause' or 'restart'; on the pause 'resume',
+    // answers by saying what opens it); in play 'pause', 'restart' or 'note' (B marks a moment in the recording); on the pause 'resume',
     // 'restart' or 'menu'; on the cleared screen 'onward', 'again' or 'menu'; in the curtain 'skip' (Enter, Space or Escape, once it has stood
     // as long as the cleared screen's hold) and nothing else; 'settings' (O on the
     // title or the pause), 'mute', 'fullscreen' or null; and while the settings screen is open, what
@@ -280,7 +281,7 @@ export function createShell(state = 'title', levels = 1, chosen = 0, open = null
     // 'b', 'x', 'y', 'start' and 'select'. Start pauses and goes on. On the title the d-pad moves the
     // highlight and A or Start plays. On the pause A, B or Start go on, X starts again and Y goes back
     // to the menu. On the cleared screen A or Start is NEXT (AGAIN on the last level), X is AGAIN and
-    // B or Y is MENU. Select opens the settings where O would. In play the other buttons are controls,
+    // B or Y is MENU. Select opens the settings where O would. In play RB marks a moment ('note') and the other buttons are controls,
     // not the shell's.
     pad(button) {
       if (s.settings) {
@@ -292,7 +293,7 @@ export function createShell(state = 'title', levels = 1, chosen = 0, open = null
         return code ? answer(code) : null;
       }
       if (button === 'select') return s.state === 'title' || s.state === 'paused' ? 'settings' : null;
-      if (s.state === 'playing') return button === 'start' ? 'pause' : null;
+      if (s.state === 'playing') return button === 'start' ? 'pause' : button === 'rb' ? 'note' : null;
       if (s.state === 'paused') return button === 'a' || button === 'b' || button === 'start' ? 'resume' : button === 'x' ? 'restart' : button === 'y' ? 'menu' : null;
       if (s.state === 'title') return button === 'a' || button === 'start' || Object.hasOwn(PAD_MOVES, button) ? answer(PAD_KEYS[button] ?? 'Enter') : null;
       if (s.state === 'curtain') return s.ready && (button === 'a' || button === 'b' || button === 'start') ? 'skip' : null;

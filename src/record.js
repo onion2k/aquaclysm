@@ -55,7 +55,8 @@ const SHORT = 24;
 const WIDE = { xAt: 13, xMost: 2047, yMost: 1023 };
 const TALL = { xAt: 14, xMost: 1023, yMost: 2047 };
 const yAt = 3;
-const ENDS = ['win', 'restart', 'menu', 'level', 'full'];
+// `fault` is a run the page stopped because something went wrong (`src/fault.js`): added to the names with no new `v`, since a recording made before it has none.
+const ENDS = ['win', 'restart', 'menu', 'level', 'full', 'fault'];
 const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v);
 const round3 = (v) => Math.round(v * 1000) / 1000;
 

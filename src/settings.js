@@ -54,7 +54,7 @@ const LATER = ['down', 'place'];
 // How many keys a control may have.
 export const MOST_KEYS = 3;
 // Keys that are kept for something else, and so never given to a control, each with what it is for.
-export const KEPT = { Escape: 'back', Backquote: 'panel', KeyO: 'settings', KeyP: 'pause', KeyR: 'restart', KeyM: 'sound', KeyF: 'fullscreen', KeyN: 'onward', Enter: 'choose', NumpadEnter: 'choose' };
+export const KEPT = { Escape: 'back', Backquote: 'panel', KeyO: 'settings', KeyP: 'pause', KeyR: 'restart', KeyM: 'sound', KeyF: 'fullscreen', KeyN: 'onward', KeyB: 'note', Enter: 'choose', NumpadEnter: 'choose' };
 // The keys a control may have: letters, digits, the arrows, the space bar, a Shift, a Control or an
 // Alt, and a few marks; the shell's own among them are `KEPT`. The two Shifts are one key, as are the
 // two Controls and the two Alts: either works one bound, and the left one's code is kept.

@@ -1006,6 +1006,45 @@ const within = (v, to, by) => Math.abs(v - to) <= by;
   } else check('picture: PICTURE has a `noted` mark', false);
 }
 
+// A fault: a run ended `fault` is a recording that reads and is said so, and each `error` mark is said as a note is (a place, a stage and a number,
+// under its run); a recording made before this reads as it did, and the one end that is not a name is still refused.
+{
+  const A = { x: 300, y: 200 };
+  const m = made('one').at(A.x, A.y).stand(4).mark('error').stand(2).mark('fault').end('fault');
+  const loaded = loadRecording(m.json());
+  check('fault: a recording with a run ended `fault` is read, not refused', !!loaded.recording && !loaded.refused, J(loaded.refused ?? null));
+  const r = await rep(m);
+  check('fault: the run reads as ended by fault', r.runs[0].read.end?.by === 'fault', J(r.runs[0].read.end));
+  check('fault: the words say it ended by a fault that stopped the game, where and in which stage', /^Run 1 of 1, 0:06, ended by a fault that stopped the game in "start", \(300, 200\)\.$/m.test(r.text), r.text.split('\n').filter((l) => /^Run/.test(l)).join(' | '));
+  check('fault: the findings call it an ending by fault', kind(r, 'ended')[0]?.by === 'fault');
+  const e = r.runs[0].read.errors;
+  check('fault: an `error` mark reads as an error, numbered from 1, at the place the player stood and in the stage come to', Array.isArray(e) && e.length === 1 && e[0].n === 1 && e[0].x === A.x && e[0].y === A.y && e[0].stage === 'start' && Number.isInteger(e[0].step), J(e));
+  check('fault: the words say it, as a note is said', /^ *ERROR 1 at 0:04, in "start", \(300, 200\)$/m.test(r.text), r.text);
+  check('fault: the head of the report says how many the page counted', /^The page counted 1 error in the session\.$/m.test(r.text), r.text.split('\n').slice(0, 4).join(' | '));
+  check('fault: the `fault` mark itself is no error and no note', !/NOTE/.test(r.text) && r.runs[0].read.notes.length === 0 && r.runs[0].read.marks.some((x) => x.what === 'fault'));
+  const two = await rep(made('one').at(A.x, A.y).stand(2).mark('error').stand(1).mark('error').end('restart').again().at(A.x, A.y).stand(2).mark('error').stand(1).end('restart'));
+  check('fault: errors are counted through the session\'s runs, and said in the plural', two.runs[0].read.errors.length === 2 && two.runs[1].read.errors[0].n === 3 && /^The page counted 3 errors in the session\.$/m.test(two.text), J(two.runs.map((x) => x.read.errors.map((y) => y.n))));
+  const none = await rep(made('one').stand(2).mark('note').end('restart'));
+  check('fault: a session with none says nothing of errors or faults', !/ERROR|error|fault/i.test(none.text) && none.runs[0].read.errors.length === 0, none.text);
+  for (const name of ['v1', 'v1-place', 'v1-tall']) {
+    const got = cleanRecording(JSON.parse(readFileSync(new URL(`./corpus/${name}.json`, import.meta.url), 'utf8')));
+    let ok = !!got.recording;
+    let text = '';
+    try {
+      const per = await analyse(got.recording);
+      text = say(got.recording, per);
+      ok = ok && per.every((l) => l.runs.every((x) => x.read.errors?.length === 0)) && !/ERROR|fault|page counted/.test(text);
+    } catch (err) {
+      ok = false;
+      text = err.stack;
+    }
+    check(`fault: the corpus ${name} reads through the report as before, with no error in it`, ok, text.slice(0, 200));
+  }
+  const bad = JSON.parse(m.json());
+  bad.runs[0].end.by = 'wibble';
+  check('fault: an end that is not a name the recorder has is still refused', !!cleanRecording(bad).refused, J(Object.keys(cleanRecording(bad))));
+}
+
 if (ran < 185) check(`doing nothing is a failure: ${ran} checks ran, and 185 are the least`, false);
 console.log(failed ? '\n' + failed + ' FAILED' : '\nall held');
 process.exit(failed ? 1 : 0);

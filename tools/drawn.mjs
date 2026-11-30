@@ -668,6 +668,34 @@ function frontLog(art, g, cam) {
   }
 }
 
+// NOTED, said for a moment once the server has kept a note: whole rectangles in the palette's colours, under the splits' row, for HUD.notedFor
+// seconds of the shell's clock and in play and under the pause only, and a small cost to the frame.
+{
+  const hud = recordingCanvas(VIEW_W, VIEW_H);
+  const SPLITS = level.splits;
+  const ui = (state, clock, noted) => ({ state, clock, since: 3, ready: true, touch: false, muted: false, full: false, best: { time: null, gems: 0, blooms: 0, splits: [], gold: false }, medal: null, totals: { gems: 16, blooms: 4 }, reach: 'gold', split: null, splits: SPLITS.map(() => null), against: [], run: null, noted });
+  const drawn = (u) => {
+    const before = problems.size;
+    hud.state.log = [];
+    drawHud(hud.ctx, fresh(), u);
+    const log = hud.state.log;
+    hud.state.log = null;
+    return { log, fresh: problems.size === before };
+  };
+  const under = (log) => log.filter(([, y]) => y >= HUD.notedY);
+  const none = drawn(ui('playing', 10, null));
+  const shown = drawn(ui('playing', 3 + HUD.notedFor - 0.1, { n: 3, since: 3 }));
+  const late = drawn(ui('playing', 3 + HUD.notedFor + 0.1, { n: 3, since: 3 }));
+  const paused = drawn(ui('paused', 3.5, { n: 3, since: 3 }));
+  const cleared = drawn(ui('cleared', 3.5, { n: 3, since: 3 }));
+  const one = drawn(ui('playing', 3.5, { n: 1, since: 3 }));
+  check('a note kept is said under the readouts as whole rectangles in the palette: lime, from the plate down', shown.fresh && under(shown.log).length > 8 && under(shown.log).some(([, , , , c]) => c === C.lime) && under(none.log).length === 0, `${under(shown.log).length} rectangles under row ${HUD.notedY}, ${under(none.log).length} with none`);
+  check('and it is said for HUD.notedFor seconds, not after', JSON.stringify(late.log) === JSON.stringify(none.log) && under(late.log).length === 0);
+  check('under the pause too, and not on the cleared screen', under(paused.log).length > 8 && under(cleared.log).length === 0);
+  check("and its number is the note's: NOTED 1 is not NOTED 3, and the same twice is the same", JSON.stringify(one.log) !== JSON.stringify(shown.log) && JSON.stringify(drawn(ui('playing', 3.5, { n: 3, since: 3 })).log) === JSON.stringify(drawn(ui('playing', 3.5, { n: 3, since: 3 })).log));
+  check('it costs the frame 70 rectangles at the most, for a second and a half', shown.log.length - none.log.length <= 70, `${shown.log.length - none.log.length} more rectangles`);
+}
+
 // The cleared screen's NEXT: there, and to be pressed, when the next level is open; shut, with its
 // padlock and nothing to press, when it is not; and not there at all on the last level.
 {

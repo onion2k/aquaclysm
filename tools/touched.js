@@ -29,7 +29,8 @@ export const SOFT = [];
 const LIQUID_OF = { flap: 'routing', tipper: 'routing', icefield: 'ice', crateways: 'crate' };
 
 // The tools that open a page with no liquid in it. They hold the menus, the settings, a phone, a
-// pad, the sound, the tuning panel, the plays' pilot, a game kept and put back, and a session recorded and posted. Each is a file
+// pad, the sound, the tuning panel, the plays' pilot, a game kept and put back, a session recorded and posted, and a fault seen (its device
+// lost on the CPU adapter, the one half of it that has a liquid: `node tools/fault.mjs --gpu` is run by hand with the landing run). Each is a file
 // under tools/, named from there: a path written whole after a key is how tools/steady.mjs knows a
 // file handed to the page, which these are not.
 const PAGE = {
@@ -43,6 +44,7 @@ const PAGE = {
   pilot: 'pilot.mjs',
   panel: 'panel.mjs',
   hear: 'hear.mjs',
+  fault: 'fault.mjs',
 };
 const tool = (file, ...args) => ({ file: `tools/${file}`, args });
 
@@ -123,7 +125,10 @@ const RULES = [
 
   // The tools that are checks answer for themselves; the ones the quick check runs, and the ones
   // no check runs, ask for nothing more.
-  [/^tools\/(house|settings|phone|pad|pilot|panel|hear|liquid|lens)\.mjs$/, (m) => [m[1]], 'a check, which is run'],
+  [/^tools\/(house|settings|phone|pad|pilot|panel|hear|liquid|lens|fault)\.mjs$/, (m) => [m[1]], 'a check, which is run'],
+  // What the page does with a thing that went wrong (plans/harden.md, part 4): the rule is held in Node by tools/fault.mjs, which is the page check as well, and the message
+  // is index.html's and src/main.js's; the shell's frame and the phone are what it is shown on.
+  [/^src\/fault\.js$/, () => ['fault', 'house', 'phone'], 'what the page does with a fault'],
   [/^tools\/kept\/dry\.mjs$/, () => ['kept'], 'a check, which is run'],
   [/^tools\/watch\/dry\.mjs$/, () => ['watch'], 'a check, which is run'],
   [/^tools\/kept\/(?:keep|page)\.js$/, () => ['kept', 'plays'], 'keeping a game, which the plays do'],

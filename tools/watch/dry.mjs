@@ -196,6 +196,68 @@ try {
   check('held has the right bit, and then the jet bit with it', !!r && heldWith(r.runs[0], 'right') && r.runs[0].held.some(([, bits]) => bits === (bit('right') | bit('jet'))), JSON.stringify(r?.runs[0].held));
   check('no errors on the phone', !phone.errors.length, phone.errors.slice(0, 3).join(' | '));
 
+  // The note key: B in play is a mark in the recording, posted at once, and said on the readouts once the server has kept it.
+  const n = await open({ mode: 'dry', level: 'one', recordings: dir });
+  extra.push(n);
+  const nid = await sid(n);
+  // How many pixels the readouts have lit where NOTED is (their own pixels: the box under the splits' row, 5 to 80 across and 38 to 47 down), and a
+  // signature of which and in what colour. Said for 1.5 s of the shell's clock, which a round trip to the tool may outlast: so the page itself
+  // looks at every frame, and keeps for each count of kept notes the fullest it saw.
+  await n.read(() => {
+    window.__seen = {};
+    const look = () => {
+      const d = document.getElementById('hud').getContext('2d').getImageData(4, 37, 80, 12).data;
+      let lit = 0;
+      let sig = 0;
+      for (let i = 3; i < d.length; i += 4) if (d[i] > 0) (lit++, (sig = (sig * 31 + i + d[i - 3] * 7 + d[i - 2] * 13 + d[i - 1] * 17) % 1000003));
+      const k = sluice.noted.kept;
+      if (lit > (window.__seen[k]?.lit ?? 0)) window.__seen[k] = { lit, sig };
+      requestAnimationFrame(look);
+    };
+    look();
+  });
+  // The count of kept notes turns between two frames, and the readouts say it in the frame after: so the tool waits for the page to have seen
+  // it lit (five seconds at the most, and a page that never lights it answers nothing lit), and never reads once on the step the count turned.
+  const seen = async (k) => {
+    await n.page.waitForFunction((k) => (window.__seen[k]?.lit ?? 0) > 40, k, { timeout: 5000 }).catch(() => {});
+    return n.read((k) => window.__seen[k] ?? { lit: 0, sig: 0 }, k);
+  };
+  const litNow = () =>
+    n.read(() => {
+      const d = document.getElementById('hud').getContext('2d').getImageData(4, 37, 80, 12).data;
+      let lit = 0;
+      for (let i = 3; i < d.length; i += 4) if (d[i] > 0) lit++;
+      return lit;
+    });
+  await n.waitGame(0.5);
+  check('no note is made, kept or shown before B is pressed', JSON.stringify(await n.read(() => sluice.noted)) === '{"n":0,"kept":0}' && (await litNow()) === 0 && kept(nid) === null);
+  await keyboard(n).press('KeyB');
+  const firstKept = await until(nid, (r) => r.runs.some((x) => marks(x).includes('note')));
+  check('B pressed in play puts a note mark in the file the server kept, with no pause after it', marks(firstKept?.runs[0]).join() === 'note' && firstKept.runs[0].end === undefined && (await state(n)) === 'playing', marks(firstKept?.runs[0]).join());
+  check('and the note is among the marks at a step of the run and a wall time after the run began', !!firstKept && firstKept.runs[0].marks[0][0] > 0 && firstKept.runs[0].marks[0][1] >= firstKept.runs[0].at, JSON.stringify(firstKept?.runs[0].marks));
+  await n.page.waitForFunction(() => sluice.noted.kept === 1, null, { timeout: 5000 }).catch(() => {});
+  const first = await n.read(() => sluice.noted);
+  check('sluice.noted says one note made and one the server holds', first.n === 1 && first.kept === 1, JSON.stringify(first));
+  const shownFirst = await seen(1);
+  check('and the readouts show it while it is fresh', shownFirst.lit > 40, `${shownFirst.lit} lit pixels`);
+  await n.waitGame(2);
+  const gone = await litNow();
+  check('and not once HUD.notedFor seconds have gone', gone === 0, `${gone} lit pixels`);
+  await keyboard(n).press('KeyB');
+  await keyboard(n).press('KeyB');
+  const three = await until(nid, (r) => r.runs.some((x) => marks(x).filter((m) => m === 'note').length >= 3));
+  check('two presses more are two more marks, in order, and the others between them are not reordered', marks(three?.runs[0]).join() === 'note,note,note', marks(three?.runs[0]).join());
+  await n.page.waitForFunction(() => sluice.noted.kept === 3, null, { timeout: 5000 }).catch(() => {});
+  const all = await n.read(() => sluice.noted);
+  check('all three are kept in the end, though one was asked for while another was in flight', all.n === 3 && all.kept === 3, JSON.stringify(all));
+  const shownThree = await seen(3);
+  check('and the readouts say NOTED 3: lit, and not the picture of NOTED 1', shownThree.lit > 40 && shownThree.sig !== shownFirst.sig, `${shownThree.lit} lit pixels, ${shownFirst.lit} before; signatures ${shownThree.sig} and ${shownFirst.sig}`);
+  await keyboard(n).press('Escape');
+  await keyboard(n).press('KeyB');
+  check('B on the pause makes no note', (await n.read(() => sluice.noted.n)) === 3 && (await state(n)) === 'paused');
+  await keyboard(n).press('Escape');
+  check('no errors on the note page', !n.errors.length, n.errors.slice(0, 3).join(' | '));
+
   // A server with nowhere to keep it.
   const c = await open({ mode: 'dry', level: 'one' });
   extra.push(c);
@@ -214,6 +276,19 @@ try {
   const now = await c.read(() => ({ sent: sluice.record.sent, off: sluice.record.off, sending: sluice.record.sending }));
   check('after a pause and a restart, it was asked once only', asks === 1, `${asks} requests`);
   check('and counts nothing as sent', now.sent === 0 && now.off === true && now.sending === false, JSON.stringify(now));
+  await keyboard(c).press('Escape');
+  await c.waitGame(0.5);
+  await keyboard(c).press('KeyB');
+  await c.waitGame(0.5);
+  const unkept = await c.read(() => ({ noted: sluice.noted, off: sluice.record.off, marks: sluice.record.recording.runs.flatMap((r) => r.marks.map((m) => m[2])) }));
+  check('with no folder B still marks the recording, and none is kept: nothing says NOTED', unkept.noted.n === 1 && unkept.noted.kept === 0 && unkept.off === true && unkept.marks.includes('note'), JSON.stringify(unkept));
+  const unkeptLit = await c.read(() => {
+    const d = document.getElementById('hud').getContext('2d').getImageData(4, 37, 80, 12).data;
+    let lit = 0;
+    for (let i = 3; i < d.length; i += 4) if (d[i] > 0) lit++;
+    return lit;
+  });
+  check('and nothing is drawn where it would be', unkeptLit === 0, `${unkeptLit} lit pixels`);
   check('the page logs no error', !c.errors.length, c.errors.slice(0, 3).join(' | '));
 } finally {
   for (const t of [a, ...extra]) await t.close();

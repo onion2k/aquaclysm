@@ -124,7 +124,9 @@ export function loadSave(level, store = globalThis.localStorage, sizes) {
 // Folds a finished run, `{ time, gems, blooms, splits, ghost, gold }`, into one level's save: the
 // quickest time, the most gems and the most blooms, each on its own, the golden gem once found, and the splits and the
 // ghost of whichever run is the quickest. Writes it beside the other levels' and gives back
-// the level's new save. A run with no sound clock changes nothing.
+// the level's new save. A run with no sound clock changes nothing. When neither write was taken (a full or forbidden store, or
+// none at all) the save it gives back says `unkept: true`, so that the page can say the run was not saved; it is the only
+// thing it adds, and nothing persisted changes.
 export function saveRun(level, save, run, store = globalThis.localStorage, sizes) {
   sized(sizes);
   const time = clock(run?.time);
@@ -142,6 +144,7 @@ export function saveRun(level, save, run, store = globalThis.localStorage, sizes
   };
   const record = readRecord(store, sizes);
   const write = (ghost) => {
+    if (!store) throw new Error('there is no store to write to');
     record.levels[level] = { best: next.best, ghost };
     writeRecord(record, store);
   };
@@ -153,7 +156,8 @@ export function saveRun(level, save, run, store = globalThis.localStorage, sizes
       // The ghost is still raced for the rest of this visit: it is only not kept.
       write(null);
     } catch {
-      // A full or forbidden store loses the record and nothing else.
+      // A full or forbidden store loses the record and nothing else, and the save says so.
+      return { ...next, unkept: true };
     }
   }
   return next;
