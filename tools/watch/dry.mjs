@@ -216,7 +216,12 @@ try {
     };
     look();
   });
-  const seen = (k) => n.read((k) => window.__seen[k] ?? { lit: 0, sig: 0 }, k);
+  // The count of kept notes turns between two frames, and the readouts say it in the frame after: so the tool waits for the page to have seen
+  // it lit (five seconds at the most, and a page that never lights it answers nothing lit), and never reads once on the step the count turned.
+  const seen = async (k) => {
+    await n.page.waitForFunction((k) => (window.__seen[k]?.lit ?? 0) > 40, k, { timeout: 5000 }).catch(() => {});
+    return n.read((k) => window.__seen[k] ?? { lit: 0, sig: 0 }, k);
+  };
   const litNow = () =>
     n.read(() => {
       const d = document.getElementById('hud').getContext('2d').getImageData(4, 37, 80, 12).data;
