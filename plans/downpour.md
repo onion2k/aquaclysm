@@ -1,6 +1,6 @@
 # Downpour, built twice: does counting the water make a level faster?
 
-State: built 2026-12-01: both arms built it, the referee passed both, and the control was the quicker (39 minutes to 48), which is against the claim; the method arm's level landed (part L) and the user then had the control's put in its place, with pictures on its wall (part S); U, the last, is the user's (they play it).
+State: built 2026-12-01: both arms built it, the referee passed both, and the control was the quicker (39 minutes to 48), which is against the claim; the method arm's level landed (part L), the user then had the control's put in its place with pictures on its wall (part S), and then a stable place to set the blocks from (part P); U, the last, is the user's (they play it).
 
 Agreed by the user on 2026-12-01 in plan mode. It follows `plans/bonus.md`, whose first bonus level, Cascade, was built in thirteen minutes and proved little: nothing in it
 surprised, and there was no second build to hold it against. The user asked for a fair test: another bonus level on a mechanism the kit has not measured, the clock kept the same
@@ -85,6 +85,7 @@ Said before either result is known.
   played once on the CPU adapter and looked at (960 by 540, and a phone's 844 by 390); `CLAUDE.md` gains the level, the mechanism's figures and what is not held;
   `npm run land`, merge to `main`, push, the live site read. Both logs and the verdict are written here.
 - [x] **S. The swap** (added 2026-12-01, the user's): the control arm's level in place of the method arm's, a landing and three wall pictures so that a first-time player is shown where the water goes; the referee again, the hunt, the CPU adapter, the landing run.
+- [x] **P. A stable place** (added 2026-12-01, the user's): the blocks are set by a hop from a door in the rock beside them, and a stair goes back up to it; the referee again, the play with a beat for the stairs, the hunt, the CPU adapter, the landing run.
 - [ ] **U. The user's:** play it.
 
 ## Not built
@@ -102,6 +103,8 @@ mechanism work in its three hours, that is the result, and what was found of the
 | C | 14:12 | 14:51 | the control arm: 39.2 minutes by the harness, 92 tool calls |
 | R2 | 14:51 | 15:00 | the referee of C: all held |
 | L | 15:00 | 15:47 | M's level on the branch, hunted, played on the CPU adapter and looked at; the words; two landing runs (18 min 42 s, failed on four of the house checks, which were mended; then 18 min 54 s, all held) |
+| S | 16:51 | 17:21 | the control's level in place of M's, a landing and three wall pictures; the referee, the hunt, the CPU adapter; merged with the other session's work and pushed at the user's word |
+| P | 17:38 | 18:20 | the gallery, its door beside the blocks, the stairs; the play's hops and a beat for the stairs; the referee, the hunt, the CPU adapter |
 
 ## What happened
 
@@ -165,4 +168,22 @@ referee's script on the level so changed: no block 0.000, the west two blocks 0.
 30 s to ten minutes, its play six of six (won at 24.7 to 25.3 s), the proof held. Another session's landing run had the machine for part of it, which may be why one pour of
 four read 0.978 where C's own three were alike. The hunt asked from 96 places and found nothing; the play held on the CPU adapter (20 checks, won at 24.8 s). M's level is kept
 as a patch in `tmp/downpour/arm-m/`. The experiment's two clocks are of the levels as the arms left them, and are not changed by this.
+
+**Pushed before its landing run.** The swap's landing run was eight minutes in when the user said "Push it". Another session had landed on `main` meanwhile (the frame that
+grows), so the swap was merged with that, the Node checks nearest it (rules, lint, drawn, sparks, shapes, the water check, the proof) and one play on the GPU were run on the
+merged tree and held, and it was pushed (`0c5c674`); the live site read back whole. The landing run was then made on `main` with the swap's files named: 22 checks of 23 in 41
+minutes, and level sixteen's play failed ("the stream stands on the first block, falls through the hole onto the second, runs on to the vine's foot, and the vine begins to
+grow", 28.8 s after the first block, and what follows it), while this session's referee and plays were on the same GPU. Played again alone, twice, it held: 78 checks of 78,
+won at 377.1 and 385.3 s. Its `play:downpour` was of the working tree as it then stood, which was already the next part's.
+
+**A stable place.** Shown the level, the user said: "No one will be able to set three planks without falling. The player needs to be able to set them from flying up from a
+stable place." The control's play set all three in one hover from the hole in the terrace, with nothing under it for 70 rows. Now the hole in the terrace lets into a gallery, a
+room in the rock east of the fall, with the pictures on its wall; its door is a way through that wall three tiles tall, right under the east block's place and three rows under
+the blocks' row, so a body on its sill is dry and ten pixels clear under the blocks; each block is a hop out and back (about two seconds, four tenths of a tank), the west one
+first; and a stair of four ledges in the rock goes from the foot back up to the gallery. The landing of grate is gone. Two faults of this session's in the making: the stairs'
+hole was first drawn between where the player lands and the door, and the play walked into it; and the flight back to the door, as a task of its own after the press, began a
+few steps late and below the sill, so a hop is now one drive. The same referee's script: no block 0.000, the west two 0.520 to 0.521, the three 1.000 in three pours and 0.969
+in a fourth, nothing waiting, nothing in the gallery or on the stairs, the play six of six. With a beat that climbs the stairs by the real controls the play held four times
+more on the GPU (29 checks, won at 48.1 to 49.4 s, one at real speed) and once on the CPU adapter (29 checks, won at 48.7 s); the hunt asked from 171 places in three stages and
+found nothing.
 

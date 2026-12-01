@@ -22,6 +22,8 @@ export const rooms = [
   { name: 'vessel', x: A.jar.x, y: A.jar.y, w: A.jar.w, h: A.jar.h },
   { name: 'funnel', x: A.cave.x0, y: A.funnel.top, w: A.funnel.steps * 2 + 1, h: A.jar.y - A.funnel.top },
   { name: 'fall beside the wall', x: A.tank.o0, y: A.cave.y0, w: A.tank.o1 - A.tank.o0 + 1, h: A.cave.floor - A.cave.y0 },
+  { name: 'the gallery', x: A.door.x0, y: A.gallery.y0, w: A.gallery.x1 - A.door.x0 + 1, h: A.gallery.floor - A.gallery.y0 + 1 },
+  { name: 'the stairs', x: A.stairs.x0, y: A.gallery.floor + 1, w: A.stairs.x1 - A.stairs.x0 + 1, h: A.wall.y1 - A.gallery.floor },
   { name: 'the cavern', x: A.cave.x0, y: A.cave.y0, w: A.wall.x0 - A.cave.x0, h: A.cave.floor - A.cave.y0 },
   { name: 'the foot', x: A.cave.x0, y: A.cave.floor, w: A.cave.x1 - A.cave.x0 + 1, h: 2 },
   { name: 'terrace', x: 0, y: 0, w: 64, h: A.terrace + 2 },
@@ -114,25 +116,84 @@ export const beats = [
   {
     stage: 'start',
     async run({ read, check, shot, f1, fly, walkTo, setBlocks, take, planned, where, ran, steer }) {
-      // Off the terrace by the hole in its floor onto the landing, and from it out under the mouth: the blocks are set from the east one to the west one, from a hover.
+      // Off the terrace by the hole in its floor, into the gallery in the rock east of the fall, where the pictures are.
       const hole = await walkTo(px(A.entry.x0 + 2), 12);
       check('the terrace is walked to the hole in its floor', hole.met, JSON.stringify(await where()));
-      // The hole lets onto a landing of grate, where the pictures are: how a block is set, and what a roof of three does to the fall.
-      const landed = await steer.drive('return {};', `g.player.onGround && Math.abs(g.player.y + 14 - ${px(A.landing.y)}) < 2`, 6);
+      const FLOOR_G = px(A.gallery.floor);
+      const landed = await steer.drive('return {};', `g.player.onGround && Math.abs(g.player.y + 14 - ${FLOOR_G}) < 2`, 6);
       if (!landed.met) ran.out++;
-      check('and the player comes to stand on the landing under it, beside the pictures', landed.met && (await read(() => sluice.game.level.parts.filter((p) => p.kind === 'mural').length)) === 3, JSON.stringify(await where()));
-      const row = [...A.best].reverse();
-      const set = await setBlocks(row);
-      check('three blocks are set in the air, east to west, one hover', set.ok && row.every((pl) => planned.has(pl.join(','))), `in hand ${set.after.left}; the list ${set.after.set.join(' ')}; ${set.at.join(' ')}s`);
+      check('and the player comes to stand in the gallery, beside the pictures', landed.met && (await read(() => sluice.game.level.parts.filter((p) => p.kind === 'mural').length)) === 3, JSON.stringify(await where()));
+      // The door is a low way through the wall under the east block's place: the stable place. Each block is set by a hop up and out from it and a way back under
+      // the blocks' row, the west one first, so that no block already set is touched on the way out or back.
+      const LIP = px(A.door.x0) + 7;
+      const lip = await walkTo(LIP, 8);
+      check('the door to the fall is walked to, dry, a step from where the blocks go', lip.met && (await where()).on, JSON.stringify(await where()));
+      const fuel = [];
+      // A hop is one drive, with no step let go in it (a body let go between two tasks falls out of the door's reach): out and up to the place and the press on the
+      // first step it is there and still; down out of the block to the height of the door's way through; east under the blocks' row to the door; and down onto its sill.
+      const hop = (place) =>
+        steer.drive(
+          `const m = arg.m; const cx = g.player.x + 5; const feet = g.player.y + 14;
+          const go = (x, f) => { const want = Math.max(-85, Math.min(85, (x - cx) * 5)); const wantVy = Math.max(-115, Math.min(140, (feet - f) * -5)); return { right: g.player.vx < want - 6, left: g.player.vx > want + 6, jet: g.player.vy > wantVy + 8 }; };
+          if (arg.phase === 0) { const c = go(m.x, m.y + 7); if (Math.abs(cx - m.x) <= 2.5 && Math.abs(feet - (m.y + 7)) <= 2.5 && Math.abs(g.player.vy) < 25 && Math.abs(g.player.vx) < 25) { c.place = true; arg.phase = 1; arg.at = +t.toFixed(2); } return c; }
+          if (arg.phase === 1) { if (Math.abs(feet - arg.sill) <= 3 && Math.abs(g.player.vy) < 40) arg.phase = 2; return go(m.x, arg.sill); }
+          if (arg.phase === 2) { if (Math.abs(cx - arg.lip) <= 3) arg.phase = 3; return go(arg.lip, arg.sill); }
+          return { left: cx > arg.lip + 2, right: cx < arg.lip - 2 };`,
+          'arg.phase === 3 && g.player.onGround',
+          14,
+          { m: midOf(place), phase: 0, sill: FLOOR_G - 5, lip: LIP, at: null },
+        );
+      for (const place of A.best) {
+        const one = await hop(place);
+        if (!one.met) ran.out++;
+        const now = await where();
+        const kept = await read(() => sluice.game.byId.blocks.set.map((b) => `${b.tx},${b.ty}`));
+        check(`a block is set at ${place.join(',')} by a hop up and out from the door, and the player is back on its sill with it still set`, one.met && planned.has(place.join(',')) && now.on && Math.abs(now.feet - FLOOR_G) < 2 && kept.includes(place.join(',')), `the press ${one.arg?.at}s into a hop of ${f1(one.t)}s; set ${kept.join(' ')}; ${JSON.stringify(now)}`);
+        // The tank fills again on the sill before the next hop, as a player waits a moment.
+        await steer.drive('return {};', 'g.player.fuel >= 0.99', 6);
+      }
+      const set = await read(() => { const b = sluice.game.byId.blocks; return { n: b.set.length, armed: b.set.every((x) => x.armed), left: b.count - b.set.length }; });
+      check('three blocks are set side by side under the mouth, each from the door, none taken back', set.n === 3 && set.left === 0, JSON.stringify(set));
       await shot('1-blocks');
-      // Down to the floor, dry.
-      const down = await steer.drive('return {};', `g.player.onGround && Math.abs(g.player.y + 14 - ${FLOOR}) < 2`, 12);
-      check('and the player falls to the cavern\'s floor', (down.met ?? down.ok) && true, JSON.stringify(await where()));
+      // Down to the floor, dry: a step off the door's sill and a fall under the blocks.
+      const down = await steer.drive(`return { left: g.player.onGround && g.player.y + 14 < ${FLOOR_G + 4} };`, `g.player.onGround && Math.abs(g.player.y + 14 - ${FLOOR}) < 2`, 12);
+      check('and the player steps off the sill and falls to the cavern\'s floor', (down.met ?? down.ok) && true, JSON.stringify(await where()));
       if (!(down.met ?? down.ok)) ran.out++;
       const blocks = await read(() => sluice.game.byId.blocks.set.length);
       check('all three blocks are still set', blocks === 3, `${blocks} set`);
       check('the second gem on the floor is taken', await take(2, 10));
       check('the first gem on the floor is taken', await take(1, 10));
+      check('no flight, walk or drive of the beat ran out of its time', ran.out === 0, `${ran.out} did`);
+    },
+  },
+  {
+    // A fall is not the end of a try: from the foot the stairs in the rock go back up to the gallery, a flight a tank, and the blocks already set are still there.
+    stage: 'the stairs',
+    async run({ read, check, fly, walkTo, where, ran, steer }) {
+      const S = A.stairs;
+      const FLOOR_G = px(A.gallery.floor);
+      const mid = (x0) => px(x0) + 16;
+      // A ledge is come to from the column beside it: up past it there, and across onto it. The first is over the east column, so the climb begins in the west.
+      let side = mid(S.ledges[0][1] === S.x0 ? S.hole.x0 : S.x0);
+      const under = await walkTo(side, 12);
+      check('the foot of the stairs is walked to, under the rock east of the fall', under.met, JSON.stringify(await where()));
+      const left = [];
+      for (const [row, x0] of S.ledges) {
+        const r = await fly([{ x: side, feet: px(row) - 8, tol: 4, pass: true }, { x: mid(x0), feet: px(row) - 6, land: true }], 12);
+        const now = await where();
+        left.push(r.ok && now.on && Math.abs(now.feet - px(row)) < 2);
+        side = mid(x0);
+      }
+      check('each ledge of the stairs is come to by one flight, from the one under it', left.every(Boolean), `${left.join(' ')}; ${JSON.stringify(await where())}`);
+      const top = await fly([{ x: mid(S.hole.x0), feet: px(S.ledges.at(-1)[0]) - 10, tol: 4, pass: true }, { x: mid(S.hole.x0), feet: FLOOR_G - 8, tol: 4, pass: true }, { x: mid(S.x0), feet: FLOOR_G - 6, land: true }], 12);
+      const now = await where();
+      check('and from the last of them the player comes up through the hole in the gallery\'s floor and stands in the gallery again', top.ok && now.on && Math.abs(now.feet - FLOOR_G) < 2, JSON.stringify(now));
+      const LIP = px(A.door.x0) + 7;
+      await walkTo(LIP, 8);
+      const down = await steer.drive(`return { left: g.player.onGround && g.player.y + 14 < ${FLOOR_G + 4} };`, `g.player.onGround && Math.abs(g.player.y + 14 - ${FLOOR}) < 2`, 12);
+      if (!down.met) ran.out++;
+      const blocks = await read(() => sluice.game.byId.blocks.set.length);
+      check('down again by the door, under the blocks, and all three are still set', down.met && blocks === 3, `${blocks} set; ${JSON.stringify(await where())}`);
       check('no flight, walk or drive of the beat ran out of its time', ran.out === 0, `${ran.out} did`);
     },
   },
