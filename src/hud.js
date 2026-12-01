@@ -12,7 +12,7 @@ import { drawText, textWidth, centred, eachCell } from './font.js';
 import { sprite, GEM, GEM_KEY, GOLD, GOLD_SMALL, GOLD_KEY, FLOWER, PLANT_KEY } from './draw.js';
 import { SHELL, PER_PAGE } from './shell.js';
 import { CURTAIN } from './curtain.js';
-import { drawScreen, drawEntry } from './settings-screen.js';
+import { drawScreen, drawEntry, drawSectionEntry } from './settings-screen.js';
 
 // Every number of the screens' look, in canvas pixels and seconds of the shell's clock.
 export const HUD = {
@@ -203,6 +203,9 @@ function partReadouts(g, pictures) {
   return out;
 }
 
+// A share from 0 to 1 as the whole percent it is said as: 100 only for all of it, and never 0 for a share that is not none.
+export const percent = (v) => (!(v > 0) ? 0 : v >= 1 ? 100 : Math.max(1, Math.min(99, Math.round(v * 100))));
+
 function readouts(ctx, g, ui, pictures) {
   const p = g.player;
   ctx.fillStyle = C.night;
@@ -220,6 +223,14 @@ function readouts(ctx, g, ui, pictures) {
   const { gems, blooms } = tallies(g);
   let x = readout(ctx, 73, GEM, GEM_KEY, `${gems.got}/${gems.total}`, lit(gems.at), gold ? GOLD_SMALL : null);
   x = readout(ctx, x, FLOWER, PLANT_KEY, `${blooms.got}/${blooms.total}`, lit(blooms.at));
+  // A level that is scored says the score now, in words, since it is what the run is for: none for a level that is not.
+  if (typeof ui.score === 'number') {
+    const water = `WATER ${percent(ui.score)}%`;
+    ctx.fillStyle = C.night;
+    ctx.fillRect(x, 5, textWidth(water) + 4, 9);
+    drawText(ctx, water, x + 2, 7, C.sky);
+    x += textWidth(water) + 8;
+  }
   const time = clock(g.won ? g.wonAt : g.time, false);
   // Then what the parts give, as many on the first row as leave room for the clock and its
   // medal, and the rest on a second row under the gems.
@@ -387,7 +398,7 @@ export const MARKS = ['gems', 'blooms', 'gold', 'medal'];
 // as a picture's `pairs` are (src/pictures/index.js): each { name, a(game), b(game) }, `a` and `b`
 // each putting a fresh game in one state if it needs to and giving back the `ui` to draw it with.
 // The medals are drawn where they are smallest, on a level's button on the title.
-const titled = (line) => ({ state: 'title', clock: 0, since: 0, touch: false, best: { time: null }, totals: { gems: 0, blooms: 0 }, medals: [], chosen: -1, list: [{ name: 'one', time: 61.2, medal: null, open: true, ...line }] });
+const titled = (line, ui = {}) => ({ state: 'title', clock: 0, since: 0, touch: false, best: { time: null }, totals: { gems: 0, blooms: 0 }, medals: [], chosen: -1, list: [{ name: 'one', time: 61.2, medal: null, open: true, ...line }], ...ui });
 const playing = (g, fuel) => ((g.player.fuel = fuel), { state: 'playing' });
 const MEDALS = ['gold', 'silver', 'bronze'];
 export const PAIRS = [
@@ -395,6 +406,7 @@ export const PAIRS = [
   ...MEDALS.flatMap((m, i) => MEDALS.slice(i + 1).map((n) => ({ name: `a ${m} medal and a ${n}`, a: () => titled({ medal: m }), b: () => titled({ medal: n }) }))),
   { name: 'no medal and a bronze', a: () => titled({ medal: null }), b: () => titled({ medal: 'bronze' }) },
   { name: 'a level shut and open', a: () => titled({ open: false }), b: () => titled({ open: true }) },
+  { name: 'the section button with the key highlight on it and not', a: () => titled({}, { hasBonus: true, sectionFocus: false }), b: () => titled({}, { hasBonus: true, sectionFocus: true }) },
 ];
 
 // A button the screens draw: a dark plate with a rim, lit (a yellow rim on the deep blue) when it
@@ -444,20 +456,24 @@ function drawLevels(ctx, ui, targets) {
     const i = first + k;
     const x = x0 + (k % SHELL.columns) * (w + gap);
     const y = y0 + Math.floor(k / SHELL.columns) * (h + gap);
-    const chosen = i === ui.chosen;
+    // With the key highlight on the section's button, no level of the grid is lit: there is one highlight at a time.
+    const chosen = i === ui.chosen && !ui.sectionFocus;
     button(ctx, x, y, w, h, { lit: chosen && l.open, rim: chosen && !l.open ? C.silver : null });
-    const number = String(i + 1);
+    // The bonus levels are numbered B1, B2 and so on, and the main run as it always was.
+    const number = ui.section === 'bonus' ? `B${i + 1}` : String(i + 1);
     const label = l.name.toUpperCase();
     const cleared = l.open && l.time !== null && l.time !== undefined;
     say(ctx, number, x + 9, y + Math.floor((h - 10) / 2), l.open ? (chosen ? C.yellow : C.white) : C.steel, 2);
-    const tx = x + 28;
+    const tx = Math.max(x + 28, x + 9 + textWidth(number, 2) + 6);
     if (!l.open) {
       drawText(ctx, label, tx, y + Math.floor((h - 5) / 2), chosen ? C.silver : C.steel);
       sprite(ctx, LOCK, x + w - 17, y + Math.floor((h - 7) / 2), false, { K: C.steel, B: chosen ? C.silver : C.steel, H: C.night });
     } else if (cleared) {
       drawText(ctx, label, tx, y + 10, chosen ? C.yellow : C.white);
       if (l.medal) drawMedal(ctx, l.medal, tx, y + h - 15, 1);
-      drawText(ctx, clock(l.time, true), tx + (l.medal ? 11 : 0), y + h - 12, C.silver);
+      // A level ranked by a score shows its best score where the others show their best clock.
+      const best = typeof l.score === 'number' ? `${percent(l.score)}%` : clock(l.time, true);
+      drawText(ctx, best, tx + (l.medal ? 11 : 0), y + h - 12, C.silver);
     } else {
       drawText(ctx, label, tx, y + Math.floor((h - 5) / 2), chosen ? C.yellow : C.white);
     }
@@ -510,7 +526,7 @@ function drawTitle(ctx, ui, targets, pictures) {
   drawName(ctx, ui);
   // The words under the name sit on a plate of their own: the first room's wall picture is behind
   // them as the title opens, and without it neither reads.
-  const words = 'OPEN THE VALVES - LET THE WATER WORK';
+  const words = ui.section === 'bonus' ? 'BONUS LEVELS - OFF THE MAIN RUN' : 'OPEN THE VALVES - LET THE WATER WORK';
   const ww = textWidth(words) + 12;
   const wx = Math.round((W - ww) / 2);
   plate(ctx, wx, 89, ww, 12, 0.94);
@@ -533,10 +549,12 @@ function drawTitle(ctx, ui, targets, pictures) {
     sprite(ctx, LOCK, lx, y - 1, false, { K: C.steel, B: asked ? C.yellow : C.silver, H: C.night });
     say(ctx, line, lx + 12, y, asked ? C.yellow : C.white);
   } else if (!ui.touch) {
-    centred(ctx, 'ARROWS CHOOSE - ENTER PLAYS', y, C.silver);
+    centred(ctx, ui.sectionFocus ? (ui.section === 'bonus' ? 'ENTER FOR THE LEVELS - DOWN GOES BACK' : 'ENTER FOR THE BONUS LEVELS - DOWN GOES BACK') : 'ARROWS CHOOSE - ENTER PLAYS', y, C.silver);
   }
   drawFound(ctx, ui, pictures);
   drawEntry(ctx, 6, 6, ui.touch, targets);
+  // The way to the other section, at the top right, where there is one.
+  if (ui.hasBonus) drawSectionEntry(ctx, ui.touch, targets, ui.section === 'bonus' ? 'LEVELS' : 'BONUS', !!ui.sectionFocus);
 }
 
 // What the readouts call a split: the level's name for it, as its `splits` give it.
@@ -602,10 +620,19 @@ function drawCleared(ctx, g, ui, targets) {
   const medalName = run.medal ? run.medal.toUpperCase() : 'NO MEDAL';
   drawText(ctx, medalName, mx + 14 - Math.round(textWidth(medalName) / 2), my + 44, run.medal ? C.white : C.steel);
   const tx = px + 76;
-  say(ctx, clock(run.time * ease(ui.since / HUD.countTime), true), tx, my + 2, C.white, 4);
-  const best = run.quicker ? 'NEW BEST!' : `BEST ${clock(run.prev.time, true)}`;
-  const flash = run.quicker && ui.motion !== 0 && ui.since % 0.5 < 0.25 && ui.since < 3;
-  say(ctx, best, tx, my + 28, run.quicker ? (flash ? C.white : C.yellow) : C.sky, run.quicker ? 2 : 1);
+  // A level ranked by a score shows the score counting up where the others show the clock, which stands small at the panel's right; its
+  // best is the best score, and a new best is a better score (or, on a tie, a quicker clock).
+  const scored = typeof run.score === 'number';
+  if (scored) {
+    say(ctx, `${percent(run.score * ease(ui.since / HUD.countTime))}%`, tx, my + 2, C.white, 4);
+    const total = clock(run.time, true);
+    drawText(ctx, total, px + pw - 10 - textWidth(total), my + 4, C.silver);
+  } else say(ctx, clock(run.time * ease(ui.since / HUD.countTime), true), tx, my + 2, C.white, 4);
+  const fresh = scored ? run.best === true : run.quicker;
+  const prev = scored ? (typeof run.prev.score === 'number' ? `${percent(run.prev.score)}%` : '-') : clock(run.prev.time, true);
+  const best = fresh ? 'NEW BEST!' : `BEST ${prev}`;
+  const flash = fresh && ui.motion !== 0 && ui.since % 0.5 < 0.25 && ui.since < 3;
+  say(ctx, best, tx, my + 28, fresh ? (flash ? C.white : C.yellow) : C.sky, fresh ? 2 : 1);
 
   // What was taken, of how many.
   const fy = my + 46;

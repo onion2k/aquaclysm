@@ -30,7 +30,7 @@
 import './steady.mjs';
 import { existsSync } from 'node:fs';
 import { openLab } from './kinds/lab.js';
-import { LEVELS } from '../src/levels/index.js';
+import { EVERY } from '../src/levels/index.js';
 import { buildLevel, sources } from '../src/level.js';
 import { loadPlay } from './beats.js';
 import { KEPT_DIR, digestOf, planFrom, putBack } from './kept/keep.js';
@@ -51,8 +51,8 @@ const number = (name, fallback, whole = false) => {
   return v;
 };
 
-const id = arg('--level') ?? LEVELS[0].id;
-if (!LEVELS.some((l) => l.id === id)) fail(`there is no level "${id}": the levels are ${LEVELS.map((l) => l.id).join(', ')}`);
+const id = arg('--level') ?? EVERY[0].id;
+if (!EVERY.some((l) => l.id === id)) fail(`there is no level "${id}": the levels are ${EVERY.map((l) => l.id).join(', ')}`);
 const level = buildLevel(id);
 const names = sources(level).map((s) => s.id);
 const minutes = number('--minutes', 5);

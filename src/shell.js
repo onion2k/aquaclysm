@@ -64,6 +64,15 @@ export function marksAdded(before, after) {
   return Object.fromEntries(Object.keys(after).map((k) => [k, after[k] === true && before?.[k] !== true]));
 }
 
+// A level's medals by score, as its `score` gives them: `[{ name, score }, ...]`, best first, each the share of its measured part a run has to
+// reach. A score is a number from 0 to 1, and anything else earns nothing.
+const isScore = (v) => typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= 1;
+export function medalForScore(score, medals) {
+  if (!isScore(score) || !Array.isArray(medals)) return null;
+  for (const m of medals) if (m && typeof m.name === 'string' && isScore(m.score) && score >= m.score) return m.name;
+  return null;
+}
+
 // A level's medals, as its `build()` gives them: `[{ name, time }, ...]`, best first, each the
 // clock a run has to beat for it. A level without them has none to win.
 const ladder = (medals) => (Array.isArray(medals) ? medals.filter((m) => m && typeof m.name === 'string' && isTime(m.time)) : []);
@@ -123,6 +132,8 @@ const QUIET = /^(Shift|Control|Alt|Meta|OS|Tab|CapsLock|F\d+|Audio|Media|Launch|
 
 // The keys that move the title's highlight about its grid, by how many places each moves it: a
 // column across, a row up or down. The keys that play, and that go on from the cleared screen.
+const UPS = new Set(['ArrowUp', 'KeyW']);
+const DOWNS = new Set(['ArrowDown', 'KeyS']);
 const MOVES = { ArrowLeft: -1, KeyA: -1, ArrowRight: 1, KeyD: 1, ArrowUp: -SHELL.columns, KeyW: -SHELL.columns, ArrowDown: SHELL.columns, KeyS: SHELL.columns };
 const PLAY = new Set(['Enter', 'NumpadEnter', 'Space']);
 // The keys that skip the curtain, the ending's climb: and no others, a control pressed again a moment after
@@ -139,6 +150,9 @@ const PAD_KEYS = { ...PAD_MOVES, a: 'Enter' };
 // seconds, whatever the state, and `since` the same since the state last changed: the
 // screens are animated from them, never from the wall clock. `levels` is how many levels
 // there are, and `chosen` the place of the one being played, or to be, in their order.
+// The title has two sections, the main run and the bonus levels (`bonus` is `{ levels, chosen, open }`, none for a shell told
+// nothing of one, and `section` the one shown): each keeps its own count, chosen level, open list and page, and `levels`, `chosen`,
+// `open` and `top` of the shell are those of the section shown. `focus` is 'grid' or 'section', where a key's highlight is on the title.
 // `open` says which levels may be started from the title, one true or false for each level in
 // their order (all of them if not said); `top` is the first level of the page of the title's grid
 // that is shown. `coarse` says the pointer is a thumb: the settings screen then shows no controls
@@ -146,19 +160,24 @@ const PAD_KEYS = { ...PAD_MOVES, a: 'Enter' };
 //
 // Every screen is worked by its buttons alone: a touch or a click that is not on one does nothing,
 // and on the title a key that is not one of its own does nothing.
-export function createShell(state = 'title', levels = 1, chosen = 0, open = null, coarse = false) {
+export function createShell(state = 'title', levels = 1, chosen = 0, open = null, coarse = false, bonus = null, section = 'main') {
   const to = (next) => {
     s.state = next;
     s.since = 0;
     s.settings = null;
+    s.focus = 'grid';
     return true;
+  };
+  const made = (n, at, list) => ({ levels: Math.max(1, n), chosen: at, open: Array.isArray(list) ? [...list] : null, top: 0 });
+  const sections = { main: made(levels, chosen, open) };
+  if (bonus && Number.isInteger(bonus.levels) && bonus.levels > 0) sections.bonus = made(bonus.levels, bonus.chosen ?? 0, bonus.open);
+  const now = () => sections[s.section];
+  // Shows the page the chosen level is on, in the section shown or the one given.
+  const follow = (at = now()) => {
+    at.top = Math.max(0, Math.min(Math.floor((at.levels - 1) / PER_PAGE) * PER_PAGE, Math.floor(at.chosen / PER_PAGE) * PER_PAGE));
   };
   // The first level of the last page.
   const most = () => Math.floor((s.levels - 1) / PER_PAGE) * PER_PAGE;
-  // Shows the page the chosen level is on.
-  const follow = () => {
-    s.top = Math.max(0, Math.min(most(), Math.floor(s.chosen / PER_PAGE) * PER_PAGE));
-  };
   // Whether there is a next level and it is open, for the cleared screen's NEXT.
   const nextOpen = () => s.onward && s.isOpen(s.chosen + 1);
   // What the cleared screen's first button does: on to the next level, or, on the last, again.
@@ -173,6 +192,10 @@ export function createShell(state = 'title', levels = 1, chosen = 0, open = null
     if (code === 'KeyM') return 'mute';
     if (code === 'KeyF') return 'fullscreen';
     if (s.state === 'title') {
+      // On the section's button an arrow beside it does nothing, Down goes back to the grid, and Enter or Space switches.
+      if (s.focus === 'section') return DOWNS.has(code) ? { focus: 'grid' } : PLAY.has(code) ? 'section' : null;
+      // Up from the grid's top row goes to the section's button, where there is one.
+      if (UPS.has(code) && s.hasBonus && s.chosen < SHELL.columns) return { focus: 'section' };
       if (Object.hasOwn(MOVES, code)) {
         const to = s.chosen + MOVES[code];
         return to >= 0 && to < s.levels ? { choose: to } : null;
@@ -197,10 +220,54 @@ export function createShell(state = 'title', levels = 1, chosen = 0, open = null
     state,
     clock: 0,
     since: 0,
-    levels: Math.max(1, levels),
-    chosen,
-    open: Array.isArray(open) ? [...open] : null,
-    top: 0,
+    // The section shown, and where a key's highlight is: on the grid's levels or on the section's button.
+    section: sections[section] ? section : 'main',
+    focus: 'grid',
+    // The section shown's own count, chosen level, open list and page.
+    get levels() {
+      return now().levels;
+    },
+    get chosen() {
+      return now().chosen;
+    },
+    set chosen(v) {
+      now().chosen = v;
+    },
+    get open() {
+      return now().open;
+    },
+    set open(v) {
+      now().open = Array.isArray(v) ? [...v] : null;
+    },
+    get top() {
+      return now().top;
+    },
+    set top(v) {
+      now().top = v;
+    },
+    // Whether there is a bonus section to switch to.
+    get hasBonus() {
+      return !!sections.bonus;
+    },
+    // Sets the open list of a section by its name, whichever is shown.
+    setOpen(name, list) {
+      if (sections[name]) sections[name].open = Array.isArray(list) ? [...list] : null;
+    },
+    // Shows the section of this name, leaving each section's own chosen level, page and open list as they were. Says whether it changed anything.
+    show(name) {
+      if (!sections[name] || name === s.section) return false;
+      s.section = name;
+      return true;
+    },
+    // Shows the other section. Says whether there was one to show.
+    switchSection: () => s.hasBonus && s.show(s.section === 'main' ? 'bonus' : 'main'),
+    // Puts the key highlight on the section's button or back on the grid; the button only where there is one, and on the title.
+    setFocus(to) {
+      if (to !== 'grid' && !(to === 'section' && s.hasBonus && s.state === 'title')) return false;
+      if (to === s.focus) return false;
+      s.focus = to;
+      return true;
+    },
     // How many levels a page of the title's grid holds.
     rows: PER_PAGE,
     // Whether a key has been pressed this visit: a phone that has only been touched is not shown
@@ -216,6 +283,7 @@ export function createShell(state = 'title', levels = 1, chosen = 0, open = null
     // round. Says whether it changed anything. A level that is shut may be chosen, to be shown
     // with what opens it; it is only not started.
     choose(at, by = false) {
+      s.focus = 'grid';
       const next = by ? (((s.chosen + at) % s.levels) + s.levels) % s.levels : Math.max(0, Math.min(s.levels - 1, at));
       if (next === s.chosen) return false;
       s.chosen = next;
@@ -314,6 +382,7 @@ export function createShell(state = 'title', levels = 1, chosen = 0, open = null
       if (on && typeof on === 'object') {
         if (on.settings === 'open') return st === 'title' || st === 'paused' ? 'settings' : null;
         if (Number.isInteger(on.level)) return st === 'title' ? (s.isOpen(on.level) ? 'start' : 'shut') : null;
+        if (on.section === true) return st === 'title' && s.hasBonus ? 'section' : null;
         if (on.page === 1 || on.page === -1) return st === 'title' ? (on.page > 0 ? 'pageOn' : 'pageBack') : null;
         return null;
       }
@@ -329,7 +398,8 @@ export function createShell(state = 'title', levels = 1, chosen = 0, open = null
       return null;
     },
   };
-  follow();
+  follow(sections.main);
+  if (sections.bonus) follow(sections.bonus);
   return s;
 }
 

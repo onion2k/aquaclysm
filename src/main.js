@@ -6,7 +6,7 @@
 // The level played is one of those in the registry (`src/levels/index.js`), the first unless
 // the address asks for another by its id (`?level=one`), and the title chooses among them.
 import { buildLevel, seedParticles } from './level.js';
-import { LEVELS, sizeOfLevel } from './levels/index.js';
+import { LEVELS, BONUS, EVERY, sizeOfLevel } from './levels/index.js';
 import * as KINDS from './parts/index.js';
 import { createGame, step, relay, probeRects, ruleKnobs, PROBES, PROBE, TINT } from './game.js';
 import { createLiquid } from './liquid.js';
@@ -20,8 +20,8 @@ import { createCurtain, CURTAIN } from './curtain.js';
 import { createFx, FX } from './fx.js';
 import { createSound, S } from './sound.js';
 import { collectLights, MAX_LIGHTS, LIGHT_FLOATS, LIGHTS } from './lights.js';
-import { loadSave, saveRun, loadFound, noteFound } from './save.js';
-import { createShell, createGovernor, createSplits, splitDelta, medalFor, nextMedal, buzzFor, progress, marksOf, marksAdded } from './shell.js';
+import { loadSave, saveRun, isBetter, loadFound, noteFound } from './save.js';
+import { createShell, createGovernor, createSplits, splitDelta, medalFor, medalForScore, nextMedal, buzzFor, progress, marksOf, marksAdded } from './shell.js';
 import { createRecorder, createGhost, drawGhost } from './ghost.js';
 import { createRecording } from './record.js';
 import { controlsShown } from './settings-screen.js';
@@ -76,16 +76,16 @@ const hudCtx = layers.hud.getContext('2d');
 
 // `?level=id` plays that level, and one that is not in the registry is refused by name.
 const askedFor = new URLSearchParams(location.search).get('level') ?? LEVELS[0].id;
-if (!LEVELS.some((l) => l.id === askedFor)) {
+if (!EVERY.some((l) => l.id === askedFor)) {
   dropPicture();
   const msg = document.getElementById('msg');
-  msg.textContent = `There is no level "${askedFor}". The levels are ${LEVELS.map((l) => l.id).join(', ')}.`;
+  msg.textContent = `There is no level "${askedFor}". The levels are ${EVERY.map((l) => l.id).join(', ')}.`;
   msg.hidden = false;
   throw new Error(msg.textContent);
 }
 // The level being played, and what is made of it once: its art, its liquid at the start and
 // where its spilled water is laid back. All of it is made again when another level is chosen.
-// `?noreturn` leaves spilled water lost, as it was before water came back.
+// `?noreturn` leaves spilled water lost, as it was before water came back, and so does a level that says `spilled: 'lost'`.
 let level = null;
 let art = null;
 let particles = null;
@@ -94,7 +94,7 @@ function useLevel(id) {
   level = buildLevel(id);
   art = createArt(level);
   particles = seedParticles(level, SEED);
-  returns = new URLSearchParams(location.search).has('noreturn') ? undefined : returnTable(level);
+  returns = new URLSearchParams(location.search).has('noreturn') || level.spilled === 'lost' ? undefined : returnTable(level);
 }
 useLevel(askedFor);
 let game = createGame(level);
@@ -168,22 +168,52 @@ function useSettings(next, keep = true) {
 // What the title shows of every level, worked out once: how many gems and blooms it has, which
 // is counted as the game counts them (each kind's `tally`), its medals, and whether it has a
 // golden gem at all.
-const FACTS = LEVELS.map((l) => {
+// Every level of the registry, the main run first and the bonus levels after it (`EVERY`): a level's place in these lists is `slot`.
+const FACTS = EVERY.map((l) => {
   const built = l.build();
   const count = (name) => built.parts.filter((p) => KINDS[p.kind]?.tally === name).length;
-  return { totals: { gems: count('gems'), blooms: count('blooms') }, medals: built.medals ?? [], golden: built.parts.some((p) => p.gold) };
+  return { totals: { gems: count('gems'), blooms: count('blooms') }, medals: built.medals ?? [], golden: built.parts.some((p) => p.gold), score: built.score ?? null };
 });
-// Each level's best as the saved record keeps it, in the levels' order, for the title to list
+// Each level's best as the saved record keeps it, in the registry's order, for the title to list
 // and for which are open to be worked out from.
-let bests = LEVELS.map((l) => loadSave(l.id, store(), sizeOfLevel).best);
+let bests = EVERY.map((l) => loadSave(l.id, store(), sizeOfLevel).best);
 // Which levels may be started from the title: those the record says are open, and the one the
 // address names, whatever the record says. The address is how the tools reach a level to check
 // it (`?level=id`, and `open({ level })` in tools/browser.mjs), so a level named there is open
 // for that visit whether or not the one before it has been cleared.
 const named = new URLSearchParams(location.search).get('level');
-const openNow = () => progress(bests).map((p, i) => p.open || LEVELS[i].id === named);
-// The session around the game, and what the run being played is judged against.
-const shell = createShell(query.has('play') ? 'playing' : 'title', LEVELS.length, LEVELS.findIndex((l) => l.id === askedFor), openNow(), matchMedia('(pointer: coarse)').matches);
+// Each section is open by its own: a level after the first is open once the one before it, in its own list, has been cleared, so nothing in the main run opens
+// or shuts a bonus level.
+const openNow = () => ({
+  main: progress(bests.slice(0, LEVELS.length)).map((p, i) => p.open || LEVELS[i].id === named),
+  bonus: progress(bests.slice(LEVELS.length)).map((p, i) => p.open || BONUS[i].id === named),
+});
+// The session around the game, and what the run being played is judged against. A level of the address that is a bonus one opens the title on the bonus list.
+const opened = openNow();
+const shell = createShell(
+  query.has('play') ? 'playing' : 'title',
+  LEVELS.length,
+  Math.max(0, LEVELS.findIndex((l) => l.id === askedFor)),
+  opened.main,
+  matchMedia('(pointer: coarse)').matches,
+  BONUS.length ? { levels: BONUS.length, chosen: Math.max(0, BONUS.findIndex((l) => l.id === askedFor)), open: opened.bonus } : null,
+  BONUS.some((l) => l.id === askedFor) ? 'bonus' : 'main',
+);
+// The list the title shows and what is chosen in it; where a level of it sits in the registry's whole list (`slot`, for `FACTS` and `bests`).
+const shownList = () => (shell.section === 'bonus' ? BONUS : LEVELS);
+const entryAt = (i = shell.chosen) => shownList()[i];
+const slot = (i = shell.chosen) => (shell.section === 'bonus' ? LEVELS.length : 0) + i;
+const putOpen = () => {
+  const now = openNow();
+  shell.setOpen('main', now.main);
+  shell.setOpen('bonus', now.bonus);
+};
+// The score now of a level that has one, the share of what its measuring part holds from 0 to 1, or null for a level that has none. The game never reads it.
+const scoreNow = () => {
+  if (!level.score) return null;
+  const out = game.byId[level.score.part]?.out;
+  return typeof out === 'number' && Number.isFinite(out) ? Math.min(1, Math.max(0, out)) : 0;
+};
 // When a start was last asked of a level that is shut, by the shell's clock, for the title to
 // say what opens it.
 let shutAt = null;
@@ -309,10 +339,17 @@ function act(what) {
   // A game that has stopped on a fault answers nothing: the message and its button are the page's.
   if (faults.stopped) return;
   const was = shell.state;
-  const chosen = () => LEVELS[shell.chosen].id;
+  const chosen = () => entryAt().id;
   // The highlight moved on the title: the level chosen is the one shown behind it.
   if (what && typeof what === 'object' && Number.isInteger(what.choose) && !shell.settings) {
     if (shell.choose(what.choose)) switchLevel(chosen());
+  } else if (what && typeof what === 'object' && typeof what.focus === 'string' && !shell.settings) {
+    // The key highlight moved to the section's button or back to the grid.
+    shell.setFocus(what.focus);
+  } else if (what === 'section') {
+    // The other section of levels is shown, and the level it had chosen is the one shown behind the title.
+    if (shell.switchSection()) switchLevel(chosen());
+    shutAt = null;
   } else if (what === 'onward' && shell.nextOpen && shell.choose(shell.chosen + 1)) {
     switchLevel(chosen());
     shell.again();
@@ -418,7 +455,9 @@ const input = createInput({
     touched = null;
     // A touch lifted on a screen other than the one it went down on is not a tap on it.
     if (on === 'screen' && pressedOn !== `${shell.state}${!!shell.settings}`) return;
-    if (target && Number.isInteger(target.level) && shell.state === 'title' && shell.choose(target.level)) switchLevel(LEVELS[shell.chosen].id);
+    if (target && Number.isInteger(target.level) && shell.state === 'title' && shell.choose(target.level)) switchLevel(entryAt().id);
+    // A thumb on the section's button is not a key on it: the highlight stays with the grid.
+    if (target?.section === true) shell.setFocus('grid');
     act(shell.touch(target ?? on));
   },
   onFirstTouch: () => sound.unlock(),
@@ -572,8 +611,12 @@ function clearRun() {
   const prev = { ...save.best };
   const time = game.wonAt;
   const { gems, blooms } = tallies();
+  // A level that is scored is judged by its score at the exit: its medal by score and its best by the higher.
+  const score = scoreNow();
   run = {
     time,
+    score,
+    best: isBetter(prev, { time, score }),
     gems: gems.got,
     blooms: blooms.got,
     // The golden gem is whichever part is marked so, taken.
@@ -582,10 +625,10 @@ function clearRun() {
     splits: [...splits.times],
     prev,
     quicker: prev.time === null || time < prev.time,
-    medal: medalFor(time, level.medals),
-    next: nextMedal(time, level.medals),
+    medal: score === null ? medalFor(time, level.medals) : medalForScore(score, level.score.medals),
+    next: score === null ? nextMedal(time, level.medals) : null,
   };
-  const written = saveRun(level.id, save, { time, gems: run.gems, blooms: run.blooms, splits: run.splits, ghost: recorder.finish(), gold: run.gold }, store(), sizeOfLevel);
+  const written = saveRun(level.id, save, { time, score, gems: run.gems, blooms: run.blooms, splits: run.splits, ghost: recorder.finish(), gold: run.gold }, store(), sizeOfLevel);
   // A save that no store would take is held for this visit all the same, and the cleared screens say it was not kept.
   const { unkept, ...kept } = written;
   save = kept;
@@ -593,15 +636,15 @@ function clearRun() {
   run.ghost = !!save.ghost;
   // The four marks this run made, and those it added to the level's record; and the level after
   // it, if this run is what opened it.
-  const facts = FACTS[shell.chosen];
+  const facts = FACTS[slot()];
   run.marks = marksOf(run, facts.totals, facts.medals, facts.golden);
   run.added = marksAdded(marksOf(prev, facts.totals, facts.medals, facts.golden), marksOf(save.best, facts.totals, facts.medals, facts.golden));
   const wasOpen = shell.isOpen(shell.chosen + 1);
-  bests[shell.chosen] = save.best;
+  bests[slot()] = save.best;
   // A level that has an ending says how the game went as a whole, from every level's best: the last screen's figures.
   run.last = level.curtain ? lastOf() : null;
-  shell.open = openNow();
-  run.opened = shell.onward && !wasOpen && shell.isOpen(shell.chosen + 1) ? LEVELS[shell.chosen + 1].name : null;
+  putOpen();
+  run.opened = shell.onward && !wasOpen && shell.isOpen(shell.chosen + 1) ? shownList()[shell.chosen + 1].name : null;
   // The ending: the view climbs by itself to where the level says, with the list of the results going up, and then the last screen. With motion
   // still it is cut, the view at the end at once; with `?curtain=0` there is none.
   ending = null;
@@ -718,7 +761,8 @@ function view() {
 
 // What the readouts are told about the session, made fresh each frame.
 function ui() {
-  const reach = medalFor(Math.max(game.won ? game.wonAt : game.time, T.step), level.medals);
+  // The medal still in reach is a clock's: a level scored by what it holds has none to race.
+  const reach = level.score ? null : medalFor(Math.max(game.won ? game.wonAt : game.time, T.step), level.medals);
   const { gems, blooms } = tallies();
   return {
     state: shell.state,
@@ -732,14 +776,30 @@ function ui() {
     medal: medalFor(save.best.time, level.medals),
     medals: level.medals ?? [],
     totals: { gems: gems.total, blooms: blooms.total },
-    levels: LEVELS.map((l) => l.name),
-    // Every level as the title shows it: its name, its best clock and medal, and whether it is
-    // open; the first of them on the page shown; and when a start was last refused.
-    list: LEVELS.map((l, i) => ({ name: l.name, time: bests[i].time, medal: medalFor(bests[i].time, FACTS[i].medals), open: shell.isOpen(i) })),
+    levels: shownList().map((l) => l.name),
+    // Every level of the section shown as the title shows it: its name, its best clock and medal (or, for a level that is scored, its best score
+    // and the medal of it), and whether it is open; the first of them on the page shown; and when a start was last refused.
+    list: shownList().map((l, i) => {
+      const k = slot(i);
+      const scored = FACTS[k].score !== null;
+      return {
+        name: l.name,
+        time: bests[k].time,
+        medal: scored ? medalForScore(bests[k].score, FACTS[k].score.medals) : medalFor(bests[k].time, FACTS[k].medals),
+        open: shell.isOpen(i),
+        ...(scored ? { score: bests[k].score } : {}),
+      };
+    }),
+    // Which section of levels is shown, whether there is another to go to, and whether the key highlight is on the button that goes there.
+    section: shell.section,
+    hasBonus: shell.hasBonus,
+    sectionFocus: shell.focus === 'section',
+    // The score now, for the readouts, of a level that has one.
+    score: scoreNow(),
     top: shell.top,
     shutAt,
     chosen: shell.chosen,
-    onward: shell.onward ? LEVELS[shell.chosen + 1].name : null,
+    onward: shell.onward ? shownList()[shell.chosen + 1].name : null,
     // Whether the next level is open, for the cleared screen's NEXT to be shown shut or not.
     nextOpen: shell.nextOpen,
     reach,
@@ -1038,10 +1098,20 @@ const testApi = {
   // shell is in; for tools/tall/liquid.mjs, which holds that a level of another size is played and that the one before it
   // is played again after it.
   use(id) {
-    const at = LEVELS.findIndex((l) => l.id === id);
-    if (at < 0) throw new Error(`there is no level "${id}"`);
-    shell.choose(at);
+    const main = LEVELS.findIndex((l) => l.id === id);
+    const bonus = BONUS.findIndex((l) => l.id === id);
+    if (main < 0 && bonus < 0) throw new Error(`there is no level "${id}"`);
+    shell.show(main >= 0 ? 'main' : 'bonus');
+    shell.choose(main >= 0 ? main : bonus);
     switchLevel(id);
+  },
+  // The section of levels the title shows ('main' or 'bonus'), and the score now of the level being played: the share its measuring part holds, 0 to 1,
+  // or null for a level that has none.
+  get section() {
+    return shell.section;
+  },
+  get score() {
+    return scoreNow();
   },
   pause: () => act('pause'),
   resume: () => act('resume'),
@@ -1093,7 +1163,15 @@ const testApi = {
   // open and which cleared, and what the readouts last drew to be touched, each `{ on, x, y, w,
   // h }` in the readouts' pixels.
   get title() {
-    return { chosen: shell.chosen, top: shell.top, open: LEVELS.map((l, i) => shell.isOpen(i)), cleared: progress(bests).map((p) => p.cleared), targets };
+    return {
+      section: shell.section,
+      focus: shell.focus,
+      chosen: shell.chosen,
+      top: shell.top,
+      open: shownList().map((l, i) => shell.isOpen(i)),
+      cleared: progress(bests.slice(slot(0), slot(0) + shownList().length)).map((p) => p.cleared),
+      targets,
+    };
   },
   // For tools/wander.mjs, which asks from where a wander has got to whether the player could be
   // stuck, and so needs the game and the water carried out of the page into Node. Both are for the

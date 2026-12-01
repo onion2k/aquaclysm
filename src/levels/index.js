@@ -37,6 +37,11 @@
 //            its exit ends with the view centred there, and the last screen stands over it. A whole point
 //            inside the level. Left out, the level has no ending and its cleared screen is the ordinary
 //            one. It is the picture's alone, as `sky` is: the game, the parts and the proof never read it.
+//   score    `{ part, medals: [{ name, score }, ...] }`: a level whose runs are ranked by how much, not how quick. The score is that part's
+//            `out`, 0 to 1, read by the page alone; `medals` are best first, each the score a run has to reach (0 to 1). The title, the
+//            readouts, the cleared panel and the save (`score` of a level's best) take it in; the game, the parts and the proof never read it
+//   spilled  'lost': water that drains or dries is not laid back in its tank (the page hands the liquid no table of inlets, as `?noreturn`
+//            does for every level). Left out, it comes back. Also the page's alone
 //
 // `checkLevel` says what is wrong with one, and tools/rules.mjs runs it over the registry: what a
 // level must give back, and then what the levels' builders learnt by experiment on the real
@@ -199,6 +204,22 @@ export function lintLevel(level, kinds = KINDS) {
     if (!Number.isInteger(c?.x) || !Number.isInteger(c?.y) || c.x < 0 || c.y < 0 || c.x >= size.w || c.y >= size.h)
       wrong.push(`${name}: curtain (${c?.x}, ${c?.y}) does not lie inside the level, which is ${size.w} tiles by ${size.h}`);
   }
+  // A level ranked by a score and not a clock says which of its parts measures it and the medals by score; one whose spilled water is lost says
+  // `'lost'`. The game, the parts and the proof never read either (tools/rules.mjs): the page does, and a slip here would be a score that is always nought.
+  if (level.score !== undefined) {
+    const sc = level.score;
+    if (!sc || typeof sc !== 'object') wrong.push(`${name}: score is not { part, medals }`);
+    else {
+      if (!level.parts.some((p) => p.id === sc.part)) wrong.push(`${name}: score is by "${sc.part}", which is not one of its parts`);
+      if (!Array.isArray(sc.medals)) wrong.push(`${name}: score gives medals that are not a list`);
+      else
+        sc.medals.forEach((m, i) => {
+          if (typeof m?.name !== 'string' || !m.name) wrong.push(`${name}: score medal ${i} has no name`);
+          else if (typeof m.score !== 'number' || !(m.score >= 0 && m.score <= 1)) wrong.push(`${name}: score medal ${i} ("${m.name}") has a score of ${m.score}, and it is from 0 to 1`);
+        });
+    }
+  }
+  if (level.spilled !== undefined && level.spilled !== 'lost') wrong.push(`${name}: says \`spilled: ${JSON.stringify(level.spilled)}\`, and spilled water is lost with \`'lost'\` or comes back when it says nothing`);
   // The proof stands a pit's water by its `work`, whatever turns the pipe that brings it, so a stage that
   // works a pit whose only water comes through a pipe pumped by a part the player works (a lever, which
   // is a goal), and not that part, proves the water is there with the pump still: level three's shaft was
