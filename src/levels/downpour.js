@@ -2,10 +2,13 @@
 // before the valve at the foot lets it go. The score is what a glass jar under a funnel, off to the west of the fall, holds when the player leaves (`spilled:
 // 'lost'`, `score: { part: 'vessel' }`, as Cascade has it). Content only: tiles, parts in the order the game steps them, and the `stages` tools/reach.mjs proves.
 // It is the control arm's level of plans/downpour.md, put into the game in place of the method arm's at the user's word (2026-12-01), who also said that a first-time
-// player "has no idea where the water will fall", and chose pictures on the wall: so the hole in the terrace lets onto a landing of grate, which stops a body and lets
-// water through, and beside it are the block's picture and one of what a roof of three does to the fall (`show: 'roof'`); the valve's is at the foot. With the
-// landing in, the referee's script (which counts) read no block 0.000, the west two 0.515 to 0.525 and the three 0.978, 1.000 and 1.000, nothing waiting, and 3,391
-// alive and 353 gone from 30 s to ten minutes after a pour.
+// player "has no idea where the water will fall", and chose pictures on the wall; and then that "No one will be able to set three planks without falling. The player
+// needs to be able to set them from flying up from a stable place." So the hole in the terrace lets into a gallery in the rock east of the fall, with the block's
+// picture and one of what a roof of three does to the fall (`show: 'roof'`) on its wall, the valve's at the foot; the gallery's door is a way through the wall right
+// under the east block's place, its sill three rows under the blocks' row, where a body stands dry and ten pixels clear under the blocks, a hop from each place; and
+// a stair of four ledges in the rock goes from the foot back up to the gallery, so a fall is not a restart. With these in, the referee's script (which counts) read
+// no block 0.000, the west two 0.520 to 0.521 and the three 1.000 in three pours (0.969 in a fourth), nothing waiting, nothing in the gallery or on the stairs, and
+// 3,376 alive and 368 gone from 30 s to ten minutes after a pour. A hop is about two seconds and four tenths of a tank.
 //
 // What building it found, each judged by playing and by pictures, and by the vessel's reading (`out`) of a fresh page poured on the GPU at speed 4, the blocks and the
 // valve set by the tool, nobody in the way (the builder of this arm read no count of particles):
@@ -25,9 +28,12 @@ export const AT = {
   tank: { x0: 34, y0: 12, x1: 47, y1: 23, o0: 38, o1: 43 },
   fall: 40,
   cave: { x0: 8, x1: 58, y0: 26, floor: 108 },
-  entry: { x0: 28, x1: 31 },
-  // A landing of grate under the hole, which stops a body and lets water through, and the wall pictures beside it.
-  landing: { x0: 26, x1: 33, y: 31 },
+  // The gallery: a room in the rock east of the fall, come into by a hole in the terrace, with the pictures on its wall. Its door is a low way through the wall
+  // under the place of the east block, so a body in it stands dry, a hop under where the blocks go; and a stair of ledges goes from the foot up to it.
+  entry: { x0: 50, x1: 53 },
+  gallery: { x0: 46, x1: 58, y0: 30, floor: 41 },
+  door: { x0: 44, x1: 45, y0: 38 },
+  stairs: { x0: 51, x1: 58, hole: { x0: 55, x1: 58 }, ledges: [[94, 55], [80, 51], [66, 55], [53, 51]] },
   jar: { x: 9, y: 98, w: 13, h: 9 },
   funnel: { top: 89, steps: 8 },
   valve: { x: 30 },
@@ -52,7 +58,6 @@ export function build() {
   const C = A.cave;
   cut(C.x0, C.y0, C.x1, C.floor - 1);
   cut(t.o0, A.terrace, t.o1, C.y0);
-  cut(A.entry.x0, A.terrace, A.entry.x1, C.y0);
   // floor: a drain from the jar's east side to the east wall
   const J = A.jar;
   drain(26, C.x1, C.floor);
@@ -65,7 +70,15 @@ export function build() {
   fill(mid - f.steps, f.top, mid + 1 + f.steps, J.y - 2, METAL);
   for (let k = 0; k < f.steps; k++) cut(mid - (f.steps - 1 - k), f.top + k, mid + 1 + (f.steps - 1 - k), f.top + k);
   if (A.wall) fill(A.wall.x0, A.wall.y0, A.wall.x1, A.wall.y1, ROCK);
-  fill(A.landing.x0, A.landing.y, A.landing.x1, A.landing.y, GRATE);
+  // The gallery, its hole from the terrace, its door to the fall, and the stairwell under it, all cut in the wall after the wall is laid.
+  const G = A.gallery;
+  cut(G.x0, G.y0, G.x1, G.floor - 1);
+  cut(A.entry.x0, A.terrace, A.entry.x1, G.y0 - 1);
+  cut(A.door.x0, A.door.y0, A.door.x1, G.floor - 1);
+  const S = A.stairs;
+  cut(S.hole.x0, G.floor, S.hole.x1, G.floor);
+  cut(S.x0, G.floor + 1, S.x1, A.wall.y1);
+  for (const [row, x0] of S.ledges) fill(x0, row, x0 + 3, row, ROCK);
   for (const p of A.perches) fill(p.x0, p.y, p.x1, p.y + 1, ROCK);
 
   const parts = [];
@@ -80,23 +93,25 @@ export function build() {
     { kind: 'gem', id: 'gem3', x: 54 * TILE, y: (C.floor - 4) * TILE, gold: true },
   ];
   parts.push(...gems, exit);
-  // The lessons, as pictures: how a block is set and what a roof of three does to the fall, by the landing where the player first stands; and the valve, at the foot.
-  parts.push({ kind: 'mural', id: 'mural-block', x: 13 * TILE, y: 26 * TILE + 2, show: 'block', until: 'valve1' });
-  parts.push({ kind: 'mural', id: 'mural-roof', x: 20 * TILE - 2, y: 26 * TILE + 2, show: 'roof', until: 'valve1' });
+  // The lessons, as pictures: how a block is set and what a roof of three does to the fall, on the gallery's wall where the player first stands; and the valve, at the foot.
+  parts.push({ kind: 'mural', id: 'mural-block', x: G.x0 * TILE + 2, y: G.y0 * TILE + 3, show: 'block', until: 'valve1' });
+  parts.push({ kind: 'mural', id: 'mural-roof', x: G.x0 * TILE + 50, y: G.y0 * TILE + 3, show: 'roof', until: 'valve1' });
   parts.push({ kind: 'mural', id: 'mural-valve', x: 32 * TILE, y: (C.floor - 10) * TILE, show: 'valve', until: 'valve1' });
-  parts.push({ kind: 'lamp', id: 'lamp1', x: 30 * TILE, y: 30 * TILE }, { kind: 'lamp', id: 'lamp2', x: 40 * TILE, y: 60 * TILE }, { kind: 'lamp', id: 'lamp3', x: 40 * TILE, y: 100 * TILE }, { kind: 'lamp', id: 'lamp4', x: 30 * TILE, y: 130 * TILE });
+  parts.push({ kind: 'lamp', id: 'lamp1', x: 49 * TILE, y: 37 * TILE }, { kind: 'lamp', id: 'lamp2', x: 40 * TILE, y: 60 * TILE }, { kind: 'lamp', id: 'lamp3', x: 40 * TILE, y: 100 * TILE }, { kind: 'lamp', id: 'lamp4', x: 30 * TILE, y: 130 * TILE });
   return {
     tiles,
     size,
     base: maskOf(tiles, size.w, size.h),
-    start: { x: 24 * TILE, y: A.terrace * TILE - T.playerH },
+    start: { x: 48 * TILE, y: A.terrace * TILE - T.playerH },
     parts,
     assumes: ['twin'],
     spilled: 'lost',
     score: { part: 'vessel', medals: [{ name: 'gold', score: 0.9 }, { name: 'silver', score: 0.75 }, { name: 'bronze', score: 0.5 }] },
     stages: [
-      { name: 'start', worked: [], reach: ['valve1', 'exit', 'gem1', 'gem2'], not: [] },
+      { name: 'start', worked: [], reach: ['valve1', 'exit', 'gem1', 'gem2', { say: 'the gallery', rest: [G.x0 * TILE, G.y0 * TILE, (G.x1 + 1) * TILE, G.floor * TILE] }], not: [] },
       { name: 'the golden gem', aside: true, worked: [], reach: ['gem3'], not: [] },
+      // A player who has fallen to the foot comes back up to the gallery by the stairs in the rock: the proof begins on the floor under them.
+      { name: 'the stairs', aside: true, worked: [], from: { x: 53 * TILE, y: C.floor * TILE - T.playerH }, reach: [{ say: 'the gallery', rest: [G.x0 * TILE, G.y0 * TILE, (G.x1 + 1) * TILE, G.floor * TILE] }], not: [] },
       { name: 'the water let go', worked: ['valve1', 'tank1', 'vessel'], reach: ['exit'], not: [] },
     ],
     medals: [],
