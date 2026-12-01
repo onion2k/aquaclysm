@@ -277,7 +277,10 @@ held but for one check, and `node tools/fault.mjs --gpu` held 91 of 91.
   within a tenth of the bar without them, so the change was landed. **Not known:** why a wheel that reads nothing in most plays reads a
   quarter to two thirds in others within thirty seconds of the stores being burnt. It is the cold wing's, where a creep over nine
   minutes was found and accepted on 2026-11-24 (`CLAUDE.md`, level fifteen): this is the same wheel wound much sooner, a wheel never
-  unwinds and gate one passes at 0.875, and it is put to the user, not mended here.
+  unwinds and gate one passes at 0.875, and it is put to the user, not mended here. **Explained and mended on 2026-12-01**, at
+  the user's asking and outside this plan's parts: the yellow that falls past the tunnel's mouth sprayed into it, lay there until
+  the floor was covered (about 100 particles, 35 s on) and then spilled down the hole in spurts, and the thirty seconds ended
+  about when the first spurt came. `src/levels/fifteen.js`'s header has the count and what stands there now.
 - **The recording's page check was unsteady in its `NOTED` reading and is mended** (`8d56642`): it read the readouts once on the step
   the count of kept notes turned, a frame before they are drawn, and failed 5 runs of 5 on the fault's branch and 2 of 3 on the key's
   alone. It now waits for a lit frame: 6 of 6, and it fails with the readout's words taken out.
@@ -386,7 +389,9 @@ alive, waiting and gone, and each series that rises at each of its last three ma
   melted whole and no block, an hour from "the lift up", the yellow in the wheel's box was 4, 1, 0, 2, 0 and 0 at each ten
   minutes and the water 16 to 38; with the wing done ("the cold wing") the yellow there is 26 to 45. The count does not read
   the wheel, so it says only that with nobody in the pit the yellow does not gather at the wheel in an hour. The failure is
-  not explained. With `valveW` opened and no block, `tankW` reached "closet W" (6, 12, 28, 43, 54, 54) and the hall (11 from
+  not explained. (It was, on 2026-12-01: a box counted at a mark sees little of a spurt that takes a second to fall through
+  it, and the wheel sums every one. The wheel's own sum, read with its need made huge, was 113 at two minutes and 221 at two and
+  a half with these stores melted and no block. The level's header has it, and the mend.) With `valveW` opened and no block, `tankW` reached "closet W" (6, 12, 28, 43, 54, 54) and the hall (11 from
   forty minutes): neither rose at the last mark, and neither was counted further.
 - **What the rule's letter named and was not counted to an hour.** Forty-four series rise at each of their last three marks,
   26 in the first pass and 18 in the second; fourteen of them are the table's flags (ten's pan five times over). The other thirty were read as

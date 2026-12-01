@@ -5,8 +5,9 @@
 //
 //   1. the hall: the valve opens the tank in the pillar, its stream winds the wheel, and the lift carries the player up through the gallery's floor
 //   2. the cold wing: the plug of ice in the roofed corridor is walked into with the flame feathered, the golden gem is taken from the nook behind the false wall, the
-//      player drops into the stores' room, burns the yellow store from above and falls to the pit, climbs the stairs and burns the water store; for thirty seconds
-//      with the block short nothing is green and the wheel is still; the block is set in the gap from the pit and the green winds the wheel, and the wheel gate one
+//      player drops into the stores' room, burns the yellow store from above and is held by the grate in its bowl's floor, flies out and burns the water store, whose
+//      chute drops them to the pit; for thirty seconds with the block short the yellow stays out of the tunnel, nothing is green and the wheel is still; the block is
+//      set in the gap from the pit, under its grate, and the green winds the wheel, and the wheel gate one; the stairs are the way back up
 //   3. the weighing wing: through the raft's chimney and the closet, the valve over the trough, thirty seconds with the block short, the block set from the top of the
 //      grate wall, the crate floated over the sill onto the plate, the block taken back, and the plate holds the trapdoor and the board open
 //   4. the chamber of scales and the last room: thirty seconds with the slab unburnt, the slab burnt, the needle opens the door, the valve of the last room, and the
@@ -16,7 +17,7 @@
 //
 // GATE_HOLD: FIFTEEN_HOLD=180 holds each "one short" for that many seconds of the game, and FIFTEEN_HOLD_ONLY=n ends the run at the nth hold of the beat it begins
 // (begun alone with --from), with the hold's result as its status.
-import { TILE, buildLevel } from '../../src/level.js';
+import { TILE, buildLevel, sources } from '../../src/level.js';
 import { T } from '../../src/tuning.js';
 import { pilotFor } from './pilot.js';
 import { AT, G, H, K } from '../../src/levels/fifteen.js';
@@ -124,6 +125,21 @@ const perch = (x, feet) => [{ x, feet }, { x, land: true }];
 
 // The cold wing's coordinates, in pixels.
 const GX = (A.gx + 1) * TILE;
+// The tunnel from its slot to its hole, in tiles, and which of the level's sources the store of yellow is: the play counts the yellow that lies in the tunnel with the
+// gap open, which is what the wheel was wound by when its mouth was four tiles tall (src/levels/fifteen.js).
+const TUNNEL = [A.hx, A.C2 + 6, A.gx - A.hx, 4];
+const YELLOW = sources(buildLevel('fifteen')).findIndex((q) => q.id === 'storeY');
+const yellowIn = (read, box) =>
+  read(
+    async ([box, yellow]) => {
+      const { sourceOf } = await import('/src/level.js');
+      const p = (await sluice.kept.take()).particles;
+      let n = 0;
+      for (let i = 0; i < p.length; i += 6) if (p[i + 5] > 0 && sourceOf(p[i + 5]) === yellow && p[i] >= box[0] * 8 && p[i] < (box[0] + box[2]) * 8 && p[i + 1] >= box[1] * 8 && p[i + 1] < (box[1] + box[3]) * 8) n++;
+      return n;
+    },
+    [box, YELLOW],
+  );
 const C2F = A.C2 * TILE;
 const C3F = A.C3 * TILE;
 const STAIRS = (A.up.x0 + 3) * TILE;
@@ -259,51 +275,53 @@ export const beats = [
       await across(px(14));
       check('and the two at its west end', (await take(8, 10)) && (await take(23, 10)));
       await across(px(A.drop.x0 + 2));
-      // The yellow store burnt from above: the player stands on it, the down control held, and they fall down its shaft onto the slab and through the gap to the pit.
+      // The yellow store burnt from above: the player stands on it, the down control held, and comes down with it onto the grate in the bowl's floor. The shaft under
+      // it is the yellow's alone, and they fly out of the bowl to the room's floor.
       const sY = (A.gx + 1) * TILE;
       await across(sY - 20);
       await fly([{ x: sY, land: true }], 8);
       const onY = await read(() => ({ feet: sluice.game.player.y + 14, on: sluice.game.player.onGround }));
       check('the player stands on the store of yellow', onY.on && Math.abs(onY.feet - C2F) < 2, JSON.stringify(onY));
-      const burnY = await burnDown(`g.player.y + 14 > ${C2F + 34}`, 20, sY);
-      await fly([{ x: sY, land: true }], 12);
-      const inPit = await where();
-      check('the burn goes through the yellow store and the player falls down its shaft and through the gap to the pit', burnY.met && Math.abs(inPit.feet - C3F) < 2 && (await left('storeY')).left < 100, `${JSON.stringify(inPit)}; the store ${JSON.stringify(await left('storeY'))}`);
-      // Up the stairs: the pillar's top, and the stores' room's floor.
-      await walkTo(px(A.up.x0 + 1), 14);
-      const up1 = await fly(climb1, 14);
-      const up2 = await fly(climb2, 14);
-      check('the pillar is a step in the stairs and the way back to the stores\' room is flown', up1.ok && up2.ok && Math.abs((await where()).feet - C2F) < 2, JSON.stringify(await where()));
+      const burnY = await burnDown(`g.player.onGround && g.player.y + 14 > ${C2F + 30}`, 20, sY);
+      const inBowl = await where();
+      check('the burn goes through the yellow store, and the grate in the floor of its bowl holds the player over the shaft', burnY.met && Math.abs(inBowl.feet - (C2F + 4 * TILE)) < 2 && (await left('storeY')).left < 100, `${JSON.stringify(inBowl)}; the store ${JSON.stringify(await left('storeY'))}`);
       // The water store burnt from above, its chute dropping the player onto the rock under the wheel.
       const sW = (A.chuteW.x + 1) * TILE;
       await across(sW + 20);
+      check('the bowl is flown out of, to the room\'s floor beside the store of water', Math.abs((await where()).feet - C2F) < 2, JSON.stringify(await where()));
       await fly([{ x: sW, land: true }], 8);
       const burnW = await burnDown(`g.player.y + 14 > ${C2F + 34}`, 20, sW);
       await fly([{ x: px(A.chuteW.x - 2), land: true }], 12);
       check('the burn goes through the water store, and the player falls down its chute to the pit', burnW.met && Math.abs((await where()).feet - C3F) < 2 && (await left('storeW')).left < 100, `${JSON.stringify(await where())}`);
-      // Both dyes run, the block short: the yellow goes down the gap to the drain, and nothing is green, for thirty seconds.
+      // Both dyes run, the block short: the yellow goes down the gap to the drain, stays out of the tunnel, and nothing is green, for thirty seconds.
       await shot('2-pit');
       const t0 = await read(() => sluice.game.time);
-      await waitGame(HOLD);
+      await waitGame(Math.min(HOLD, 30));
+      const film = await yellowIn(read, TUNNEL);
+      check('with the gap open the yellow that falls past the tunnel\'s mouth stays out of it: under sixty of its particles lie in the tunnel thirty seconds on', film < 60, `${film} in the tunnel after ${f1((await read(() => sluice.game.time)) - t0)}s`);
+      if (HOLD > 30) await waitGame(HOLD - 30);
       const idle = await read(() => ({ wheel: sluice.game.byId.wheelC.progress, gate: sluice.game.byId.gate1.open }));
-      check(`with the block short the dyes do not meet enough to wind the wheel that wants green (it reads under a half, and the gate passes at seven eighths) for ${HOLD} seconds`, idle.wheel < 0.5 && idle.gate < 0.5, `${JSON.stringify(idle)} after ${f1((await read(() => sluice.game.time)) - t0)}s`);
-      held(idle.wheel < 0.5 && idle.gate < 0.5, `the wheel ${idle.wheel.toFixed(3)}, gate one ${idle.gate}`);
-      // The block set in the gap from under it: the yellow runs along the tunnel to the hole beside the water's chute, the dyes meet, and the wheel winds.
+      check(`with the block short the dyes do not meet at the wheel that wants green (it reads under a tenth, and the gate passes at seven eighths) for ${HOLD} seconds`, idle.wheel < 0.1 && idle.gate < 0.1, `${JSON.stringify(idle)} after ${f1((await read(() => sluice.game.time)) - t0)}s`);
+      held(idle.wheel < 0.1 && idle.gate < 0.1, `the wheel ${idle.wheel.toFixed(3)}, gate one ${idle.gate}`);
+      // The block set in the gap from under it, the grate over the gap stopping the body where the block belongs: the yellow runs along the tunnel to the hole beside
+      // the water's chute, the dyes meet, and the wheel winds.
       await walkTo(px(A.gx - 2), 14);
       const set = await setBlock(A.gx, A.C2 + 10, []);
       wherePlanned(check, 'a block is set in the gap from under it', set, planned);
       await fly([{ x: px(A.gx - 5), land: true }], 10);
       const t1 = await read(() => sluice.game.time);
       const wound = await waitFor(() => sluice.game.byId.wheelC.out >= 1, 150);
-      check('the yellow runs along the tunnel, meets the water over the wheel and the green winds it', wound, `${f1((await read(() => sluice.game.time)) - t1)}s after the block`);
+      const took = (await read(() => sluice.game.time)) - t1;
+      check('the yellow runs along the tunnel, meets the water over the wheel and the green winds it, within forty seconds of the block', wound && took <= 40, `${f1(took)}s after the block`);
       const opened = await waitFor(() => sluice.game.byId.gate1.open >= 0.9, 10);
       check('and the wheel winds gate one open', opened, `gate one ${(await val('gate1', 'open')).toFixed(2)}`);
       await shot('2-green');
       check('the gem in the pit is taken', await take(10, 10));
-      // Back up the stairs, up the shaft to the corridor, and east to the gallery and down to the hall.
+      // Back up the stairs (the pillar's top, and the stores' room's floor), up the shaft to the corridor, and east to the gallery and down to the hall.
       await walkTo(px(A.up.x0 + 1), 14);
-      await fly(climb1, 14);
-      await fly(climb2, 14);
+      const up1 = await fly(climb1, 14);
+      const up2 = await fly(climb2, 14);
+      check('the pillar is a step in the stairs and the way back to the stores\' room is flown', up1.ok && up2.ok && Math.abs((await where()).feet - C2F) < 2, JSON.stringify(await where()));
       await cruise(px(41), C2F - 30);
       await fly([{ x: px(41), land: true }], 8);
       await cruise(px(26), C2F - 30);

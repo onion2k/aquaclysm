@@ -11,8 +11,8 @@
 //   the cold wing  (west, gate one) three rooms. The gallery's west door opens on a chamber, and a corridor roofed with rock whose plug of ice is cut with the
 //                  ember; past it a shaft down to the stores, and, past the shaft, a hatch and the false wall's nook with the golden gem. The stores' room has a store
 //                  of yellow and a store of water, each frozen in a bowl in its floor: burnt through, the water falls down a chute onto a wheel that wants green, the
-//                  yellow falls down a shaft onto a slab with a gap in it, and goes nowhere but down a drain until a block is set in the gap from the room below,
-//                  which sends it along a tunnel to a hole beside the water's chute. The green winds the wheel, and the wheel is gate one's
+//                  yellow falls through a grate down a shaft onto a slab with a gap in it, and goes nowhere but down a drain until a block is set in the gap from the
+//                  room below, which sends it through a slot along a tunnel to a hole beside the water's chute. The green winds the wheel, and the wheel is gate one's
 //   the weighing   (east, gate two) three rooms. The hall's east door opens on a closet; past a hatch the strip is a trough with a plate in it, a grate wall and a
 //                  drain: a tank pours down a shaft onto a gap in a slab over the drain, which a block sends along a tunnel to a hole over the trough, which floods and
 //                  floats the crate over a sill onto the plate. The plate holds two things open: the trapdoor in the closet's floor, and a board across the stream of
@@ -28,7 +28,8 @@
 //     the exit (the hall's lift is the way up and a lift rises to a player over its hole, so the way down is a step out over its east edge, `tools/plays/fifteen.mjs`).
 //     The cistern is entered by a dry stair shaft (a shelf half way) and its lock opens into the hall too: a lock whose top is a hole in a floor is a trap to the proof, which
 //     cannot fill it, and a way down that a dry player cannot climb out of is one the level may not have. So the lock is a way out, not the only one.
-//   - The cold wing has a block in a gap (the plan's) but its wheel needs 200, not 450: see below. Its third room is the pit, a hall six tiles tall under the stores.
+//   - The cold wing has a block in a gap and a wheel that needs 450 (the plan's; it needed 200 until 2026-12-01, when the tunnel's mouth was mended: see below). Its third
+//     room is the pit, a hall six tiles tall under the stores.
 //   - The second secret is a room of four plain gems over the weighing closet (a false wall, "secret2", its way in a shaft two tiles wide up from the closet's ceiling under a hatch),
 //     in the aside stage 'the hidden room'; the plan's vine from the cistern's overflow is not built (the lock never overflows: the float shuts its pipe at 0.92 of its box), and no
 //     route for the quick is built either: a vine behind a valve in a false wall wants a tank, a vine and a valve more than this round had room for.
@@ -44,14 +45,9 @@
 //     the other wings' rooms, and a stage for each pair and for all three, so a door one wing opened for another would fail one of them. Three gates in a row are three walls with
 //     a doorway two tiles tall each, the needle of a pair of scales being a door that passes at 0.85 and not a gate five tiles tall (a level pair, 0.5, left that half open).
 //   - The cold wing's dyes: a store of yellow in a bowl in a floor over a shaft, a slab with a gap in it and a tunnel to a hole (level eleven's third room) beside a chute from a store of
-//     water over a wheel that wants green. With the block short the yellow leaks: a film of 30 to 50 particles lay in the tunnel for ever and crept to the hole, and 12 lay on
-//     the rock under it, and the first water turned them green (the play's thirty seconds of the block short read the wheel at 0.0007, 0.15, 0.44, 0.52 and 1.0 in five runs, and its hundred and eighty 1.000). A sill a tile high at
-//     the tunnel's mouth (a door of `bars` that nothing opens, since the rules' flood cannot see water rise over one drawn in tiles) held the film out of the tunnel; a wall across
-//     the pit between the gap's landing and the zone, with a hatch two tiles tall at its foot, kept a player's flying about from throwing yellow across; and the floor under the hole,
-//     which was rock, is a drain from the hole's foot east: nothing that creeps along the tunnel lies there. With it the surge of the burnt store still mixes on the rock under the
-//     chute (the wheel winds to 1.0 in 10 to 30 seconds after the block, from a need of 200: a need of 900 reached 0.30 only, the grate taking what falls on it) and the block short
-//     read 0.006 to 0.015 for 243 seconds with no player in the pit and 0.31 at 180 seconds of the play's own hold, the gate (which passes at 0.875) shut. Three tiles of weir
-//     instead of the sill made it worse (0.445 in fifteen seconds): the pile over a finite store overflows it.
+//     water over a wheel that wants green. A wall across the pit between the gap's landing and the zone, with a hatch two tiles tall at its foot, keeps a player's flying about from
+//     throwing yellow across, and the floor under the hole is a drain from the hole's foot east. The dyes mix on the rock under the chute. What the tunnel's mouth is, and why, is
+//     the next entry: as first built (a mouth four tiles tall with a sill a tile high, and a wheel that needed 200) the yellow leaked with the block short.
 //   - The weighing wing's trough is level thirteen's third room turned about (a tank 24 wide, a mouth one tile wide over a gap in a slab, a tunnel with two weirs and a hanging tile, a
 //     sill a tile high, a grate wall, a plate flush with it, a drain behind it), built at the hall's floor so that it has 13 rows of strip under the slab: with the block short the crate
 //     stayed at 1100.0 and the plate and the trapdoor shut for 180 seconds (the play's hold, begun alone); with the block set from the top of the grate wall the crate crossed the sill
@@ -76,15 +72,40 @@
 //     slab unburnt (the needle 0.44, the slab 128 of 128), the last room with the crate off the plate (0.50 for 188 s, in a probe of the real level). The cistern has no
 //     block: nothing opens with its valves shut, which is not a hold.
 //
-// The cold wing's creep, FOUND AND NOT MENDED (the user chose, 2026-11-24, to accept it as it is): with both stores burnt and the block short the wheel that wants green can still be
-// wound by the yellow that lies in the tunnel and the bowl. Ten minutes of the game, once with the player standing in the pit by the wheel's zone: 0.035 for 510 s and then 1.0 at about
-// 540 s (gate one open without the block); in a second such run 0.088, 0.109 and 0.113 at 633 s; with nobody in the pit 0.028 at 392 s and 0.061 at 513 and 634 s. What stands there, each
-// measured: the sill a tile high at the tunnel's mouth, the wall with its hatch across the pit, the drain under the hole (the floor was rock; a film that crept to the hole turned the first
-// water green) and a wheel whose need is 200. Three tries to stop the jump (a drain a tile wide in the tunnel's floor, a lintel of rock over its mouth, a sill two tiles tall) each also
-// stopped the block from winding the wheel (0.06, 0.31 of the need and 0 for 25 s), and were taken out. What triggers the jump is not known.
+// The cold wing's leak, FOUND 2026-11-24, ACCEPTED THEN BY THE USER, AND MENDED 2026-12-01 (the user: "Find out why level fifteen's wheel doesn't get enough yellow water and fix that
+// problem."; what was found is the other way about, the wheel got yellow it should not have). As first built the tunnel's mouth was four tiles tall with a sill a tile high, and the
+// wheel needed 200. Ten minutes with both stores burnt and the block short then read 0.035 for 510 s and 1.0 at about 540 s with the player in the pit, and the play's thirty seconds
+// of the block short read the wheel at nought in most plays and at 0.16 to 0.67 in others (19 plays on record: 0.67, 0.39, 0.24, 0.23, 0.22, 0.16, and thirteen under a tenth).
+// Each figure below is of the GPU at speed 4 on 2026-12-01; "through" is the wheel's own sum with its need made huge in the page, which is the water's whole fall through its zone
+// times the share of what is in the zone that is green, so that five green particles among fifty in the zone count as a tenth of the water's stream for as long as they are there:
+//   - Why it leaked. With the gap open the yellow falls down the shaft past the tunnel's mouth and sprays into it, about three particles a second: 13 lay in the tunnel 5 s after the
+//     stores went, 61 at 20 s and about 100 from 35 s on, which is the tunnel's floor one particle deep. The sill did not keep them out; it kept them in. Whatever came after that
+//     went down the hole in spurts (15, 33, 47 at a time), fell through the wheel's zone into the water's spray and was green: through 113 at 120 s in one count and 221 at 150 s in
+//     another (nothing before 48 s), with nobody in the pit and the stores melted whole by the tool. So a wheel that needed 200 was wound in two and a half to three and a half
+//     minutes, and the thirty seconds of the play's hold ended about when the first spurt came, which is why it read nought or a quarter to two thirds. In the play as it was: 41 in
+//     the tunnel when the hold began, 102 at its end. And with the wheel at 450 and the old mouth, the play's hold read 90 in the tunnel at 30 s and the wheel 0.862 at 180 s.
+//   - The wheel was never short of yellow with the block set: through 1,936 in 60 s (32 a second) with nobody in the pit, and the play wound a need of 200 in 2.4 to 9.3 s (20 plays).
+//   - What was tried, each with no block for ten minutes and with the block set at once, nobody in the pit. A lintel of two tiles over the sill, the slot above it: the tunnel still
+//     filled (100 by 90 to 180 s) and through was 2.7 at 180 s, 108 at 360 s and 177 at 600 s; the block 34 a second. A lintel of three tiles and no sill, the slot at the slab's top:
+//     through 0.0 at 600 s (the tunnel 17 at 30 s, 60 at 180 s, 90 to 98 from 540 s), and the block 68 a second (2,713 in 40 s), every particle of it green, since the shaft need
+//     stand only one row to feed a slot at its foot. The same two tiles long: 0.0 at 600 s and the block 32 a second. The lintel a tile further in, a pocket before it: 285 at
+//     180 s and 512 at 600 s, worse than as first built, the pocket's floor taking the spray and the slot passing it.
+//   - What stands there now: the lintel of three tiles at the mouth itself (x 47, rows 34 to 36) and the slot at the slab's top, no sill; a grate in the bowl's floor and a grate over
+//     the gap; and a wheel that needs 450. The grates are for the block: with a slot one tile tall a block set a row over the gap shuts the slot and stands the yellow in its bowl
+//     (with the old mouth a block anywhere in the shaft's lower four rows worked), so the shaft is shut to the player at both ends, a body that flies up into the gap is stopped by
+//     the grate with its middle where the block's is, and the burnt store sets the player down on the grate in the bowl and not in the pit. A block set a tile under the slab does
+//     nothing, as before.
+//   - What it reads now, in the play (the player burning the stores and standing in the pit): 20 to 33 of the yellow in the tunnel after thirty seconds (5 plays), the wheel 0 at
+//     thirty seconds (5 of 5), 0.000 at 180 s and 0.000 at 600 s (one hold each); the block set, the wheel wound 12.0 to 15.4 s on (5 plays; through 1,034 to 1,211 in the thirty
+//     seconds after the block in three traced plays, 35 to 40 a second). With the old mouth put back the play's two checks of the hold fail (90 in the tunnel, the wheel 0.862).
+//   - An hour with no block, nobody in the pit and the stores melted whole by the tool: through 0.0 at five and ten minutes, 3.3 at fifteen and twenty, 5.8, 12.3, 20.2, 24.9,
+//     24.9, 26.7, 31.7 and 36.9 at the hour, a twelfth of the need; the tunnel held 57 at five minutes and 81 to 103 from ten, and 508 of the yellow's 512 were still going round
+//     at the hour. A block set ten minutes late: through 4,782 in the next 59 s. So the leak is not closed, it is a particle's worth of green a minute, and a wheel that sums
+//     will be wound by it in the end: half a day at this rate, which was counted for an hour and no longer. With a player flying about in the pit it was not counted past ten minutes.
 //
 // Medals are from the play (tools/plays/fifteen.mjs, GPU, 2026-11-24): ten runs at speed 4, after the play's flights were mended, won in 317.0 to 321.9 seconds with every gem (28) and the
 // golden one and every sprout in flower, each waiting thirty seconds four times to see that nothing opens; gold is 305, a little under the least, silver 460 and bronze 610. No person has played against them.
+// With the cold wing mended (2026-12-01: the player no longer falls to the pit with the yellow, and the wheel takes 12 to 15 seconds where it took 2 to 9) four plays won in 309.7 to 321.4 seconds, and the medals stand.
 import { sheet, maskOf, TILE, ROCK, GLASS, GRATE, HATCH, DRAINPIT, EMPTY } from './grid.js';
 import { T } from '../tuning.js';
 
@@ -218,8 +239,14 @@ export function build() {
   bowl(sxW);
   cut(A.chuteW.x, A.C2 + 4, A.chuteW.x + 1, A.C3 - 7);
   gutter({ x: A.gx, t: A.C2 + 4, y: A.C2 + 10, hole: A.hx });
-  // A weir three tiles high at the tunnel's mouth (a door of bars that nothing opens, since the rules' flood cannot see water rise over a sill drawn in tiles): what splashes from the open gap and creeps along the slab does not climb it, and the stream that a block stands up in the shaft does.
-  parts.push({ kind: 'bars', id: 'sillC', flavour: 'door', from: 'exit', x: A.gx - 1, y: A.C2 + 9, w: 1, h: 1 });
+  // The tunnel's mouth is a slot one tile tall at the slab's top, under a lintel of rock, and has no sill: a stream that falls past a mouth four tiles tall sprays into it
+  // (three particles a second, with the gap open), and a sill then keeps what it took. Through the slot at the floor little comes, and what a block stands up in the shaft goes
+  // through it whole.
+  fill(A.gx - 1, A.C2 + 6, A.gx - 1, A.C2 + 8, ROCK);
+  // The shaft is plumbing: a grate in the bowl's floor and a grate over the gap, so that a block is set in the gap and nowhere over it (one set a row higher would shut the
+  // slot and stand the yellow in its bowl), and a player who flies up into the gap is stopped where the block belongs.
+  fill(A.gx, A.C2 + 4, A.gx + 1, A.C2 + 4, GRATE);
+  fill(A.gx, A.C2 + 9, A.gx + 1, A.C2 + 9, GRATE);
   // The pit: a hall six tiles tall, its floor a rock slab under the wheel with a drain either side and under the gap, and the stairs back up.
   cut(6, A.C3 - 6, 54, A.C3 - 1);
   drain(A.chuteW.x - 6, A.chuteW.x - 1, A.C3);
@@ -318,7 +345,7 @@ export function build() {
   parts.push(ice('plug', A.plug, { ember: true }));
   parts.push(ice('storeY', { x: sxY, y: A.C2, w: 4, h: 4 }, { wet: true, liquid: 'yellow' }));
   parts.push(ice('storeW', { x: sxW, y: A.C2, w: 4, h: 4 }, { wet: true }));
-  parts.push(wheel('wheelC', { x: A.chuteW.x, y: A.C3 - 6, w: 6, h: 6 }, 16, { need: 200, wants: 'green' }));
+  parts.push(wheel('wheelC', { x: A.chuteW.x, y: A.C3 - 6, w: 6, h: 6 }, 16, { need: 450, wants: 'green' }));
   parts.push({ kind: 'falsewall', id: 'secret2', x: 118, y: 13, w: 12, h: 11 });
   parts.push({ kind: 'falsewall', id: 'secret', x: nk.x0 - 1, y: nk.y0 - 1, w: nk.hatch - nk.x0 + 2, h: nk.y1 - nk.y0 + 3 });
 
