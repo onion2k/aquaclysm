@@ -949,16 +949,21 @@ Every path a new thing can reach:
   blocks set side by side in the air ten rows under the mouth, dry, sends the water off its west end as one jet, which crosses the cavern to the far wall and falls into a funnel
   and a glass jar that stand against that wall, sixty rows down; the floor east of the jar is drain, and the valve and the exit are on it. **The player is shown it, in pictures**
   (the user, the same day: "the player has no idea where the water will fall the first time they play the level which feels a bit unfair", and chose pictures on the wall): the
-  hole in the terrace lets onto a landing of grate (which stops a body and lets water through), and beside it are the block's picture and a new one, `show: 'roof'` in
+  hole in the terrace lets into a gallery, a room in the rock east of the fall, and on its wall are the block's picture and a new one, `show: 'roof'` in
   `src/pictures/mural.js` (a mouth by a wall, the fall lost through the floor, a figure setting a plank, three planks, and the fall run off them into a jar); the valve's is at
-  the foot. **What the liquid showed:** a block in open air under a long fall is a spray, not a split (one block 40 rows up a 120-row fall put 0.18 to 0.49 of a jar thirty
+  the foot. **The blocks are set from a stable place** (the user, the same day: "No one will be able to set three planks without falling. The player needs to be able to set
+  them from flying up from a stable place."): the gallery's door is a way through the wall three tiles tall, right under the east block's place, its sill three rows under the
+  blocks' row, so a body on it is dry, ten pixels clear under the blocks and a hop from each place (25 pixels up, and 15, 31 and 47 out). Each block is a hop of about two
+  seconds and four tenths of a tank, out and back to the sill, the west one first so that no block already set is touched on the way; in the play a hop is one drive, since a
+  body let go between two tasks falls below the sill. A stair of ledges in the rock (four, fourteen rows apart) goes from the foot back up to the gallery, so a fall is not a
+  restart and the blocks already set are kept; its hole is on the far side of the room from the door (drawn between the landing and the door, the play walked into it). **What the liquid showed:** a block in open air under a long fall is a spray, not a split (one block 40 rows up a 120-row fall put 0.18 to 0.49 of a jar thirty
   tiles off, and counted, a flat block sprays from wall to wall, 40 tiles, and a stair of blocks lands a spread 30 tiles wide at 280 pixels a second: the throw's range is the
   fall above the block, not the stair's length). What makes it land is rock: a wall flush beside the fall sends all of it one way (the same block 0.49 without and 1.00 with), a
   jar is put where the jet meets a wall (a funnel a few tiles out from it took 0.25 of a clean pour, against it 0.96 to 1.00), and where a jet is caught in the open a backstop
   ten rows over the jet's own height takes all of it (0.80 with one at its height). A stream hugs the wall it falls beside, and a block a width off it catches nothing. **The
   roof is the score:** three blocks 1.00, the west two 0.52 (the referee, three pours 0.515 to 0.525), the east two 0.83 to 0.91, the outer pair 0.11, one 0.02 to 0.09, none 0.000.
-  The blocks are set from a hover, the three presses in one flight from east to west, since a body that leaves a block and touches it again takes it back. A new level of blocks
-  in the air is drawn round a wall, and what its first-time player cannot see from where they stand is on its wall as a picture.
+  A new level of blocks in the air is drawn round a wall, has somewhere dry to stand a hop from every place a block goes, and shows on its wall what its first-time player
+  cannot see from where they stand.
 - **An ending is the level's that says it, never "the last of the registry".** `curtain: { x, y }` on a level's entry (tiles: where the middle of
   the view comes to rest; `lintLevel` holds it to a whole point inside the level; only Sluice says one, `{ x: 36, y: 17 }`) makes its clear the game's
   ending (`plans/ending.md`). `clearRun` in `src/main.js` does all it did, so the save is made at the win, works out the whole game's figures
@@ -1240,15 +1245,19 @@ baseline or a tolerance. Each was seen to fail with a bug put back.
   blocks is a game (the score is all or nothing unless a block is set late), whether the medals' shares (0.9, 0.75, 0.5) mean anything, whether a jar seventeen tiles tall is too tall to
   fly over, and whether the homage reads. The score is in no recording, so the watch report says nothing of it. No phone, no Safari.
 - **Downpour has been played by nobody, and what its building was to prove it did not** (`plans/downpour.md`, 2026-12-01). The level in the game is the control arm's, with a
-  landing and three wall pictures added by this session: the referee's script poured it three times each way (no block 0.000; the west two blocks 0.515 to 0.525; the three
-  0.978, 1.000 and 1.000), played it six times on the GPU (won at 24.7 to 25.3 s), counted nothing moving from 30 s to ten minutes after a pour (3,391 alive, 353 gone) and ran
-  its proof; its play held once on the CPU adapter (20 checks, won at 24.8 s), its stuck hunt asked from 96 places and found nothing (the golden gem's stage is come to by no
-  beat), and it was looked at as stills at 960 by 540 and an emulated phone's 844 by 390, the new picture in each of its four moves. **Not known:** whether a person can set
-  three blocks side by side from one hover as the pilot does (there is no perch under the mouth, and a block touched again is taken back); whether the new picture reads as
-  "set three planks here and the water goes to the jar"; whether the medals' shares (Cascade's) mean anything. A player who steps off the landing without setting the blocks
-  falls 77 rows to the floor and cannot come back up: the run is begun again. The method arm's level, which landed first and also passed, is kept as a patch in `tmp/`, which
-  git ignores. **And of the experiment:** one run an arm, the control the quicker by nine minutes, so it shows nothing for counting the water as a way to build faster and does
-  not show the reverse either; both arms had the score to read, which is itself a count, and a level of the main run, whose vessels latch or stop at one, was not tried.
+  gallery, its door beside the blocks' place, a stair back up to it and three wall pictures added by this session: the referee's script poured it three times each way (no block
+  0.000; the west two blocks 0.520 to 0.521; the three 1.000, and 0.969 in a fourth pour), played it six times on the GPU, counted nothing moving from 30 s to ten minutes after a
+  pour (3,376 alive, 368 gone, none in the gallery or on the stairs) and ran its proof; with the stairs' beat added its play held four times more on the GPU (29 checks, won at
+  48.1 to 49.4 s, one of them at real speed) and once on the CPU adapter (29 checks, won at 48.7 s), its stuck hunt asked from 171 places in three stages and found nothing (the
+  golden gem's stage is come to by no beat), and it was looked at as stills at 960 by 540 and an emulated phone's 844 by 390, the new picture in each of its four moves. **Not
+  known:** whether a person finds the hop from the door as easy as the pilot does (out 15 to 47 pixels, up 25, a press, and back under a lintel into a way three tiles tall);
+  whether the new picture reads as "set three planks here and the water goes to the jar"; whether the medals' shares (Cascade's) mean anything. A block set in the wrong place
+  is taken back by touching it, and the play does not try that. The method arm's level, which landed first and also passed, is kept as a patch in `tmp/`, which git ignores.
+  **The swap was pushed, at the user's word, before its landing run had finished** (`0c5c674`); that run, made on `main` afterwards with the level's files named, held 22 checks
+  of 23 in 41 minutes and failed level sixteen's play ("the vine begins to grow", 28.8 s after the first block), while this session's referee and plays had the same GPU; played
+  again alone, twice, it held (78 checks of 78, won at 377.1 and 385.3 s). **And of the experiment:** one run an arm, the control the quicker by nine minutes, so it shows nothing
+  for counting the water as a way to build faster and does not show the reverse either; both arms had the score to read, which is itself a count, and a level of the main run,
+  whose vessels latch or stop at one, was not tried.
 - **The grown frame was seen as stills in headless Chromium alone** (2026-12-01: level one on the GPU in windows of 1500 by 900, 1920 by 1080 and 2000 by 1000).
   Not in Safari or Firefox, whose `round()` was not tried; not moving; not on a screen of two device pixels to a CSS pixel; and not with the browser zoomed, where
   no multiple is whole. Fullscreen was left to fit the screen, so on a screen that is no multiple of 480 wide its pixels are uneven, as they were.
