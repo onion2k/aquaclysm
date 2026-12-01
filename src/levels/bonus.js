@@ -1,0 +1,5 @@
+// The bonus levels: levels beside the main run, shown on the title in a section of their own. Nothing in the main run opens or shuts one, and none is counted in
+// the ending's figures. `src/levels/index.js` hands this list on, and `EVERY` there is the main run and these.
+import cascade from './cascade.js';
+
+export const BONUS = [cascade];

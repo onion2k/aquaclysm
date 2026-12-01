@@ -21,7 +21,7 @@ import { returnTable, band } from '../src/returns.js';
 import { CONTROLS } from '../src/input.js';
 import { explore, met } from './reach.mjs';
 import * as kinds from '../src/parts/index.js';
-import { LEVELS, LEVEL_HAS, checkLevel, levelById } from '../src/levels/index.js';
+import { LEVELS, EVERY, LEVEL_HAS, checkLevel, levelById } from '../src/levels/index.js';
 import { SAVE } from '../src/save.js';
 import { loadFound, loadSave } from './bound.js';
 import { cleanSettings, cleanKeys, CONTROLS as KEPT_CONTROLS } from '../src/settings.js';
@@ -586,14 +586,14 @@ function twins() {
   check('a level with its gems swapped is a game of those gems', all(crowd, 'gem').length === 2 && crowd.tally.gems.total === 2 && crowd.parts.indexOf(one(crowd, 'gem')) < crowd.parts.indexOf(one(crowd, 'exit')));
   check('and every part of level one is a kind there is, wired from a part there is', real.parts.every((p) => kinds[p.kind] && (!p.from || real.parts.some((q) => q.id === p.from))) && LEVELS[0].id === 'one');
   // A level is refused as it is made into a game; every one in the registry is made into one here.
-  const built = LEVELS.map((l) => {
+  const built = EVERY.map((l) => {
     try {
       return createGame(buildLevel(l.id)).parts.length > 0;
     } catch (e) {
       return console.log(`     ${e.message}`), false;
     }
   });
-  check('every level in the registry builds into a game', built.every(Boolean), LEVELS.map((l) => l.id).join(', '));
+  check('every level in the registry builds into a game', built.every(Boolean), EVERY.map((l) => l.id).join(', '));
 }
 
 {
@@ -686,6 +686,21 @@ function twins() {
   }
   check('the game, the parts and the proof never read where a level\'s ending comes to rest', blind.length >= 25 && ended.length === 0, ended.slice(0, 6).join('; ') || `${blind.length} files`);
 
+  // How a level is scored, and whether its spilled water comes back, are the page's alone as the ending is: a level's `score` and `spilled` are read
+  // by src/main.js (the readouts, the save, the table of inlets) and the lint, never by the game, the parts or the proof, so that a bonus level's score
+  // can never change what happens in it. A part's own `ctx.score()` (the gems' count) is a call, and is not this.
+  const scored = [];
+  for (const u of blind) {
+    readFileSync(u, 'utf8')
+      .replace(/\/\*[\s\S]*?\*\//g, (c) => c.replace(/[^\n]/g, ' '))
+      .split('\n')
+      .map((l) => l.replace(/(^|\s)\/\/.*$/, ''))
+      .forEach((line, i) => {
+        if (/\.score\b(?!\s*\()|\bscore\s*[:\]]|\bspilled\b/.test(line)) scored.push(`${u.pathname.split('/').slice(-2).join('/')}:${i + 1}: ${line.trim().slice(0, 80)}`);
+      });
+  }
+  check("the game, the parts and the proof never read how a level is scored or whether its spilled water is lost", blind.length >= 25 && scored.length === 0, scored.slice(0, 6).join('; ') || `${blind.length} files`);
+
   // keeps state of its own in a WeakMap, where a copy of the game would not reach it.
   const kept = readdirSync(new URL('parts/', src)).filter((f) => /new WeakMap/.test(readFileSync(new URL(`parts/${f}`, src), 'utf8')));
   check('no rule keeps a part\'s state off the part, where a copy of the game would not reach it', !kept.length, kept.join(', ') || `${readdirSync(new URL('parts/', src)).length} files`);
@@ -762,8 +777,8 @@ function twins() {
 {
   // Every level in the registry gives back all of what a level is, and one that leaves anything
   // out, or splits at a part it does not have, is refused by its name and what it lacks.
-  const problems = LEVELS.flatMap((l) => checkLevel(l, SAVE.splits));
-  check('every level in the registry gives back all of what a level is', LEVELS.length >= 1 && problems.length === 0, problems.join('; ') || `${LEVELS.map((l) => l.id).join(', ')}: ${LEVEL_HAS.join(', ')}`);
+  const problems = EVERY.flatMap((l) => checkLevel(l, SAVE.splits));
+  check('every level in the registry gives back all of what a level is', EVERY.length >= 1 && problems.length === 0, problems.join('; ') || `${EVERY.map((l) => l.id).join(', ')}: ${LEVEL_HAS.join(', ')}`);
   const without = LEVEL_HAS.map((k) => {
     const said = checkLevel({ id: 'short', name: 'Short', build: () => ({ ...one_.build(), [k]: undefined }) }, SAVE.splits);
     return said.length === 1 && said[0].includes('"short"') && said[0].includes(` no ${k}`) ? '' : `${k}: ${said.join(' / ') || 'not refused'}`;
@@ -1342,8 +1357,8 @@ console.log("-- a level's size is the level's own");
   const said = checkLevel(asked);
   check('a level whose tiles and mask are not as long as its size says is refused by name', said.length === 2 && said.every((w) => w.startsWith('level "long"')) && /tiles/.test(said[0]) && /mask/.test(said[1]), said.join(' | '));
   // The tall levels say 64 by 180 (level six is the first); every other is the size a level has when it says nothing.
-  const TALL_LEVELS = ['six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve', 'thirteen', 'fourteen', 'seventeen'];
-  check('and every level there is says its size: 180 by 64, the size a level has when it says nothing, or 64 by 180 for a tall one', LEVELS.every((l) => JSON.stringify(l.build().size) === JSON.stringify(TALL_LEVELS.includes(l.id) ? sizeOf(64, 180) : sizeOf())), LEVELS.map((l) => `${l.id} ${l.build().size?.w} by ${l.build().size?.h}`).join(', '));
+  const TALL_LEVELS = ['six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve', 'thirteen', 'fourteen', 'seventeen', 'cascade'];
+  check('and every level there is says its size: 180 by 64, the size a level has when it says nothing, or 64 by 180 for a tall one', EVERY.every((l) => JSON.stringify(l.build().size) === JSON.stringify(TALL_LEVELS.includes(l.id) ? sizeOf(64, 180) : sizeOf())), EVERY.map((l) => `${l.id} ${l.build().size?.w} by ${l.build().size?.h}`).join(', '));
 }
 
 console.log('-- the liquids: a tag says a source and a liquid, a source names its own, and a reading has five numbers');

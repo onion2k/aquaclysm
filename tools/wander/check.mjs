@@ -23,7 +23,7 @@ import { leak, sound, nograte } from './levels.mjs';
 import { carryPlan, coverage, squareOf, uncarried } from './carry.js';
 import { alongGuard, askedAlong, askedAt, BEYOND, failedSince, leaveAlone, nameOf, openFrom, predictSettle, questionOf, settleSpan, stageIndex, sweepAlong, touchState, visitAlong, watchedStages } from './along.js';
 import { sweepPlaces, sweepOrder, sweepStage, moving, STILL, RUNNING, verdict } from './sweep.js';
-import { LEVELS, checkLevel } from '../../src/levels/index.js';
+import { EVERY, checkLevel } from '../../src/levels/index.js';
 
 let failed = 0;
 const check = (name, ok, detail = '') => {
@@ -693,7 +693,7 @@ const at = (level, x, y) => {
 {
   // `checkLevel` accepts a stage that says `aside: true`, and refuses one whose `aside` is not true
   // or left out. Every level of the registry is whole with its asides marked.
-  const five = LEVELS.find((l) => l.id === 'five');
+  const five = EVERY.find((l) => l.id === 'five');
   const withAside = (aside) => ({ ...five, build: () => {
     const b = five.build();
     b.stages = b.stages.map((s, i) => (i === 1 ? { ...s, aside } : s));
@@ -704,8 +704,8 @@ const at = (level, x, y) => {
   const off = checkLevel(withAside(false));
   check('checkLevel accepts `aside: true`', !yes.length, yes.join(' | '));
   check('and refuses an `aside` that is not true or left out', no.some((w) => /aside/.test(w) && w.includes('"the pipe passing"')) && off.some((w) => /aside/.test(w)), `${no.join(' | ')} / ${off.join(' | ')}`);
-  const all = LEVELS.flatMap((l) => checkLevel(l));
-  check('and every level of the registry is whole with its asides marked', !all.length && LEVELS.every((l) => l.build().stages.some((s) => s.aside === true)), all.join(' | '));
+  const all = EVERY.flatMap((l) => checkLevel(l));
+  check('and every level of the registry is whole with its asides marked', !all.length && EVERY.every((l) => l.build().stages.some((s) => s.aside === true)), all.join(' | '));
 }
 
 process.exit(failed ? 1 : 0);

@@ -52,7 +52,7 @@ import { open } from './browser.mjs';
 import { serve } from '../serve.mjs';
 import { HUD } from '../src/hud.js';
 import { T } from '../src/tuning.js';
-import { LEVELS } from '../src/levels/index.js';
+import { LEVELS, EVERY } from '../src/levels/index.js';
 import { PER_PAGE } from '../src/shell.js';
 
 const from = process.env.PLAYWRIGHT_FROM ?? join(homedir(), 'projects/artshape-game-template/');
@@ -371,7 +371,7 @@ console.log('\n-- a fault, said on a phone: RELOAD is a button of 48 pixels or m
 
 console.log('\n-- no button over the player where they stand at the start of each level');
 for (const size of SIZES) {
-  for (const level of LEVELS) {
+  for (const level of EVERY) {
     for (const [side, inset] of Object.entries(SIDES)) {
       const tool = await phone(size, { level: level.id });
       const { page, read } = tool;
@@ -534,11 +534,25 @@ for (const size of SIZES) {
     };
     // The title: a button for each level a page holds, and the way into the settings.
     const listed = Math.min(LEVELS.length, PER_PAGE);
-    await thumbs(where, 'the title', tool, listed + 1);
+    await thumbs(where, 'the title', tool, listed + 2);
     if (shots && whole) await tool.shot(`${shots}/title-${where}.png`);
     await nothing([[240, 50], [240, 262], [30, 200], [460, 200]]);
     let s = await state();
     check(`${where}: on the title, a tap on nothing does nothing`, s.shell === 'title' && s.chosen === 0, JSON.stringify(s));
+    // The bonus levels: a button at the top right, level with the settings entry at the top left, and a tap on it shows them and then the main run again.
+    const place = await frameOf(page);
+    const bonus = await targetBox(tool, (t) => t.on?.section === true);
+    const gear = await targetBox(tool, (t) => t.on?.settings === 'open');
+    check(`${where}: the bonus button is ${SMALLEST} pixels each way at the least, at the top right of the picture and level with the settings entry`, !!bonus && bonus.width >= SMALLEST && bonus.height >= SMALLEST && bonus.x + bonus.width / 2 > place.frame.x + place.frame.width * 0.8 && Math.abs(bonus.y - gear.y) < 1 && Math.abs(bonus.height - gear.height) < 1, bonus ? boxText(bonus) : 'none');
+    const showing = () => read(() => ({ section: sluice.section, level: sluice.level.id, shell: sluice.shell.state }));
+    await tapOn((t) => t.on?.section === true, 'the bonus button');
+    let sec = await showing();
+    check(`${where}: a tap on it shows the bonus levels, their first level behind the title, and starts nothing`, sec.section === 'bonus' && sec.shell === 'title' && sec.level !== 'one', JSON.stringify(sec));
+    await thumbs(where, 'the bonus levels', tool, 3);
+    if (shots && whole) await tool.shot(`${shots}/title-bonus-${where}.png`);
+    await tapOn((t) => t.on?.section === true, 'the levels button');
+    sec = await showing();
+    check(`${where}: a tap on it again shows the main run, level one behind the title`, sec.section === 'main' && sec.shell === 'title' && sec.level === 'one', JSON.stringify(sec));
     if (whole) {
       // The settings screen from the title, every choice, put back and back.
       await tapOn((t) => t.on?.settings === 'open', 'a way into the settings');
@@ -799,7 +813,7 @@ console.log('\n-- ten levels, made up for the check, paged by thumb');
     let t = await title();
     const first = await listed();
     check(`${where}: ten levels, ${PER_PAGE} shown at once, with an arrow on and none back`, t.levels === 10 && first.join() === '0,1,2,3,4,5' && (await arrows()) === '1', `${t.levels} levels, shown ${first.join()}, arrows ${await arrows()}`);
-    await thumbs(where, 'the title with ten levels', tool, PER_PAGE + 2);
+    await thumbs(where, 'the title with ten levels', tool, PER_PAGE + 3);
     if (shots) await tool.shot(`${shots}/title-ten-${where}.png`);
     // A thumb drawn across the grid turns nothing and starts nothing: there is no drag.
     const cdp = await page.context().newCDPSession(page);
@@ -819,7 +833,7 @@ console.log('\n-- ten levels, made up for the check, paged by thumb');
     t = await title();
     const second = await listed();
     check(`${where}: a tap on the arrow on turns to the next page, choosing nothing, with an arrow back and none on`, t.top === PER_PAGE && t.chosen === 0 && t.state === 'title' && second.join() === '6,7,8,9' && (await arrows()) === '-1', JSON.stringify({ ...t, shown: second, arrows: await arrows() }));
-    await thumbs(where, 'the second page of ten levels', tool, 4 + 2);
+    await thumbs(where, 'the second page of ten levels', tool, 4 + 3);
     if (shots) await tool.shot(`${shots}/title-ten-end-${where}.png`);
     await tapAt(page, await targetBox(tool, (t) => t.on?.level === 7));
     await frames(page);

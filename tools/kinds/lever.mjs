@@ -6,7 +6,7 @@
 //   node tools/kinds/lever.mjs
 import '../steady.mjs';
 import { sheet, maskOf, TILE, W, H, ROCK, levelSize } from '../../src/level.js';
-import { LEVELS } from '../../src/levels/index.js';
+import { EVERY } from '../../src/levels/index.js';
 import { createGame } from '../../src/game.js';
 import { REST } from '../../src/parts/lever.js';
 import { listEvents } from '../../src/game.js';
@@ -260,7 +260,7 @@ console.log('-- the wire, over the five real levels');
   const strays = [];
   let wires = 0;
   let levers = 0;
-  for (const entry of LEVELS) {
+  for (const entry of EVERY) {
     const lv = entry.build();
     const place = placeOf(lv);
     const g = createGame(lv);
@@ -286,7 +286,7 @@ console.log('-- the wire, over the five real levels');
   }
   check('every part that a lever drives has a socket, and a lamp is drawn on it, or the lever says wire: false', missing.length === 0, missing.slice(0, 4).join('; ') || `${wires} wires of ${levers} levers`);
   check('and a lever that says wire: false draws none', strays.length === 0, strays.slice(0, 3).join('; '));
-  check('a level\'s mains are the levers that say so, and no other lever does', LEVELS.every((e) => e.build().parts.filter((p) => p.kind === 'lever' && p.wire === false).every((p) => p.id === 'mains')));
+  check('a level\'s mains are the levers that say so, and no other lever does', EVERY.every((e) => e.build().parts.filter((p) => p.kind === 'lever' && p.wire === false).every((p) => p.id === 'mains')));
 }
 
 console.log('-- the effects');

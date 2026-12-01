@@ -223,6 +223,68 @@ console.log('-- the shell, stepped by hand');
   check('what a run added is what it got that the best before it had not', JSON.stringify(marksAdded({ gems: true, blooms: false, gold: null, medal: false }, { gems: true, blooms: true, gold: null, medal: false })) === '{"gems":false,"blooms":true,"gold":false,"medal":false}');
 }
 
+console.log("-- the shell's two sections: the main run and the bonus levels");
+{
+  // Seventeen in the main run, three bonus levels; the first of each open, the bonus ones as the title would hand them in.
+  const two = (bonus = [true, false, false]) => createShell('title', 17, 4, [...Array(5).fill(true), ...Array(12).fill(false)], false, { levels: 3, chosen: 0, open: bonus });
+  const s = two();
+  check('a shell begins on the main run, with its own chosen level and page, and a bonus section beside it', s.section === 'main' && s.hasBonus && s.chosen === 4 && s.levels === 17 && s.top === 0 && s.focus === 'grid');
+  check('a shell told nothing of a bonus section has none, and no key or touch moves it', ((n) => !n.hasBonus && n.section === 'main' && n.key('ArrowUp') === null && n.switchSection() === false && n.touch({ section: true }) === null && n.chosen === 0)(createShell('title', 3)));
+  check('a touch on the section button asks for it, on the title alone', s.touch({ section: true }) === 'section' && ((p) => p.start() && p.touch({ section: true }) === null)(two()));
+  check("Up from a level that is not on the grid's top row moves up the grid, and from the top row to the section button", JSON.stringify(s.key('ArrowUp')) === '{"choose":2}' && s.choose(2) && JSON.stringify(s.key('ArrowUp')) === '{"choose":0}' && s.choose(0) && JSON.stringify(s.key('ArrowUp')) === '{"focus":"section"}' && JSON.stringify(s.key('KeyW')) === '{"focus":"section"}' && JSON.stringify(s.pad('up')) === '{"focus":"section"}');
+  check("the focus is the shell's to hold, and Enter, Space and the pad's A on the button switch section while an arrow beside it does nothing", s.setFocus('section') && s.focus === 'section' && s.key('Enter') === 'section' && s.key('Space') === 'section' && s.pad('a') === 'section' && s.key('ArrowLeft') === null && s.key('ArrowRight') === null && s.key('KeyA') === null && s.key('ArrowUp') === null && s.pad('left') === null && s.key('KeyB') === null && s.pad('rb') === null);
+  check('Down from the button goes back to the grid, with the chosen level where it was', JSON.stringify(s.key('ArrowDown')) === '{"focus":"grid"}' && JSON.stringify(s.pad('down')) === '{"focus":"grid"}' && s.setFocus('grid') && s.chosen === 0 && s.key('Space') === 'start');
+  check('a level chosen by a touch or a key takes the focus back to the grid', ((n) => n.setFocus('section') && n.choose(1) && n.focus === 'grid')(two()));
+  const b = two();
+  b.choose(9);
+  check('the main run is on its second page, its tenth level chosen', b.top === 6 && b.chosen === 9);
+  check('switching shows the bonus list, its first level open and chosen, its own page', b.switchSection() && b.section === 'bonus' && b.levels === 3 && b.chosen === 0 && b.top === 0 && b.isOpen(0) && !b.isOpen(1) && b.open.join() === 'true,false,false');
+  check('on the bonus list the grid is the bonus list, and NEXT goes no further than its last level', b.choose(2) && !b.onward && ((c) => (c.switchSection(), c.choose(2), c.start(), c.clear(), c.tick(2), c.key('Enter') === 'again' && c.touch('next') === null))(two([true, true, true])));
+  check('it keeps its own chosen level while the main run keeps its tenth', b.chosen === 2 && b.switchSection() && b.section === 'main' && b.chosen === 9 && b.top === 6 && b.levels === 17);
+  check("the main run's locks are what they were: the chosen one is shut, and a level of the bonus list does not open or shut one", !b.isOpen(9) && b.isOpen(4) && b.key('Space') === 'shut');
+  b.setOpen('bonus', [true, true, false]);
+  check("a section's open list is set on its own, and the other's is not moved", b.open.join().startsWith('true,true,true,true,true,false') && b.switchSection() && b.open.join() === 'true,true,false' && b.switchSection());
+  b.open = [...Array(17).fill(true)];
+  check("assigning the shell's open list sets the section shown", b.section === 'main' && b.isOpen(16) && b.switchSection() && !b.isOpen(2) && b.switchSection());
+  check('MENU from a bonus level goes back to the bonus section as it was left, and from a main one to the main', ((n) => (n.switchSection(), n.choose(1), n.start(), n.pause(), n.menu() && n.section === 'bonus' && n.chosen === 1 && n.state === 'title'))(two([true, true, true])) && ((n) => (n.start(), n.pause(), n.menu() && n.section === 'main' && n.chosen === 4))(two()));
+  check('show() puts a section up by name, and refuses one that is not there', ((n) => n.show('bonus') && n.section === 'bonus' && !n.show('bonus') && n.show('main') && !n.show('other') && n.section === 'main')(two()) && !createShell('title', 3).show('bonus'));
+  const asked = createShell('title', 17, 0, null, false, { levels: 3, chosen: 0, open: null }, 'bonus');
+  check("a shell begun on the bonus section is on it, its chosen level the bonus one and the main run's kept", asked.section === 'bonus' && asked.levels === 3 && asked.switchSection() && asked.levels === 17 && asked.chosen === 0);
+  check('starting puts the focus back on the grid', ((n) => (n.setFocus('section'), n.start(), n.focus === 'grid'))(two()));
+}
+
+console.log('-- a score is not a clock: the save, the medal by score');
+{
+  const L = 'cascade';
+  const store = fakeStore();
+  const fresh = loadSave(L, store);
+  check('a level with no record has no score', fresh.best.score === null);
+  const first = saveRun(L, fresh, { time: 60, score: 0.62, splits: [10, 60], gems: 1 }, store);
+  check('a run with a score keeps it, with its clock', first.best.score === 0.62 && first.best.time === 60 && loadSave(L, store).best.score === 0.62);
+  const lower = saveRun(L, first, { time: 30, score: 0.4, splits: [5, 30] }, store);
+  check("a lower score changes nothing, whatever its clock: the score, the clock and the splits kept are the better run's", lower.best.score === 0.62 && lower.best.time === 60 && lower.best.splits.join() === '10,60' && loadSave(L, store).best.time === 60);
+  const higher = saveRun(L, first, { time: 90, score: 0.7, splits: [15, 90] }, store);
+  check('a higher score replaces it, though it is slower', higher.best.score === 0.7 && higher.best.time === 90 && higher.best.splits.join() === '15,90' && loadSave(L, store).best.score === 0.7);
+  const tie = saveRun(L, higher, { time: 80, score: 0.7, splits: [14, 80] }, store);
+  const slowTie = saveRun(L, tie, { time: 85, score: 0.7, splits: [1, 85] }, store);
+  check('on a tie the quicker wins, and a slower tie changes nothing', tie.best.time === 80 && tie.best.splits.join() === '14,80' && slowTie.best.time === 80 && slowTie.best.splits.join() === '14,80');
+  check('a score of nought is a score, and is beaten by any more', ((a) => saveRun(L, a, { time: 50, score: 0.01 }, fakeStore()).best.score === 0.01 && a.best.score === 0)(saveRun(L, loadSave(L, fakeStore()), { time: 70, score: 0 }, fakeStore())));
+  const plain = saveRun('one', loadSave('one', store), { time: 70, gems: 2 }, store);
+  const quick = saveRun('one', plain, { time: 60 }, store);
+  check('a run with no score is as it was: the quicker wins, and no score is kept', plain.best.score === null && quick.best.time === 60 && quick.best.score === null && saveRun('one', quick, { time: 65 }, store).best.time === 60);
+  const rubbish = ['"0.5"', '-0.1', '1.01', 'null', '[0.5]', '{}', 'true', '1e999'].map((v) => loadSave(L, fakeStore({ [SAVE.key]: `{"v":2,"levels":{"cascade":{"time":50,"score":${v}}}}` })).best);
+  check('a score that is not a number from 0 to 1 reads as none, the clock beside it kept', rubbish.every((r) => r.score === null && r.time === 50), rubbish.map((r) => r.score).join());
+  const edge = [0, 1, 0.333].map((v) => loadSave(L, fakeStore({ [SAVE.key]: `{"v":2,"levels":{"cascade":{"time":50,"score":${v}}}}` })).best.score);
+  check('nought, one and a share between are scores', edge.join() === '0,1,0.333');
+  check('a score with no clock is none, as a golden gem with none is not found', loadSave(L, fakeStore({ [SAVE.key]: '{"v":2,"levels":{"cascade":{"score":0.9}}}' })).best.score === null);
+  check('a record that says no score reads exactly as it always did, and the shape is still version 2', loadSave('one', fakeStore({ [SAVE.key]: '{"v":2,"levels":{"one":{"time":50,"gems":4}}}' })).best.time === 50 && JSON.parse(store.getItem(SAVE.key)).v === 2);
+  // The medal by score, from the level's own list.
+  const ladder = [{ name: 'gold', score: 0.9 }, { name: 'silver', score: 0.75 }, { name: 'bronze', score: 0.5 }];
+  const by = (v) => shellModule.medalForScore(v, ladder);
+  check("a score on a medal's line earns it, a hair under earns the next, and under the last is none", by(0.9) === 'gold' && by(0.8999) === 'silver' && by(0.75) === 'silver' && by(0.5) === 'bronze' && by(0.4999) === null && by(1) === 'gold');
+  check('no score, rubbish, or a level with no ladder earns nothing', [null, undefined, NaN, -1, 2, '0.9'].every((v) => by(v) === null) && shellModule.medalForScore(0.9, undefined) === null && shellModule.medalForScore(0.9, [{ name: 'x', score: 'a' }]) === null);
+}
+
 console.log('-- the saved record, read as if anyone had written it');
 {
   const L = 'one';
@@ -1325,8 +1387,9 @@ console.log('-- the menus, by click and by key, on a desk');
   check('a click on nothing on the title does nothing', s.shell === 'title' && s.chosen === 0 && s.level === 'one', JSON.stringify(s));
   const shown = (await targets()).map((t) => JSON.stringify(t.on)).join(' ');
   // A button for each level of the first page (`PER_PAGE` of them), the arrow on to the next page when the registry has more than a page holds, and the settings.
-  const want = [...LEVELS.slice(0, PER_PAGE).map((_, i) => JSON.stringify({ level: i })), ...(LEVELS.length > PER_PAGE ? ['{"page":1}'] : []), '{"settings":"open"}'].join(' ');
-  check('the title draws a button for each level of its first page, the arrow on when there is more than a page, and one for the settings, and nothing else to press', shown === want, shown);
+  // and, with bonus levels in the registry, the button at the top right that goes to them.
+  const want = [...LEVELS.slice(0, PER_PAGE).map((_, i) => JSON.stringify({ level: i })), ...(LEVELS.length > PER_PAGE ? ['{"page":1}'] : []), '{"settings":"open"}', '{"section":true}'].join(' ');
+  check('the title draws a button for each level of its first page, the arrow on when there is more than a page, one for the settings and one for the bonus levels, and nothing else to press', shown === want, shown);
   check('a click on a shut level chooses it and does not start it', (await click((t) => t.on.level === 1)) && ((s = await st()), s.shell === 'title' && s.chosen === 1), JSON.stringify(s));
   check('a click on an open level starts it', (await click((t) => t.on.level === 0)) && ((s = await st()), s.shell === 'playing' && s.level === 'one'), JSON.stringify(s));
 
@@ -1400,6 +1463,161 @@ console.log('-- the menus, by click and by key, on a desk');
   check('a level that says no curtain has no last screen: its run has no `last`, and its panel is the one it always was', built1.curtain === undefined && lastRun.last === null, JSON.stringify(lastRun));
   check('no errors on the last level', last.errors.length === 0, last.errors.join(' | '));
   await last.close();
+}
+
+console.log('-- the bonus levels on the title, on the real registry: by click, by key and by address, and a score is not a clock');
+{
+  const BONUS_IDS = (await import('../src/levels/index.js')).BONUS.map((l) => l.id);
+  const first = BONUS_IDS[0];
+  const waitShell = async (t, seconds) => {
+    const until = (await t.read(() => sluice.shell.clock)) + seconds;
+    while ((await t.read(() => sluice.shell.clock)) < until) await t.page.waitForTimeout(50);
+  };
+  const tool = await open({ mode: 'dry', title: true });
+  const { page, read } = tool;
+  await read(() => localStorage.clear());
+  await page.reload();
+  await page.waitForFunction(() => window.sluice);
+  await page.waitForTimeout(300);
+  const st = () => read(() => ({ shell: sluice.shell.state, level: sluice.level.id, section: sluice.section, chosen: sluice.title.chosen, focus: sluice.title.focus, top: sluice.title.top, time: sluice.game.time }));
+  const targets = () => read(async () => (await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))), sluice.title.targets));
+  const names = async () => (await targets()).map((t) => JSON.stringify(t.on)).join(' ');
+  const clickAt = async (x, y) => {
+    const box = await read(() => { const r = document.getElementById('frame').getBoundingClientRect(); return { x: r.x, y: r.y, k: r.width / 480 }; });
+    await page.mouse.click(box.x + x * box.k, box.y + y * box.k);
+    await new Promise((r) => setTimeout(r, 60));
+  };
+  const click = async (test) => {
+    const t = (await targets()).find(test);
+    if (t) await clickAt(t.x + t.w / 2, t.y + t.h / 2);
+    return !!t;
+  };
+  const key = async (k) => (await page.keyboard.press(k), await page.waitForTimeout(60));
+  // How many pixels of one colour the readouts hold in a box.
+  const inks = (box, hex) => read(([box, hex]) => {
+    const rgb = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+    const d = document.getElementById('hud').getContext('2d').getImageData(box.x, box.y, box.w, box.h).data;
+    let n = 0;
+    for (let i = 0; i < d.length; i += 4) n += d[i] === rgb[0] && d[i + 1] === rgb[1] && d[i + 2] === rgb[2] && d[i + 3] === 255 ? 1 : 0;
+    return n;
+  }, [box, hex]);
+  const RED = (await import('../src/palette.js')).C.red;
+  // The vessel's share, set from the page: dry sensors read nought, so the part's sensor is written (with a first look to learn what a whole vessel holds).
+  const share = (v) => read(async (v) => {
+    const part = sluice.game.byId.vessel;
+    const at = part.slot * 4;
+    sluice.sensors[at] = 100;
+    await new Promise((r) => setTimeout(r, 120));
+    const whole = 100 / part.out;
+    sluice.sensors[at] = v * whole;
+    await new Promise((r) => setTimeout(r, 120));
+    return part.out;
+  }, v);
+
+  let s = await st();
+  check('the title opens on the main run with a button at the top right for the bonus levels, and the main run as it was: one chosen, the others shut', s.section === 'main' && s.shell === 'title' && s.level === 'one' && (await names()).endsWith('{"section":true}') && (await read(() => sluice.title.open)).join() === `true${',false'.repeat(LEVELS.length - 1)}`);
+  const entry = (await targets()).find((t) => t.on.section);
+  check('the button is at the top right, level with the settings entry and clear of the name and of every level button', entry.x + entry.w > 440 && entry.y < 10 && entry.y + entry.h < 50 && (await targets()).filter((t) => !t.on.section && t.x < entry.x + entry.w && entry.x < t.x + t.w && t.y < entry.y + entry.h && entry.y < t.y + t.h).length === 0, JSON.stringify(entry));
+  await key('ArrowRight');
+  s = await st();
+  check('a level of the main run chosen (a shut one, as the title lets it be)', s.chosen === 1 && s.level === 'two');
+  check('a click on the button shows the bonus levels: the first open, chosen, its level behind the title, no arrows, and a button back', (await click((t) => t.on.section)) && ((s = await st()), s.section === 'bonus' && s.chosen === 0 && s.level === first && s.shell === 'title') && (await names()) === '{"level":0} {"settings":"open"} {"section":true}', `${JSON.stringify(s)} ${await names()}`);
+  check('the bonus list is open from the start, whatever the main run has cleared', (await read(() => sluice.title.open)).join() === 'true' && (await read(() => sluice.title.cleared)).join() === 'false');
+  check('and a click on it again shows the main run as it was left: the second level chosen on the first page, its level behind the title', (await click((t) => t.on.section)) && ((s = await st()), s.section === 'main' && s.chosen === 1 && s.top === 0 && s.level === 'two'), JSON.stringify(s));
+  await key('ArrowLeft');
+  await key('ArrowUp');
+  s = await st();
+  check('Up from the top row of the grid puts the highlight on the button, and the level chosen stays', s.focus === 'section' && s.chosen === 0 && s.level === 'one', JSON.stringify(s));
+  await key('ArrowRight');
+  await key('ArrowLeft');
+  s = await st();
+  check('an arrow beside it does nothing', s.focus === 'section' && s.section === 'main' && s.shell === 'title');
+  await key('Enter');
+  s = await st();
+  check('Enter on it shows the bonus levels, and the highlight stays on it for Enter to go back', s.section === 'bonus' && s.focus === 'section' && s.level === first && s.shell === 'title', JSON.stringify(s));
+  await key('Space');
+  s = await st();
+  check('Space on it goes back to the main run', s.section === 'main' && s.focus === 'section' && s.level === 'one', JSON.stringify(s));
+  await key('KeyB');
+  check('B on the title does nothing, on the button too', (await st()).shell === 'title' && (await st()).section === 'main');
+  await key('Enter');
+  await key('ArrowDown');
+  s = await st();
+  check('Down from the button goes back to the grid, on the bonus levels', s.focus === 'grid' && s.section === 'bonus' && s.chosen === 0, JSON.stringify(s));
+  await key('Enter');
+  s = await st();
+  check(`Enter on the first bonus level plays it (${first})`, s.shell === 'playing' && s.level === first && s.section === 'bonus', JSON.stringify(s));
+  const scoreOne = await read(() => ({ score: sluice.score, level: sluice.level.id }));
+  check('a level that is scored has a score now (nought with no liquid), and one that is not has none', scoreOne.score === 0 && (await read(() => sluice.use('one'))) === undefined && (await read(() => sluice.score)) === null && (await read(() => sluice.section)) === 'main');
+  await read((id) => sluice.use(id), first);
+  check('sluice.use plays a bonus level by its id, and shows its section', (await st()).level === first && (await st()).section === 'bonus');
+  // Spilled water: the liquid is laid with a table of inlets (where drained water comes back) in every level but one that says `spilled: 'lost'`.
+  check("a level that says `spilled: 'lost'` hands the liquid no table of inlets, so what drains is gone, and every other level does", (await read(() => sluice.kept.take().then((k) => k.sources.length))) === 0 && (await read(() => sluice.use('one') ?? sluice.kept.take().then((k) => k.sources.length))) > 0);
+  await read((id) => sluice.use(id), first);
+  await read(() => sluice.start());
+  await tool.waitGame(0.3);
+  // The readouts: WATER and its percentage, in the top row, where the score says so and nowhere else.
+  const row = { x: 70, y: 5, w: 200, h: 9 };
+  await share(0);
+  const none = await inks(row, (await import('../src/palette.js')).C.sky);
+  const water = await share(0.62);
+  const some = await inks(row, (await import('../src/palette.js')).C.sky);
+  check('in play the score follows the vessel (sluice.score) and the readouts say WATER and a percentage for it', Math.abs((await read(() => sluice.score)) - 0.62) < 1e-6 && Math.abs(water - 0.62) < 1e-6 && none > 0 && some !== none, `score ${await read(() => sluice.score)}, ${none} then ${some} pixels of the readout's colour`);
+  await read(() => sluice.use('one'));
+  await read(() => sluice.start());
+  await tool.waitGame(0.3);
+  const bare = await inks(row, (await import('../src/palette.js')).C.sky);
+  check('a level that is not scored has no such readout: fewer pixels of its colour in the top row', bare < none, `${bare} against ${none}`);
+  await read((id) => sluice.use(id), first);
+  await read(() => sluice.start());
+
+  // A run of the bonus level to its exit with a score: 0.8 is a silver, its best is that score, and there is no NEXT after the last bonus level.
+  const winWith = async (v) => {
+    await tool.waitGame(0.3);
+    await share(v);
+    const exit = await read(() => sluice.game.parts.find((p) => p.kind === 'exit'));
+    await tool.teleport(exit.x + 4, exit.y + 10);
+    await tool.waitFor(() => sluice.shell.state === 'cleared', 2);
+    await waitShell(tool, SHELL.clearedHold + 0.2);
+    return read(() => ({ run: { score: sluice.run.score, medal: sluice.run.medal, best: sluice.run.best, time: sluice.run.time, next: sluice.run.next, prev: sluice.run.prev.score }, best: sluice.save.best, raw: JSON.parse(localStorage.getItem('sluice.save.v2')).levels }));
+  };
+  let won = await winWith(0.8);
+  check('a run that reaches the exit keeps its score, its medal by score (silver for 0.8) and that it is the best', Math.abs(won.run.score - 0.8) < 1e-6 && won.run.medal === 'silver' && won.run.best === true && won.run.next === null && won.run.prev === null, JSON.stringify(won.run));
+  check('the save has the score and the clock together, version 2 still, and no other level touched', Math.abs(won.best.score - 0.8) < 1e-6 && won.best.time === won.run.time && Math.abs(won.raw[first].score - 0.8) < 1e-6 && Object.keys(won.raw).join() === first, JSON.stringify(won.raw[first]).slice(0, 100));
+  check('the cleared panel offers AGAIN and MENU and no NEXT, the last of the bonus levels', (await names()) === '"again" "menu"', await names());
+  await click((t) => t.on === 'again');
+  won = await winWith(0.5);
+  check('a lower score changes nothing: not the best, the score and the clock as they were', won.run.best === false && Math.abs(won.best.score - 0.8) < 1e-6 && won.run.medal === 'bronze' && won.raw[first].time === won.best.time, JSON.stringify(won.run));
+  await click((t) => t.on === 'again');
+  won = await winWith(0.95);
+  check('a higher score is the new best, gold, and replaces it', won.run.best === true && won.run.medal === 'gold' && Math.abs(won.best.score - 0.95) < 1e-6 && Math.abs(won.run.prev - 0.8) < 1e-6, JSON.stringify(won.run));
+  await click((t) => t.on === 'menu');
+  await page.waitForTimeout(150);
+  s = await st();
+  check('MENU from a bonus level goes back to the bonus levels, that level chosen and reset behind the title', s.shell === 'title' && s.section === 'bonus' && s.level === first && s.chosen === 0 && s.time === 0, JSON.stringify(s));
+  const button = (await targets()).find((t) => Number.isInteger(t.on.level));
+  const box = { x: button.x + 2, y: button.y + 2, w: button.w - 4, h: button.h - 4 };
+  check("the title's button for it shows the gold medal (a red ribbon is gold's alone) and the best score, where a main level shows its clock", (await inks(box, RED)) > 0);
+  await click((t) => t.on.section);
+  check('the main run is as it was: only the first level open, none cleared by a bonus level, and the main grid has no medal', (await read(() => sluice.title.open)).join() === `true${',false'.repeat(LEVELS.length - 1)}` && (await read(() => sluice.title.cleared)).every((c) => c === false) && (await st()).section === 'main');
+  check('no errors with the bonus levels', tool.errors.length === 0, tool.errors.join(' | '));
+  await tool.close();
+
+  // By address: `?level=<bonus id>` opens the title on the bonus levels with that level chosen.
+  const addressed = await open({ mode: 'dry', title: true, level: first });
+  const at = await addressed.read(() => ({ section: sluice.section, shell: sluice.shell.state, level: sluice.level.id, chosen: sluice.title.chosen, open: sluice.title.open, levels: sluice.levels }));
+  check('?level=<a bonus level> opens the title on the bonus levels with it chosen and open, and sluice.levels is still the main run', at.section === 'bonus' && at.shell === 'title' && at.level === first && at.chosen === 0 && at.open.join() === 'true' && at.levels.length === LEVELS.length && !at.levels.includes(first), JSON.stringify(at));
+  await addressed.page.keyboard.press('Enter');
+  await addressed.waitGame(0.3);
+  await addressed.page.keyboard.press('Escape');
+  await addressed.page.keyboard.press('KeyQ');
+  await addressed.page.waitForTimeout(150);
+  const back = await addressed.read(() => ({ section: sluice.section, shell: sluice.shell.state, level: sluice.level.id }));
+  check('MENU from it (Q on the pause) is the bonus levels again', back.section === 'bonus' && back.shell === 'title' && back.level === first, JSON.stringify(back));
+  await addressed.close();
+  const named = await open({ mode: 'dry', title: true, level: 'three' });
+  check('?level=<a main level> opens the main run with it chosen and open, as it did', await named.read(() => sluice.section === 'main' && sluice.title.chosen === 2 && sluice.title.open[2] === true && sluice.title.open[1] === false));
+  await named.close();
 }
 
 console.log("-- Sluice cleared: the last screen, the whole game's, in place of the panel");
