@@ -189,6 +189,8 @@ export const beats = [
       check('the exit is walked into and ends the run', out.met, `${JSON.stringify(await where())} after ${f1(out.t)}s`);
       const run = await read(() => ({ score: sluice.run?.score ?? null, shell: sluice.shell.state }));
       check('and the run carries the score it left with', run.score !== null && run.score >= 0.95, JSON.stringify(run));
+      await waitGame(3);
+      await shot('2-cleared');
       check('no flight, walk or drive of the beat ran out of its time', ran.out === 0, `${ran.out} did`);
     },
   },

@@ -1,6 +1,6 @@
 # Bonus Levels, and a first one: a tankful of water to a funnel
 
-State: building: agreed 2026-12-01; parts 0, A and B in hand.
+State: built: parts 0, A, B and C done on 2026-12-01; D, the last, is the user's (they play it).
 
 Agreed by the user on 2026-12-01 in plan mode. The clock of each part is kept at the foot, since the level is also an experiment in what the hardening taught.
 
@@ -101,10 +101,10 @@ what the quick check gains (one more level's proof) is said in seconds.
 
 ## Parts, in order, each with its check and its clock (start and end noted in `plans/bonus.md`)
 
-- [ ] **0. The plan in the repo** (`plans/bonus.md`, `State:` line, these boxes), on a branch
+- [x] **0. The plan in the repo** (`plans/bonus.md`, `State:` line, these boxes), on a branch
   `bonus`; and a skeleton `src/levels/cascade.js` (tank, valve, vessel, exit, stages) that the
   proof passes as a made-up level, so both parts below can start.
-- [ ] **A. The section and the score** — the `builder` agent (Sonnet) in a worktree cut from
+- [x] **A. The section and the score** — the `builder` agent (Sonnet) in a worktree cut from
   `bonus`; it does not touch `cascade.js` or its play. Checks first, seen failing:
   `tools/house.mjs` (shell: sections, focus, the button's targets; in the page: bonus grid,
   `?level=cascade`, MENU; save: the score rule; cleared panel), `tools/phone.mjs` (the
@@ -115,7 +115,7 @@ what the quick check gains (one more level's proof) is said in seconds.
   `land.mjs`, `touched.js`, `kinds/lever.mjs`. Files: `src/levels/index.js`, `bonus.js`,
   `src/shell.js`, `src/hud.js`, `src/main.js`, `src/save.js`. Test API: `sluice.section`,
   `sluice.score`, `sluice.title.section`.
-- [ ] **B. The level, by this session, timed step by step** (the experiment):
+- [x] **B. The level, by this session, timed step by step** (the experiment):
   1. boxes first: `rooms` in `tools/plays/cascade.mjs` for the tank, each shaft, tunnel and
      waste, the funnel and the vessel;
   2. first pour in a lab (`openLab` with the level's file), every particle placed at 5, 15,
@@ -126,7 +126,7 @@ what the quick check gains (one more level's proof) is said in seconds.
      criteria 3 and 4, seen failing with a block left out and with `spilled` taken off;
   5. medals by score from what five plays read; `node tools/water.mjs --level cascade` for
      ten minutes after the pour (nothing moves); `node tools/wander.mjs --level cascade`.
-- [ ] **C. Together:** merge A into `bonus`, `npm run land` (the GPU), Cascade once on the CPU
+- [x] **C. Together:** merge A into `bonus`, `npm run land` (the GPU), Cascade once on the CPU
   adapter, pictures of the title, the bonus grid, the level and the cleared panel at 960 by
   540 and `--phone --size 844x390`; `CLAUDE.md` (the persisted shape, the test API, the title,
   a level's `score` and `spilled`, what is not held); merge to `main`, push, read the live
@@ -151,4 +151,12 @@ cost, not what every level will.
 | B3 | 10:24 | 10:25 | the vessel sized to the jar's lower eight rows; three pours read 1.000; the gems moved off the wall picture |
 | B4 | 10:25 | 10:29 | the play written and run: three of its flights mended, then three plays alike (won at 47.9 s); the lost-water checks seen to fail with the water coming back |
 | B5 | 10:29 | 10:32 | ten minutes counted after a pour: nothing moves from 30 s on |
+| A | 10:22 | 11:07 | the builder's, in a worktree beside B: the section, the score, the save, the tools' `EVERY`, their checks (about ten of the 45 minutes the quick check) |
+| C | 11:08 | | A merged into `bonus`; the play through the real page (26 checks of 26, won at 47.8 s); the hunt, the kept count, a play on the CPU adapter, the words, the landing run |
+
+**What the clock says.** The level, from its first tile to a counted and played level, took thirteen minutes of this session's wall clock (10:19 to 10:32), three of them a
+ten-minute count; the section and the score took the builder 45. Levels two to five took their builders 68 minutes to four hours (`plans/faster-levels.md`). It is one level, and a
+plain one: three copies of a gutter that levels six and eleven had measured, no new kind, no shape that had to be tried twice, and a score that is all or nothing. So it shows what
+the method costs when nothing surprises: the boxes before the first pour, each thing short poured at once, the vessel sized from a count and the play run from a lab page were each
+a minute or two. It does not show what a level with a new mechanism costs, where the hours have always gone.
 
