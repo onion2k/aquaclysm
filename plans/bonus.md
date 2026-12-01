@@ -152,7 +152,7 @@ cost, not what every level will.
 | B4 | 10:25 | 10:29 | the play written and run: three of its flights mended, then three plays alike (won at 47.9 s); the lost-water checks seen to fail with the water coming back |
 | B5 | 10:29 | 10:32 | ten minutes counted after a pour: nothing moves from 30 s on |
 | A | 10:22 | 11:07 | the builder's, in a worktree beside B: the section, the score, the save, the tools' `EVERY`, their checks (about ten of the 45 minutes the quick check) |
-| C | 11:08 | | A merged into `bonus`; the play through the real page (26 checks of 26, won at 47.8 s); the hunt, the kept count, a play on the CPU adapter, the words, the landing run |
+| C | 11:08 | 12:24 | A merged into `bonus`; the play through the real page (25 checks of 25, won at 47.8 s); the hunt, the kept count, a play on the CPU adapter, the words (to 11:13); then the landing run, 70 min 56 s, all 44 of its checks held, Cascade's play among them (24 s) |
 
 **What the clock says.** The level, from its first tile to a counted and played level, took thirteen minutes of this session's wall clock (10:19 to 10:32), three of them a
 ten-minute count; the section and the score took the builder 45. Levels two to five took their builders 68 minutes to four hours (`plans/faster-levels.md`). It is one level, and a
