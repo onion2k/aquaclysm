@@ -35,9 +35,14 @@
         display: grid;
         place-items: center;
       }
+      /* On a desk the frame grows with the window by whole multiples of the game's own 480 by 270 and by nothing between (the
+         user's choice, 2026-12-01, over fitting the window): 960 wide, then 1,440, then 1,920, so that every pixel of the game is
+         as many of the screen's as the one beside it, and what is left over is bars. Under 960 it fits the window, as it always
+         did. The first width is all a browser without round() reads, and is the frame as it was. tools/house.mjs holds the sizes. */
       #frame {
         position: relative;
         width: min(960px, 100vw, calc(100dvh * 16 / 9));
+        width: max(min(960px, 100vw, calc(100dvh * 16 / 9)), round(down, min(100vw, calc(100dvh * 16 / 9)), 480px));
         aspect-ratio: 16 / 9;
         background: #1a1c2c;
         outline: 2px solid #333c57;
