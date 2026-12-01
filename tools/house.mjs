@@ -1469,6 +1469,9 @@ console.log('-- the bonus levels on the title, on the real registry: by click, b
 {
   const BONUS_IDS = (await import('../src/levels/index.js')).BONUS.map((l) => l.id);
   const first = BONUS_IDS[0];
+  const last = BONUS_IDS.at(-1);
+  // What the bonus grid says is open with nothing cleared: the first, and no other.
+  const SHUT_BUT_FIRST = `true${',false'.repeat(BONUS_IDS.length - 1)}`;
   const waitShell = async (t, seconds) => {
     const until = (await t.read(() => sluice.shell.clock)) + seconds;
     while ((await t.read(() => sluice.shell.clock)) < until) await t.page.waitForTimeout(50);
@@ -1521,8 +1524,8 @@ console.log('-- the bonus levels on the title, on the real registry: by click, b
   await key('ArrowRight');
   s = await st();
   check('a level of the main run chosen (a shut one, as the title lets it be)', s.chosen === 1 && s.level === 'two');
-  check('a click on the button shows the bonus levels: the first open, chosen, its level behind the title, no arrows, and a button back', (await click((t) => t.on.section)) && ((s = await st()), s.section === 'bonus' && s.chosen === 0 && s.level === first && s.shell === 'title') && (await names()) === '{"level":0} {"settings":"open"} {"section":true}', `${JSON.stringify(s)} ${await names()}`);
-  check('the bonus list is open from the start, whatever the main run has cleared', (await read(() => sluice.title.open)).join() === 'true' && (await read(() => sluice.title.cleared)).join() === 'false');
+  check('a click on the button shows the bonus levels: a button for each, the first chosen, its level behind the title, no arrows, and a button back', (await click((t) => t.on.section)) && ((s = await st()), s.section === 'bonus' && s.chosen === 0 && s.level === first && s.shell === 'title') && (await names()) === `${BONUS_IDS.map((_, i) => `{"level":${i}}`).join(' ')} {"settings":"open"} {"section":true}`, `${JSON.stringify(s)} ${await names()}`);
+  check('the first bonus level is open from the start, whatever the main run has cleared, and each after it is shut until the one before it is cleared', (await read(() => sluice.title.open)).join() === SHUT_BUT_FIRST && (await read(() => sluice.title.cleared)).every((c) => c === false), `${await read(() => sluice.title.open)}`);
   check('and a click on it again shows the main run as it was left: the second level chosen on the first page, its level behind the title', (await click((t) => t.on.section)) && ((s = await st()), s.section === 'main' && s.chosen === 1 && s.top === 0 && s.level === 'two'), JSON.stringify(s));
   await key('ArrowLeft');
   await key('ArrowUp');
@@ -1584,7 +1587,7 @@ console.log('-- the bonus levels on the title, on the real registry: by click, b
   let won = await winWith(0.8);
   check('a run that reaches the exit keeps its score, its medal by score (silver for 0.8) and that it is the best', Math.abs(won.run.score - 0.8) < 1e-6 && won.run.medal === 'silver' && won.run.best === true && won.run.next === null && won.run.prev === null, JSON.stringify(won.run));
   check('the save has the score and the clock together, version 2 still, and no other level touched', Math.abs(won.best.score - 0.8) < 1e-6 && won.best.time === won.run.time && Math.abs(won.raw[first].score - 0.8) < 1e-6 && Object.keys(won.raw).join() === first, JSON.stringify(won.raw[first]).slice(0, 100));
-  check('the cleared panel offers AGAIN and MENU and no NEXT, the last of the bonus levels', (await names()) === '"again" "menu"', await names());
+  check('the cleared panel offers AGAIN and MENU, and NEXT only where a bonus level comes after this one', (await names()) === (first === last ? '"again" "menu"' : '"next" "again" "menu"'), await names());
   await click((t) => t.on === 'again');
   won = await winWith(0.5);
   check('a lower score changes nothing: not the best, the score and the clock as they were', won.run.best === false && Math.abs(won.best.score - 0.8) < 1e-6 && won.run.medal === 'bronze' && won.raw[first].time === won.best.time, JSON.stringify(won.run));
@@ -1600,13 +1603,27 @@ console.log('-- the bonus levels on the title, on the real registry: by click, b
   check("the title's button for it shows the gold medal (a red ribbon is gold's alone) and the best score, where a main level shows its clock", (await inks(box, RED)) > 0);
   await click((t) => t.on.section);
   check('the main run is as it was: only the first level open, none cleared by a bonus level, and the main grid has no medal', (await read(() => sluice.title.open)).join() === `true${',false'.repeat(LEVELS.length - 1)}` && (await read(() => sluice.title.cleared)).every((c) => c === false) && (await st()).section === 'main');
+  if (first !== last) {
+    // NEXT from a bonus level is the next bonus level, never the main run, and the last of the section offers none.
+    for (let i = 0; i < BONUS_IDS.length - 1; i++) {
+      await read((id) => sluice.use(id), BONUS_IDS[i]);
+      await read(() => sluice.start());
+      await winWith(0.3);
+      await click((t) => t.on === 'next');
+      await page.waitForTimeout(150);
+      s = await st();
+      check(`NEXT from a bonus level (${BONUS_IDS[i]}) plays the bonus level after it (${BONUS_IDS[i + 1]})`, s.shell === 'playing' && s.level === BONUS_IDS[i + 1] && s.section === 'bonus', JSON.stringify(s));
+    }
+    await winWith(0.6);
+    check(`and the cleared panel of the last bonus level (${last}) offers AGAIN and MENU and no NEXT`, (await names()) === '"again" "menu"', await names());
+  }
   check('no errors with the bonus levels', tool.errors.length === 0, tool.errors.join(' | '));
   await tool.close();
 
   // By address: `?level=<bonus id>` opens the title on the bonus levels with that level chosen.
   const addressed = await open({ mode: 'dry', title: true, level: first });
   const at = await addressed.read(() => ({ section: sluice.section, shell: sluice.shell.state, level: sluice.level.id, chosen: sluice.title.chosen, open: sluice.title.open, levels: sluice.levels }));
-  check('?level=<a bonus level> opens the title on the bonus levels with it chosen and open, and sluice.levels is still the main run', at.section === 'bonus' && at.shell === 'title' && at.level === first && at.chosen === 0 && at.open.join() === 'true' && at.levels.length === LEVELS.length && !at.levels.includes(first), JSON.stringify(at));
+  check('?level=<a bonus level> opens the title on the bonus levels with it chosen and open, and sluice.levels is still the main run', at.section === 'bonus' && at.shell === 'title' && at.level === first && at.chosen === 0 && at.open.join() === SHUT_BUT_FIRST && at.levels.length === LEVELS.length && !at.levels.includes(first), JSON.stringify(at));
   await addressed.page.keyboard.press('Enter');
   await addressed.waitGame(0.3);
   await addressed.page.keyboard.press('Escape');
