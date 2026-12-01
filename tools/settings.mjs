@@ -790,7 +790,9 @@ for (const motion of ['still', 'full']) {
     requestAnimationFrame(tick);
   });
   await tool.teleport(exit.x + 4, exit.y + 10);
-  const foot = await read(() => ({ x: sluice.camera.x, y: sluice.camera.y }));
+  // The foot is the exit's own place, not a look at the view after the set-down: the win comes a step after it, and with still the view is cut in
+  // that step, so a look 20 ms late read the end of the climb as the foot (y 5 for 1,164.5) and the check under it failed with nothing wrong.
+  const foot = { x: exit.x, y: exit.y };
   await tool.waitFor(() => sluice.shell.state !== 'playing', 3);
   if (motion === 'still') {
     await tool.page.waitForFunction(() => window.__views.length >= 12, null, { timeout: 5000 }).catch(() => {});
