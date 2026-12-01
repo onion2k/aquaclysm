@@ -114,7 +114,7 @@ const overlaps = (p, r) => p.x < r.x + r.w && p.x + T.playerW > r.x && p.y < r.y
 
 // `from` puts the player somewhere other than the start before the search begins. `kinds` is
 // every kind there is, unless a check hands it others besides, as `createGame` takes them.
-export function explore(level, { worked, reach, not, from = null, holds = [], put = {} }, kinds = KINDS, seed = 7) {
+export function explore(level, { worked, reach, not, from = null, holds = [], put = {} }, kinds = KINDS, seed = 7, { least = 0 } = {}) {
   const { g, sensors, seen, feel } = stage(level, kinds, worked, holds, put);
   const tick = (input) => {
     feel();
@@ -122,7 +122,7 @@ export function explore(level, { worked, reach, not, from = null, holds = [], pu
   };
   if (from) Object.assign(g.player, from, { vx: 0, vy: 0 });
   for (let i = 0; i < 30; i++) tick({});
-  const { found, visited, ways, does, began } = search(g, tick, kinds, { watch: [...reach, ...not], seed });
+  const { found, visited, ways, does, began } = search(g, tick, kinds, { watch: [...reach, ...not], seed, least });
 
   // Nowhere to be stuck: from every resting place, through others, the player can still do all
   // that could be done from where the search began: every goal, but those the stage has worked
@@ -145,8 +145,23 @@ export function explore(level, { worked, reach, not, from = null, holds = [], pu
   found.stuck = lost.map((k) => visited.get(k).p);
   // What each place it is stuck at can no longer do, for whoever has to find out why.
   found.places = visited;
+  // Every way found from one resting place to another, by their keys, and where the search began, for a tool that asks what can be come back to (tools/novice/).
+  found.ways = ways;
+  found.began = began;
   found.lost = lost.map((k) => ({ x: Math.round(visited.get(k).p.x), y: Math.round(visited.get(k).p.y), lost: all.filter((w) => !does.get(k).has(w)) }));
   return found;
+}
+
+// The game of a stage and its step, and a way to put a kept place back into it, for a tool that flies in it itself (tools/novice/): nothing of a search. A place
+// kept by `explore` (`found.places`) is put back with `put(place.s)`.
+export function bench(level, { worked = [], holds = [], put = {} } = {}, kinds = KINDS) {
+  const { g, sensors, seen, feel } = stage(level, kinds, worked, holds, put);
+  const tick = (input) => {
+    feel();
+    step(g, input, sensors, seen, dt);
+  };
+  for (let i = 0; i < 30; i++) tick({});
+  return { g, tick, take: () => snapshot(g), put: (s) => (restore(g, s), (g.won = false)) };
 }
 
 // The search itself, from wherever `g` stands once it has settled, stepped by `tick`: from every
@@ -159,7 +174,9 @@ export function explore(level, { worked, reach, not, from = null, holds = [], pu
 // `places` are targets that are places (`rest` and `past`, as a stage's are), each touched by its
 // `say` once met; a part watched is touched by its id once its `out` has risen, so that `wanted`
 // may name a part that is no goal (a gift's plinth) and a place. A stage asks for neither.
-function search(g, tick, kinds, { watch = [], seed = 7, trials = 50, wanted = null, places = [] }) {
+// `least` is the fewest steps a random flight holds its controls before changing them: nought leaves the flights the very ones they were, and tools/novice/ asks for
+// a person's (a hold of the jet is seldom shorter than a fifth of a second).
+function search(g, tick, kinds, { watch = [], seed = 7, trials = 50, wanted = null, places = [], least = 0 }) {
   const kindOf = (part) => kinds[part.kind];
   const rnd = mulberry32(seed);
   // What the player must never lose the way to: every part whose kind says so.
@@ -265,7 +282,7 @@ function search(g, tick, kinds, { watch = [], seed = 7, trials = 50, wanted = nu
         if (trial < fixed.length) input = fixed[trial]();
         else if (dive < dives) input = diving[dive]();
         else if (hold-- <= 0) {
-          hold = 4 + Math.floor(rnd() * 30);
+          hold = Math.max(least, 4 + Math.floor(rnd() * 30));
           const d = rnd();
           input = { left: d < 0.35, right: d > 0.55, jet: rnd() < 0.55 };
           // The down burn is drawn only where it can matter, so that elsewhere the flights are
