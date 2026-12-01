@@ -3,9 +3,21 @@
 // It is geometry: whether a picture is understood is a person's to say.
 import { TILE } from '../../src/level.js';
 import { T } from '../../src/tuning.js';
-import { CAM, viewAt } from '../../src/camera.js';
+import { CAM } from '../../src/camera.js';
 import { PICTURES } from '../../src/pictures/mural.js';
 import { midOf } from './hands.js';
+
+// Where the view comes to rest on a player standing still at `p` (their top left) and facing `facing` (1, -1, or 0 for neither): the corner and size of a view in
+// a level of `size`. It is what the camera's `follow` settles to (src/camera.js), said without a camera; tools/novice/check.mjs holds it against the live one.
+export function viewAt(p, size, { facing = 0, viewW = 480, viewH = 270 } = {}) {
+  const hold = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+  return {
+    x: hold(p.x + T.playerW / 2 - viewW / 2 + facing * CAM.leadFacing, 0, Math.max(0, size.pxW - viewW)),
+    y: hold(p.y + T.playerH / 2 - viewH * CAM.anchorY, 0, Math.max(0, size.pxH - viewH)),
+    w: viewW,
+    h: viewH,
+  };
+}
 
 const share = (r, v) => {
   const w = Math.max(0, Math.min(r.x + r.w, v.x + v.w) - Math.max(r.x, v.x));

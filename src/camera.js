@@ -48,18 +48,6 @@ const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v);
 
 // `size` is the level's (`level.size`), asked for: a camera that stops at the edges of another size of level
 // would show what is not there. `reset(size)` hands it another level's, as a new level begins.
-// Where the view comes to rest on a player standing still at `p` (their top left) and facing `facing` (1, -1, or 0 for neither): the corner and size of a view
-// `viewW` by `viewH` in a level of `size`. It is what `follow` settles to, said without a camera, for a tool that asks what a player can see from a place.
-export function viewAt(p, size, { facing = 0, viewW = 480, viewH = 270 } = {}) {
-  const hold = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
-  return {
-    x: hold(p.x + T.playerW / 2 - viewW / 2 + facing * CAM.leadFacing, 0, Math.max(0, size.pxW - viewW)),
-    y: hold(p.y + T.playerH / 2 - viewH * CAM.anchorY, 0, Math.max(0, size.pxH - viewH)),
-    w: viewW,
-    h: viewH,
-  };
-}
-
 export function createCamera(viewW, viewH, size) {
   let maxX = 0;
   let maxY = 0;

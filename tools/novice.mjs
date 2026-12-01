@@ -32,11 +32,18 @@ export function novice(level) {
   const standKeys = new Set();
   let left = 0;
   const slips = [];
+  // A planned place is the player's only if nothing stands in it in any stage: a gate's cells, listed so that the rules' flood takes them as shut, are free
+  // once their gate is open, and are still no place a player sets a block.
+  const each = level.stages.map((stage) => hands(level, stage));
+  const count = new Map();
+  for (const h of each) for (const o of h.points) count.set(o.point.join(','), (count.get(o.point.join(',')) ?? 0) + 1);
+  const whole = level.parts.find((p) => p.kind === 'block')?.plan.flat().length ?? 0;
+  left = whole - [...count.values()].filter((n) => n === each.length).length;
   level.stages.forEach((stage, i) => {
-    const h = hands(level, stage);
-    left = Math.max(left, h.left);
+    const h = each[i];
     rests.push(...h.rests);
     for (const o of h.points) {
+      if (count.get(o.point.join(',')) !== each.length) continue;
       const k = o.point.join(',');
       const was = byPoint.get(k) ?? { point: o.point, stands: [], tried: [], passing: [] };
       was.stands.push(...o.stands.map((t) => ({ ...t, stage: stage.name })));

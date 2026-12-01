@@ -5,7 +5,8 @@ import { novice } from '../novice.mjs';
 import { madeUp, POINT } from './levels.js';
 import { holdsOf, partOf, HUMAN } from './human.js';
 import { bench } from '../reach.mjs';
-import { createCamera, viewAt } from '../../src/camera.js';
+import { createCamera } from '../../src/camera.js';
+import { viewAt } from './eyes.js';
 import { BIT } from '../../src/record.js';
 import { T } from '../../src/tuning.js';
 

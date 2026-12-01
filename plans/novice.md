@@ -1,6 +1,6 @@
 # Checks that find what a real player would find, before the user plays
 
-State: agreed 2026-12-01; part 0 (the user's session read, the answer key written) done; the tool, its experiment and the landing are to come.
+State: built 2026-12-01: the tool is in the repo and its experiment run. It found every fault the user had found and said four things more than the key allowed, three of them of the level that is live; whether those are false alarms or true is the user's to say by playing (part 6, the last).
 
 Agreed by the user on 2026-12-01 in plan mode. It follows `plans/downpour.md`: Downpour passed every check twice over, and the user then found by playing what none of them held (a
 first-time player cannot tell where the water will fall; nobody could set three blocks without falling), and the rework cost more than both builds. The user's direction: "I found the
@@ -70,12 +70,12 @@ Said before any of it is run.
 ## Parts
 
 - [x] **0. The user's session read,** and the key above written before any of the tool exists.
-- [ ] **1. The hands' numbers and the person-fine search:** `tools/novice/human.js`; `tools/reach.mjs`'s search takes a least hold and can say the cells a flight passes, and with
+- [x] **1. The hands' numbers and the person-fine search:** `tools/novice/human.js`; `tools/reach.mjs`'s search takes a least hold and can say the cells a flight passes, and with
   neither asked for is what it was. Check: every level's proof unchanged; the trust test on the recordings.
-- [ ] **2. Hands and a slip,** with made-up levels (`tools/novice/levels.js`), seen failing first.
-- [ ] **3. Eyes and first contact,** the same; a pure `viewAt` in `src/camera.js`, held against the live camera at rest.
-- [ ] **4. The experiment:** the four Downpours built from their commits, Sluice, one to four, Cascade; what was said against the key; every finding on the played levels.
-- [ ] **5. Landed:** the check in `npm run check` (its seconds said), `CLAUDE.md` (the command, what a new level owes, what is not held), `npm run land`, merge, push. A miss is
+- [x] **2. Hands and a slip,** with made-up levels (`tools/novice/levels.js`), seen failing first.
+- [x] **3. Eyes and first contact,** the same; a pure `viewAt` in `src/camera.js`, held against the live camera at rest.
+- [x] **4. The experiment:** the four Downpours built from their commits, Sluice, one to four, Cascade; what was said against the key; every finding on the played levels.
+- [x] **5. Landed:** the check in `npm run check` (its seconds said), `CLAUDE.md` (the command, what a new level owes, what is not held), `npm run land`, merge, push. A miss is
   written here as plainly as a hit.
 - [ ] **6. The user's:** judge the findings on the levels they have played, and play Cascade against its predictions.
 
@@ -89,3 +89,54 @@ clumsy (the plays ask a precision the game does not, so it would fail what a per
 | part | began | ended | what |
 |---|---|---|---|
 | 0 | 22:53 | 22:54 | the session read by `tools/watch.mjs`, the method arm's level looked at as it was, the key written |
+| 1 to 3 | 22:54 | 23:09 | the search's least hold, the bench, the hold lengths, the trust test; hands, a slip, eyes and first contact, and their check with a level drawn right and wrong five ways |
+| 4 | 23:09 | 23:29 | the tool on four Downpours, levels one to four, Sluice (twice, ten minutes each) and Cascade |
+
+## What happened
+
+**The instrument, first.** Flying no finer than a person (no hold under 12 steps), the search comes to 158 of the 159 squares the players of the recordings rested in: all 52 of level
+one, 34 of 35 of two (the one not is afloat at 512, 388, and the search with its usual flights misses it too: the proof stands no real water), 38 of 38 of three, 19 of 19 of four, 15
+of 15 of Cascade. Sluice and the first Downpour have changed since they were played and were not asked. **The press was calibrated on what the user did by hand:** asked to hold the
+body in a block's cell for six steps, the hop came off in only 6 or 7 goes of 10 at Cascade's first gap, which the user set in a run of 39 seconds; at four steps (the tenth part
+of their own presses of `place`) it is 8 to 10 of 10 from two dozen places, and four is what the tool uses. No other number was moved after a result was seen.
+
+**Against the key.**
+
+| the level as it was | the key | what the tool said | |
+|---|---|---|---|
+| the control's as built (`33bd19c`) | eyes; hands; a slip | **hands:** all three blocks, the best place tried 0 goes of 10. **eyes:** the vessel 47 tiles below the view and no picture. And first contact: right, then left, the valve 4.9 s in | hands and eyes as the key; **a slip not said** |
+| with a landing and pictures (`0c5c674`) | hands; a slip; not eyes | **hands:** all three, the best 2, 5 and 2 goes of 10 from the landing. Eyes silent. And first contact, the valve 5.1 s in | hands and eyes as the key; **a slip not said** |
+| with the door and the stairs (`0894fb9`), live | none | **hands:** the west block, 7 goes of 10 from the door's sill (the other two 10 of 10). **first contact:** right, then left, then right, then left: the valve 7.4 s in, and the exit after it | **three said where the key has none** |
+| the method arm's (`47574bc`), played | first contact; eyes; not hands, not a slip | **first contact:** left from the start, the exit 0.5 s in; right, the valve 0.1 s in. **eyes:** the mouth 100 tiles above the view, the vessel under it, no picture. **hands:** the block against the wall, 7 goes of 10 (the other two 8 and 10) | first contact and eyes as the key; **hands said where the key has not** |
+
+**Every fault the user found was found:** that nothing shows where the water goes (eyes, in both levels it was true of, and silent once there were pictures), that the blocks
+could not be set without falling (hands, in both versions it was true of), and the run that was over in four seconds (first contact: a walk left from the start into the exit).
+
+**It did not say what the key says in four places, and that is written as it is.**
+- *A slip* is not said of the control's first two versions. It asks whether a stand can be come back to, and those versions have no stand at all, which hands says. The key
+  was written wrong for what the question was built to ask; nothing was changed to make it come out.
+- *Hands on the live level's west block* (7 of 10, a stand is 8): three of the ten hops missed the doorway on the way back and fell to the floor, and others came back with under
+  a fifth of a tank. *Hands on the method arm's block against the wall* (7 of 10). Both are the furthest of three blocks from where a player stands, and both sit one go under
+  the line; the line is this session's number and nobody's measurement.
+- *First contact on the live level:* a player who drops into the gallery and walks right falls down the stairs, and at the foot a walk left meets the valve, 7.4 s from the start,
+  having never stood at the door.
+
+Whether those last three are false alarms or what a player will find is not known: nobody has played the live level. They are written down as predictions for the user's play.
+
+**The levels the user has played without complaint.** One, two, three and four: nothing found (none has a block, and none is scored, so hands, a slip and eyes had nothing to
+ask of them: first contact alone ran). Sluice: nothing found, on the second run. **The first run said two things of Sluice that were the tool's fault:** two of a gate's cells,
+listed in the block's plan so that the rules' flood takes them as shut, were taken for places a player sets a block, because their gate is open in the stages after the great
+valve; a planned place is now the player's only if nothing stands in it in any stage. That is one mend to the tool after a result, of a level outside the key. **Cascade,
+a prediction:** three slips, one a block: once a player has dropped to the next room, the gap above can no longer be plugged (from 92, 70 and 47 of 241 resting places), and its
+water is lost, so they begin again. Its three gaps are each a hop of 10 goes in 10, its pictures are in sight, and nothing is touched by walking first.
+
+**By what was said beforehand:** not "it works" (the rows are not all as the key has them) and not "it does not" (no fault the user found is missed, and the played levels are not
+buried: none, none, none, none and none). It finds what was found and says a little more, and the more is unjudged.
+
+**What it costs.** A level of three stages takes about ten seconds; Sluice, of sixteen, ten minutes, nearly all of it the search of each stage twice over. Its own check takes six
+seconds of the quick check.
+
+**Not built, or changed from the plan:** the view a player has from a place is a function in the tool (`viewAt` in `tools/novice/eyes.js`, held against the live camera by the
+check) and not in `src/camera.js`, so that nothing of the game is touched. Eyes is asked only of a scored level, and counts any picture a player can stand before, wherever it is.
+First contact follows walking and falling alone. The hop does not model a set block being taken back at a touch.
+

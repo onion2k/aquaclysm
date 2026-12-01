@@ -144,6 +144,8 @@ const RULES = [
   [/^tools\/ride\//, () => [], 'the ride\'s made-up channel, which no check runs'],
   // The water count (tools/water/count.js) is read by the tool of that name and held in Node by tools/water/check.mjs, which the quick check runs.
   [/^tools\/water\//, () => [], 'a check in Node, which the quick check runs'],
+  // What a first-time player would find (tools/novice.mjs, plans/novice.md): a report in Node that no check runs; its working parts are held by tools/novice/check.mjs, which the quick check runs.
+  [/^tools\/novice(?:\.mjs$|\/)/, () => [], 'a tool in Node, held by its own check, which the quick check runs'],
   // The film tools (shoot, sheet, cut) read the game through a play and write only under tmp/film/; their own check, in Node and with
   // ffmpeg, is tools/film/check.mjs, run by hand.
   [/^tools\/film\//, () => [], 'the film tools, which no check runs but their own'],
