@@ -1,6 +1,6 @@
 # Downpour, built twice: does counting the water make a level faster?
 
-State: built 2026-12-01: both arms built it, the referee passed both, and the control was the quicker (39 minutes to 48), which is against the claim; the method arm's level is the one landed (part L); U, the last, is the user's (they play it).
+State: built 2026-12-01: both arms built it, the referee passed both, and the control was the quicker (39 minutes to 48), which is against the claim; the method arm's level landed (part L) and the user then had the control's put in its place, with pictures on its wall (part S); U, the last, is the user's (they play it).
 
 Agreed by the user on 2026-12-01 in plan mode. It follows `plans/bonus.md`, whose first bonus level, Cascade, was built in thirteen minutes and proved little: nothing in it
 surprised, and there was no second build to hold it against. The user asked for a fair test: another bonus level on a mechanism the kit has not measured, the clock kept the same
@@ -84,6 +84,7 @@ Said before either result is known.
 - [x] **L. One is landed:** M's if the referee passes it, else C's, else neither, and that is said. The one that lands is hunted (`node tools/wander.mjs --level downpour`),
   played once on the CPU adapter and looked at (960 by 540, and a phone's 844 by 390); `CLAUDE.md` gains the level, the mechanism's figures and what is not held;
   `npm run land`, merge to `main`, push, the live site read. Both logs and the verdict are written here.
+- [x] **S. The swap** (added 2026-12-01, the user's): the control arm's level in place of the method arm's, a landing and three wall pictures so that a first-time player is shown where the water goes; the referee again, the hunt, the CPU adapter, the landing run.
 - [ ] **U. The user's:** play it.
 
 ## Not built
@@ -154,4 +155,14 @@ first landing run failed on `house`, in four checks that said the bonus grid has
 alone, and neither arm's to have found, since `house` is no part of the quick check. They now say a button for each bonus level, the first open and the rest shut until the one
 before is cleared, and NEXT from one bonus level to the next and none on the last; the second run held, seven checks in 18 min 54 s. C's level is kept as a patch in `tmp/downpour/arm-c/`,
 which git ignores, with both arms' logs and scratch scripts beside it.
+
+**The swap.** Asked which to keep, the user said "Keep this one" and then, the same afternoon: "Replace it with the control version instead. Also, the player has no idea where
+the water will fall the first time they play the level which feels a bit unfair." Asked how it should be shown (the whole problem on one screen, pictures on the wall, or both)
+they chose pictures on the wall. So the level in the game is C's, and this session added to it: a landing of grate under the hole in the terrace, since C's level had nowhere
+to stand and a player who dropped in fell 82 rows past anything on the wall; the block's picture and a new one beside the landing (`show: 'roof'` in `src/pictures/mural.js`: a
+mouth by a wall, the fall lost through the floor, a figure setting a plank, three planks, and the fall run off them into a jar); and the valve's picture at the foot. The same
+referee's script on the level so changed: no block 0.000, the west two blocks 0.515 to 0.525, the three 0.978, 1.000 and 1.000, nothing waiting, 3,391 alive and 353 gone from
+30 s to ten minutes, its play six of six (won at 24.7 to 25.3 s), the proof held. Another session's landing run had the machine for part of it, which may be why one pour of
+four read 0.978 where C's own three were alike. The hunt asked from 96 places and found nothing; the play held on the CPU adapter (20 checks, won at 24.8 s). M's level is kept
+as a patch in `tmp/downpour/arm-m/`. The experiment's two clocks are of the levels as the arms left them, and are not changed by this.
 

@@ -392,6 +392,53 @@ export const PICTURES = {
       trail(p, [[10, y + 9], [12, y + 10], [20, y + 7], [18, y + 9]], C.sky);
     },
   },
+  // A fall turned by a roof of blocks: a mouth in the ceiling beside a wall of rock, a drain floor under it and a jar off to the left under its funnel. Move 0, the
+  // stream falls straight from the mouth to the floor and is lost; 1, the figure sets a first block under the mouth, dry; 2, three side by side; 3, where it rests, the
+  // stream lands on them, runs off their far end and falls into the jar.
+  roof: {
+    w: 46,
+    h: 34,
+    moves: 4,
+    still: 3,
+    base(p) {
+      p.rect(2, 2, 24, 2, C.steel);
+      p.rect(37, 2, 7, 30, C.steel);
+      p.rect(37, 2, 1, 30, C.silver);
+      p.rect(26, 2, 1, 3, C.steel);
+      p.rect(36, 2, 1, 3, C.steel);
+      // The jar and its funnel.
+      p.rect(4, 23, 1, 9, C.silver);
+      p.rect(15, 23, 1, 9, C.silver);
+      p.rect(4, 31, 12, 1, C.silver);
+      trail(p, [[2, 19], [3, 20], [4, 21], [5, 22], [17, 19], [16, 20], [15, 21], [14, 22]], C.silver);
+      // The floor the fall is lost through.
+      for (let x = 19; x < 37; x += 2) p.rect(x, 31, 1, 1, C.steel);
+    },
+    move(p, m) {
+      const stream = (y0, y1) => {
+        p.rect(29, y0, 5, y1 - y0, C.sky);
+        p.rect(33, y0, 1, y1 - y0, C.cyan);
+      };
+      const plank = (i) => {
+        p.rect(33 - 3 * i, 12, 3, 3, C.orange);
+        p.rect(33 - 3 * i, 12, 1, 3, C.red);
+      };
+      if (m === 0) stream(4, 31);
+      if (m === 1) {
+        plank(0);
+        figure(p, 'fly', 25, 5);
+      }
+      if (m >= 2) for (let i = 0; i < 3; i++) plank(i);
+      if (m === 3) {
+        stream(4, 12);
+        p.rect(24, 10, 12, 2, C.sky);
+        p.rect(24, 10, 12, 1, C.cyan);
+        [[22, 11], [20, 12], [18, 13], [16, 14], [14, 16], [12, 18], [11, 20], [10, 22]].forEach(([x, y]) => p.rect(x, y, 2, 2, C.sky));
+        p.rect(5, 26, 10, 5, C.blue);
+        p.rect(5, 26, 10, 1, C.cyan);
+      }
+    },
+  },
   // A lever is walked into, and swings over.
   lever: {
     w: 36,
