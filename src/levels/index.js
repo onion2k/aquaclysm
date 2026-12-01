@@ -61,6 +61,7 @@ import fourteen from './fourteen.js';
 import fifteen from './fifteen.js';
 import sixteen from './sixteen.js';
 import seventeen from './seventeen.js';
+import { BONUS } from './bonus.js';
 import * as KINDS from '../parts/index.js';
 import { createGame, step, PROBE, PROBES, PACK } from '../game.js';
 import { isSource } from '../level.js';
@@ -69,6 +70,10 @@ import { T } from '../tuning.js';
 import { MAX_SKY } from '../places.js';
 
 export const LEVELS = [one, two, three, four, five, six, seven, eight, nine, ten, eleven, twelve, thirteen, fourteen, fifteen, sixteen, seventeen];
+// The bonus levels (src/levels/bonus.js), which are no part of the main run, and every level there is: the main run and then those. `LEVELS` is the main run
+// wherever it is read; a level is found by its id among all of them.
+export { BONUS };
+export const EVERY = [...LEVELS, ...BONUS];
 
 // What every level's `build()` must give back.
 export const LEVEL_HAS = ['tiles', 'base', 'start', 'parts', 'stages', 'medals', 'splits'];
@@ -78,7 +83,7 @@ export const LEVEL_HAS = ['tiles', 'base', 'start', 'parts', 'stages', 'medals',
 const sizes = new Map();
 export function sizeOfLevel(id) {
   if (sizes.has(id)) return sizes.get(id);
-  const entry = LEVELS.find((l) => l.id === id);
+  const entry = EVERY.find((l) => l.id === id);
   const size = entry ? levelSize(entry.build()) : null;
   sizes.set(id, size);
   return size;
@@ -86,8 +91,8 @@ export function sizeOfLevel(id) {
 
 // The level with this id. One that is not there is refused by name, not quietly swapped for another.
 export function levelById(id) {
-  const level = LEVELS.find((l) => l.id === id);
-  if (!level) throw new Error(`there is no level "${id}": the levels are ${LEVELS.map((l) => `"${l.id}"`).join(', ')}`);
+  const level = EVERY.find((l) => l.id === id);
+  if (!level) throw new Error(`there is no level "${id}": the levels are ${EVERY.map((l) => `"${l.id}"`).join(', ')}`);
   return level;
 }
 
