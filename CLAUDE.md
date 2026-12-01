@@ -520,6 +520,12 @@ Every path a new thing can reach:
 - **No tool runs behind a worker.** `http://localhost` registers none, and the tools' browser refuses a registration, so with `?worker` a tool's page says
   `refused`: only `tools/offline/dry.mjs` asks for `workers`. A phone reaching the dev server over HTTPS asks for `sw.js`, which the dev server does not have,
   and says `refused`. `serve.mjs` serves any `root` and may gzip (`compress`), for tools; the dev server is as it was.
+- **On a desk the frame grows with the window by whole multiples of the game's 480 by 270, and by nothing between** (the user's choice, 2026-12-01, over
+  fitting the window): 960 wide, then 1,440, then 1,920, with bars for what is left over; under 960 it fits the window as it always did, and fullscreen still
+  fits the screen whatever its size. It is one `width` in `index.html`, CSS's `round()`, with the old width said before it for a browser that has none. The post
+  pass still draws 960 by 540 and the browser stretches it, so it costs the GPU nothing; at an odd multiple on a screen of one device pixel to a CSS pixel the
+  game's pixels are even and the lens's own (the glow, the vignette) are one and two wide by turns. `tools/house.mjs` holds seven windows and a click at 1,440.
+  A phone or a pad has a rule of its own and fits its screen. A new thing placed against the frame is measured on the frame's box, never taken to be 960 wide.
 - **On a phone or a pad (`pointer: coarse`) the loading picture is fixed to the whole viewport and cropped from its centre** (the user's choice, 2026-11-21,
   over the top), `z-index` 1: over the thumbs' buttons, under the upright card at 2; the game stays 16 by 9 under it. On a desk it is the frame's size
   (`tools/house.mjs`); `tools/phone.mjs` holds the phone's.
@@ -1038,7 +1044,7 @@ baseline or a tolerance. Each was seen to fail with a bug put back.
 5. No fuzzer. Nothing stands in.
 6. Performance has no gate. Say what a change costs on the CPU adapter, and whether it
    still holds 60 frames a second headless on the GPU, which says only that a frame fits.
-7. Looked at with `tools/look.mjs`, at 960x540 and with `--phone --size 844x390`.
+7. Looked at with `tools/look.mjs`, at 960x540 and with `--phone --size 844x390`; what is placed against the frame also at a window it has grown in (`--size 1500x900`).
 8. A new check is seen to fail with its bug put back.
 9. What was not verified is said.
 
@@ -1238,6 +1244,9 @@ baseline or a tolerance. Each was seen to fail with a bug put back.
   arm's level, which also passed (a roof of three blocks under the mouth, two blocks 0.515, one 0.02 to 0.09), was not landed and is kept nowhere in the repo. **And of the
   experiment:** one run an arm, the control the quicker by nine minutes, so it shows nothing for counting the water as a way to build faster and does not show the reverse
   either; both arms had the score to read, which is itself a count, and a level of the main run, whose vessels latch or stop at one, was not tried.
+- **The grown frame was seen as stills in headless Chromium alone** (2026-12-01: level one on the GPU in windows of 1500 by 900, 1920 by 1080 and 2000 by 1000).
+  Not in Safari or Firefox, whose `round()` was not tried; not moving; not on a screen of two device pixels to a CSS pixel; and not with the browser zoomed, where
+  no multiple is whole. Fullscreen was left to fit the screen, so on a screen that is no multiple of 480 wide its pixels are uneven, as they were.
 - **Motion is unseen.** Every picture looked at was a still.
 - **The ending has been watched and heard by nobody.** Whoever built it and whoever merged it saw stills of the climb (its start, a third, two
   thirds, its end, the last screen, at 960 by 540 and at a phone's 844 by 390) and numbers: that the view goes up and never back, ends where the

@@ -758,6 +758,45 @@ console.log('-- the loading picture');
   }
   await a.close();
 
+  // On a desk the frame grows with the window, and only by whole multiples of the game's own 480 by 270, so that every pixel of
+  // the game is as many of the screen's as the one beside it: 960 wide, then 1,440, then 1,920. Under 960 it fits the window as
+  // it always did. The widths here are worked out by hand, not from the page's rule, and a click is found on the button under it
+  // at a size the frame has grown to.
+  {
+    const d = await open({ mode: 'dry', title: true });
+    const boxAt = async (width, height) => {
+      await d.page.setViewportSize({ width, height });
+      return d.read(() => {
+        const frame = document.getElementById('frame');
+        const [f, c] = [frame, [...frame.querySelectorAll('canvas')].find((el) => !el.hidden)].map((el) => el.getBoundingClientRect());
+        return { frame: [f.x, f.y, f.width, f.height], layer: [c.x, c.y, c.width, c.height], view: [innerWidth, innerHeight] };
+      });
+    };
+    const GROWN = [
+      [960, 540, 960, 'twice'],
+      [800, 600, 800, 'the window, being under 960'],
+      [1300, 700, 960, 'twice'],
+      [1500, 900, 1440, 'three times'],
+      [1920, 1080, 1920, 'four times'],
+      [2000, 1000, 1440, 'three times'],
+      [2560, 1440, 2400, 'five times'],
+    ];
+    for (const [vw, vh, w, times] of GROWN) {
+      const box = await boxAt(vw, vh);
+      const want = [(vw - w) / 2, (vh - (w * 9) / 16) / 2, w, (w * 9) / 16];
+      const held = box.view[0] === vw && box.view[1] === vh && want.every((v, i) => Math.abs(v - box.frame[i]) < 0.01 && Math.abs(v - box.layer[i]) < 0.01);
+      check(`a desk's window of ${vw} by ${vh}: the frame is ${w} by ${(w * 9) / 16} in the middle of it (${times}), and the picture fills it`, held, `frame ${box.frame.map((v) => v.toFixed(2))}, picture ${box.layer.map((v) => v.toFixed(2))}`);
+    }
+    const at = await boxAt(1500, 900);
+    const [first] = await d.read(() => sluice.title.targets.filter((t) => Number.isInteger(t.on?.level)));
+    await d.page.mouse.click(at.frame[0] + ((first.x + first.w / 2) / 480) * at.frame[2], at.frame[1] + ((first.y + first.h / 2) / 270) * at.frame[3]);
+    await d.page.waitForFunction(() => sluice.shell.state === 'playing', null, { timeout: 5000 }).catch(() => {});
+    const state = await d.read(() => sluice.shell.state);
+    check("at 1,440 wide a click on the title's first level starts it", at.frame[2] === 1440 && state === 'playing', `the frame ${at.frame[2]} wide, ${state}`);
+    check('no errors at any of those sizes', d.errors.length === 0, d.errors.join(' | '));
+    await d.close();
+  }
+
   // Criterion 3 again, with a click, which a level's line on the title would take as a start.
   {
     const c = await open({ mode: 'dry', title: true, governor: true, loading: true, query: 'hold=8' });
