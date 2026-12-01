@@ -81,7 +81,7 @@ Said before either result is known.
   anything; then M is judged, saved as a patch, and removed.
 - [x] **C. The control arm** builds to the brief. Check: as M's, and its commands free of counting.
 - [x] **R2. The referee, of C,** the same script.
-- [ ] **L. One is landed:** M's if the referee passes it, else C's, else neither, and that is said. The one that lands is hunted (`node tools/wander.mjs --level downpour`),
+- [x] **L. One is landed:** M's if the referee passes it, else C's, else neither, and that is said. The one that lands is hunted (`node tools/wander.mjs --level downpour`),
   played once on the CPU adapter and looked at (960 by 540, and a phone's 844 by 390); `CLAUDE.md` gains the level, the mechanism's figures and what is not held;
   `npm run land`, merge to `main`, push, the live site read. Both logs and the verdict are written here.
 - [ ] **U. The user's:** play it.
@@ -100,6 +100,7 @@ mechanism work in its three hours, that is the result, and what was found of the
 | R1 | 14:03 | 14:11 | the referee of M: all held; M saved as a patch, its worktree and branch removed |
 | C | 14:12 | 14:51 | the control arm: 39.2 minutes by the harness, 92 tool calls |
 | R2 | 14:51 | 15:00 | the referee of C: all held |
+| L | 15:00 | 15:47 | M's level on the branch, hunted, played on the CPU adapter and looked at; the words; two landing runs (18 min 42 s, failed on four of the house checks, which were mended; then 18 min 54 s, all held) |
 
 ## What happened
 
@@ -146,4 +147,11 @@ end, and both levels passed. Nothing here shows that counting the water makes a 
 flat block under a long fall sprays from wall to wall, and the throw's range goes with the fall above it, not with the length of a stair. What makes it land is rock: a wall
 flush beside the fall sends all of it one way (C: 0.49 to 1.00 with the wall), and a backstop behind the funnel catches what is thrown long (M: 0.80 to 1.000 once the wall
 stood ten rows over the jet). A block a width off the stream catches nothing.
+
+**The landing.** M's level is the one landed, by the rule said beforehand (the referee passed it). Its stuck hunt asked from 52 places and found nothing (the golden gem's stage
+is come to by no beat); its play held once on the CPU adapter (23 checks, won at 32.8 s); it was looked at as stills at 960 by 540 and at an emulated phone's 844 by 390. The
+first landing run failed on `house`, in four checks that said the bonus grid has one button, that all of it is open, and that its first level offers no NEXT: true of Cascade
+alone, and neither arm's to have found, since `house` is no part of the quick check. They now say a button for each bonus level, the first open and the rest shut until the one
+before is cleared, and NEXT from one bonus level to the next and none on the last; the second run held, seven checks in 18 min 54 s. C's level is kept as a patch in `tmp/downpour/arm-c/`,
+which git ignores, with both arms' logs and scratch scripts beside it.
 
