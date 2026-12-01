@@ -662,6 +662,9 @@ function clearRun() {
       shell.curtain();
     } else {
       ending = { cur, t: cur.of, at: cur.end };
+      // The cut is made now: the win is noticed after the step has set the view, so without this the last screen is drawn for one frame over the
+      // foot of the level, which is a flash for the one player who asked for none. No time passes for the camera in it.
+      camera.follow(game, 0, ending.at);
       shell.clear();
     }
   } else shell.clear();

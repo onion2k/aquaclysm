@@ -779,9 +779,25 @@ for (const motion of ['still', 'full']) {
   await reload(tool);
   await tool.waitGame(0.3);
   const exit = await read(() => sluice.game.parts.find((p) => p.kind === 'exit'));
+  // The view as every frame from the win on leaves it, kept in the page: a look from here lands on one frame in three or four, and the frame
+  // of the win itself is the one a cut can be late by.
+  await read(() => {
+    window.__views = [];
+    const tick = () => {
+      if (sluice.shell.state !== 'playing' && sluice.curtain) window.__views.push({ state: sluice.shell.state, x: sluice.camera.x, y: sluice.camera.y, to: sluice.curtain.y });
+      if (window.__views.length < 12) requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  });
   await tool.teleport(exit.x + 4, exit.y + 10);
   const foot = await read(() => ({ x: sluice.camera.x, y: sluice.camera.y }));
   await tool.waitFor(() => sluice.shell.state !== 'playing', 3);
+  if (motion === 'still') {
+    await tool.page.waitForFunction(() => window.__views.length >= 12, null, { timeout: 5000 }).catch(() => {});
+    const views = await read(() => window.__views);
+    const late = views.filter((v) => v.state !== 'cleared' || Math.abs(v.y - v.to) > 0.01);
+    check('with still the cut is made in the frame of the win: no frame of the cleared screen leaves the view anywhere but the end of the climb', views.length === 12 && late.length === 0, `${late.length} of ${views.length} frames elsewhere; the first three at y ${views.slice(0, 3).map((v) => v.y).join(', ')}`);
+  }
   const view = () => read(() => ({ state: sluice.shell.state, x: sluice.camera.x, y: sluice.camera.y, curtain: sluice.curtain, motion: sluice.settings.motion }));
   const first = await view();
   if (motion === 'still') {
