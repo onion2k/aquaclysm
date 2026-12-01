@@ -1,6 +1,6 @@
 # Downpour, built twice: does counting the water make a level faster?
 
-State: agreed 2026-12-01; part 0 (this file) done; the two builds, their referee and the landing are to come.
+State: built 2026-12-01: both arms built it, the referee passed both, and the control was the quicker (39 minutes to 48), which is against the claim; the method arm's level is the one landed (part L); U, the last, is the user's (they play it).
 
 Agreed by the user on 2026-12-01 in plan mode. It follows `plans/bonus.md`, whose first bonus level, Cascade, was built in thirteen minutes and proved little: nothing in it
 surprised, and there was no second build to hold it against. The user asked for a fair test: another bonus level on a mechanism the kit has not measured, the clock kept the same
@@ -76,11 +76,11 @@ Said before either result is known.
 ## Parts
 
 - [x] **0. The brief in the repo:** this file on a branch `downpour`, nothing of the level; committed before either arm starts.
-- [ ] **M. The method arm** builds to the brief. Check: its own claim against 1 to 5, and its log.
-- [ ] **R1. The referee, of M:** the script (`tmp/referee/referee.mjs`, scratch) is seen to pass Cascade's own placement and to fail it with a gap left open before it judges
+- [x] **M. The method arm** builds to the brief. Check: its own claim against 1 to 5, and its log.
+- [x] **R1. The referee, of M:** the script (`tmp/referee/referee.mjs`, scratch) is seen to pass Cascade's own placement and to fail it with a gap left open before it judges
   anything; then M is judged, saved as a patch, and removed.
-- [ ] **C. The control arm** builds to the brief. Check: as M's, and its commands free of counting.
-- [ ] **R2. The referee, of C,** the same script.
+- [x] **C. The control arm** builds to the brief. Check: as M's, and its commands free of counting.
+- [x] **R2. The referee, of C,** the same script.
 - [ ] **L. One is landed:** M's if the referee passes it, else C's, else neither, and that is said. The one that lands is hunted (`node tools/wander.mjs --level downpour`),
   played once on the CPU adapter and looked at (960 by 540, and a phone's 844 by 390); `CLAUDE.md` gains the level, the mechanism's figures and what is not held;
   `npm run land`, merge to `main`, push, the live site read. Both logs and the verdict are written here.
@@ -96,3 +96,54 @@ mechanism work in its three hours, that is the result, and what was found of the
 | part | began | ended | what |
 |---|---|---|---|
 | 0 | 13:11 | 13:15 | the brief, the branch, and the referee's script tried on Cascade: its own placement read 1.000 and held, and with a gap left open it read 0.000 and failed the gradual score, as it should |
+| M | 13:15 | 14:03 | the method arm: 47.9 minutes by the harness, 110 tool calls |
+| R1 | 14:03 | 14:11 | the referee of M: all held; M saved as a patch, its worktree and branch removed |
+| C | 14:12 | 14:51 | the control arm: 39.2 minutes by the harness, 92 tool calls |
+| R2 | 14:51 | 15:00 | the referee of C: all held |
+
+## What happened
+
+Both arms said they were done, and the referee, the one script unchanged, passed both on every point.
+
+| | arm M, counting | arm C, playing and looking |
+|---|---|---|
+| the harness's clock | 47.9 min | 39.2 min |
+| tool calls | 110 | 92 |
+| to the first pour | 1.8 min | about 2 min |
+| to points 1 to 3 first holding | about 23 min | 13.7 min |
+| to the play first passing | 31.5 min | 15.8 min, unsteady; steady at 24.9 min |
+| pours run | about 71, every one counted | about 40, the vessel read |
+| plays run | 10 | about 16 |
+| water surprises | 5, each first shown by a count, its cause known in 2 to 3 min | 3, each first shown by the vessel's reading, its cause known in 1, 2 and 8 min (the 8 by pictures) |
+| play and proof faults | 4, by plays and the proof | 3, by plays |
+| the referee: no block, `partial`, `best` (three pours each, alike) | 0.000, 0.443, 1.000 | 0.000, 0.515, 1.000 |
+| the referee: its play, five at speed 4 and one at real speed | 6 of 6, won at 32.6 to 33.0 s | 6 of 6, won at 24.6 to 25.3 s |
+| the referee: ten minutes after a pour of `best` | 3,639 alive and 105 gone at 30 s and at 600 s | 3,488 alive and 256 gone at 30 s and at 600 s |
+
+The arms' minutes for each surprise and their counts of pours and plays are their own estimates, not tallies. C's scripts and files were searched for the names it was refused,
+and none is there.
+
+**The verdict, by what was said beforehand: against the claim.** The control was the quicker, 39.2 minutes to 47.9 (82 per cent of it), at every milestone and not only at the
+end, and both levels passed. Nothing here shows that counting the water makes a level faster to build.
+
+**What it does and does not say.**
+
+- **The level has a meter of its own.** The score is a count of the water where it matters, uncapped, and the control read it after every pour. What the hardening taught was
+  to read such a sum where the game hides it (a wheel that stops at one, a latch); in a scored level it is on the screen. So this was a test of counting every particle against
+  reading one honest number, and one honest number was enough to build by.
+- **The two arms drew different levels, and M's was the harder to tame.** M set its stair 114 rows down a fall, where a block throws the stream 30 to 40 tiles, and spent four of
+  its five surprises catching that (a backstop wall, an apron). C set a roof of three blocks right under the mouth beside a wall, where the fall is short. Whether counting led M
+  to the harder shape or it was chance cannot be told from one run.
+- **Counting bought knowledge, not time.** M's header says how wide a block throws and how fast, where the loss falls and why a second block adds nothing; C's says what read
+  what. M could say by its own count that nothing waits and nothing moves for ten minutes; C could not, and said so, and the referee's count is what holds that of C's level.
+- **Both spent a quarter of an hour on what counting does not touch:** the quick check (about eleven minutes each) and the play's own flights.
+- **It is one run an arm.** Two builders given the same words differ by more than nine minutes for reasons that are neither's method. A second run of each was not made.
+- **Both were quick.** A level on a mechanism nobody had measured took 39 and 48 minutes, beside 68 minutes to 3.9 hours for levels two to five. Whatever made that difference
+  is common to both arms: the tools run at four times speed, a lab page that serves a level before it is in the registry, the pilot, kept states, a model to copy, and the
+  written lessons. It is not the particle count.
+
+**What was found of the mechanism** (M's counts, in `src/levels/downpour.js`'s header; C's readings beside them): a block in open air does not turn a stream, it throws it: a
+flat block under a long fall sprays from wall to wall, and the throw's range goes with the fall above it, not with the length of a stair. What makes it land is rock: a wall
+flush beside the fall sends all of it one way (C: 0.49 to 1.00 with the wall), and a backstop behind the funnel catches what is thrown long (M: 0.80 to 1.000 once the wall
+stood ten rows over the jet). A block a width off the stream catches nothing.
+
