@@ -146,3 +146,9 @@ cost, not what every level will.
 | part | began | ended | what |
 |---|---|---|---|
 | 0 | 10:19 | 10:22 | the plan here, the registry's `BONUS` and `EVERY`, a first Cascade the proof takes |
+| B1 | 10:22 | 10:23 | the boxes (`rooms`), and the first pour counted: 3,430 of 3,744 in the vessel with three blocks, on the level as first drawn |
+| B2 | 10:23 | 10:24 | each block out in turn and none: the vessel 0.000 every time; three pictures looked at |
+| B3 | 10:24 | 10:25 | the vessel sized to the jar's lower eight rows; three pours read 1.000; the gems moved off the wall picture |
+| B4 | 10:25 | 10:29 | the play written and run: three of its flights mended, then three plays alike (won at 47.9 s); the lost-water checks seen to fail with the water coming back |
+| B5 | 10:29 | 10:32 | ten minutes counted after a pour: nothing moves from 30 s on |
+

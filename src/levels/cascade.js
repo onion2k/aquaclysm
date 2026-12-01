@@ -11,7 +11,20 @@
 // A block in the gap stands it in the shaft and sends it along a short tunnel to a hole, down the next shaft to the next slab and its gap: three of them, west,
 // east, west. The third hole is over the funnel. The player's way is the same shafts: a drop from the terrace into the first room, and from each room a hatch at
 // the floor into the shaft beside it, which drops them through the next gap into the next room, and at last onto the grate in the funnel's throat. So each gap
-// is plugged from the room under it, dry, on the way down, and the valve that opens the tank is at the foot, beside the vessel and the exit.
+// is plugged from the room under it, dry, on the way down, and the valve that opens the tank is at the foot, west of the vessel, with the exit. The jar and its
+// funnel stand seventeen tiles over the hall's floor, a held burn with ten pixels to spare, so nothing the level asks for is east of them: the golden gem is.
+//
+// What building it found, each on the real liquid on the GPU at speed 4 on 2026-12-01, every particle placed in the boxes of tools/plays/cascade.mjs, which were
+// written before the first pour (the level served as a made-up one with `?noreturn`, the blocks and the valve set by the tool, nobody in the way):
+//   - The tank lays 3,744. With the three gaps plugged the pour is over in fifteen seconds: 3,430 to 3,439 in the vessel (three pours), 89 to 94 left in the tank as
+//     film, 77 to 82, 17 to 68 and 53 to 58 in the three tunnels, 13 to 20 in the funnel, 2 gone. From thirty seconds to ten minutes nothing moves: 3,695 alive,
+//     49 gone at every mark.
+//   - With any one gap open the whole tank goes down it: the vessel 0.000 with the first, the second or the third open and with none plugged, 3,526 to 3,640 gone
+//     twenty seconds on. So with three gaps and three blocks the score is all or nothing unless a block is set late; the user chose it so ("3 gaps, 3 blocks").
+//   - With the water coming back, as in a level that does not say `spilled`, the same pour with the third gap open had 691 in the tank again and 885 waiting 25 s on.
+//   - The vessel counts the jar's lower eight rows (3,328 at rest), not all nine (3,744, which read 0.916 for a clean pour): the film is not the player's to lose.
+//   - The play, with the pilot setting each block from the floor under its gap: won at 47.9 to 48.0 s of the game (three plays), the vessel at 0.95 or more 11.7 to
+//     12.3 s after the valve. The score's medals are 0.9, 0.75 and 0.5 of the tank: no person has played against them.
 import { sheet, maskOf, TILE, ROCK, METAL, GLASS, GRATE, HATCH, EMPTY } from './grid.js';
 import { T } from '../tuning.js';
 
@@ -37,8 +50,8 @@ export const AT = {
   hall: { x0: 8, x1: 55, y0: 140, floor: 164 },
   jar: { x: 30, y: 154, w: 13, h: 9 },
   funnel: { top: 147, steps: 6 },
-  valve: { x: 16 },
-  exit: { x: 50 },
+  valve: { x: 20 },
+  exit: { x: 10 },
 };
 
 export function build() {
@@ -103,17 +116,19 @@ export function build() {
   parts.push({ kind: 'valve', id: 'valve1', x: A.valve.x * TILE, y: H.floor * TILE - 16, w: 16, h: 16 });
   parts.push({ kind: 'tank', id: 'tank1', from: 'valve1', ...held });
   parts.push({ kind: 'block', id: 'blocks', count: 3, plan: [rooms.map((r, i) => [r.gap, A.slabs[i].y])] });
-  parts.push({ kind: 'pit', id: 'vessel', x: j.x, y: j.y, w: j.w, h: j.h });
+  // The vessel is the jar's lower eight rows of nine: what the box holds at rest is 3,328, and a pour with every gap plugged brings 3,430 of the tank's 3,744
+  // (the rest is film in the tank and the three tunnels), so a clean pour reads 1.0 and stands under the lid.
+  parts.push({ kind: 'pit', id: 'vessel', x: j.x, y: j.y + 1, w: j.w, h: j.h - 1 });
   const gems = [
-    { kind: 'gem', id: 'gem1', x: 20 * TILE, y: (rooms[0].floor - 3) * TILE },
-    { kind: 'gem', id: 'gem2', x: 44 * TILE, y: (rooms[1].floor - 3) * TILE },
-    { kind: 'gem', id: 'gem3', x: 20 * TILE, y: (rooms[2].floor - 3) * TILE },
-    { kind: 'gem', id: 'gem4', x: 11 * TILE, y: (H.floor - 14) * TILE, gold: true },
+    { kind: 'gem', id: 'gem1', x: 14 * TILE, y: (rooms[0].floor - 3) * TILE },
+    { kind: 'gem', id: 'gem2', x: 48 * TILE, y: (rooms[1].floor - 3) * TILE },
+    { kind: 'gem', id: 'gem3', x: 14 * TILE, y: (rooms[2].floor - 3) * TILE },
+    { kind: 'gem', id: 'gem4', x: 51 * TILE, y: (H.floor - 12) * TILE, gold: true },
   ];
   const exit = { kind: 'exit', id: 'exit', x: A.exit.x * TILE, y: H.floor * TILE - 40, w: 24, h: 40 };
   parts.push(...gems, exit);
   parts.push({ kind: 'mural', id: 'mural-block', x: 16 * TILE, y: (rooms[0].top + 1) * TILE, show: 'block', until: 'valve1' });
-  parts.push({ kind: 'mural', id: 'mural-valve', x: 12 * TILE, y: (H.floor - 9) * TILE, show: 'valve', until: 'valve1' });
+  parts.push({ kind: 'mural', id: 'mural-valve', x: 23 * TILE, y: (H.floor - 9) * TILE, show: 'valve', until: 'valve1' });
   [[18, rooms[0].top + 2], [44, rooms[1].top + 2], [18, rooms[2].top + 2], [14, H.y0 + 6], [50, H.y0 + 6]].forEach(([tx, ty], i) => parts.push({ kind: 'lamp', id: `lamp${i + 1}`, x: tx * TILE + TILE / 2, y: ty * TILE + TILE / 2 }));
 
   const box = (x0, y0, x1, y1) => [x0 * TILE, y0 * TILE, x1 * TILE, y1 * TILE];
