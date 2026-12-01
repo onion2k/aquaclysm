@@ -3,6 +3,9 @@
 //
 //   { v: 2, levels: { [level]: { time, gems, blooms, gold, splits: [clock or null, ...], ghost: { every, data } } }, found: [name, ...] }
 //
+// A level that ranks its runs by a score (`score` in what its `build()` gives) keeps `score` as well, a share from 0 to 1 or null: the best
+// run is the one with the higher score and, on a tie, the quicker, and `time`, `splits` and `ghost` are that run's. A record that says no score
+// reads as it always did, and the version is still 2.
 // `time` is the quickest clock in seconds or null, `gems` and `blooms` the most ever taken in
 // a run (each kept on its own), `splits` the quickest run's clock at each of the level's splits,
 // in the level's order (null where it never happened; `splits` in what a level's `build()` gives
@@ -46,6 +49,9 @@ export const SAVE = {
 
 const count = (v) => (Number.isInteger(v) && v >= 0 && v < 1000 ? v : 0);
 const clock = (v) => (typeof v === 'number' && Number.isFinite(v) && v > 0 && v < SAVE.longest ? v : null);
+// A score is a share from 0 to 1, or none: a level that says `score` is ranked by it and not by its clock (`saveRun`), and a record that says
+// none, or a rubbish one, reads as it always did.
+const unit = (v) => (typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= 1 ? v : null);
 // No splits is an empty list: the record knows nothing of a level's splits but how many it kept.
 const noSplits = () => [];
 // Splits are a list of no more than SAVE.splits, each a clock or null: anything else is none at all.
@@ -61,7 +67,7 @@ const sized = (sizes) => {
   if (typeof sizes !== 'function') throw new Error('The save holds a ghost to the size of its level, and was handed no `sizes`, a function from a level id to its size.');
   return sizes;
 };
-const empty = () => ({ best: { time: null, gems: 0, blooms: 0, splits: noSplits(), gold: false }, ghost: null });
+const empty = () => ({ best: { time: null, gems: 0, blooms: 0, splits: noSplits(), gold: false, score: null }, ghost: null });
 
 // One level's entry, cleaned. Splits and a ghost belong to the quickest run, so without its
 // clock they mean nothing, and a ghost that runs on for longer than that run is not its ghost.
@@ -71,7 +77,7 @@ function cleanLevel(raw, size) {
   const time = clock(raw.time);
   const ghost = time === null || !size ? null : cleanGhost(raw.ghost, size);
   return {
-    best: { time, gems: count(raw.gems), blooms: count(raw.blooms), splits: time === null ? noSplits() : splits(raw.splits), gold: time !== null && found(raw.gold) },
+    best: { time, gems: count(raw.gems), blooms: count(raw.blooms), splits: time === null ? noSplits() : splits(raw.splits), gold: time !== null && found(raw.gold), score: time === null ? null : unit(raw.score) },
     ghost: ghost && ghostLength(ghost) <= time + 1 ? ghost : null,
   };
 }
@@ -113,12 +119,23 @@ export function loadSave(level, store = globalThis.localStorage, sizes) {
   if (level === SAVE.oldLevel) {
     try {
       const old = cleanLevel(parse(store, SAVE.old), sizes(level));
-      if (old) return { best: { ...old.best, splits: noSplits(), gold: false }, ghost: null };
+      if (old) return { best: { ...old.best, splits: noSplits(), gold: false, score: null }, ghost: null };
     } catch {
       // Nor is this one.
     }
   }
   return empty();
+}
+
+// Whether a run is better than a level's best, which is what decides whose clock, splits and ghost are kept. A run that carries a score is
+// better by it, and on a tie by its clock; one that carries none is better by its clock alone. A run with no sound clock is never better.
+export function isBetter(best, run) {
+  const time = clock(run?.time);
+  if (time === null) return false;
+  const quicker = best.time === null || best.time === undefined || time < best.time;
+  const score = unit(run.score);
+  const kept = unit(best.score);
+  return score === null ? quicker : kept === null || score > kept || (score === kept && quicker);
 }
 
 // Folds a finished run, `{ time, gems, blooms, splits, ghost, gold }`, into one level's save: the
@@ -131,16 +148,19 @@ export function saveRun(level, save, run, store = globalThis.localStorage, sizes
   sized(sizes);
   const time = clock(run?.time);
   if (time === null) return save;
-  const quicker = save.best.time === null || time < save.best.time;
+  const better = isBetter(save.best, run);
+  const score = unit(run.score);
+  const kept = unit(save.best.score);
   const next = {
     best: {
-      time: quicker ? time : save.best.time,
+      time: better ? time : save.best.time,
       gems: Math.max(save.best.gems, count(run.gems)),
       blooms: Math.max(save.best.blooms, count(run.blooms)),
-      splits: quicker ? splits(run.splits) : save.best.splits,
+      splits: better ? splits(run.splits) : save.best.splits,
       gold: save.best.gold === true || found(run.gold),
+      score: score !== null && better ? score : kept,
     },
-    ghost: quicker && sizes(level) ? cleanGhost(run.ghost, sizes(level)) : quicker ? null : save.ghost,
+    ghost: better && sizes(level) ? cleanGhost(run.ghost, sizes(level)) : better ? null : save.ghost,
   };
   const record = readRecord(store, sizes);
   const write = (ghost) => {

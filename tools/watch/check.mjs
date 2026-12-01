@@ -23,7 +23,7 @@ import { T } from '../../src/tuning.js';
 import { CONTROLS } from '../../src/settings.js';
 import { RECORD, HELD, BIT, createRecording, readSamples, heldAt, bitsOf } from '../../src/record.js';
 import { cleanRecording } from '../bound.js';
-import { LEVELS } from '../../src/levels/index.js';
+import { EVERY } from '../../src/levels/index.js';
 import { made, SESSION } from './made.js';
 import { loadRecording, lineOf, readRun, outsAt, stagesOf, shapeNow, analyse, levelFor } from './read.js';
 import { WATCH, findings, placeOf, across, boxesOf } from './find.js';
@@ -664,8 +664,8 @@ const within = (v, to, by) => Math.abs(v - to) <= by;
   // apart from the one before it. The real levels have none now (Floodgate's was worked by a tool of the player's, which
   // a recording cannot read, and a lever fills its shaft instead), so the rule is held on level three
   // made up with one more stage, worked by a wall lamp, which has no reading.
-  const base = LEVELS.find((l) => l.id === 'three');
-  LEVELS.push({
+  const base = EVERY.find((l) => l.id === 'three');
+  EVERY.push({
     id: 'three-lit',
     name: 'Floodgate, with a lamp',
     build() {
@@ -676,7 +676,7 @@ const within = (v, to, by) => Math.abs(v - to) <= by;
     },
   });
   const three = await rep(made('three-lit').stand(5).work('lever0').work('column').stand(5).work('lever1').work('fountain').stand(3).work('lever2').work('wheel').stand(3).end('menu'));
-  LEVELS.pop();
+  EVERY.pop();
   const ts = three.runs[0].stages;
   const along = ts.find((e) => e.name === 'the shaft full');
   const fountain = ts.find((e) => e.name === 'the fountain running');
@@ -757,7 +757,7 @@ const within = (v, to, by) => Math.abs(v - to) <= by;
   const step = read.outs.find((x) => x.id === 'valve2').step;
   check('outsAt: every part is at 0 before its first entry and where it was written after', o.at(step - 1).get('valve2') === 0 && o.at(step).get('valve2') === 1 && o.steps.includes(step) && o.steps.every((s, i) => i === 0 || s > o.steps[i - 1]));
   check('loadRecording: not JSON is a refusal, so is rubbish, and a clean recording is not', /not JSON/.test(loadRecording('{{').refused ?? '') && !!loadRecording('{"v":2}').refused && !!got.recording);
-  for (const l of LEVELS) {
+  for (const l of EVERY) {
     const level = levelFor(l.id);
     const rec = made(l.id).stand(0.2).recording();
     check(`shape: a fresh recording of level "${l.id}" has the shape the report computes`, rec.runs[0].shape === shapeNow(level));

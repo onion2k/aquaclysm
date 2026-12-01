@@ -228,6 +228,19 @@ export function drawEntry(ctx, x, y, touch, targets, centre = false) {
   targets.push(target({ settings: 'open' }, left, y, w, L.entryH, L));
 }
 
+// The entry at the title's top right that shows the other section of levels, mirroring the settings entry at the top left: a plate saying
+// where it goes (BONUS on the main run, LEVELS on the bonus list), lit while a key's highlight is on it. Both words stand on a plate of one
+// width, so the entry does not change size as it is pressed. Records where it is to be touched.
+export function drawSectionEntry(ctx, touch, targets, say, focused) {
+  const L = layout(touch);
+  const w = Math.max(L.plateW, Math.max(textWidth('BONUS'), textWidth('LEVELS')) + 10);
+  const left = ctx.canvas.width - 6 - w;
+  const y = 6;
+  button(ctx, left, y, w, L.entryH, focused);
+  drawText(ctx, say, left + Math.round((w - textWidth(say)) / 2), y + middle(L.entryH), focused ? C.yellow : C.silver);
+  targets.push(target({ section: true }, left, y, w, L.entryH, L));
+}
+
 // The screen, over whatever is behind it. `ui.settings` is `{ line, values, quality, from }`:
 // the line chosen, the settings as they are, the tier the post pass is at and the place the
 // screen was opened from. Records each choice, the line that puts everything back, and the way

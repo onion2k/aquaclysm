@@ -4,7 +4,7 @@
 // which is why it is not an .mjs, and it runs in Node on the level as it is built today.
 import { buildLevel } from '../../src/level.js';
 import { createGame } from '../../src/game.js';
-import { LEVELS } from '../../src/levels/index.js';
+import { EVERY } from '../../src/levels/index.js';
 import { readSamples, HELD, BIT } from '../../src/record.js';
 import { cleanRecording } from '../bound.js';
 import { loadPlay } from '../beats.js';
@@ -23,7 +23,7 @@ export function loadRecording(text) {
 }
 
 // Whether the game has a level of this id.
-export const hasLevel = (id) => LEVELS.some((l) => l.id === id);
+export const hasLevel = (id) => EVERY.some((l) => l.id === id);
 
 // A level built once and kept, so that what is learnt of it (how its parts read as worked) is
 // learnt once: `workedIn` keeps what it works out against the level object it was given.

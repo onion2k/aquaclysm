@@ -10,7 +10,7 @@
 //
 //   node tools/lint.mjs
 import './steady.mjs';
-import { LEVELS, checkLevel, lintLevel, climb, floats, BUDGET, POUR } from '../src/levels/index.js';
+import { EVERY, checkLevel, lintLevel, climb, floats, BUDGET, POUR } from '../src/levels/index.js';
 import { CASES } from './lint/levels.js';
 import { farRoom } from './lint/film.js';
 import * as KINDS from '../src/parts/index.js';
@@ -46,7 +46,7 @@ const linted = Object.entries(KINDS).filter(([, k]) => k.lint).map(([name]) => n
 check('every kind with a lint has a rule broken here', linted.every((k) => holders.has(k)), `kinds that lint: ${linted.join(', ')}`);
 
 console.log('-- the levels as they stand');
-for (const entry of LEVELS) {
+for (const entry of EVERY) {
   const t0 = performance.now();
   const said = checkLevel(entry);
   const ms = performance.now() - t0;
@@ -68,7 +68,7 @@ console.log('-- the rules only read');
   for (const c of CASES) lintLevel(c.make(true));
   lintLevel(level);
   const after = JSON.stringify({ ...level, tiles: [...level.tiles], base: [...level.base] });
-  const two = LEVELS.find((l) => l.id === 'two');
+  const two = EVERY.find((l) => l.id === 'two');
   const built = { id: 'two', ...two.build() };
   const was = JSON.stringify(built.parts) + built.base.join();
   lintLevel(built);

@@ -33,7 +33,7 @@
 import './steady.mjs';
 import { mkdirSync } from 'node:fs';
 import { open, SPEED } from './browser.mjs';
-import { LEVELS } from '../src/levels/index.js';
+import { EVERY } from '../src/levels/index.js';
 import { buildLevel } from '../src/level.js';
 import { loadPlay, kitFor, runBeats } from './beats.js';
 import { KEPT_DIR, clearKept, digestOf, keep, planFrom, putBack } from './kept/keep.js';
@@ -42,9 +42,9 @@ const arg = (name) => {
   const i = process.argv.indexOf(name);
   return i < 0 ? null : (process.argv[i + 1] ?? '');
 };
-const id = arg('--level') ?? LEVELS[0].id;
-if (!LEVELS.some((l) => l.id === id)) {
-  console.log(`FAIL there is no level "${id}": the levels are ${LEVELS.map((l) => l.id).join(', ')}`);
+const id = arg('--level') ?? EVERY[0].id;
+if (!EVERY.some((l) => l.id === id)) {
+  console.log(`FAIL there is no level "${id}": the levels are ${EVERY.map((l) => l.id).join(', ')}`);
   process.exit(1);
 }
 const level = buildLevel(id);

@@ -7,7 +7,7 @@
 import '../steady.mjs';
 import { existsSync } from 'node:fs';
 import { TILE } from '../../src/levels/grid.js';
-import { LEVELS } from '../../src/levels/index.js';
+import { EVERY } from '../../src/levels/index.js';
 import { buildLevel, sources as sourcesOf } from '../../src/level.js';
 import { returnTable } from '../../src/returns.js';
 import { count, table } from './count.js';
@@ -182,7 +182,7 @@ for (const id of MUST) {
   if (early && lost.length) console.log(`note level ${id}: ${lost.length} source place${lost.length > 1 ? 's' : ''} in no box: ${lost.join('; ')}`);
 }
 // And any other play that says its rooms is held the same, so that a new one is not exempt for not being on the list.
-for (const { id } of LEVELS.filter((l) => !MUST.includes(l.id))) {
+for (const { id } of EVERY.filter((l) => !MUST.includes(l.id))) {
   const file = new URL(`../plays/${id}.mjs`, import.meta.url);
   const rooms = existsSync(file) ? (await import(file.href)).rooms : undefined;
   if (!Array.isArray(rooms)) continue;

@@ -20,7 +20,7 @@ import { fileURLToPath } from 'node:url';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { SOFT, catalogue, liquidKinds, needs } from './touched.js';
-import { LEVELS } from '../src/levels/index.js';
+import { EVERY } from '../src/levels/index.js';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const argv = process.argv.slice(2);
@@ -134,9 +134,9 @@ function checkMap() {
   const missing = inFull.filter((f) => !files.has(f));
   check('every tool the full check runs can be asked for here', inFull.length >= 10 && missing.length === 0, missing.join(' ') || `${inFull.length} tools`);
   check("and every kind's check on the liquid, as the full check runs them", full.includes('tools/kinds/*/liquid.mjs') && liquidKinds().length >= 7 && liquidKinds().every((k) => real[`kind:${k}`]), liquidKinds().join(' '));
-  check('every level in the registry has a play that can be asked for', LEVELS.every((l) => real[`play:${l.id}`]), LEVELS.map((l) => l.id).join(' '));
+  check('every level in the registry has a play that can be asked for', EVERY.every((l) => real[`play:${l.id}`]), EVERY.map((l) => l.id).join(' '));
   const onGpu = (n) => Boolean(real[n]?.args.includes('--gpu'));
-  check('the liquid checks run on the GPU, but for the ones not steady there', ['liquid', 'lens', ...LEVELS.map((l) => `play:${l.id}`), ...liquidKinds().filter((k) => !SOFT.includes(k)).map((k) => `kind:${k}`)].every(onGpu) && SOFT.every((k) => real[`kind:${k}`] && !onGpu(`kind:${k}`)), `on the CPU adapter: ${SOFT.join(', ') || 'none'}`);
+  check('the liquid checks run on the GPU, but for the ones not steady there', ['liquid', 'lens', ...EVERY.map((l) => `play:${l.id}`), ...liquidKinds().filter((k) => !SOFT.includes(k)).map((k) => `kind:${k}`)].every(onGpu) && SOFT.every((k) => real[`kind:${k}`] && !onGpu(`kind:${k}`)), `on the CPU adapter: ${SOFT.join(', ') || 'none'}`);
 
   console.log(failed ? `\n${failed} FAILED` : '\nall held');
   return failed ? 1 : 0;

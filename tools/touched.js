@@ -12,7 +12,7 @@
 // any in SOFT, which are not steady there and run on the CPU adapter as the full check runs
 // them. There are none now.
 import { readdirSync } from 'node:fs';
-import { LEVELS } from '../src/levels/index.js';
+import { EVERY } from '../src/levels/index.js';
 import { buildLevel } from '../src/level.js';
 
 // The liquid checks that are not steady on the GPU, by their kinds: none. Two were here, and each
@@ -51,7 +51,7 @@ const tool = (file, ...args) => ({ file: `tools/${file}`, args });
 // Every check a change can be asked for, by name: the file it runs and what it is told. `kinds`
 // is the folders of tools/kinds that hold a check on the real liquid, and `levels` the ids of the
 // levels; both are read from what is there, so a new kind or a new level is in the list unasked.
-export function catalogue({ kinds = liquidKinds(), levels = LEVELS.map((l) => l.id) } = {}) {
+export function catalogue({ kinds = liquidKinds(), levels = EVERY.map((l) => l.id) } = {}) {
   const all = {};
   for (const [name, file] of Object.entries(PAGE)) all[name] = tool(file);
   all.liquid = tool('liquid.mjs', '--gpu');
@@ -73,7 +73,7 @@ export function liquidKinds(dir = new URL('./kinds/', import.meta.url)) {
 // Which levels have a part of each kind, from the levels themselves.
 export function levelsWith() {
   const has = {};
-  for (const { id } of LEVELS) for (const p of buildLevel(id).parts ?? []) (has[p.kind] ??= new Set()).add(id);
+  for (const { id } of EVERY) for (const p of buildLevel(id).parts ?? []) (has[p.kind] ??= new Set()).add(id);
   return has;
 }
 
@@ -167,7 +167,7 @@ function forKind(kind, has, kinds) {
 // What a list of changed files asks for. Gives `runs`, the names in the catalogue's order;
 // `why`, for each name the files that asked for it; `rule`, for each file the rule that knew it;
 // and `unknown`, the files no rule knew, each of which has asked for everything.
-export function needs(files, { kinds = liquidKinds(), has = levelsWith(), levels = LEVELS.map((l) => l.id) } = {}) {
+export function needs(files, { kinds = liquidKinds(), has = levelsWith(), levels = EVERY.map((l) => l.id) } = {}) {
   const all = Object.keys(catalogue({ kinds, levels }));
   const groups = {
     all,
