@@ -11,7 +11,7 @@
 // page. The ones with the real liquid run on the machine's GPU, where they take seconds, but for
 // any in SOFT, which are not steady there and run on the CPU adapter as the full check runs
 // them. There are none now.
-import { readdirSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { EVERY } from '../src/levels/index.js';
 import { buildLevel } from '../src/level.js';
 
@@ -63,6 +63,8 @@ export function catalogue({ kinds = liquidKinds(), levels = EVERY.map((l) => l.i
   // What a first-time player would find in a level (tools/novice.mjs, in Node): asked for by the level's own file alone, never by `all`, since the nineteen of
   // them together take half an hour and a change that is not to a level cannot change what they say.
   for (const id of levels) all[`novice:${id}`] = tool('novice.mjs', '--level', id, '--strict');
+  // Each piece poured in its made-up level on the GPU and held to its card (tools/pieces/pour.mjs, plans/pieces.md).
+  for (const p of pieceNames()) all[`piece:${p}`] = tool('pieces/pour.mjs', '--piece', p);
   return all;
 }
 
@@ -71,6 +73,24 @@ export function liquidKinds(dir = new URL('./kinds/', import.meta.url)) {
     .filter((d) => d.isDirectory() && readdirSync(new URL(`${d.name}/`, dir)).includes('liquid.mjs'))
     .map((d) => d.name)
     .sort();
+}
+
+// The pieces there are, by the names src/levels/pieces/index.js gives them (a file `funnel-jar.js` is the piece `funnelJar`), read from the folder so a new one is
+// in the list unasked; and the levels whose files import a piece, read from their text.
+export function pieceNames(dir = new URL('../src/levels/pieces/', import.meta.url)) {
+  return readdirSync(dir)
+    .filter((f) => f.endsWith('.js') && f !== 'index.js')
+    .map((f) => f.slice(0, -3).replace(/-(\w)/g, (_, c) => c.toUpperCase()))
+    .sort();
+}
+export function levelsWithPieces(dir = new URL('../src/levels/', import.meta.url)) {
+  return EVERY.map((l) => l.id).filter((id) => {
+    try {
+      return /from '\.\/pieces\//.test(readFileSync(new URL(`${id}.js`, dir), 'utf8'));
+    } catch {
+      return false;
+    }
+  });
 }
 
 // Which levels have a part of each kind, from the levels themselves.
@@ -149,6 +169,12 @@ const RULES = [
   [/^tools\/water\//, () => [], 'a check in Node, which the quick check runs'],
   // What a first-time player would find (tools/novice.mjs, plans/novice.md): a report in Node that no check runs; its working parts are held by tools/novice/check.mjs, which the quick check runs.
   [/^tools\/novice(?:\.mjs$|\/)/, () => [], 'a tool in Node, held by its own check, which the quick check runs'],
+  // The pieces (plans/pieces.md): a piece's file asks for its own pour and the play and first-time player's check of every level drawn from pieces; the index, the rig and
+  // the pour tool ask for every piece's pour; their check in Node is the quick check's.
+  [/^src\/levels\/pieces\/index\.js$/, () => [...pieceNames().map((p) => `piece:${p}`), ...levelsWithPieces().flatMap((id) => [`play:${id}`, `novice:${id}`])], 'the list of pieces'],
+  [/^src\/levels\/pieces\/([\w-]+)\.js$/, (m) => [`piece:${m[1].replace(/-(\w)/g, (_, c) => c.toUpperCase())}`, ...levelsWithPieces().flatMap((id) => [`play:${id}`, `novice:${id}`])], 'a piece a level is drawn from'],
+  [/^tools\/pieces\/(?:rig\.js|pour\.mjs)$/, () => pieceNames().map((p) => `piece:${p}`), 'the made-up levels the pieces are poured in, and the pour'],
+  [/^tools\/pieces\/check\.mjs$/, () => [], 'a check in Node, which the quick check runs'],
   // The film tools (shoot, sheet, cut) read the game through a play and write only under tmp/film/; their own check, in Node and with
   // ffmpeg, is tools/film/check.mjs, run by hand.
   [/^tools\/film\//, () => [], 'the film tools, which no check runs but their own'],

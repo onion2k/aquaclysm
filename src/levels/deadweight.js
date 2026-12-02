@@ -15,6 +15,9 @@
 // and not through the gate, shut or open), the second room, its hatch into the third shaft, down it onto the third slab and east along it into the third gap and the third room, whose block is set and whose
 // hatch lets into the last shaft to the funnel. A fall is not the end of a try: the stair in the rock west of the first and third rooms goes from the hall up to both.
 //
+// Drawn from the pieces since 2026-12-02 (src/levels/pieces/, plans/pieces.md): three gutters (the second with no gap, its hole the gate), the crate pen, the funnel and
+// jar and the stair back up. The rebuild lays the very tiles and parts the hand drawing did, cell for cell (168 lines where it was 212).
+//
 // What building it found is below, each on the real liquid on the GPU at speed 4 on 2026-12-02, every particle placed in the boxes of tools/plays/deadweight.mjs (written
 // before the first pour; the blocks, the crate and the valve set by the tool, nobody in the way). tools/novice.mjs said nothing of it before that pour (each block a hop from
 // 18 and 24 resting places, the pictures of the crate, the block and the valve on the walls).
@@ -41,11 +44,10 @@
 //     none failed there) has the jar at 0.972 twelve seconds after the valve and the whole tankful in it. The stuck hunt asked from 316 places along the play (the golden gem's stage
 //     is come to by no beat) and found nothing; ten minutes after a pour 3,721 were alive and 23 gone from 30 s to 600 s, none moving.
 //   - A gate is wired from a plate and needs nothing of the flood: the rules' flood sees the gate's hole as open (the best case) and the proof's `work` puts the plate pressed.
-import { sheet, maskOf, TILE, ROCK, METAL, GLASS, GRATE, HATCH, EMPTY } from './grid.js';
+import { sheet, maskOf, TILE, ROCK, GRATE, HATCH, EMPTY } from './grid.js';
 import { T } from '../tuning.js';
+import { PIECES } from './pieces/index.js';
 
-// The rows of a tunnel over a slab, as the tall levels have them.
-const GUTTER = 4;
 
 export const AT = {
   // The terrace's floor, and the tank standing on it with its mouth over the first gap.
@@ -79,7 +81,6 @@ export function build() {
   const cut = (x0, y0, x1, y1) => fill(x0, y0, x1, y1, EMPTY);
   const A = AT;
   fill(0, 0, size.w - 1, size.h - 1, ROCK);
-  const rooms = [];
 
   // ---- The terrace, open to the sky, with the tank on it and the player's drop into the first room.
   cut(2, 4, 61, A.terrace - 1);
@@ -89,87 +90,45 @@ export function build() {
   fill(t.o0, t.y1, t.o1, t.y1, GRATE);
   cut(A.drop.x0, A.terrace, A.drop.x1, A.j1.y + 1);
 
-  // ---- Junction one: the shaft down to the slab, the gap, the tunnel east along the slab's top to the hole, and under the gap the first room with a drain where the gap's
-  // water lands, a hatch at its floor into the shaft the hole lets into, the plate in its floor at the west and the ridge between the pen and the rest.
+  // ---- Drawn from the pieces (src/levels/pieces/): a gutter for each junction, the crate pen in the first room, the funnel and jar, the stair back up.
+  // Junction one: the shaft from the terrace onto the first slab, its gap, the tunnel east to the hole, and the first room under it with the pen at its west end.
   const J1 = A.j1;
-  const top1 = J1.y + 2;
-  const floor1 = top1 + A.room;
-  cut(J1.gap, A.terrace, J1.gap + 1, J1.y - 1);
-  cut(J1.gap, J1.y - GUTTER, J1.hole + 1, J1.y - 1);
-  cut(J1.gap, J1.y, J1.gap + 1, J1.y + 1);
-  cut(J1.hole, J1.y, J1.hole + 1, J1.y + 1);
-  cut(12, top1, J1.hole - 2, floor1 - 1);
-  drain(J1.gap - 2, J1.gap + 3, floor1);
-  fill(J1.hole - 1, floor1 - 2, J1.hole - 1, floor1 - 1, HATCH);
-  rooms.push({ x0: 12, x1: J1.hole - 2, top: top1, floor: floor1 });
+  const g1 = PIECES.gutter.draw({ fill, drain }, { y: J1.y, gap: J1.gap, hole: J1.hole, from: A.terrace, roomX0: 12, roomX1: J1.hole - 2, room: A.room });
+  const floor1 = g1.room.floor;
+  const top1 = g1.room.top;
   const P = A.pen;
-  cut(P.x0, floor1, P.x0 + P.plate - 1, floor1);
-  fill(P.ridge, floor1 - 2, P.ridge + 1, floor1 - 1, ROCK);
-  cut(J1.hole, J1.y + 2, J1.hole + 1, floor1 + 1);
-  // down the wide shaft to the second slab
+  const pen = PIECES.cratePen.draw({ fill, drain }, { x0: P.x0, floor: floor1, plate: P.plate, crate: P.crate, ridge: P.ridge });
+  // Down the wide shaft to the second slab.
   const W = A.wide;
   cut(W.x0, floor1 + 2, W.x1, A.j2.y - 1);
-
-  // ---- Junction two: the second slab. Its tunnel runs west from the wide shaft to the gate in the slab at its end, two tiles square, over the third shaft; a floor of hatch two
-  // tiles wide in the slab lets a body fall into the second room under it, which has a hatch into the third shaft.
+  // Junction two: no gap; its tunnel runs west from the wide shaft to its hole, which is the gate the plate drives; a floor of hatch lets a body into the second room.
   const J2 = A.j2;
-  const top2 = J2.y + 2;
-  const floor2 = top2 + A.room;
-  cut(J2.gate, J2.y - GUTTER, W.x1, J2.y - 1);
-  cut(J2.gate, J2.y, J2.gate + 1, J2.y + 1);
+  const g2 = PIECES.gutter.draw({ fill, drain }, { y: J2.y, gap: null, hole: J2.gate, inX: W.x1 - 1, roomX0: A.room2.x0, roomX1: A.room2.x1, room: A.room, hatchX: J2.gate + 2, shaftOn: false, holeGate: { id: 'gate1', from: 'plate1' } });
   fill(A.trap.x, J2.y, A.trap.x + A.trap.w - 1, J2.y + 1, HATCH);
-  cut(A.room2.x0, top2, A.room2.x1, floor2 - 1);
-  fill(J2.gate + 2, floor2 - 2, J2.gate + 2, floor2 - 1, HATCH);
-  rooms.push({ x0: A.room2.x0, x1: A.room2.x1, top: top2, floor: floor2 });
+  const floor2 = g2.room.floor;
+  const top2 = g2.room.top;
   cut(J2.gate, top2, J2.gate + 1, A.j3.y - 1);
-
-  // ---- Junction three: the third slab, the gap under the gate's shaft, the tunnel east to the hole over the funnel, and the third room under the gap.
+  // Junction three: the gate's shaft onto the third slab, the gap under it, the tunnel east to the hole over the funnel, and the third room.
   const J3 = A.j3;
-  const top3 = J3.y + 2;
-  const floor3 = top3 + A.room;
-  cut(J2.gate, J3.y - GUTTER, J3.hole + 1, J3.y - 1);
-  cut(J3.gap, J3.y, J3.gap + 1, J3.y + 1);
-  cut(J3.hole, J3.y, J3.hole + 1, J3.y + 1);
-  cut(12, top3, J3.hole - 2, floor3 - 1);
-  drain(J3.gap - 2, J3.gap + 3, floor3);
-  fill(J3.hole - 1, floor3 - 2, J3.hole - 1, floor3 - 1, HATCH);
-  rooms.push({ x0: 12, x1: J3.hole - 2, top: top3, floor: floor3 });
-
-  // ---- The hall at the foot, the jar and its funnel (the third hole's shaft comes out of its ceiling over the funnel).
+  const g3 = PIECES.gutter.draw({ fill, drain }, { y: J3.y, gap: J3.gap, hole: J3.hole, inX: J2.gate, roomX0: 12, roomX1: J3.hole - 2, room: A.room, shaftOn: false });
+  const floor3 = g3.room.floor;
+  const top3 = g3.room.top;
+  const rooms = [g1.room, g2.room, g3.room];
+  // The hall at the foot, the jar and its funnel under the third hole's shaft.
   const H = A.hall;
   cut(J3.hole, J3.y + 2, J3.hole + 1, H.y0 - 1);
   cut(H.x0, H.y0, H.x1, H.floor - 1);
-  const j = A.jar;
-  fill(j.x - 1, j.y - 1, j.x + j.w, j.y + j.h, GLASS);
-  cut(j.x, j.y, j.x + j.w - 1, j.y + j.h - 1);
-  const mid = J3.hole;
-  fill(mid, j.y - 1, mid + 1, j.y - 1, GRATE);
-  const f = A.funnel;
-  fill(j.x - 1, f.top, j.x + j.w, j.y - 2, METAL);
-  for (let k = 0; k < f.steps; k++) cut(mid - (f.steps - 1 - k), f.top + k, mid + 1 + (f.steps - 1 - k), f.top + k);
-
-  // ---- The way back up, as Sluicegate's: a stair of ledges in the rock west of the rooms from the third room's door to the first's, and a hole in the third room's floor
-  // down to the hall. The second room is no part of it: it is a drop, and its way on is the hatch down the shaft beside it.
-  const S = A.stairs;
-  const [r1, , r3] = rooms;
-  cut(S.x0, r1.floor - 6, S.x1, r3.floor - 1);
-  cut(S.x1 + 1, r1.floor - 4, r1.x0 - 1, r1.floor - 2);
-  cut(S.x1 + 1, r3.floor - 4, r3.x0 - 1, r3.floor - 2);
-  for (let row = r3.floor - 12, k = 0; row >= r1.floor; row -= 12, k++) fill(k % 2 ? S.x1 - 2 : S.x0, row, k % 2 ? S.x1 : S.x0 + 2, row, ROCK);
-  const D = A.down;
-  cut(D.x0, r3.floor, D.x1, H.y0 - 1);
-  fill(D.x1 - 2, H.y0 - 1, D.x1, H.y0 - 1, ROCK);
-  fill(D.x0 + 1, H.y0 + 12, D.x1 - 1, H.y0 + 12, ROCK);
+  const fj = PIECES.funnelJar.draw({ fill, drain }, { throat: J3.hole, floor: H.floor, w: A.jar.w, h: A.jar.h, steps: A.funnel.steps, west: J3.hole - A.jar.x });
+  // The way back up: the stair from the third room's door to the first's, and the hole in the third room's floor down to the hall.
+  PIECES.stairBack.draw({ fill, drain }, { x0: A.stairs.x0, x1: A.stairs.x1, high: { x0: 12, floor: floor1 }, low: { x0: 12, floor: floor3 }, down: A.down, hall: H.y0 });
 
   // ---- The parts, in the order the game steps them: the crate, the plate it presses, the gate the plate drives.
   const parts = [];
   parts.push({ kind: 'valve', id: 'valve1', x: A.valve.x * TILE, y: H.floor * TILE - 16, w: 16, h: 16 });
   parts.push({ kind: 'tank', id: 'tank1', from: 'valve1', ...held });
-  parts.push({ kind: 'crate', id: 'crate1', x: P.crate * TILE, y: (floor1 - 1) * TILE });
-  parts.push({ kind: 'treadle', id: 'plate1', x: P.x0, y: floor1, w: P.plate });
-  parts.push({ kind: 'bars', id: 'gate1', flavour: 'gate', from: 'plate1', x: J2.gate, y: J2.y, w: 2, h: 2 });
-  parts.push({ kind: 'block', id: 'blocks', count: 2, plan: [[[J1.gap, J1.y], [J3.gap, J3.y]]] });
-  parts.push({ kind: 'pit', id: 'vessel', x: j.x, y: j.y + 1, w: j.w, h: j.h - 1 });
+  parts.push(...pen.parts, ...g2.parts);
+  parts.push({ kind: 'block', id: 'blocks', count: 2, plan: [[...g1.blocks, ...g3.blocks]] });
+  parts.push(...fj.parts);
   const gems = [
     { kind: 'gem', id: 'gem1', x: 33 * TILE, y: (floor1 - 3) * TILE },
     { kind: 'gem', id: 'gem2', x: 23 * TILE, y: (floor3 - 3) * TILE },

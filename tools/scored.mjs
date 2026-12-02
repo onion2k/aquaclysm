@@ -4,7 +4,7 @@
 // reads 0.9 or more, with no block under 0.1, and with a placement a player might well make between 0.15 and 0.85 (a level whose play says no `partial` is not
 // asked that). Nothing waits to come back and the tank is not filled again; every particle is counted from 30 s to ten minutes after a pour of the best; the
 // level's own play is run five times at speed 4 and once at real speed; and its proof. The placements are the play's: `export const placements = { best, partial }`
-// in tools/plays/<id>.mjs, each place the top-left tile of a block, `best` the first group of the block's `plan`; `--best` and `--partial` stand in for them. A
+// in tools/plays/<id>.mjs, each place the top-left tile of a block, and (6) that every thing the player does costs something when it is left undone (`placements.acts`), `best` the first group of the block's `plan`; `--best` and `--partial` stand in for them. A
 // placement that is more than blocks says the rest in `placements.put` (a lever thrown, a crate on its plate), set by the tool as the blocks are.
 import './steady.mjs';
 import { spawnSync } from 'node:child_process';
@@ -106,6 +106,25 @@ try {
   verdict(`2. with no block it reads under 0.1, ${pours} of ${pours}`, results.none.every((r) => r.out < 0.1), said(results.none));
   if (partial) verdict(`3. with partial set it reads between 0.15 and 0.85, ${pours} of ${pours}`, results.partial.every((r) => r.out >= 0.15 && r.out <= 0.85), said(results.partial));
   else console.log('   3. the play says no partial placement: a gradual score is not asked');
+  // 6. Every thing the player does costs something when it is left undone: each block of the best alone left out, and each act besides blocks (`placements.acts`, lists of
+  // the ids of `put.best` done together; all of `put.best` as one if the play says none) left as the level begins. Each must read 0.1 or more under the best.
+  const bestMean = results.best.reduce((n, r) => n + r.out, 0) / results.best.length;
+  const acts = [
+    ...best.map((b) => ({ say: `the block at ${b.join(', ')}`, set: best.filter((x) => x !== b), put: puts.best })),
+    ...(play.placements?.acts ?? (Object.keys(puts.best).length ? [Object.keys(puts.best)] : [])).map((ids) => ({
+      say: `${ids.join(' and ')} as the level begins`,
+      set: best,
+      put: Object.fromEntries(Object.entries(puts.best).filter(([id]) => !ids.includes(id))),
+    })),
+  ];
+  const costs = [];
+  for (const a of acts) {
+    const [r] = await pour(a.set, [40], a.put);
+    costs.push({ say: a.say, out: r.out, cost: bestMean - r.out });
+    console.log(`   undone: ${a.say}: the vessel ${r.out.toFixed(3)}, a cost of ${(bestMean - r.out).toFixed(3)}`);
+  }
+  const free = costs.filter((c) => c.cost < 0.1);
+  verdict(`6. every thing the player does costs 0.1 or more when it is left undone (${costs.length} of them)`, !free.length, free.length ? `costs nothing or little: ${free.map((c) => `${c.say} (${c.cost.toFixed(3)})`).join('; ')}` : costs.map((c) => c.cost.toFixed(2)).join(', '));
   const every = [...results.best, ...results.none, ...results.partial];
   verdict('4. nothing waits to come back, in any pour', every.every((r) => r.waiting === 0), `${Math.max(...every.map((r) => r.waiting))} at the most`);
   verdict('4. and the tank is not filled again: under a twentieth of what was laid is in it 40 s on', every.every((r) => r.tank < r.laid / 20), `${Math.max(...every.map((r) => r.tank))} at the most of ${every[0].laid}; ${rooms.some((r) => /tank/i.test(r.name)) ? 'by the box the play names for the tank' : 'the play names no box for the tank: NOT COUNTED'}`);

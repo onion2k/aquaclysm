@@ -19,6 +19,8 @@ const CRATE_ON = { x: PLATE, y: px(FLOOR1 - 1) };
 // might well make is the two gaps of the rooms plugged and the landing left open (the throw falls on an open gap): the jar reads about half. The landing's west block short alone is
 // wider (0.46 to 0.72 of a jar of 320), the east one or the third gap's block short costs nothing, and the crate or the first block short is a dry jar: all in the header.
 export const placements = {
+  // What the player does besides the blocks, as tools/scored.mjs undoes it: the crate on its plate, and the lever thrown.
+  acts: [['crate1', 'plate1'], ['lever1']],
   best: [[A.j1.gap, A.j1.y], [A.j3.gap, A.j3.y], ...GAP],
   // A placement a player might well make: the crate on its plate and the first block set, the second gap left open (the stream falls on the third slab's floor and runs east
   // past the gap, which takes part of it).
