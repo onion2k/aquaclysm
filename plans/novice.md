@@ -1,6 +1,6 @@
 # Checks that find what a real player would find, before the user plays
 
-State: built 2026-12-01: the tool is in the repo and its experiment run. It found every fault the user had found and said four things more than the key allowed, three of them of the level that is live; whether those are false alarms or true is the user's to say by playing (part 6, the last).
+State: done 2026-12-02: the tool is in the repo, its experiment run, and the user has judged what it said of the levels in the game: all three of its predictions were right. The three faults it found in Downpour and Cascade are not mended.
 
 Agreed by the user on 2026-12-01 in plan mode. It follows `plans/downpour.md`: Downpour passed every check twice over, and the user then found by playing what none of them held (a
 first-time player cannot tell where the water will fall; nobody could set three blocks without falling), and the rework cost more than both builds. The user's direction: "I found the
@@ -77,7 +77,7 @@ Said before any of it is run.
 - [x] **4. The experiment:** the four Downpours built from their commits, Sluice, one to four, Cascade; what was said against the key; every finding on the played levels.
 - [x] **5. Landed:** the check in `npm run check` (its seconds said), `CLAUDE.md` (the command, what a new level owes, what is not held), `npm run land`, merge, push. A miss is
   written here as plainly as a hit.
-- [ ] **6. The user's:** judge the findings on the levels they have played, and play Cascade against its predictions.
+- [x] **6. The user's:** judge the findings on the levels they have played, and play Cascade against its predictions.
 
 ## Not built
 
@@ -140,4 +140,11 @@ seconds of the quick check.
 **Not built, or changed from the plan:** the view a player has from a place is a function in the tool (`viewAt` in `tools/novice/eyes.js`, held against the live camera by the
 check) and not in `src/camera.js`, so that nothing of the game is touched. Eyes is asked only of a scored level, and counts any picture a player can stand before, wherever it is.
 First contact follows walking and falling alone. The hop does not model a set block being taken back at a touch.
+
+**The user's judgement, 2026-12-02.** Told the three things the tool said of the levels in the game that the key had not allowed (the live Downpour's west block is the hardest to
+set and to come back from; a walk right in its gallery falls down the stairs, and a walk left at the foot opens the valve with no block set; in Cascade a gap left unplugged cannot
+be gone back to from the room below), the user said: "Those points are all correct." So the key was wrong of the live level and the tool was right: every finding of it that a
+person has judged was real, and after the one mend (a gate's cells) it has raised nothing false on a level in the game. What stays unjudged is hands of the method arm's block
+against the wall, at 7 goes of 10, since that level is gone; and the line of 8 in 10 has now called two blocks hard that a player found hard, which is two cases and no proof.
+**The three faults are found and not mended:** no level was changed by this plan.
 
