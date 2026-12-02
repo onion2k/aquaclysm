@@ -2,7 +2,21 @@
 // mouth, that send both off their inner ends to meet over one funnel and jar at the foot. New to the bonus run: two sources. It is Downpour's cavern, its gallery in the
 // rock east of the east fall (door, walkway of grate, stairs back up from the foot) and its dais with the valve and the exit, with the west fall added beside a rock wall
 // of its own, so that each roof has its wall on the outer side and one way to send its water. The score is what the jar holds when the player leaves (`spilled: 'lost'`).
-// What building it found is below, in the order it was found.
+// tools/novice.mjs said nothing found of the first drawing (every place a hop of 0.8 to 1.0 s from the walkway, three pictures on the walls, nothing touched by a walk).
+//
+// What building it found, each read from the vessel's `out` of a fresh page poured on the GPU at speed 4 by tools/scored.mjs, the blocks and the valve set by the tool:
+//   - Two streams are two rooms' worth of Downpour: each 4-wide roof (two blocks) between its mouth and a wall of rock sends its stream off its inner end as a flat jet,
+//     and the two jets meet over the middle of the cavern and fall together (a trace of every particle by rows: the bins at 3 s are x 16 to 28 down to the funnel).
+//   - A funnel 18 wide (x 17 to 34) under that middle lost a third of the water: the jets leave the roofs' inner ends (x 12 and x 39) and a share of each fell to either side of
+//     it, onto the floor and the drain. First pour, best placement: the vessel 0.551 (3,243 of 6,048 laid alive at 40 s, 2,995 of them in the jar).
+//   - A funnel 28 wide (x 12 to 39), to take all of it, took the unblocked falls too: no block, 0.219 (the falls run beside its edges and spray in), the same twice.
+//   - A funnel 24 wide (x 14 to 37, 11 steps), a tile or two clear of each fall's column, with a jar 10 by 14 under it (what a clean pour brings, about 4,200, counted,
+//     fills it): no block 0.035 to 0.045, the west roof alone 0.375 to 0.403, all four 1.000 (4,672 to 5,356 alive, 692
+//     to 1,376 gone, the rest the film that lies in each tank and the tunnels). Pours are alike to the third place.
+//   - The jar at the foot is walled in by its funnel from the cavern's west wall to its east fall, so the foot west of it is no place to stand, and the gems are east of the
+//     dais; the proof said so ("not reached: gem1") when the first was drawn west of the funnel.
+//   - A walkway of grate along the whole cavern (x 8 to 43) is the dry place under both roofs, and a gap in it would be fallen into on a walk between them, so it has none: the
+//     way down is the gallery's own hole and the stairs (a player lands on the 66, 80 and 94 ledges in turn, west, east, west).
 import { sheet, maskOf, TILE, ROCK, METAL, GLASS, GRATE, HATCH, EMPTY } from './grid.js';
 import { T } from '../tuning.js';
 
