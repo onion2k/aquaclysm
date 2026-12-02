@@ -75,7 +75,7 @@ A new kind or a change to any kind; a pipe or a fountain in a bonus level; a sco
 - [x] **0.** `placements.put` in `tools/scored.mjs`; this file.
 - [x] **B3** `twinfall`  - [x] **B4** `sluicegate`  (landing 1)
 - [x] **B5** `flapper`  - [x] **B6** `thaw`  (landing 2)
-- [ ] **B7** `catapult`  - [ ] **B8** `deadweight`  (landing 3; the title's bonus grid passes six levels here: `tools/house.mjs` is held to two pages)
+- [x] **B7** `catapult`  - [x] **B8** `deadweight`  (landing 3; the title's bonus grid passes six levels here: `tools/house.mjs` is held to two pages)
 - [ ] **B9** `balance`  - [ ] **B10** `waterworks`  (landing 4)
 - [ ] **U.** The user's: play them.
 
@@ -90,4 +90,8 @@ A new kind or a change to any kind; a pipe or a fountain in a bonus level; a sco
 | B5 | 11:15 | 12:13 | Flapper, by a builder: a flap swung by a lever forks the fall; poured right the first time (11:22); the stuck hunt found a lid in the right mouth, mended with a hatch; re-taken alone: best 0.978 to 0.985, none 0.000, one block short 0.675 |
 | B6 | 11:15 | 12:49 | Thaw, by a builder beside B5: three stores of ice over a bowl whose floor a valve opens; the design changed three times (a store four wide is too wide for one flame, a lump through a roof of blocks loses most of itself) before it held at 12:31; `placements.melt` and `settle` added to `tools/scored.mjs` (Sluicegate re-read the same after it: 1.000, 0.000, 0.487); re-taken alone: best 1.000, none 0.006, partial 0.314 |
 | L2 | 13:05 | 13:28 | the landing run: 10 checks, 22 min 24 s, all held |
+| B7 | 13:28 | 14:59 | Catapult, by a builder: a tipper throws across a chasm; the tank empties in ten seconds even through a mouth one tile wide, so the tipper throws three times and 150 to 160 particles stay in its bucket under its need; a clean catch is 500 to 575, and the jar is sized to 384 so the slow machine reads 1.0 too; re-taken alone: best 1.000, none 0.000, the landing's gap short 0.42 to 0.47 |
+| B8 | 13:28 | 14:38 | Deadweight, by a builder beside B7: a crate on a plate holds a gate open; first drawn all or nothing (a shut gate keeps its water), sent back, and redrawn so the stream runs past the third gap; a crate put on late costs nothing; re-taken alone: best 0.983, none 0.000, one block short 0.722 |
+| — | 15:00 | 15:10 | `tools/house.mjs` held to a bonus section of more than a page, run with eight |
+| L3 | 15:13 | 15:35 | the landing run: 10 checks, 22 min 1 s, all held |
 
