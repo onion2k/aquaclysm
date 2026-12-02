@@ -4,7 +4,8 @@
 // reads 0.9 or more, with no block under 0.1, and with a placement a player might well make between 0.15 and 0.85 (a level whose play says no `partial` is not
 // asked that). Nothing waits to come back and the tank is not filled again; every particle is counted from 30 s to ten minutes after a pour of the best; the
 // level's own play is run five times at speed 4 and once at real speed; and its proof. The placements are the play's: `export const placements = { best, partial }`
-// in tools/plays/<id>.mjs, each place the top-left tile of a block, `best` the first group of the block's `plan`; `--best` and `--partial` stand in for them.
+// in tools/plays/<id>.mjs, each place the top-left tile of a block, `best` the first group of the block's `plan`; `--best` and `--partial` stand in for them. A
+// placement that is more than blocks says the rest in `placements.put` (a lever thrown, a crate on its plate), set by the tool as the blocks are.
 import './steady.mjs';
 import { spawnSync } from 'node:child_process';
 import { openLab } from './kinds/lab.js';
@@ -23,6 +24,9 @@ const places = (text) => text.split(';').filter(Boolean).map((p) => p.split(',')
 const play = await import(`./plays/${id}.mjs`);
 const best = arg('--best') !== null ? places(arg('--best')) : play.placements?.best;
 const partial = arg('--partial') !== null ? places(arg('--partial')) : (play.placements?.partial ?? null);
+// What else a placement sets before the valves are opened, as a stage's `put` says it: `placements.put = { best: { <id>: { field: value } }, partial: { … } }` (a lever
+// thrown, a flap swung, a crate stood on its plate). Nothing set, the pour with no block is the level as it begins.
+const puts = { none: {}, best: play.placements?.put?.best ?? {}, partial: play.placements?.put?.partial ?? {} };
 const rooms = play.rooms ?? [];
 const level = buildLevel(id);
 const names = sources(level).map((s) => s.id);
@@ -45,18 +49,19 @@ if (!vessel || !block || !best) process.exit(1);
 const lab = await openLab({ level: id, mode: 'gpu', speed: 4 });
 const until = (t) => lab.page.waitForFunction((to) => sluice.game.time >= to, t, { polling: 'raf', timeout: 400000 });
 // One pour: the game begun again, the blocks set and every valve opened by the tool, and the vessel and every particle read at each mark.
-async function pour(set, marks) {
+async function pour(set, marks, put = {}) {
   await lab.read(() => sluice.restart());
   await lab.page.waitForFunction(() => sluice.game.time < 1, null, { polling: 'raf', timeout: 60000 });
   await until(0.5);
   const laid = (await lab.census()).filter((p) => p[4] > 0).length;
-  const began = await lab.read((set) => {
+  const began = await lab.read(([set, put]) => {
     const g = sluice.game;
     const b = g.level.parts.find((p) => p.kind === 'block');
     for (const [tx, ty] of set) g.byId[b.id].set.push({ tx, ty, at: g.time, armed: true });
+    for (const [id, fields] of Object.entries(put)) Object.assign(g.byId[id], fields);
     for (const p of g.level.parts) if (p.kind === 'valve') Object.assign(g.byId[p.id], { open: true, out: 1, spin: 1 });
     return g.time;
-  }, set);
+  }, [set, put]);
   const read = [];
   for (const t of marks) {
     await until(began + t);
@@ -74,7 +79,7 @@ try {
   const results = { best: [], none: [], partial: [] };
   for (const [name, set] of [['none', []], ...(partial ? [['partial', partial]] : []), ['best', best]])
     for (let i = 0; i < pours; i++) {
-      const [r] = await pour(set, [40]);
+      const [r] = await pour(set, [40], puts[name]);
       results[name].push(r);
       console.log(`   pour ${name} ${i + 1}: the vessel ${r.out.toFixed(3)} at ${r.t.toFixed(1)} s; laid ${r.laid}, alive ${r.alive}, waiting ${r.waiting}, gone ${r.gone}, in the tank ${r.tank}`);
     }
@@ -86,7 +91,7 @@ try {
   verdict('4. nothing waits to come back, in any pour', every.every((r) => r.waiting === 0), `${Math.max(...every.map((r) => r.waiting))} at the most`);
   verdict('4. and the tank is not filled again: under a twentieth of what was laid is in it 40 s on', every.every((r) => r.tank < r.laid / 20), `${Math.max(...every.map((r) => r.tank))} at the most of ${every[0].laid}; ${rooms.some((r) => /tank/i.test(r.name)) ? 'by the box the play names for the tank' : 'the play names no box for the tank: NOT COUNTED'}`);
   if (!has('--no-still')) {
-    const marks = await pour(best, [30, 60, 300, 600]);
+    const marks = await pour(best, [30, 60, 300, 600], puts.best);
     for (const m of marks) console.log(`\n-- ${m.t.toFixed(1)} s after the valve; the vessel ${m.out.toFixed(3)}; alive ${m.alive}, gone ${m.gone}\n${table(m.c, { at: m.at })}`);
     const first = marks[0];
     const last = marks.at(-1);

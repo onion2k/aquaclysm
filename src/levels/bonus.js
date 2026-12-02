@@ -2,5 +2,7 @@
 // the ending's figures. `src/levels/index.js` hands this list on, and `EVERY` there is the main run and these.
 import cascade from './cascade.js';
 import downpour from './downpour.js';
+import twinfall from './twinfall.js';
+import sluicegate from './sluicegate.js';
 
-export const BONUS = [cascade, downpour];
+export const BONUS = [cascade, downpour, twinfall, sluicegate];
