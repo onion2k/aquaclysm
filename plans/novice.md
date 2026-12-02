@@ -91,6 +91,7 @@ clumsy (the plays ask a precision the game does not, so it would fail what a per
 | 0 | 22:53 | 22:54 | the session read by `tools/watch.mjs`, the method arm's level looked at as it was, the key written |
 | 1 to 3 | 22:54 | 23:09 | the search's least hold, the bench, the hold lengths, the trust test; hands, a slip, eyes and first contact, and their check with a level drawn right and wrong five ways |
 | 4 | 23:09 | 23:29 | the tool on four Downpours, levels one to four, Sluice (twice, ten minutes each) and Cascade |
+| 5 | 23:29 | 00:44 | the results and the project file written; the landing run, every check since `package.json` changed: 45 checks held in 73 min 7 s |
 
 ## What happened
 
