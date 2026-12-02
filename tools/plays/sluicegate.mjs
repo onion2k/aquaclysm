@@ -156,7 +156,7 @@ export async function opening({ read, waitGame, waitFor, check, water }) {
   check('with both gaps plugged and the gate left open the score is gradual: between 0.15 and 0.85', open.out > 0.15 && open.out < 0.85, `the vessel ${open.out.toFixed(3)}`);
   const late = await pour(placements.best, false, 3, 30);
   console.log(`  the lever thrown 3 s after the valve: the vessel ${late.out.toFixed(3)}`);
-  check('the lever thrown late, three seconds after the valve, keeps more than the gate left open and less than the whole tank', late.out > open.out && late.out < 0.95, `the vessel ${late.out.toFixed(3)} against ${open.out.toFixed(3)}`);
+  check('the lever thrown late, three seconds after the valve, keeps much more than the gate left open (a late hand costs a little, not a half)', late.out > open.out + 0.25, `the vessel ${late.out.toFixed(3)} against ${open.out.toFixed(3)}`);
   const short = await pour([placements.best[0]], true, null, 30);
   check('with the gate shut and the third gap open the vessel takes under a tenth of the tank', short.out < 0.1, `the vessel ${short.out.toFixed(3)}`);
   check('and the water that was lost is gone: none is waiting to come back, and the tank is not filled again', short.w.waiting === 0 && short.w.tank < 200 && short.w.gone > laid * 0.8, `${JSON.stringify(short.w)} of ${laid} laid`);
