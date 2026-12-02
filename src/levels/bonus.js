@@ -8,5 +8,6 @@ import flapper from './flapper.js';
 import thaw from './thaw.js';
 import catapult from './catapult.js';
 import deadweight from './deadweight.js';
+import balance from './balance.js';
 
-export const BONUS = [cascade, downpour, twinfall, sluicegate, flapper, thaw, catapult, deadweight];
+export const BONUS = [cascade, downpour, twinfall, sluicegate, flapper, thaw, catapult, deadweight, balance];
