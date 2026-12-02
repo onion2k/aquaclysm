@@ -96,4 +96,5 @@ A new kind or a change to any kind; a pipe or a fountain in a bonus level; a sco
 | L3 | 15:13 | 15:35 | the landing run: 10 checks, 22 min 1 s, all held |
 | B9 | 15:36 | 16:42 | Balance, by a builder: scales whose needle opens the gate; the pan proved a fixed cost (about a third of the tank through any open gap), so the score is graded by two leak gaps; the builder poured before running the first-time player's tool, which was silent then and on the final drawing; re-taken alone: best 0.939 to 0.982, none 0.000, partial 0.684 to 0.736 |
 | B10 | 15:36 | 18:00 | Waterworks, by a builder beside B9: first drawn as Deadweight with a lever gate (met the bar at 15:53, harder by count only) and sent back; then Catapult's tipper as a fourth junction, which hid everything before it until the lever's gate was six tiles wide; jar 256, from the least catch seen; re-taken alone: best 1.000, none 0.000, the lever left on 0.36 to 0.54 |
+| L4 | 18:15 | 18:38 | the landing run: 10 checks, 22 min 49 s, all held |
 
