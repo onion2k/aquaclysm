@@ -3,5 +3,6 @@
 import cascade from './cascade.js';
 import downpour from './downpour.js';
 import twinfall from './twinfall.js';
+import sluicegate from './sluicegate.js';
 
-export const BONUS = [cascade, downpour, twinfall];
+export const BONUS = [cascade, downpour, twinfall, sluicegate];
