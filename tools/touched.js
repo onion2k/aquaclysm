@@ -60,6 +60,9 @@ export function catalogue({ kinds = liquidKinds(), levels = EVERY.map((l) => l.i
   all.mixing = tool('mixing.mjs', '--gpu');
   for (const k of kinds) all[`kind:${k}`] = tool(`kinds/${k}/liquid.mjs`, ...(SOFT.includes(k) ? [] : ['--gpu']));
   for (const id of levels) all[`play:${id}`] = tool('play.mjs', '--gpu', '--level', id);
+  // What a first-time player would find in a level (tools/novice.mjs, in Node): asked for by the level's own file alone, never by `all`, since the nineteen of
+  // them together take half an hour and a change that is not to a level cannot change what they say.
+  for (const id of levels) all[`novice:${id}`] = tool('novice.mjs', '--level', id, '--strict');
   return all;
 }
 
@@ -89,7 +92,7 @@ const RULES = [
   // A level and its play. The page tools that walk a level are asked for too, as they open the
   // levels by name; the lighting check stands on level five, the liquid's on level one and the page's check of another size on level six, the first tall one.
   [/^src\/levels\/(index|grid)\.js$/, () => ['plays', 'page', 'liquid', 'lens', 'tall'], 'every level'],
-  [/^src\/levels\/(\w+)\.js$/, (m) => [`play:${m[1]}`, 'house', 'phone', 'pad', 'pilot', 'kept', ...(m[1] === 'five' ? ['lens'] : []), ...(m[1] === 'one' ? ['liquid'] : []), ...(m[1] === 'six' ? ['tall'] : [])], 'a level'],
+  [/^src\/levels\/(\w+)\.js$/, (m) => [`play:${m[1]}`, `novice:${m[1]}`, 'house', 'phone', 'pad', 'pilot', 'kept', ...(m[1] === 'five' ? ['lens'] : []), ...(m[1] === 'one' ? ['liquid'] : []), ...(m[1] === 'six' ? ['tall'] : [])], 'a level'],
   [/^tools\/plays\/pilot\.js$|^tools\/beats\.js$/, () => ['plays', 'pilot'], 'what every play is built on'],
   [/^tools\/plays\/(\w+)\.mjs$/, (m) => [`play:${m[1]}`], 'a play'],
   // The walking rule of level seventeen's ride: its play drives by it, and tools/ride.mjs --level runs it by hand (a tool no check runs).
@@ -139,7 +142,7 @@ const RULES = [
   [/^src\/(?:worker|offline)\.js$|^tools\/ship\.mjs$|^tools\/offline\/dry\.mjs$/, () => ['offline'], 'the release, its worker and the page that keeps itself, in a page'],
   [/^tools\/offline\.mjs$/, () => [], 'a check in Node, which the quick check runs'],
   [/^netlify\.toml$/, () => [], "Netlify's own file, which no check runs"],
-  [/^tools\/(?:look|perf|pour|wander|water|ride)\.mjs$|^tools\/perf\.json$/, () => [], 'a tool no check runs'],
+  [/^tools\/(?:look|perf|pour|wander|water|ride|scored)\.mjs$|^tools\/perf\.json$/, () => [], 'a tool no check runs'],
   // The ride (plans/finale.md, M): a body carried down a made-up channel by a stream, measured by hand on the GPU. No check runs it or parses its level.
   [/^tools\/ride\//, () => [], 'the ride\'s made-up channel, which no check runs'],
   // The water count (tools/water/count.js) is read by the tool of that name and held in Node by tools/water/check.mjs, which the quick check runs.
@@ -172,7 +175,7 @@ function forKind(kind, has, kinds) {
 export function needs(files, { kinds = liquidKinds(), has = levelsWith(), levels = EVERY.map((l) => l.id) } = {}) {
   const all = Object.keys(catalogue({ kinds, levels }));
   const groups = {
-    all,
+    all: all.filter((n) => !n.startsWith('novice:')),
     plays: levels.map((id) => `play:${id}`),
     kinds: kinds.map((k) => `kind:${k}`),
     page: Object.keys(PAGE),

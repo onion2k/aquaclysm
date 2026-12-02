@@ -39,6 +39,10 @@ export const rooms = [
 ];
 
 // The rooms' floors, the hall's floor and the funnel's grate, as the feet stand on them, and the middle of each column.
+// The placement the level is built for, as tools/scored.mjs pours it: the three gaps, each the top-left tile of its block. With any one left out the vessel reads
+// nought, so the level says no partial placement, and is not asked for a gradual score.
+export const placements = { best: A.slabs.map((s) => [A[s.gap], s.y]) };
+
 const FLOOR = A.slabs.map((s) => px(s.y + 2 + A.room));
 const HALL = px(A.hall.floor);
 const THROAT = px(A.jar.y - 1);
@@ -162,6 +166,57 @@ export const beats = [
       // Out of the funnel over its west rim, to the hall's floor.
       const out = await fly([{ x: MID.east, feet: px(A.funnel.top) - 10 }, { x: px(A.jar.x - 4), feet: px(A.funnel.top) - 10, tol: 5, pass: true }, { x: px(A.valve.x + 5), land: true }], 12);
       check('the funnel is flown out of, to the hall\'s floor', out.ok && Math.abs((await where()).feet - HALL) < 2, JSON.stringify(await where()));
+      check('no flight, walk or drive of the beat ran out of its time', ran.out === 0, `${ran.out} did`);
+    },
+  },
+  {
+    // A gap left unplugged can be gone back to: from the hall up the ledges into the third room, and from its door up the stairs in the rock to the first; and
+    // down again the same way, no gap passed and no block touched.
+    stage: 'the stairs',
+    async run({ read, check, fly, where, ran, steer }) {
+      const D = A.down;
+      const W = A.stairs;
+      const [R1, , R3] = FLOOR;
+      const LEDGE_H = px(A.hall.y0 + 12);
+      const LEDGE_D = px(A.hall.y0 - 1);
+      const pass = px(D.x0) + 12;
+      const at = async (feet) => { const w = await where(); return w.on && Math.abs(w.feet - feet) < 2; };
+      const legs = [];
+      // The hall's ledge, from its east; the ledge in the hole, by the way west of it; the third room's floor, east of the hole.
+      const here = (await where()).x;
+      legs.push((await fly([{ x: here, feet: LEDGE_H - 8, tol: 4, pass: true }, { x: px(D.x0 + 2) + 8, feet: LEDGE_H - 6, land: true }], 12)).ok && (await at(LEDGE_H)));
+      legs.push((await fly([{ x: pass, feet: LEDGE_D - 8, tol: 3, pass: true }, { x: px(D.x1 - 1) + 4, feet: LEDGE_D - 6, land: true }], 12)).ok && (await at(LEDGE_D)));
+      legs.push((await fly([{ x: px(D.x1 - 1) + 4, feet: R3 - 8, tol: 3, pass: true }, { x: px(D.x1 + 3), feet: R3 - 6, land: true }], 12)).ok && (await at(R3)));
+      check('from the hall the third room is come to again: the hall\'s ledge, the ledge in the hole, the room\'s floor, a flight each', legs.every(Boolean), `${legs.join(' ')}; ${JSON.stringify(await where())}`);
+      // Over the hole and through the door in the room's west wall, over its sill, onto the stairs' floor.
+      const door = await fly([{ x: px(D.x1 + 2), feet: R3 - 12, tol: 3, pass: true }, { x: px(W.x1 + 3) + 4, feet: R3 - 12, tol: 3, pass: true }, { x: px(W.x1) - 16, feet: R3 - 12, tol: 4, land: true }], 12);
+      check('and its door, over the sill, lets onto the stairs', door.ok && (await at(R3)), JSON.stringify(await where()));
+      // The ledges, twelve rows apart: each is come to from the column beside it.
+      const west = px(W.x0) + 12;
+      const east = px(W.x1 - 2) + 12;
+      const ups = [];
+      let k = 0;
+      for (let feet = R3 - px(12); feet >= R1; feet -= px(12), k++) {
+        const to = k % 2 ? east : west;
+        const from = k % 2 ? west : east;
+        ups.push((await fly([{ x: from, feet: feet - 8, tol: 3, pass: true }, { x: to, feet: feet - 6, land: true }], 12)).ok && (await at(feet)));
+      }
+      check('the six ledges of the stairs are each come to by one flight', ups.length === 6 && ups.every(Boolean), `${ups.join(' ')}; ${JSON.stringify(await where())}`);
+      const in1 = await fly([{ x: east, feet: R1 - 12, tol: 3, pass: true }, { x: px(W.x1 + 3) + 4, feet: R1 - 12, tol: 4, land: true }], 12);
+      const blocks = await read(() => sluice.game.byId.blocks.set.length);
+      check('and the first room\'s door, over its sill, lets into the first room, the three blocks still set', in1.ok && (await at(R1)) && blocks === 3, `${blocks} set; ${JSON.stringify(await where())}`);
+      // Down again: back over the sill, off each ledge to the one under it, through the third room's door and down its hole to the hall's floor, clear of the valve.
+      const back = await fly([{ x: px(W.x1 + 3) + 4, feet: R1 - 12, tol: 3, pass: true }, { x: east, feet: R1 - 12, tol: 4, land: true }], 12);
+      const fall = await steer.drive(
+        `const row = Math.round((g.player.y + 14 - ${R1}) / ${px(12)}); return { left: g.player.onGround && row % 2 === 0, right: g.player.onGround && row % 2 === 1 };`,
+        `g.player.onGround && Math.abs(g.player.y + 14 - ${R3}) < 2`,
+        20,
+      );
+      const out = await fly([{ x: px(W.x1) - 16, feet: R3 - 12, tol: 3, pass: true }, { x: px(W.x1 + 3) + 4, feet: R3 - 12, tol: 3, pass: true }, { x: pass, land: true }], 12);
+      const foot = await fly([{ x: px(A.valve.x + 4), feet: HALL - 20, tol: 5, pass: true }, { x: px(A.valve.x + 5), land: true }], 12);
+      if (!fall.met) ran.out++;
+      const end = await read(() => ({ blocks: sluice.game.byId.blocks.set.length, tank: sluice.game.byId.tank1.open }));
+      check('and down again by the stairs and the hole to the hall\'s floor, the blocks still set and the tank still shut', back.ok && fall.met && out.ok && foot.ok && (await at(HALL)) && end.blocks === 3 && !end.tank, `${JSON.stringify(end)}; ${JSON.stringify(await where())}`);
       check('no flight, walk or drive of the beat ran out of its time', ran.out === 0, `${ran.out} did`);
     },
   },

@@ -9,6 +9,11 @@
 // a stair of four ledges in the rock goes from the foot back up to the gallery, so a fall is not a restart. With these in, the referee's script (which counts) read
 // no block 0.000, the west two 0.520 to 0.521 and the three 1.000 in three pours (0.969 in a fourth), nothing waiting, nothing in the gallery or on the stairs, and
 // 3,376 alive and 368 gone from 30 s to ten minutes after a pour. A hop is about two seconds and four tenths of a tank.
+// Then tools/novice.mjs, which asks what a first-time player would find, said three things of it and the user said each was so (2026-12-02): the west block was
+// the hardest hop (47 pixels out from the sill and back under the lintel: 7 goes of 10), and a walk east in the gallery fell down the stairs and a walk west at the
+// foot met the valve with no block set. So a walkway of grate runs from the sill out under all three places (each block a hop straight up, a second and a
+// twenty-fifth of a tank), and the valve and the exit stand on a dais a tile high, which a walk stops at. The same script again: no block 0.000, two 0.521, three
+// 1.000, three pours each, alike, and nothing in the gallery or on the stairs.
 //
 // What building it found, each judged by playing and by pictures, and by the vessel's reading (`out`) of a fresh page poured on the GPU at speed 4, the blocks and the
 // valve set by the tool, nobody in the way (the builder of this arm read no count of particles):
@@ -36,8 +41,9 @@ export const AT = {
   stairs: { x0: 51, x1: 58, hole: { x0: 55, x1: 58 }, ledges: [[94, 55], [80, 51], [66, 55], [53, 51]] },
   jar: { x: 9, y: 98, w: 13, h: 9 },
   funnel: { top: 89, steps: 8 },
-  valve: { x: 30 },
-  exit: { x: 26 },
+  valve: { x: 28 },
+  dais: { x0: 23, x1: 30 },
+  exit: { x: 24 },
   // top-left tiles of the blocks, best placement
   best: [[38, 36], [40, 36], [42, 36]],
   perches: [],
@@ -79,14 +85,21 @@ export function build() {
   cut(S.hole.x0, G.floor, S.hole.x1, G.floor);
   cut(S.x0, G.floor + 1, S.x1, A.wall.y1);
   for (const [row, x0] of S.ledges) fill(x0, row, x0 + 3, row, ROCK);
+  // A walkway of grate from the door's sill out under the three places, three rows under the blocks' row: a body on it is dry under a whole roof and ten pixels
+  // clear under the blocks, and each block is a hop straight up from under it and a drop back. Grate stops a body and lets water through.
+  fill(A.best[0][0], G.floor, A.door.x0 - 1, G.floor, GRATE);
+  // A dais a tile high at the foot, with the valve and the exit on it: a walk along the floor stops at its edge (a body walks up two cells and no more), so the
+  // tank is opened and the level left by a hop up onto it, on purpose. A player who drops into the gallery holding right is carried over the stairs' hole and down
+  // them, and at the foot a walk west met the valve with no block set (tools/novice.mjs found it and the user said it was so).
+  fill(A.dais.x0, C.floor - 1, A.dais.x1, C.floor - 1, ROCK);
   for (const p of A.perches) fill(p.x0, p.y, p.x1, p.y + 1, ROCK);
 
   const parts = [];
-  parts.push({ kind: 'valve', id: 'valve1', x: A.valve.x * TILE, y: C.floor * TILE - 16, w: 16, h: 16 });
+  parts.push({ kind: 'valve', id: 'valve1', x: A.valve.x * TILE, y: (C.floor - 1) * TILE - 16, w: 16, h: 16 });
   parts.push({ kind: 'tank', id: 'tank1', from: 'valve1', ...held });
   parts.push({ kind: 'block', id: 'blocks', count: A.best.length, plan: [A.best] });
   parts.push({ kind: 'pit', id: 'vessel', x: J.x, y: J.y + 1, w: J.w, h: J.h - 1 });
-  const exit = { kind: 'exit', id: 'exit', x: A.exit.x * TILE, y: C.floor * TILE - 40, w: 24, h: 40 };
+  const exit = { kind: 'exit', id: 'exit', x: A.exit.x * TILE, y: (C.floor - 1) * TILE - 40, w: 24, h: 40 };
   const gems = [
     { kind: 'gem', id: 'gem1', x: 36 * TILE, y: (C.floor - 3) * TILE },
     { kind: 'gem', id: 'gem2', x: 40 * TILE, y: (C.floor - 3) * TILE },

@@ -23,6 +23,8 @@
 //     twenty seconds on. So with three gaps and three blocks the score is all or nothing unless a block is set late; the user chose it so ("3 gaps, 3 blocks").
 //   - With the water coming back, as in a level that does not say `spilled`, the same pour with the third gap open had 691 in the tank again and 885 waiting 25 s on.
 //   - The vessel counts the jar's lower eight rows (3,328 at rest), not all nine (3,744, which read 0.916 for a clean pour): the film is not the player's to lose.
+//   - A gap left unplugged could not be gone back to from the room below (tools/novice.mjs, 2026-12-02, and the user said it was so): there is now a way back up,
+//     a hole in the third room's floor and a stair in the rock west of the rooms, which the play climbs and comes down with the three blocks still set.
 //   - The play, with the pilot setting each block from the floor under its gap: won at 47.9 to 48.0 s of the game (three plays), the vessel at 0.95 or more 11.7 to
 //     12.3 s after the valve. The score's medals are 0.9, 0.75 and 0.5 of the tank: no person has played against them.
 import { sheet, maskOf, TILE, ROCK, METAL, GLASS, GRATE, HATCH, EMPTY } from './grid.js';
@@ -51,6 +53,9 @@ export const AT = {
   jar: { x: 30, y: 154, w: 13, h: 9 },
   funnel: { top: 147, steps: 6 },
   valve: { x: 20 },
+  // The way back up: a stair of ledges in the rock west of the rooms, from the third room to the first, and a hole in the third room's floor down to the hall.
+  stairs: { x0: 4, x1: 10 },
+  down: { x0: 14, x1: 19 },
   exit: { x: 10 },
 };
 
@@ -111,6 +116,23 @@ export function build() {
   fill(j.x - 1, f.top, j.x + j.w, j.y - 2, METAL);
   for (let k = 0; k < f.steps; k++) cut(mid - (f.steps - 1 - k), f.top + k, mid + 1 + (f.steps - 1 - k), f.top + k);
 
+  // ---- The way back up. A gap left unplugged could not be gone back to from the room below, and its water is lost (tools/novice.mjs found it and the user said
+  // it was so): the third room's floor has a hole down to the hall, with a ledge in it and one in the hall under it, and a stair of ledges twelve rows apart goes up
+  // the rock west of the rooms from the third room's door to the first's. The second room is come to again from the first, by the way down. None of it is on the
+  // water's way: the rooms take only what an open gap wastes.
+  const W = A.stairs;
+  const [r1, , r3] = rooms;
+  cut(W.x0, r1.floor - 6, W.x1, r3.floor - 1);
+  // Each door has a sill a tile high: drawn level with the floor, a player who dropped into the first room and walked west went through it, down the stairs
+  // and the hole and off the hall's ledge onto the exit, the run over in ten seconds with nothing done (tools/novice.mjs, first contact).
+  cut(W.x1 + 1, r1.floor - 4, r1.x0 - 1, r1.floor - 2);
+  cut(W.x1 + 1, r3.floor - 4, r3.x0 - 1, r3.floor - 2);
+  for (let row = r3.floor - 12, k = 0; row >= r1.floor; row -= 12, k++) fill(k % 2 ? W.x1 - 2 : W.x0, row, k % 2 ? W.x1 : W.x0 + 2, row, ROCK);
+  const D = A.down;
+  cut(D.x0, r3.floor, D.x1, H.y0 - 1);
+  fill(D.x1 - 2, H.y0 - 1, D.x1, H.y0 - 1, ROCK);
+  fill(D.x0 + 1, H.y0 + 12, D.x1 - 1, H.y0 + 12, ROCK);
+
   // ---- The parts, in the order the game steps them.
   const parts = [];
   parts.push({ kind: 'valve', id: 'valve1', x: A.valve.x * TILE, y: H.floor * TILE - 16, w: 16, h: 16 });
@@ -122,7 +144,7 @@ export function build() {
   const gems = [
     { kind: 'gem', id: 'gem1', x: 14 * TILE, y: (rooms[0].floor - 3) * TILE },
     { kind: 'gem', id: 'gem2', x: 48 * TILE, y: (rooms[1].floor - 3) * TILE },
-    { kind: 'gem', id: 'gem3', x: 14 * TILE, y: (rooms[2].floor - 3) * TILE },
+    { kind: 'gem', id: 'gem3', x: 23 * TILE, y: (rooms[2].floor - 3) * TILE },
     { kind: 'gem', id: 'gem4', x: 51 * TILE, y: (H.floor - 12) * TILE, gold: true },
   ];
   const exit = { kind: 'exit', id: 'exit', x: A.exit.x * TILE, y: H.floor * TILE - 40, w: 24, h: 40 };
@@ -148,6 +170,8 @@ export function build() {
     stages: [
       { name: 'start', worked: [], reach: ['valve1', 'exit', place('the first room', rooms[0]), place('the second room', rooms[1]), place('the third room', rooms[2]), hall, ...plain], not: [] },
       { name: 'the golden gem', aside: true, worked: [], reach: gold, not: [] },
+      // A player in the hall with a gap unplugged goes back up: the proof begins on the hall's floor.
+      { name: 'the stairs', aside: true, worked: [], from: { x: 24 * TILE, y: H.floor * TILE - T.playerH }, reach: [place('the first room', rooms[0]), place('the third room', rooms[2])], not: [] },
       { name: 'the water let go', worked: ['valve1', 'tank1', 'vessel'], reach: ['exit', hall], not: [] },
     ],
     medals: [],
