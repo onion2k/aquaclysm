@@ -1,6 +1,6 @@
 # Eight more bonus levels, B3 to B10, made the new way
 
-State: agreed 2026-12-02; part 0 done (the `put` of `tools/scored.mjs`, held on Downpour: 1.000, 0.000, 0.537, its play held); the eight levels are being built.
+State: built 2026-12-02: all eight levels landed, each met the bar and was re-taken alone; U, the last, is the user's (they play them).
 
 ## Context
 
@@ -76,7 +76,7 @@ A new kind or a change to any kind; a pipe or a fountain in a bonus level; a sco
 - [x] **B3** `twinfall`  - [x] **B4** `sluicegate`  (landing 1)
 - [x] **B5** `flapper`  - [x] **B6** `thaw`  (landing 2)
 - [x] **B7** `catapult`  - [x] **B8** `deadweight`  (landing 3; the title's bonus grid passes six levels here: `tools/house.mjs` is held to two pages)
-- [ ] **B9** `balance`  - [ ] **B10** `waterworks`  (landing 4)
+- [x] **B9** `balance`  - [x] **B10** `waterworks`  (landing 4)
 - [ ] **U.** The user's: play them.
 
 ## The clock
@@ -94,4 +94,6 @@ A new kind or a change to any kind; a pipe or a fountain in a bonus level; a sco
 | B8 | 13:28 | 14:38 | Deadweight, by a builder beside B7: a crate on a plate holds a gate open; first drawn all or nothing (a shut gate keeps its water), sent back, and redrawn so the stream runs past the third gap; a crate put on late costs nothing; re-taken alone: best 0.983, none 0.000, one block short 0.722 |
 | — | 15:00 | 15:10 | `tools/house.mjs` held to a bonus section of more than a page, run with eight |
 | L3 | 15:13 | 15:35 | the landing run: 10 checks, 22 min 1 s, all held |
+| B9 | 15:36 | 16:42 | Balance, by a builder: scales whose needle opens the gate; the pan proved a fixed cost (about a third of the tank through any open gap), so the score is graded by two leak gaps; the builder poured before running the first-time player's tool, which was silent then and on the final drawing; re-taken alone: best 0.939 to 0.982, none 0.000, partial 0.684 to 0.736 |
+| B10 | 15:36 | 18:00 | Waterworks, by a builder beside B9: first drawn as Deadweight with a lever gate (met the bar at 15:53, harder by count only) and sent back; then Catapult's tipper as a fourth junction, which hid everything before it until the lever's gate was six tiles wide; jar 256, from the least catch seen; re-taken alone: best 1.000, none 0.000, the lever left on 0.36 to 0.54 |
 
