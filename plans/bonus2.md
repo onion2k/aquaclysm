@@ -73,7 +73,7 @@ A new kind or a change to any kind; a pipe or a fountain in a bonus level; a sco
 ## Parts
 
 - [x] **0.** `placements.put` in `tools/scored.mjs`; this file.
-- [ ] **B3** `twinfall`  - [ ] **B4** `sluicegate`  (landing 1)
+- [x] **B3** `twinfall`  - [x] **B4** `sluicegate`  (landing 1)
 - [ ] **B5** `flapper`  - [ ] **B6** `thaw`  (landing 2)
 - [ ] **B7** `catapult`  - [ ] **B8** `deadweight`  (landing 3; the title's bonus grid passes six levels here: `tools/house.mjs` is held to two pages)
 - [ ] **B9** `balance`  - [ ] **B10** `waterworks`  (landing 4)
@@ -84,4 +84,7 @@ A new kind or a change to any kind; a pipe or a fountain in a bonus level; a sco
 | part | began | ended | what |
 |---|---|---|---|
 | 0 | 09:41 | 09:47 | the `put`, Downpour judged again |
+| B3 | 09:47 | 10:28 | Twinfall, by a builder: first tile to the pours' bar about 12 minutes; re-taken alone: best 1.000 x3, none 0.040 to 0.060, partial 0.403 x3, play held; the tool silent |
+| B4 | 09:47 | 10:39 | Sluicegate, by a builder beside B3: about 5 minutes to the pours' bar, the first level to use `placements.put` (the lever thrown off: best 1.000; left on, 0.48); re-taken alone: best 1.000 x3, none 0.000, partial 0.484 to 0.487 |
+| L1 | 10:53 | 11:15 | both levels re-taken alone on the GPU, then the landing run: 10 checks, 21 min 32 s, all held |
 
