@@ -244,8 +244,8 @@ export const beats = [
       // West along the slab: its floor of hatch drops the player into the second room; the room's hatch lets into the third shaft, which drops them through the third gap.
       const trap = await down(MID.trap, FLOOR[1], 16);
       check('west along the slab the floor of hatch drops the player into the second room', trap.met, `${JSON.stringify(await where())} after ${f1(trap.t)}s`);
-      const shaft = await down(MID.shaft3, px(A.j3.y), 16);
-      const west = await down(MID.gap3, FLOOR[2], 16);
+      const shaft = await down(MID.shaft3, FLOOR[2], 16);
+      const west = shaft;
       check('west through the room\'s hatch, the third shaft sets the player down on the third slab, and east along it the third gap drops them into the third room', shaft.met && west.met, `${JSON.stringify(await where())} after ${f1(west.t)}s`);
       check('the gem of the third room is taken', await take(2, 10));
       const [ux, uy] = gapOf(3);

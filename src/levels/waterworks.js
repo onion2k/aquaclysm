@@ -48,9 +48,9 @@ export const AT = {
   drop: { x0: 18, x1: 19 },
   // Three junctions: the slab's top row, the gap's (or gate's) west tile, the west tile of the hole the tunnel runs to, and the room under the slab.
   j1: { y: 44, gap: 28, hole: 37 },
-  j2: { y: 80, gate: 22, lgate: 29 },
+  j2: { y: 80, gate: 22, lgate: 27, lw: 6 },
   lever: { x: 33, y: 47 },
-  j3: { y: 116, gap: 28, hole: 37 },
+  j3: { y: 116, gap: 22, hole: 37 },
   room: 8,
   // The shaft the first hole lets into is four wide over the second slab.
   wide: { x0: 36, x1: 40 },
@@ -120,8 +120,8 @@ export function build() {
   cut(J2.gate, J2.y, J2.gate + 1, J2.y + 1);
   fill(A.trap.x, J2.y, A.trap.x + A.trap.w - 1, J2.y + 1, HATCH);
   cut(A.room2.x0, top2, A.room2.x1, floor2 - 1);
-  cut(J2.lgate, J2.y, J2.lgate + 1, J2.y + 1);
-  drain(J2.lgate - 2, J2.lgate + 3, floor2);
+  cut(J2.lgate, J2.y, J2.lgate + J2.lw - 1, J2.y + 1);
+  drain(J2.lgate - 2, J2.lgate + J2.lw + 1, floor2);
   fill(J2.gate + 2, floor2 - 2, J2.gate + 2, floor2 - 1, HATCH);
   rooms.push({ x0: A.room2.x0, x1: A.room2.x1, top: top2, floor: floor2 });
   cut(J2.gate, top2, J2.gate + 1, A.j3.y - 1);
@@ -183,10 +183,10 @@ export function build() {
   parts.push({ kind: 'treadle', id: 'plate1', x: P.x0, y: floor1, w: P.plate });
   parts.push({ kind: 'bars', id: 'gate1', flavour: 'gate', from: 'plate1', x: J2.gate, y: J2.y, w: 2, h: 2 });
   parts.push({ kind: 'lever', id: 'lever1', x: A.lever.x, y: A.lever.y, on: true });
-  parts.push({ kind: 'bars', id: 'gate2', flavour: 'gate', from: 'lever1', x: J2.lgate, y: J2.y, w: 2, h: 2 });
+  parts.push({ kind: 'bars', id: 'gate2', flavour: 'gate', from: 'lever1', x: J2.lgate, y: J2.y, w: J2.lw, h: 2 });
   const land = [];
   for (let k = 0; k < L.n; k++) land.push([L.gap + 2 * k, L.y]);
-  parts.push({ kind: 'block', id: 'blocks', count: 2 + L.n, plan: [[[J1.gap, J1.y], [J3.gap, J3.y], ...land], [[J2.lgate, J2.y]]] });
+  parts.push({ kind: 'block', id: 'blocks', count: 2 + L.n, plan: [[[J1.gap, J1.y], [J3.gap, J3.y], ...land], [0, 1, 2].map((k) => [J2.lgate + 2 * k, J2.y])] });
   parts.push({ kind: 'tipper', id: 'tipper1', ...A.tipper });
   parts.push({ kind: 'pit', id: 'vessel', x: j.x, y: j.y + 1, w: j.w, h: j.h - 1 });
   const gems = [
