@@ -27,6 +27,11 @@ const partial = arg('--partial') !== null ? places(arg('--partial')) : (play.pla
 // What else a placement sets before the valves are opened, as a stage's `put` says it: `placements.put = { best: { <id>: { field: value } }, partial: { … } }` (a lever
 // thrown, a flap swung, a crate stood on its plate). Nothing set, the pour with no block is the level as it begins.
 const puts = { none: {}, best: play.placements?.put?.best ?? {}, partial: play.placements?.put?.partial ?? {} };
+// A level whose water is a store of ice has no valve to open: `placements.melt = ['<ice id>', …]` names the stores the tool melts whole, at the moment it opens the
+// valves, in every pour (the player's flame is what melts them in play; the tool's is all of it at once, as the proof's `work` does).
+const melts = play.placements?.melt ?? [];
+// and `placements.settle` seconds of the game, if the level says them, are waited after the melt and before the valves are opened (a basin that fills before its gate opens).
+const settle = play.placements?.settle ?? 0;
 const rooms = play.rooms ?? [];
 const level = buildLevel(id);
 const names = sources(level).map((s) => s.id);
@@ -50,18 +55,32 @@ const lab = await openLab({ level: id, mode: 'gpu', speed: 4 });
 const until = (t) => lab.page.waitForFunction((to) => sluice.game.time >= to, t, { polling: 'raf', timeout: 400000 });
 // One pour: the game begun again, the blocks set and every valve opened by the tool, and the vessel and every particle read at each mark.
 async function pour(set, marks, put = {}) {
+  const melted = melts;
   await lab.read(() => sluice.restart());
   await lab.page.waitForFunction(() => sluice.game.time < 1, null, { polling: 'raf', timeout: 60000 });
   await until(0.5);
   const laid = (await lab.census()).filter((p) => p[4] > 0).length;
-  const began = await lab.read(([set, put]) => {
+  let began = await lab.read(([set, put, melts, settle]) => {
     const g = sluice.game;
     const b = g.level.parts.find((p) => p.kind === 'block');
     for (const [tx, ty] of set) g.byId[b.id].set.push({ tx, ty, at: g.time, armed: true });
     for (const [id, fields] of Object.entries(put)) Object.assign(g.byId[id], fields);
-    for (const p of g.level.parts) if (p.kind === 'valve') Object.assign(g.byId[p.id], { open: true, out: 1, spin: 1 });
+    if (!settle) for (const p of g.level.parts) if (p.kind === 'valve') Object.assign(g.byId[p.id], { open: true, out: 1, spin: 1 });
+    // the same as `meltAll` in src/parts/icefield.js: every cell stops being ice, and the field is stamped into the mask at the next step
+    for (const id of melts) {
+      const f = g.byId[id].f;
+      for (let i = 0; i < f.cells.length; i++) if (f.cells[i]) { f.cells[i] = 0; f.heat[i] = 0; f.left--; f.stamp++; }
+    }
     return g.time;
-  }, [set, put]);
+  }, [set, put, melted, settle]);
+  if (settle) {
+    await until(began + settle);
+    began = await lab.read(() => {
+      const g = sluice.game;
+      for (const p of g.level.parts) if (p.kind === 'valve') Object.assign(g.byId[p.id], { open: true, out: 1, spin: 1 });
+      return g.time;
+    });
+  }
   const read = [];
   for (const t of marks) {
     await until(began + t);

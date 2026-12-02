@@ -74,7 +74,7 @@ A new kind or a change to any kind; a pipe or a fountain in a bonus level; a sco
 
 - [x] **0.** `placements.put` in `tools/scored.mjs`; this file.
 - [x] **B3** `twinfall`  - [x] **B4** `sluicegate`  (landing 1)
-- [ ] **B5** `flapper`  - [ ] **B6** `thaw`  (landing 2)
+- [x] **B5** `flapper`  - [x] **B6** `thaw`  (landing 2)
 - [ ] **B7** `catapult`  - [ ] **B8** `deadweight`  (landing 3; the title's bonus grid passes six levels here: `tools/house.mjs` is held to two pages)
 - [ ] **B9** `balance`  - [ ] **B10** `waterworks`  (landing 4)
 - [ ] **U.** The user's: play them.
@@ -87,4 +87,7 @@ A new kind or a change to any kind; a pipe or a fountain in a bonus level; a sco
 | B3 | 09:47 | 10:28 | Twinfall, by a builder: first tile to the pours' bar about 12 minutes; re-taken alone: best 1.000 x3, none 0.040 to 0.060, partial 0.403 x3, play held; the tool silent |
 | B4 | 09:47 | 10:39 | Sluicegate, by a builder beside B3: about 5 minutes to the pours' bar, the first level to use `placements.put` (the lever thrown off: best 1.000; left on, 0.48); re-taken alone: best 1.000 x3, none 0.000, partial 0.484 to 0.487 |
 | L1 | 10:53 | 11:15 | both levels re-taken alone on the GPU, then the landing run: 10 checks, 21 min 32 s, all held |
+| B5 | 11:15 | 12:13 | Flapper, by a builder: a flap swung by a lever forks the fall; poured right the first time (11:22); the stuck hunt found a lid in the right mouth, mended with a hatch; re-taken alone: best 0.978 to 0.985, none 0.000, one block short 0.675 |
+| B6 | 11:15 | 12:49 | Thaw, by a builder beside B5: three stores of ice over a bowl whose floor a valve opens; the design changed three times (a store four wide is too wide for one flame, a lump through a roof of blocks loses most of itself) before it held at 12:31; `placements.melt` and `settle` added to `tools/scored.mjs` (Sluicegate re-read the same after it: 1.000, 0.000, 0.487); re-taken alone: best 1.000, none 0.006, partial 0.314 |
+| L2 | 13:05 | 13:28 | the landing run: 10 checks, 22 min 24 s, all held |
 
