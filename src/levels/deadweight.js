@@ -16,7 +16,24 @@
 // hatch lets into the last shaft to the funnel. A fall is not the end of a try: the stair in the rock west of the first and third rooms goes from the hall up to both.
 //
 // What building it found is below, each on the real liquid on the GPU at speed 4 on 2026-12-02, every particle placed in the boxes of tools/plays/deadweight.mjs (written
-// before the first pour; the blocks, the crate and the valve set by the tool, nobody in the way).
+// before the first pour; the blocks, the crate and the valve set by the tool, nobody in the way). tools/novice.mjs said nothing of it before that pour (each block a hop from
+// 18 and 24 resting places, the pictures of the crate, the block and the valve on the walls).
+//   - The first drawing poured as drawn: both blocks and the crate on its plate read 1.000 in every pour (3,705 to 3,721 of 3,744 alive, 23 to 39 gone, 79 to 92 left in the
+//     tank as film; 3,372 in the jar, 111 lying in the second tunnel and 66 in the third, still, from 30 s to ten minutes), and nothing set 0.000 in every pour (99 alive, 3,645 gone).
+//   - The gate is a floor at the foot of a dead end, and a shut one keeps the water and does not lose it: with the blocks set and the crate where it began the jar read 0.000
+//     and 3,722 of 3,744 were alive, lying in the tunnel and the shaft above the gate, none waiting to come back. So a crate put on its plate late is not a late hand costing
+//     a share but a gate that is opened on what is waiting: put on six seconds after the valve the jar read 1.000. The level has no gradual score from timing, and no placement
+//     for the tool's `partial` (a block short sends the stream to a drain, the crate short holds it): it is all or nothing, as Cascade's is, and the play says no partial.
+//   - The crate's place is the pen, a floor twelve tiles long with the plate in it against the west wall and a ridge two tiles high at its east: a crate steps up a lip of one
+//     cell and not two, so it cannot be shoved into the way to the hatch (the lock that Ballast found), and a player who shoves it east, or lands the wrong side of it, flies over
+//     the ridge or the crate and shoves it west. The drop from the terrace lands east of it, so the first thing a body can do is walk into it: it is shoved 18 pixels and the
+//     plate is down (0.6 s), the crate at 109 to 110 of the plate's 96 to 120, and it stays there while the player goes, the plate down and the gate open from the first to the end.
+//   - The player's way does not go through the gate: a floor of hatch in the second slab drops a body into the second room whether the gate is open or shut, and water runs
+//     over it (a hatch holds water), so a player who has not shoved the crate is no more stuck than one who has; the gate is for the water alone.
+//   - The play (won at 84.4 to 85.1 s of the game in five plays at speed 4 on the GPU and at 82.7 s at real speed, and at 83.7 s once on the CPU adapter, 37 checks held and
+//     none failed there) has the jar at 0.972 twelve seconds after the valve and the whole tankful in it. The stuck hunt asked from 316 places along the play (the golden gem's stage
+//     is come to by no beat) and found nothing; ten minutes after a pour 3,721 were alive and 23 gone from 30 s to 600 s, none moving.
+//   - A gate is wired from a plate and needs nothing of the flood: the rules' flood sees the gate's hole as open (the best case) and the proof's `work` puts the plate pressed.
 import { sheet, maskOf, TILE, ROCK, METAL, GLASS, GRATE, HATCH, EMPTY } from './grid.js';
 import { T } from '../tuning.js';
 
