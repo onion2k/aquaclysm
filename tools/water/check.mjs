@@ -119,7 +119,7 @@ check('a particle at a negative place is elsewhere and not an error', count([p(-
 // each by name, and every source of the level has a place it lays its water at (its inlet, where a drain gives it back; a tank's, an ice store's or a pool's own box; a pipe's
 // mouth) inside some box, since a source with none would have all of its water counted "elsewhere" and the count would say nothing of it. The levels that must say them are
 // those the plan of 2026-11-30 (plans/harden.md, part 5) names, besides the three that did before.
-const MUST = ['six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve', 'thirteen', 'fourteen', 'fifteen', 'sixteen', 'seventeen', 'downpour', 'twinfall', 'sluicegate'];
+const MUST = ['six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve', 'thirteen', 'fourteen', 'fifteen', 'sixteen', 'seventeen', 'downpour', 'twinfall', 'sluicegate', 'thaw'];
 const inside = (r, tx, ty) => tx >= r.x && tx < r.x + r.w && ty >= r.y && ty < r.y + r.h;
 // What is wrong with `rooms` for `level`: sentences, none if it is right.
 function audit(level, rooms) {
