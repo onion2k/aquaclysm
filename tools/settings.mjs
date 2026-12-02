@@ -387,7 +387,7 @@ console.log('-- the shell and the screen, stepped by hand');
 console.log('-- the game never reads it');
 {
   const reads = (f) => /settings/.test(readFileSync(new URL(`../${f}`, import.meta.url), 'utf8').replace(/\/\/.*$/gm, ''));
-  const game = ['src/game.js', 'src/ghost.js', 'src/level.js', 'src/tuning.js', 'src/save.js', 'tools/reach.mjs', 'tools/golden.mjs', ...readdirSync(new URL('../src/parts/', import.meta.url)).map((f) => `src/parts/${f}`), ...readdirSync(new URL('../src/levels/', import.meta.url)).map((f) => `src/levels/${f}`)];
+  const game = ['src/game.js', 'src/ghost.js', 'src/level.js', 'src/tuning.js', 'src/save.js', 'tools/reach.mjs', 'tools/golden.mjs', ...readdirSync(new URL('../src/parts/', import.meta.url)).map((f) => `src/parts/${f}`), ...readdirSync(new URL('../src/levels/', import.meta.url)).filter((f) => f.endsWith('.js')).map((f) => `src/levels/${f}`)];
   const readers = game.filter(reads);
   check('the game, its parts and levels, the ghost, the save and the proof never name the settings', readers.length === 0, readers.join(', '));
 }

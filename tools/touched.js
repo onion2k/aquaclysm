@@ -64,7 +64,7 @@ export function catalogue({ kinds = liquidKinds(), levels = EVERY.map((l) => l.i
   // them together take half an hour and a change that is not to a level cannot change what they say.
   for (const id of levels) all[`novice:${id}`] = tool('novice.mjs', '--level', id, '--strict');
   // Each piece poured in its made-up level on the GPU and held to its card (tools/pieces/pour.mjs, plans/pieces.md).
-  for (const p of pieceNames()) all[`piece:${p}`] = tool('pieces/pour.mjs', '--piece', p);
+  for (const p of pieceNames().filter((n) => !DRY.includes(n))) all[`piece:${p}`] = tool('pieces/pour.mjs', '--piece', p);
   return all;
 }
 
@@ -77,6 +77,8 @@ export function liquidKinds(dir = new URL('./kinds/', import.meta.url)) {
 
 // The pieces there are, by the names src/levels/pieces/index.js gives them (a file `funnel-jar.js` is the piece `funnelJar`), read from the folder so a new one is
 // in the list unasked; and the levels whose files import a piece, read from their text.
+// The pieces that hold no water, and so have no pour: their check is tools/pieces/check.mjs's (the proof and the first-time player's tool) alone.
+const DRY = ['stairBack', 'standing'];
 export function pieceNames(dir = new URL('../src/levels/pieces/', import.meta.url)) {
   return readdirSync(dir)
     .filter((f) => f.endsWith('.js') && f !== 'index.js')
@@ -171,9 +173,9 @@ const RULES = [
   [/^tools\/novice(?:\.mjs$|\/)/, () => [], 'a tool in Node, held by its own check, which the quick check runs'],
   // The pieces (plans/pieces.md): a piece's file asks for its own pour and the play and first-time player's check of every level drawn from pieces; the index, the rig and
   // the pour tool ask for every piece's pour; their check in Node is the quick check's.
-  [/^src\/levels\/pieces\/index\.js$/, () => [...pieceNames().map((p) => `piece:${p}`), ...levelsWithPieces().flatMap((id) => [`play:${id}`, `novice:${id}`])], 'the list of pieces'],
-  [/^src\/levels\/pieces\/([\w-]+)\.js$/, (m) => [`piece:${m[1].replace(/-(\w)/g, (_, c) => c.toUpperCase())}`, ...levelsWithPieces().flatMap((id) => [`play:${id}`, `novice:${id}`])], 'a piece a level is drawn from'],
-  [/^tools\/pieces\/(?:rig\.js|pour\.mjs)$/, () => pieceNames().map((p) => `piece:${p}`), 'the made-up levels the pieces are poured in, and the pour'],
+  [/^src\/levels\/pieces\/index\.js$/, () => [...pieceNames().filter((n) => !DRY.includes(n)).map((p) => `piece:${p}`), ...levelsWithPieces().flatMap((id) => [`play:${id}`, `novice:${id}`])], 'the list of pieces'],
+  [/^src\/levels\/pieces\/([\w-]+)\.js$/, (m) => [...((n) => (DRY.includes(n) ? [] : [`piece:${n}`]))(m[1].replace(/-(\w)/g, (_, c) => c.toUpperCase())), ...levelsWithPieces().flatMap((id) => [`play:${id}`, `novice:${id}`])], 'a piece a level is drawn from'],
+  [/^tools\/pieces\/(?:rig\.js|pour\.mjs)$/, () => pieceNames().filter((n) => !DRY.includes(n)).map((p) => `piece:${p}`), 'the made-up levels the pieces are poured in, and the pour'],
   [/^tools\/pieces\/check\.mjs$/, () => [], 'a check in Node, which the quick check runs'],
   // The film tools (shoot, sheet, cut) read the game through a play and write only under tmp/film/; their own check, in Node and with
   // ffmpeg, is tools/film/check.mjs, run by hand.
