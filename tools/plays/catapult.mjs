@@ -130,7 +130,7 @@ export async function opening({ read, waitGame, waitFor, check }) {
   const none = await pour([], 40);
   check('with no block set the vessel reads under a tenth', none.vessel < 0.1, `the vessel ${none.vessel.toFixed(3)}`);
   const feed = await pour([placements.best[0]], 40);
-  check('with the first gap plugged and the landing open the vessel reads under a half (what falls past the gap into the funnel)', feed.vessel < 0.5, `the vessel ${feed.vessel.toFixed(3)}`);
+  check('with the first gap plugged and the landing open the vessel reads under four fifths (the throw falls past the gap, a part into the funnel)', feed.vessel < 0.8, `the vessel ${feed.vessel.toFixed(3)}`);
   const part = await pour(placements.partial, 40);
   check('with the landing\'s west block short the score is gradual: between 0.15 and 0.85', part.vessel > 0.15 && part.vessel < 0.85, `the vessel ${part.vessel.toFixed(3)}`);
 }

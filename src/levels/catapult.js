@@ -12,9 +12,30 @@
 // The player's way is a stair in the rock west of the rooms: a drop from the terrace into the first room, where the block's picture is and the first gap is plugged from
 // the floor under it, a door at the room's west end into the stair's shaft, ledges every twelve rows down it and back up it, and the hall at the foot. In the hall the
 // shaft under the landing's gap comes up from the floor, with a ledge on its east side a hop under the gap, from which the three blocks are set; the valve and the exit are
-// on a dais a tile high, east of the shaft, so a walk along the hall stops at its edge. The golden gem is in the cave, flown up the same shaft past the gap and across.
+// on a dais a tile high, east of the shaft, so a walk along the hall stops at its edge. The golden gem is in the cave, by a door in the stair's wall.
 //
-// What building it found is in the foot of this header, as the pours are read.
+// What building it found, each on the real liquid on the GPU at speed 4 on 2026-12-02, every particle placed in the boxes of tools/plays/catapult.mjs (written before the
+// first pour; the blocks and the valve set by the tool, nobody in the way). tools/novice.mjs said nothing of it before the first pour, and the lint nothing of the tipper:
+//   - A tank pours itself out in ten seconds through a mouth one tile wide (3,744 laid; 2,630 still in the tank at 2 s, 186 at 10 s), so the stream reaches the tipper as a
+//     rush, and a tipper is deaf to it for as long as it is over (tip 0.3 s, open 1.5, back 0.8, settle 0.4: about three seconds, and the bucket fills in one): at a `need`
+//     of 360 it throws three times in the ten seconds (tips at about 3, 7 and 10 s of the game) and what falls past it while it is over is lost, 2,6xx to 2,7xx of 3,744 gone
+//     40 s on, 150 to 160 left in the bucket (under its need, so never thrown), 100 in the tank as film. The score is the three throws and not the tank.
+//   - What a throw puts in the jar is about 175 of 360 (a catch of what lands 6 to 12 tiles out, five down, with spray beyond it, as CLAUDE.md says of the tipper): three
+//     throws are 500 to 575 in the jar, and the jar is sized by it, its capacity 384 (six wide, the two rows the pit counts: 6 x 2 x 32), so a clean run reads 1.0 and so
+//     does the slow machine's, which read 433 of the same jar in a play on the CPU adapter (0.845 of a jar of 512, which it had before). Best 1.000 in six pours, nothing
+//     set 0.000, ten minutes on 1.000 at 600 s.
+//   - The landing's gap, six wide for the throw's spread (out 6 to 12 from the pivot) and three blocks, is worth about a third: the first gap plugged and the landing
+//     open the jar read 0.26 to 0.33 of a jar of 576 and 0.62 of 384 (what lands past the gap's west end falls into the funnel at once, and the slab east of it is a film);
+//     the west block short read 0.25 to 0.42 of 576, 0.40 to 0.52 of 512, and 0.42 to 0.72 of 384, which is a spread and not a number (which part of the spread the missing
+//     block was under, and the three throws). So the partial is gradual and wide.
+//   - The stair's shaft cut over the jar: the first drawing's stair (x 4 to 10) was cut after the funnel and took the jar's west wall and its first column with it, and 270
+//     particles of the first throws lay in the hall (the vessel 0.147 of a jar of 832). The stair is x 2 to 8 and the hall's count is 0.
+//   - A climb of 132 pixels is not one flight for the pilot (one tank lifts 146, `tools/reach.mjs`; the pilot's flight to the ledge ran out of time with the tank at 0): the
+//     hall is seven rows shallower, 104 pixels from the floor to the ledge a hop under the gap.
+//   - The golden gem is not taken through the gap: a body flown up through a plugged gap touches the blocks and takes one back (the first beat did, three set of four), so the
+//     gem is in the cave over the slab by the tipper's ledge, reached by a door in the stair's wall at its second ledge, and left by it.
+//   - The play: 36 checks held on the CPU adapter (won at 69.0 s of the game, in 495 s by the wall) and on the GPU at speed 4 five times (won at 70.0 to 72.4 s) and once at
+//     real speed (71.1 s); the jar at 0.9 or more 10 to 12 s after the valve. The stuck hunt asked from 265 places and found nothing.
 import { sheet, maskOf, TILE, ROCK, METAL, GLASS, GRATE, HATCH, EMPTY } from './grid.js';
 import { T } from '../tuning.js';
 
@@ -34,7 +55,7 @@ export const AT = {
   // The landing: a slab two rows thick with a gap of three blocks in it, and under the gap the shaft to the hall.
   land: { y: 74, gap: 24, n: 3 },
   // The jar and its funnel: the rim at the landing's west end.
-  jar: { x: 12, y: 81, w: 8, h: 3 },
+  jar: { x: 13, y: 81, w: 6, h: 3 },
   funnel: { top: 74, steps: 6, mid: 16 },
   hall: { x0: 2, x1: 50, y0: 86, floor: 92 },
   // The ledge in the gap's shaft, a hop under the gap, east of the open half of the shaft.
