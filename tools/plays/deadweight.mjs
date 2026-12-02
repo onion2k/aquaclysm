@@ -16,7 +16,10 @@ const CRATE_ON = { x: PLATE, y: px(FLOOR1 - 1) };
 // (the plan says so; the opening below pours the crate left off the plate, and the crate put on it late).
 export const placements = {
   best: [[A.j1.gap, A.j1.y], [A.j3.gap, A.j3.y]],
-  put: { best: { crate1: { ...CRATE_ON, vx: 0, vy: 0 }, plate1: { out: 1, down: true, since: 0 } } },
+  // A placement a player might well make: the crate on its plate and the first block set, the second gap left open (the stream falls on the third slab's floor and runs east
+  // past the gap, which takes part of it).
+  partial: [[A.j1.gap, A.j1.y]],
+  put: { best: { crate1: { ...CRATE_ON, vx: 0, vy: 0 }, plate1: { out: 1, down: true, since: 0 } }, partial: { crate1: { ...CRATE_ON, vx: 0, vy: 0 }, plate1: { out: 1, down: true, since: 0 } } },
 };
 
 // Where the level's water is, in boxes of tiles, written before the first pour: the tank; each shaft, tunnel, slab (gap, gate and hole), the room under it and the drain in
@@ -33,7 +36,7 @@ export const rooms = [
   { name: 'wide shaft', x: A.wide.x0, y: A.j1.y + 10, w: 5, h: A.j2.y - 4 - A.j1.y - 10 },
   ...slab(2, A.j2.y, A.j2.gate, A.wide.x1, A.room2),
   { name: 'shaft 3', x: A.j2.gate, y: A.j2.y + 2, w: 2, h: A.j3.y - 4 - A.j2.y - 2 },
-  ...slab(3, A.j3.y, 28, 39, { x0: 12, x1: A.j3.hole - 2 }),
+  ...slab(3, A.j3.y, A.j2.gate, 39, { x0: 12, x1: A.j3.hole - 2 }),
   { name: 'vessel', x: A.jar.x, y: A.jar.y, w: A.jar.w, h: A.jar.h },
   { name: 'funnel', x: A.jar.x - 1, y: A.funnel.top, w: A.jar.w + 2, h: A.jar.y - A.funnel.top },
   { name: 'hall', x: A.hall.x0, y: A.hall.y0, w: A.hall.x1 - A.hall.x0 + 1, h: A.hall.floor - A.hall.y0 },
@@ -46,7 +49,7 @@ const FLOOR = [A.j1.y, A.j2.y, A.j3.y].map((y) => px(y + 2 + A.room));
 const SLAB2 = px(A.j2.y);
 const HALL = px(A.hall.floor);
 const THROAT = px(A.jar.y - 1);
-const MID = { first: px(A.j1.hole + 1), third: px(A.j3.hole + 1), shaft3: px(A.j2.gate + 1), trap: px(A.trap.x + 1) };
+const MID = { first: px(A.j1.hole + 1), third: px(A.j3.hole + 1), shaft3: px(A.j2.gate + 1), gap3: px(A.j3.gap + 1), trap: px(A.trap.x + 1) };
 const gapOf = (n) => [[A.j1.gap, A.j1.y], null, [A.j3.gap, A.j3.y]][n - 1];
 // The ridge between the pen and the rest of the first room.
 const RIDGE = { x: px(A.pen.ridge), top: px(FLOOR1 - 2) };
@@ -200,8 +203,9 @@ export const beats = [
       // West along the slab: its floor of hatch drops the player into the second room; the room's hatch lets into the third shaft, which drops them through the third gap.
       const trap = await down(MID.trap, FLOOR[1], 16);
       check('west along the slab the floor of hatch drops the player into the second room', trap.met, `${JSON.stringify(await where())} after ${f1(trap.t)}s`);
-      const west = await down(MID.shaft3, FLOOR[2], 16);
-      check('west through the room\'s hatch, the third shaft drops the player through the third gap into the third room', west.met, `${JSON.stringify(await where())} after ${f1(west.t)}s`);
+      const shaft = await down(MID.shaft3, px(A.j3.y), 16);
+      const west = await down(MID.gap3, FLOOR[2], 16);
+      check('west through the room\'s hatch, the third shaft sets the player down on the third slab, and east along it the third gap drops them into the third room', shaft.met && west.met, `${JSON.stringify(await where())} after ${f1(west.t)}s`);
       check('the gem of the third room is taken', await take(2, 10));
       const [ux, uy] = gapOf(3);
       const set3 = await setBlock(ux, uy, FLOOR[2]);

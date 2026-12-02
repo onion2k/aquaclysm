@@ -5,14 +5,14 @@
 //
 // The water's way is Sluicegate's: the tank pours down a shaft onto a slab with a gap, and a block in the gap sends it along a tunnel to a hole (junction one); the hole's
 // shaft is four tiles wide over the second slab, where the stream runs west along a tunnel to the gate in the slab's far end (junction two); and the third slab has a gap
-// under the shaft that the gate lets into, which a second block plugs to send it east to the hole over the jar (junction three). So three things in the order the water
+// four tiles east of where the gate's shaft lands, which a second block plugs to send the stream east to the hole over the jar (junction three). So three things in the order the water
 // meets them, two blocks and the crate on its plate, and any one of them left undone and the jar is dry. The valve that lets the tank go is at the foot with the exit.
 //
 // The player's way is the shafts', as Cascade's and Sluicegate's, with the crate before everything: a drop from the terrace into the first room's pen, a floor twelve tiles
 // long walled at both ends with a ridge two tiles high at its east, the plate at its west wall and the crate between the plate and the drop (the crate's picture on the wall
 // shows it shoved onto the plate); the player lands east of the crate and walks west into it. Then over the ridge, the first block set from the floor under its gap, the hatch
 // into the shaft, the fall onto the second slab, west along it to a floor of hatch (which a body falls through and water lies on, so the way for a player is under the tunnel
-// and not through the gate, shut or open), the second room, its hatch into the third shaft and down it through the third gap into the third room, whose block is set and whose
+// and not through the gate, shut or open), the second room, its hatch into the third shaft, down it onto the third slab and east along it into the third gap and the third room, whose block is set and whose
 // hatch lets into the last shaft to the funnel. A fall is not the end of a try: the stair in the rock west of the first and third rooms goes from the hall up to both.
 //
 // What building it found is below, each on the real liquid on the GPU at speed 4 on 2026-12-02, every particle placed in the boxes of tools/plays/deadweight.mjs (written
@@ -20,7 +20,14 @@
 // 18 and 24 resting places, the pictures of the crate, the block and the valve on the walls).
 //   - The first drawing poured as drawn: both blocks and the crate on its plate read 1.000 in every pour (3,705 to 3,721 of 3,744 alive, 23 to 39 gone, 79 to 92 left in the
 //     tank as film; 3,372 in the jar, 111 lying in the second tunnel and 66 in the third, still, from 30 s to ten minutes), and nothing set 0.000 in every pour (99 alive, 3,645 gone).
-//   - The gate is a floor at the foot of a dead end, and a shut one keeps the water and does not lose it: with the blocks set and the crate where it began the jar read 0.000
+//   - THE SECOND DRAWING (the first was all or nothing and had no placement for the tool's `partial`): the gate and its shaft moved west to tile 22 and the third slab's tunnel
+//     runs west to meet it, so the stream falls on the third slab's floor four tiles west of the gap (28) and runs east past it instead of falling straight onto it: a gap
+//     the stream runs past takes only part of it, and a block in it sends the rest on. The player walks east off the landing into the gap and falls into the third room (18
+//     resting places from which the block is a hop; novice said nothing again). Poured as before: both blocks and the crate 0.993, 0.993, 0.980 (3,713 to 3,723 alive, 21
+//     to 31 gone); the crate and the first block only (`placements.partial`, with `put.partial` the same crate and plate as best) 0.765 in three pours alike (2,927 alive, 817
+//     gone); nothing 0.000 (99 to 105 alive). A crate put on late is still not a cost (the shut gate keeps its water): the tool can express a static placement only, so the
+//     gradual score is a block short, not a late hand.
+//   - The first drawing: the gate is a floor at the foot of a dead end, and a shut one keeps the water and does not lose it: with the blocks set and the crate where it began the jar read 0.000
 //     and 3,722 of 3,744 were alive, lying in the tunnel and the shaft above the gate, none waiting to come back. So a crate put on its plate late is not a late hand costing
 //     a share but a gate that is opened on what is waiting: put on six seconds after the valve the jar read 1.000. The level has no gradual score from timing, and no placement
 //     for the tool's `partial` (a block short sends the stream to a drain, the crate short holds it): it is all or nothing, as Cascade's is, and the play says no partial.
@@ -48,7 +55,7 @@ export const AT = {
   drop: { x0: 18, x1: 19 },
   // Three junctions: the slab's top row, the gap's (or gate's) west tile, the west tile of the hole the tunnel runs to, and the room under the slab.
   j1: { y: 44, gap: 28, hole: 37 },
-  j2: { y: 80, gate: 28 },
+  j2: { y: 80, gate: 22 },
   j3: { y: 116, gap: 28, hole: 36 },
   room: 8,
   // The shaft the first hole lets into is four wide over the second slab.
@@ -57,7 +64,7 @@ export const AT = {
   pen: { x0: 12, x1: 23, plate: 3, crate: 16, ridge: 24 },
   // The floor of hatch in the second slab, and the second room's east end.
   trap: { x: 33, w: 2 },
-  room2: { x0: 31, x1: 51 },
+  room2: { x0: 25, x1: 51 },
   hall: { x0: 8, x1: 55, y0: 140, floor: 164 },
   jar: { x: 30, y: 154, w: 13, h: 9 },
   funnel: { top: 147, steps: 6 },
@@ -120,7 +127,7 @@ export function build() {
   const J3 = A.j3;
   const top3 = J3.y + 2;
   const floor3 = top3 + A.room;
-  cut(J3.gap, J3.y - GUTTER, J3.hole + 1, J3.y - 1);
+  cut(J2.gate, J3.y - GUTTER, J3.hole + 1, J3.y - 1);
   cut(J3.gap, J3.y, J3.gap + 1, J3.y + 1);
   cut(J3.hole, J3.y, J3.hole + 1, J3.y + 1);
   cut(12, top3, J3.hole - 2, floor3 - 1);
