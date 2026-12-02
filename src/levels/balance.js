@@ -4,18 +4,32 @@
 // need, and the only water that can tip the pan is some of the stream's own. So some of it must be sent into the pan, and what goes into the pan is not in the jar.
 // Content only, as every level is.
 //
-// The stream: a tank on the terrace pours down a shaft onto a slab with a gap in it (the first gap, G0, under the shaft, where all of it falls if nothing plugs it, onto a grate over
-// a drain: lost). A block in G0 stands the stream on it, and the stream runs west along a tunnel over the slab to a hole (H) at its far end, which falls onto the gate in the floor of the
-// hall under the slab; the gate, shut, is a floor, and the water lies on it. Two more gaps (G1 and G2) are in the tunnel's floor on the way, over the right pan of the scales, and a stream
-// that runs past a gap takes a part of itself down it: that part falls into the pan, and the pan keeps it. A block plugs a gap. With G1 and G2 both open the pan takes the most and
-// the jar gets least; with one plugged the pan takes less; with both plugged it takes none, the gate stays shut and the water lies at it. Three blocks, three gaps: the best
-// is G0 and one of the two others plugged, and the pan keeps just what it must.
+// The stream: a tank on the terrace pours down a shaft onto a slab with a gap in it (the first gap, under the shaft, where all of it falls if nothing plugs it, onto a grate over a
+// drain: lost). A block in it stands the stream on the slab, and it runs west along a tunnel over the slab to a hole at the far end, which falls onto a grate over a pit in the hall's
+// floor, and under the pit, the gate. Shut, the gate is a floor and the water lies in the pit on it. Three more gaps are in the tunnel's floor on the way: two LEAKS (over grates and a
+// drain, east of the pan: a stream that runs past a gap loses a part of itself down it, and a block plugs it) and the FEED, over the right pan of the scales, which is not planned and
+// is left open: what falls through it is the weight that tips the pan (a pan of 8 by 5 tiles that holds about 1,300, with a need of 600: the needle passes a gate at 0.94, so 528
+// more in the right pan than in the left). Three blocks, three places: the first gap and the two leaks is the best, and the feed is left open. A player who spends a block on the feed
+// shuts the gate, and the water lies in the tunnel and the pit; taking the block back (a touch) lets what is in the tunnel fall into the pan. Two blocks (the first gap alone,
+// both leaks open) is the partial.
 //
-// The player's way is the hall's: a hole in the terrace at its west end into the hall, which holds the pans and the way under them; a block is set from the floor of the right pan
-// (G1 and G2, a hop up) or from a shelf of grate over a drain under G0, and a hole in the hall's floor at its east end goes down by a stair of ledges to the cavern under it, where the
-// funnel, the jar, the valve and the exit are. The stair goes back up, so a fall is not a restart.
+// The player's way is the hall's: a hole in the terrace at its west end into the hall, which holds the pans and the way under them (a grate lies over the pit, so the floor is
+// walked); a block is set from a shelf of grate over a drain, in two pieces with a way up between them, under the first gap and the leaks (a hop up, and a drop back), and a hole in
+// the hall's floor at its east end goes down by a stair of ledges to the cavern under it, where the funnel, the jar, the valve and the exit are. The stair goes back up (the last
+// ledge has a ceiling a tile and a half over it, so it is walked to its end before the jet is lit), so a fall is not a restart.
 //
-// What building it found is below, each on the real liquid on the GPU at speed 4 on 2026-12-02, every particle placed in the boxes of tools/plays/balance.mjs.
+// What building it found, each on the real liquid on the GPU at speed 4 on 2026-12-02, every particle placed in the boxes of tools/plays/balance.mjs (the first pours, before
+// tools/novice.mjs was asked of this drawing: it said nothing of the last one, each block a hop from 24 to 33 resting places):
+//   - THE FIRST IDEA, gaps over the pan taking a fraction each, did not grade: a pooled tunnel swallows what is over a gap whatever the gap's place, and the pan took 1,000 to 1,200
+//     (of 3,528) through any one open gap and about a hundred more through two (the pan's weights 874 with one open, 1,099 with two; a gap near the hole took more than one
+//     near the tank: 547 against 970). So the pan costs about a third of the tank whichever gap feeds it, and the grade comes from the leaks instead: with both open the jar read
+//     0.71 of what the best reads, with one open 0.84, and the jar is sized (12 by 5, 1,920) to the best's count.
+//   - A gate that is shut keeps its water, and a flat floor is a film: the first pours had the stream lie on the gate for the 3 s before the pan tipped, spread over 40 tiles of floor,
+//     and the film never came back (500 to 960 particles lay in the hall, and 2,000 went down the stair's hole when all three gaps were plugged). The gate stands at the foot of a pit
+//     six tiles deep (the shut-phase's 700 to 800 particles fit), under a grate, and the pit holds nothing once the gate is open.
+//   - A pan of 8 by 3 held 936 and was full at once; one of 8 by 5 takes what comes and is not.
+//   - Placing: the shelf over a drain must have a way up beside it (a grate stops a body from below, and a first flight to it hovered under it for twelve seconds). A flight down the
+//     stair needs a free column beside each ledge.
 import { sheet, maskOf, TILE, ROCK, METAL, GLASS, GRATE, EMPTY } from './grid.js';
 import { T } from '../tuning.js';
 
