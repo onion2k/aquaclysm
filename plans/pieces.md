@@ -69,3 +69,9 @@ Waterworks costs everything (a key), and Waterworks' lever 0.774.
 
 The other nine bonus levels rebuilt from pieces (each will be when it is next changed); pieces of the flap, the ice bowl and the scales (used once each); a page of the
 cards; the four free blocks mended.
+
+## The landing
+
+The first landing run (88 min 14 s) failed three checks, each the tools': `tools/settings.mjs` read `src/levels/pieces/` as a file, and the landing map asked for pours of
+the stair and the standing places, which hold no water. Both mended; the second held, 60 checks in 89 min 45 s, the six pieces' pours among them.
+
