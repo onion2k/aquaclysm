@@ -7,5 +7,6 @@ import sluicegate from './sluicegate.js';
 import flapper from './flapper.js';
 import thaw from './thaw.js';
 import catapult from './catapult.js';
+import deadweight from './deadweight.js';
 
-export const BONUS = [cascade, downpour, twinfall, sluicegate, flapper, thaw, catapult];
+export const BONUS = [cascade, downpour, twinfall, sluicegate, flapper, thaw, catapult, deadweight];
