@@ -51,7 +51,8 @@ else if (!named.length) {
   files = c.files;
   from = `${files.length} file${files.length === 1 ? '' : 's'} changed since ${against} (${c.base.slice(0, 7)})`;
 }
-const asked = flag('--all') ? { runs: Object.keys(all), why: new Map(), rule: new Map(), unknown: [] } : needs(files);
+// `--all` is every check but the first-time player's, which a level's own file asks for (tools/touched.js says why).
+const asked = flag('--all') ? { runs: Object.keys(all).filter((n) => !n.startsWith('novice:')), why: new Map(), rule: new Map(), unknown: [] } : needs(files);
 
 console.log(`-- ${from}`);
 for (const f of files) console.log(`   ${f}   (${asked.rule.get(f)})`);
@@ -103,11 +104,13 @@ function checkMap() {
   const made = { kinds: ['rime', 'ice', 'routing'], levels: ['one', 'two', 'three'], has: { rime: new Set(['two']), flap: new Set(['three']), gem: new Set(['one', 'three']) } };
   const runs = (...f) => needs(f, made).runs;
   const same = (a, b) => a.length === b.length && a.every((x, i) => x === b[i]);
-  const every = Object.keys(catalogue(made));
+  // Everything: every check but the first-time player's, which only a level's own file asks for.
+  const every = Object.keys(catalogue(made)).filter((n) => !n.startsWith('novice:'));
 
   console.log('-- what a change asks for');
   check('words ask for nothing beyond the quick check', same(runs('README.md', 'CLAUDE.md', 'plans/great.md'), []));
   check("a level asks for its own play and no other level's", runs('src/levels/three.js').includes('play:three') && !runs('src/levels/three.js').some((n) => n.startsWith('play:') && n !== 'play:three'), runs('src/levels/three.js').join(' '));
+  check("a level asks what a first-time player would find in it, and in no other level, and nothing else asks that of any", runs('src/levels/three.js').filter((n) => n.startsWith('novice:')).join() === 'novice:three' && ![...runs('src/game.js'), ...runs('tools/plays/two.mjs'), ...runs('src/never-heard-of.js')].some((n) => n.startsWith('novice:')), runs('src/levels/three.js').join(' '));
   check('a play asks for itself alone', same(runs('tools/plays/two.mjs'), ['play:two']), runs('tools/plays/two.mjs').join(' '));
   check('a kind asks for its check on the liquid and the play of each level that has one', same(runs('src/parts/rime.js'), ['kind:rime', 'play:two']), runs('src/parts/rime.js').join(' '));
   check("a kind checked at another's rig asks for that one", same(runs('src/pictures/flap.js'), ['kind:routing', 'play:three']), runs('src/pictures/flap.js').join(' '));

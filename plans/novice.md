@@ -1,6 +1,6 @@
 # Checks that find what a real player would find, before the user plays
 
-State: done 2026-12-02: the tool is in the repo, its experiment run, and the user has judged what it said of the levels in the game: all three of its predictions were right. The three faults it found in Downpour and Cascade are not mended.
+State: done 2026-12-02: the tool is in the repo, its experiment run, the user has judged what it said of the levels in the game (all three right), the three faults are mended, and the landing run asks it of any level whose file has changed.
 
 Agreed by the user on 2026-12-01 in plan mode. It follows `plans/downpour.md`: Downpour passed every check twice over, and the user then found by playing what none of them held (a
 first-time player cannot tell where the water will fall; nobody could set three blocks without falling), and the rework cost more than both builds. The user's direction: "I found the
@@ -147,4 +147,24 @@ be gone back to from the room below), the user said: "Those points are all corre
 person has judged was real, and after the one mend (a gate's cells) it has raised nothing false on a level in the game. What stays unjudged is hands of the method arm's block
 against the wall, at 7 goes of 10, since that level is gone; and the line of 8 in 10 has now called two blocks hard that a player found hard, which is two cases and no proof.
 **The three faults are found and not mended:** no level was changed by this plan.
+
+**The three faults mended, 2026-12-02** ("Yes, fix them"), each asked again of the tool, which found two faults in the mends themselves.
+- *Downpour's west block:* a walkway of grate from the door's sill out under the three places, so each block is a hop straight up from under it. Hands: all three 10 goes of 10.
+  The referee's pours are what they were: 0.000, 0.521 and 1.000, three each.
+- *Downpour's walk to the valve:* first a curb a tile high before the stairs' hole, which did nothing (a player who drops in holding right arrives in the air, and a plain walk
+  traced in Node showed it); then the valve and the exit on a dais a tile high at the foot, which a walk stops at. First contact: silent. The dais was first drawn under where a
+  player lands off the walkway's end, and the play landed on its edge; it is three tiles further west.
+- *Cascade's gap that cannot be gone back to:* a hole in the third room's floor to the hall, and a stair of six ledges in the rock from the third room to the first. A slip:
+  silent. **The tool then found** that the stairs' door let a player who dropped into the first room and walked west reach the exit in 10.6 s; each door has a sill a tile high.
+- Of both: the plays four times on the GPU and once on the CPU adapter (Downpour 30 checks, won at 48.8 to 50.2 s; Cascade 31, won at 82.1 to 84.5 s), the stuck hunts 171 and
+  216 places, nothing found. From the user's "fix them" to the last of those measurements was 06:53 to 07:30, with the ways of working below written in the same stretch; the
+  rework of 2026-12-01, found by playing, was 16:51 to 19:35.
+
+**The other twelve levels, asked for the first time:** eleven silent, and level eight one finding (hands, the block at 33, 117, 5 goes of 10), judged by nobody and listed as
+known. The nineteen levels take 33 minutes together.
+
+**Written into the ways of working** (the user: "Yes, write them"): the order a level is made in, with the tool asked before anything is poured; that what the user finds by
+playing becomes a check that would have found it; that a mend is asked again by the tool that found the fault; that a landing run has the GPU to itself. The referee's script
+is kept as `tools/scored.mjs`. The landing run asks `tools/novice.mjs --strict` of a level whose own file has changed (`novice:<id>` in `tools/touched.js`), passing what
+`tools/novice/known.json` lists. Not written here, and the user's to take up: the rules among these that are no game's in particular belong in the guardrails kit.
 

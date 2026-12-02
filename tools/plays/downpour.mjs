@@ -123,41 +123,36 @@ export const beats = [
       const landed = await steer.drive('return {};', `g.player.onGround && Math.abs(g.player.y + 14 - ${FLOOR_G}) < 2`, 6);
       if (!landed.met) ran.out++;
       check('and the player comes to stand in the gallery, beside the pictures', landed.met && (await read(() => sluice.game.level.parts.filter((p) => p.kind === 'mural').length)) === 3, JSON.stringify(await where()));
-      // The door is a low way through the wall under the east block's place: the stable place. Each block is set by a hop up and out from it and a way back under
-      // the blocks' row, the west one first, so that no block already set is touched on the way out or back.
+      // The door is a low way through the wall under the east block's place, and a walkway of grate goes on from its sill under all three places: each block is a
+      // hop straight up from under it and a drop back, the east one first.
       const LIP = px(A.door.x0) + 7;
       const lip = await walkTo(LIP, 8);
       check('the door to the fall is walked to, dry, a step from where the blocks go', lip.met && (await where()).on, JSON.stringify(await where()));
-      const fuel = [];
-      // A hop is one drive, with no step let go in it (a body let go between two tasks falls out of the door's reach): out and up to the place and the press on the
-      // first step it is there and still; down out of the block to the height of the door's way through; east under the blocks' row to the door; and down onto its sill.
+      // A hop is one drive, with no step let go in it: up to the place and the press on the first step the body is there and still, and down again.
       const hop = (place) =>
         steer.drive(
           `const m = arg.m; const cx = g.player.x + 5; const feet = g.player.y + 14;
           const go = (x, f) => { const want = Math.max(-85, Math.min(85, (x - cx) * 5)); const wantVy = Math.max(-115, Math.min(140, (feet - f) * -5)); return { right: g.player.vx < want - 6, left: g.player.vx > want + 6, jet: g.player.vy > wantVy + 8 }; };
           if (arg.phase === 0) { const c = go(m.x, m.y + 7); if (Math.abs(cx - m.x) <= 2.5 && Math.abs(feet - (m.y + 7)) <= 2.5 && Math.abs(g.player.vy) < 25 && Math.abs(g.player.vx) < 25) { c.place = true; arg.phase = 1; arg.at = +t.toFixed(2); } return c; }
-          if (arg.phase === 1) { if (Math.abs(feet - arg.sill) <= 3 && Math.abs(g.player.vy) < 40) arg.phase = 2; return go(m.x, arg.sill); }
-          if (arg.phase === 2) { if (Math.abs(cx - arg.lip) <= 3) arg.phase = 3; return go(arg.lip, arg.sill); }
-          return { left: cx > arg.lip + 2, right: cx < arg.lip - 2 };`,
-          'arg.phase === 3 && g.player.onGround',
-          14,
-          { m: midOf(place), phase: 0, sill: FLOOR_G - 5, lip: LIP, at: null },
+          return { left: cx > m.x + 2, right: cx < m.x - 2 };`,
+          'arg.phase === 1 && g.player.onGround',
+          10,
+          { m: midOf(place), phase: 0, at: null },
         );
-      for (const place of A.best) {
+      for (const place of [...A.best].reverse()) {
+        const under = await walkTo(midOf(place).x, 8);
         const one = await hop(place);
         if (!one.met) ran.out++;
         const now = await where();
         const kept = await read(() => sluice.game.byId.blocks.set.map((b) => `${b.tx},${b.ty}`));
-        check(`a block is set at ${place.join(',')} by a hop up and out from the door, and the player is back on its sill with it still set`, one.met && planned.has(place.join(',')) && now.on && Math.abs(now.feet - FLOOR_G) < 2 && kept.includes(place.join(',')), `the press ${one.arg?.at}s into a hop of ${f1(one.t)}s; set ${kept.join(' ')}; ${JSON.stringify(now)}`);
-        // The tank fills again on the sill before the next hop, as a player waits a moment.
-        await steer.drive('return {};', 'g.player.fuel >= 0.99', 6);
+        check(`a block is set at ${place.join(',')} by a hop straight up from the walkway under it, and the player is back on the walkway with it still set`, under.met && one.met && planned.has(place.join(',')) && now.on && Math.abs(now.feet - FLOOR_G) < 2 && kept.includes(place.join(',')), `the press ${one.arg?.at}s into a hop of ${f1(one.t)}s; set ${kept.join(' ')}; ${JSON.stringify(now)}`);
       }
       const set = await read(() => { const b = sluice.game.byId.blocks; return { n: b.set.length, armed: b.set.every((x) => x.armed), left: b.count - b.set.length }; });
-      check('three blocks are set side by side under the mouth, each from the door, none taken back', set.n === 3 && set.left === 0, JSON.stringify(set));
+      check('three blocks are set side by side under the mouth, each from under it, none taken back', set.n === 3 && set.left === 0, JSON.stringify(set));
       await shot('1-blocks');
-      // Down to the floor, dry: a step off the door's sill and a fall under the blocks.
+      // Down to the floor, dry: off the west end of the walkway, under the blocks.
       const down = await steer.drive(`return { left: g.player.onGround && g.player.y + 14 < ${FLOOR_G + 4} };`, `g.player.onGround && Math.abs(g.player.y + 14 - ${FLOOR}) < 2`, 12);
-      check('and the player steps off the sill and falls to the cavern\'s floor', (down.met ?? down.ok) && true, JSON.stringify(await where()));
+      check('and the player walks off the walkway\'s end and falls to the cavern\'s floor', (down.met ?? down.ok) && true, JSON.stringify(await where()));
       if (!(down.met ?? down.ok)) ran.out++;
       const blocks = await read(() => sluice.game.byId.blocks.set.length);
       check('all three blocks are still set', blocks === 3, `${blocks} set`);
@@ -199,11 +194,15 @@ export const beats = [
   },
   {
     stage: 'the water let go',
-    async run({ read, waitFor, waitGame, check, shot, f1, walkTo, val, where, ran, byId, steer, score }) {
+    async run({ read, waitFor, waitGame, check, shot, f1, walkTo, fly, val, where, ran, byId, steer, score }) {
       const before = await read(() => ({ tank: sluice.game.byId.tank1.open, vessel: sluice.game.byId.vessel.out, score: sluice.score ?? null }));
       check('the tank is shut, the vessel dry and the score nought', !before.tank && before.vessel === 0 && before.score === 0, JSON.stringify(before));
-      const to = await walkTo(byId.valve1.x + 8, 12);
-      check('the valve at the foot is walked into and opens the tank on the terrace', to.met && (await val('valve1', 'open')) && (await val('tank1', 'open')), `${f1(to.t)}s`);
+      // The valve and the exit are on a dais a tile high: a walk stops at its edge, and it is hopped up onto.
+      const edge = await walkTo(px(A.dais.x1 + 2), 12);
+      const stopped = await steer.drive('return { left: true };', 'g.player.x + 5 < ' + (px(A.dais.x1 + 1) - 2), 2);
+      check('a walk along the floor stops at the dais\'s edge, the valve untouched', edge.met && !stopped.met && !(await val('valve1', 'open')), JSON.stringify(await where()));
+      const to = await fly([{ x: px(A.dais.x1) + 4, feet: FLOOR - 14, tol: 4, pass: true }, { x: byId.valve1.x + 8, feet: FLOOR - 10, land: true }], 10);
+      check('the valve on the dais is hopped up to and opens the tank on the terrace', to.ok && (await val('valve1', 'open')) && (await val('tank1', 'open')), `${f1(to.t)}s`);
       const t0 = await read(() => sluice.game.time);
       const full = await waitFor(() => sluice.game.byId.vessel.out >= 0.9, 40);
       const took = (await read(() => sluice.game.time)) - t0;

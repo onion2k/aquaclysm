@@ -19,7 +19,8 @@ is being grown; _What is not held_ is long.
                               stages on worker threads), the wander's Node check, the recording's two (tools/watch/check.mjs, server.mjs), the water count's (tools/water/check.mjs), the first-time player's (tools/novice/check.mjs), the release and its worker (tools/offline.mjs), a level of another size (tools/tall.mjs), the check of the map below, and every kind's Node check, tools/kinds/<k>.mjs
                               (156 s on 2026-11-15, with five levels; 201 s on 2026-11-19, with seven levels, one to seven; 255 s on 2026-11-21, with ten; 371 s on 2026-11-22, with fourteen; 575 s on 2026-11-28, with seventeen)
     npm run land              what a change waits for before it lands: the quick check, then the checks that hold the files it touched
-                              since origin/main (tools/touched.js says which), the liquid ones on the GPU, with the time each took.
+                              since origin/main (tools/touched.js says which), the liquid ones on the GPU, with the time each took; a level's own file
+                              also asks what a first-time player would find in it (`novice:<id>`, in Node), which nothing else asks and `--all` leaves out.
                               --list says what would run and why and runs nothing; --all runs every one (26 min on 2026-11-15, with five levels; 70 min on 2026-11-29, with seventeen);
                               a file named is asked about as if it had changed. Words alone: the quick check. A level: about 8 min.
     npm run full              the full check: the quick check, then house, settings, phone, pad, pilot, kept, the recording in a page (tools/watch/dry.mjs), the release in a page (tools/offline/dry.mjs), panel, hear, liquid, mixing, lens, every kind's
@@ -32,7 +33,12 @@ is being grown; _What is not held_ is long.
                               for Sluice): HANDS, whether every place a block is planned is a hop from somewhere to stand and back, flown no finer than a person flies; A SLIP,
                               whether a fall leaves it out of reach (a level whose water is lost); EYES, whether the water's mouth and its vessel are in view from there or a
                               picture is on a wall (a scored level); FIRST CONTACT, whether walking and falling from the start touches the exit or a lost valve first.
-                              A report: --strict exits 1 on a finding, --from <file> asks a level's module from anywhere, --trust and --hands read recordings/ again
+                              A report: --strict exits 1 on a finding that tools/novice/known.json does not list for the level (the landing run asks it so of a level
+                              whose file has changed), --from <file> asks a level's module from anywhere, --trust and --hands read recordings/ again
+    node tools/scored.mjs --level <id>   a scored level poured by the tool and judged, on the GPU, by hand (about ten minutes): its blocks set and its valves opened
+                              by the tool three times each way and the vessel read 40 s on (the best placement 0.9 or more, no block under 0.1, a placement a player
+                              might well make between 0.15 and 0.85), nothing waiting, every particle counted from 30 s to ten minutes, its play five times at
+                              speed 4 and once at real speed, its proof. The placements are the play's (`export const placements = { best, partial }`)
     node tools/lint.mjs       the kit's lessons as rules, in Node: each made-up level breaks one rule and is silent put
                               right. A real level meets the same rules through `checkLevel`, in about a twentieth of a second
     node tools/pour.mjs       what a tank's mouth pours, measured on the GPU; by hand, when the liquid's numbers change
@@ -263,7 +269,7 @@ nothing else running.
   sheets and films are written under `tmp/film/`, which git ignores: a film is made again from its list and its takes, and a take shot again is
   not the same film, so a list's seconds are looked at again when it is. **The film tools need `ffmpeg` and `ffprobe` on the path** (Homebrew's
   7.0.1 here), which the game and every other tool do not.
-- **Plans:** `plans/`. The newest is `plans/novice.md` (agreed and built 2026-12-01): a tool that asks what a first-time player would find, held to what the user found in four versions of Downpour by playing; it found each of those and said four things more, three of them of the levels in the game, which the user then called all correct (2026-12-02); the three faults it found in Downpour and Cascade are not mended. Before it, `plans/downpour.md` (agreed and built 2026-12-01): a second bonus level, Downpour, built twice from one brief as an experiment, once by a builder that counted every particle and once by one that might only play, look and read the score, a referee's script judging both; the one that only played was the quicker (39 minutes to 48) and both passed, so nothing there shows that counting makes a level faster, and the plan says what that does and does not mean; the counting arm's level landed first and the user then had the other put in its place, with pictures on its wall; its last part is the user's, to play it. Before it, `plans/bonus.md` (agreed and built 2026-12-01): a Bonus Levels section on the title, a level scored by what it holds, and Cascade, the first bonus level, built as an experiment in what the hardening taught with each step's clock kept at the plan's foot; its last part is the user's, to play it. Before it, and still open in its last part, is `plans/harden.md` (agreed 2026-11-30): the game made ready to be shared, in a key that marks a moment in the session's recording, a fault the player is told of, and the stuck hunt and the water count on every level. Its parts W and 1 to 6 are landed (2026-11-30); the last, 7, is the user's: they play with B to mark what is off, and the notes are read. The one before it was `plans/ending.md` (agreed 2026-11-29): the curtain call, in which the camera climbs Sluice by itself after its exit while the seventeen results go by, and a last screen for the whole game. It is built and landed (2026-11-29) but for its last part, which is the user's: nobody has watched the climb or heard it. Before that was `plans/finale.md` (agreed 2026-11-27, done 2026-11-29): the last level, Sluice, as level seventeen, and the loose ends before it. The user played Sluice and said, 2026-11-29, "it works nicely. I think that means the game content is complete."
+- **Plans:** `plans/`. The newest is `plans/novice.md` (agreed and built 2026-12-01): a tool that asks what a first-time player would find, held to what the user found in four versions of Downpour by playing; it found each of those and said four things more, three of them of the levels in the game, which the user then called all correct (2026-12-02); the three faults it found in Downpour and Cascade were then mended, and the order a level is made in written into _Done, here_. Before it, `plans/downpour.md` (agreed and built 2026-12-01): a second bonus level, Downpour, built twice from one brief as an experiment, once by a builder that counted every particle and once by one that might only play, look and read the score, a referee's script judging both; the one that only played was the quicker (39 minutes to 48) and both passed, so nothing there shows that counting makes a level faster, and the plan says what that does and does not mean; the counting arm's level landed first and the user then had the other put in its place, with pictures on its wall; its last part is the user's, to play it. Before it, `plans/bonus.md` (agreed and built 2026-12-01): a Bonus Levels section on the title, a level scored by what it holds, and Cascade, the first bonus level, built as an experiment in what the hardening taught with each step's clock kept at the plan's foot; its last part is the user's, to play it. Before it, and still open in its last part, is `plans/harden.md` (agreed 2026-11-30): the game made ready to be shared, in a key that marks a moment in the session's recording, a fault the player is told of, and the stuck hunt and the water count on every level. Its parts W and 1 to 6 are landed (2026-11-30); the last, 7, is the user's: they play with B to mark what is off, and the notes are read. The one before it was `plans/ending.md` (agreed 2026-11-29): the curtain call, in which the camera climbs Sluice by itself after its exit while the seventeen results go by, and a last screen for the whole game. It is built and landed (2026-11-29) but for its last part, which is the user's: nobody has watched the climb or heard it. Before that was `plans/finale.md` (agreed 2026-11-27, done 2026-11-29): the last level, Sluice, as level seventeen, and the loose ends before it. The user played Sluice and said, 2026-11-29, "it works nicely. I think that means the game content is complete."
 
 ## Model features
 
@@ -947,7 +953,12 @@ Every path a new thing can reach:
   before the level was in the page's registry. No shape had to be tried twice: every piece is one an earlier level had measured (the gutter of six and eleven, a pit, a hatch). **The
   player's way down is the water's own shafts:** a hatch at each room's floor lets into the shaft beside it, which drops a body through the next gap into the next room, so each gap is
   plugged dry from the floor under it and nothing is climbed. **A jar and funnel seventeen tiles tall are cleared by a held burn with ten pixels to spare,** so the valve and the exit are
-  both west of them and only the golden gem is east. With three gaps and three blocks the score is all or nothing unless a block is set late, which the user chose for a first try.
+  both west of them and only the golden gem is east. With three gaps and three blocks the score is all or nothing unless a block is set late, which the user chose for a first try. **A gap left unplugged can be gone back to**
+  (2026-12-02; `tools/novice.mjs` found that it could not, from 92, 70 and 47 of 241 resting places, and the user said it was so): the third room's floor has a hole down to the
+  hall, with a ledge in it and one in the hall under it, and a stair of six ledges twelve rows apart goes up the rock west of the rooms from the third room's door to the
+  first's; the second room is come to again from the first by the way down, which takes back each block it passes, to be set again from the room under it. Each door to the
+  stairs has a sill a tile high: drawn level with the floor, a player who dropped into the first room and walked west went down the stairs and the hole and off the hall's ledge
+  onto the exit, ten seconds from the start (the tool again, of the mend itself). None of it is on the water's way.
 - **Downpour is the second bonus level, and a block in open air throws a stream, it does not turn it** (`src/levels/downpour.js`, 64 by 180, `assumes: ['twin']`, scored and its
   water lost as Cascade's is; `plans/downpour.md` says how it came to be built twice, and that the level in the game is the control arm's: the user, 2026-12-01, "Replace it with
   the control version instead."). A tank on a terrace pours through a mouth six tiles wide into an open cavern, a wall of rock flush against the fall's east side; a roof of three
@@ -957,11 +968,15 @@ Every path a new thing can reach:
   hole in the terrace lets into a gallery, a room in the rock east of the fall, and on its wall are the block's picture and a new one, `show: 'roof'` in
   `src/pictures/mural.js` (a mouth by a wall, the fall lost through the floor, a figure setting a plank, three planks, and the fall run off them into a jar); the valve's is at
   the foot. **The blocks are set from a stable place** (the user, the same day: "No one will be able to set three planks without falling. The player needs to be able to set
-  them from flying up from a stable place."): the gallery's door is a way through the wall three tiles tall, right under the east block's place, its sill three rows under the
-  blocks' row, so a body on it is dry, ten pixels clear under the blocks and a hop from each place (25 pixels up, and 15, 31 and 47 out). Each block is a hop of about two
-  seconds and four tenths of a tank, out and back to the sill, the west one first so that no block already set is touched on the way; in the play a hop is one drive, since a
-  body let go between two tasks falls below the sill. A stair of ledges in the rock (four, fourteen rows apart) goes from the foot back up to the gallery, so a fall is not a
-  restart and the blocks already set are kept; its hole is on the far side of the room from the door (drawn between the landing and the door, the play walked into it). **What the liquid showed:** a block in open air under a long fall is a spray, not a split (one block 40 rows up a 120-row fall put 0.18 to 0.49 of a jar thirty
+  them from flying up from a stable place."): the gallery's door is a way through the wall three tiles tall, right under the east block's place, and from its sill a walkway of
+  grate runs out under all three places, three rows under the blocks' row, so a body on it is dry under a whole roof, ten pixels clear under the blocks, and each block is a hop
+  straight up from under it and a drop back (a second and a twenty-fifth of a tank in the play). The walkway came second: from the sill alone the west block was 47 pixels out and
+  back under a lintel, which `tools/novice.mjs` put at 7 hops of 10 and the user called the hardest; with the walkway all three are 10 of 10, and the referee's pours are what they
+  were (grate lets the water through). A stair of ledges in the rock (four, fourteen rows apart) goes from the foot back up to the gallery, so a fall is not a restart and the
+  blocks already set are kept; its hole is on the far side of the room from the door. **The valve and the exit are on a dais a tile high:** a player who drops into the gallery
+  holding right is carried over the stairs' hole and down them (a curb before the hole did nothing: they arrive in the air), and at the foot a walk west met the valve with no
+  block set; a walk stops at the dais's edge (a body walks up two cells and no more), and the tank is opened and the level left by a hop up onto it. The dais is clear of where a
+  player lands who walks off the walkway's end (drawn under it at first, the play landed on its edge). **What the liquid showed:** a block in open air under a long fall is a spray, not a split (one block 40 rows up a 120-row fall put 0.18 to 0.49 of a jar thirty
   tiles off, and counted, a flat block sprays from wall to wall, 40 tiles, and a stair of blocks lands a spread 30 tiles wide at 280 pixels a second: the throw's range is the
   fall above the block, not the stair's length). What makes it land is rock: a wall flush beside the fall sends all of it one way (the same block 0.49 without and 1.00 with), a
   jar is put where the jet meets a wall (a funnel a few tiles out from it took 0.25 of a clean pour, against it 0.96 to 1.00), and where a jet is caught in the open a backstop
@@ -1073,7 +1088,13 @@ baseline or a tolerance. Each was seen to fail with a bug put back.
 7. Looked at with `tools/look.mjs`, at 960x540 and with `--phone --size 844x390`; what is placed against the frame also at a window it has grown in (`--size 1500x900`).
 8. A new check is seen to fail with its bug put back.
 9. What was not verified is said.
-10. A new level, or one whose shape has changed, is asked `node tools/novice.mjs --level <id>` before the user plays it, and each thing it finds is mended or said to them with the level.
+10. **A level, new or changed in shape, is made in this order** (agreed by the user, 2026-12-02, after the three faults of `plans/novice.md` were mended in half an hour
+    where the rework before them took two and a half): (a) drawn, and its proof and lint held; (b) asked `node tools/novice.mjs --level <id>` until it finds nothing, before
+    anything is poured, since a fault of shape makes a pour of it worthless; (c) poured on the GPU and its meter read with nothing set, with what a player might well do, and
+    with what it is built for (`node tools/scored.mjs` for a scored level); (d) its play written, held on the GPU and once on the CPU adapter, and its stuck hunt run; (e) the
+    landing run; (f) played by the user. **What the user finds by playing becomes a check that would have found it:** a made-up level in `tools/novice/levels.js` that breaks
+    the same way, as a lesson learned on the liquid becomes a rule of the lint. **A mend is asked again by the tool that found the fault,** since a mend brings faults of its own
+    (two of three did: a curb a falling player sails over, and a door that let a walk from the start reach the exit).
 
 ## What is not held
 
@@ -1097,6 +1118,7 @@ baseline or a tolerance. Each was seen to fail with a bug put back.
   is, so a change to how it sounds is a change they have not heard. `tools/hear.mjs` holds
   that every event makes a sound and nothing clips; `--wav tmp/hear.wav` writes a scripted
   minute to listen to.
+- **A landing run has the GPU to itself, this session's own work included.** On 2026-12-01 level sixteen's play failed in a landing run while this session's referee and plays were on the same GPU, and held twice alone (78 checks of 78): nothing else of the session's is run on the GPU while a landing run is, and a check that fails beside other work is run again alone before it is believed.
 - **A landing run is steady only on a quiet machine.** `npm run land` waits for another landing run, and
   nothing makes it wait for a builder's own plays or another session's checks. On 2026-11-15, with those beside
   it, three checks failed that were green alone: the scales' thaw (level in 88 seconds for 60; 31 and 21 alone),
@@ -1276,16 +1298,20 @@ baseline or a tolerance. Each was seen to fail with a bug put back.
   again alone, twice, it held (78 checks of 78, won at 377.1 and 385.3 s). **And of the experiment:** one run an arm, the control the quicker by nine minutes, so it shows nothing
   for counting the water as a way to build faster and does not show the reverse either; both arms had the score to read, which is itself a count, and a level of the main run,
   whose vessels latch or stop at one, was not tried.
-- **What the first-time player's tool said was right where the user has judged it, and the three faults it found are not mended** (`plans/novice.md`). Held to what the user
-  found by playing four versions of Downpour, it said each of those (nothing shows where the water goes; the blocks cannot be set without falling; a walk from the start into
-  the exit, their run of four seconds) and three things more of the levels in the game, which the user, 2026-12-02, called "all correct": **the live Downpour's west block** is
-  the hardest to set and come back from (7 hops of 10, three of them missing the doorway and falling to the floor); **a walk right in Downpour's gallery** falls down the stairs,
-  and a walk left at the foot opens the valve with no block set, 7.4 s from the start; and **in Cascade a gap left unplugged** cannot be gone back to from the room below, its
-  water lost. Those three stand in the levels as they are. **Not known:** hands of the first Downpour's block against the wall (7 of 10), since that level is gone; whether the
-  8 in 10, the fifth of a tank and the four-step press are the right lines (the press alone was set against something the user did by hand, Cascade's gaps, and the 8 in 10 has
-  called two blocks hard that a player found hard); anything past one player on keys in five sessions. The person-fine search comes to 158 of 159 squares the recordings' players
-  rested in; Sluice and the first Downpour had changed and were not asked. Levels one to four have no block and are not scored, so only first contact was asked of them. It reads
-  no reaction time, no thumb, no pad; it does not know whether a picture is understood; and a block taken back at a touch is not in its hop.
+- **What the first-time player's tool said was right where the user has judged it, and what it found is mended and unplayed** (`plans/novice.md`). Held to what the user
+  found by playing four versions of Downpour, it said each of those and three things more of the levels in the game, which the user, 2026-12-02, called "all correct": Downpour's
+  west block the hardest hop, a walk right in its gallery ending at the valve with no block set, and in Cascade a gap left unplugged that could not be gone back to. All three
+  are mended (a walkway under the blocks, the valve and exit on a dais, a stair back up) and the tool finds nothing in either level; of the mended levels the referee's script
+  read Downpour 0.000, 0.521 and 1.000 three pours each and nothing in its gallery or on its stairs, the plays held four times on the GPU and once on the CPU adapter each
+  (Downpour 30 checks, won at 48.8 to 50.2 s; Cascade 31, won at 82.1 to 84.5 s, its new beat climbing to the first room and back with the blocks still set), and the stuck hunts
+  asked from 171 and 216 places and found nothing. **Nobody has played the mended levels.** Cascade's water was not counted again (its play's own pours hold: one gap open reads
+  nought, the three plugged 0.95 or more). **Level eight has a finding nobody has judged:** the block at 33, 117 came off in 5 hops of 10 from the best place tried; it is listed
+  in `tools/novice/known.json`, which `--strict` passes, and is neither mended nor called a fault. The other eighteen levels are silent (2026-12-02; the nineteen take 33 minutes
+  together, Sluice ten of them, so the landing run asks only a level whose file has changed). **Not known:** hands of the first Downpour's block against the wall (7 of 10),
+  since that level is gone; whether the 8 in 10, the fifth of a tank and the four-step press are the right lines (the press alone was set against something the user did by
+  hand, and the 8 in 10 has called two blocks hard that a player found hard); anything past one player on keys in five sessions. The person-fine search comes to 158 of 159
+  squares the recordings' players rested in; Sluice and the first Downpour had changed and were not asked. Levels with no block that are not scored are asked first contact
+  alone. It reads no reaction time, no thumb, no pad; it does not know whether a picture is understood; and a block taken back at a touch is not in its hop.
 - **The grown frame was seen as stills in headless Chromium alone** (2026-12-01: level one on the GPU in windows of 1500 by 900, 1920 by 1080 and 2000 by 1000).
   Not in Safari or Firefox, whose `round()` was not tried; not moving; not on a screen of two device pixels to a CSS pixel; and not with the browser zoomed, where
   no multiple is whole. Fullscreen was left to fit the screen, so on a screen that is no multiple of 480 wide its pixels are uneven, as they were.

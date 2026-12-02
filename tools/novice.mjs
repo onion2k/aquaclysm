@@ -1,7 +1,7 @@
 // What a real player would find in a level, asked without its play (plans/novice.md): in Node, no liquid, a few seconds a stage.
 //   node tools/novice.mjs --level <id>            a level of the registry (main run or bonus)
 //   node tools/novice.mjs --from <file> [--level id]   a level's module from anywhere (an old version in a worktree): its default export `{ id, name, build() }`
-//   --strict   exits 1 if anything is found;  --json   the findings as JSON;  --hands   the hold lengths read again from recordings/;
+//   --strict   exits 1 if anything is found that tools/novice/known.json does not list for the level;  --json   the findings as JSON;  --hands   the hold lengths read again from recordings/;
 //   --trust    where the players of recordings/ really came to rest, against where the person-fine search comes
 // Four questions. HANDS: is every place a block is planned a hop from somewhere to stand, and back, flown no finer than a person flies? A SLIP (a level whose
 // spilled water is lost): from wherever a player may come to rest, can such a stand still be come to? EYES (a scored level): from where a block is set, are the
@@ -16,6 +16,7 @@ import { HUMAN, recordings, holdsOf, partOf } from './novice/human.js';
 import { hands } from './novice/hands.js';
 import { eyes } from './novice/eyes.js';
 import { first } from './novice/first.js';
+import { readFileSync } from 'node:fs';
 
 const near = (k, keys) => {
   const [x, y] = k.split(',').map(Number);
@@ -140,9 +141,13 @@ async function main() {
   if (process.argv.includes('--json')) return console.log(JSON.stringify({ id: level.id, findings, notes }));
   console.log(`== what a first-time player would find in "${level.name}" (${level.id}), ${level.stages.length} stages, ${((Date.now() - t0) / 1000).toFixed(0)} s`);
   for (const n of notes) console.log(`   ${n}`);
-  for (const f of findings) console.log(`FOUND ${f.ask}: ${f.say}`);
-  console.log(findings.length ? `${findings.length} found` : 'nothing found');
-  if (process.argv.includes('--strict') && findings.length) process.exitCode = 1;
+  // What is found and already known of this level (tools/novice/known.json) is said as known, and `--strict` fails only on what is not.
+  const known = JSON.parse(readFileSync(new URL('./novice/known.json', import.meta.url), 'utf8'))[level.id] ?? [];
+  const isKnown = (f) => known.some((k) => k.ask === f.ask && k.at === (Array.isArray(f.point) ? f.point.join(', ') : (f.point ?? f.what)));
+  for (const f of findings) console.log(`${isKnown(f) ? 'KNOWN' : 'FOUND'} ${f.ask}: ${f.say}`);
+  const fresh = findings.filter((f) => !isKnown(f));
+  console.log(findings.length ? `${findings.length} found${findings.length > fresh.length ? `, ${findings.length - fresh.length} of them known` : ''}` : 'nothing found');
+  if (process.argv.includes('--strict') && fresh.length) process.exitCode = 1;
 }
 if (import.meta.url === pathToFileURL(process.argv[1]).href) {
   await main();

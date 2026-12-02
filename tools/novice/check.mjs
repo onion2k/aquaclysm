@@ -24,6 +24,7 @@ check('and its block is said to be a hop from somewhere to stand', right.notes.s
 const cases = [
   ['stand', 'hands', 'with no plinth the place is 24 rows over the floor, and hands says no resting place is within a hop of it'],
   ['climb', 'a slip', 'with no step up to the plinth, a player who steps off it cannot come back, and a slip says so'],
+  ['far', 'hands', 'with the place six tiles out past the plinth and the plinth under a lintel, hands says the hop is none a person can count on (as of Downpour\'s west block, which a player found the hardest)'],
   ['picture', 'eyes', 'with nothing on the wall, eyes says the mouth and the vessel are out of view and no picture is in sight'],
   ['exit', 'first contact', 'with the exit a walk from the start, first contact says the run is over before anything is done'],
   ['valve', 'first contact', 'with the valve on the floor by the start, first contact says the tankful is poured'],
