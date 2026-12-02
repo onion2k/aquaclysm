@@ -1563,7 +1563,9 @@ console.log('-- the bonus levels on the title, on the real registry: by click, b
   await key('ArrowRight');
   s = await st();
   check('a level of the main run chosen (a shut one, as the title lets it be)', s.chosen === 1 && s.level === 'two');
-  check('a click on the button shows the bonus levels: a button for each, the first chosen, its level behind the title, no arrows, and a button back', (await click((t) => t.on.section)) && ((s = await st()), s.section === 'bonus' && s.chosen === 0 && s.level === first && s.shell === 'title') && (await names()) === `${BONUS_IDS.map((_, i) => `{"level":${i}}`).join(' ')} {"settings":"open"} {"section":true}`, `${JSON.stringify(s)} ${await names()}`);
+  // The bonus grid, as the main run's: a button for each level of its first page, the arrow on when there are more than a page holds, the settings, the way back.
+  const bonusPage = [...BONUS_IDS.slice(0, PER_PAGE).map((_, i) => `{"level":${i}}`), ...(BONUS_IDS.length > PER_PAGE ? ['{"page":1}'] : []), '{"settings":"open"}', '{"section":true}'].join(' ');
+  check('a click on the button shows the bonus levels: a button for each of its first page, the first chosen, its level behind the title, the arrow on if there are more than a page, and a button back', (await click((t) => t.on.section)) && ((s = await st()), s.section === 'bonus' && s.chosen === 0 && s.level === first && s.shell === 'title') && (await names()) === bonusPage, `${JSON.stringify(s)} ${await names()}`);
   check('the first bonus level is open from the start, whatever the main run has cleared, and each after it is shut until the one before it is cleared', (await read(() => sluice.title.open)).join() === SHUT_BUT_FIRST && (await read(() => sluice.title.cleared)).every((c) => c === false), `${await read(() => sluice.title.open)}`);
   check('and a click on it again shows the main run as it was left: the second level chosen on the first page, its level behind the title', (await click((t) => t.on.section)) && ((s = await st()), s.section === 'main' && s.chosen === 1 && s.top === 0 && s.level === 'two'), JSON.stringify(s));
   await key('ArrowLeft');
