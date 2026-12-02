@@ -9,5 +9,6 @@ import thaw from './thaw.js';
 import catapult from './catapult.js';
 import deadweight from './deadweight.js';
 import balance from './balance.js';
+import waterworks from './waterworks.js';
 
-export const BONUS = [cascade, downpour, twinfall, sluicegate, flapper, thaw, catapult, deadweight, balance];
+export const BONUS = [cascade, downpour, twinfall, sluicegate, flapper, thaw, catapult, deadweight, balance, waterworks];
