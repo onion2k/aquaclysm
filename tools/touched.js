@@ -47,6 +47,12 @@ const PAGE = {
   fault: 'fault.mjs',
 };
 const tool = (file, ...args) => ({ file: `tools/${file}`, args });
+// A check run with the liquid on WebGL2 (plans/webgl.md): the same tool, with `SLUICE_GL` in its environment, which `open()` reads.
+// tools/land.mjs hands every other check an empty one, so a landing run begun with it set does not put the rest on WebGL2.
+const onGL = (gl, file, ...args) => ({ ...tool(file, ...args), env: { SLUICE_GL: gl } });
+// The levels played on WebGL2 in every landing run that asks for it: the first, the dyes, the rated pipes of the locks, and the raft,
+// the tipper and the lift. Every level was played on it once by hand (the plan's part 4).
+export const GL_PLAYS = ['one', 'seven', 'twelve', 'fourteen'];
 
 // Every check a change can be asked for, by name: the file it runs and what it is told. `kinds`
 // is the folders of tools/kinds that hold a check on the real liquid, and `levels` the ids of the
@@ -60,6 +66,12 @@ export function catalogue({ kinds = liquidKinds(), levels = EVERY.map((l) => l.i
   all.mixing = tool('mixing.mjs', '--gpu');
   for (const k of kinds) all[`kind:${k}`] = tool(`kinds/${k}/liquid.mjs`, ...(SOFT.includes(k) ? [] : ['--gpu']));
   for (const id of levels) all[`play:${id}`] = tool('play.mjs', '--gpu', '--level', id);
+  // The liquid on WebGL2 (plans/webgl.md): its bench with each way of keeping counts, held to WebGPU's water, lost, and four plays.
+  all['gl:liquid'] = tool('liquid.mjs', '--gpu', '--gl');
+  all['gl:liquid:half'] = tool('liquid.mjs', '--gpu', '--gl=half');
+  all['gl:same'] = tool('same.mjs', '--gpu');
+  all['gl:fault'] = onGL('1', 'fault.mjs', '--gpu', '--only', 'liquid');
+  for (const id of GL_PLAYS.filter((id) => levels.includes(id))) all[`gl:play:${id}`] = onGL('1', 'play.mjs', '--gpu', '--level', id);
   // What a first-time player would find in a level (tools/novice.mjs, in Node): asked for by the level's own file alone, never by `all`, since the nineteen of
   // them together take half an hour and a change that is not to a level cannot change what they say.
   for (const id of levels) all[`novice:${id}`] = tool('novice.mjs', '--level', id, '--strict');
@@ -104,7 +116,7 @@ export function levelsWith() {
 
 // The rules, tried in order; the first that knows a file answers for it. Each gives the names it
 // asks for, and may use: `all` (every check), `plays` (every level's play), `kinds` (every kind's
-// liquid check), `page` (every page tool), or a name from the catalogue. A function is handed the
+// liquid check), `page` (every page tool), `gl` (every check of the liquid on WebGL2), or a name from the catalogue. A function is handed the
 // match and what is known of the levels.
 const WORDS = /\.md$|^plans\/|^shots\/|^tmp\/|^\.gitignore$|^\.claude\//;
 const RULES = [
@@ -150,6 +162,11 @@ const RULES = [
 
   // The tools that are checks answer for themselves; the ones the quick check runs, and the ones
   // no check runs, ask for nothing more.
+  // The liquid on WebGL2 (plans/webgl.md) asks for every check of it; the tool that holds it to WebGPU's water for itself. The bench and the
+  // fault check run on it as well as on WebGPU, so they ask for their own and the WebGL2 ones.
+  [/^src\/liquidgl\.js$/, () => ['gl'], 'the liquid on WebGL2'],
+  [/^tools\/same\.mjs$/, () => ['gl:same'], 'a check, which is run'],
+  [/^tools\/(liquid|fault)\.mjs$/, (m) => [m[1], ...(m[1] === 'liquid' ? ['gl:liquid', 'gl:liquid:half'] : ['gl:fault'])], 'a check, which is run, on either liquid'],
   [/^tools\/(house|settings|phone|pad|pilot|panel|hear|liquid|lens|fault)\.mjs$/, (m) => [m[1]], 'a check, which is run'],
   // What the page does with a thing that went wrong (plans/harden.md, part 4): the rule is held in Node by tools/fault.mjs, which is the page check as well, and the message
   // is index.html's and src/main.js's; the shell's frame and the phone are what it is shown on.
@@ -157,7 +174,7 @@ const RULES = [
   [/^tools\/kept\/dry\.mjs$/, () => ['kept'], 'a check, which is run'],
   [/^tools\/watch\/dry\.mjs$/, () => ['watch'], 'a check, which is run'],
   [/^tools\/kept\/(?:keep|page)\.js$/, () => ['kept', 'plays'], 'keeping a game, which the plays do'],
-  [/^tools\/play\.mjs$/, () => ['plays'], 'the tool every play runs in'],
+  [/^tools\/play\.mjs$/, () => ['plays', ...GL_PLAYS.map((id) => `gl:play:${id}`)], 'the tool every play runs in, on either liquid'],
   [/^tools\/(?:steady|bound|loading|rules|lint|golden|jet|down|slots|sparks|drawn|shapes|levels|reach|touched|land)\.m?js$|^tools\/golden\.json$|^tools\/kept\/check\.mjs$|^tools\/wander\/|^tools\/watch\.mjs$|^tools\/watch\//, () => [], 'a check in Node, which the quick check runs'],
   // The release (plans/installed.md): the worker, the tool that ships it and the page's side of it are held in Node by tools/offline.mjs, in
   // the quick check, and in a real browser, served gzipped from a sub-path, by tools/offline/dry.mjs (`offline`); netlify.toml is read by Netlify alone.
@@ -207,6 +224,7 @@ export function needs(files, { kinds = liquidKinds(), has = levelsWith(), levels
     plays: levels.map((id) => `play:${id}`),
     kinds: kinds.map((k) => `kind:${k}`),
     page: Object.keys(PAGE),
+    gl: all.filter((n) => n.startsWith('gl:')),
   };
   const why = new Map();
   const rule = new Map();

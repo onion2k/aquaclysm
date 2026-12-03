@@ -108,7 +108,9 @@ const query = new URLSearchParams(location.search);
 const dry = query.has('dry');
 let liquid = { sensors: new Float32Array(PROBES * 4), seen: new Float32Array(PROBES * 4), count: 0, window: null, reset() {}, step() {}, draw() {}, look() {}, source() {} };
 try {
-  if (!dry) liquid = await createLiquid(layers.water, { software: query.has('soft'), size: level.size });
+  // `?gl` asks for the liquid on WebGL2 (src/liquidgl.js, plans/webgl.md), with no post pass yet; `?gl=half` keeps its counts in 16-bit floats.
+  if (!dry && query.has('gl')) liquid = await (await import('./liquidgl.js')).createLiquidGL(layers.water, { size: level.size, acc: query.get('gl') || undefined });
+  else if (!dry) liquid = await createLiquid(layers.water, { software: query.has('soft'), size: level.size });
   liquid.reset(particles, returns, level.size);
 } catch (err) {
   dropPicture();
@@ -119,7 +121,7 @@ try {
 }
 
 let post = null;
-if (!dry && !query.has('flat')) {
+if (!dry && !query.has('flat') && !query.has('gl')) {
   try {
     post = await createPost(liquid, layers, level);
   } catch (err) {
@@ -409,7 +411,8 @@ function act(what) {
 // which the frame keeps up to date: the wall time since the last frame, the wall time this one
 // spent stepping the game and the liquid, how many steps that was, the post pass's quality, and the
 // GPU's own time for the post pass and the liquid (`{ post, liquid, now }` in ms, or `{ none }` saying why not).
-const stats = { frames: 0, frameMs: 0, stepMs: 0, steps: 0, quality, gpu: null };
+// And what the liquid runs on (`{ backend, acc }`, or null with none).
+const stats = { frames: 0, frameMs: 0, stepMs: 0, steps: 0, quality, gpu: null, liquid: dry ? null : { backend: liquid.backend, acc: liquid.gl?.acc ?? null } };
 const knobs = { game: T, sparks: FX, camera: CAM, curtain: CURTAIN, lights: LIGHTS, lens: P, sound: S, picture: DRAW, rules: ruleKnobs() };
 let panel = null;
 let panelAsked = false;
@@ -479,7 +482,7 @@ const sessionId = `${new Date(born).toISOString().slice(0, 19).replace(/:/g, '-'
 // Milliseconds of the wall clock since the session began.
 const wall = () => Math.round(performance.now() - t0);
 const whole = (v) => Math.min(20000, Math.max(1, Math.round(v) || 1));
-const facts = { input: input.last, view: [whole(innerWidth), whole(innerHeight)], liquid: dry ? 'dry' : query.has('soft') ? 'soft' : 'gpu', quality };
+const facts = { input: input.last, view: [whole(innerWidth), whole(innerHeight)], liquid: dry ? 'dry' : query.has('gl') ? 'gl' : query.has('soft') ? 'soft' : 'gpu', quality };
 const record = createRecording({ id: sessionId, began: born, facts });
 record.begin(game, wall());
 // How many posts the server kept, whether one is in flight, whether another was asked for while it
@@ -866,7 +869,7 @@ function halt(by, error) {
   console.error(`the game stopped (${at.by}): ${at.message}`);
 }
 // A device lost for any reason stops the game, a destroyed one included.
-liquid.device?.lost?.then?.((info) => halt('lost', `${info?.reason ?? 'lost'}${info?.message ? `: ${info.message}` : ''}`));
+liquid.lost?.then?.((info) => halt('lost', `${info?.reason ?? 'lost'}${info?.message ? `: ${info.message}` : ''}`));
 // Every other error is counted and marked in the recording (the first twenty of a session), and stops nothing: a handler that threw leaves the game as it was.
 const counted = (error) => {
   try {
@@ -1048,9 +1051,8 @@ const testApi = {
     return { stopped: faults.stopped, errors: faults.errors, count: faults.count };
   },
   lose() {
-    if (typeof liquid.device?.destroy !== 'function') return false;
-    liquid.device.destroy();
-    return true;
+    if (typeof liquid.lose !== 'function') return false;
+    return liquid.lose() !== false;
   },
   // The notes made this session and how many of them the server holds: `{ n, kept }`.
   get noted() {

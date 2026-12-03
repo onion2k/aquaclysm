@@ -5,7 +5,7 @@
 // `mountPanel({ knobs, stats })` is handed `knobs`, `{ game, sparks, camera, lights, lens,
 // sound, picture, rules }`, each the one object of numbers at the top of its module, live, so a change
 // made to one is felt on the next step or frame; and `stats`, `{ frames, frameMs, stepMs, steps,
-// quality, gpu }`, which main updates every frame (`gpu` the GPU's own time, where it can be read). It gives back `{ unmount() }`, which takes the
+// quality, gpu, liquid }`, which main updates every frame (`gpu` the GPU's own time, where it can be read; `liquid` what the liquid runs on). It gives back `{ unmount() }`, which takes the
 // panel down again and leaves whatever was changed in force for the rest of the visit.
 //
 // Every number in the knobs, however deep, is a control, named by its path. What is changed is
@@ -192,6 +192,15 @@ export const HINTS = {
 export function gpuLine(gpu) {
   if (gpu && Number.isFinite(gpu.post) && Number.isFinite(gpu.liquid)) return `gpu ${(gpu.post + gpu.liquid).toFixed(2)} ms (post ${gpu.post.toFixed(2)}, liquid ${gpu.liquid.toFixed(2)})`;
   return `gpu: ${typeof gpu?.none === 'string' ? gpu.none : 'not timed'}`;
+}
+
+// The readout's line for what the liquid runs on, from `stats.liquid`: `{ backend, acc }`, `backend` 'webgpu' or 'webgl2' and
+// `acc` how WebGL2 keeps its counts ('single' or 'half', plans/webgl.md), or null where there is no liquid. Anything else says so.
+export function liquidLine(liquid) {
+  if (liquid === null) return 'liquid: none';
+  if (liquid?.backend === 'webgpu') return 'liquid on WebGPU';
+  if (liquid?.backend === 'webgl2') return `liquid on WebGL2${liquid.acc === 'single' || liquid.acc === 'half' ? `, counts ${liquid.acc}` : ''}`;
+  return 'liquid: not said';
 }
 
 // The hint for an id, the pattern with the most named segments winning, and then the one
@@ -725,7 +734,7 @@ export function mountPanel({ knobs, stats } = {}) {
     const fm = mean(frames);
     figs.replaceChildren(
       make('span', { class: fm > BUDGET_MS + 1 ? 'over' : '', text: `frame ${fm.toFixed(1)} ms` }),
-      document.createTextNode(`\nsteps ${mean(steps).toFixed(2)} ms\n${stats.steps ?? 0} a frame, tier ${stats.quality ?? '-'}\n${gpuLine(stats.gpu)}`),
+      document.createTextNode(`\nsteps ${mean(steps).toFixed(2)} ms\n${stats.steps ?? 0} a frame, tier ${stats.quality ?? '-'}\n${gpuLine(stats.gpu)}\n${liquidLine(stats.liquid)}`),
     );
   }
   figs.title =

@@ -12,7 +12,7 @@ import { open } from './browser.mjs';
 import { T } from '../src/tuning.js';
 import { CAM } from '../src/camera.js';
 import { LIGHTS } from '../src/lights.js';
-import { gpuLine } from '../src/panel.js';
+import { gpuLine, liquidLine } from '../src/panel.js';
 
 // The key the panel keeps its changes under, said here rather than imported, so that a panel
 // that lost or renamed it fails here instead of passing against itself.
@@ -274,9 +274,11 @@ console.log("-- the GPU's time in the readout");
 {
   check('the GPU\'s time is said beside the parts of it, and where there is none, why', gpuLine({ post: 1.234, liquid: 0.5 }) === 'gpu 1.73 ms (post 1.23, liquid 0.50)' && gpuLine({ none: 'not offered by this adapter' }) === 'gpu: not offered by this adapter');
   check('rubbish for the GPU\'s time is said as not timed', [null, undefined, {}, { post: NaN, liquid: 1 }, { none: 7 }, 'fast'].every((g) => gpuLine(g) === 'gpu: not timed'));
+  check('what the liquid runs on is said, and how WebGL2 keeps its counts', liquidLine({ backend: 'webgpu', acc: null }) === 'liquid on WebGPU' && liquidLine({ backend: 'webgl2', acc: 'half' }) === 'liquid on WebGL2, counts half' && liquidLine(null) === 'liquid: none');
+  check('rubbish for the liquid is said as not said', [undefined, {}, { backend: 'wet' }, 'fast'].every((l) => liquidLine(l) === 'liquid: not said') && liquidLine({ backend: 'webgl2', acc: 'quarter' }) === 'liquid on WebGL2');
   await tool.page.waitForTimeout(300);
   const figs = await read(() => document.querySelector('#sluice-panel .sp-figs')?.textContent ?? '');
-  check('in dry mode the readout says there is no GPU to time, beside the frame and the steps', /frame [\d.]+ ms/.test(figs) && /steps [\d.]+ ms/.test(figs) && figs.includes('gpu: no GPU in dry mode'), figs.replace(/\n/g, ' | '));
+  check('in dry mode the readout says there is no GPU to time, beside the frame and the steps', /frame [\d.]+ ms/.test(figs) && /steps [\d.]+ ms/.test(figs) && figs.includes('gpu: no GPU in dry mode') && figs.includes('liquid: none'), figs.replace(/\n/g, ' | '));
 }
 
 console.log('-- read-only knobs');

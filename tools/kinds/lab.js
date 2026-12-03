@@ -13,7 +13,8 @@
 //             or a list of them; `args`, if given, are handed to its `build`, as a JSON value
 //   kinds     { name: module } for the rule; `pictures` and `effects` the same for the others
 //   level     the id of the level to open
-//   mode, query, viewport, context, speed    as tools/browser.mjs takes them, and `play` (true unless
+//   mode, query, viewport, context, speed, gl    as tools/browser.mjs takes them (`gl`, or SLUICE_GL, the liquid on
+//             WebGL2, whose liquid is lent as WebGPU's is), and `play` (true unless
 //             said) puts it straight into play, past the title
 //
 // Beside what tools/browser.mjs gives (read, waitGame, waitFor, teleport, hold, shot, close and
@@ -29,7 +30,7 @@
 // at four times speed is four to twelve steps and on a busy machine thirty, so a check of what a part does on a
 // reading (a float that shuts its tank at a line) is paced while that is happening; `pace(null)` ends it.
 import { readFileSync } from 'node:fs';
-import { open } from '../browser.mjs';
+import { open, glFlag } from '../browser.mjs';
 
 const real = (path) => readFileSync(new URL(`../../${path}`, import.meta.url), 'utf8');
 const url = (path) => `/${path.replace(/^\/+/, '')}`;
@@ -60,19 +61,22 @@ function servedKinds(file, more) {
   return `${list}\n${Object.entries(more).map(([k, from]) => `export { default as ${k} } from '${url(from)}';`).join('\n')}\n`;
 }
 
-export async function openLab({ levels = [], kinds = {}, pictures = {}, effects = {}, level, mode = 'soft', query = '', viewport, context, play = true, speed = 1, curtain = false } = {}) {
-  const tool = await open({ mode, title: true, viewport, context, speed });
+export async function openLab({ levels = [], kinds = {}, pictures = {}, effects = {}, level, mode = 'soft', query = '', viewport, context, play = true, speed = 1, curtain = false, gl = undefined } = {}) {
+  const asGL = glFlag(mode, gl);
+  const tool = await open({ mode, title: true, viewport, context, speed, gl });
   const { page } = tool;
   const serve = (pattern, body) => body !== null && page.route(pattern, (route) => route.fulfill({ contentType: 'text/javascript', body }));
   if (levels.length) await serve('**/src/levels/index.js', servedRegistry(levels));
   await serve('**/src/parts/index.js', servedKinds('src/parts/index.js', kinds));
   await serve('**/src/pictures/index.js', servedKinds('src/pictures/index.js', pictures));
   await serve('**/src/effects/index.js', servedKinds('src/effects/index.js', effects));
-  const liquid = real('src/liquid.js');
-  const lent = liquid.replace('export async function createLiquid(', 'async function createLiquid0(') + '\nexport async function createLiquid(...a) { const l = await createLiquid0(...a); window.__liquid = l; return l; }\n';
-  if (lent === liquid) throw new Error('the liquid could not be lent to the check: src/liquid.js has no `export async function createLiquid(`');
-  await serve('**/src/liquid.js', lent);
-  const flags = [mode === 'gpu' ? '' : mode, play ? 'play' : '', /(^|&)quality=/.test(query) ? '' : 'quality=2', level ? `level=${encodeURIComponent(level)}` : '', speed > 1 ? `speed=${speed}` : '', curtain || /(^|&)curtain=/.test(query) ? '' : 'curtain=0', query].filter(Boolean).join('&');
+  // Lent from whichever liquid the page makes: WebGPU's, or with `gl` the WebGL2 one.
+  const [file, maker] = asGL ? ['src/liquidgl.js', 'createLiquidGL'] : ['src/liquid.js', 'createLiquid'];
+  const liquid = real(file);
+  const lent = liquid.replace(`export async function ${maker}(`, `async function ${maker}0(`) + `\nexport async function ${maker}(...a) { const l = await ${maker}0(...a); window.__liquid = l; return l; }\n`;
+  if (lent === liquid) throw new Error(`the liquid could not be lent to the check: ${file} has no \`export async function ${maker}(\``);
+  await serve(`**/${file}`, lent);
+  const flags = [mode === 'gpu' ? '' : mode, play ? 'play' : '', /(^|&)quality=/.test(query) ? '' : 'quality=2', level ? `level=${encodeURIComponent(level)}` : '', speed > 1 ? `speed=${speed}` : '', curtain || /(^|&)curtain=/.test(query) ? '' : 'curtain=0', asGL, query].filter(Boolean).join('&');
   const at = new URL(page.url());
   at.search = `?${flags}`;
   tool.errors.length = 0;
