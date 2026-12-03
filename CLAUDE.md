@@ -6,6 +6,9 @@ ES modules, no build (a release is a folder a tool makes: _The release_ under La
 The README says what the game is and how to play it; this file says how it is changed.
 The house rules in `~/.claude/CLAUDE.md` apply too, and through them
 `~/projects/guardrails/GUARDRAILS.md`: this project has no `guardrails/` folder.
+The rules drawn from all of this, for building levels and tools, are in `AGENTS.md`:
+
+@AGENTS.md
 
 Written 2026-11-12 on the branch `juice` (since merged into `main` and deleted), from what the code does, and brought up to date the
 same day once the four parts of `plans/juice.md` were merged. It began as a throwaway and
