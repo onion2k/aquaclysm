@@ -11,7 +11,7 @@
 //
 // The player's way is a stair in the rock west of the rooms: a drop from the terrace into the first room, where the block's picture is and the first gap is plugged from
 // the floor under it, a door at the room's west end into the stair's shaft, ledges every twelve rows down it and back up it, and the hall at the foot. In the hall the
-// shaft under the landing's gap comes up from the floor, with a ledge on its east side a hop under the gap, from which the three blocks are set; the valve and the exit are
+// shaft under the landing's gap comes up from the floor, with a ledge on its east side a hop under the gap, from which the two blocks are set; the valve and the exit are
 // on a dais a tile high, east of the shaft, so a walk along the hall stops at its edge. The golden gem is in the cave, by a door in the stair's wall.
 //
 // What building it found, each on the real liquid on the GPU at speed 4 on 2026-12-02, every particle placed in the boxes of tools/plays/catapult.mjs (written before the
@@ -34,6 +34,12 @@
 //     hall is seven rows shallower, 104 pixels from the floor to the ledge a hop under the gap.
 //   - The golden gem is not taken through the gap: a body flown up through a plugged gap touches the blocks and takes one back (the first beat did, three set of four), so the
 //     gem is in the cave over the slab by the tipper's ledge, reached by a door in the stair's wall at its second ledge, and left by it.
+//   - THE LANDING'S GAP WAS SIX WIDE AND THREE BLOCKS, AND ONE OF THEM COST NOTHING (2026-12-03, tools/scored.mjs point 6, which pours the best with each block left out in turn):
+//     the throw lands west, so the east block (28, 74) cost 0.062 of the score. The gap is four wide now (24 to 27, blocks at 24 and 26; the slab east of it is rock again, and
+//     the shaft under it and the ledge in it, x 26 to 27, are narrowed to match; the funnel, jar and cave are as they were). Poured on the GPU at speed 4, three starts each:
+//     best 1.000, 1.000, 1.000, no block 0.000, the west block short (the play's partial, 26 and the first gap set) 0.677, 0.516, 0.571, and each thing left out in turn cost
+//     the first gap's block 1.000, the landing's west block (24, 74) 0.492 and its east block (26, 74) 0.144. The jar (6 by 3, 384) is not changed: it still reads 1.000 with
+//     the catch of two blocks' width, since what lands east of tile 26 was the film on the slab and the spray. The play sets two blocks from the ledge, east first.
 //   - The play: 36 checks held on the CPU adapter (won at 69.0 s of the game, in 495 s by the wall) and on the GPU at speed 4 five times (won at 70.0 to 72.4 s) and once at
 //     real speed (71.1 s); the jar at 0.9 or more 10 to 12 s after the valve. The stuck hunt asked from 265 places and found nothing.
 import { sheet, maskOf, TILE, ROCK, METAL, GLASS, GRATE, HATCH, EMPTY } from './grid.js';
@@ -53,13 +59,13 @@ export const AT = {
   cave: { x0: 12, x1: 52, y0: 60, ledge: 70 },
   tipper: { x: 35, y: 65, w: 6, h: 5, side: -1, need: 360 },
   // The landing: a slab two rows thick with a gap of three blocks in it, and under the gap the shaft to the hall.
-  land: { y: 74, gap: 24, n: 3 },
+  land: { y: 74, gap: 24, n: 2 },
   // The jar and its funnel: the rim at the landing's west end.
   jar: { x: 13, y: 81, w: 6, h: 3 },
   funnel: { top: 74, steps: 6, mid: 16 },
   hall: { x0: 2, x1: 50, y0: 86, floor: 92 },
   // The ledge in the gap's shaft, a hop under the gap, east of the open half of the shaft.
-  stand: { x0: 27, x1: 29, y: 79 },
+  stand: { x0: 26, x1: 27, y: 79 },
   dais: { x0: 36, x1: 46 },
   valve: { x: 38 },
   exit: { x: 43 },
