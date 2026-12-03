@@ -75,3 +75,18 @@ cards; the four free blocks mended.
 The first landing run (88 min 14 s) failed three checks, each the tools': `tools/settings.mjs` read `src/levels/pieces/` as a file, and the landing map asked for pours of
 the stair and the standing places, which hold no water. Both mended; the second held, 60 checks in 89 min 45 s, the six pieces' pours among them.
 
+## The four free blocks, mended (2026-12-03, the user: "Yes, fix them")
+
+By two builders, each level re-taken alone on the GPU after: every block now costs 0.19 or more.
+
+| level | what changed | best / none / partial | each block's cost when left out |
+|---|---|---|---|
+| Twinfall | four blocks to two, one against each wall; the tanks two rows taller (7,488 laid, was 6,048), since with the free block gone the best read 0.89 to 0.99 | 1.000 / 0.015 to 0.030 / 0.651 to 0.674 | 0.50, 0.35 |
+| Thaw | three blocks to one, against the wall; the mouth narrowed to four tiles; partial a block half over the mouth | 1.000 / 0.000 / 0.364 to 0.365 | 1.00 |
+| Catapult | the landing's gap two blocks wide (its east two tiles rock again) | 1.000 / 0.000 / 0.443 to 0.581 | 1.00, 0.53, 0.30 |
+| Waterworks | the same landing, and the jar 5 wide (4 hid the west block, 6 put the best under 0.9) | 1.000 / 0.000 / 0.271 to 0.381 | 1.00, 1.00, 0.19, 0.38; the crate 1.00, the lever 0.77 |
+
+**What it showed:** a free block was as often the jar's doing as the shape's: a jar that holds less than the pour reads 1.000 with a block missing, and Twinfall needed
+more water, not less, for its blocks to matter. A block against a wall carries the whole stream, so a second block on the same mouth adds nothing. Thaw is now a level of
+one block, which may be too little: the user's to say.
+
