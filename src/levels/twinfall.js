@@ -1,8 +1,17 @@
-// Twinfall, the third bonus level (plans/bonus2.md, B3): two tanks on the terrace, two streams falling apart down one cavern, and four blocks, a roof of two under each
+// Twinfall, the third bonus level (plans/bonus2.md, B3): two tanks on the terrace, two streams falling apart down one cavern, and two blocks, one against the wall under each
 // mouth, that send both off their inner ends to meet over one funnel and jar at the foot. New to the bonus run: two sources. It is Downpour's cavern, its gallery in the
 // rock east of the east fall (door, walkway of grate, stairs back up from the foot) and its dais with the valve and the exit, with the west fall added beside a rock wall
 // of its own, so that each roof has its wall on the outer side and one way to send its water. The score is what the jar holds when the player leaves (`spilled: 'lost'`).
 // tools/novice.mjs said nothing found of the first drawing (every place a hop of 0.8 to 1.0 s from the walkway, three pictures on the walls, nothing touched by a walk).
+//
+// Two blocks, not four (2026-12-03, tools/scored.mjs point 6: every block costs 0.1 or more). The first drawing's roof of two blocks under each mouth had a free block: the
+// east roof's inner one at 40 cost 0.000 and the west's at 10 0.644 with four set, and with the east one gone the west's at 10 cost 0.086. The block against the wall sends the
+// whole stream off its inner end (the water over the next tile is carried along with it), and the jar holds less than a clean pour brings (about 4,200 of 6,048), so a pour that
+// loses a tile's worth of stream still fills it. Now each mouth is four tiles with a single block, at 8 and at 42, and each tank is two rows taller (12 to 23, 7,488 laid) so that the jar is filled with water to spare:
+// with the tanks as they were the best read 0.888 to 0.989 (0.888, 0.989, 0.888 in a full run; 0.914 three times in another), the gold medal's 0.9 in the noise. Now: best 1.000
+// (5 of 5), none 0.015 to 0.030, the west block alone 0.651 to 0.710, and each left out costs 0.415 (8) and 0.349 (42). Other tries: the east mouth narrowed to two tiles lost
+// water to the side of the funnel (best 0.81 to 0.95, unsteady); the funnel widened to take it let the unblocked fall spray in (no block 0.112). The walkway of grate still
+// runs from the block at 8 to the door.
 //
 // What building it found, each read from the vessel's `out` of a fresh page poured on the GPU at speed 4 by tools/scored.mjs, the blocks and the valve set by the tool:
 //   - Two streams are two rooms' worth of Downpour: each 4-wide roof (two blocks) between its mouth and a wall of rock sends its stream off its inner end as a flat jet,
@@ -24,8 +33,8 @@ export const AT = {
   terrace: 24,
   // Two tanks of one size, each over a mouth four tiles wide, a roof of two blocks wide: the west one by the west wall, the east one by the wall of the gallery.
   tanks: [
-    { id: 'tank1', x0: 2, y0: 14, x1: 15, y1: 23, o0: 8, o1: 11 },
-    { id: 'tank2', x0: 34, y0: 14, x1: 47, y1: 23, o0: 40, o1: 43 },
+    { id: 'tank1', x0: 2, y0: 12, x1: 15, y1: 23, o0: 8, o1: 11 },
+    { id: 'tank2', x0: 34, y0: 12, x1: 47, y1: 23, o0: 40, o1: 43 },
   ],
   cave: { x0: 8, x1: 58, y0: 26, floor: 108 },
   // The gallery: a room in the rock east of the east fall, come into by a hole in the terrace, with the pictures on its wall. Its door is a low way through the wall
@@ -40,7 +49,7 @@ export const AT = {
   dais: { x0: 37, x1: 44 },
   exit: { x: 38 },
   // top-left tiles of the blocks, best placement: the west roof, then the east
-  best: [[8, 36], [10, 36], [40, 36], [42, 36]],
+  best: [[8, 36], [42, 36]],
   wall: { x0: 44, x1: 58, y0: 24, y1: 99 },
 };
 

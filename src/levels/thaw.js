@@ -1,9 +1,14 @@
 // Thaw, the sixth bonus level (plans/bonus2.md, B6): the water is ice, and the player's flame is what lets it go. Three stores of wet ice, each three tiles wide and
 // four tall, hang one over another in the terrace's air, over a rock bowl whose floor is a gate (`bars`, wired from the valve at the foot). The player burns each from a
 // shelf at its side, lowest first; the water lies in the bowl on the shut gate; and the valve at the foot opens the gate, and what lies in the bowl falls down the cavern
-// onto the three blocks the player set, dry, from the gallery before they went up, as Downpour has it (the same cavern, fall, roof, gallery, door, walkway, stair, jar
+// onto the block the player set, dry, from the gallery before they went up, as Downpour has it (the same cavern, fall, roof, gallery, door, walkway, stair, jar
 // under a funnel and dais; the pictures on the wall add the flame's, `melt`). The score is what the jar holds when the player leaves (`spilled: 'lost'`, `score: { part:
 // 'vessel' }`). Ice is the source, so there is no tank: the valve opens a gate and the stores are the water. Content only: tiles, parts, `stages`.
+//
+// One block, not three (2026-12-03, tools/scored.mjs point 6: every block costs 0.1 or more): with the mouth 38 to 43 and blocks at 38, 40 and 42 the block at 38 cost 0.000,
+// and with the mouth 40 to 43 and two blocks the one at 40 did (42 alone read 1.000, 40 alone 0.020): the block against the east wall sends the whole lump off its west end
+// and the others turned nothing more. So the mouth is four tiles, the block is the one at 42, and it costs 1.000 left out. `partial` is a block set half over its mouth,
+// at 41, 36, which reads 0.365 (3 of 3). The walkway of grate still begins at 38.
 //
 // What a store of ice does in a level whose spilled water is lost (asked, as the brief said): a wet ice part is a source of its own (3 of the 16 here), its water laid
 // two particles a cell in every cell of it (1,152 for three stores of 12 tiles), held still while the cell is ice and let go as the cell melts. `back` is the rain that
@@ -46,7 +51,7 @@ export const AT = {
   top: 1,
   // the stores of ice, one over another in the terrace's air over the bowl, and a shelf at the side of each (the first and second a slab in the air, the third the top of the block that is the bowl's east wall)
   stores: [{ id: 'ice1', x: 40, y: 4, w: 3, h: 4 }, { id: 'ice2', x: 40, y: 12, w: 3, h: 4 }, { id: 'ice3', x: 40, y: 20, w: 3, h: 4 }],
-  mouth: { o0: 38, o1: 43 },
+  mouth: { o0: 40, o1: 43 },
   shelves: [{ x0: 44, x1: 47, y: 4 }, { x0: 44, x1: 47, y: 12 }, { x0: 44, x1: 47, y: 19 }],
   // the bowl the stores lie in and melt into: a wall at its west side, the third shelf's block at its east, and for its floor the gate over the mouth (bars, wired from the valve at the foot)
   bowl: { x0: 35, x1: 43, y0: 19, wall: 34 },
@@ -66,7 +71,7 @@ export const AT = {
   dais: { x0: 23, x1: 30 },
   exit: { x: 24 },
   // top-left tiles of the blocks, best placement
-  best: [[38, 36], [40, 36], [42, 36]],
+  best: [[42, 36]],
   perches: [],
   wall: { x0: 44, x1: 58, y0: 24, y1: 99 },
 };
@@ -110,7 +115,7 @@ export function build() {
   for (const [row, x0] of S.ledges) fill(x0, row, x0 + 3, row, ROCK);
   // A walkway of grate from the door's sill out under the three places, three rows under the blocks' row: a body on it is dry under a whole roof and ten pixels
   // clear under the blocks, and each block is a hop straight up from under it and a drop back. Grate stops a body and lets water through.
-  fill(A.best[0][0], G.floor, A.door.x0 - 1, G.floor, GRATE);
+  fill(38, G.floor, A.door.x0 - 1, G.floor, GRATE);
   // A dais a tile high at the foot, with the valve and the exit on it: a walk along the floor stops at its edge (a body walks up two cells and no more), so the
   // tank is opened and the level left by a hop up onto it, on purpose. A player who drops into the gallery holding right is carried over the stairs' hole and down
   // them, and at the foot a walk west met the valve with no block set (tools/novice.mjs found it and the user said it was so).
@@ -130,7 +135,7 @@ export function build() {
     { kind: 'gem', id: 'gem3', x: 54 * TILE, y: (C.floor - 4) * TILE, gold: true },
   ];
   parts.push(...gems, exit);
-  // The lessons, as pictures: how a block is set and what a roof of three does to the fall, on the gallery's wall where the player first stands; and the valve, at the foot.
+  // The lessons, as pictures: how a block is set and what a roof does to the fall, on the gallery's wall where the player first stands; and the valve, at the foot.
   parts.push({ kind: 'mural', id: 'mural-block', x: G.x0 * TILE + 2, y: G.y0 * TILE + 3, show: 'block', until: 'valve1' });
   parts.push({ kind: 'mural', id: 'mural-roof', x: G.x0 * TILE + 50, y: G.y0 * TILE + 3, show: 'roof', until: 'valve1' });
   parts.push({ kind: 'mural', id: 'mural-valve', x: 32 * TILE, y: (C.floor - 10) * TILE, show: 'valve', until: 'valve1' });
