@@ -2,20 +2,20 @@
 // score is the share of it the jar holds when the player leaves (`spilled: 'lost'`, `score: { part: 'vessel' }`). It puts four of the mechanics of the bonus levels before it one
 // after another down the one stream, so that the score falls with each part left undone: a block in a gap (Cascade, Downpour, Sluicegate), a crate shoved onto a treadle that holds
 // a gate of `bars` open at the end of a tunnel (Deadweight), a lever that shuts a second gate of `bars` set in that same tunnel's floor (Sluicegate), a block in a third gap, and
-// last Catapult's tipper, which throws what the stream brings it across a chasm onto a landing with a gap three blocks wide, and what lands runs on into the funnel. Five blocks
-// (the first gap, the third, the landing's three), a crate and a lever: the most a bonus level asks. The first three junctions are Deadweight's drawing with Sluicegate's lever and
+// last Catapult's tipper, which throws what the stream brings it across a chasm onto a landing with a gap three blocks wide, and what lands runs on into the funnel. Four blocks
+// (the first gap, the third, the landing's two), a crate and a lever: the most a bonus level asks. The first three junctions are Deadweight's drawing with Sluicegate's lever and
 // gate in the second slab (the first version of this level, commit 9ba2689, poured 0.983 to 0.993); the fourth is Catapult's cave, tipper, landing, jar, funnel, hall and stair, set 72
 // rows lower (every y of it is Catapult's plus 72) with the third hole at tile 37 as Catapult's first is. Content only, as every level is.
 //
 // The water's way: shaft one onto a slab with a gap (block one sends it east along a tunnel to a hole), the wide shaft to the second slab, its tunnel west over a floor of hatch (the
 // player's way down, water lies on it) and over THE LEVER'S GATE, six tiles wide in the slab (tiles 27 to 32) with the second room under it and a drain in that room's floor, to the
 // plate's gate in the slab at the tunnel's end (tile 22), down that shaft straight onto the third gap (tile 22, under the shaft: block three sends it east along the third tunnel),
-// to the hole at tile 37, down it into the cave and the mouth of the tipper on the ledge at its east side, which throws west across the chasm onto the landing (three blocks plug its
+// to the hole at tile 37, down it into the cave and the mouth of the tipper on the ledge at its east side, which throws west across the chasm onto the landing (two blocks plug its
 // gap; open, what falls goes down the shaft to a drain in the hall). The lever starts ON, its gate open, so the one thing the player does with it is throw it off; the crate
 // starts off the plate, its gate shut. The player's way is Deadweight's through the third room (pen, ridge, first block, lever on the first room's east wall, hatch, trap, down the
 // shaft through the third gap into the third room, its block, gem), then out by a door in the third room's west wall (the room's hatch into the hole's shaft is gone: that shaft is
 // the tipper's) onto the stair of ledges in the rock (x 2 to 8, twelve rows apart, first room's door to the hall), down it to the hall, east to the shaft under the landing, up it to
-// the ledge a hop under the gap, and the three blocks set from there, east first, as Catapult's are; the valve and the exit on a dais a tile high. Wall pictures: crate, block,
+// the ledge a hop under the gap, and the two blocks set from there, east first, as Catapult's are; the valve and the exit on a dais a tile high. Wall pictures: crate, block,
 // lever (first room), tipper and block (the hall), valve; `until` the valve is opened. The golden gem is in the cave, by a door in the stair's wall at its second ledge, as
 // Catapult's. tools/novice.mjs said nothing of the first drawing and nothing of this one before its first pour (each block a hop from 12 to 32 resting places, 10 goes of 10).
 //
@@ -39,8 +39,16 @@
 //     With the third gap under its shaft the third block's cost was not poured separately.
 //   - The room's hatch into the hole's shaft is gone, and the stair is one stair for the whole level, since a player let into the tipper's mouth is not one that walks out: the
 //     third room's way on is its door in the west wall, over a sill, into the stair's shaft (a fly through it and a drive down, as Catapult's first room's).
+//   - THE LANDING'S EAST BLOCK COST 0.035 AND THE JAR WAS THE NARROWED ONE (2026-12-03, tools/scored.mjs point 6, each block left out in turn): the throw lands west of the gap's
+//     east block, and the tipper, fed by a smeared stream, gives the jar more than it wants. The landing's gap is four wide now (24 to 27, blocks at 24 and 26, as Catapult's;
+//     the shaft under it and the ledge in it, x 26 to 27, narrowed). With only that change the west block cost 0.000 (a jar four wide, 256, was filled by what one block caught:
+//     best 1.000 with 1,298 to 1,346 alive, the partial 0.35 to 0.44). A jar six wide (384, Catapult's) cost the blocks 0.57 and 0.36 but read the best 0.880 and 1.000, 1.000 in
+//     three pours, and 0.909 at ten minutes in the full run (a count of 338 to 349 at the least), a fail of point 1. So the jar is five wide (14 to 18, 320, its throat tiles 16 and 17
+//     under the funnel's). Five pours each on the GPU at speed 4: best 1.000 in 5 of 5, no block 0.000, the partial (every block set and the crate on its plate with the lever left on)
+//     0.566, 0.291, 0.462, 0.228, 0.455, and each thing left out in turn cost: the first gap's block 1.000, the third's 1.000, the landing's west block (24, 146) 0.435, its east
+//     block (26, 146) 0.200, the crate on its plate 1.000, the lever 0.579.
 //   - The play (won at 94.3 to 95.0 s at speed 4 in five plays, 92.8 s at real speed) sets the first block, throws the lever off, shoves the crate onto its plate, goes down the
-//     shaft into the third room and sets its block, down the stair and sets the landing's three blocks from the ledge, then opens the valve.
+//     shaft into the third room and sets its block, down the stair and sets the landing's two blocks from the ledge, then opens the valve.
 import { sheet, maskOf, TILE, ROCK, METAL, GLASS, GRATE, HATCH, EMPTY } from './grid.js';
 import { T } from '../tuning.js';
 
@@ -67,14 +75,14 @@ export const AT = {
   trap: { x: 33, w: 2 },
   room2: { x0: 25, x1: 51 },
   // The fourth junction is Catapult's, set 72 rows lower: the third hole's shaft comes down into a cave and into the mouth of a tipper on a ledge at its east side, which throws
-  // west across a chasm onto a landing slab with a gap three blocks wide in it, and what lands runs on into the funnel over the jar.
+  // west across a chasm onto a landing slab with a gap two blocks wide in it, and what lands runs on into the funnel over the jar.
   cave: { x0: 12, x1: 52, y0: 132, ledge: 142 },
   tipper: { x: 35, y: 137, w: 6, h: 5, side: -1, need: 360 },
-  land: { y: 146, gap: 24, n: 3 },
-  jar: { x: 15, y: 153, w: 4, h: 3 },
+  land: { y: 146, gap: 24, n: 2 },
+  jar: { x: 14, y: 153, w: 5, h: 3 },
   funnel: { top: 146, steps: 6, mid: 16 },
   hall: { x0: 2, x1: 50, y0: 158, floor: 164 },
-  stand: { x0: 27, x1: 29, y: 151 },
+  stand: { x0: 26, x1: 27, y: 151 },
   dais: { x0: 36, x1: 46 },
   valve: { x: 38 },
   exit: { x: 43 },

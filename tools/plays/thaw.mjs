@@ -11,7 +11,7 @@ const px = (tile) => tile * TILE;
 // `plan` says them. `best` is the plan's first group.
 export const placements = {
   best: A.best,
-  partial: A.best.slice(0, 2),
+  partial: [[41, 36]], // a block half over the mouth: half the lump turned
   // the tool's flame: the store is melted whole, as the valve is opened in a level with a tank
   melt: ['ice1', 'ice2', 'ice3'],
   // seconds of the game the melted stores' water lies in the bowl before the valve opens the gate under it
@@ -133,7 +133,7 @@ export const beats = [
       const landed = await steer.drive('return {};', `g.player.onGround && Math.abs(g.player.y + 14 - ${FLOOR_G}) < 2`, 6);
       if (!landed.met) ran.out++;
       check('and the player comes to stand in the gallery, beside the pictures', landed.met && (await read(() => sluice.game.level.parts.filter((p) => p.kind === 'mural').length)) >= 3, JSON.stringify(await where()));
-      // The door is a low way through the wall under the east block's place, and a walkway of grate goes on from its sill under all three places: each block is a
+      // The door is a low way through the wall under the east block's place, and a walkway of grate goes on from its sill under its place: each block is a
       // hop straight up from under it and a drop back, the east one first.
       const LIP = px(A.door.x0) + 7;
       const lip = await walkTo(LIP, 8);
@@ -158,14 +158,14 @@ export const beats = [
         check(`a block is set at ${place.join(',')} by a hop straight up from the walkway under it, and the player is back on the walkway with it still set`, under.met && one.met && planned.has(place.join(',')) && now.on && Math.abs(now.feet - FLOOR_G) < 2 && kept.includes(place.join(',')), `the press ${one.arg?.at}s into a hop of ${f1(one.t)}s; set ${kept.join(' ')}; ${JSON.stringify(now)}`);
       }
       const set = await read(() => { const b = sluice.game.byId.blocks; return { n: b.set.length, armed: b.set.every((x) => x.armed), left: b.count - b.set.length }; });
-      check('three blocks are set side by side under the mouth, each from under it, none taken back', set.n === 3 && set.left === 0, JSON.stringify(set));
+      check('the block is set under the mouth, each from under it, none taken back', set.n === 1 && set.left === 0, JSON.stringify(set));
       await shot('1-blocks');
       // Down to the floor, dry: off the west end of the walkway, under the blocks.
       const down = await steer.drive(`return { left: g.player.onGround && g.player.y + 14 < ${FLOOR_G + 4} };`, `g.player.onGround && Math.abs(g.player.y + 14 - ${FLOOR}) < 2`, 12);
       check('and the player walks off the walkway\'s end and falls to the cavern\'s floor', (down.met ?? down.ok) && true, JSON.stringify(await where()));
       if (!(down.met ?? down.ok)) ran.out++;
       const blocks = await read(() => sluice.game.byId.blocks.set.length);
-      check('all three blocks are still set', blocks === 3, `${blocks} set`);
+      check('the block is still set', blocks === 1, `${blocks} set`);
       check('the second gem on the floor is taken', await take(2, 10));
       check('the first gem on the floor is taken', await take(1, 10));
       check('no flight, walk or drive of the beat ran out of its time', ran.out === 0, `${ran.out} did`);
@@ -194,7 +194,7 @@ export const beats = [
       const now = await where();
       check('and from the last of them the player comes up through the hole in the gallery\'s floor and stands in the gallery again', top.ok && now.on && Math.abs(now.feet - FLOOR_G) < 2, JSON.stringify(now));
       const blocks = await read(() => sluice.game.byId.blocks.set.length);
-      check('and all three blocks are still set', blocks === 3, `${blocks} set; ${JSON.stringify(await where())}`);
+      check('and the block is still set', blocks === 1, `${blocks} set; ${JSON.stringify(await where())}`);
       check('no flight, walk or drive of the beat ran out of its time', ran.out === 0, `${ran.out} did`);
     },
   },
@@ -294,7 +294,7 @@ export const beats = [
       const t1 = await read(() => sluice.game.time);
       const full = await waitFor(() => sluice.game.byId.vessel.out >= 0.9, 40);
       const took = (await read(() => sluice.game.time)) - t1;
-      check('with the three blocks set the bowl\'s water comes into the jar and the vessel reads 0.9 or more within 40 seconds', full, `${(await val('vessel')).toFixed(3)} after ${f1(took)}s`);
+      check('with the block set the bowl\'s water comes into the jar and the vessel reads 0.9 or more within 40 seconds', full, `${(await val('vessel')).toFixed(3)} after ${f1(took)}s`);
       await waitGame(10);
       await shot('2-vessel');
       const sc = await score();

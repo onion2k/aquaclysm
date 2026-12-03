@@ -8,13 +8,13 @@ const A = AT;
 const px = (tile) => tile * TILE;
 const J1 = A.j1;
 const L = A.land;
-const GAP = [0, 1, 2].map((k) => [L.gap + 2 * k, L.y]);
+const GAP = [0, 1].map((k) => [L.gap + 2 * k, L.y]);
 
 // The placement the level is built for, as tools/scored.mjs pours it: the first gap and the three of the landing plugged. A placement a player might well make: the
 // landing's west block short.
 export const placements = {
   best: [[J1.gap, J1.y], ...GAP],
-  partial: [[J1.gap, J1.y], GAP[1], GAP[2]],
+  partial: [[J1.gap, J1.y], GAP[1]],
 };
 
 // Where the level's water is, in boxes of tiles, written before the first pour; the first box that holds a place is its.
@@ -163,14 +163,14 @@ export const beats = [
       const up = await fly([{ x: px(A.land.gap + 1), feet: STAND - 12, tol: 4, pass: true }, { x: px(A.stand.x0 + 1) + 4, feet: STAND - 6, land: true }], 12);
       const w = await where();
       check('the shaft is flown up to the ledge in it, a hop under the landing\'s gap', up.ok && w.on && Math.abs(w.feet - STAND) < 2, JSON.stringify(w));
-      // The three blocks of the landing, each a hop of the body's own height from the ledge, east first.
+      // The two blocks of the landing, each a hop of the body's own height from the ledge, east first.
       const placed = await setBlocks([...GAP].reverse());
-      check('three blocks are set in the landing\'s gap, east to west, none taken back', placed.ok && (await read(() => sluice.game.byId.blocks.set.length)) === 4, `${JSON.stringify(placed.after)}; presses at ${placed.at.join(', ')}`);
+      check('two blocks are set in the landing\'s gap, east to west, none taken back', placed.ok && (await read(() => sluice.game.byId.blocks.set.length)) === 3, `${JSON.stringify(placed.after)}; presses at ${placed.at.join(', ')}`);
       await shot('1-blocks');
       const back = await steer.drive('return {};', `g.player.onGround`, 8);
       if (!back.met) ran.out++;
       const blocks = await read(() => sluice.game.byId.blocks.set.length);
-      check('all four blocks are still set once the player is down', blocks === 4, `${blocks} set; ${JSON.stringify(await where())}`);
+      check('all three blocks are still set once the player is down', blocks === 3, `${blocks} set; ${JSON.stringify(await where())}`);
       check('no flight, walk or drive of the beat ran out of its time', ran.out === 0, `${ran.out} did`);
     },
   },
@@ -201,7 +201,7 @@ export const beats = [
       check('and the cave is flown across, over the blocks of the landing', got.ok, JSON.stringify(await where()));
       check('the golden gem is taken', await take(3, 12));
       const back = await fly([{ x: px(22), feet: LEDGE2 - 20, tol: 6, pass: true }, { x: px(A.cave.x0) + 2, feet: LEDGE2 - 8, tol: 5, pass: true }, { x: px(W.x1 + 1), feet: LEDGE2 - 4, land: true }], 12);
-      check('and back through the door to the second ledge, all four blocks still set', back.ok && (await at(LEDGE2)) && (await read(() => sluice.game.byId.blocks.set.length)) === 4, JSON.stringify(await where()));
+      check('and back through the door to the second ledge, all three blocks still set', back.ok && (await at(LEDGE2)) && (await read(() => sluice.game.byId.blocks.set.length)) === 3, JSON.stringify(await where()));
       const fall = await steer.drive(
         `const feet = g.player.y + 14; const n = Math.round((${HALL} - feet) / ${px(12)}); return { right: g.player.onGround && n % 2 === 1, left: g.player.onGround && n % 2 === 0 && n > 0 };`,
         `g.player.onGround && Math.abs(g.player.y + 14 - ${HALL}) < 2`,
@@ -232,7 +232,7 @@ export const beats = [
       check('the ledges of the stair are each come to by one flight', ups.length === 3 && ups.every(Boolean), `${ups.join(' ')}; ${JSON.stringify(await where())}`);
       const in1 = await fly([{ x: west, feet: FLOOR1 - 12, tol: 3, pass: true }, { x: px(W.x1 + 3) + 4, feet: FLOOR1 - 12, tol: 4, land: true }], 12);
       const blocks = await read(() => sluice.game.byId.blocks.set.length);
-      check('and the first room\'s door, over its sill, lets into the first room, the blocks still set', in1.ok && (await at(FLOOR1 - 8)) && blocks === 4, `${blocks} set; ${JSON.stringify(await where())}`);
+      check('and the first room\'s door, over its sill, lets into the first room, the blocks still set', in1.ok && (await at(FLOOR1 - 8)) && blocks === 3, `${blocks} set; ${JSON.stringify(await where())}`);
       // and down again, off the sill and ledge by ledge, to the hall's floor, the blocks still set
       const off = await steer.drive('return { left: true };', 'g.player.x + 5 < ' + (px(W.x1) + 2), 6);
       const fall = await steer.drive(
@@ -241,7 +241,7 @@ export const beats = [
         20,
       );
       if (!off.met || !fall.met) ran.out++;
-      check('and down again to the hall\'s floor, all four blocks still set and the tank still shut', fall.met && (await read(() => sluice.game.byId.blocks.set.length)) === 4 && !(await read(() => sluice.game.byId.tank1.open)), JSON.stringify(await where()));
+      check('and down again to the hall\'s floor, all three blocks still set and the tank still shut', fall.met && (await read(() => sluice.game.byId.blocks.set.length)) === 3 && !(await read(() => sluice.game.byId.tank1.open)), JSON.stringify(await where()));
       check('no flight, walk or drive of the beat ran out of its time', ran.out === 0, `${ran.out} did`);
     },
   },
@@ -259,7 +259,7 @@ export const beats = [
       const t0 = await read(() => sluice.game.time);
       const full = await waitFor(() => sluice.game.byId.vessel.out >= 0.9, 90);
       const took = (await read(() => sluice.game.time)) - t0;
-      check('with the four blocks set the throws come into the jar and the vessel reads 0.9 or more within 90 seconds', full, `${(await val('vessel')).toFixed(3)} after ${f1(took)}s`);
+      check('with the three blocks set the throws come into the jar and the vessel reads 0.9 or more within 90 seconds', full, `${(await val('vessel')).toFixed(3)} after ${f1(took)}s`);
       await waitGame(8);
       await shot('2-vessel');
       const now = await score();
