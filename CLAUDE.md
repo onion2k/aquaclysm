@@ -1289,6 +1289,13 @@ baseline or a tolerance. Each was seen to fail with a bug put back.
   held 20 of 20 there and 2 of 2 on the CPU adapter, the ice's 10 of 10 and 3 of 3. Twenty of twenty says only that what is
   left is rarer than about one run in seven. And the pipe's check holds the tank's film at twice the most a tank was measured to keep
   (`POUR.keeps`): the old bar, that most itself, stood three particles over what these tanks kept and was never seen to fail.
+- **The liquid on WebGL2 (`?gl`, `plans/webgl.md`) has been played by nobody, and by the tools on one machine.** On 2026-12-03, on an M4 Pro: every
+  level's play (the seventeen and the ten bonus levels), every kind's check on the liquid, the mixing, the tall level's and the scored tool on Cascade and
+  Downpour held once each on it, the first time, and four plays with its counts in 16-bit floats (the plan's foot has the table); `tools/same.mjs`
+  finds its water where WebGPU's is to the particle with 32-bit counts. It has no post pass yet (its parts 5 to 7), and nothing chooses it by
+  itself (part 8). Firefox 148 and WebKit 26.4, which have no WebGPU, ran its scene and ten seconds of level one at real speed with nothing on the
+  console; no phone, no real Safari, no GPU but Apple's. The landing run plays four levels on it (`gl:play:*`); a level changed since is not played on
+  it unless it is one of those.
 - **The installed game has run on no phone and in no Safari.** The worker and the picture's cover were seen only in headless Chromium: not whether Safari
   serves a response kept with compressed headers, not Safari's `100dvh` or a fixed picture under its toolbar, not two tabs at once. Whether any browser grants
   `persist()` is not known (headless Chromium says false). Netlify's Node 22 was not run here (the folder is the same from 20.17 and 24.21). With a notch the frame

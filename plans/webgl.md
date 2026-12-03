@@ -1,6 +1,6 @@
 # WebGL2: the game for a browser with no WebGPU
 
-State: building, part 4 of 10.
+State: building, part 5 of 10.
 
 Agreed by the user on 2026-12-03 ("Agree, begin", to the plan as written: the fallback chooses itself only after the post pass and a
 phone, the flat look is the last resort, and the words stand as written here until they say others). Asked for by them that day ("A webgl (or webgl2) fallback if WebGPU isn't available would broaden the potential audience. Do an
@@ -86,7 +86,7 @@ of use in full and 1.8 in part, and WebGL2 97.29; web3dsurvey gives a working We
 - [x] 1. The seam: both liquids say `backend`, `lost`, `lose()` and `settle()` (2026-12-03)
 - [x] 2. The WebGL2 liquid, behind `?gl` (2026-12-03)
 - [x] 3. The tools and the landing map (2026-12-03)
-- [ ] 4. Every level and every kind played on it once, by hand
+- [x] 4. Every level and every kind played on it once, by hand (2026-12-03)
 - [ ] 5. The post pass's numbers and layouts said once
 - [ ] 6. The post pass on WebGL2, on one context with the liquid
 - [ ] 7. The two pictures held to each other
@@ -199,6 +199,9 @@ No file but `CLAUDE.md` and this plan. On the GPU, one tool at a time, nothing e
   pump through rated pipes), and the mend is in `src/liquidgl.js`, never in the level.
 
 **Done when** every result is in a table at this plan's foot and `CLAUDE.md` says the date under _What is not held_.
+
+**Done, 2026-12-03:** everything held the first time, on WebGL2 with 32-bit counts and on the four with 16-bit ones; nothing was run again.
+The table is at the foot (_Part 4's results_).
 
 ## Part 5. The post pass's numbers and layouts said once
 
@@ -317,3 +320,49 @@ frame time and tier), does it look right, and which liquid the panel names. A se
 ## The landing
 
 Nothing is landed. The experiment's files are uncommitted on `worktree-webgl2-fallback-experiment`, with this plan.
+
+## Part 4's results
+
+2026-12-03, of `6955b70`, on an M4 Pro, one tool at a time on the GPU with nothing else on it, every play at speed 4 (`SLUICE_GL=1`, and
+`SLUICE_GL=half` for the four). Every check of every tool held the first time, so nothing was run again alone or on WebGPU.
+
+| level | checks held, 32-bit | won at | 16-bit | won at |
+|---|---|---|---|---|
+| one | 22 of 22 | 55.5 s | 22 of 22 | 55.7 s |
+| two | 34 of 34 | 65.9 s |  |  |
+| three | 37 of 37 | 125.2 s |  |  |
+| four | 60 of 60 | 72.1 s |  |  |
+| five | 48 of 48 | 112.4 s |  |  |
+| six | 56 of 56 | 186.6 s |  |  |
+| seven | 55 of 55 | 115.3 s | 55 of 55 | 116.1 s |
+| eight | 56 of 56 | 250.9 s |  |  |
+| nine | 50 of 50 | 226.8 s |  |  |
+| ten | 65 of 65 | 299.6 s |  |  |
+| eleven | 59 of 59 | 313.9 s |  |  |
+| twelve | 47 of 47 | 251.2 s | 47 of 47 | 261.0 s |
+| thirteen | 63 of 63 | 289.7 s |  |  |
+| fourteen | 53 of 53 | 196.5 s | 53 of 53 | 195.8 s |
+| fifteen | 76 of 76 | 320.4 s |  |  |
+| sixteen | 78 of 78 | 380.4 s |  |  |
+| seventeen | 56 of 56 | 695.0 s |  |  |
+| cascade | 31 of 31 | 84.2 s |  |  |
+| downpour | 30 of 30 | 50.2 s |  |  |
+| twinfall | 29 of 29 | 56.7 s |  |  |
+| sluicegate | 37 of 37 | 86.2 s |  |  |
+| flapper | 36 of 36 | 91.6 s |  |  |
+| thaw | 34 of 34 | 87.8 s |  |  |
+| catapult | 36 of 36 | 70.1 s |  |  |
+| deadweight | 37 of 37 | 87.9 s |  |  |
+| balance | 36 of 36 | 61.3 s |  |  |
+| waterworks | 41 of 41 | 94.3 s |  |  |
+
+The kinds' checks on the real liquid (`SLUICE_GL=1 node tools/kinds/<k>/liquid.mjs --gpu`): block 17 of 17, crate 20 of 20, falsewall 11 of 11, float 20 of 20, fountain 9 of 9, ice 29 of 29, pipe 17 of 17, routing 11 of 11, scales 21 of 21, vine 16 of 16.
+`tools/mixing.mjs` 13 of 13. `tools/tall/liquid.mjs` 15 of 15, its two post pass checks left out (said). `tools/scored.mjs`: Cascade 13 of 13
+(no block 0.000 in 3 pours of 3, the three 1.000 in 3 of 3, its play 5 of 5 at speed 4 won at 84.0 to 84.2 s and at real speed at 82.7 s);
+Downpour 14 of 14 (no block 0.000, the west two 0.520 to 0.521, the three 1.000, each 3 of 3, as the referee read it on WebGPU; each block
+left out costs 0.15, 0.80 and 0.48; nothing waits to come back; the vessel 1.000 at ten minutes; its play 5 of 5 won at 50.1 to 50.2 s and
+at real speed at 48.9 s).
+
+**What this does not say:** one run each, on one machine; nothing on the CPU adapter, which is never WebGL2's; the clocks are the plays',
+whose figures on WebGPU are in each level's header and `CLAUDE.md`, and the four the experiment played (one 56.0, twelve 262.4, seven
+112.6, fourteen 194.9 s, 32-bit) came out within a few seconds of these.
