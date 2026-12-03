@@ -1,6 +1,6 @@
 # WebGL2: the game for a browser with no WebGPU
 
-State: building, part 5 of 10.
+State: building, part 6 of 10.
 
 Agreed by the user on 2026-12-03 ("Agree, begin", to the plan as written: the fallback chooses itself only after the post pass and a
 phone, the flat look is the last resort, and the words stand as written here until they say others). Asked for by them that day ("A webgl (or webgl2) fallback if WebGPU isn't available would broaden the potential audience. Do an
@@ -87,7 +87,7 @@ of use in full and 1.8 in part, and WebGL2 97.29; web3dsurvey gives a working We
 - [x] 2. The WebGL2 liquid, behind `?gl` (2026-12-03)
 - [x] 3. The tools and the landing map (2026-12-03)
 - [x] 4. Every level and every kind played on it once, by hand (2026-12-03)
-- [ ] 5. The post pass's numbers and layouts said once
+- [x] 5. The post pass's numbers and layouts said once (2026-12-03)
 - [ ] 6. The post pass on WebGL2, on one context with the liquid
 - [ ] 7. The two pictures held to each other
 - [ ] 8. The fallback chooses itself, and the words
@@ -214,6 +214,16 @@ arrays as they are filled each frame, the tiers and the easing of `mix`, when th
 
 **Check:** `node tools/lens.mjs --gpu --against <the commit before>` holds the picture to the pixel at every tier, and all 159 numbers are
 still live; `node tools/panel.mjs`. This part changes no pixel, and a pixel moved is a fault of it.
+
+**Done, 2026-12-03,** built by the `builder` agent and checked here: `src/post.js` 1,826 lines to 1,056, `src/postlook.js` 915, which imports
+only `src/lights.js`, `src/level.js` and `src/places.js` and loads in Node. It holds `P`, `LOOK` and its bytes, `FINAL_KNOBS` and
+`finalConstants`, the sizes (`sizesOf`, `GLOW_DIVS`), the three arrays' bytes and their fillers (`fillFrame`, `fillSky`, `fillLook`),
+`ceilingOf`, `half`, `wetTotals`, `seeThrough`, `setShare`, and `createLookState`, which a frame steps (the tier, the easing of `mix`, the
+casters, the lights, the arrays filled) and finishes. `tools/lens.mjs --gpu --against 827a1c8` 68 of 68, every picture the same to the
+pixel at every tier, 207 numbers tried as before. Seen failing: tier 2's `fringe` turned off in `src/postlook.js` alone, the tier-2 pictures
+differ (151,509 and 88,354 pixels of the pour and the lens under; the start, with nothing wet, the same). `tools/panel.mjs`, `rules`,
+`sparks`, `drawn` and the map hold. Not named by the plan: `tools/drawn.mjs` read `P`'s text from `src/post.js` and now reads it from
+`src/postlook.js`.
 
 ## Part 6. The post pass on WebGL2, on one context with the liquid
 

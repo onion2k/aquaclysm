@@ -879,9 +879,9 @@ function frontLog(art, g, cam) {
 }
 
 // The post pass lets a light reach further than its radius; the lights are gathered by the same
-// reach, said twice because the post pass is not to be imported here. Read from its source.
+// reach, said twice because the post pass's numbers are not to be imported here. Read from their source, src/postlook.js.
 {
-  const post = readFileSync(new URL('../src/post.js', import.meta.url), 'utf8');
+  const post = readFileSync(new URL('../src/postlook.js', import.meta.url), 'utf8');
   const said = /\n(?:export )?const P = \{[\s\S]*?\n  reach: ([\d.]+),/.exec(post);
   check("the lights' reach is the post pass's", !!said && Number(said[1]) === LIGHTS.reach, `post ${said?.[1]}, lights ${LIGHTS.reach}`);
   // A gem off the screen by a hair less than its light's reach is gathered, as it lights the screen.

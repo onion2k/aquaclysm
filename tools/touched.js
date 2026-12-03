@@ -144,7 +144,7 @@ const RULES = [
 
   // How it looks: the drawing, the colours, the outline, the light and the two places. The
   // drawing's own checks are in the quick check; the lighting check and the pages are asked for.
-  [/^src\/(?:post|places|lights|palette|draw|ink|fx|camera|gputime|font)\.js$/, () => ['lens', 'house', 'phone', 'panel', 'tall', 'mixing'], 'how it looks'],
+  [/^src\/(?:post|postlook|places|lights|palette|draw|ink|fx|camera|gputime|font)\.js$/, () => ['lens', 'house', 'phone', 'panel', 'tall', 'mixing'], 'how it looks'],
 
   // The colours of the liquids, seen on the real liquid in a made-up level of their own.
   [/^tools\/mixing\.mjs$|^tools\/mixing\/\w+\.js$/, () => ['mixing'], 'a check, which is run'],
