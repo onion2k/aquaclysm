@@ -4,6 +4,8 @@
 //
 //   node tools/fault.mjs                 the rule in Node, and the pages in dry mode, then the device lost on the CPU adapter
 //   node tools/fault.mjs --gpu           the same, the lost device on the machine's GPU
+//   SLUICE_GL=1 node tools/fault.mjs --gpu   the same with the liquid on WebGL2 (plans/webgl.md): `sluice.lose()` loses its
+//                                        context (WEBGL_lose_context), and the game says the same words
 //   node tools/fault.mjs --dry           the rule and the dry pages alone: no liquid, no slot, no GPU
 //   node tools/fault.mjs --shots <dir>   and pictures of the three messages and of NOT SAVED, at 960 by 540 and at a phone's 844 by 390
 //
@@ -464,8 +466,10 @@ if (on('unkept')) {
 
 if (!dryOnly && on('liquid')) {
   const mode = gpu ? 'gpu' : 'soft';
-  console.log(`-- the device lost, with the liquid on ${gpu ? 'the GPU' : 'the CPU adapter'}`);
   const tool = await open({ mode, title: true });
+  console.log(`-- the device lost, with the liquid on ${gpu ? 'the GPU' : 'the CPU adapter'}${tool.gl ? `, on WebGL2 (?${tool.gl})` : ''}`);
+  const said = await tool.read(() => sluice.record.recording.facts.liquid);
+  check('the liquid is the one asked for, as the recording says it', said === (tool.gl ? 'gl' : mode), said);
   const { page, read } = tool;
   await read(() => localStorage.clear());
   await reloaded(page, () => page.reload());

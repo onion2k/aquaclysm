@@ -299,7 +299,7 @@ export function cleanRecording(raw, sizes) {
   const f = raw.facts;
   if (!plain(f)) return refuse('the recording has facts that are not an object');
   if (!['keys', 'touch', 'pad'].includes(f.input)) return refuse('the facts have an input that is not keys, touch or pad');
-  if (!['gpu', 'soft', 'dry'].includes(f.liquid)) return refuse('the facts have a liquid that is not gpu, soft or dry');
+  if (!['gpu', 'soft', 'dry', 'gl'].includes(f.liquid)) return refuse('the facts have a liquid that is not gpu, soft, dry or gl');
   if (!Array.isArray(f.view) || f.view.length !== 2 || !whole(f.view[0], 1, 20000) || !whole(f.view[1], 1, 20000)) return refuse('the facts have a view that is not two whole numbers from 1 to 20000');
   if (![0, 1, 2].includes(f.quality)) return refuse('the facts have a quality that is not 0, 1 or 2');
   if (!Array.isArray(raw.runs)) return refuse('the recording has runs that are not a list');

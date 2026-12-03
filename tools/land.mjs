@@ -60,7 +60,7 @@ if (asked.unknown.length) console.log(`   NOT KNOWN to tools/touched.js, so ever
 console.log(`-- what runs: the quick check${asked.runs.length ? `, then ${asked.runs.join(', ')}` : ', and nothing more'}`);
 for (const n of asked.runs) {
   const by = asked.why.get(n);
-  console.log(`   ${n}   node ${all[n].file} ${all[n].args.join(' ')}${by ? `   (for ${by.slice(0, 3).join(', ')}${by.length > 3 ? ` and ${by.length - 3} more` : ''})` : ''}`);
+  console.log(`   ${n}   ${all[n].env ? `${Object.entries(all[n].env).map(([k, v]) => `${k}=${v}`).join(' ')} ` : ''}node ${all[n].file} ${all[n].args.join(' ')}${by ? `   (for ${by.slice(0, 3).join(', ')}${by.length > 3 ? ` and ${by.length - 3} more` : ''})` : ''}`);
 }
 if (flag('--list')) process.exit(0);
 
@@ -72,17 +72,19 @@ const { softSlot } = await import('./browser.mjs');
 await softSlot({ dir: join(tmpdir(), 'sluice-land'), slots: 1, say: () => console.log('-- another landing run has this machine: waiting for it to finish') });
 
 const took = [];
-const run = (name, cmd, args) => {
+// Each check is handed the environment it names, and `SLUICE_GL` empty where it names none: a landing run begun with it set (to play
+// something on WebGL2 by hand) would otherwise put every check on that liquid.
+const run = (name, cmd, args, env = {}) => {
   console.log(`\n== ${name}`);
   const t = Date.now();
-  const r = spawnSync(cmd, args, { cwd: root, stdio: 'inherit' });
+  const r = spawnSync(cmd, args, { cwd: root, stdio: 'inherit', env: { ...process.env, SLUICE_GL: '', ...env } });
   const ok = r.status === 0;
   took.push({ name, ok, s: (Date.now() - t) / 1000 });
   return ok;
 };
 const span = (s) => (s < 90 ? `${Math.round(s)} s` : `${Math.floor(s / 60)} min ${Math.round(s % 60)} s`);
 
-if (run('the quick check', 'npm', ['run', '-s', 'check'])) for (const n of asked.runs) run(n, process.execPath, [all[n].file, ...all[n].args]);
+if (run('the quick check', 'npm', ['run', '-s', 'check'])) for (const n of asked.runs) run(n, process.execPath, [all[n].file, ...all[n].args], all[n].env);
 
 console.log('\n-- what it took');
 for (const t of took) console.log(`   ${t.ok ? 'ok  ' : 'FAIL'} ${span(t.s).padStart(12)}   ${t.name}`);
@@ -125,8 +127,16 @@ function checkMap() {
   check('the worker, the tool that ships it, the page that keeps itself and its check in a page ask for the page check of the release alone', ['src/worker.js', 'src/offline.js', 'tools/ship.mjs', 'tools/offline/dry.mjs'].every((f) => same(runs(f), ['offline'])), runs('src/worker.js', 'src/offline.js').join(' '));
   check("the release's check in Node and netlify.toml ask for nothing beyond the quick check", same(runs('tools/offline.mjs', 'netlify.toml'), []), runs('tools/offline.mjs', 'netlify.toml').join(' '));
   check("a page, the shell's wiring and what every check is run with ask for the release's page check", ['index.html', 'src/main.js', 'serve.mjs', 'tools/browser.mjs', 'package.json'].every((f) => runs(f).includes('offline')), runs('index.html').join(' '));
-  check('the rule of a fault asks for its own check, the front of house and a phone, and its check asks for itself alone', same(runs('src/fault.js'), ['house', 'phone', 'fault']) && same(runs('tools/fault.mjs'), ['fault']) && runs('index.html').includes('fault') && runs('src/hud.js').includes('fault'), runs('src/fault.js').join(' '));
+  check('the rule of a fault asks for its own check, the front of house and a phone, and its check asks for itself on both liquids', same(runs('src/fault.js'), ['house', 'phone', 'fault']) && same(runs('tools/fault.mjs'), ['fault', 'gl:fault']) && runs('index.html').includes('fault') && runs('src/hud.js').includes('fault'), runs('src/fault.js').join(' '));
   check("the recording's check in a page asks for itself alone", same(runs('tools/watch/dry.mjs'), ['watch']), runs('tools/watch/dry.mjs').join(' '));
+  const gl = Object.keys(catalogue(made)).filter((n) => n.startsWith('gl:'));
+  const realGL = Object.keys(catalogue()).filter((n) => n.startsWith('gl:'));
+  check('the liquid on WebGL2 asks for every check of it, and no other', same(runs('src/liquidgl.js'), gl) && gl.length >= 5, runs('src/liquidgl.js').join(' '));
+  check('and they are its bench twice, its water held to WebGPU\'s, its lost context and four plays', same(realGL, ['gl:liquid', 'gl:liquid:half', 'gl:same', 'gl:fault', 'gl:play:one', 'gl:play:seven', 'gl:play:twelve', 'gl:play:fourteen']), realGL.join(' '));
+  check('a check on WebGL2 says so by its flag or by SLUICE_GL, and the rest name no environment', realGL.every((n) => { const c = catalogue()[n]; return c.args.some((a) => a.startsWith('--gl')) || c.file === 'tools/same.mjs' || c.env?.SLUICE_GL === '1'; }) && Object.entries(catalogue()).every(([n, c]) => n.startsWith('gl:') || !c.env), realGL.join(' '));
+  check('the tool that holds the two liquids to each other asks for itself alone, and the bench and the fault check for theirs on both', same(runs('tools/same.mjs'), ['gl:same']) && same(runs('tools/liquid.mjs'), ['liquid', 'gl:liquid', 'gl:liquid:half']) && same(runs('tools/fault.mjs'), ['fault', 'gl:fault']), runs('tools/fault.mjs').join(' '));
+  check('the heart of the game asks for the checks on WebGL2 with the rest', gl.every((n) => runs('src/game.js').includes(n)));
+  check('the tool every play runs in asks for every play, and those on WebGL2', same(runs('tools/play.mjs'), ['play:one', 'play:two', 'play:three', 'gl:play:one']), runs('tools/play.mjs').join(' '));
   check('what several files ask for is asked once, in the order of the list', same(runs('tools/plays/two.mjs', 'src/parts/rime.js', 'tools/plays/two.mjs'), ['kind:rime', 'play:two']));
 
   console.log('-- the list of checks');

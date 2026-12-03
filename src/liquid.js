@@ -38,7 +38,7 @@ import { LIQUID } from './palette.js';
 
 // The liquid's own knobs for what it learnt in pass 2. They belong in `src/tuning.js` beside
 // the rest of the liquid's numbers, and are kept here only until that file can take them.
-const LQ = {
+export const LQ = {
   // How many sources the table holds: the uniform array's length.
   sources: 16,
   // Seconds a lost particle waits before it is laid back, the least and the most. Each particle
@@ -63,7 +63,7 @@ const UNLIMITED = 1 << 30;
 
 // The mask bit for ice. Its name belongs in `src/level.js` beside SOLID_WATER, SOLID_PLAYER and
 // DRAIN, and is kept here only until that file can take it. An ice cell is written as 1 | 2 | 8.
-const ICE = 8;
+export const ICE = 8;
 
 const COMMON = /* wgsl */ `
 const CELL: f32 = ${CELL}.0;
@@ -479,7 +479,9 @@ fn main(@builtin(local_invocation_index) i: u32) {
 // The colours of the three liquids (`LIQUID` in src/palette.js), as the drawing's shaders have them: one tone of each, and `pick`, which
 // chooses the one of the liquid it is asked for. A tone is written to three places, which is all that is wanted of it, and water's
 // come out the numbers they have always been (0.255, 0.651, 0.965 for the body).
-const rgb = (hex) => `vec3f(${[1, 3, 5].map((i) => (parseInt(hex.slice(i, i + 2), 16) / 255).toFixed(3)).join(', ')})`;
+// The three channels of a colour as shader text, which the WebGL2 liquid (src/liquidgl.js) writes into its own shaders too, so that a tone is worked out once.
+export const channels = (hex) => [1, 3, 5].map((i) => (parseInt(hex.slice(i, i + 2), 16) / 255).toFixed(3)).join(', ');
+const rgb = (hex) => `vec3f(${channels(hex)})`;
 const tone = (name) => `pick(liquid, ${rgb(LIQUID.water[name])}, ${rgb(LIQUID.yellow[name])}, ${rgb(LIQUID.green[name])})`;
 const PICK = /* wgsl */ `
 fn pick(liquid: u32, water: vec3f, yellow: vec3f, green: vec3f) -> vec3f { return select(select(water, yellow, liquid == ${LIQUIDS.yellow}u), green, liquid == ${LIQUIDS.green}u); }
@@ -1044,6 +1046,16 @@ export async function createLiquid(canvas, { software = false, size } = {}) {
     reset,
     step,
     draw,
+    // What the page and the tools ask of whichever liquid this is, this one or the WebGL2 one (src/liquidgl.js), in place of
+    // reaching for its device: which it is; `lost`, which settles once, with `{ reason, message }`, when the graphics device is
+    // lost; `lose()`, which loses it on purpose, for tools; and `settle()`, a promise for everything sent so far being done.
+    backend: 'webgpu',
+    lost: device.lost.then((info) => ({ reason: info?.reason ?? 'lost', message: info?.message ?? '' })),
+    lose() {
+      device.destroy();
+      return true;
+    },
+    settle: () => device.queue.onSubmittedWorkDone(),
     // The post pass shares the liquid's device, and asks for the liquid as textures.
     device,
     offscreen,

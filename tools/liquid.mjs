@@ -13,6 +13,9 @@ import { open } from './browser.mjs';
 import { T } from '../src/tuning.js';
 
 const gpu = process.argv.includes('--gpu');
+// `--gl` and `--gl=half` hold the experiment of src/liquidgl.js to the same bars (it is on the GPU: say `--gpu` with it).
+const glArg = process.argv.find((a) => a === '--gl' || a.startsWith('--gl='));
+const gl = glArg ? glArg.slice(5) || 'auto' : null;
 const game = await open({ mode: gpu ? 'gpu' : 'soft' });
 const { page } = game;
 const origin = new URL(page.url()).origin;
@@ -24,7 +27,9 @@ import { createLiquid } from '/src/liquid.js';
 import { GW, GH, CELL, sizeOf, tagOf, sourceOf, liquidOf } from '/src/level.js';
 import { PROBES, TINT } from '/src/game.js';
 import { T } from '/src/tuning.js';
-const liquid = await createLiquid(document.getElementById('c'), { software: ${!gpu}, size: sizeOf() });
+const gl = ${JSON.stringify(gl)};
+const liquid = gl ? await (await import('/src/liquidgl.js')).createLiquidGL(document.getElementById('c'), { size: sizeOf(), acc: gl === 'auto' ? undefined : gl }) : await createLiquid(document.getElementById('c'), { software: ${!gpu}, size: sizeOf() });
+const done = () => liquid.settle();
 const mask = new Uint8Array(GW * GH);
 const rects = new Float32Array(PROBES * 4);
 // The player is kept well off the level, so it neither wades nor blows.
@@ -57,7 +62,7 @@ const b = {
   async run(n) {
     for (let i = 0; i < n; i++) {
       b.once();
-      await liquid.device.queue.onSubmittedWorkDone();
+      await done();
     }
   },
   // Steps until a reading taken after this call lands, and gives it.
@@ -65,7 +70,7 @@ const b = {
     liquid.sensors.fill(NaN);
     for (let i = 0; i < 60 && Number.isNaN(liquid.sensors[0]); i++) {
       b.once();
-      await liquid.device.queue.onSubmittedWorkDone();
+      await done();
       await new Promise((r) => setTimeout(r, 5));
     }
     return Array.from(liquid.sensors);
@@ -87,7 +92,7 @@ const b = {
     for (let i = 0; i < 60; i++) {
       if (liquid.window && liquid.window.stamp > stamp) return liquid.window;
       b.once();
-      await liquid.device.queue.onSubmittedWorkDone();
+      await done();
       await new Promise((r) => setTimeout(r, 5));
     }
     return liquid.window;
@@ -106,7 +111,7 @@ const check = (name, ok, detail = '') => {
   console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}${detail ? '   (' + detail + ')' : ''}`);
 };
 const steps = (seconds) => Math.round(seconds / T.step);
-console.log(`adapter: ${gpu ? 'GPU' : 'CPU'}`);
+console.log(`adapter: ${gpu ? 'GPU' : 'CPU'}${gl ? `, WebGL2 (${JSON.stringify(await read(() => window.bench.liquid.gl))})` : ''}`);
 
 // ---- Water returns ------------------------------------------------------------------------
 //

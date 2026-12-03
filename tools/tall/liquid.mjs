@@ -12,6 +12,8 @@
 //   node tools/tall/liquid.mjs              on Chromium's CPU adapter
 //   --speed N                               the game this many times as fast (the GPU only)
 //   --shots dir                             a picture at each moment worth seeing, at 960x540
+//   SLUICE_GL=1 ... --gpu                   on the WebGL2 liquid (plans/webgl.md), which has no post pass until that plan's part 6:
+//                                           the post pass's two checks are left out then, and it says so
 //
 // It is not in `npm run check`, which is Node only; `npm run full` runs it.
 import '../steady.mjs';
@@ -38,6 +40,9 @@ const check = (name, ok, detail = '') => {
 
 console.log(`-- one page, level one, the tall level and level one again, with the real liquid (${mode === 'gpu' ? `GPU, at ${speed} times speed` : 'CPU adapter'})`);
 const t = await openLab({ levels: [{ from: 'tools/tall/level.js' }], level: 'one', mode, speed });
+// The WebGL2 liquid has no post pass yet (plans/webgl.md, part 6), so nothing of it is there to ask.
+const postless = Boolean(t.gl);
+if (postless) console.log(`the liquid on WebGL2 (?${t.gl}), with no post pass: its two checks are left out`);
 const shoot = async (name) => shots && (await t.shot(`${shots}/${name}-${mode}.png`));
 // The size the liquid holds, the picture's map and the camera's edges, as the page has them now.
 const sizeNow = () => t.read(() => ({ ...__liquid.size, level: sluice.level.id, game: { gw: sluice.game.size.gw, gh: sluice.game.size.gh } }));
@@ -73,12 +78,12 @@ await t.waitGame(1);
 {
   const size = await sizeNow();
   check('the page is playing the tall level, the liquid is made again for 256 by 720 cells, and the game agrees', size.level === 'tall' && size.gw === SIZE.gw && size.gh === SIZE.gh && size.game.gw === SIZE.gw && size.game.gh === SIZE.gh, JSON.stringify(size));
-  const post = await t.read(async () => {
+  const post = postless ? null : await t.read(async () => {
     const seen = await sluicePost.seeing();
     const wet = await sluicePost.wetness();
     return { cells: seen.length, grate: seen[172 * 4 * 256 + 5 * 4], floor: seen[174 * 4 * 256 + 5 * 4], wetCells: wet.cells };
   });
-  check("the post pass's map of what lets light through is the tall level's: a grate where its drain is, row 172, and rock under it", post.cells === SIZE.gw * SIZE.gh && post.grate === 2 && post.floor === 0, JSON.stringify(post));
+  if (!postless) check("the post pass's map of what lets light through is the tall level's: a grate where its drain is, row 172, and rock under it", post.cells === SIZE.gw * SIZE.gh && post.grate === 2 && post.floor === 0, JSON.stringify(post));
   await shoot('tall-start');
 }
 
@@ -148,7 +153,7 @@ const after = await t.census();
 check('water that goes down the drain comes back to its tank, laid again, and goes round: some of it was waiting and is living again', waited.size > 100 && back.size > 50, `${waited.size} seen waiting, ${back.size} of them living again`);
 check('and none is made, and none is lost for good but a film', after.length === first && lost <= first * 0.03, `${after.length} of ${first} particles, ${lost} gone`);
 await shoot('tall-round');
-{
+if (!postless) {
   const wet = await t.read(() => sluicePost.wetness([0, 640, 256, 720]));
   const none = await t.read(() => sluicePost.wetness([0, 0, 256, 16]));
   check("the post pass's memory of wetness is the level's own: wet at the foot where the stream came down, and not at the top of the level where nothing was", wet.cells > 8 && wet.most > 0.5 && none.cells === 0, `${wet.cells} cells wet at the foot, the most ${wet.most.toFixed(2)}; ${none.cells} at the top`);

@@ -76,7 +76,9 @@ if (keeping && !from) clearKept(id, dir);
 // `--record <dir>`: the play's own session is kept there by the page's server, as a player's is
 // (src/record.js), for tools/watch.mjs to read.
 const recordings = arg('--record');
+// SLUICE_GL=1 (or half), read by `open()`, plays it on the WebGL2 liquid (plans/webgl.md).
 const game = await open({ mode, level: id, speed, recordings });
+if (game.gl) console.log(`the liquid on WebGL2 (?${game.gl})`);
 
 let failed = 0;
 const check = (name, ok, detail = '') => {

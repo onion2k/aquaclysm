@@ -111,7 +111,8 @@ function HOLD() {
   // that was asked for by the work just done.
   const settle = async () => {
     for (let i = 0; i < 3; i++) {
-      await window.__liquid?.device?.queue.onSubmittedWorkDone();
+      // A liquid served as it was before it said `settle` (`--against` a commit older than the seam) is asked through its device.
+      await (window.__liquid?.settle ? window.__liquid.settle() : window.__liquid?.device?.queue.onSubmittedWorkDone());
       await new Promise((r) => setTimeout(r, 0));
     }
   };

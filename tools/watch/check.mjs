@@ -335,6 +335,13 @@ check('the valve rose, and is in outs on the step it rose', !!rose && !!run && r
   bad('facts that are not an object', (r) => (r.facts = 'x'), /facts/);
   bad('an input that is not known', (r) => (r.facts.input = 'mind'), /input/);
   bad('a liquid that is not known', (r) => (r.facts.liquid = 'wet'), /liquid/);
+  // The WebGL2 liquid's name (plans/webgl.md) is one of the four a recording may say, with no new version: every older recording still reads.
+  for (const liquid of ['gpu', 'soft', 'dry', 'gl']) {
+    const raw = good();
+    raw.facts.liquid = liquid;
+    const got = cleanRecording(raw);
+    check(`kept: a recording whose liquid is ${liquid}`, !got.refused && got.recording?.facts.liquid === liquid, got.refused ?? '');
+  }
   bad('a view that is not whole numbers', (r) => (r.facts.view = [1.5, 720]), /view/);
   bad('a quality of 3', (r) => (r.facts.quality = 3), /quality/);
   bad('runs too long', (r) => (r.runs = Array.from({ length: RECORD.runs + 1 }, () => r.runs[0])), /runs.*limit/);

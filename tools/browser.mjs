@@ -116,7 +116,24 @@ export const SPEED = 4;
 // serve in place of the repo's (a release made by tools/ship.mjs), `base` the path the game is at under it
 // ('/' unless said: '/games/sluice/'), and `compress` answers text gzipped, as the live site does. `address` opens a page
 // that is already served (the live site's), with no server of ours: `level`, `query` and the rest go on it as ever.
-export async function open({ mode = 'soft', level = null, query = '', viewport = { width: 960, height: 540 }, context = {}, title = false, governor = false, speed = 1, loading = false, recordings = null, workers = false, curtain = false, root = undefined, base = '/', compress = false, address = null } = {}) {
+//
+// `gl` puts the liquid on WebGL2 (`?gl`, src/liquidgl.js, plans/webgl.md): `true` for its counts in 32-bit floats, `'half'` for
+// 16-bit ones. With nothing said it is read from the environment, `SLUICE_GL=1` or `SLUICE_GL=half`, so that any tool run with
+// --gpu runs on WebGL2 unchanged. It is the machine's GPU's alone: `gl` is refused with the CPU adapter and with no liquid, by
+// name, and SLUICE_GL with the CPU adapter; a page with no liquid (`dry`) that a tool opens beside its GPU one passes it over.
+export function glFlag(mode, gl = undefined) {
+  const env = process.env.SLUICE_GL;
+  const fromEnv = gl === undefined;
+  const asked = fromEnv ? (env === undefined || env === '' || env === '0' ? false : env === '1' ? true : env) : gl;
+  if (!asked) return '';
+  if (asked !== true && asked !== 'half') throw new Error(`gl is true or 'half' (SLUICE_GL 1 or half), not ${JSON.stringify(asked)}.`);
+  if (fromEnv && mode === 'dry') return '';
+  if (mode !== 'gpu') throw new Error(`The liquid on WebGL2 runs on the machine's GPU, and this tool asked for mode '${mode}': say --gpu, or leave SLUICE_GL out.`);
+  return asked === 'half' ? 'gl=half' : 'gl';
+}
+
+export async function open({ mode = 'soft', level = null, query = '', viewport = { width: 960, height: 540 }, context = {}, title = false, governor = false, speed = 1, loading = false, recordings = null, workers = false, curtain = false, root = undefined, base = '/', compress = false, address = null, gl = undefined } = {}) {
+  const asGL = glFlag(mode, gl);
   const slot = mode === 'soft' ? await softSlot() : () => {};
   const server = address ? null : await serve(0, { recordings, root, compress });
   const args = ['--autoplay-policy=no-user-gesture-required'];
@@ -129,7 +146,7 @@ export async function open({ mode = 'soft', level = null, query = '', viewport =
   page.on('console', (m) => m.type() === 'error' && !m.text().includes('404') && errors.push(m.text()));
   page.on('pageerror', (e) => errors.push(e.message));
   const pin = governor || /(^|&)quality=/.test(query) ? '' : 'quality=2';
-  const flags = [mode === 'gpu' ? '' : mode, title ? '' : 'play', loading ? '' : 'hold=0', pin, level === null ? '' : `level=${encodeURIComponent(level)}`, speed > 1 ? `speed=${speed}` : '', curtain || /(^|&)curtain=/.test(query) ? '' : 'curtain=0', query].filter(Boolean).join('&');
+  const flags = [mode === 'gpu' ? '' : mode, title ? '' : 'play', loading ? '' : 'hold=0', pin, level === null ? '' : `level=${encodeURIComponent(level)}`, speed > 1 ? `speed=${speed}` : '', curtain || /(^|&)curtain=/.test(query) ? '' : 'curtain=0', asGL, query].filter(Boolean).join('&');
   const origin = address ? new URL(address).href.replace(/[?#].*$/, '') : `http://localhost:${server.address().port}${base}`;
   const began = Date.now();
   await page.goto(`${origin}?${flags}`);
@@ -147,6 +164,8 @@ export async function open({ mode = 'soft', level = null, query = '', viewport =
     loaded,
     errors,
     speed,
+    // '', 'gl' or 'gl=half': what the liquid was asked to run on.
+    gl: asGL,
     read,
     gameTime,
     // Waits for this many seconds of the game's own clock to pass.

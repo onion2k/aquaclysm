@@ -85,7 +85,10 @@ is being grown; _What is not held_ is long.
     node tools/steady.mjs     every tool turns Node's background compiler off first (a tool could hang in exit otherwise)
     node tools/panel.mjs      the tuning panel, in dry mode: every knob listed, changed, kept, reset, refused when rubbish
     node tools/perf.mjs       a fixed minute on the GPU against the budget in tools/perf.json; --update records a baseline
-    node tools/liquid.mjs     the liquid alone, on a page of its own: water returns, ice holds, the window agrees (~1 min)
+    node tools/liquid.mjs     the liquid alone, on a page of its own: water returns, ice holds, the window agrees (~1 min); --gl, --gl=half the WebGL2 liquid's
+    node tools/same.mjs --gpu  the WebGL2 liquid held to WebGPU's water (plans/webgl.md): a block let fall, ten seconds on each of the three, its middle and
+                              its spread compared at each second (~half a minute, the GPU only); --runs N the wobble, --frames, --engine firefox|webkit [--play s] by hand
+    SLUICE_GL=1 node tools/<any>.mjs --gpu   any tool's page with its liquid on WebGL2 (`half` for 16-bit counts), which `open()` and `openLab` read
     node tools/mixing.mjs     the colours on the liquid, in a made-up level: a bucket that wants green stays shut for yellow alone and for
                               water alone and opens for both, and each liquid is seen in its own colour (~1 min on the GPU)
     node tools/hear.mjs       the sound rendered offline: every event heard, nothing clipping (--wav writes it out)
@@ -146,7 +149,8 @@ headless Chromium through Playwright borrowed from `~/projects/artshape-game-tem
 
 The address takes `?level=id` (a level from the registry; the first if none is named), `?noreturn` (spilled water is lost, as it was before it came back), `?panel` (the tuning panel, which the backtick key also opens), `?play` (straight into play, past the title), `?quality=N` (the post
 pass held at tier 0, 1 or 2, the governor left out), `?worker` (the page registers its worker on `http:` too, which it does only on `https:` otherwise; for `tools/offline/dry.mjs` alone), `?dry` (no liquid, no GPU), `?soft` (liquid on the browser's CPU
-adapter, about a fifth of real speed), `?flat` (liquid, no post pass) and `?curtain=0` (a level that has an ending is cleared with no climb, its last screen up at once and the view left on the player: every tool's page says it unless the tool asks for `curtain: true`). The tools use
+adapter, about a fifth of real speed), `?flat` (liquid, no post pass), `?gl` and `?gl=half` (the liquid on WebGL2, `src/liquidgl.js`,
+with no post pass yet: `plans/webgl.md`, building) and `?curtain=0` (a level that has an ending is cleared with no climb, its last screen up at once and the view left on the player: every tool's page says it unless the tool asks for `curtain: true`). The tools use
 `soft` unless told `--gpu`, so a check never lands on the GPU by accident. Since 2026-11-12
 the GPU is free to use: `--gpu` is the quick way to play and to look, and the CPU adapter
 is the slow machine that shows up what a quick one hides (its readings come 12 steps late).
@@ -196,7 +200,10 @@ nothing else running.
   leaves the level is laid back in its source (`src/returns.js` is the table of inlets); a
   cell with mask bit 8 is ice, and holds the liquid in it still; `liquid.look` asks for a
   window of the density, which is how the game can know where water is. The player
-  and the liquid collide against the same mask (`game.mask`).
+  and the liquid collide against the same mask (`game.mask`). **Its twin on WebGL2** is `src/liquidgl.js` (`plans/webgl.md`): the same
+  rules in GLSL, with blended points into float textures for the counts, transform feedback for the particles and fenced reads for the
+  sensors; it imports `LQ`, `ICE` and `channels` from `src/liquid.js`, and both say `backend`, `lost`, `lose()` and `settle()`, which is all
+  `src/main.js` and the tools ask of either. **A rule changed in one is changed in the other,** and `tools/same.mjs` fails until it is.
 - **Three files a kind.** Its rule is `src/parts/<kind>.js`, what is seen of it is
   `src/pictures/<kind>.js` (painted once, drawn each frame behind and in front of the
   liquid, and what light it gives), and what answers it is `src/effects/<kind>.js` (the
@@ -299,7 +306,9 @@ nothing else running.
 `particles`, `best`, `posted`, `log` (the last 400 events), `tuning`, `camera`, `fx`,
 `sound`, `restart()`, `curtain` (`{ t, of, x, y }` while the ending has the view in its hand, from the win until the run is begun again: the seconds the climb has gone, how many it takes and the view's corner; null otherwise) and `skip()` (cuts the climb, as its button does, hold or no hold), `use(id)` (plays another level of the registry in the page, as choosing it does, for `tools/tall/liquid.mjs`), `teleport(x, y)`, `hold({ left, right, jet, down, place })`, `held`, `window`, `kept` (`take()` and `put(kept)`: the whole game and every particle, for a play begun at a stage), `passed` (what the post pass is handed), `settings`, `snapshot(withLevel)` and `water()` (the whole game and where its water lies, as text, for `tools/wander.mjs` alone); and for the front of
 house `shell`, `start()`, `pause()`, `resume()`, `again()`, `menu()`, `ghost`, `ghostDrawn`, `save`,
-`run` (with `score` and `best` once a scored level is cleared), `title` (`{ chosen, top, open, cleared, targets, section, focus }`, of the section shown), `splits`, `quality`, `governor`, `fault` (`{ stopped, errors, count }`: `stopped` null, or `{ by: 'lost' | 'error', message }` once the game has stopped on a fault and said so; `errors` the messages of the last twenty errors that stopped nothing, `count` how many there have been) and `lose()` (for tools alone: destroys the graphics device as a real loss would, and gives false where there is none, in `?dry`), `noted` (`{ n, kept }`: the notes B has made this session and how many of them the server holds), `offline` (`{ state, version, kept }`: `state` one of `none`, `installing`, `ready`, `waiting`, `refused`; `version` the active worker's, `kept` what `persist()` answered), and `record` (`{ recording, sent, sending, off }`: the session as it would be posted, the posts the server kept, and whether posting has stopped). `tools/browser.mjs`'s `open` takes `curtain` (true for a page whose levels end as a player's do; without it the address says `curtain=0`, and `openLab` does the same), `workers`, `root` (a folder to serve in place of the repo's), `base` (the path the game is at under it), `compress` (text answered gzipped) and `address` (a page already served: no server of ours), and gives back `server`, `origin` and `loaded` (the milliseconds from the address to `window.sluice`); **service workers are blocked in every tool's browser unless it asks for `workers`**. It opens the game for a tool (with `recordings: dir` its server keeps the page's session there; without, as every tool but the recording's own opens it, the one post is answered 204 and the page posts no more),
+`run` (with `score` and `best` once a scored level is cleared), `title` (`{ chosen, top, open, cleared, targets, section, focus }`, of the section shown), `splits`, `quality`, `governor`, `fault` (`{ stopped, errors, count }`: `stopped` null, or `{ by: 'lost' | 'error', message }` once the game has stopped on a fault and said so; `errors` the messages of the last twenty errors that stopped nothing, `count` how many there have been) and `lose()` (for tools alone: destroys the graphics device as a real loss would, or on WebGL2 loses its context with `WEBGL_lose_context`, and gives false where there is none, in `?dry`), `noted` (`{ n, kept }`: the notes B has made this session and how many of them the server holds), `offline` (`{ state, version, kept }`: `state` one of `none`, `installing`, `ready`, `waiting`, `refused`; `version` the active worker's, `kept` what `persist()` answered), and `record` (`{ recording, sent, sending, off }`: the session as it would be posted, the posts the server kept, and whether posting has stopped). `tools/browser.mjs`'s `open` takes `curtain` (true for a page whose levels end as a player's do; without it the address says `curtain=0`, and `openLab` does the same), `workers`, `root` (a folder to serve in place of the repo's), `base` (the path the game is at under it), `compress` (text answered gzipped), `address` (a page already served: no server of ours) and `gl` (`true` or `'half'`: the liquid on
+WebGL2; with none said it reads `SLUICE_GL`, `1` or `half`, refused with the CPU adapter and passed over by a dry page; `openLab` takes it too and
+lends the WebGL2 liquid as `__liquid`), and gives back `gl` (what it asked for), `server`, `origin` and `loaded` (the milliseconds from the address to `window.sluice`); **service workers are blocked in every tool's browser unless it asks for `workers`**. It opens the game for a tool (with `recordings: dir` its server keeps the page's session there; without, as every tool but the recording's own opens it, the one post is answered 204 and the page posts no more),
 straight into play with the quality held at 2 unless asked for `title` or `governor`, and
 adds `waitGame(seconds)` and `waitFor(fn, seconds)`, which wait on the game's clock. Time
 is not yet stepped from a test: the page runs its own frames, and a tool waits for the
@@ -1280,6 +1289,13 @@ baseline or a tolerance. Each was seen to fail with a bug put back.
   held 20 of 20 there and 2 of 2 on the CPU adapter, the ice's 10 of 10 and 3 of 3. Twenty of twenty says only that what is
   left is rarer than about one run in seven. And the pipe's check holds the tank's film at twice the most a tank was measured to keep
   (`POUR.keeps`): the old bar, that most itself, stood three particles over what these tanks kept and was never seen to fail.
+- **The liquid on WebGL2 (`?gl`, `plans/webgl.md`) has been played by nobody, and by the tools on one machine.** On 2026-12-03, on an M4 Pro: every
+  level's play (the seventeen and the ten bonus levels), every kind's check on the liquid, the mixing, the tall level's and the scored tool on Cascade and
+  Downpour held once each on it, the first time, and four plays with its counts in 16-bit floats (the plan's foot has the table); `tools/same.mjs`
+  finds its water where WebGPU's is to the particle with 32-bit counts. It has no post pass yet (its parts 5 to 7), and nothing chooses it by
+  itself (part 8). Firefox 148 and WebKit 26.4, which have no WebGPU, ran its scene and ten seconds of level one at real speed with nothing on the
+  console; no phone, no real Safari, no GPU but Apple's. The landing run plays four levels on it (`gl:play:*`); a level changed since is not played on
+  it unless it is one of those.
 - **The installed game has run on no phone and in no Safari.** The worker and the picture's cover were seen only in headless Chromium: not whether Safari
   serves a response kept with compressed headers, not Safari's `100dvh` or a fixed picture under its toolbar, not two tabs at once. Whether any browser grants
   `persist()` is not known (headless Chromium says false). Netlify's Node 22 was not run here (the folder is the same from 20.17 and 24.21). With a notch the frame
