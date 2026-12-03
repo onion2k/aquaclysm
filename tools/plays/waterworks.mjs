@@ -8,22 +8,21 @@ const A = AT;
 const px = (tile) => tile * TILE;
 const FLOOR1 = A.j1.y + 2 + A.room;
 const L = A.land;
-const GAP = [0, 1, 2].map((k) => [L.gap + 2 * k, L.y]);
+const GAP = [0, 1].map((k) => [L.gap + 2 * k, L.y]);
 const PLATE = px(A.pen.x0);
 const LEVER = { x: px(A.lever.x) + TILE, y: px(A.lever.y) + TILE };
 // The crate where the plate holds it: flush against the pen's west wall, its feet on the plate's floor.
 const CRATE_ON = { x: PLATE, y: px(FLOOR1 - 1) };
 
-// The placement the level is built for, as tools/scored.mjs pours it: the first gap, the third and the landing's three plugged, the crate on its plate (the plate pressed, so the
+// The placement the level is built for, as tools/scored.mjs pours it: the first gap, the third and the landing's two plugged, the crate on its plate (the plate pressed, so the
 // gate open) and the lever thrown off. The crate and the lever are more than blocks, so they are said in `put`, which the tool sets as it sets the blocks. The partial a player
-// might well make is the two gaps of the rooms plugged and the landing left open (the throw falls on an open gap): the jar reads about half. The landing's west block short alone is
-// wider (0.46 to 0.72 of a jar of 320), the east one or the third gap's block short costs nothing, and the crate or the first block short is a dry jar: all in the header.
+// might well make is every block set and the crate on its plate with the lever left on (the gate in the second slab open): the jar reads 0.22 to 0.27. What each thing left
+// undone costs is in the level's header (the least is the landing's east block, 0.355).
 export const placements = {
   // What the player does besides the blocks, as tools/scored.mjs undoes it: the crate on its plate, and the lever thrown.
   acts: [['crate1', 'plate1'], ['lever1']],
   best: [[A.j1.gap, A.j1.y], [A.j3.gap, A.j3.y], ...GAP],
-  // A placement a player might well make: the crate on its plate and the first block set, the second gap left open (the stream falls on the third slab's floor and runs east
-  // past the gap, which takes part of it).
+  // A placement a player might well make: every block set and the crate on its plate, the lever left on (the gate it holds open is the one the stream goes through).
   partial: [[A.j1.gap, A.j1.y], [A.j3.gap, A.j3.y], ...GAP],
   put: { best: { crate1: { ...CRATE_ON, vx: 0, vy: 0 }, plate1: { out: 1, down: true, since: 0 }, lever1: { on: false, out: 0, swing: 0 } }, partial: { crate1: { ...CRATE_ON, vx: 0, vy: 0 }, plate1: { out: 1, down: true, since: 0 } } },
 };
@@ -273,12 +272,12 @@ export const beats = [
       const w = await where();
       check('the shaft is flown up to the ledge in it, a hop under the landing\'s gap', up.ok && w.on && Math.abs(w.feet - STAND) < 2, JSON.stringify(w));
       const placed = await setBlocks([...GAP].reverse());
-      check('three blocks are set in the landing\'s gap, east to west, none taken back', placed.ok && (await read(() => sluice.game.byId.blocks.set.length)) === 5, `${JSON.stringify(placed.after)}; presses at ${placed.at.join(', ')}`);
+      check('two blocks are set in the landing\'s gap, east to west, none taken back', placed.ok && (await read(() => sluice.game.byId.blocks.set.length)) === 4, `${JSON.stringify(placed.after)}; presses at ${placed.at.join(', ')}`);
       await shot('1-blocks');
       const back = await steer.drive('return {};', `g.player.onGround`, 8);
       if (!back.met) ran.out++;
       const kept = await read(() => ({ blocks: sluice.game.byId.blocks.set.length, plate: sluice.game.byId.plate1.down, lever: sluice.game.byId.lever1.on }));
-      check('all five blocks are still set, the plate down and the lever off once the player is down', kept.blocks === 5 && kept.plate === true && kept.lever === false, JSON.stringify(kept));
+      check('all four blocks are still set, the plate down and the lever off once the player is down', kept.blocks === 4 && kept.plate === true && kept.lever === false, JSON.stringify(kept));
       check('no flight, walk or drive of the beat ran out of its time', ran.out === 0, `${ran.out} did`);
     },
   },
@@ -304,7 +303,7 @@ export const beats = [
       const inside = px(A.pen.x0 + 4) + 4;
       const in1 = await fly([{ x: west, feet: R1 - 14, tol: 3, pass: true }, { x: px(W.x1 + 3) + 4, feet: R1 - 14, tol: 3, pass: true }, { x: inside, feet: R1 - 14, tol: 4, pass: true }, { x: inside + 12, land: true }], 12);
       const blocks = await read(() => sluice.game.byId.blocks.set.length);
-      check('and the first room\'s door, over the crate on its plate, lets into the pen, all five blocks still set', in1.ok && (await at(R1)) && blocks === 5, `${blocks} set; ${JSON.stringify(await where())}`);
+      check('and the first room\'s door, over the crate on its plate, lets into the pen, all four blocks still set', in1.ok && (await at(R1)) && blocks === 4, `${blocks} set; ${JSON.stringify(await where())}`);
       const held = await read(() => ({ plate: sluice.game.byId.plate1.down, gate: sluice.game.byId.gate1.open, lever: sluice.game.byId.lever1.on }));
       check('the crate is still on the plate, the gate open and the lever off', held.plate === true && held.gate === 1 && held.lever === false, JSON.stringify(held));
       const back = await fly([{ x: px(W.x1 + 3) + 4, feet: R1 - 14, tol: 3, pass: true }, { x: east, feet: R1 - 12, tol: 4, land: true }], 12);
@@ -314,7 +313,7 @@ export const beats = [
         24,
       );
       if (!fall.met) ran.out++;
-      check('and down again to the hall\'s floor, all five blocks still set and the tank still shut', back.ok && fall.met && (await read(() => sluice.game.byId.blocks.set.length)) === 5 && !(await read(() => sluice.game.byId.tank1.open)), JSON.stringify(await where()));
+      check('and down again to the hall\'s floor, all four blocks still set and the tank still shut', back.ok && fall.met && (await read(() => sluice.game.byId.blocks.set.length)) === 4 && !(await read(() => sluice.game.byId.tank1.open)), JSON.stringify(await where()));
       check('no flight, walk or drive of the beat ran out of its time', ran.out === 0, `${ran.out} did`);
     },
   },
@@ -332,7 +331,7 @@ export const beats = [
       const t0 = await read(() => sluice.game.time);
       const full = await waitFor(() => sluice.game.byId.vessel.out >= 0.9, 90);
       const took = (await read(() => sluice.game.time)) - t0;
-      check('with the crate on its plate, the lever off and the five blocks set the throws come into the jar and the vessel reads 0.9 or more within 90 seconds', full, `${(await val('vessel')).toFixed(3)} after ${f1(took)}s`);
+      check('with the crate on its plate, the lever off and the four blocks set the throws come into the jar and the vessel reads 0.9 or more within 90 seconds', full, `${(await val('vessel')).toFixed(3)} after ${f1(took)}s`);
       await waitGame(8);
       await shot('2-vessel');
       const now = await score();
