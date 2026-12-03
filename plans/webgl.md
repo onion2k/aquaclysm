@@ -319,7 +319,12 @@ frame time and tier), does it look right, and which liquid the panel names. A se
 
 ## The landing
 
-Nothing is landed. The experiment's files are uncommitted on `worktree-webgl2-fallback-experiment`, with this plan.
+**The first landing, parts 1 to 4, 2026-12-03:** `npm run land` on the branch held 67 checks of 67 in 94 minutes 43 seconds (every check,
+since `src/liquid.js` and `src/main.js` changed; the eight on WebGL2 among them, 6 minutes 3 seconds together), merged into `main` with
+`main` unmoved since `2176890`. What ships: `src/liquidgl.js` is in the release and is fetched only by `?gl`, so a player who does not type it
+gets the game as it was.
+
+The second (parts 5 to 7) and the third (part 8) are to come.
 
 ## Part 4's results
 
