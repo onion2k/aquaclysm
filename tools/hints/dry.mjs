@@ -452,8 +452,16 @@ async function phone(L) {
     check('and over no on-screen button', hit.length === 0, hit.map((b) => b.id).join() || `${btn.length} buttons`);
     await tapAt(target[0].x + target[0].w / 2, target[0].y + target[0].h / 2);
     const a = await shown(t);
-    check('a tap on it asks: the card and the marker are drawn, the plate gone, `hinted` marked', (await hint(t)).asked && a.card && a.marker !== null && !a.plate && count(await marks(t), 'hinted') === 1, JSON.stringify({ card: a.card, marker: a.marker, plate: a.plate }));
+    check('a tap on it asks: the card and the marker are drawn, `hinted` marked, and for a thumb the plate stays, still a target', (await hint(t)).asked && a.card && a.marker !== null && a.plate && count(await marks(t), 'hinted') === 1 && (await t.read(() => sluice.title.targets.filter((x) => x.on?.hint === true).length)) === 1, JSON.stringify({ card: a.card, marker: a.marker, plate: a.plate }));
     const card = a.boxes.card;
+    check('the plate is clear of the card (the card starts right of it)', a.boxes.plate && card.x >= a.boxes.plate.x + a.boxes.plate.w && !meets(a.boxes.plate, card), `plate ${JSON.stringify(a.boxes.plate)}, card ${JSON.stringify(card)}`);
+    await waitShell(t, HINT.cardFor + 0.6);
+    const g = await shown(t);
+    check('after `HINT.cardFor` the card is gone, the marker and the plate stay', !g.card && g.marker !== null && g.plate, JSON.stringify({ card: g.card, marker: g.marker, plate: g.plate }));
+    const again = await t.read(() => sluice.title.targets.find((x) => x.on?.hint === true));
+    await tapAt(again.x + again.w / 2, again.y + again.h / 2);
+    const b2 = await shown(t);
+    check('a second tap on the plate brings the card back from age nought, and marks `hinted` again', b2.card && b2.age < 1 && b2.plate && count(await marks(t), 'hinted') === 2, `age ${b2.age?.toFixed(2)}, hinted ${count(await marks(t), 'hinted')}`);
     const hits = btn.filter((b) => meets(b, card));
     check('the card is clear of every on-screen button and of the pause button', hits.length === 0 && card.y + card.h < 270 - 100 && card.x + card.w <= 422, `${JSON.stringify(card)}; ${hits.map((b) => b.id).join() || 'none under it'}`);
     const edgeSpots = [];

@@ -4,7 +4,7 @@
 // It names no kind: the entry and the place come from the rule's state.
 //
 // `ui.hint` is `{ offered, asked, step, card, view, look, out }` while the shell is playing and null otherwise:
-//   offered, asked   the rule's own (the plate is drawn while it is on offer and not yet asked for)
+//   offered, asked   the rule's own (the plate is drawn while it is on offer and not yet asked for, and for a thumb also after)
 //   step             `{ box }`, the place the room wants worked next, in level pixels (a box of no size is a point), when it is asked for
 //   card             `{ entry, age }` while the card is up (`entry` a guide entry, `age` the seconds of the shell's clock it has been up), else null
 //   view             the camera's corner, `{ x, y }`, in level pixels
@@ -225,10 +225,9 @@ export function drawHint(ctx, ui, L, targets) {
   if (!h || !h.offered) return;
   const keep = [];
   if (ui.touch) keep.push(...L.hintKeepOut);
-  if (!h.asked) {
-    keep.push(drawPlate(ctx, ui, L, targets));
-    return;
-  }
+  // The plate goes at the ask on keys and a pad (H and LB bring the card back); a thumb has nothing else to bring it with, so for thumbs it stays, a target, while the hint is asked for.
+  if (!h.asked || ui.touch) keep.push(drawPlate(ctx, ui, L, targets));
+  if (!h.asked) return;
   if (h.card && h.card.entry && h.card.age < h.look.cardFor) keep.push(drawCard(ctx, ui, L));
   if (h.step) drawMarker(ctx, ui, L, keep);
 }

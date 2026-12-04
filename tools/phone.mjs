@@ -332,7 +332,21 @@ for (const size of SIZES) {
   const plate = await targetBox(tool, (t) => t.on?.hint === true);
   await tapAt(page, { x: plate.x, y: plate.y, width: plate.width, height: plate.height });
   await frames(page, 3);
-  check(`${size.width}x${size.height}: a tap on the plate asks for the hint, and the plate is then gone`, (await read(() => sluice.hint.asked)) && !(await read(() => sluice.hint.shown.plate)), '');
+  await frames(page, 3);
+  check(`${size.width}x${size.height}: a tap on the plate asks for the hint, and for a thumb the plate stays`, (await read(() => sluice.hint.asked)) && (await read(() => sluice.hint.shown.plate)), '');
+  // Asked, with the card up, the plate is still the one target: 48 CSS pixels, inside the safe area, over no button, and clear of the card.
+  for (const [side, inset] of Object.entries(SIDES)) {
+    const cdp = await insets(page, inset);
+    await frames(page, 3);
+    safeNow = { x: inset.left, y: inset.top, right: size.width - inset.right, bottom: size.height - inset.bottom };
+    const list = await thumbs(`${size.width}x${size.height}, notch ${side}`, 'the plate, asked, the card up', tool, 1);
+    const bs = await buttons(page);
+    const hit = list.filter((h) => h.on?.hint === true && bs.some((b) => over(b, h)));
+    check(`${size.width}x${size.height}, notch ${side}: asked, the plate is the one target and over no button`, list.length === 1 && list[0].on?.hint === true && hit.length === 0, `${list.length} targets`);
+    await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets: SIDES.none });
+    await cdp.detach();
+  }
+  safeNow = null;
   check(`${size.width}x${size.height}: no errors with the hint`, tool.errors.length === 0, tool.errors.join(' | '));
   await tool.close();
 }
