@@ -406,9 +406,12 @@ const CSS = `
 #sluice-panel.folded { bottom: auto; }
 #sluice-panel.folded .sp-body { display: none; }
 #sluice-panel * { box-sizing: border-box; }
-#sluice-panel .sp-head { display: flex; gap: 8px; align-items: center; padding: 6px 8px; border-bottom: 1px solid #333c57; }
+/* The readout's figures go under its graph and the fold button, the panel's width each: its longest line (the GPU's time) is wider than what is
+   left beside the graph, and on one line with it the fold button was pushed off the panel's edge, on a phone off the screen. */
+#sluice-panel .sp-head { display: flex; flex-wrap: wrap; gap: 6px 8px; align-items: center; padding: 6px 8px; border-bottom: 1px solid #333c57; }
+#sluice-panel .sp-head [data-act=fold] { margin-left: auto; }
 #sluice-panel canvas { width: 120px; height: 40px; flex: none; background: #1a1c2c; border-radius: 2px; }
-#sluice-panel .sp-figs { flex: 1; white-space: pre; font-size: 11px; line-height: 1.3; }
+#sluice-panel .sp-figs { order: 3; flex: 1 1 100%; min-width: 0; overflow: hidden; white-space: pre; font-size: 11px; line-height: 1.3; }
 #sluice-panel .sp-figs .over { color: #ef7d57; }
 #sluice-panel button { font: inherit; color: #f4f4f4; background: #29366f; border: 1px solid #3b5dc9; border-radius: 3px; padding: 2px 7px; cursor: pointer; }
 #sluice-panel button:hover { background: #3b5dc9; }
@@ -445,6 +448,13 @@ const CSS = `
 @media (max-width: 900px), (max-height: 500px) {
   #sluice-panel { top: 4px; right: 4px; bottom: 4px; width: 270px; font-size: 11px; }
   #sluice-panel canvas { width: 96px; height: 32px; }
+}
+/* A phone or a pad (the user, 2026-12-04: "The panel hides the game controls so I can't play it"): the panel stands between the thumbs' buttons,
+   clear of the jet's column (the jet, the down burn over it and the placing control beside it) and of pause, inside the safe area, by the sizes
+   index.html gives them; it opens folded (mountPanel), and its fold button is a thumb's. tools/phone.mjs measures it. */
+@media (pointer: coarse) {
+  #sluice-panel { top: var(--tt, 10px); bottom: var(--b, 14px); right: calc(var(--r, 14px) + var(--jet, 80px) + 10px + var(--place, 52px) + 8px); width: 270px; }
+  #sluice-panel .sp-head [data-act=fold] { min-width: 48px; min-height: 48px; font-size: 20px; }
 }`;
 
 const make = (tag, props = {}, kids = []) => {
@@ -666,6 +676,11 @@ export function mountPanel({ knobs, stats } = {}) {
   root.addEventListener('keydown', onKey);
   root.addEventListener('pointerdown', onPointer);
   root.addEventListener('pointerup', onUp);
+  // On a phone or a pad it opens folded to its readout, so that the game can be played under it at once.
+  if (globalThis.matchMedia?.('(pointer: coarse)').matches) {
+    root.classList.add('folded');
+    fold.textContent = '+';
+  }
   document.body.append(root);
 
   // Search filters by any part of a knob's path, and opens what it finds; clearing it folds
