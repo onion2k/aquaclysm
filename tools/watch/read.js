@@ -105,6 +105,13 @@ export function readRun(run, level, dt, { first = 1, firstError = 1 } = {}) {
       const s = samples[Math.max(0, at(samples, step))];
       return { n: firstError + i, step, wall, x: s?.x ?? 0, y: s?.y ?? 0, stage: null };
     });
+  // A hint is a mark named `hint` (a room's hint came on offer) or `hinted` (the player asked for it): placed as a note is, never numbered.
+  const hints = run.marks
+    .filter(([, , what]) => what === 'hint' || what === 'hinted')
+    .map(([step, wall, what]) => {
+      const s = samples[Math.max(0, at(samples, step))];
+      return { what, step, wall, x: s?.x ?? 0, y: s?.y ?? 0, stage: null };
+    });
   const steps = run.end ? run.end.step : (samples.at(-1)?.step ?? 0);
   return {
     level: run.level,
@@ -119,6 +126,7 @@ export function readRun(run, level, dt, { first = 1, firstError = 1 } = {}) {
     marks: run.marks.map(([step, wall, what]) => ({ step, wall, what })),
     notes,
     errors,
+    hints,
     steps,
     seconds: steps * dt,
     end: run.end ?? null,
@@ -357,6 +365,7 @@ export async function analyse(recording, { level: only = null } = {}) {
       const stages = stagesOf(read, level, line);
       for (const note of read.notes) note.stage = stages.stageAt(note.step);
       for (const error of read.errors) error.stage = stages.stageAt(error.step);
+      for (const hint of read.hints) hint.stage = stages.stageAt(hint.step);
       runs.push({ n: runs.length + 1, index, run, read, stages, found: findings(read, stages, level, line) });
     });
     out.push({ id, known: true, level, line, runs, count: runs.length });
