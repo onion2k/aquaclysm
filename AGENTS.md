@@ -42,6 +42,8 @@ from it. Where they disagree, `CLAUDE.md` wins and this file is put right. The h
   settings list) and in `HELD` in `src/record.js`, **a new way a run ends** is told to the recorder.
 - **Storage goes through `store()`** in `src/main.js`. A thing that can fail and should cost only itself
   has its own `try`.
+- **Two liquids and two post passes,** WebGPU's and WebGL2's, and `src/liquids.js` chooses: a rule changed in a shader is changed in its twin
+  (`tools/same.mjs`, `tools/lens.mjs --same`), and nothing reads the address to tell them apart (`sluice.backend`, the liquid's `backend`).
 - **A file the page loads from outside `src/**/*.js`, `art/` and `icons/`** is missing offline until
   `listShipped` in `tools/ship.mjs` takes it in.
 

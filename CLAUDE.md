@@ -19,7 +19,7 @@ is being grown; _What is not held_ is long.
     node serve.mjs            the game at http://localhost:5190 (or $PORT); every session played from it is kept in recordings/
     npm run ship              the release, written to dist/ (git ignores it): the same as node tools/ship.mjs [folder], which says the version, the files and the bytes (see _The release_)
     npm run check             the quick check: every module parses, then steady, rules, lint, golden, jet, down, unstick, slots, sparks, drawn, shapes, help (the guide, its lessons and the screen, in Node), reach of every level (its
-                              stages on worker threads), the wander's Node check, the recording's two (tools/watch/check.mjs, server.mjs), the water count's (tools/water/check.mjs), the first-time player's (tools/novice/check.mjs), the release and its worker (tools/offline.mjs), a level of another size (tools/tall.mjs), the check of the map below, and every kind's Node check, tools/kinds/<k>.mjs
+                              stages on worker threads), the wander's Node check, the recording's two (tools/watch/check.mjs, server.mjs), the water count's (tools/water/check.mjs), the first-time player's (tools/novice/check.mjs), which liquid a page runs on (tools/liquids.mjs), the release and its worker (tools/offline.mjs), a level of another size (tools/tall.mjs), the check of the map below, and every kind's Node check, tools/kinds/<k>.mjs
                               (156 s on 2026-11-15, with five levels; 201 s on 2026-11-19, with seven levels, one to seven; 255 s on 2026-11-21, with ten; 371 s on 2026-11-22, with fourteen; 575 s on 2026-11-28, with seventeen)
     npm run land              what a change waits for before it lands: the quick check, then the checks that hold the files it touched
                               since origin/main (tools/touched.js says which), the liquid ones on the GPU, with the time each took; a level's own file
@@ -70,7 +70,8 @@ is being grown; _What is not held_ is long.
     node tools/sparks.mjs     effects, camera and lights, in Node: bounded, repeatable, never writing the game
     node tools/drawn.mjs      the drawing, in Node: whole pixels, the palette, a ceiling of rectangles, never writing the game
     node tools/reach.mjs      the level against the jetpack, in Node: finishable, not skippable, every gem at its stage, nowhere to be stuck
-    node tools/house.mjs      the front of house, in dry mode: title, pause, ghost, save, medals, the governor (~1 min)
+    node tools/house.mjs      the front of house, in dry mode: title, pause, ghost, save, medals, the governor, and the liquid's fallback to WebGL2 (~1 min)
+    node tools/liquids.mjs    which liquid a page runs on (`chooseLiquid`, src/liquids.js), in Node, with made-up makers
     node tools/fault.mjs      a fault seen (plans/harden.md, part 4): the rule in Node, then in dry mode a frame made to throw (a method of `sluice.camera` replaced from the page),
                               an error that stops nothing, a module that fails to load, throws or does not parse, a browser that refuses `localStorage`, a save that cannot be
                               written (NOT SAVED), each of the shell's states; and the device lost with the liquid (`sluice.lose()`) on the CPU adapter, `--gpu` on the GPU, `--dry`
@@ -158,8 +159,8 @@ headless Chromium through Playwright borrowed from `~/projects/artshape-game-tem
 
 The address takes `?level=id` (a level from the registry; the first if none is named), `?noreturn` (spilled water is lost, as it was before it came back), `?panel` (the tuning panel, which the backtick key also opens), `?play` (straight into play, past the title), `?quality=N` (the post
 pass held at tier 0, 1 or 2, the governor left out), `?worker` (the page registers its worker on `http:` too, which it does only on `https:` otherwise; for `tools/offline/dry.mjs` alone), `?dry` (no liquid, no GPU), `?soft` (liquid on the browser's CPU
-adapter, about a fifth of real speed), `?flat` (liquid, no post pass), `?gl` and `?gl=half` (the liquid on WebGL2, `src/liquidgl.js`,
-and its post pass, `src/postgl.js`: `plans/webgl.md`, building) and `?curtain=0` (a level that has an ending is cleared with no climb, its last screen up at once and the view left on the player: every tool's page says it unless the tool asks for `curtain: true`). The tools use
+adapter, about a fifth of real speed; WebGPU's alone, so it never falls back to WebGL2), `?flat` (liquid, no post pass), `?gl` and `?gl=half` (the liquid on WebGL2, `src/liquidgl.js`,
+and its post pass, `src/postgl.js`, whatever the browser has: `plans/webgl.md`; a browser with no WebGPU is given them unasked, `src/liquids.js`) and `?curtain=0` (a level that has an ending is cleared with no climb, its last screen up at once and the view left on the player: every tool's page says it unless the tool asks for `curtain: true`). The tools use
 `soft` unless told `--gpu`, so a check never lands on the GPU by accident. Since 2026-11-12
 the GPU is free to use: `--gpu` is the quick way to play and to look, and the CPU adapter
 is the slow machine that shows up what a quick one hides (its readings come 12 steps late).
@@ -213,6 +214,12 @@ nothing else running.
   rules in GLSL, with blended points into float textures for the counts, transform feedback for the particles and fenced reads for the
   sensors; it imports `LQ`, `ICE` and `channels` from `src/liquid.js`, and both say `backend`, `lost`, `lose()` and `settle()`, which is all
   `src/main.js` and the tools ask of either. **A rule changed in one is changed in the other,** and `tools/same.mjs` fails until it is.
+  **Which of the two a page runs on is `chooseLiquid` in `src/liquids.js`** (part 8 of the plan), a rule with no browser global that `src/main.js`
+  hands the two makers: WebGPU's where it can be made, WebGL2's where it cannot (no `navigator.gpu`, no adapter, no device), WebGL2's alone with `?gl`,
+  and never WebGL2's with `?soft`; with neither, one error that says both reasons, which `#msg` shows before the words. The post pass and the
+  recording's `facts.liquid` follow the liquid's `backend`, not the address. `tools/liquids.mjs` holds the rule in Node; `tools/house.mjs` the
+  fallback in a page (the tools' dry browser is such a browser: no GPU, so no WebGPU adapter, and WebGL2 on the CPU at about a fifteenth of real
+  speed) and the message with both taken away; `tools/phone.mjs` the message on a phone; `tools/offline/dry.mjs` the fallback with no network.
   The WebGL2 liquid's `settle()` reads a pixel back and then looks at its fences after a hop through a message channel, never a timer: a
   browser holds a timer set from a timer five deep to 4 ms, which held `tools/lens.mjs` to 31 ms a frame there where WebGPU's takes 3.
 - **Three files a kind.** Its rule is `src/parts/<kind>.js`, what is seen of it is
@@ -321,7 +328,7 @@ nothing else running.
 
 ## The test API
 
-`window.sluice`, published by `src/main.js` at the end of its first frame, not at the foot of the module (a tool that holds the page's frames, as `tools/lens.mjs` does, runs one before it waits for it): `game` (the live state: a part is
+`window.sluice`, published by `src/main.js` at the end of its first frame, not at the foot of the module (a tool that holds the page's frames, as `tools/lens.mjs` does, runs one before it waits for it): `backend` (what the liquid runs on: `'webgpu'`, `'webgl2'`, or `'none'` in `?dry`), `game` (the live state: a part is
 `game.byId[id]`, the counts are `game.tally.gems` and `game.tally.blooms`), `level` and
 `levels` (the main run; every level there is, is `EVERY` in the registry), `section` (`'main'` or `'bonus'`, the section the title shows) and `score` (the share a scored level's part reads now, 0 to 1; null for a level with none), `sensors`,
 `particles`, `best`, `posted`, `log` (the last 400 events), `tuning`, `camera`, `fx`,
@@ -1127,7 +1134,20 @@ Every path a new thing can reach:
 - **The lens goes under with the player's head,** not their body: `main.js` passes the last
   quarter of `player.wet` to the post pass. The sound is muffled by all of it.
 - **Phone:** landscape, touch buttons, no keyboard, sound only after a touch.
-- **No WebGPU:** the page says so and stops (`#msg`). **No post pass:** the layers stack.
+- **No WebGPU:** the liquid and the post pass are WebGL2's (`src/liquids.js`). **Neither WebGPU nor WebGL2:** the page says both reasons and
+  "This game's liquid needs WebGPU or WebGL2: try a current Chrome, Edge, Firefox or Safari." and stops (`#msg`), words that are the user's to change.
+  A thing that would tell the two apart reads `sluice.backend` or the liquid's `backend`, never the address. **No post pass:** the layers stack.
+- **A shader rule is written twice,** in the WGSL of `src/liquid.js` or `src/post.js` and in the GLSL of its twin, `src/liquidgl.js` or
+  `src/postgl.js`; `tools/same.mjs` holds the water to WebGPU's and `tools/lens.mjs --same` the picture, and fail until both are changed.
+  Everything that is not shader text (the liquid's constants, the lens's numbers, layouts and easing, `src/postlook.js`) is said once.
+- **A source's `rate` is held in the mean on WebGL2, not to the particle:** WebGPU counts a budget down with an atomic, and WebGL2 counts
+  what asks each source and lays each with the chance its allowance is of that count (124.6 a second for 120 asked, where WebGPU lays 120.0;
+  `plans/webgl.md`). A thing timed by a rate (a tide, a raft's rise, a pumped lock) is played on both before it is believed of both.
+- **One WebGL2 context:** a WebGL context shares no texture with another canvas's, so the WebGL2 liquid is made on `layers.screen` when there
+  is a post pass and lends it `liquid.context`; without one (`?flat`, or a post pass that would not start) it is made, or made again, on
+  `layers.water`. A new thing drawn on WebGL2 is drawn on that context.
+- **Rows are counted from the top in every WebGL2 texture,** as the liquid's grid is: a pass into a texture reads `gl_FragCoord` as it is,
+  and only a pass that draws to the canvas turns it over.
 - **Two places:** a new thing that is drawn is looked at in sun and in cave, and its ink with
   it; a new number of the lens says whether it is the cave's, the day's or shared, and
   `tools/lens.mjs` holds it live where it is for.
@@ -1320,13 +1340,18 @@ baseline or a tolerance. Each was seen to fail with a bug put back.
   held 20 of 20 there and 2 of 2 on the CPU adapter, the ice's 10 of 10 and 3 of 3. Twenty of twenty says only that what is
   left is rarer than about one run in seven. And the pipe's check holds the tank's film at twice the most a tank was measured to keep
   (`POUR.keeps`): the old bar, that most itself, stood three particles over what these tanks kept and was never seen to fail.
-- **The liquid on WebGL2 (`?gl`, `plans/webgl.md`) has been played by nobody, and by the tools on one machine.** On 2026-12-03, on an M4 Pro: every
+- **The liquid on WebGL2 (`?gl`, `plans/webgl.md`) has been played by one person on one phone, and by the tools on one machine.** The user played level
+  one with `?gl` on a Pixel 7a in Chrome, 2026-12-04, and said it plays perfectly and looks good (part 9; no frame time was read, and that Chrome likely has
+  WebGPU, so WebGL2 was asked for there and not chosen). On 2026-12-03, on an M4 Pro: every
   level's play (the seventeen and the ten bonus levels), every kind's check on the liquid, the mixing, the tall level's and the scored tool on Cascade and
   Downpour held once each on it, the first time, and four plays with its counts in 16-bit floats (the plan's foot has the table); `tools/same.mjs`
   finds its water where WebGPU's is to the particle with 32-bit counts. Its post pass (`src/postgl.js`, part 6, 2026-12-04) holds every
   check of `tools/lens.mjs` that is not WebGPU's alone, and `--same` (part 7) finds its picture WebGPU's but for 17 pixels in 518,400 at the
-  most, five held moments at three tiers, the same every run; moving pictures were not compared. Nothing chooses it by itself (part 8). Firefox 148 and WebKit 26.4, which have no WebGPU, ran its scene and ten seconds of level one at real speed with nothing on the
-  console; no phone, no real Safari, no GPU but Apple's. The landing run plays four levels on it (`gl:play:*`); a level changed since is not played on
+  most, five held moments at three tiers, the same every run; moving pictures were not compared. A browser with no WebGPU is given it without asking (part 8, 2026-12-04), held in the tools' browser with no
+  GPU (WebGL2 there is Chromium's on the CPU) and with `navigator.gpu` taken away; a browser whose WebGPU fails after it has taken a canvas's context
+  (a device made and then refused) is not tried, and in `?flat` that canvas would then refuse WebGL2. WebKit 26.4, which has no WebGPU, ran its scene and ten seconds of level one at real speed with nothing on the console, and since part 8 chooses
+  it by itself; Firefox 148, said here before to have none, has WebGPU on the game's page (it was read on `about:blank`, not a secure context) and
+  plays on it; no phone but that one, no real Safari, no device without WebGPU but desktop WebKit and the tools' browser. The landing run plays four levels on it (`gl:play:*`); a level changed since is not played on
   it unless it is one of those.
 - **The installed game has run on no phone and in no Safari.** The worker and the picture's cover were seen only in headless Chromium: not whether Safari
   serves a response kept with compressed headers, not Safari's `100dvh` or a fixed picture under its toolbar, not two tabs at once. Whether any browser grants

@@ -312,7 +312,7 @@ if (on('never')) {
     await up(page, 15000);
     const m = await msgOf(page);
     const api = await page.evaluate(() => typeof window.sluice);
-    check(`${name}: the start-up words are shown, ${words}`, /^Aquaclysm could not start: .+\. Try a current Chrome, Edge or Safari\./.test(m.text.replace(/RELOAD$/, '')) && api === 'undefined', m.text);
+    check(`${name}: the start-up words are shown, ${words}`, /^Aquaclysm could not start: .+\. Try a current Chrome, Edge, Firefox or Safari\./.test(m.text.replace(/RELOAD$/, '')) && api === 'undefined', m.text);
     check(`${name}: with a RELOAD button of 48 pixels or more`, m.button?.shown && m.button.h >= 48, JSON.stringify(m.button));
     check(`${name}: and the loading picture does not stand over it`, m.picture === false);
     return m;
