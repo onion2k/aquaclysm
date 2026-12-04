@@ -1231,6 +1231,10 @@ function plaque(p, w, h) {
   for (const [x, y] of [[1, 1], [w - 2, 1], [1, h - 2], [w - 2, h - 2]]) p.rect(x, y, 1, 1, C.steel);
 }
 
+// What the help screen draws a lesson with (`drawLesson` in src/pictures/guide.js): the pen, the plaque, which picture a name and a way of working the
+// controls give, the rows of the lessons that are shown three ways, and the picture's numbers.
+export { pen, plaque, pictureOf, WAYS, PICTURE };
+
 export default {
   knobs: { picture: PICTURE },
   // Behind everything else on the wall: it is painted on it.

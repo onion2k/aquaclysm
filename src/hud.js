@@ -12,7 +12,8 @@ import { drawText, textWidth, centred, eachCell } from './font.js';
 import { sprite, GEM, GEM_KEY, GOLD, GOLD_SMALL, GOLD_KEY, FLOWER, PLANT_KEY } from './draw.js';
 import { SHELL, PER_PAGE } from './shell.js';
 import { CURTAIN } from './curtain.js';
-import { drawScreen, drawEntry, drawSectionEntry } from './settings-screen.js';
+import { drawScreen, drawEntry, drawSectionEntry, entryWidth } from './settings-screen.js';
+import { drawHelp, drawHelpEntry } from './help-screen.js';
 
 // Every number of the screens' look, in canvas pixels and seconds of the shell's clock.
 export const HUD = {
@@ -45,6 +46,11 @@ export const HUD = {
   shutShown: 1.6,
   // The pause: where its word sits, and its column of buttons.
   pausedY: 24,
+  // The way into the help on the title, this far from the settings' entry beside it; and on the pause, where its column is full and the readouts hold
+  // the top left, at this place under them (the phone's band for the readouts ends at 36).
+  helpGap: 4,
+  pauseHelpX: 6,
+  pauseHelpY: 50,
   pauseY: 58,
   pauseW: 150,
   pauseH: 34,
@@ -553,6 +559,8 @@ function drawTitle(ctx, ui, targets, pictures) {
   }
   drawFound(ctx, ui, pictures);
   drawEntry(ctx, 6, 6, ui.touch, targets);
+  // The way into the help, beside it.
+  drawHelpEntry(ctx, 6 + entryWidth(ui.touch) + HUD.helpGap, 6, ui.touch, targets);
   // The way to the other section, at the top right, where there is one.
   if (ui.hasBonus) drawSectionEntry(ctx, ui.touch, targets, ui.section === 'bonus' ? 'LEVELS' : 'BONUS', !!ui.sectionFocus);
 }
@@ -584,6 +592,7 @@ function drawPause(ctx, g, ui, targets) {
     if (!ui.touch) keyTag(ctx, it.key, x, y + Math.floor((h - 13) / 2), w, C.steel);
     targets.push(reach(it.on, x, y, w, h));
   });
+  drawHelpEntry(ctx, HUD.pauseHelpX, HUD.pauseHelpY, ui.touch, targets);
 }
 
 // The cleared screen: the clock, the medal earned, whether it is a new best, the gems and the blooms
@@ -850,6 +859,8 @@ export function drawHud(ctx, g, ui, pictures = PICTURES) {
   ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height);
   const targets = [];
   const state = ui.state ?? 'playing';
+  // The help, when it is open, in place of everything else, as the settings screen is.
+  if (ui.help) return (drawHelp(ctx, ui, targets), targets);
   if (ui.settings) return (drawScreen(ctx, ui, targets), targets);
   if (state === 'title') {
     drawTitle(ctx, ui, targets, pictures);

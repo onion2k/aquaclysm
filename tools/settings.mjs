@@ -105,12 +105,16 @@ console.log('-- the keys, from made-up settings');
   const three = withKey(two.settings, 'right', 2, 'KeyZ');
   const past = withKey(two.settings, 'right', 3, 'KeyZ');
   check('an empty third slot takes a key, and there is no fourth', same(three.settings.keys.right, ['KeyQ', 'KeyE', 'KeyZ']) && cleanKeys(three.settings.keys) !== null && past.refused === 'unknown', `${keysOf(three)}; ${past.refused}`);
-  const refused = ['Escape', 'Backquote', 'KeyO', 'KeyP', 'KeyR', 'KeyM', 'KeyF', 'KeyN', 'KeyB', 'Enter', 'NumpadEnter'].map((code) => [code, withKey(base, 'left', 0, code)]);
+  const refused = ['Escape', 'Backquote', 'KeyO', 'KeyP', 'KeyR', 'KeyM', 'KeyF', 'KeyN', 'KeyB', 'KeyH', 'Enter', 'NumpadEnter'].map((code) => [code, withKey(base, 'left', 0, code)]);
   check('Escape, the backtick, O and the keys the shell uses are each refused, and nothing changes', refused.every(([code, r]) => r.refused === code && r.settings === base) && Object.keys(KEPT).length === refused.length, refused.map(([c, r]) => `${c} ${r.refused}`).join(', '));
   const onB = { ...base.keys, right: ['KeyB', 'ArrowRight'] };
   const readB = cleanSettings({ v: 1, motion: 'still', keys: onB }, start());
   check('a record that had a control on B is read as any kept key is: its keys are the defaults, and the rest of the record stands', cleanKeys(onB) === null && same(readB.keys.right, KEYS.right) && readB.motion === 'still', `${cleanKeys(onB)}; ${JSON.stringify(readB.keys)}; ${readB.motion}`);
   check("B's refusal is said in the screen's words", refusal('KeyB') === 'NOT THAT ONE - B MARKS A MOMENT IN THE RECORDING', refusal('KeyB'));
+  const onH = { ...base.keys, jet: ['KeyH', 'ArrowUp'] };
+  const readH = cleanSettings({ v: 1, motion: 'less', picture: 'high', sound: 'off', keys: onH }, start());
+  check('a record that had a control on H, the help\'s key, is read as one with B is: its keys are the defaults, and its motion, picture and sound stand', cleanKeys(onH) === null && same(readH.keys, KEYS) && readH.motion === 'less' && readH.picture === 'high' && readH.sound === 'off', `${cleanKeys(onH)}; ${JSON.stringify(readH)}`);
+  check("H's refusal is said in the screen's words, and every kept key is said", refusal('KeyH') === 'NOT THAT ONE - H OPENS THE HELP' && Object.keys(KEPT).every((k) => !refusal(k).endsWith('CANNOT BE GIVEN TO A CONTROL')), refusal('KeyH'));
   const unknown = ['Tab', 'F5', 'MetaLeft', 'Backspace', 'CapsLock', 7, null].map((code) => withKey(base, 'left', 0, code));
   check('a key no control may have is refused', unknown.every((r) => r.refused === 'unknown' && r.settings === base));
   const shift = withKey(base, 'jet', 1, 'ShiftRight');
@@ -130,14 +134,14 @@ console.log('-- the keys, from made-up settings');
   // The fourth control, the down burn, as the others: a key given, a third in its empty slot, one of
   // another's swapped, a kept one refused, its last key not taken by another, and kept.
   const given = withKey(base, 'down', 1, 'KeyG');
-  const third = withKey(given.settings, 'down', 2, 'KeyH');
+  const third = withKey(given.settings, 'down', 2, 'KeyJ');
   const swapped = withKey(base, 'down', 0, 'KeyD');
   const keptOut = ['Escape', 'KeyR', 'Enter'].map((code) => withKey(base, 'down', 0, code));
   const lone = withKey({ ...base, keys: { ...KEYS, down: ['KeyS'] } }, 'jet', 3, 'KeyS');
   const loneTo = withKey({ ...base, keys: { ...KEYS, down: ['KeyS'] } }, 'jet', 2, 'KeyS');
   check(
     'the down burn has its keys as the others do: given, a third, swapped with another, the kept refused, its last not taken',
-    same(given.settings.keys.down, ['ArrowDown', 'KeyG']) && same(third.settings.keys.down, ['ArrowDown', 'KeyG', 'KeyH']) && same(swapped.settings.keys.down, ['KeyD', 'KeyS']) && same(swapped.settings.keys.right, ['ArrowRight', 'ArrowDown']) && keptOut.every((r, i) => r.refused === ['Escape', 'KeyR', 'Enter'][i] && r.settings === base) && lone.refused === 'unknown' && same(loneTo.settings.keys.jet, ['ArrowUp', 'KeyW', 'KeyS']) && same(loneTo.settings.keys.down, ['Space']),
+    same(given.settings.keys.down, ['ArrowDown', 'KeyG']) && same(third.settings.keys.down, ['ArrowDown', 'KeyG', 'KeyJ']) && same(swapped.settings.keys.down, ['KeyD', 'KeyS']) && same(swapped.settings.keys.right, ['ArrowRight', 'ArrowDown']) && keptOut.every((r, i) => r.refused === ['Escape', 'KeyR', 'Enter'][i] && r.settings === base) && lone.refused === 'unknown' && same(loneTo.settings.keys.jet, ['ArrowUp', 'KeyW', 'KeyS']) && same(loneTo.settings.keys.down, ['Space']),
     `${keysOf(given)}; ${keysOf(third)}; ${keysOf(swapped)}; ${keptOut.map((r) => r.refused).join(', ')}; ${keysOf(loneTo)}`,
   );
   const onlyOne = withKey({ ...base, keys: { ...KEYS, jet: ['KeyW', 'KeyE', 'KeyQ'], down: ['KeyS'] } }, 'jet', 3, 'KeyS');
@@ -365,7 +369,7 @@ console.log('-- the shell and the screen, stepped by hand');
   check('while it is open, Escape goes back and no key starts the game', s.key('Escape') === 'back' && s.key('KeyO') === 'back' && ['Space', 'KeyQ', 'Enter', 'KeyR', 'KeyP', 'KeyN', 'ArrowRight', 'ArrowDown'].every((k) => !['start', 'restart', 'pause', 'resume', 'menu', 'onward', 'again'].includes(s.key(k)) && s.key(k)?.choose === undefined));
   check('a stray touch does nothing, and a touch on back goes back', s.touch('screen') === null && s.touch('restart') === null && s.touch('pause') === null && s.touch({ settings: 'back' }) === 'back' && s.touch({ level: 1 }) === null);
   check('a choice touched sets it, and put back touched puts back', same(s.touch({ settings: { name: 'motion', to: 'still' } }), { set: 'motion', to: 'still' }) && s.touch({ settings: 'putBack' }) === 'putBack');
-  check('B and RB answer nothing while it is open', s.key('KeyB') === null && s.pad('rb') === null);
+  check('B and RB answer nothing while it is open, and nor do H and LB: the help does not open over it', s.key('KeyB') === null && s.pad('rb') === null && s.key('KeyH') === null && s.pad('lb') === null && s.touch({ help: 'open' }) === null && !s.guide());
   check('M is the sound and F fullscreen while it is open', s.key('KeyM') === 'mute' && s.key('KeyF') === 'fullscreen' && s.touch('mute') === 'mute');
   check('left it, the title is as it was', s.unscreen() && s.settings === null && s.state === 'title' && s.key('Space') === 'start' && !s.unscreen());
   s.start();

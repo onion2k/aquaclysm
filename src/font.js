@@ -25,6 +25,9 @@ export function eachCell(s, fn) {
   }
 }
 
+// Whether every character of a string is one the font draws (a space is one: it draws nothing). One it has not is not drawn at all.
+export const canSay = (s) => typeof s === 'string' && [...s].every((c) => c === ' ' || Object.hasOwn(FONT, c));
+
 export function textWidth(s, scale = 1) {
   return s.length * 4 * scale - scale;
 }

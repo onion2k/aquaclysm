@@ -72,7 +72,8 @@ not bear out is put right, and the report says which. A lesson marked *new* is d
    - VALVES (`valve`): `FLY INTO A RED VALVE AND ITS TANK OPENS.` / `THE WATER DOES THE REST.
      WATCH WHERE IT GOES.`
 2. **WATER AT WORK**
-   - THE BUCKET (`weight`): `FILL A BUCKET AND ITS WEIGHT HAULS A GATE OPEN.`
+   - THE BUCKET (*new* `bucket`; `weight` is ice on the scales, as part 1 found): `FILL A BUCKET AND
+     ITS WEIGHT HAULS A GATE OPEN.`
    - THE WELL (`lift`): `FILL A WELL AND ITS LIFT RISES. STAND ON IT AND RIDE.`
    - THE WHEEL (*new* `wheel`): `RUN A STREAM OVER A WHEEL AND IT WINDS A DOOR OPEN.`
 3. **IN THE WATER**
@@ -208,11 +209,12 @@ record with a control on H reads as one with B does.
 `tools/touched.js`: `help-screen` joins the page's files, and `src/pictures/guide.js` asks for
 `page` and no more (unknown, it would ask for every check).
 
-### Part 2: the seven lessons there are not
+### Part 2: the eight lessons there are not
 
 Files: `src/pictures/mural.js`, `src/pictures/guide.js`, `tools/help.mjs`.
 
-`wheel`, `gem`, `exit`, `gift`, `flap`, `wants`, `jar`: each 46 by 34 or smaller, four moves, in
+`bucket`, `wheel`, `gem`, `exit`, `gift`, `flap`, `wants`, `jar` (eight: part 1 found the bucket had
+none): each 46 by 34 or smaller, four moves, in
 the palette, drawn as the others are (the figure, the stream, the arrows that are there), and
 showing the thing as its own picture in `src/pictures/` draws it. `wants` shows the three plates
 by `pen.plate`. The entries name them, and check 2 is tightened: every entry but STUCK? has a
@@ -267,3 +269,26 @@ What they change in the words is a change to `src/pictures/guide.js` alone.
 
 Seen as stills in headless Chromium alone: not moving, on no phone, in no Safari, with no real
 pad. Whether the words are friendly, and whether a lesson is understood, no check can say.
+
+## As built
+
+**Part 1, 2026-12-04.** `node tools/help.mjs` holds its seven checks (29 kinds, 25 covered and 4
+silent; 22 lessons and 121 moves; 58 lines, the longest 70; 44 pages drawn). Check 1 was seen to
+fail with the tipper's entry cut out, check 3 with a lower-case line and with a line of 73. What
+the code did not bear out of the draft words, and what was done:
+
+- The bucket has no wall picture: `weight` is ice on the scales. Part 2 draws eight, not seven.
+- A lift rises only with the player on it (`src/parts/lift.js`): the well's words say so.
+- Every one of the 27 levels has exactly one golden gem, and not every one is well hidden: it
+  "takes finding".
+- The way out is a doorway marked EXIT. The keel carries a body that holds neither left nor
+  right, along and down and never up.
+- The flap's heading is `FLAPS`, in the plural: `tools/rules.mjs` keeps the hatch tile's old
+  name, that word in capitals and the singular, out of every file.
+- The pad and a phone have no restart in play: their words send the player to the pause. Water
+  comes back to its tank "except in bonus levels", and a bonus level's medal is by its score.
+- On the pause the entry is at 6, 50 and not the top left, where the fuel and the gems are read.
+- On a desk the foot says how the page is turned and left.
+- `tools/settings.mjs` gave H to the down burn in an older check: it gives J now.
+
+Looked at as stills in dry mode at 960 by 540 (the title and pages 1 and 6).
