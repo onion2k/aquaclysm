@@ -6,6 +6,7 @@
 // for is said by its kind's effect, in `src/effects/`.
 import { EFFECTS } from './effects/index.js';
 import { openScreen, screenKey, screenTouch } from './settings-screen.js';
+import { openHelp, helpKey, helpPad, helpTouch } from './help-screen.js';
 
 export const SHELL = {
   // How long the cleared screen stands before its buttons or keys are taken, in
@@ -165,6 +166,7 @@ export function createShell(state = 'title', levels = 1, chosen = 0, open = null
     s.state = next;
     s.since = 0;
     s.settings = null;
+    s.help = null;
     s.focus = 'grid';
     return true;
   };
@@ -186,9 +188,11 @@ export function createShell(state = 'title', levels = 1, chosen = 0, open = null
   // What a key asks for. The settings screen is told of every key, a Shift too, since one may be
   // given to a control.
   const answer = (code) => {
+    if (s.help) return helpKey(s.help, code);
     if (s.settings) return screenKey(s.settings, code);
     if (QUIET.test(code)) return null;
     if (code === 'KeyO' && (s.state === 'title' || s.state === 'paused')) return 'settings';
+    if (code === 'KeyH' && (s.state === 'title' || s.state === 'paused')) return 'help';
     if (code === 'KeyM') return 'mute';
     if (code === 'KeyF') return 'fullscreen';
     if (s.state === 'title') {
@@ -320,8 +324,13 @@ export function createShell(state = 'title', levels = 1, chosen = 0, open = null
     // stays what it was, so the game stays paused behind it and the title stays alive, and leaving
     // it is going back to that. `screen` opens it and `unscreen` leaves it.
     settings: null,
-    screen: () => (s.state === 'title' || s.state === 'paused') && !s.settings && !!(s.settings = openScreen(s.state, s.keyed || !coarse)),
+    screen: () => (s.state === 'title' || s.state === 'paused') && !s.settings && !s.help && !!(s.settings = openScreen(s.state, s.keyed || !coarse)),
     unscreen: () => !!s.settings && !(s.settings = null),
+    // The help screen, open over the title or the pause, or null, as the settings screen is, and never over it or it over the help: the state stays what it
+    // was, and leaving it is going back to that. `guide` opens it and `unguide` leaves it. It remembers nothing: it opens at the first page.
+    help: null,
+    guide: () => (s.state === 'title' || s.state === 'paused') && !s.settings && !s.help && !!(s.help = openHelp(s.state)),
+    unguide: () => !!s.help && !(s.help = null),
     // Whether the cleared screen has stood long enough for its buttons to be taken.
     get ready() {
       return (s.state !== 'cleared' && s.state !== 'curtain') || s.since >= SHELL.clearedHold;
@@ -335,8 +344,8 @@ export function createShell(state = 'title', levels = 1, chosen = 0, open = null
     // answers by saying what opens it); in play 'pause', 'restart' or 'note' (B marks a moment in the recording); on the pause 'resume',
     // 'restart' or 'menu'; on the cleared screen 'onward', 'again' or 'menu'; in the curtain 'skip' (Enter, Space or Escape, once it has stood
     // as long as the cleared screen's hold) and nothing else; 'settings' (O on the
-    // title or the pause), 'mute', 'fullscreen' or null; and while the settings screen is open, what
-    // it says a key means (`screenKey` in src/settings-screen.js). It changes nothing: the caller
+    // title or the pause), 'help' (H there), 'mute', 'fullscreen' or null; and while the settings screen is open, what
+    // it says a key means (`screenKey` in src/settings-screen.js, `helpKey` in src/help-screen.js for the help). It changes nothing: the caller
     // does what is asked.
     key(code) {
       if (typeof code !== 'string') return null;
@@ -349,9 +358,10 @@ export function createShell(state = 'title', levels = 1, chosen = 0, open = null
     // 'b', 'x', 'y', 'start' and 'select'. Start pauses and goes on. On the title the d-pad moves the
     // highlight and A or Start plays. On the pause A, B or Start go on, X starts again and Y goes back
     // to the menu. On the cleared screen A or Start is NEXT (AGAIN on the last level), X is AGAIN and
-    // B or Y is MENU. Select opens the settings where O would. In play RB marks a moment ('note') and the other buttons are controls,
+    // B or Y is MENU. Select opens the settings where O would and LB the help where H would. In play RB marks a moment ('note') and the other buttons are controls,
     // not the shell's.
     pad(button) {
+      if (s.help) return helpPad(s.help, button);
       if (s.settings) {
         // While a control waits for a key, B or Start stops it waiting and nothing else does anything:
         // a pad's button is not a key to give it.
@@ -361,6 +371,7 @@ export function createShell(state = 'title', levels = 1, chosen = 0, open = null
         return code ? answer(code) : null;
       }
       if (button === 'select') return s.state === 'title' || s.state === 'paused' ? 'settings' : null;
+      if (button === 'lb') return s.state === 'title' || s.state === 'paused' ? 'help' : null;
       if (s.state === 'playing') return button === 'start' ? 'pause' : button === 'rb' ? 'note' : null;
       if (s.state === 'paused') return button === 'a' || button === 'b' || button === 'start' ? 'resume' : button === 'x' ? 'restart' : button === 'y' ? 'menu' : null;
       if (s.state === 'title') return button === 'a' || button === 'start' || Object.hasOwn(PAD_MOVES, button) ? answer(PAD_KEYS[button] ?? 'Enter') : null;
@@ -371,16 +382,18 @@ export function createShell(state = 'title', levels = 1, chosen = 0, open = null
     // The same for a touch or a click: on a button of the page ('pause'), or on a button the readouts
     // drew: `{ level: i }`, a level on the title; `{ page: 1 }` or `{ page: -1 }`, the arrows that turn
     // the title's grid, which ask for 'pageOn' and 'pageBack'; `{ settings: 'open' }`, the way into the
-    // settings on the title and the pause; 'resume', 'restart', 'menu' and 'full' on the pause; 'next',
+    // settings on the title and the pause, `{ help: 'open' }` the way into the help; 'resume', 'restart', 'menu' and 'full' on the pause; 'next',
     // 'again' and 'menu' on the cleared screen. Anywhere else ('screen') is nothing. A level touched on
     // the title is chosen and started, or, if it is shut, chosen and answered with 'shut'; the caller
     // chooses it first, with `choose`, so the answer is for the level touched. While the settings
     // screen is open, a touch means what it says (`screenTouch`).
     touch(on) {
+      if (s.help) return helpTouch(s.help, on);
       if (s.settings) return screenTouch(s.settings, on);
       const st = s.state;
       if (on && typeof on === 'object') {
         if (on.settings === 'open') return st === 'title' || st === 'paused' ? 'settings' : null;
+        if (on.help === 'open') return st === 'title' || st === 'paused' ? 'help' : null;
         if (Number.isInteger(on.level)) return st === 'title' ? (s.isOpen(on.level) ? 'start' : 'shut') : null;
         if (on.section === true) return st === 'title' && s.hasBonus ? 'section' : null;
         if (on.page === 1 || on.page === -1) return st === 'title' ? (on.page > 0 ? 'pageOn' : 'pageBack') : null;

@@ -16,6 +16,7 @@
 // names no key itself. They are kept to whole pixels in the palette, as everything in the level is.
 import { C, LIQUID } from '../palette.js';
 import { sprite, seen, around, wantsPlate } from './common.js';
+import { GEM, GEM_KEY, GOLD, GOLD_KEY } from './gem.js';
 
 // The picture's own numbers, lent to `DRAW` in src/draw.js. `muralRate` is how many moves of a
 // picture are played a second while it matters.
@@ -124,6 +125,24 @@ function figure(p, pose, x, y, flip = false) {
 // A run of dots, the way a thing went.
 const trail = (p, points, colour = C.steel) => points.forEach(([x, y]) => p.rect(x, y, 1, 1, colour));
 
+// <lessons-helpers>
+// Shared by the lessons of the help screen: a pulley, a spark, the twin burner and its plinth as the gift's picture draws them, a stream, a pool.
+const PULLEY = ['.XXX.', 'X...X', 'X.W.X', 'X...X', '.XXX.'];
+const SPARK = ['.W.', 'WYW', '.W.'];
+const GIFT_KEY = { W: C.white, L: C.silver, S: C.steel, M: C.slate, Y: C.yellow, O: C.orange, R: C.red };
+const TWIN = ['.WL.WL.', '.LS.LS.', '.LS.LS.', '.SMSSM.', '.SM.SM.', '.YO.YO.', '..R..R.'];
+const PLINTH = ['LLLLLLLLLLL', 'SSSSSSSSSSS', '..MSSWSSM..', '..MSSSSSM..', '..MSWSSSM..', '..MSSSSSM..', '.MMMMMMMMM.', 'MMMMMMMMMMM'];
+const WANTS = ['water', 'yellow', 'green'];
+// A stream falling, its right edge lit; a pool of water, its top lit.
+const fall = (p, x, y0, y1, w = 2) => {
+  p.rect(x, y0, w, y1 - y0, C.sky);
+  p.rect(x + w - 1, y0, 1, y1 - y0, C.cyan);
+};
+const pool = (p, x, y, w, h) => {
+  p.rect(x, y, w, h, C.blue);
+  p.rect(x, y, w, 1, C.cyan);
+};
+// </lessons-helpers>
 // The pictures, each { w, h, moves, still, base(p), move(p, m) }: its size in pixels, how many
 // moves it plays while it matters, the move it rests on otherwise, what of it is painted once,
 // and what is drawn each frame for move `m`.
@@ -999,6 +1018,348 @@ export const PICTURES = {
       p.rect(40, 17, 6, 1, C.silver);
     },
   },
+  // <lessons>
+  // A bucket: the stream falls into it, it fills and sinks on its rope over the pulleys, and the gate at the rope's other end is hauled up, and the
+  // figure walks through.
+  bucket: {
+    w: 46,
+    h: 34,
+    moves: 4,
+    still: 3,
+    base(p) {
+      ground(p, 2, 31, 42);
+      // The spout the stream comes from, and the beam the pulleys hang from.
+      p.rect(3, 1, 8, 2, C.steel);
+      p.rect(14, 1, 25, 1, C.steel);
+      // The pulleys, and the rope over the top of both.
+      p.spr(PULLEY, 14, 3, { X: C.silver, W: C.white });
+      p.spr(PULLEY, 34, 3, { X: C.silver, W: C.white });
+      p.rect(16, 3, 19, 1, C.orange);
+      // The gate's posts and the lintel over its way.
+      p.rect(33, 8, 1, 23, C.steel);
+      p.rect(42, 8, 1, 23, C.steel);
+    },
+    move(p, m) {
+      const sink = [0, 0, 5, 9][m];
+      const top = 12 + sink;
+      const fill = [1, 4, 6, 6][m];
+      // The stream, down into the bucket until it is full and has sunk.
+      if (m < 3) fall(p, 6, 3, top + 7 - fill, 2);
+      // The bucket, staves bound by a hoop, and the water in it.
+      p.rect(3, top, 1, 8, C.silver);
+      p.rect(14, top, 1, 8, C.silver);
+      p.rect(3, top + 7, 12, 1, C.silver);
+      p.rect(3, top + 3, 12, 1, C.steel);
+      pool(p, 4, top + 7 - fill, 10, fill);
+      // The rope from the left pulley to the bucket, and from the right one to the gate.
+      p.rect(14, 5, 1, top - 5, C.orange);
+      const rise = [0, 0, 5, 9][m];
+      const gate = 17 - rise;
+      p.rect(38, 5, 1, gate - 5, C.orange);
+      // The gate: bars, a cross-bar and a bright lintel edge, hung from the rope.
+      for (let x = 34; x < 42; x += 2) p.rect(x, gate, 1, 14, C.silver);
+      p.rect(34, gate + 2, 8, 1, C.steel);
+      p.rect(34, gate, 8, 1, C.silver);
+      if (m === 3) {
+        figure(p, 'stand', 35, 23);
+        trail(p, [[29, 25], [27, 25], [30, 28], [28, 28]], C.steel);
+      } else figure(p, 'stand', [20, 20, 24][m], 23);
+    },
+  },
+  // A waterwheel: a stream falls onto it, it turns (its spokes and the dot on its rim go round), and the door its shaft winds comes up.
+  wheel: {
+    w: 46,
+    h: 34,
+    moves: 4,
+    still: 3,
+    base(p) {
+      ground(p, 2, 31, 42);
+      p.rect(9, 1, 11, 2, C.steel);
+      // The wheel's stand, and the door's posts and lintel.
+      p.rect(13, 25, 2, 6, C.steel);
+      p.rect(11, 29, 6, 2, C.steel);
+      p.rect(30, 6, 1, 25, C.steel);
+      p.rect(41, 6, 1, 25, C.steel);
+      p.rect(30, 5, 12, 2, C.steel);
+      p.rect(30, 5, 12, 1, C.silver);
+    },
+    move(p, m) {
+      fall(p, 13, 3, 14, 3);
+      // The spray either side of the wheel and the water falling off it.
+      p.rect(9, 11, 1, 1, C.sky);
+      p.rect(18, 11, 1, 1, C.sky);
+      p.rect(8, 22, 1, 7, C.sky);
+      p.rect(20, 22, 1, 7, C.sky);
+      // The wheel, a turn of an eighth a move once the water is on it.
+      const t = m;
+      p.spr(ROUND11, 9, 14, C.red);
+      const spokes = t % 2 ? [[10, 15], [11, 16], [12, 17], [13, 18], [15, 20], [16, 21], [17, 22], [18, 23], [18, 15], [17, 16], [16, 17], [15, 18], [13, 20], [12, 21], [11, 22], [10, 23]] : [[14, 15, 1, 9], [10, 19, 9, 1]];
+      if (t % 2) trail(p, spokes, C.orange);
+      else for (const [x, y, w, h] of spokes) p.rect(x, y, w, h, C.orange);
+      p.rect(14, 19, 1, 1, C.white);
+      const dot = [[14, 14], [18, 16], [19, 19], [18, 22]][t];
+      p.rect(dot[0], dot[1], 2, 2, C.yellow);
+      // The shaft to the winder at the door, its marks moving along it with the turn.
+      for (let x = 21 + (t % 2); x < 29; x += 2) p.rect(x, 19, 1, 1, C.silver);
+      p.rect(27, 15, 3, 9, C.steel);
+      p.rect(28, 17, 1, 5, m > 0 ? C.yellow : C.night);
+      // The door, wound up into its lintel as far as the winder has turned.
+      const open = [0, 0, 11, 19][m];
+      for (let x = 31; x < 41; x += 2) p.rect(x, 7, 1, 24 - open, C.silver);
+      p.rect(31, 7, 10, 1, C.steel);
+      p.rect(31, 6 + 24 - open, 10, 1, C.steel);
+    },
+  },
+  // Gems: the figure flies up to one and takes it, in a burst; beside it a golden one, bigger, in the warm colours and set about with sparks.
+  gem: {
+    w: 46,
+    h: 34,
+    moves: 4,
+    still: 3,
+    base(p) {
+      ground(p, 2, 28, 14);
+    },
+    move(p, m) {
+      if (m < 2) p.spr(GEM, 24, 9, GEM_KEY);
+      if (m === 2) p.spr(BURST, 24, 8);
+      // The golden gem, with sparks that keep going round it.
+      p.spr(GOLD, 32, 9, GOLD_KEY);
+      const sparks = [[[31, 8], [42, 16]], [[42, 9], [31, 17]], [[31, 18], [42, 8]], [[42, 17], [31, 9]]][m];
+      for (const [x, y] of sparks) p.spr(SPARK, x - 1, y - 1, KEY);
+      if (m === 0) {
+        figure(p, 'stand', 4, 20);
+        trail(p, [[13, 17], [15, 14], [18, 12], [21, 11]], C.steel);
+      }
+      if (m === 1) {
+        figure(p, 'fly', 11, 12);
+        trail(p, [[13, 22], [12, 24], [11, 26]], C.steel);
+      }
+      if (m >= 2) figure(p, 'fly', 17, 8);
+      // What it is worth: the gem counted, in the corner.
+      if (m === 3) {
+        p.spr(GEM, 3, 3, GEM_KEY);
+        p.rect(11, 5, 4, 1, C.white);
+        p.rect(12, 4, 1, 3, C.white);
+      }
+    },
+  },
+  // The way out: a doorway with the lettering over it the game puts there, walked to and gone through.
+  exit: {
+    w: 46,
+    h: 34,
+    moves: 4,
+    still: 3,
+    base(p) {
+      ground(p, 2, 29, 42);
+      // EXIT, as the game letters it over the doorway, in lime.
+      const word = [['XXX', 'X..', 'XXX', 'X..', 'XXX'], ['X.X', 'X.X', '.X.', 'X.X', 'X.X'], ['XXX', '.X.', '.X.', '.X.', 'XXX'], ['XXX', '.X.', '.X.', '.X.', '.X.']];
+      word.forEach((g, i) => p.spr(g, 28 + i * 4, 3, { X: C.lime }));
+    },
+    move(p, m) {
+      // The doorway: green, its dark inside, its top edge lit; and blazing once it is gone through.
+      p.rect(27, 10, 16, 19, C.green);
+      p.rect(30, 13, 10, 16, m === 3 ? C.green : C.night);
+      p.rect(27, 10, 16, 1, C.lime);
+      if (m === 3) {
+        p.rect(31, 14, 8, 14, C.lime);
+        trail(p, [[33, 16], [37, 18], [35, 21], [32, 24], [38, 25], [34, 27]], C.white);
+        trail(p, [[25, 12], [25, 19], [45, 14], [44, 22]], C.lime);
+      }
+      if (m === 0) {
+        figure(p, 'stand', 4, 21);
+        p.spr(RIGHT, 14, 23);
+      }
+      if (m === 1) {
+        figure(p, 'stand', 17, 21);
+        trail(p, [[12, 23], [10, 23], [13, 26], [11, 26]], C.steel);
+      }
+      if (m === 2) figure(p, 'stand', 31, 21);
+    },
+  },
+  // A gift: it waits on its plinth, the figure flies to it and touches it, and it is theirs; and now they fly higher than they did.
+  gift: {
+    w: 46,
+    h: 34,
+    moves: 4,
+    still: 3,
+    base(p) {
+      ground(p, 2, 31, 42);
+      // The plinth, a cap of plate on a riveted column.
+      p.spr(PLINTH, 29, 23, GIFT_KEY);
+    },
+    move(p, m) {
+      if (m < 2) p.spr(TWIN, 31, 12 + m, GIFT_KEY);
+      if (m === 0) figure(p, 'stand', 8, 23);
+      if (m === 1) {
+        figure(p, 'fly', 21, 15);
+        trail(p, [[11, 22], [13, 20], [16, 18], [19, 16]], C.steel);
+      }
+      if (m === 2) {
+        p.spr(BURST, 30, 11);
+        figure(p, 'fly', 21, 15);
+      }
+      if (m === 3) {
+        // Where they got to before is marked, and they are over it, on a longer flame.
+        for (let x = 5; x < 30; x += 2) p.rect(x, 15, 1, 1, C.steel);
+        figure(p, 'fly', 12, 2);
+        p.spr(UP, 24, 4);
+        p.spr(TWIN, 36, 4, GIFT_KEY);
+      }
+    },
+  },
+  // A flap: the fall lands on its plate and is sent left; the lever is thrown, the flap swings over, and the fall goes right.
+  flap: {
+    w: 46,
+    h: 34,
+    moves: 4,
+    still: 3,
+    base(p) {
+      ground(p, 2, 31, 42);
+      p.rect(18, 1, 9, 2, C.steel);
+      // The two basins the fall may go to, and the lever's footing between them.
+      for (const x of [2, 32]) {
+        p.rect(x, 24, 1, 7, C.steel);
+        p.rect(x + 11, 24, 1, 7, C.steel);
+      }
+      p.rect(24, 28, 6, 3, C.slate);
+    },
+    move(p, m) {
+      const water = (x, h) => h && pool(p, x + 1, 30 - h, 10, h);
+      water(2, [3, 6, 6, 6][m]);
+      water(32, [0, 0, 2, 6][m]);
+      // The lever, over from left to right, and the lamps along its wire to the flap's hinge.
+      const lean = [-1, 0, 1, 1][m];
+      for (let i = 0; i < 6; i++) p.rect(26 + lean * Math.floor((i + 1) / 2), 27 - i, 1, 1, C.steel);
+      p.rect(25 + lean * 3, 21, 2, 2, m >= 2 ? C.lime : C.red);
+      trail(p, [[29, 24], [30, 21], [30, 18], [29, 15], [27, 12], [25, 10]], m >= 2 ? C.lime : C.steel);
+      // The stream onto the hinge, and the plate hung from it: left, hanging, then right.
+      fall(p, 21, 3, 9, 2);
+      const plate = (dir) => {
+        for (let k = 0; k < 11; k++) {
+          p.rect(22 + dir * k, 10 + Math.floor(k * 0.55), 1, 2, C.silver);
+          p.rect(22 + dir * k, 11 + Math.floor(k * 0.55), 1, 1, C.steel);
+          if (k) p.rect(22 + dir * k, 9 + Math.floor(k * 0.55), 1, 1, C.sky);
+        }
+        p.rect(22 + dir * 10, 15, 1, 1, C.yellow);
+      };
+      if (m === 1) {
+        p.rect(21, 10, 2, 10, C.silver);
+        p.rect(21, 18, 2, 2, C.yellow);
+        trail(p, [[20, 21], [24, 22]], C.sky);
+      } else plate(m === 0 ? -1 : 1);
+      p.rect(21, 8, 3, 3, C.white);
+      p.rect(22, 9, 1, 1, C.steel);
+      // The fall off the plate's tip, into the basin it is sent to.
+      if (m === 0) fall(p, 11, 15, 30 - 3, 2);
+      if (m === 2) fall(p, 32, 15, 30 - 2, 2);
+      if (m === 3) fall(p, 32, 15, 30 - 6, 2);
+      figure(p, 'stand', [15, 17, 18, 18][m], 23);
+    },
+  },
+  // Plates: three vessels, each wearing the plate of the one liquid it wants, and one liquid at a time falling; only the vessel whose plate is that
+  // liquid's takes it, and the others let it splash off.
+  wants: {
+    w: 46,
+    h: 34,
+    moves: 4,
+    still: 3,
+    base(p) {
+      WANTS.forEach((w, i) => {
+        const x = 2 + i * 15;
+        p.rect(x + 3, 1, 6, 2, C.steel);
+        p.rect(x, 12, 1, 10, C.silver);
+        p.rect(x + 11, 12, 1, 10, C.silver);
+        p.rect(x, 21, 12, 1, C.silver);
+        p.plate(w, x + 1, 23);
+      });
+    },
+    move(p, m) {
+      WANTS.forEach((w, i) => {
+        const x = 2 + i * 15;
+        const liquid = LIQUID[w];
+        // What is in it by now: its own, once it has fallen, and all of them together in the last move.
+        const fill = m === 3 ? 8 : i < m ? 4 : i === m ? 4 : 0;
+        if (m === 3 || i <= m) {
+          p.rect(x + 1, 21 - fill, 10, fill, liquid.deep);
+          p.rect(x + 1, 21 - fill, 10, 1, liquid.band);
+        }
+        // The liquid that is falling: onto every vessel, taken by the one that wants it, thrown off by the others.
+        const falling = m === 3 ? w : WANTS[m];
+        const mine = falling === w;
+        if (m < 3 || mine) {
+          const to = mine ? 21 - fill : 11;
+          p.rect(x + 5, 3, 2, to - 3, LIQUID[falling].body);
+          if (!mine) {
+            p.rect(x + 2, 10, 1, 1, LIQUID[falling].body);
+            p.rect(x + 9, 10, 1, 1, LIQUID[falling].body);
+            p.rect(x + 1, 8, 1, 1, LIQUID[falling].body);
+            p.rect(x + 10, 8, 1, 1, LIQUID[falling].body);
+          }
+        }
+      });
+    },
+  },
+  // A bonus level's jar: one tankful falls, some of it into a funnel and the glass jar under it and the rest past it and away, and the jar's level,
+  // and the gauge's beside it, rise to the share that was caught.
+  jar: {
+    w: 46,
+    h: 34,
+    moves: 4,
+    still: 3,
+    base(p) {
+      ground(p, 2, 31, 42);
+      // The tank, its mouth in the floor of it.
+      p.rect(2, 1, 20, 1, C.steel);
+      p.rect(2, 1, 1, 6, C.steel);
+      p.rect(21, 1, 1, 6, C.steel);
+      p.rect(2, 6, 7, 1, C.steel);
+      p.rect(19, 6, 3, 1, C.steel);
+      // The funnel, stepped metal, and the jar, glass in a frame.
+      p.rect(3, 12, 12, 1, C.silver);
+      for (let i = 0; i < 4; i++) {
+        p.rect(4 + i, 13 + i, 2, 1, C.steel);
+        p.rect(12 - i, 13 + i, 2, 1, C.steel);
+      }
+      p.rect(7, 16, 1, 2, C.steel);
+      p.rect(10, 16, 1, 2, C.steel);
+      p.rect(5, 18, 1, 13, C.silver);
+      p.rect(12, 18, 1, 13, C.silver);
+      p.rect(5, 30, 8, 1, C.silver);
+      p.rect(6, 19, 1, 6, C.white);
+      // The drain the rest runs away to.
+      p.rect(26, 30, 5, 2, C.night);
+      // The gauge: a staff with its marks, a dark channel the share fills.
+      p.rect(34, 5, 7, 26, C.slate);
+      p.rect(35, 6, 5, 24, C.night);
+      for (let y = 6; y < 30; y += 6) p.rect(41, y, 3, 1, y === 6 ? C.red : C.silver);
+    },
+    move(p, m) {
+      const tank = [4, 3, 1, 0][m];
+      if (tank) pool(p, 3, 6 - tank, 18, tank);
+      // The tankful falling: part into the funnel, and part past it down to the floor and along it to the drain.
+      if (m < 3) {
+        fall(p, 9, 7, 12, 10);
+        trail(p, [[14, 10], [20, 11], [15, 9]], C.sky);
+        p.rect(15, 12, 4, 18, C.sky);
+        p.rect(18, 12, 1, 18, C.cyan);
+      }
+      p.rect(19, 29, 7, 2, C.sky);
+      if (m === 3) p.rect(15, 29, 11, 2, C.sky);
+      // The jar and the gauge fill together.
+      const jar = [0, 4, 8, 9][m];
+      if (jar) {
+        p.rect(6, 29 - jar, 6, jar + 1, C.blue);
+        p.rect(6, 29 - jar, 6, 1, C.cyan);
+        p.rect(7, 15, 3, 3, C.sky);
+      }
+      const share = jar * 2;
+      if (share) {
+        p.rect(35, 30 - share, 5, share, C.yellow);
+        p.rect(35, 30 - share, 5, 1, C.white);
+      }
+    },
+  },
+  // </lessons>
   down: downBy('keys', burning),
   downPad: downBy('pad', burning),
   downThumbs: downBy('thumbs', burning),
@@ -1230,6 +1591,10 @@ function plaque(p, w, h) {
   p.rect(w - 1, 0, 1, h, C.slate);
   for (const [x, y] of [[1, 1], [w - 2, 1], [1, h - 2], [w - 2, h - 2]]) p.rect(x, y, 1, 1, C.steel);
 }
+
+// What the help screen draws a lesson with (`drawLesson` in src/pictures/guide.js): the pen, the plaque, which picture a name and a way of working the
+// controls give, the rows of the lessons that are shown three ways, and the picture's numbers.
+export { pen, plaque, pictureOf, WAYS, PICTURE };
 
 export default {
   knobs: { picture: PICTURE },

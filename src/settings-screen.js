@@ -75,6 +75,7 @@ const REFUSED = {
   KeyF: 'F IS FULLSCREEN',
   KeyN: 'N GOES ON TO THE NEXT LEVEL',
   KeyB: 'B MARKS A MOMENT IN THE RECORDING',
+  KeyH: 'H OPENS THE HELP',
   Enter: 'ENTER CHOOSES',
   NumpadEnter: 'ENTER CHOOSES',
   last: 'IT WOULD LEAVE ANOTHER CONTROL NO KEY',
@@ -191,7 +192,7 @@ export function screenTouch(screen, on) {
 }
 
 // A plate a button is drawn on: dark, a slate rim and a lit top edge.
-function button(ctx, x, y, w, h, lit) {
+export function button(ctx, x, y, w, h, lit) {
   ctx.fillStyle = lit ? C.deep : see(C.pitch, 0.86);
   ctx.fillRect(x, y, w, h);
   ctx.fillStyle = lit ? C.yellow : C.slate;
@@ -208,11 +209,14 @@ function pointer(ctx, x, y, color) {
 }
 
 // A tap target `{ on, x, y, w, h }` round what was drawn at x, y, w, h, reaching `L.reach` beyond it.
-const target = (on, x, y, w, h, L = SCREEN) => ({ on, x: x - L.reach, y: y - L.reach, w: w + L.reach * 2, h: h + L.reach * 2 });
+export const target = (on, x, y, w, h, L = SCREEN) => ({ on, x: x - L.reach, y: y - L.reach, w: w + L.reach * 2, h: h + L.reach * 2 });
 // How far down a plate of this height a line of text sits, to be in its middle.
-const middle = (h) => Math.floor((h - 5) / 2);
+export const middle = (h) => Math.floor((h - 5) / 2);
 // The screen's look for this pointer.
 const layout = (touch) => (touch ? SCREEN_TOUCH : SCREEN);
+
+// How wide the entry that opens the screen is, so that another can be drawn beside it.
+export const entryWidth = (touch) => Math.max(layout(touch).plateW, textWidth(touch ? 'SETTINGS' : 'O  SETTINGS') + 10);
 
 // The entry that opens the screen, drawn on the title and the pause where they say: a small
 // plate reading SETTINGS, with the key that opens it on a desk. Records where it is to be touched.

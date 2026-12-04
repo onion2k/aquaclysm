@@ -15,6 +15,8 @@
 //   - Start pauses and goes on; the title's grid is worked by the d-pad (across a column, down a row)
 //     and A; the pause by A or B (on), X (restart) and Y (the menu); the cleared screen by A (next),
 //     X (again) and B (the menu); the settings screen by the d-pad, A and B; and Select opens the settings
+//   - LB opens the help on the title and on the pause, the d-pad turns its pages (held at the first), B leaves it for
+//     the screen it came from with the game's clock where it was, and LB in play does nothing
 //   - the first press on a pad is the first touch, which may start the sound
 //   - the pad rumbles for what a phone buzzes for, by the motion setting, and not at all with still
 //
@@ -73,6 +75,7 @@ const B = 1;
 const X = 2;
 const Y = 3;
 const LT = 6;
+const LB = 4;
 const RB = 5;
 const RT = 7;
 const SELECT = 8;
@@ -306,6 +309,32 @@ console.log('-- the screens, by pad');
   await tap(B);
   s = await at();
   check('B goes back to the title, which is not started', !s.settings.open && s.state === 'title' && s.settings.sound === 'on');
+  // The help: LB opens it where H would, the d-pad turns its pages, B leaves it.
+  const help = () => read(() => ({ ...sluice.help, state: sluice.shell.state, chosen: sluice.title.chosen, time: sluice.game.time, held: ['left', 'right', 'jet', 'down', 'place'].filter((k) => sluice.held[k]).join('+') || 'nothing' }));
+  await tap(LB);
+  let h = await help();
+  check('LB on the title opens the help at its first page, over the title, and starts nothing', h.open && h.page === 0 && h.from === 'title' && h.state === 'title', JSON.stringify(h));
+  await tap(LEFT);
+  h = await help();
+  check('the d-pad left on the first page is held there', h.open && h.page === 0, JSON.stringify(h));
+  await tap(RIGHT);
+  await tap(RIGHT);
+  h = await help();
+  check('the d-pad right turns the page on, once for a press', h.open && h.page === 2, JSON.stringify(h));
+  await tap(LEFT);
+  h = await help();
+  check('the d-pad left turns it back', h.open && h.page === 1, JSON.stringify(h));
+  await tap(A);
+  await tap(DOWN);
+  h = await help();
+  check('A and the d-pad down do nothing on it: it is not started, the chosen level is where it was', h.open && h.page === 1 && h.state === 'title' && h.chosen === 0, JSON.stringify(h));
+  await tap(B);
+  h = await help();
+  check('B leaves it for the title, which is not started', !h.open && h.page === null && h.state === 'title' && h.chosen === 0, JSON.stringify(h));
+  await tap(LB);
+  await tap(LB);
+  h = await help();
+  check('LB while it is open goes back as B does', !h.open && h.state === 'title', JSON.stringify(h));
   await tap(A);
   s = await at();
   check('A on an open level starts it', s.state === 'playing' && s.level === 'one', JSON.stringify({ state: s.state, level: s.level }));
@@ -319,6 +348,26 @@ console.log('-- the screens, by pad');
   await tap(B);
   s = await at();
   check('B on the pause goes on', s.state === 'playing');
+  await tool.waitGame(0.6);
+  await tap(LB);
+  h = await help();
+  check('LB in play does nothing: no help, still playing, nothing held', !h.open && h.state === 'playing' && h.held === 'nothing', JSON.stringify(h));
+  await tap(START);
+  const stoodAt = (await help()).time;
+  await tap(LB);
+  h = await help();
+  check('LB on the pause opens the help over it, the game still paused', h.open && h.page === 0 && h.from === 'paused' && h.state === 'paused', JSON.stringify(h));
+  await tap(RIGHT);
+  await tap(START);
+  h = await help();
+  check("Start leaves it for the pause, which is not resumed, the game's clock where it was", !h.open && h.state === 'paused' && h.time === stoodAt, `${JSON.stringify(h)} from ${stoodAt}`);
+  await tap(LB);
+  await tap(B);
+  h = await help();
+  check('B leaves it for the pause, which is not resumed', !h.open && h.state === 'paused' && h.time === stoodAt, JSON.stringify(h));
+  await tap(B);
+  s = await at();
+  check('and B on the pause goes on', s.state === 'playing');
   await tool.waitGame(0.6);
   await tap(START);
   await tap(X);

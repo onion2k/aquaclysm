@@ -26,6 +26,7 @@ import { createShell, createGovernor, createSplits, splitDelta, medalFor, medalF
 import { createRecorder, createGhost, drawGhost } from './ghost.js';
 import { createRecording } from './record.js';
 import { controlsShown } from './settings-screen.js';
+import { PAGES } from './help-screen.js';
 import { loadSettings, saveSettings, putBack, nextChoice, withChoice, withKey, motionOf, pictureOf, asksReducedMotion } from './settings.js';
 import { T } from './tuning.js';
 import { LOAD, createLoading, holdFrom } from './loading.js';
@@ -373,9 +374,9 @@ function act(what) {
   const was = shell.state;
   const chosen = () => entryAt().id;
   // The highlight moved on the title: the level chosen is the one shown behind it.
-  if (what && typeof what === 'object' && Number.isInteger(what.choose) && !shell.settings) {
+  if (what && typeof what === 'object' && Number.isInteger(what.choose) && !shell.settings && !shell.help) {
     if (shell.choose(what.choose)) switchLevel(chosen());
-  } else if (what && typeof what === 'object' && typeof what.focus === 'string' && !shell.settings) {
+  } else if (what && typeof what === 'object' && typeof what.focus === 'string' && !shell.settings && !shell.help) {
     // The key highlight moved to the section's button or back to the grid.
     shell.setFocus(what.focus);
   } else if (what === 'section') {
@@ -409,9 +410,13 @@ function act(what) {
   else if (what === 'mute') useSettings(withChoice(settings, 'sound', muted ? 'on' : 'off'));
   else if (what === 'fullscreen') toggleFullscreen();
   else if (what === 'settings') shell.screen();
-  else if (what === 'back') shell.unscreen();
+  else if (what === 'help') shell.guide();
+  else if (what === 'back') shell.help ? shell.unguide() : shell.unscreen();
   else if (what === 'putBack') useSettings(putBack(store(), { reducedMotion: asksReducedMotion() }), false);
-  else if (what && typeof what === 'object' && shell.settings) {
+  else if (what && typeof what === 'object' && shell.help) {
+    // What the help screen asked for: the page turned.
+    if (what.help) Object.assign(shell.help, what.help);
+  } else if (what && typeof what === 'object' && shell.settings) {
     // What the settings screen asked for: a line chosen, a setting moved on or set.
     if (Number.isInteger(what.line)) shell.settings.line = what.line;
     else if (what.screen) Object.assign(shell.settings, what.screen);
@@ -427,6 +432,7 @@ function act(what) {
   quieten();
   document.body.dataset.shell = shell.state;
   document.body.dataset.settings = shell.settings ? 'open' : '';
+  document.body.dataset.help = shell.help ? 'open' : '';
   // The recording is told of a pause and of the going on, and posted at a pause: it is where a
   // player stops, and a tab left paused may never be played again.
   if (shell.state === 'paused' && was !== 'paused') {
@@ -487,7 +493,7 @@ const input = createInput({
     const target = on === 'screen' ? touched : null;
     touched = null;
     // A touch lifted on a screen other than the one it went down on is not a tap on it.
-    if (on === 'screen' && pressedOn !== `${shell.state}${!!shell.settings}`) return;
+    if (on === 'screen' && pressedOn !== `${shell.state}${!!shell.settings}${!!shell.help}`) return;
     if (target && Number.isInteger(target.level) && shell.state === 'title' && shell.choose(target.level)) switchLevel(entryAt().id);
     // A thumb on the section's button is not a key on it: the highlight stays with the grid.
     if (target?.section === true) shell.setFocus('grid');
@@ -582,7 +588,7 @@ addEventListener(
     const x = ((e.clientX - box.left) / box.width) * layers.hud.width;
     const y = ((e.clientY - box.top) / box.height) * layers.hud.height;
     touched = targets.find((t) => x >= t.x && x < t.x + t.w && y >= t.y && y < t.y + t.h)?.on ?? null;
-    pressedOn = `${shell.state}${!!shell.settings}`;
+    pressedOn = `${shell.state}${!!shell.settings}${!!shell.help}`;
   },
   { capture: true },
 );
@@ -850,6 +856,10 @@ function ui() {
     motion,
     // The settings screen, when it is open: the line chosen, the settings, the tier the post pass is at.
     settings: shell.settings && { ...shell.settings, values: settings, quality },
+    // The help screen, when it is open: the page and where it was opened from; and what the walls are handed of the controls, so that its lessons and its
+    // words are those of the way the player is playing.
+    help: shell.help && { ...shell.help },
+    controls: controlsShown(input.last, settings.keys),
   };
 }
 
@@ -1187,6 +1197,10 @@ const testApi = {
   // the flashes, how far under, and the motion the wobble and colour split under water are given (`{ shake, flash, wet, motion }`, worked out with no post pass too).
   get settings() {
     return { ...settings, open: !!shell.settings, line: shell.settings?.line ?? null, from: shell.settings?.from ?? null, controls: shell.settings?.controls ?? null, shown: shell.settings?.keys ?? null, motionShown: camera.motion };
+  },
+  // The help screen: whether it is open, the page it is at, how many pages there are and where it was opened from (null when it is not).
+  get help() {
+    return { open: !!shell.help, page: shell.help?.page ?? null, pages: PAGES, from: shell.help?.from ?? null };
   },
   get passed() {
     return { ...passed };
