@@ -441,7 +441,7 @@ function stages(gems) {
     { name: 'start', worked: [], reach: ['valve1', c[1], t[1], ...at(0)], not: [c[2], t[2], c[3], t[3], c[4], t[4], c[5], t[5], terrace, foot, alcove, 'exit', ...later(0)] },
     { name: 'the first vine grown', worked: W1, reach: [c[2], 'valve2', ...at(1)], not: [c[3], t[3], c[4], t[4], c[5], t[5], terrace, foot, alcove, 'exit', ...later(1)] },
     { name: 'the second lock filled', worked: W2, reach: [c[3], 'valve3', ...at(2)], not: [c[4], t[4], c[5], t[5], terrace, foot, alcove, 'exit', ...later(2)] },
-    { name: 'the third lift raised', hint: [{ id: 'valve3' }, { id: 'plug3' }], worked: W3, reach: [c[4], 'valve4', ...at(3)], not: [c[5], t[5], terrace, foot, alcove, 'exit', ...later(3)] },
+    { name: 'the third lift raised', hint: [{ id: 'valve3' }, { id: 'plug3' }, { id: 'well3', share: 0.25 }], worked: W3, reach: [c[4], 'valve4', ...at(3)], not: [c[5], t[5], terrace, foot, alcove, 'exit', ...later(3)] },
     { name: 'the fountain on', hint: [{ id: 'valve4' }, { id: 'valveY4' }, { id: 'fountain4' }, { id: 'wheel4' }], worked: W4, reach: [c[5], 'valve5', ...at(4)], not: [terrace, foot, alcove, 'exit', ...later(4)] },
     { name: 'the needle up', worked: W5, reach: [terrace, 'valveG', ...at(5)], not: [foot, alcove, 'exit', ...later(5)] },
     { name: 'the golden gem', aside: true, worked: W3, reach: [chamber, ...gold], not: [] },

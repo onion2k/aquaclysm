@@ -368,10 +368,10 @@ function stages(gems) {
     // under the water (its `out` rises), and nothing past the door is got to while it is shut.
     { name: 'the plug', worked: WATER, from: rim, reach: ['lid', 'gem5'], not: [pastDoor1, 'valve', ...later(2)] },
     // The basin run down through the wheel and the door open: on to the foot of the shaft, and not up it.
-    { name: 'the basin drained, the door open', hint: [{ id: 'wheel1' }], worked: DRAINED, from: grate, reach: [pastDoor1, shaftFoot, 'valve', 'gem6', 'gem7'], not: [ledge, chamber, ...later(3)] },
+    { name: 'the basin drained, the door open', hint: [{ id: 'lid', share: 0.25 }, { id: 'wheel1' }], worked: DRAINED, from: grate, reach: [pastDoor1, shaftFoot, 'valve', 'gem6', 'gem7'], not: [ledge, chamber, ...later(3)] },
     // Beat 4, the shaft flooded from the valve: up it to the ledge, through the window into the
     // chamber, and on to the deep; but not past the last door while the deep is full.
-    { name: 'the shaft flooded', hint: [{ id: 'valve' }], worked: FLOODED, from: foot, reach: [ledge, chamber, highCorridor, deepRoom, 'lid2', ...at(4)], not: [pastDoor2, 'exit', ...later(4)] },
+    { name: 'the shaft flooded', hint: [{ id: 'valve' }, { id: 'flood', share: 0.25 }], worked: FLOODED, from: foot, reach: [ledge, chamber, highCorridor, deepRoom, 'lid2', ...at(4)], not: [pastDoor2, 'exit', ...later(4)] },
     // The route for the quick: from on the ice in the high corridor's floor, the deep is reached (a
     // burn down through it drops straight in; the walk round goes on to the corridor's end and back).
     { name: 'the route for the quick', aside: true, worked: FLOODED, from: onIce, reach: [deepRoom], not: [pastDoor2] },
@@ -381,7 +381,7 @@ function stages(gems) {
     { name: 'the deep', worked: FLOODED, from: surface, reach: ['lid2', 'gem10', 'gem11', deepRoom], not: [pastDoor2, 'exit'] },
     // The lid burnt and the deep run out through the last wheel, the door not yet open: from its
     // floor, up its side by the overhangs, and not out.
-    { name: 'the deep drained', hint: [], worked: EMPTIED, from: deepFloor, reach: [overDeep, highCorridor], not: [pastDoor2, 'exit'] },
+    { name: 'the deep drained', hint: [{ id: 'lid2', share: 0.25 }], worked: EMPTIED, from: deepFloor, reach: [overDeep, highCorridor], not: [pastDoor2, 'exit'] },
     // And the door open: out to the exit.
     { name: 'the last door open', worked: [...EMPTIED, 'wheel2'], from: deepFloor, reach: [pastDoor2, 'exit', ...at(8)], not: [] },
   ];

@@ -140,7 +140,7 @@ export function checkLevel(entry, most = Infinity) {
   built.stages.forEach((s, i) => {
     if (s && s.aside !== undefined && s.aside !== true) wrong.push(`${name}: stage ${i + 1} ("${s.name}") says \`aside: ${JSON.stringify(s.aside) ?? String(s.aside)}\`, and a stage is aside with \`true\` or says nothing`);
   });
-  // A stage's `hint` (src/hints.js) is a list of { id, at?, show? }: each id a part of the level, `at` a whole tile inside it, `show` a name. Whether `show` is an entry is tools/hints.mjs's.
+  // A stage's `hint` (src/hints.js) is a list of { id, at?, show?, share? }: each id a part of the level, `at` a whole tile inside it, `show` a name. Whether `show` is an entry is tools/hints.mjs's.
   built.stages.forEach((s, i) => {
     if (s?.hint === undefined) return;
     const where = `${name}: stage ${i + 1} ("${s.name}") says a \`hint\``;
@@ -153,6 +153,13 @@ export function checkLevel(entry, most = Infinity) {
       if (h.at !== undefined && !(Array.isArray(h.at) && h.at.length === 2 && h.at.every(Number.isInteger) && h.at[0] >= 0 && h.at[1] >= 0 && h.at[0] < size.w && h.at[1] < size.h))
         wrong.push(`${at} says \`at: ${JSON.stringify(h.at)}\`, which is not two whole numbers inside the level's ${size.w} by ${size.h} tiles`);
       if (h.show !== undefined && !(typeof h.show === 'string' && h.show)) wrong.push(`${at} says a \`show\` that is not a name`);
+      if (h.share !== undefined) {
+        const part = built.parts.find((q) => q.id === h.id);
+        const k = part ? KINDS[part.kind] : null;
+        if (!(typeof h.share === 'number' && h.share > 0 && h.share <= 1)) wrong.push(`${at} says \`share: ${JSON.stringify(h.share)}\`, which is not a number over 0 and no more than 1`);
+        else if (h.at !== undefined) wrong.push(`${at} says a \`share\` of an \`at\` place, which is done when a block stops water there`);
+        else if (part && (part.gift || k?.goal || !k?.work)) wrong.push(`${at} says a \`share\` of "${h.id}", which is not read by its \`out\` (a goal, a gift or a part with no \`work\`)`);
+      }
     });
   });
   if (wrong.length) return wrong;

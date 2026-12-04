@@ -12,7 +12,7 @@
 // After every stage's steps comes one last step, the part whose kind says `ends: true` (src/parts/index.js): the way out. A stage with no
 // steps is no room; a room is its stage's name, and the way out is a room of its own, `THE_WAY_OUT`.
 //
-// A step is { room, id, kind, how, box, show?, at?, gift? }: `how` is 'goal' or 'out' (the part's `out`), 'gift' (the kit has it),
+// A step is { room, id, kind, how, box, show?, at?, gift?, share? }: `share` (a stage's `hint` item may say it, over 0 and up to 1, for a part read by its `out`) is how far from a fresh game's `out` to what `work` gives the step is done at, in place of 0.98 of it, for a part the play only part-fills or burns a way through; `how` is 'goal' or 'out' (the part's `out`), 'gift' (the kit has it),
 // 'place' (the mask's cell at tile `at` stops water, as a set block's does) or 'end'. `box` is in level pixels, what `whereOf(part)` gives (a point, or the rule's box), or for
 // an `at` step the two tiles square at that tile.
 import { createGame } from './game.js';
@@ -50,7 +50,9 @@ function readersOf(g, kinds) {
       const done = structuredClone(fresh);
       k.work(done);
       const bar = done.out !== fresh.out ? done.out * NEAR : NEAR;
-      by.set(fresh.id, { how: 'out', read: (p) => p.out >= bar });
+      // A step may say `share`: done once `out` has gone that share of the way from a fresh game's to what `work` gives, in place of NEAR of it.
+      const end = done.out !== fresh.out ? done.out : 1;
+      by.set(fresh.id, { how: 'out', read: (p, share) => p.out >= (share ? fresh.out + (end - fresh.out) * share : bar) });
     }
   }
   return by;
@@ -84,6 +86,7 @@ export function planOf(level, kinds, whereOf, entryFor = null) {
         if (how === 'gift') step.gift = p.gift;
         step.box = item.at ? { x: item.at[0] * TILE, y: item.at[1] * TILE, w: BLOCK * TILE, h: BLOCK * TILE } : boxOf(p);
         if (item.show) step.show = item.show;
+        if (item.share && how === 'out') step.share = item.share;
         here.push(step);
       }
     } else {
@@ -153,7 +156,7 @@ export function createHints(level, kinds, entryFor, whereOf, knobs = HINT) {
       return (game.mask[cell] & SOLID_WATER) !== 0;
     }
     const p = game.byId[s.id];
-    return !!p && !!readers.get(s.id)?.read(p);
+    return !!p && !!readers.get(s.id)?.read(p, s.share);
   }
 
   function forget() {

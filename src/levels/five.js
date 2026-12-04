@@ -498,7 +498,7 @@ function stages(gems) {
     // Beat 4: the water sent on, the wheel wound and the door open: down the drop to the gate.
     { name: 'the door open', worked: [...SENT, 'wheel4'], from: farEnd, reach: [pastDoor, ...at(4)], not: [pastGate, topRoom, ...later(4)] },
     { name: 'the gate open', worked: [...SENT, 'wheel4', 'bucket4'], from: dropFoot, reach: [pastGate, ...at(5)], not: [topRoom, 'exit'] },
-    { name: 'the last lift', hint: [], worked: [...SENT, 'wheel4', 'bucket4', 'well4'], from: lastFloor, reach: [topRoom, 'exit', ...at(6)], not: [] },
+    { name: 'the last lift', hint: [{ id: 'well4', share: 0.5 }], worked: [...SENT, 'wheel4', 'bucket4', 'well4'], from: lastFloor, reach: [topRoom, 'exit', ...at(6)], not: [] },
   ];
 }
 

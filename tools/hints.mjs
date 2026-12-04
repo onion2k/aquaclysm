@@ -33,7 +33,7 @@ if (process.argv.includes('--table')) {
       ss.filter((s) => s.room === r).forEach((s, i) => {
         const e = entryFor(s.kind, s.show);
         const say = e ? e.entry.say : `NO ENTRY (${s.kind in SILENT ? 'silent: ' + SILENT[s.kind] : 'no entry covers ' + s.kind})`;
-        console.log(`    ${i + 1}. ${s.id} (${s.kind}) ${s.how}${s.at ? ' at ' + s.at : ''}${s.gift ? ' ' + s.gift : ''} -> ${say}`);
+        console.log(`    ${i + 1}. ${s.id} (${s.kind}) ${s.how}${s.at ? ' at ' + s.at : ''}${s.gift ? ' ' + s.gift : ''}${s.share ? ' share ' + s.share : ''} -> ${say}`);
       });
     }
     for (const x of left) console.log(`  LEFT OUT in "${x.room}": ${x.id}${x.kind ? ' (' + x.kind + ')' : ''}: ${x.why}`);
@@ -381,6 +381,12 @@ console.log('-- a stage\'s hint, in made-up levels');
   refuse('an `at` of one number', (b) => (stage(b).hint = [{ id: 'valve1', at: [4] }]), /not two whole numbers inside/);
   refuse('a `show` that is empty', (b) => (stage(b).hint = [{ id: 'valve1', show: '' }]), /`show` that is not a name/);
   refuse('a hint on a stage aside', (b) => (b.stages.find((s) => s.aside).hint = []), /stage aside is never hinted/);
+  refuse('a `share` of 0', (b) => (stage(b).hint = [{ id: 'bucket', share: 0 }]), /not a number over 0 and no more than 1/);
+  refuse('a `share` over 1', (b) => (stage(b).hint = [{ id: 'bucket', share: 1.5 }]), /not a number over 0 and no more than 1/);
+  refuse('a `share` that is no number', (b) => (stage(b).hint = [{ id: 'bucket', share: '0.5' }]), /not a number over 0 and no more than 1/);
+  refuse('a `share` of an `at` place', (b) => (stage(b).hint = [{ id: 'bucket', at: [4, 4], share: 0.5 }]), /`share` of an `at` place/);
+  refuse('a `share` of a goal (a valve)', (b) => (stage(b).hint = [{ id: 'valve1', share: 0.5 }]), /not read by its `out`/);
+  refuse('a `share` of a part with no `work` (a gem)', (b) => (stage(b).hint = [{ id: 'gem1', share: 0.5 }]), /not read by its `out`/);
   const ok = { id: 'madeup', name: 'Made up', build: () => { const b = base(); stage(b).hint = [{ id: 'valve2', at: [10, 10], show: 'VALVES' }, { id: 'well' }]; stage(b, 2).hint = []; return b; } };
   const said = checkLevel(ok);
   check('taken: a right hint, with an `at` and a `show`, and an empty one', said.length === 0, said.join('; ').slice(0, 160) || 'no sentence');
@@ -403,6 +409,37 @@ console.log('-- a stage\'s hint, in made-up levels');
   g.mask[(10 * CPT) * g.size.gw + 10 * CPT] |= SOLID_WATER;
   h.tick(g, 1);
   check('and done once the mask there stops water', h.state.step.id === 'well', `at ${h.state.step.id}`);
+}
+
+console.log('-- a step with a share');
+{
+  const b = structuredClone(built.get('one'));
+  b.stages[1].hint = [{ id: 'bucket', share: 0.5 }];
+  check('a made-up level that says a `share` is whole', checkLevel({ id: 'madeup', name: 'Made up', build: () => structuredClone(b) }).length === 0);
+  const g = createGame(b, KINDS);
+  const h = createHints(b, KINDS, entryFor, whereOf);
+  const i = h.steps.findIndex((x) => x.id === 'bucket');
+  check('the share is carried on the step', h.steps[i].share === 0.5 && h.steps.filter((x) => x.id !== 'bucket').every((x) => !x.share), `${h.steps[i].share}`);
+  const fresh = g.byId.bucket.out;
+  const worked = structuredClone(g.byId.bucket);
+  KINDS.bucket.work(worked);
+  const end = worked.out !== fresh ? worked.out : 1;
+  const at = (f) => fresh + (end - fresh) * f;
+  g.byId.bucket.out = at(0.49);
+  h.tick(g, 1);
+  check('under its share the step is not done', !h.state.done.includes(i), `out ${g.byId.bucket.out.toFixed(3)} of ${end}`);
+  g.byId.bucket.out = at(0.5);
+  h.tick(g, 1);
+  check('at its share it is done, well under 0.98 of what `work` gives', h.state.done.includes(i) && end * 0.98 > g.byId.bucket.out, `out ${g.byId.bucket.out.toFixed(3)} of ${end}`);
+  const h2 = createHints(base0(), KINDS, entryFor, whereOf);
+  const j = h2.steps.findIndex((x) => x.id === 'bucket');
+  const g2 = createGame(base0(), KINDS);
+  g2.byId.bucket.out = at(0.5);
+  h2.tick(g2, 1);
+  check('and without a share the same reading is not done', !h2.state.done.includes(j), `done ${h2.state.done.join()}`);
+}
+function base0() {
+  return structuredClone(built.get('one'));
 }
 
 console.log(failed ? `\n${failed} FAILED` : '\nall ok');
