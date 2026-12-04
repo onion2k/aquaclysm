@@ -358,7 +358,7 @@ console.log("-- level one's opening");
   check('no word on the readouts at the start, nor by a thirsty sprout', foot(fresh) === 0 && foot(bySprout) === 0 && said.length === 0, `${foot(fresh)} and ${foot(bySprout)} rectangles along the foot; ${said.join(', ')}`);
   check('no effect gives a line for the readouts any more', Object.entries(EFFECTS).every(([, e]) => !e.hint), Object.keys(EFFECTS).filter((k) => EFFECTS[k].hint).join());
   const readouts = readFileSync(new URL('../../src/hud.js', import.meta.url), 'utf8').replace(/\/\/.*$/gm, '');
-  check('and the readouts ask no effect for one: no hint is looked for', !/hint|effectsOf/.test(readouts));
+  check('and the readouts ask no effect for one: no effect\'s `hint(` is called (the readouts have a hint of their own since plans/hints.md, which is the rule\'s)', !/\.hint\??\(|effectsOf/.test(readouts));
 }
 
 done('the mural holds');

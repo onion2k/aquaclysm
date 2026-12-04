@@ -14,6 +14,7 @@ import { SHELL, PER_PAGE } from './shell.js';
 import { CURTAIN } from './curtain.js';
 import { drawScreen, drawEntry, drawSectionEntry, entryWidth } from './settings-screen.js';
 import { drawHelp, drawHelpEntry } from './help-screen.js';
+import { drawHint } from './hint-screen.js';
 
 // Every number of the screens' look, in canvas pixels and seconds of the shell's clock.
 export const HUD = {
@@ -89,6 +90,38 @@ export const HUD = {
   // from the moment the server kept the newest note.
   notedFor: 1.5,
   notedY: 38,
+  // The hint (plans/hints.md, part 2b; src/hint-screen.js). Its plate stands under NOTED, at the left: a desk's is as wide as its words and
+  // `hintH` tall; a thumb's is `hintTouchW` by `hintTouchH` with a target `hintTargetH` tall (38, the least a thumb is given), which starts
+  // `hintTargetUp` over the plate. The card hangs `cardY` from the top, centred, with `cardPad` round its contents, its lesson (48 wide at the
+  // most) `cardGap` from its words. A place is marked from over it, a chevron `hintGap` over it, when it is `hintOverX` in from either side,
+  // `hintOverTop` down and `hintOverFoot` up; else an arrow at the edge of the box from (`hintEdgeX0`, `hintEdgeY0`) to (`hintEdgeX1`, `hintEdgeY1`),
+  // which is 56 down so as to be under the readouts' band, `hintArrow` the most it reaches from its place. On a phone it is kept out of
+  // `hintKeepOut`: the thumbs' buttons at their largest (667 by 375, the smallest a phone is), the pause button, and the walk, jet, down and place.
+  hintX: 5,
+  hintY: 50,
+  hintH: 13,
+  hintTouchW: 36,
+  hintTouchH: 22,
+  hintTargetH: 38,
+  hintTargetUp: 2,
+  cardY: 50,
+  cardPad: 6,
+  cardGap: 8,
+  cardLesson: 48,
+  hintGap: 3,
+  hintOverX: 8,
+  hintOverTop: 50,
+  hintOverFoot: 8,
+  hintEdgeX0: 12,
+  hintEdgeY0: 56,
+  hintEdgeX1: 468,
+  hintEdgeY1: 258,
+  hintArrow: 10,
+  hintKeepOut: [
+    { x: 0, y: 184, w: 166, h: 86 },
+    { x: 334, y: 128, w: 146, h: 142 },
+    { x: 422, y: 0, w: 58, h: 58 },
+  ],
   // NOT SAVED, said when the run could not be written to the browser's storage (`ui.run.unkept`): on the cleared panel, centred, this far
   // under the panel's top (between the gems and the buttons); and on the last screen, at this place from the panel's top left (under the figures' column).
   unkeptY: 96,
@@ -873,5 +906,7 @@ export function drawHud(ctx, g, ui, pictures = PICTURES) {
   readouts(ctx, g, ui, pictures);
   if (state === 'paused') drawPause(ctx, g, ui, targets);
   else if (state === 'cleared') drawCleared(ctx, g, ui, targets);
+  // The hint, in play alone (`ui.hint` is null under the pause and on the other screens).
+  else if (state === 'playing' && ui.hint) drawHint(ctx, ui, HUD, targets);
   return targets;
 }

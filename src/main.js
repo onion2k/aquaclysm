@@ -34,7 +34,7 @@ import { createFaults, localStoreOf, wordsOf } from './fault.js';
 import { createOffline } from './offline.js';
 import { skyOf, daylightIn } from './places.js';
 import { TILE } from './levels/grid.js';
-import { createHints } from './hints.js';
+import { createHints, HINT } from './hints.js';
 import { entryFor } from './pictures/guide.js';
 import { whereOf } from './pictures/where.js';
 import * as PICTURES from './pictures/index.js';
@@ -117,9 +117,21 @@ function makeHints(of) {
     return null;
   }
 }
+// What the page keeps of the hint besides the rule's: how long the card has been up (seconds of the shell's clock while playing, null before it is
+// asked for), the step it was shown for (a step that changes brings the card again), the rooms whose offer has been marked in this run, and what the
+// readouts said they drew in the last frame (`sluice.hint.shown`, `.at`).
+const hintPage = { age: null, index: -1, marked: new Set(), out: { plate: false, card: false, marker: null, at: null, plateBox: null, cardBox: null, view: null } };
 function tickHints() {
   try {
     hints?.tick(game, T.step);
+    const st = hints?.state;
+    if (st?.offered && !hintPage.marked.has(st.room)) {
+      hintPage.marked.add(st.room);
+      if (!record.full) record.mark('hint', wall());
+    }
+    if (!st?.asked || !st.step) Object.assign(hintPage, { age: null, index: -1 });
+    else if (hintPage.age === null || st.step.index !== hintPage.index) Object.assign(hintPage, { age: 0, index: st.step.index });
+    else hintPage.age += T.step;
   } catch (error) {
     hints = null;
     hintFault(error);
@@ -132,6 +144,39 @@ function wipeHints(forget) {
     hints = null;
     hintFault(error);
   }
+  Object.assign(hintPage, { age: null, index: -1 });
+  hintPage.marked.clear();
+}
+// The hint asked for, by H, a pad's LB or a tap on the plate (`act('hint')`): where none is on offer it does nothing at all, and where one is it
+// shows the card again (from the top) and marks `hinted` in the recording, posted with the next post.
+function askHint() {
+  let on = false;
+  try {
+    on = hints?.ask() === true;
+    if (on) {
+      Object.assign(hintPage, { age: 0, index: hints.state.step?.index ?? -1 });
+      if (!record.full) record.mark('hinted', wall());
+    }
+  } catch (error) {
+    hints = null;
+    hintFault(error);
+  }
+  return on;
+}
+// What the readouts are handed of the hint: nothing but in play; the plate's wants, and once asked for the card and the marker.
+function hintUi() {
+  const st = hints?.state;
+  if (!st || shell.state !== 'playing') return null;
+  const entry = st.step?.entry?.entry ?? null;
+  return {
+    offered: st.offered,
+    asked: st.asked,
+    step: st.asked && st.step ? { box: st.step.box } : null,
+    card: st.asked && entry && hintPage.age !== null ? { entry, age: hintPage.age } : null,
+    view: view(),
+    look: HINT,
+    out: hintPage.out,
+  };
 }
 useLevel(askedFor);
 let game = createGame(level);
@@ -444,6 +489,7 @@ function act(what) {
     if (shell.state === 'title') shell.start();
     else shell.again();
   } else if (what === 'note') note();
+  else if (what === 'hint') askHint();
   else if (what === 'mute') useSettings(withChoice(settings, 'sound', muted ? 'on' : 'off'));
   else if (what === 'fullscreen') toggleFullscreen();
   else if (what === 'settings') shell.screen();
@@ -486,7 +532,7 @@ function act(what) {
 // GPU's own time for the post pass and the liquid (`{ post, liquid, now }` in ms, or `{ none }` saying why not).
 // And what the liquid runs on (`{ backend, acc }`, or null with none).
 const stats = { frames: 0, frameMs: 0, stepMs: 0, steps: 0, quality, gpu: null, liquid: dry ? null : { backend: liquid.backend, acc: liquid.gl?.acc ?? null } };
-const knobs = { game: T, sparks: FX, camera: CAM, curtain: CURTAIN, lights: LIGHTS, lens: P, sound: S, picture: DRAW, rules: ruleKnobs() };
+const knobs = { game: T, sparks: FX, camera: CAM, curtain: CURTAIN, hint: HINT, lights: LIGHTS, lens: P, sound: S, picture: DRAW, rules: ruleKnobs() };
 let panel = null;
 let panelAsked = false;
 async function togglePanel() {
@@ -890,6 +936,7 @@ function ui() {
     run,
     curtain: shell.state === 'curtain' && ending ? { t: ending.t, of: ending.cur.of, scroll: ending.cur.scroll(ending.t) } : undefined,
     found,
+    hint: hintUi(),
     noted: noted.since === null ? null : { n: noted.kept, since: noted.since },
     // How much of the screen's motion is shown: with none, the readouts blink nothing.
     motion,
@@ -1003,6 +1050,7 @@ function drawFrame(now) {
   drawFront(frontCtx, art, game, cam);
   ghostDrawn = (shell.state === 'playing' || shell.state === 'paused') && drawGhost(frontCtx, ghost, game.time, cam, game.player);
   fx.drawFront(frontCtx, cam);
+  Object.assign(hintPage.out, { plate: false, card: false, marker: null, at: null, plateBox: null, cardBox: null, view: null });
   targets = drawHud(hudCtx, game, ui()) ?? [];
   // What the post pass is passed of the shake and the flashes is as much as motion allows; it is
   // worked out with no post pass too, for a tool to read (`sluice.passed`).
@@ -1134,9 +1182,16 @@ const testApi = {
       passed: h.passed.map((i) => hints.steps[i].id),
       steps: hints.steps.map((x) => ({ room: x.room, id: x.id, kind: x.kind, how: x.how })),
       rooms: [...hints.rooms],
+      // What the readouts drew in the last frame: the plate, the card and the marker ('over' the place or at the 'edge' of the view), and where the marker stood on the 480 by 270 canvas.
+      shown: { plate: hintPage.out.plate, card: hintPage.out.card, marker: hintPage.out.marker },
+      at: hintPage.out.at ? { ...hintPage.out.at } : null,
+      age: hintPage.age,
+      // The boxes of the plate and the card as last drawn, and the corner of the view the marker was placed against, for tools to read pixels by.
+      boxes: { plate: hintPage.out.plateBox, card: hintPage.out.cardBox },
+      view: hintPage.out.view,
     };
   },
-  hintAsk: () => hints?.ask() ?? false,
+  hintAsk: () => askHint(),
   // The ending's climb while the view is in its hand, from the win until the run begins again: `{ t, of, x, y }`, the seconds it has gone, how many it
   // takes and the corner of the view; null when there is none. And `skip()`, which cuts it as the button does.
   get curtain() {

@@ -23,6 +23,13 @@ export const HINT = {
   after: 90,
   // Seconds a hint's card stays up once shown; the page reads it (the marker stays until the part is worked).
   cardFor: 12,
+  // The page's own (plans/hints.md, part 2b), seconds of the shell's clock, all multiplied by the motion setting where they are drawn: the card goes by
+  // fading over `fade` (cut, with motion still); the plate's rim pulses by `pulse` of its brightness at `pulseRate` a second; the marker bobs `bob` pixels at `bobRate` a second.
+  fade: 0.5,
+  pulse: 0.5,
+  pulseRate: 0.8,
+  bob: 2,
+  bobRate: 1.2,
 };
 
 // A reading is as worked at this share of what `work` gives, as the proof's reading of a vessel is.

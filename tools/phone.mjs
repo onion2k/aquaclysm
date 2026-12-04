@@ -297,6 +297,46 @@ console.log('\n-- NOTED, said once a note is kept (B by a pad or a keyboard on a
   }
 }
 
+console.log("\n-- the hint's plate (plans/hints.md, part 2b), once a room has kept the player 90 s: one target of a thumb's size, inside the safe area, over no button; and the places the marker keeps out of cover every button");
+for (const size of SIZES) {
+  const tool = await phone(size, { level: 'one', speed: 4 });
+  const { page, read } = tool;
+  await read(WANT);
+  const on = await tool.waitFor(() => sluice.hint?.offered, 130);
+  await frames(page, 4);
+  check(`${size.width}x${size.height}: a room kept the player 90 s and the plate is drawn`, on && (await read(() => sluice.hint.shown.plate)), `${await read(() => sluice.hint.seconds)} s`);
+  for (const [side, inset] of Object.entries(SIDES)) {
+    const cdp = await insets(page, inset);
+    await frames(page, 3);
+    const at = `${size.width}x${size.height}, notch ${side}`;
+    safeNow = { x: inset.left, y: inset.top, right: size.width - inset.right, bottom: size.height - inset.bottom };
+    const list = await thumbs(at, 'the plate in play', tool, 1);
+    const hint = list.filter((b) => b.on?.hint === true);
+    const buttons_ = await buttons(page);
+    const under = buttons_.filter((b) => hint.some((h) => over(b, h))).map((b) => b.id);
+    check(`${at}: the plate is the one target, says HINT for a thumb, and is over no steering or pause button`, hint.length === 1 && list.length === 1 && under.length === 0, `${hint.length} of ${list.length} targets${under.length ? ', over ' + under : ''}; buttons ${buttons_.map((b) => b.id).join(' ')}`);
+    // Each button's box, in the readouts' own pixels, lies inside one of the boxes the marker is kept out of (HUD.hintKeepOut).
+    const { frame, k } = await frameOf(page);
+    const loose = buttons_
+      .map((b) => ({ id: b.id, x: (b.x - frame.x) / k, y: (b.y - frame.y) / k, w: b.width / k, h: b.height / k }))
+      // Only what is over the picture: on a screen wider than the picture a button may stand in the bar beside it, where no marker is.
+      .map((b) => ({ id: b.id, x: Math.max(0, b.x), y: Math.max(0, b.y), w: Math.min(480, b.x + b.w) - Math.max(0, b.x), h: Math.min(270, b.y + b.h) - Math.max(0, b.y) }))
+      .filter((b) => b.w > 0 && b.h > 0)
+      .filter((b) => !HUD.hintKeepOut.some((r) => b.x >= r.x - 0.5 && b.y >= r.y - 0.5 && b.x + b.w <= r.x + r.w + 0.5 && b.y + b.h <= r.y + r.h + 0.5));
+    check(`${at}: every on-screen button is inside a box the hint's marker is kept out of`, loose.length === 0, loose.map((b) => `${b.id} ${r1(b.x)},${r1(b.y)} ${r1(b.w)}x${r1(b.h)}`).join('; ') || `${HUD.hintKeepOut.length} boxes`);
+    await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets: SIDES.none });
+    await cdp.detach();
+  }
+  safeNow = null;
+  await frames(page, 3);
+  const plate = await targetBox(tool, (t) => t.on?.hint === true);
+  await tapAt(page, { x: plate.x, y: plate.y, width: plate.width, height: plate.height });
+  await frames(page, 3);
+  check(`${size.width}x${size.height}: a tap on the plate asks for the hint, and the plate is then gone`, (await read(() => sluice.hint.asked)) && !(await read(() => sluice.hint.shown.plate)), '');
+  check(`${size.width}x${size.height}: no errors with the hint`, tool.errors.length === 0, tool.errors.join(' | '));
+  await tool.close();
+}
+
 console.log('\n-- a fault, said on a phone: RELOAD is a button of 48 pixels or more, inside the safe area, at both sizes and either notch, and the steering is put away');
 {
   const BREAK = () => {

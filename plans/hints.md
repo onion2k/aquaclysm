@@ -159,7 +159,7 @@ files and the guide, part 2 the page).
       `state.step.box` is read live from it each tick. A derived step whose part reads as worked in a game just made (a float that calls for water
       from an empty basin, a pair of scales) is left out and listed, since it would put every step before it in the past: 7 of them. Now 121 rooms
       and 251 steps in 27 levels (`node tools/hints.mjs --table`).
-- [ ] **2. The page.** Shell, readouts, wiring, marks, `sluice.hint`, the STUCK? line, the panel; `tools/hints/dry.mjs`
+- [x] **2. The page.** Shell, readouts, wiring, marks, `sluice.hint`, the STUCK? line, the panel; `tools/hints/dry.mjs`
       and the phone, pad, help, settings checks; stills looked at. Proved by those and `tools/perf.mjs` said.
       *As built, part 2a (2026-12-04): the rule wired in, nothing drawn and no key.* (a) **A step once done stays done for the run:** `createHints` keeps the done
       indices (`kept`), added to each tick and emptied by `reset()` and `clear()`, so a treadle stepped off or a basin that drains does not send the hint back.
@@ -173,6 +173,16 @@ files and the guide, part 2 the page).
       In dry mode only a part the player touches is ever done, and the first room of level one cannot change there (its second step is a bucket), so a changed room is
       held in Node and not in the page. The page check's offer wait cannot see `>=` made `>` (the seconds are a sum of steps and never land on 90.000): that is
       `tools/hints.mjs`'s, seen failing.
+      *As built, part 2b (2026-12-04): the plate, the key, the card and the marker.* (a) **Drawing** is `src/hint-screen.js` (no kind named; its header says what `ui.hint` is), called from `drawHud` in
+      play alone and handed the layout in `HUD` (`hint*` and `card*`: the plate under NOTED at 5, 50, the card from 50 down centred, the edge box 12, 56 to 468, 258, and `hintKeepOut`, the thumbs' buttons at their
+      largest, which `tools/phone.mjs` holds every real button inside) and the animation's numbers in `HINT` (`fade`, `pulse`, `pulseRate`, `bob`, `bobRate`: on the panel as `hint.*`; the only change to
+      `src/hints.js`). (b) **Keys:** H and a pad's LB answer `hint` in play in `src/shell.js`, a tap on the plate's `{ hint: true }` target the same; `act('hint')` calls `askHint()` in `src/main.js`, which is the
+      rule's `ask()` and nothing at all where none is on offer. (c) **Marks** `hint` (once a room a run, made as the tick sees it on offer) and `hinted` (each successful ask) by `record.mark`, posted with the
+      next post. (d) **The card's age** is counted in the page in steps of play (`hintPage.age`), so a pause does not eat it, and starts again from nought on an ask and when the step changes within the
+      room. (e) **Marker:** a chevron over the place (a place under the readouts, y under 50, counts as out of view), else an arrow at the edge box towards it, slid round the box until it meets no plate, card or
+      (on a phone) button. (f) **Not foreseen:** once asked the plate goes (the criterion), so a thumb has no way to bring the card back before the step changes; a place under the card is marked over the card's
+      foot; the pause screen's own HELP plate stands where the hint's does (the hint is not drawn there). (g) `sluice.hint` gained `shown`, `at`, `age`, `boxes`, `view`. Checks: `tools/hints/dry.mjs`
+      (five pages at once, about 90 s of the game each), `tools/phone.mjs`, `tools/pad.mjs`, `tools/help.mjs`, `tools/help/dry.mjs`, `tools/settings.mjs`, `tools/panel.mjs`.
 - [ ] **3. The levels.** The table read level by level against each play and header; `hint` written for the ten
       bonus levels and wherever the table is wrong (the `pit`s, Junction); criterion 9 in `tools/play.mjs`. Proved
       by every play on the GPU, each wrong hint found listed in the plan with what was done.

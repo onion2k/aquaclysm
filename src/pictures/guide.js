@@ -262,13 +262,14 @@ export const CHAPTERS = [
         covers: ['pit'],
       },
       {
+        // A hint is offered after `HINT.after` seconds of play in one room (src/hints.js) and is asked for by H, a pad's LB or a tap on its plate (src/shell.js).
         // R restarts in play; the pad pauses with Start and restarts from the pause with X; a phone has II to pause and RESTART on the pause
         // (`src/shell.js`, `index.html`). Water comes back to its tank in every level but a scored one (`returns`, `spilled`).
         say: 'STUCK?',
         words: {
-          keys: ['R STARTS THE LEVEL AGAIN. P OR ESC PAUSES.', 'WATER THAT DRAINS AWAY COMES BACK TO ITS TANK, EXCEPT IN BONUS LEVELS.'],
-          pad: ['START PAUSES. IN THE PAUSE, X STARTS THE LEVEL AGAIN.', 'WATER THAT DRAINS AWAY COMES BACK TO ITS TANK, EXCEPT IN BONUS LEVELS.'],
-          thumbs: ['TAP II TO PAUSE. THEN TAP RESTART TO START THE LEVEL AGAIN.', 'WATER THAT DRAINS AWAY COMES BACK TO ITS TANK, EXCEPT IN BONUS LEVELS.'],
+          keys: ['R STARTS THE LEVEL AGAIN. P OR ESC PAUSES.', 'WATER THAT DRAINS AWAY COMES BACK TO ITS TANK, EXCEPT IN BONUS LEVELS.', 'IF A ROOM KEEPS YOU A WHILE, A HINT IS OFFERED: PRESS H TO SEE IT.'],
+          pad: ['START PAUSES. IN THE PAUSE, X STARTS THE LEVEL AGAIN.', 'WATER THAT DRAINS AWAY COMES BACK TO ITS TANK, EXCEPT IN BONUS LEVELS.', 'IF A ROOM KEEPS YOU A WHILE, A HINT IS OFFERED: PRESS LB TO SEE IT.'],
+          thumbs: ['TAP II TO PAUSE. THEN TAP RESTART TO START THE LEVEL AGAIN.', 'WATER THAT DRAINS AWAY COMES BACK TO ITS TANK, EXCEPT IN BONUS LEVELS.', 'IF A ROOM KEEPS YOU A WHILE, A HINT IS OFFERED: TAP HINT TO SEE IT.'],
         },
         lesson: null,
         covers: [],

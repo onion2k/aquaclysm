@@ -28,6 +28,10 @@ import WALL from '../src/pictures/falsewall.js';
 import { createGame } from '../src/game.js';
 import { buildLevel, sizeOf } from '../src/level.js';
 import { createShell } from '../src/shell.js';
+import { drawHint } from '../src/hint-screen.js';
+import { HUD } from '../src/hud.js';
+import { HINT } from '../src/hints.js';
+import { entryFor, CHAPTERS } from '../src/pictures/guide.js';
 import { SETTINGS, CHOICES, CONTROLS, KEYS, KEPT, start, loadSettings, saveSettings, putBack, nextChoice, withChoice, withKey, cleanKeys, motionOf, pictureOf, cleanSettings } from '../src/settings.js';
 import { LINES, refusal, linesOf, screenKey, screenTouch, openScreen, CONTROL_NAMES, SCREEN, SCREEN_TOUCH } from '../src/settings-screen.js';
 
@@ -829,6 +833,62 @@ for (const motion of ['still', 'full']) {
   }
   check(`no errors in the curtain with ${motion}`, tool.errors.length === 0, tool.errors.join(' | '));
   await tool.close();
+}
+
+console.log("-- the hint's plate, card and marker (plans/hints.md, part 2b)");
+{
+  // `drawHint` handed a context that notes every rectangle with its colour and its alpha, at a clock and a motion.
+  const picture = (state, clock, motion, extra = {}) => {
+    const out = [];
+    const ctx = {
+      canvas: { width: 480, height: 270 },
+      fillStyle: '',
+      globalAlpha: 1,
+      save() {},
+      restore() {},
+      fillRect: (x, y, w, h) => out.push(`${x},${y},${w},${h},${ctx.fillStyle},${ctx.globalAlpha}`),
+    };
+    const hint = { offered: true, asked: false, step: null, card: null, view: { x: 0, y: 0 }, look: HINT, out: {}, ...state };
+    drawHint(ctx, { hint, clock, motion, touch: false, controls: null, ...extra }, HUD, []);
+    return { out, drawn: hint.out };
+  };
+  const entry = entryFor('valve').entry;
+  const asked = { asked: true, step: { box: { x: 200, y: 120, w: 16, h: 16 } }, card: { entry, age: 3 } };
+  const key = (p) => p.out.join('|');
+  // The plate pulses with motion and stands with none.
+  check('the plate, at full motion, pulses on the shell\'s clock', key(picture({}, 0, 1)) !== key(picture({}, 0.6, 1)));
+  check('the plate, with motion still, stands: the same at any clock', key(picture({}, 0, 0)) === key(picture({}, 0.6, 0)) && key(picture({}, 0, 0)) === key(picture({}, 17.3, 0)));
+  const rim = (motion) => Math.min(...picture({}, 0.5 / HINT.pulseRate, motion).out.map((r) => r.split(',')).filter((r) => r[4].startsWith('rgba(255')).map((r) => Number(r[7].replace(')', ''))));
+  check('and its rim is dimmed at the beat by `HINT.pulse` of its brightness at full motion, by half of that at half, and not at all with none', Math.abs(rim(1) - (1 - HINT.pulse)) < 0.01 && Math.abs(rim(0.5) - (1 - HINT.pulse / 2)) < 0.01 && rim(0) === 1, `${rim(1)}, ${rim(0.5)}, ${rim(0)}`);
+  // The marker bobs with motion and stands with none.
+  const bob = (clock, motion) => picture(asked, clock, motion).out.join('|');
+  check('the marker, at full motion, bobs on the shell\'s clock', bob(0, 1) !== bob(0.25 / HINT.bobRate, 1));
+  check('the marker, with motion still, stands: the same at any clock, bar the lesson in the card (which is the picture\'s and moves)', [0.25, 0.75, 3.3].every((q) => picture({ ...asked, card: null }, 0, 0).out.join('|') === picture({ ...asked, card: null }, q / HINT.bobRate, 0).out.join('|')) && picture({ ...asked, card: null }, 0.25 / HINT.bobRate, 1).out.join('|') !== picture({ ...asked, card: null }, 0, 1).out.join('|'));
+  check('and its place is the same at any clock, whatever the motion', same(picture(asked, 0, 1).drawn.at, picture(asked, 1.1, 1).drawn.at) && same(picture(asked, 0, 1).drawn.at, picture(asked, 0, 0).drawn.at));
+  // The card cuts with motion still and fades with it.
+  const fading = { ...asked, card: { entry, age: HINT.cardFor - HINT.fade / 2 } };
+  const alphas = (state, motion) => new Set(picture(state, 0, motion).out.map((r) => r.split(',').at(-1)));
+  check('the card fades over `HINT.fade` at full motion (its alpha is under 1)', [...alphas(fading, 1)].some((a) => Number(a) < 1), [...alphas(fading, 1)].join());
+  check('and with motion still it does not fade: it is whole until it is cut', [...alphas(fading, 0)].every((a) => a === '1'), [...alphas(fading, 0)].join());
+  // Every entry of the guide, in each way of playing, makes a card that fits: on the screen, centred, clear of the readouts' band and of a phone's buttons.
+  {
+    const bad = [];
+    let widest = 0;
+    let tallest = 0;
+    for (const c of CHAPTERS) {
+      for (const e of c.entries) {
+        for (const show of ['keys', 'pad', 'thumbs']) {
+          const box = picture({ ...asked, card: { entry: e, age: 1 } }, 0, 1, { controls: { show, caps: {} }, touch: show === 'thumbs' }).drawn.cardBox;
+          widest = Math.max(widest, box.w);
+          tallest = Math.max(tallest, box.h);
+          const keep = HUD.hintKeepOut.some((r) => box.x < r.x + r.w && r.x < box.x + box.w && box.y < r.y + r.h && r.y < box.y + box.h);
+          if (box.x < 0 || box.x + box.w > 480 || box.y < HUD.cardY || Math.abs(box.x + box.w / 2 - 240) > 1 || keep) bad.push(`${e.say} ${show} ${JSON.stringify(box)}`);
+        }
+      }
+    }
+    check('every entry of the guide, in keys, pad and thumbs, makes a card that is centred, on the screen, under the readouts\' band and clear of a phone\'s buttons', bad.length === 0, bad.slice(0, 3).join('; ') || `the widest ${widest}, the tallest ${tallest}`);
+  }
+  check('and gone at `HINT.cardFor`, whatever the motion', picture({ ...asked, card: { entry, age: HINT.cardFor } }, 0, 1).drawn.card !== true && picture({ ...asked, card: { entry, age: HINT.cardFor } }, 0, 0).drawn.card !== true);
 }
 
 console.log(failed ? `\n${failed} FAILED` : '\nall held');

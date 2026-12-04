@@ -193,6 +193,7 @@ export function createShell(state = 'title', levels = 1, chosen = 0, open = null
     if (QUIET.test(code)) return null;
     if (code === 'KeyO' && (s.state === 'title' || s.state === 'paused')) return 'settings';
     if (code === 'KeyH' && (s.state === 'title' || s.state === 'paused')) return 'help';
+    if (code === 'KeyH' && s.state === 'playing') return 'hint';
     if (code === 'KeyM') return 'mute';
     if (code === 'KeyF') return 'fullscreen';
     if (s.state === 'title') {
@@ -341,10 +342,10 @@ export function createShell(state = 'title', levels = 1, chosen = 0, open = null
     },
     // What a freshly pressed key asks for: on the title `{ choose: i }` (the highlight moved to the
     // level at that place), 'start' or 'shut' (a start asked of a level that is shut, which the title
-    // answers by saying what opens it); in play 'pause', 'restart' or 'note' (B marks a moment in the recording); on the pause 'resume',
+    // answers by saying what opens it); in play 'pause', 'restart', 'note' (B marks a moment in the recording) or 'hint' (H, which the page answers only where a hint is on offer); on the pause 'resume',
     // 'restart' or 'menu'; on the cleared screen 'onward', 'again' or 'menu'; in the curtain 'skip' (Enter, Space or Escape, once it has stood
     // as long as the cleared screen's hold) and nothing else; 'settings' (O on the
-    // title or the pause), 'help' (H there), 'mute', 'fullscreen' or null; and while the settings screen is open, what
+    // title or the pause), 'help' (H there; in play H is 'hint', and a tap on the hint's plate, `{ hint: true }`, the same), 'mute', 'fullscreen' or null; and while the settings screen is open, what
     // it says a key means (`screenKey` in src/settings-screen.js, `helpKey` in src/help-screen.js for the help). It changes nothing: the caller
     // does what is asked.
     key(code) {
@@ -358,7 +359,7 @@ export function createShell(state = 'title', levels = 1, chosen = 0, open = null
     // 'b', 'x', 'y', 'start' and 'select'. Start pauses and goes on. On the title the d-pad moves the
     // highlight and A or Start plays. On the pause A, B or Start go on, X starts again and Y goes back
     // to the menu. On the cleared screen A or Start is NEXT (AGAIN on the last level), X is AGAIN and
-    // B or Y is MENU. Select opens the settings where O would and LB the help where H would. In play RB marks a moment ('note') and the other buttons are controls,
+    // B or Y is MENU. Select opens the settings where O would and LB the help where H would, and in play it asks for the hint ('hint'). In play RB marks a moment ('note') and the other buttons are controls,
     // not the shell's.
     pad(button) {
       if (s.help) return helpPad(s.help, button);
@@ -371,7 +372,7 @@ export function createShell(state = 'title', levels = 1, chosen = 0, open = null
         return code ? answer(code) : null;
       }
       if (button === 'select') return s.state === 'title' || s.state === 'paused' ? 'settings' : null;
-      if (button === 'lb') return s.state === 'title' || s.state === 'paused' ? 'help' : null;
+      if (button === 'lb') return s.state === 'title' || s.state === 'paused' ? 'help' : s.state === 'playing' ? 'hint' : null;
       if (s.state === 'playing') return button === 'start' ? 'pause' : button === 'rb' ? 'note' : null;
       if (s.state === 'paused') return button === 'a' || button === 'b' || button === 'start' ? 'resume' : button === 'x' ? 'restart' : button === 'y' ? 'menu' : null;
       if (s.state === 'title') return button === 'a' || button === 'start' || Object.hasOwn(PAD_MOVES, button) ? answer(PAD_KEYS[button] ?? 'Enter') : null;
@@ -394,6 +395,7 @@ export function createShell(state = 'title', levels = 1, chosen = 0, open = null
       if (on && typeof on === 'object') {
         if (on.settings === 'open') return st === 'title' || st === 'paused' ? 'settings' : null;
         if (on.help === 'open') return st === 'title' || st === 'paused' ? 'help' : null;
+        if (on.hint === true) return st === 'playing' ? 'hint' : null;
         if (Number.isInteger(on.level)) return st === 'title' ? (s.isOpen(on.level) ? 'start' : 'shut') : null;
         if (on.section === true) return st === 'title' && s.hasBonus ? 'section' : null;
         if (on.page === 1 || on.page === -1) return st === 'title' ? (on.page > 0 ? 'pageOn' : 'pageBack') : null;
