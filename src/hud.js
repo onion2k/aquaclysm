@@ -95,7 +95,7 @@ export const HUD = {
   // `hintTargetUp` over the plate. The card hangs `cardY` from the top, centred, with `cardPad` round its contents, its lesson (48 wide at the
   // most) `cardGap` from its words. A place is marked from over it, a chevron `hintGap` over it, when it is `hintOverX` in from either side,
   // `hintOverTop` down and `hintOverFoot` up; else an arrow at the edge of the box from (`hintEdgeX0`, `hintEdgeY0`) to (`hintEdgeX1`, `hintEdgeY1`),
-  // which is 56 down so as to be under the readouts' band, `hintArrow` the most it reaches from its place. On a phone it is kept out of
+  // which is 56 down so as to be under the readouts' band, `hintArrow` the most it reaches from its place: a triangle `hintArrowLen` long and `hintArrowHalf` wide each side, a good deal longer than it is wide so that it reads as the way it points. On a phone it is kept out of
   // `hintKeepOut`: the thumbs' buttons at their largest (667 by 375, the smallest a phone is), the pause button, and the walk, jet, down and place.
   hintX: 5,
   hintY: 50,
@@ -117,6 +117,8 @@ export const HUD = {
   hintEdgeX1: 468,
   hintEdgeY1: 258,
   hintArrow: 10,
+  hintArrowLen: 12,
+  hintArrowHalf: 4,
   hintKeepOut: [
     { x: 0, y: 184, w: 166, h: 86 },
     { x: 334, y: 128, w: 146, h: 142 },

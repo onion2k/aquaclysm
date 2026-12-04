@@ -31,6 +31,7 @@ import { createShell } from '../src/shell.js';
 import { drawHint } from '../src/hint-screen.js';
 import { HUD } from '../src/hud.js';
 import { HINT } from '../src/hints.js';
+import { C } from '../src/palette.js';
 import { entryFor, CHAPTERS } from '../src/pictures/guide.js';
 import { SETTINGS, CHOICES, CONTROLS, KEYS, KEPT, start, loadSettings, saveSettings, putBack, nextChoice, withChoice, withKey, cleanKeys, motionOf, pictureOf, cleanSettings } from '../src/settings.js';
 import { LINES, refusal, linesOf, screenKey, screenTouch, openScreen, CONTROL_NAMES, SCREEN, SCREEN_TOUCH } from '../src/settings-screen.js';
@@ -887,6 +888,42 @@ console.log("-- the hint's plate, card and marker (plans/hints.md, part 2b)");
       }
     }
     check('every entry of the guide, in keys, pad and thumbs, makes a card that is centred, on the screen, under the readouts\' band and clear of a phone\'s buttons', bad.length === 0, bad.slice(0, 3).join('; ') || `the widest ${widest}, the tallest ${tallest}`);
+  }
+  // The arrow at the edge reads as the way it points, at any slant: its filled pixels lie along that way (their long axis within 15 degrees of it, and
+  // a quarter as long again as wide or more, by their spread each way), narrow at the front and wide at the back. A triangle nearly as wide as it is
+  // long has three corners alike and its longest side reads as its base: seen on Coldstore, 2026-12-04, the place down and to the right and the arrow,
+  // 8 long and 10 wide, a pyramid that pointed up (its spread 0.88 as long as wide, its long axis square to the way it pointed).
+  {
+    const bad = [];
+    let least = Infinity;
+    let most = 0;
+    for (let a = 0; a < 360; a += 7.5) {
+      const rad = (a * Math.PI) / 180;
+      const ux = Math.cos(rad);
+      const uy = Math.sin(rad);
+      const p = picture({ asked: true, step: { box: { x: 240 + ux * 900, y: 135 + uy * 900, w: 0, h: 0 } }, card: null }, 0, 0);
+      const cells = [];
+      for (const r of p.out.map((q) => q.split(','))) if (r[4] === C.yellow) for (let y = +r[1]; y < +r[1] + +r[3]; y++) for (let x = +r[0]; x < +r[0] + +r[2]; x++) cells.push([x + 0.5, y + 0.5]);
+      if (p.drawn.marker !== 'edge' || cells.length < 12) {
+        bad.push(`${a}: no arrow`);
+        continue;
+      }
+      const mx = cells.reduce((n, c) => n + c[0], 0) / cells.length;
+      const my = cells.reduce((n, c) => n + c[1], 0) / cells.length;
+      const at = cells.map((c) => ({ f: (c[0] - mx) * ux + (c[1] - my) * uy, s: -(c[0] - mx) * uy + (c[1] - my) * ux }));
+      const along = at.reduce((n, q) => n + q.f * q.f, 0);
+      const across = at.reduce((n, q) => n + q.s * q.s, 0);
+      const both = at.reduce((n, q) => n + q.f * q.s, 0);
+      const long = Math.sqrt(along / across);
+      const off = Math.abs((0.5 * Math.atan2(2 * both, along - across) * 180) / Math.PI);
+      const wide = (list) => Math.max(...list.map((q) => q.s)) - Math.min(...list.map((q) => q.s));
+      const front = wide(at.filter((q) => q.f > Math.max(...at.map((o) => o.f)) - 2));
+      const back = wide(at.filter((q) => q.f < Math.min(...at.map((o) => o.f)) + 2));
+      least = Math.min(least, long);
+      most = Math.max(most, off);
+      if (long < 1.25 || off > 15 || front * 2 > back) bad.push(`${a} degrees: ${long.toFixed(2)} as long as wide, its long axis ${off.toFixed(0)} degrees off, ${front.toFixed(1)} wide at the front and ${back.toFixed(1)} at the back`);
+    }
+    check('the arrow at the edge reads as the way it points, all the way round: longer than wide along that way, narrow at the front, wide at the back', bad.length === 0, bad.slice(0, 3).join('; ') || `the least ${least.toFixed(2)} as long as wide, its long axis ${most.toFixed(1)} degrees off at the most`);
   }
   check('and gone at `HINT.cardFor`, whatever the motion', picture({ ...asked, card: { entry, age: HINT.cardFor } }, 0, 1).drawn.card !== true && picture({ ...asked, card: { entry, age: HINT.cardFor } }, 0, 0).drawn.card !== true);
 }

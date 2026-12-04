@@ -93,6 +93,8 @@ function drawCard(ctx, ui, L) {
 }
 
 // A triangle, whole pixels: its tip at (tx, ty), pointing along (dx, dy), `len` long and `half` wide each side at its base, filled and outlined in ink.
+// One that points a way at a slant is a good deal longer than it is wide (the edge's arrow): one nearly as wide as it is long has three corners
+// alike, and its longest side reads as its base whichever way it was drawn (tools/settings.mjs holds the arrow to it).
 function triangle(ctx, tx, ty, dx, dy, len, half, fill) {
   const bx = tx - dx * len;
   const by = ty - dy * len;
@@ -213,7 +215,7 @@ function drawMarker(ctx, ui, L, keep) {
   // It nudges a pixel or two in the way it points, on the same clock.
   const nx = spot.x + Math.round(dx * bob);
   const ny = spot.y + Math.round(dy * bob);
-  triangle(ctx, nx + Math.round(dx * 4), ny + Math.round(dy * 4), dx, dy, 8, 5, C.yellow);
+  triangle(ctx, nx + Math.round(dx * L.hintArrowLen * 0.5), ny + Math.round(dy * L.hintArrowLen * 0.5), dx, dy, L.hintArrowLen, L.hintArrowHalf, C.yellow);
   out.marker = 'edge';
   out.at = { x: spot.x, y: spot.y };
 }

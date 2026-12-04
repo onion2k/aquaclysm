@@ -214,6 +214,16 @@ the beat's end; the check with `everAt` printed `FAIL ... after the beat begun a
 - *The ten bonus levels* say their steps: each block's place as an `at` step on `blocks` in the order the play sets them, a lever or a plate where the play works it first, the valve last. Downpour sets its blocks east to west (42, 40, 38) and Twinfall its east block first, where `placements.best` lists them the other way; Thaw melts ice3, ice2, ice1; Catapult sets the landing's east block first (26, then 24); Sluicegate, Flapper, Deadweight and Waterworks work their lever or plate before the first block (the brief had blocks first; the plays do not, and the check holds the play). No `at` is a place outside its block's `plan`. The vessel is no step.
 - *Junction.* Its rooms are in the play's order (the cold wing, the weighing wing, the cistern); a player who takes the wings in another order has steps passed over, which the check does not ask of any play (the hints show the first not done after the last done). That is a limit and no more was done.
 
+## As built, the edge's arrow (2026-12-04, found by looking at Coldstore on the GPU)
+
+The first look at a hint over the real liquid (`node tools/look.mjs --mode gpu --level two`, the hint asked for at 94 s) showed the marker at the
+foot of the view as a triangle that pointed up, with the ice it marks down and to the right. It was in the right place and drawn the right way:
+it was 8 long and 10 wide, so its three corners were alike and its longest side read as its base. It is now 12 long and 8 wide (`HUD.hintArrowLen`,
+`hintArrowHalf`), and `tools/settings.mjs` holds that at every 7.5 degrees round the view its filled pixels lie along the way it points (their long
+axis within 15 degrees, a quarter as long again as wide or more, narrow at the front and wide at the back): 1.54 as long as wide at the least and 5
+degrees off at the most, where the old shape read 0.88 and 90 and fails it. The chevron over a place that is in view is as it was (it points
+straight down, where a triangle's base is level). The stills of part 2b had only shown an arrow that pointed along the edge it stood on.
+
 ## Not in this plan
 
 How to do a room (where each block goes) beyond the bonus levels; a hint for an `aside` stage; a setting to turn
