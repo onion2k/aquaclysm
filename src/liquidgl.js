@@ -23,8 +23,11 @@
 // the chance its source's allowance for the substep (`rate * T.step / T.substeps`) is of that count. The rate is held in the mean and not to the particle
 // (124.6 a second for 120 asked, where WebGPU lays 120.0).
 //
-// A WebGL context shares nothing with another canvas's, so the post pass on WebGL2 (the plan's part 6) is made on this liquid's
-// own context: until then this liquid gives no `offscreen`, and the page runs as `?flat` does.
+// A WebGL context shares nothing with another canvas's, so the post pass on WebGL2 (src/postgl.js, the plan's part 6) is made on
+// this liquid's own context, and the liquid is made on the page's screen canvas for it: it lends `context`, `cells` (the grid as a
+// 32-bit float texture, in place of the storage buffer the WebGPU post pass reads), `maskTexture` and `offscreen()`, the liquid's
+// colour and its lens drawn into two 8-bit textures the size of the view, which is the twin of `fsLens` in src/liquid.js. Rows of
+// every texture here are counted from the top, as the grid's are: a pass into a texture reads `gl_FragCoord` as it is.
 //
 // What was measured of it, 2026-12-03, on an M4 Pro, of `2176890`:
 //   - tools/liquid.mjs's 31 checks hold on it as they do on WebGPU, with the counts in 32-bit floats and in 16-bit ones.
@@ -432,9 +435,27 @@ uniform float uRest;
 uniform ivec2 uGrid;
 `;
 
-const BODY_FS = /* glsl */ `${VIEW}
+// The colour of a pixel known to be liquid, and which part it is (0.5 the body, 0.75 the pale band and the broken white of fast water,
+// 1 the line where it meets air), and the speed there: the twin of `look` in src/liquid.js.
+const LOOK_FN = /* glsl */ `
+struct Look { vec3 col; float kind; vec2 vel; };
+Look look(vec2 wp) {
+  vec4 here = cellAt(ivec2(floor(wp / CELL)));
+  float speed = length(here.yz);
+  uint reach = (uint(here.w) >> ${LQ.reachShift}u) & 3u;
+  uint liquid = (reach & 1u) != 0u ? (reach == 3u ? ${LIQUIDS.green}u : ${LIQUIDS.yellow}u) : ${LIQUIDS.water}u;
+  vec3 col = ${tone('body')};
+  float kind = 0.5;
+  if (speed < 60.0 && rho(wp - vec2(0.0, 9.0)) >= EDGE && rho(wp - vec2(0.0, 18.0)) >= EDGE) { col = ${tone('deep')}; }
+  bool checker = (int(wp.x) + int(wp.y)) % 2 == 0;
+  if (speed > 170.0 && checker) { col = ${tone('band')}; kind = 0.75; }
+  if (rho(wp - vec2(0.0, 3.0)) < EDGE) { col = ${tone('band')}; kind = 0.75; }
+  if (rho(wp - vec2(0.0, 1.0)) < EDGE) { col = vec3(0.957, 0.957, 0.957); kind = 1.0; }
+  return Look(col, kind, here.yz);
+}
+`;
+const BODY_LIB = /* glsl */ `${VIEW}
 uniform sampler2D uCells;
-out vec4 o;
 vec4 cellAt(ivec2 c) { return texelFetch(uCells, clamp(c, ivec2(0), uGrid - ivec2(1)), 0); }
 float rho(vec2 px) {
   vec2 g = px / CELL - 0.5;
@@ -445,23 +466,41 @@ float rho(vec2 px) {
   return mix(top, bottom, f.y) / uRest;
 }
 const float EDGE = 0.4;
-${PICK}
+${PICK}${LOOK_FN}`;
+
+const BODY_FS = /* glsl */ `${BODY_LIB}
+out vec4 o;
 void main() {
   // The frame's rows are counted from the top, as the picture's are.
   vec2 wp = floor(vec2(gl_FragCoord.x, uRes.y - gl_FragCoord.y)) + vec2(0.5) + uCam;
   if (rho(wp) < EDGE) { discard; }
-  vec4 here = cellAt(ivec2(floor(wp / CELL)));
-  float speed = length(here.yz);
-  uint reach = (uint(here.w) >> ${LQ.reachShift}u) & 3u;
-  uint liquid = (reach & 1u) != 0u ? (reach == 3u ? ${LIQUIDS.green}u : ${LIQUIDS.yellow}u) : ${LIQUIDS.water}u;
-  vec3 col = ${tone('body')};
-  if (speed < 60.0 && rho(wp - vec2(0.0, 9.0)) >= EDGE && rho(wp - vec2(0.0, 18.0)) >= EDGE) { col = ${tone('deep')}; }
-  bool checker = (int(wp.x) + int(wp.y)) % 2 == 0;
-  if (speed > 170.0 && checker) { col = ${tone('band')}; }
-  if (rho(wp - vec2(0.0, 3.0)) < EDGE) { col = ${tone('band')}; }
-  if (rho(wp - vec2(0.0, 1.0)) < EDGE) { col = vec3(0.957, 0.957, 0.957); }
   float a = 0.84;
-  o = vec4(col * a, a);
+  o = vec4(look(wp).col * a, a);
+}
+`;
+
+// The same drawing for the post pass, into two textures of the view's size whose rows are counted from the top (so `gl_FragCoord` is read as
+// it is): the colour unmixed, and beside it velocity in red and green, depth in blue and the part of the liquid in alpha, which is `fsLens`.
+const LENS_FS = /* glsl */ `${BODY_LIB}
+layout(location = 0) out vec4 oCol;
+layout(location = 1) out vec4 oLens;
+// How far under the surface a pixel lies, from 0 to 1, as how much of a ladder of cells above it holds liquid; fast water counts as shallow.
+float depthAt(vec2 wp, float speed) {
+  const float rungs[6] = float[6](4.0, 9.0, 16.0, 26.0, 40.0, 58.0);
+  float n = 0.0;
+  for (int i = 0; i < 6; i++) {
+    if (cellAt(ivec2(floor((wp - vec2(0.0, rungs[i])) / CELL))).x >= EDGE * uRest) { n += 1.0; }
+  }
+  return n / 6.0 * (1.0 - smoothstep(50.0, 110.0, speed));
+}
+void main() {
+  vec2 wp = floor(gl_FragCoord.xy) + vec2(0.5) + uCam;
+  if (rho(wp) < EDGE) { discard; }
+  Look l = look(wp);
+  // Velocity is packed into a byte a channel: 400 pixels a second either way is the range kept.
+  vec2 vel = clamp(l.vel / 800.0 + 0.5, vec2(0.0), vec2(1.0));
+  oCol = vec4(l.col, 1.0);
+  oLens = vec4(vel, depthAt(wp, length(l.vel)), l.kind);
 }
 `;
 
@@ -491,13 +530,44 @@ void main() {
 }
 `;
 
+// For the post pass a droplet is its colour with no velocity or depth, marked 0.25: spray. Rows from the top, so no turning over.
+const POINTS_LENS_VS = /* glsl */ `${VIEW}${PARTICLE}
+uniform usampler2D uMask;
+flat out uint vLiquid;
+void main() {
+  gl_PointSize = 1.0;
+  vec2 px = floor(aPos - uCam) + 0.5;
+  vec2 clip = vec2(px.x / uRes.x * 2.0 - 1.0, px.y / uRes.y * 2.0 - 1.0);
+  ivec2 cell = clamp(ivec2(floor(aPos / CELL)), ivec2(0), uGrid - ivec2(1));
+  if (aAlive < 0.5 || (texelFetch(uMask, cell, 0).r & ${ICE}u) != 0u) { clip = vec2(-4.0); }
+  vLiquid = aAlive < 0.5 ? 0u : min(${LIQUIDS.green}u, (uint(round(abs(aAlive))) - 1u) >> ${TAG_SHIFT}u);
+  gl_Position = vec4(clip, 0.0, 1.0);
+}
+`;
+const POINTS_LENS_FS = /* glsl */ `#version 300 es
+precision highp float;
+precision highp int;
+flat in uint vLiquid;
+layout(location = 0) out vec4 oCol;
+layout(location = 1) out vec4 oLens;
+${PICK}
+void main() {
+  uint liquid = vLiquid;
+  oCol = vec4(${tone('band')}, 1.0);
+  oLens = vec4(0.5, 0.5, 0.0, 0.25);
+}
+`;
+
 // `acc` says how the counts are kept: 'single' (32-bit, which needs EXT_float_blend), 'half' (16-bit), or nothing, for 32-bit
 // where the browser can blend it and 16-bit where it cannot. ('single' and not the word for a 32-bit number: that word is a
 // kind's name, which nothing outside the kit says.) Anything else is refused by name.
-export async function createLiquidGL(canvas, { size, acc: asked } = {}) {
+// `view` is the size of the picture the liquid is drawn for (the game's 480 by 270): `offscreen` makes its textures by it. It is the canvas's own size
+// if not said, which is what it was when the liquid had only its own canvas.
+export async function createLiquidGL(canvas, { size, acc: asked, view } = {}) {
   if (asked !== undefined && asked !== 'single' && asked !== 'half') throw new Error(`The WebGL2 liquid keeps its counts 'single' or 'half', not "${asked}".`);
   if (!Number.isInteger(size?.gw) || !Number.isInteger(size?.gh)) throw new Error('The liquid is made for a level size, `{ gw, gh }`, and was given none.');
   let { gw, gh } = size;
+  const shown = { w: view?.w ?? canvas.width, h: view?.h ?? canvas.height };
   const gl = canvas.getContext('webgl2', { alpha: true, premultipliedAlpha: true, antialias: false, depth: false, stencil: false, powerPreference: 'high-performance' });
   if (!gl) throw new Error('This browser has no WebGL2.');
   if (!gl.getExtension('EXT_color_buffer_float')) throw new Error('This WebGL2 cannot draw to a float texture (EXT_color_buffer_float).');
@@ -692,14 +762,33 @@ export async function createLiquidGL(canvas, { size, acc: asked } = {}) {
   }
   // Resolves when everything sent to the GPU so far is done and what was asked back has landed: what a tool waits on
   // where it would wait on `device.queue.onSubmittedWorkDone()`.
-  function settle() {
-    if (gl.isContextLost()) return Promise.resolve();
-    return new Promise((done) => {
+  // A pixel is read back at once first, which waits for the GPU there and then; a fence's state is seen to change only in a later task, so
+  // the fences are looked at again after a hop through a message channel, which no browser holds back. A timer is: one set from a timer
+  // that was set from a timer, five deep, waits 4 ms at the least, and a tool that waits on this and then on a timer of its own, as
+  // tools/lens.mjs does three times a held frame, was so held to 31 ms a frame where WebGPU's takes 3 (an M4 Pro, 2026-12-04). A settle
+  // ends on a hop, then, never on a timer. Only a tool settles, so the stall and the spinning are a tool's.
+  const pixel = new Uint8Array(4);
+  const hops = new MessageChannel();
+  const hopped = [];
+  hops.port1.onmessage = () => hopped.shift()?.();
+  const hop = () => new Promise((r) => (hopped.push(r), hops.port2.postMessage(0)));
+  async function settle() {
+    if (gl.isContextLost()) return;
+    gl.bindFramebuffer(gl.READ_FRAMEBUFFER, null);
+    gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);
+    for (let i = 0; i < 200; i++) {
+      await hop();
+      poll();
+      if (!flights.length) return;
+    }
+    // Still not seen after 200 hops: the timer's way, as any reading lands.
+    await new Promise((done) => {
       const fence = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
       gl.flush();
       flights.push({ buf: null, fence, floats: 0, land: () => done() });
       pump();
     });
+    await hop();
   }
 
   function encodeSource(i, e) {
@@ -951,6 +1040,49 @@ export async function createLiquidGL(canvas, { size, acc: asked } = {}) {
     gl.disable(gl.BLEND);
   }
 
+  // The liquid drawn into two textures instead of its canvas, for the post pass to build its picture from: `color` is the liquid's flat
+  // colours and `lens` what `fsLens` writes beside them (all zero where there is no liquid), each 8 bits a channel and the view's size.
+  // The programs are made here, on first asking, so a page with no post pass never pays for them. A texture's rows are counted from the
+  // top, as the grid's are, so nothing is turned over.
+  function offscreen() {
+    const lensBody = program(WHOLE, LENS_FS, 'body lens');
+    const lensPoints = program(POINTS_LENS_VS, POINTS_LENS_FS, 'points lens');
+    const color = texture(6, gl.RGBA8, shown.w, shown.h, gl.RGBA, gl.UNSIGNED_BYTE);
+    const lens = texture(7, gl.RGBA8, shown.w, shown.h, gl.RGBA, gl.UNSIGNED_BYTE);
+    const to = target(color, lens);
+    return {
+      color,
+      lens,
+      draw(camX, camY) {
+        if (gl.isContextLost()) return;
+        poll();
+        gl.bindFramebuffer(gl.FRAMEBUFFER, to);
+        gl.drawBuffers([gl.COLOR_ATTACHMENT0, gl.COLOR_ATTACHMENT1]);
+        gl.viewport(0, 0, shown.w, shown.h);
+        gl.disable(gl.BLEND);
+        gl.clearColor(0, 0, 0, 0);
+        gl.clear(gl.COLOR_BUFFER_BIT);
+        for (const { p, u } of [lensPoints, lensBody]) {
+          gl.useProgram(p);
+          gl.uniform2f(u('uCam'), camX, camY);
+          gl.uniform2f(u('uRes'), shown.w, shown.h);
+          gl.uniform1f(u('uRest'), T.rest);
+          gl.uniform2i(u('uGrid'), gw, gh);
+          gl.uniform1i(u('uMask'), UNIT.mask);
+          gl.uniform1i(u('uCells'), UNIT.cells);
+        }
+        gl.useProgram(lensPoints.p);
+        gl.bindVertexArray(parts[now].each);
+        gl.drawArrays(gl.POINTS, 0, count);
+        gl.useProgram(lensBody.p);
+        gl.bindVertexArray(none);
+        gl.drawArrays(gl.TRIANGLES, 0, 3);
+        gl.bindVertexArray(null);
+        gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      },
+    };
+  }
+
   return {
     sensors,
     seen: seenRects,
@@ -973,6 +1105,23 @@ export async function createLiquidGL(canvas, { size, acc: asked } = {}) {
     settle,
     // What this liquid runs on and how it keeps its counts, for whoever measures it and for the panel.
     gl: { renderer, acc },
+    // What the post pass on WebGL2 (src/postgl.js) is given to draw on the same context: the context itself (a context shares nothing with
+    // another canvas's), the grid as a 32-bit float texture of four floats a cell (density, velocity, and the mask with the liquids in
+    // reach above it), the mask as an R8UI texture, and the liquid as two textures. The textures are the ones the liquid holds now: they
+    // are made again for a level of another size, so a pass asks again each frame. The liquid keeps texture units 0 to 5 for itself.
+    context: gl,
+    offscreen,
+    get cells() {
+      return grid.cells;
+    },
+    get maskTexture() {
+      return grid.mask;
+    },
+    // Lets the context go, for a liquid made on a canvas that is wanted for something else (the post pass failed to start and the liquid is
+    // made again on the layer under it). Its `lost` settles, and nothing is asked of it again.
+    release() {
+      gl.getExtension('WEBGL_lose_context')?.loseContext();
+    },
     get window() {
       return lastWindow;
     },

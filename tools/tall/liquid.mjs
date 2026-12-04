@@ -12,8 +12,8 @@
 //   node tools/tall/liquid.mjs              on Chromium's CPU adapter
 //   --speed N                               the game this many times as fast (the GPU only)
 //   --shots dir                             a picture at each moment worth seeing, at 960x540
-//   SLUICE_GL=1 ... --gpu                   on the WebGL2 liquid (plans/webgl.md), which has no post pass until that plan's part 6:
-//                                           the post pass's two checks are left out then, and it says so
+//   SLUICE_GL=1 ... --gpu                   on the WebGL2 liquid and its post pass (plans/webgl.md, src/postgl.js): all the checks. A page that
+//                                           says it has no post pass (`sluice.posted` false) has the post pass's two checks left out, and it says so
 //
 // It is not in `npm run check`, which is Node only; `npm run full` runs it.
 import '../steady.mjs';
@@ -40,9 +40,10 @@ const check = (name, ok, detail = '') => {
 
 console.log(`-- one page, level one, the tall level and level one again, with the real liquid (${mode === 'gpu' ? `GPU, at ${speed} times speed` : 'CPU adapter'})`);
 const t = await openLab({ levels: [{ from: 'tools/tall/level.js' }], level: 'one', mode, speed });
-// The WebGL2 liquid has no post pass yet (plans/webgl.md, part 6), so nothing of it is there to ask.
-const postless = Boolean(t.gl);
-if (postless) console.log(`the liquid on WebGL2 (?${t.gl}), with no post pass: its two checks are left out`);
+// A page that has no post pass (the page says so: `sluice.posted`) has nothing of it to ask, and its two checks are left out and said. The liquid
+// on WebGL2 has one now (src/postgl.js), and these two checks hold it as they hold WebGPU's.
+const postless = !(await t.read(() => sluice.posted));
+if (postless) console.log(`the page says it has no post pass${t.gl ? ` (the liquid on WebGL2, ?${t.gl})` : ''}: its two checks are left out`);
 const shoot = async (name) => shots && (await t.shot(`${shots}/${name}-${mode}.png`));
 // The size the liquid holds, the picture's map and the camera's edges, as the page has them now.
 const sizeNow = () => t.read(() => ({ ...__liquid.size, level: sluice.level.id, game: { gw: sluice.game.size.gw, gh: sluice.game.size.gh } }));

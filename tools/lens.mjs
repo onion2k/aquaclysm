@@ -26,12 +26,21 @@
 //
 //   node tools/lens.mjs                         on Chromium's CPU adapter
 //   node tools/lens.mjs --gpu                   on the machine's GPU
+//   SLUICE_GL=1 node tools/lens.mjs --gpu       the same, with the liquid and the post pass on WebGL2 (src/postgl.js, plans/webgl.md part 6): every
+//                                               check above but the ones that are WebGPU's alone, which it says and does not run: `--against`
+//                                               (a revision's WebGPU picture), and the adapter that cannot time itself. The readout of the GPU's
+//                                               time is held to what WebGL2 says of it, which is that it has none.
 //   node tools/lens.mjs --gpu --against <rev>   and, besides, the post pass now against the post
 //                                               pass at a revision: three held moments at each tier,
 //                                               the same to the pixel. Every file under src/ that
 //                                               differs from <rev> is served as it was there.
 //                                               --tier N and --scene start|pour|under narrow it
 //                                               to those, and leave out the rest of the tool.
+//   node tools/lens.mjs --gpu --same            the post pass on WebGL2 held to the one on WebGPU (plans/webgl.md part 7): the
+//                                               same three held moments at each tier on a page of each, and the share of pixels
+//                                               off by more than four steps under a bar (`SHARE`). This alone; --tier and --scene
+//                                               narrow it, and --bend <path>=<value> sets one number of P on WebGL2's side alone
+//                                               (it must then fail). Not with SLUICE_GL, since it opens both itself. About N min.
 //
 // A held clock: the page's requestAnimationFrame and performance.now are the tool's, so the test
 // API, which the page publishes at the end of its first frame, comes only once the tool has run
@@ -42,9 +51,9 @@ import './steady.mjs';
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { openLab } from './kinds/lab.js';
-import { open } from './browser.mjs';
+import { open, glFlag } from './browser.mjs';
 import { readPng } from './kinds/png.js';
-import { seeThrough } from '../src/post.js';
+import { seeThrough } from '../src/postlook.js';
 import { buildLevel } from '../src/level.js';
 import { GRATE, levelSize } from '../src/levels/grid.js';
 import glass from './kinds/glass.js';
@@ -60,12 +69,15 @@ const arg = (name) => {
 };
 const gpu = process.argv.includes('--gpu');
 const mode = gpu ? 'gpu' : 'soft';
+// With the liquid on WebGL2 (SLUICE_GL in the environment, as every tool reads it) there is no device to ask and no GPU clock to read.
+const onGL = glFlag(mode) !== '';
 const against = arg('--against');
 const OUT = new URL('../tmp/lens/', import.meta.url);
 mkdirSync(OUT, { recursive: true });
 
 // Narrowed to a scene, the tool does the comparison alone.
-const narrow = arg('--scene') !== null || arg('--tier') !== null;
+const same = process.argv.includes('--same');
+const narrow = arg('--scene') !== null || arg('--tier') !== null || same;
 if (!narrow) {
   console.log('-- the map of what lets light through');
   const one = buildLevel('one');
@@ -136,19 +148,22 @@ function HOLD() {
 const real = (path) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
 // The liquid lent to the page as `window.__liquid`, as tools/kinds/lab.js lends it, so that a held
 // frame can wait on its device.
-const lend = (source) => source.replace('export async function createLiquid(', 'async function createLiquid0(') + '\nexport async function createLiquid(...a) { const l = await createLiquid0(...a); window.__liquid = l; return l; }\n';
+const lend = (source, maker = 'createLiquid') => source.replace(`export async function ${maker}(`, `async function ${maker}0(`) + `\nexport async function ${maker}(...a) { const l = await ${maker}0(...a); window.__liquid = l; return l; }\n`;
 
 // A page whose clock is held, on a level (level one if not said) at a tier, with `files` (paths
 // under the project to their text) served in place of the files on disk, and `init`, if given, run
 // in the page before anything of it. `go()` starts a fresh game, `go(id)` one of another level.
-async function held({ tier = 2, files = {}, query = '', init = null, level = 'one' } = {}) {
-  const tool = await open({ mode, title: true });
+async function held({ tier = 2, files = {}, query = '', init = null, level = 'one', gl = undefined } = {}) {
+  const tool = await open({ mode, title: true, gl });
   const { page } = tool;
+  const glPage = tool.gl !== '';
   for (const [path, body] of Object.entries(files)) {
-    if (path === 'src/liquid.js') continue;
+    if (path === 'src/liquid.js' || (glPage && path === 'src/liquidgl.js')) continue;
     await page.route(`**/${path}`, (route) => route.fulfill({ contentType: 'text/javascript', body }));
   }
   await page.route('**/src/liquid.js', (route) => route.fulfill({ contentType: 'text/javascript', body: lend(files['src/liquid.js'] ?? real('src/liquid.js')) }));
+  // On WebGL2 the liquid the page makes is the other one's, and is lent from its file.
+  if (glPage) await page.route('**/src/liquidgl.js', (route) => route.fulfill({ contentType: 'text/javascript', body: lend(files['src/liquidgl.js'] ?? real('src/liquidgl.js'), 'createLiquidGL') }));
   await page.addInitScript(HOLD);
   if (init) await page.addInitScript(init);
   const base = new URL(page.url());
@@ -157,7 +172,7 @@ async function held({ tier = 2, files = {}, query = '', init = null, level = 'on
   tool.ask = (q) => void (asked = [query, q].filter(Boolean).join('&'));
   tool.go = async (to = level) => {
     const at = new URL(base.href);
-    at.search = `?${[gpu ? '' : 'soft', 'play', `level=${to}`, `quality=${tier}`, asked].filter(Boolean).join('&')}`;
+    at.search = `?${[gpu ? '' : 'soft', 'play', `level=${to}`, `quality=${tier}`, tool.gl, asked].filter(Boolean).join('&')}`;
     tool.errors.length = 0;
     await page.goto(at.href);
     // The test API is published at the end of the first frame, and the frames are the tool's: so
@@ -243,7 +258,10 @@ if (!narrow) {
   await a.close();
 }
 
-if (against) {
+if (against && onGL) {
+  // A revision's picture is WebGPU's: the post pass on WebGL2 is held to it by the check of the two pictures (plans/webgl.md, part 7), not here.
+  console.log(`\n-- the post pass against ${against}: not run on WebGL2, where there is no earlier picture to hold it to (run it without SLUICE_GL)`);
+} else if (against) {
   console.log(`\n-- the post pass against ${against}`);
   const git = (...args) => execFileSync('git', args, { cwd: new URL('..', import.meta.url), encoding: 'utf8' });
   const changed = git('diff', '--name-only', against, '--', 'src').split('\n').filter((f) => f.endsWith('.js'));
@@ -274,6 +292,69 @@ if (against) {
   }
 }
 
+// The post pass on WebGL2 held to the one on WebGPU (plans/webgl.md, part 7): the three held moments at each tier, drawn on each, and the
+// share of pixels that differ by more than OVER steps of 255 in a channel held under SHARE. They do not agree to the pixel (the same shader
+// with a number as a uniform and as a constant already differs by a step in one pixel in a few hundred thousand), so the bar is a share, set
+// from what ten pairs measured (the plan's foot). `--bend <path>=<value>` sets one number of `P` (src/postlook.js) on WebGL2's side alone,
+// a path as the panel's (`grain`, `day.iceLit.0`): what the check must fail on.
+const OVER = 4;
+const SHARE = 0.01;
+const sharing = (a, b) => {
+  if (a.width !== b.width || a.height !== b.height) return { pixels: Infinity, over: Infinity, most: Infinity, share: 1 };
+  let pixels = 0;
+  let over = 0;
+  let most = 0;
+  for (let i = 0; i < a.rgba.length; i += 4) {
+    let d = 0;
+    for (let c = 0; c < 3; c++) d = Math.max(d, Math.abs(a.rgba[i + c] - b.rgba[i + c]));
+    if (d) pixels++;
+    if (d > OVER) over++;
+    most = Math.max(most, d);
+  }
+  return { pixels, over, most, share: over / (a.rgba.length / 4) };
+};
+if (same && (onGL || !gpu)) {
+  check('--same is run with --gpu and without SLUICE_GL: it opens a page on each liquid itself', false);
+} else if (same) {
+  console.log(`\n-- the post pass on WebGL2 held to the one on WebGPU: a pixel off by more than ${OVER} steps in under ${(SHARE * 100).toFixed(1)}% of the picture`);
+  const bend = arg('--bend');
+  const [bendPath, bendValue] = bend ? bend.split('=') : [];
+  if (bend) console.log(`     bent on WebGL2's side alone: P.${bendPath} = ${bendValue}`);
+  const bent = (t) =>
+    bend &&
+    t.read(
+      async ([path, value]) => {
+        const keys = path.split('.');
+        let at = (await import('/src/postlook.js')).P;
+        for (const k of keys.slice(0, -1)) at = at[k];
+        if (!(keys.at(-1) in at)) throw new Error(`P has no ${path}`);
+        at[keys.at(-1)] = value;
+      },
+      [bendPath, Number(bendValue)],
+    );
+  for (const tier of (arg('--tier') === null ? [0, 1, 2] : [Number(arg('--tier'))])) {
+    const onGPU = await held({ tier, gl: false });
+    const onGL2 = await held({ tier, gl: true });
+    const scenes = Object.entries(SCENES).filter(([n]) => arg('--scene') === null || n === arg('--scene'));
+    for (const [i, [name, play]] of scenes.entries()) {
+      if (i) await Promise.all([onGPU.go(), onGL2.go()]);
+      await bent(onGL2);
+      await play(onGPU);
+      await play(onGL2);
+      const d = sharing(await onGPU.picture(`same-tier${tier}-${name}-gpu`), await onGL2.picture(`same-tier${tier}-${name}-gl`));
+      check(
+        `tier ${tier}, ${name}: WebGL2's picture is WebGPU's`,
+        d.share < SHARE,
+        `${(d.share * 100).toFixed(3)}% of pixels off by more than ${OVER} (${d.over}); ${d.pixels} differ at all, by ${d.most} at most`,
+      );
+    }
+    const errors = [...onGPU.errors, ...onGL2.errors];
+    check(`tier ${tier}: no errors on the console`, errors.length === 0, [...new Set(errors)].slice(0, 3).join(' | '));
+    await onGPU.close();
+    await onGL2.close();
+  }
+}
+
 if (!narrow) {
   console.log('\n-- going under, with motion still');
   // Held deep in the full tank, at two moments a second apart, with the motion the settings say.
@@ -286,7 +367,7 @@ if (!narrow) {
     const t = await held({ tier: 2 });
     await t.read((m) => localStorage.setItem('sluice.settings.v1', JSON.stringify({ v: 1, motion: m, picture: 'auto', sound: 'on' })), motion);
     await t.go();
-    if (zeroed) await t.read(async () => Object.assign((await import('/src/post.js')).P, { wobble: 0, fringeWet: 0 }));
+    if (zeroed) await t.read(async () => Object.assign((await import('/src/postlook.js')).P, { wobble: 0, fringeWet: 0 }));
     await t.frames(30);
     await t.frames(60, L.tank);
     const name = `under-${motion}${zeroed ? '-zeroed' : ''}`;
@@ -316,7 +397,16 @@ if (!narrow) {
   check('no errors going under', errors.length === 0, [...new Set(errors)].slice(0, 3).join(' | '));
 }
 
-if (!narrow) {
+if (!narrow && onGL) {
+  // WebGL2 has no clock of the GPU's in every browser (the plan leaves it out): the readout says so, and the picture is the picture.
+  console.log('\n-- the GPU clock, which WebGL2 has none of');
+  const plain = await held({ tier: 2, query: 'panel' });
+  await SCENES.pour(plain);
+  const figs = await plain.read(() => document.querySelector('#sluice-panel .sp-figs')?.textContent ?? '');
+  check('the readout says there is no GPU clock on WebGL2', figs.includes('gpu: no GPU clock on WebGL2'), figs.replace(/\n/g, ' | '));
+  check('no errors on the console', plain.errors.length === 0, [...new Set(plain.errors)].slice(0, 3).join(' | '));
+  await plain.close();
+} else if (!narrow) {
   console.log('\n-- an adapter that cannot time itself');
   // The adapter is made to say it has no timestamps, as the CPU adapter may: the device does not ask
   // for them, the readout says so, and the picture is what it is where the GPU times itself.
@@ -515,7 +605,10 @@ if (!narrow) {
     const t = await held({ tier: 2, query: 'panel', level: 'five', files: world.files });
     await t.page.waitForSelector('#sluice-panel', { timeout: 10000 });
     await PLAYED.pour.play(t);
-    if (world === WORLDS[0]) {
+    if (world === WORLDS[0] && onGL) {
+      // WebGL2 gives the readout no GPU time to say; that it says so is held in its own section above.
+      console.log("     the GPU's time is WebGPU's alone: the readout of it is held to saying so, above");
+    } else if (world === WORLDS[0]) {
       // The readout says the GPU's own time where the adapter can time itself, and says it cannot where not.
       const timing = await t.read(async () => ({
         offered: !!(await navigator.gpu.requestAdapter(location.search.includes('soft') ? { forceFallbackAdapter: true } : {}))?.features.has('timestamp-query'),

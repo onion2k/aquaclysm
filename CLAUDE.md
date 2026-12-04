@@ -116,7 +116,8 @@ is being grown; _What is not held_ is long.
     node tools/lens.mjs       the post pass: its map of what lets light through is the level's being played, a held
                               moment is the same picture twice, and every number of the lens is live where it is for, the
                               cave's on level five and the day's on level five under a made-up sky (all 159 with --gpu, ~5 min there;
-                              --against <commit> holds the picture to what it was there, to the pixel)
+                              --against <commit> holds the picture to what it was there, to the pixel; with SLUICE_GL=1 the WebGL2
+                              post pass, every check but --against and the GPU's clock, which are WebGPU's alone)
     node tools/pilot.mjs      the plays' pilot, in dry mode: steered once a step at speed 1 and at 4, a press made on its step
     node tools/pad.mjs        a gamepad, with a stand-in for the browser's, in dry mode: every button, the stick's
                               dead middle, each screen worked by pad, rumble scaled by the motion
@@ -150,7 +151,7 @@ headless Chromium through Playwright borrowed from `~/projects/artshape-game-tem
 The address takes `?level=id` (a level from the registry; the first if none is named), `?noreturn` (spilled water is lost, as it was before it came back), `?panel` (the tuning panel, which the backtick key also opens), `?play` (straight into play, past the title), `?quality=N` (the post
 pass held at tier 0, 1 or 2, the governor left out), `?worker` (the page registers its worker on `http:` too, which it does only on `https:` otherwise; for `tools/offline/dry.mjs` alone), `?dry` (no liquid, no GPU), `?soft` (liquid on the browser's CPU
 adapter, about a fifth of real speed), `?flat` (liquid, no post pass), `?gl` and `?gl=half` (the liquid on WebGL2, `src/liquidgl.js`,
-with no post pass yet: `plans/webgl.md`, building) and `?curtain=0` (a level that has an ending is cleared with no climb, its last screen up at once and the view left on the player: every tool's page says it unless the tool asks for `curtain: true`). The tools use
+and its post pass, `src/postgl.js`: `plans/webgl.md`, building) and `?curtain=0` (a level that has an ending is cleared with no climb, its last screen up at once and the view left on the player: every tool's page says it unless the tool asks for `curtain: true`). The tools use
 `soft` unless told `--gpu`, so a check never lands on the GPU by accident. Since 2026-11-12
 the GPU is free to use: `--gpu` is the quick way to play and to look, and the CPU adapter
 is the slow machine that shows up what a quick one hides (its readings come 12 steps late).
@@ -204,6 +205,8 @@ nothing else running.
   rules in GLSL, with blended points into float textures for the counts, transform feedback for the particles and fenced reads for the
   sensors; it imports `LQ`, `ICE` and `channels` from `src/liquid.js`, and both say `backend`, `lost`, `lose()` and `settle()`, which is all
   `src/main.js` and the tools ask of either. **A rule changed in one is changed in the other,** and `tools/same.mjs` fails until it is.
+  The WebGL2 liquid's `settle()` reads a pixel back and then looks at its fences after a hop through a message channel, never a timer: a
+  browser holds a timer set from a timer five deep to 4 ms, which held `tools/lens.mjs` to 31 ms a frame there where WebGPU's takes 3.
 - **Three files a kind.** Its rule is `src/parts/<kind>.js`, what is seen of it is
   `src/pictures/<kind>.js` (painted once, drawn each frame behind and in front of the
   liquid, and what light it gives), and what answers it is `src/effects/<kind>.js` (the
@@ -214,7 +217,8 @@ nothing else running.
   player, then every part's picture), `src/lights.js` gathers what gives light and chooses,
   `src/hud.js` the readouts on their own canvas, `src/palette.js`, `src/font.js`,
   `src/fx.js` (the pool of particles and the seeded chance), `src/camera.js`, `src/post.js`
-  (the last pass on WebGPU). **The sound:** `src/sound.js`, the graph and what is nobody's
+  (the last pass on WebGPU), `src/postgl.js` (its twin on WebGL2, drawn on the liquid's own context, `liquid.context`, on
+  `layers.screen`) and `src/postlook.js` (the numbers, sizes and layouts both read, said once). **The sound:** `src/sound.js`, the graph and what is nobody's
   part (the jetpack, the bed, the tune). None of these names a kind of part.
 - **The shell:** `index.html`, `src/input.js`, and `src/main.js`, the one place that wires
   everything and owns the clock. It decides nothing about the game.
@@ -1292,8 +1296,8 @@ baseline or a tolerance. Each was seen to fail with a bug put back.
 - **The liquid on WebGL2 (`?gl`, `plans/webgl.md`) has been played by nobody, and by the tools on one machine.** On 2026-12-03, on an M4 Pro: every
   level's play (the seventeen and the ten bonus levels), every kind's check on the liquid, the mixing, the tall level's and the scored tool on Cascade and
   Downpour held once each on it, the first time, and four plays with its counts in 16-bit floats (the plan's foot has the table); `tools/same.mjs`
-  finds its water where WebGPU's is to the particle with 32-bit counts. It has no post pass yet (its parts 5 to 7), and nothing chooses it by
-  itself (part 8). Firefox 148 and WebKit 26.4, which have no WebGPU, ran its scene and ten seconds of level one at real speed with nothing on the
+  finds its water where WebGPU's is to the particle with 32-bit counts. Its post pass (`src/postgl.js`, part 6, 2026-12-04) holds every
+  check of `tools/lens.mjs` that is not WebGPU's alone; whether its picture is WebGPU's is part 7, and nothing chooses it by itself (part 8). Firefox 148 and WebKit 26.4, which have no WebGPU, ran its scene and ten seconds of level one at real speed with nothing on the
   console; no phone, no real Safari, no GPU but Apple's. The landing run plays four levels on it (`gl:play:*`); a level changed since is not played on
   it unless it is one of those.
 - **The installed game has run on no phone and in no Safari.** The worker and the picture's cover were seen only in headless Chromium: not whether Safari

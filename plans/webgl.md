@@ -1,6 +1,6 @@
 # WebGL2: the game for a browser with no WebGPU
 
-State: building, part 6 of 10.
+State: building, part 7 of 10.
 
 Agreed by the user on 2026-12-03 ("Agree, begin", to the plan as written: the fallback chooses itself only after the post pass and a
 phone, the flat look is the last resort, and the words stand as written here until they say others). Asked for by them that day ("A webgl (or webgl2) fallback if WebGPU isn't available would broaden the potential audience. Do an
@@ -88,7 +88,7 @@ of use in full and 1.8 in part, and WebGL2 97.29; web3dsurvey gives a working We
 - [x] 3. The tools and the landing map (2026-12-03)
 - [x] 4. Every level and every kind played on it once, by hand (2026-12-03)
 - [x] 5. The post pass's numbers and layouts said once (2026-12-03)
-- [ ] 6. The post pass on WebGL2, on one context with the liquid
+- [x] 6. The post pass on WebGL2, on one context with the liquid (2026-12-04)
 - [ ] 7. The two pictures held to each other
 - [ ] 8. The fallback chooses itself, and the words
 - [ ] 9. The user's: a phone, and a browser with no WebGPU
@@ -267,6 +267,25 @@ Seen failing: a pass left out, and the post pass made to throw (the layers must 
 
 **An estimate, and called one:** the WGSL to port is about 640 lines and the host about 560, of which part 5 leaves perhaps half; the liquid's
 650 lines took one session.
+
+**Done, 2026-12-04,** built by the `builder` agent (its report is `tmp/gl/builder-p6.md`) and checked here: `src/postgl.js`, 954 lines, reads
+every number and layout from `src/postlook.js` and copies none. Not as planned: the context is lent as `liquid.context`, since `liquid.gl` was
+already `{ renderer, acc }` and three files read it; the liquid also lends `release()`, for the fall back to stacked layers; and a uniform block
+is let be up to 16 bytes under what is written, since this GL lays `SkyU` out in 168 bytes where WGSL rounds it to 176 (the members' offsets
+agree; a first draft that refused it fell back to no post pass, and the lens check caught it). Of the new rule in `tools/touched.js`,
+`src/postlook.js` was taken out of the old one, so it is not asked for twice.
+Held on an M4 Pro, one tool at a time on the GPU: `SLUICE_GL=1 node tools/lens.mjs --gpu` 54 of 54 (the WebGPU-only checks said and not run),
+`SLUICE_GL=1 node tools/tall/liquid.mjs --gpu` 17 of 17 with its two checks of the post pass now run, `node tools/lens.mjs --gpu --against
+a9d24b8` 68 of 68 (WebGPU's picture unmoved to the pixel), `tools/same.mjs` 9 of 9, the bench 31 of 31 at either count, the fault check 12 of 12
+on WebGL2, level one's play won on it, both liquids 60 frames a second in sun and cave with `posted` true. Seen failing: the `WET` pass left
+out (the tall check and the lens check fail), and `createPostGL` made to throw (`posted` false, the layers stack, the bench holds and level one
+is won). `tools/look.mjs` at 960 by 540, 844 by 390 and 1500 by 900 in sun and cave beside WebGPU's: three pairs of twelve the same to the
+pixel, the rest the same scene with its moving things at another moment (judged by eye: part 7 measures it).
+**What the checks cost found a fault of the tools' wait:** the WebGL2 lens check took 100 minutes, beside 14 on WebGPU. A held frame was 31 ms
+there and 2.9 on WebGPU: a fence is seen passed only in a later task, and the wait went by timers, which a browser holds to 4 ms each once they
+are set from timers five deep (the tool's own `setTimeout(0)` among them). `settle()` now reads a pixel back and looks at its fences after hops
+through a message channel, which nothing holds back: 3.1 ms a frame, the lens check 18 minutes, the rest as before (the bench 71 s, the
+same-water check 5 s). Only a tool settles; the game's own readings go by the timer as they did.
 
 ## Part 7. The two pictures held to each other
 

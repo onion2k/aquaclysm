@@ -71,6 +71,10 @@ export function catalogue({ kinds = liquidKinds(), levels = EVERY.map((l) => l.i
   all['gl:liquid:half'] = tool('liquid.mjs', '--gpu', '--gl=half');
   all['gl:same'] = tool('same.mjs', '--gpu');
   all['gl:fault'] = onGL('1', 'fault.mjs', '--gpu', '--only', 'liquid');
+  // The post pass on WebGL2 (plans/webgl.md, part 6): the lens check of the picture, with its liquid.
+  all['gl:lens'] = onGL('1', 'lens.mjs', '--gpu');
+  // And its picture held to WebGPU's (part 7): the tool opens a page on each liquid itself, so it names no environment.
+  all['gl:pictures'] = tool('lens.mjs', '--gpu', '--same');
   for (const id of GL_PLAYS.filter((id) => levels.includes(id))) all[`gl:play:${id}`] = onGL('1', 'play.mjs', '--gpu', '--level', id);
   // What a first-time player would find in a level (tools/novice.mjs, in Node): asked for by the level's own file alone, never by `all`, since the nineteen of
   // them together take half an hour and a change that is not to a level cannot change what they say.
@@ -144,7 +148,12 @@ const RULES = [
 
   // How it looks: the drawing, the colours, the outline, the light and the two places. The
   // drawing's own checks are in the quick check; the lighting check and the pages are asked for.
-  [/^src\/(?:post|postlook|places|lights|palette|draw|ink|fx|camera|gputime|font)\.js$/, () => ['lens', 'house', 'phone', 'panel', 'tall', 'mixing'], 'how it looks'],
+  // The post pass on WebGPU is the picture WebGL2's is held to: a change to its shaders not made in the other's fails the two pictures held alike.
+  [/^src\/post\.js$/, () => ['lens', 'house', 'phone', 'panel', 'tall', 'mixing', 'gl:pictures'], 'how it looks, and the picture WebGL2 is held to'],
+  [/^src\/(?:places|lights|palette|draw|ink|fx|camera|gputime|font)\.js$/, () => ['lens', 'house', 'phone', 'panel', 'tall', 'mixing'], 'how it looks'],
+  // The post pass on WebGL2 says the same picture a second time, and what both of them read (src/postlook.js) is said once: each asks for what the
+  // pass on WebGPU asks for, and for the lens check on WebGL2 besides (the same check, with SLUICE_GL).
+  [/^src\/(?:postlook|postgl)\.js$/, () => ['lens', 'house', 'phone', 'panel', 'tall', 'mixing', 'gl:lens', 'gl:pictures'], 'how it looks, on either liquid'],
 
   // The colours of the liquids, seen on the real liquid in a made-up level of their own.
   [/^tools\/mixing\.mjs$|^tools\/mixing\/\w+\.js$/, () => ['mixing'], 'a check, which is run'],
@@ -167,6 +176,7 @@ const RULES = [
   [/^src\/liquidgl\.js$/, () => ['gl'], 'the liquid on WebGL2'],
   [/^tools\/same\.mjs$/, () => ['gl:same'], 'a check, which is run'],
   [/^tools\/(liquid|fault)\.mjs$/, (m) => [m[1], ...(m[1] === 'liquid' ? ['gl:liquid', 'gl:liquid:half'] : ['gl:fault'])], 'a check, which is run, on either liquid'],
+  [/^tools\/lens\.mjs$/, () => ['lens', 'gl:lens', 'gl:pictures'], 'a check, which is run, on either liquid, and the two pictures held alike'],
   [/^tools\/(house|settings|phone|pad|pilot|panel|hear|liquid|lens|fault)\.mjs$/, (m) => [m[1]], 'a check, which is run'],
   // What the page does with a thing that went wrong (plans/harden.md, part 4): the rule is held in Node by tools/fault.mjs, which is the page check as well, and the message
   // is index.html's and src/main.js's; the shell's frame and the phone are what it is shown on.
