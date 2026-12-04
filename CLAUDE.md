@@ -588,7 +588,7 @@ Every path a new thing can reach:
   and says `refused`. `serve.mjs` serves any `root` and may gzip (`compress`), for tools; the dev server is as it was.
 - **On a desk the frame grows with the window by whole multiples of the game's 480 by 270, and by nothing between** (the user's choice, 2026-12-01, over
   fitting the window): 960 wide, then 1,440, then 1,920, with bars for what is left over; under 960 it fits the window as it always did, and fullscreen still
-  fits the screen whatever its size. It is one `width` in `index.html`, CSS's `round()`, with the old width said before it for a browser that has none. The post
+  fits the screen whatever its size. It is one `width` in `index.html`, CSS's `round()`, with the old width said before it for a browser that has none, and every width or height in `dvh` there is said first in `vh` (without it a browser with no `dvh`, Chrome before 108 or Safari before 15.4, drew the frame 0 by 0; `tools/house.mjs` holds it by the text and with `dvh` made unknown). The post
   pass still draws 960 by 540 and the browser stretches it, so it costs the GPU nothing; at an odd multiple on a screen of one device pixel to a CSS pixel the
   game's pixels are even and the lens's own (the glow, the vignette) are one and two wide by turns. `tools/house.mjs` holds seven windows and a click at 1,440.
   A phone or a pad has a rule of its own and fits its screen. A new thing placed against the frame is measured on the frame's box, never taken to be 960 wide.

@@ -807,6 +807,47 @@ console.log('-- the loading picture');
     await d.close();
   }
 
+  // A browser that does not know `dvh` (Chrome before 108, Safari before 15.4) drops a whole declaration that says it, so each
+  // one in index.html has the same property said before it in `vh`, which is the same height on a desk. Held twice: by the text,
+  // for every such declaration, the phone's and fullscreen's too, which a desk's page cannot reach; and by a page served
+  // index.html with `dvh` made a unit no browser knows, whose frame must be the size it is above up to 960, and 960 past it: the
+  // grown frame says dvh too, and no browser has round() without dvh (Chrome had dvh at 108 and round() at 125), so it is the frame as it was.
+  {
+    const lines = readFileSync(new URL('../index.html', import.meta.url), 'utf8').split('\n');
+    const propOf = (l) => l.trim().split(':')[0];
+    const said = lines.map((l, i) => i).filter((i) => /^[a-z-]+\s*:.*\bdvh\b|^[a-z-]+\s*:.*\ddvh\b/.test(lines[i].trim()));
+    // The declarations of the same property just before it (a plain width, then one with round()) are its run: one of them is in vh.
+    const bare = said.filter((i) => {
+      let j = i - 1;
+      while (j >= 0 && propOf(lines[j]) === propOf(lines[i])) {
+        if (/\dvh\b/.test(lines[j]) && !/dvh/.test(lines[j])) return false;
+        j -= 1;
+      }
+      return true;
+    }).map((i) => i + 1);
+    check("index.html: every declaration that says dvh has the same property said before it in vh, for a browser that drops it", said.length >= 5 && bare.length === 0, `${said.length} say dvh; with none before: ${bare.map((l) => `line ${l}`).join(', ') || 'none'}`);
+
+    const n = await open({ mode: 'dry', title: true });
+    await n.page.route(
+      (url) => url.href.split(/[?#]/)[0] === n.origin || url.href.split(/[?#]/)[0] === `${n.origin}index.html`,
+      async (route) => {
+        const was = await route.fetch();
+        route.fulfill({ response: was, body: (await was.text()).replace(/dvh/g, 'zvh') });
+      },
+    );
+    await n.page.reload();
+    await n.page.waitForFunction(() => window.sluice, null, { timeout: 20000 });
+    const unknown = await n.read(() => CSS.supports('width', '1zvh'));
+    for (const [vw, vh, w] of [[800, 600, 800], [1300, 700, 960], [1500, 900, 960]]) {
+      await n.page.setViewportSize({ width: vw, height: vh });
+      const f = await n.read(() => { const r = document.getElementById('frame').getBoundingClientRect(); return [r.x, r.y, r.width, r.height]; });
+      const want = [(vw - w) / 2, (vh - (w * 9) / 16) / 2, w, (w * 9) / 16];
+      check(`with no dvh, a desk's window of ${vw} by ${vh}: the frame is ${w} by ${(w * 9) / 16} in the middle of it`, !unknown && want.every((v, i) => Math.abs(v - f[i]) < 0.01), `frame ${f.map((v) => v.toFixed(2))}`);
+    }
+    check('and no errors there', n.errors.length === 0, n.errors.join(' | '));
+    await n.close();
+  }
+
   // Criterion 3 again, with a click, which a level's line on the title would take as a start.
   {
     const c = await open({ mode: 'dry', title: true, governor: true, loading: true, query: 'hold=8' });
