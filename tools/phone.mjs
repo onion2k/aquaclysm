@@ -371,6 +371,52 @@ console.log('\n-- a fault, said on a phone: RELOAD is a button of 48 pixels or m
   }
 }
 
+// The tuning panel on a phone (`?panel`, the user's, 2026-12-04: "The panel hides the game controls so I can't play it"). It opens folded to its
+// readout, which says what the liquid runs on, and neither folded nor open does it lie over any button of the thumbs' (every control wanted) or pause;
+// its fold button is a thumb's size and a tap on it opens and folds it.
+console.log('\n-- the tuning panel on a phone: opened folded, over no button, folded and opened by a thumb');
+for (const size of SIZES) {
+  for (const [side, inset] of Object.entries(SIDES)) {
+    const tool = await phone(size, { query: 'panel' });
+    const { page, read } = tool;
+    await insets(page, inset);
+    await read(WANT);
+    await page.waitForSelector('#sluice-panel', { timeout: 15000 });
+    await frames(page, 4);
+    const panel = () =>
+      page.evaluate(() => {
+        const box = (el) => {
+          const r = el.getBoundingClientRect();
+          return { x: r.x, y: r.y, width: r.width, height: r.height };
+        };
+        const root = document.getElementById('sluice-panel');
+        const fold = root.querySelector('[data-act=fold]');
+        return { folded: root.classList.contains('folded'), box: box(root), fold: box(fold), says: root.querySelector('.sp-figs').textContent, w: innerWidth, h: innerHeight };
+      });
+    const where = `${size.width}x${size.height}, notch ${side}`;
+    const list = await buttons(page);
+    const clear = (p) => {
+      const under = list.filter((b) => meet(b, p.box)).map((b) => b.id);
+      const inside = p.box.x >= inset.left && p.box.y >= inset.top && p.box.x + p.box.width <= p.w - inset.right && p.box.y + p.box.height <= p.h - inset.bottom;
+      return { ok: under.length === 0 && inside, said: `panel ${boxText(p.box)}${under.length ? ', over ' + under.join(' ') : ''}${inside ? '' : ', outside the safe area'}` };
+    };
+    const shut = await panel();
+    const a = clear(shut);
+    check(`${where}: the panel opens folded, over no button (${list.map((b) => b.id).join(' ')}), and its readout says the liquid`, shut.folded && a.ok && /liquid/.test(shut.says), a.said);
+    check(`${where}: its fold button is ${SMALLEST} pixels each way at the least`, shut.fold.width >= SMALLEST && shut.fold.height >= SMALLEST, boxText(shut.fold));
+    await tapAt(page, shut.fold);
+    await frames(page, 2);
+    const opened = await panel();
+    const b = clear(opened);
+    check(`${where}: a tap opens it, and open it is over no button either, and taller than its readout`, !opened.folded && b.ok && opened.box.height > shut.box.height + 40, b.said);
+    await tapAt(page, opened.fold);
+    await frames(page, 2);
+    const again = await panel();
+    check(`${where}: and a second tap folds it again, and the game is still playing`, again.folded && (await read(() => sluice.shell.state)) === 'playing', `${again.folded}`);
+    await tool.close();
+  }
+}
+
 console.log('\n-- no button over the player where they stand at the start of each level');
 for (const size of SIZES) {
   for (const level of EVERY) {
