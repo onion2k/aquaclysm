@@ -686,6 +686,20 @@ function twins() {
   }
   check('the game, the parts and the proof never read where a level\'s ending comes to rest', blind.length >= 25 && ended.length === 0, ended.slice(0, 6).join('; ') || `${blind.length} files`);
 
+  // A hint is the page's alone, as a curtain is: which room a game has come to and what it wants next is read from the game by src/hints.js and the page,
+  // never by the game, the parts or the proof, so that a hint can never change what happens in a level. (`HINTS` in the panel's own file is another thing.)
+  const hinted = [];
+  for (const u of blind) {
+    readFileSync(u, 'utf8')
+      .replace(/\/\*[\s\S]*?\*\//g, (c) => c.replace(/[^\n]/g, ' '))
+      .split('\n')
+      .map((l) => l.replace(/(^|\s)\/\/.*$/, ''))
+      .forEach((line, i) => {
+        if (/\.hint\b|\bhint\s*[:\]]|hints\.js/.test(line)) hinted.push(`${u.pathname.split('/').slice(-2).join('/')}:${i + 1}: ${line.trim().slice(0, 80)}`);
+      });
+  }
+  check('the game, the parts and the proof never read a hint', blind.length >= 25 && hinted.length === 0, hinted.slice(0, 6).join('; ') || `${blind.length} files`);
+
   // How a level is scored, and whether its spilled water comes back, are the page's alone as the ending is: a level's `score` and `spilled` are read
   // by src/main.js (the readouts, the save, the table of inlets) and the lint, never by the game, the parts or the proof, so that a bonus level's score
   // can never change what happens in it. A part's own `ctx.score()` (the gems' count) is a call, and is not this.

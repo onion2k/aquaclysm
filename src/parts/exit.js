@@ -12,6 +12,8 @@ export default {
   },
   // Reaching it is what the level is for, so the player must always be able to get to it.
   goal: true,
+  // It is the part that ends the run (`ctx.win()` below): the hints' last step, found by this and not by the kind's name (src/hints.js).
+  ends: true,
   box: (e) => e,
   touch(e, player, ctx) {
     e.out = 1;

@@ -143,8 +143,16 @@ Each is built by a `builder` agent on `sonnet` in a worktree, from this file; wh
 the files. Parts 1 and 2 follow each other; part 3 follows part 1 and may run beside part 2 (it touches level
 files and the guide, part 2 the page).
 
-- [ ] **1. The rule.** `src/hints.js`, `entryFor`, `checkLevel`'s `hint`, `tools/hints.mjs` with `--table`, in the
+- [x] **1. The rule.** `src/hints.js`, `entryFor`, `checkLevel`'s `hint`, `tools/hints.mjs` with `--table`, in the
       quick check and `tools/rules.mjs`. Proved by `node tools/hints.mjs` and `npm run check`.
+      *As built (part 1, 2026-12-04).* The exit is found by a new optional member of a kind, `ends: true` (`src/parts/exit.js`, documented
+      in `src/parts/index.js`): nothing generic said it, since level one's optional `valve4` and `valve5` are goals too. `entryFor(kind, show)` in
+      the guide takes the step's `show` too, with `entryBySay` and the empty table `HINT_AS`. `checkLevel` also refuses a `hint` on an `aside`
+      stage. A step's room is its stage's name (level one's first step, `valve1`, is in the room "gate open"), the way out a room of its own.
+      **The plan's derived steps are far fewer than it says:** only `valve`, `lever`, `upgrade`, `gem` and `exit` have a `box`; no vessel
+      (bucket, well, wheel, pit, raft, vine, scales, float, pipe, fountain, tipper, crate), ice, flap or treadle has, so 160 parts a stage
+      adds that read as worked are left out (`node tools/hints.mjs --table`) and 98 steps remain (27 of them exits) in 87 rooms. Not decided here: a marker for a
+      vessel (127 of the 160 have `probes`).
 - [ ] **2. The page.** Shell, readouts, wiring, marks, `sluice.hint`, the STUCK? line, the panel; `tools/hints/dry.mjs`
       and the phone, pad, help, settings checks; stills looked at. Proved by those and `tools/perf.mjs` said.
 - [ ] **3. The levels.** The table read level by level against each play and header; `hint` written for the ten

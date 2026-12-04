@@ -145,6 +145,8 @@ const RULES = [
   // The guide the help screen reads (plans/help.md): it is no kind and no picture of one, and what it holds is words and the names of lessons, which the page draws.
   // `tools/help.mjs`, in the quick check, holds it in Node; what is left is the page that draws it.
   [/^src\/pictures\/guide\.js$/, () => ['page'], 'the guide the help screen reads'],
+  // Which room a game has come to and what it wants next (plans/hints.md): a rule with no page; `tools/hints.mjs` holds it in the quick check, the page that shows it is part 2's.
+  [/^src\/hints\.js$/, () => ['page'], 'the hints'],
   // The wall pictures are the help screen's lessons (`drawLesson` in the guide draws them): the mural asks for what it asked for as a kind, and for the help in a page.
   [/^src\/pictures\/mural\.js$/, (m, { has, kinds }) => [...forKind('mural', has, kinds), 'help'], 'the wall pictures, which the help screen draws as its lessons'],
   [/^src\/(?:parts|pictures|effects)\/(\w+)\.js$/, (m, { has, kinds }) => forKind(m[1], has, kinds), 'a kind of part'],

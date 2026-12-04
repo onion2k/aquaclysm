@@ -63,6 +63,8 @@
 //   tally: 'name'        `ctx.score()` counts it in `game.tally[name]`, { got, total, at }.
 //   goal: true           the player must always be able to get to it while there is anything
 //                        left to do: tools/reach.mjs proves there is nowhere they lose it.
+//   ends: true           it is the part that ends the run, by `ctx.win()` in its `touch`: the way out. src/hints.js finds the last
+//                        room's part by this, since a goal is not always the way out (optional valves are goals).
 //   begin(game, level)   once, as every game is made, for every kind whether the level has a part
 //                        of it or not, after the parts are made and before anything is stamped.
 //                        A kind that gives gifts does here what holding the ones the level

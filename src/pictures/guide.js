@@ -305,3 +305,28 @@ export function drawLesson(ctx, name, x, y, clock, controls, touch) {
 
 // The words of an entry as the player is playing: the list of lines it has, or the one of this way (keys, pad or thumbs).
 export const wordsOf = (entry, show) => (Array.isArray(entry.words) ? entry.words : (entry.words[show] ?? entry.words.keys));
+
+// A kind whose hint is another entry of the guide than the one that covers it, by that entry's `say`: where a kind's own entry would mislead a
+// player who is stuck in a room (a `pit` is the bonus levels' jar in the guide, and a room's pit wants FLOATING). Part 3 of plans/hints.md fills it.
+export const HINT_AS = {};
+
+// The entry whose `say` is this, with its chapter's place: `{ chapter, entry }`, or null for a name that is none.
+export function entryBySay(say) {
+  for (const [chapter, c] of CHAPTERS.entries()) {
+    const entry = c.entries.find((e) => e.say === say);
+    if (entry) return { chapter, entry };
+  }
+  return null;
+}
+
+// The entry a hint shows for a part of this kind: the one `show` names, else the one `HINT_AS` names for the kind, else the one whose
+// `covers` holds the kind. `{ chapter, entry }`, or null for a kind that is silent or in none (a hint then points and says nothing).
+export function entryFor(kind, show) {
+  if (show) return entryBySay(show);
+  if (HINT_AS[kind]) return entryBySay(HINT_AS[kind]);
+  for (const [chapter, c] of CHAPTERS.entries()) {
+    const entry = c.entries.find((e) => (e.covers ?? []).includes(kind));
+    if (entry) return { chapter, entry };
+  }
+  return null;
+}
