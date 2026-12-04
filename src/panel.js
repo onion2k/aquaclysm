@@ -35,7 +35,7 @@ export const FILES = {
   camera: { file: 'src/camera.js', name: 'CAM' },
   curtain: { file: 'src/curtain.js', name: 'CURTAIN' },
   lights: { file: 'src/lights.js', name: 'LIGHTS' },
-  lens: { file: 'src/post.js', name: 'P' },
+  lens: { file: 'src/postlook.js', name: 'P' },
   sound: { file: 'src/sound.js', name: 'S' },
   picture: { file: 'src/draw.js', name: 'DRAW' },
   // Each kind's rule lends its own, by name (`knobs` on a kind in src/parts/, gathered by
@@ -52,7 +52,7 @@ export const FILES = {
 //   int    whole numbers only;  step  the slider's step
 //   min, max  the slider's range;  lo, hi  the bounds no value may pass, typed or stored
 const LOADED = 'Read once when the page loads: change it in the file and reload.';
-const SIZED = 'The post pass’s textures are made this size when the page loads: change it in src/post.js and reload.';
+const SIZED = 'The post pass’s textures are made this size when the page loads: change it in src/postlook.js and reload.';
 const BUILT = 'Built into the sound when it starts, on the first key or touch: change it in src/sound.js and reload.';
 export const HINTS = {
   'game.step': { fixed: 'Everything advances by it, and the clock, the ghost and the golden trace are counted in it: change it in the file.' },

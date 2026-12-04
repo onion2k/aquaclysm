@@ -107,26 +107,46 @@ let game = createGame(level);
 const query = new URLSearchParams(location.search);
 const dry = query.has('dry');
 let liquid = { sensors: new Float32Array(PROBES * 4), seen: new Float32Array(PROBES * 4), count: 0, window: null, reset() {}, step() {}, draw() {}, look() {}, source() {} };
-try {
-  // `?gl` asks for the liquid on WebGL2 (src/liquidgl.js, plans/webgl.md), with no post pass yet; `?gl=half` keeps its counts in 16-bit floats.
-  if (!dry && query.has('gl')) liquid = await (await import('./liquidgl.js')).createLiquidGL(layers.water, { size: level.size, acc: query.get('gl') || undefined });
-  else if (!dry) liquid = await createLiquid(layers.water, { software: query.has('soft'), size: level.size });
-  liquid.reset(particles, returns, level.size);
-} catch (err) {
+// What a liquid that cannot be made says, on the page, and the game stops.
+const refuse = (err) => {
   dropPicture();
   const msg = document.getElementById('msg');
   msg.textContent = `${err.message} This game's liquid needs WebGPU: try a current Chrome, Edge or Safari, on localhost or HTTPS.`;
   msg.hidden = false;
+};
+// `?gl` asks for the liquid on WebGL2 (src/liquidgl.js, plans/webgl.md) and its post pass (src/postgl.js); `?gl=half` keeps its counts in 16-bit floats.
+// A WebGL context shares no texture with another canvas's, so with a post pass the liquid is made on the screen canvas that pass draws on, and without
+// one (`?flat`, or a post pass that would not start) on the layer under the others.
+const onGL = query.has('gl');
+const wantsPost = !dry && !query.has('flat');
+const makeGL = async (canvas) => (await import('./liquidgl.js')).createLiquidGL(canvas, { size: level.size, acc: query.get('gl') || undefined, view: { w: layers.back.width, h: layers.back.height } });
+try {
+  if (!dry && onGL) liquid = await makeGL(wantsPost ? layers.screen : layers.water);
+  else if (!dry) liquid = await createLiquid(layers.water, { software: query.has('soft'), size: level.size });
+  liquid.reset(particles, returns, level.size);
+} catch (err) {
+  refuse(err);
   throw err;
 }
 
 let post = null;
-if (!dry && !query.has('flat') && !query.has('gl')) {
+if (wantsPost) {
   try {
-    post = await createPost(liquid, layers, level);
+    post = onGL ? await (await import('./postgl.js')).createPostGL(liquid, layers, level) : await createPost(liquid, layers, level);
   } catch (err) {
     // The game is whole without the post pass, so a failure here costs the look and nothing else.
     console.warn('post pass unavailable:', err.message);
+    if (onGL) {
+      // The liquid was made on the screen canvas for the post pass, which is not shown without one: it is let go and made again on the layer under the others.
+      try {
+        liquid.release?.();
+        liquid = await makeGL(layers.water);
+        liquid.reset(particles, returns, level.size);
+      } catch (again) {
+        refuse(again);
+        throw again;
+      }
+    }
   }
 }
 

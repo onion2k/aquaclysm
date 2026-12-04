@@ -1,6 +1,6 @@
 # WebGL2: the game for a browser with no WebGPU
 
-State: building, part 5 of 10.
+State: building, part 8 of 10 (parts 1 to 7 landed; part 8 waits on a phone).
 
 Agreed by the user on 2026-12-03 ("Agree, begin", to the plan as written: the fallback chooses itself only after the post pass and a
 phone, the flat look is the last resort, and the words stand as written here until they say others). Asked for by them that day ("A webgl (or webgl2) fallback if WebGPU isn't available would broaden the potential audience. Do an
@@ -87,9 +87,9 @@ of use in full and 1.8 in part, and WebGL2 97.29; web3dsurvey gives a working We
 - [x] 2. The WebGL2 liquid, behind `?gl` (2026-12-03)
 - [x] 3. The tools and the landing map (2026-12-03)
 - [x] 4. Every level and every kind played on it once, by hand (2026-12-03)
-- [ ] 5. The post pass's numbers and layouts said once
-- [ ] 6. The post pass on WebGL2, on one context with the liquid
-- [ ] 7. The two pictures held to each other
+- [x] 5. The post pass's numbers and layouts said once (2026-12-03)
+- [x] 6. The post pass on WebGL2, on one context with the liquid (2026-12-04)
+- [x] 7. The two pictures held to each other (2026-12-04)
 - [ ] 8. The fallback chooses itself, and the words
 - [ ] 9. The user's: a phone, and a browser with no WebGPU
 
@@ -215,6 +215,16 @@ arrays as they are filled each frame, the tiers and the easing of `mix`, when th
 **Check:** `node tools/lens.mjs --gpu --against <the commit before>` holds the picture to the pixel at every tier, and all 159 numbers are
 still live; `node tools/panel.mjs`. This part changes no pixel, and a pixel moved is a fault of it.
 
+**Done, 2026-12-03,** built by the `builder` agent and checked here: `src/post.js` 1,826 lines to 1,056, `src/postlook.js` 915, which imports
+only `src/lights.js`, `src/level.js` and `src/places.js` and loads in Node. It holds `P`, `LOOK` and its bytes, `FINAL_KNOBS` and
+`finalConstants`, the sizes (`sizesOf`, `GLOW_DIVS`), the three arrays' bytes and their fillers (`fillFrame`, `fillSky`, `fillLook`),
+`ceilingOf`, `half`, `wetTotals`, `seeThrough`, `setShare`, and `createLookState`, which a frame steps (the tier, the easing of `mix`, the
+casters, the lights, the arrays filled) and finishes. `tools/lens.mjs --gpu --against 827a1c8` 68 of 68, every picture the same to the
+pixel at every tier, 207 numbers tried as before. Seen failing: tier 2's `fringe` turned off in `src/postlook.js` alone, the tier-2 pictures
+differ (151,509 and 88,354 pixels of the pour and the lens under; the start, with nothing wet, the same). `tools/panel.mjs`, `rules`,
+`sparks`, `drawn` and the map hold. Not named by the plan: `tools/drawn.mjs` read `P`'s text from `src/post.js` and now reads it from
+`src/postlook.js`.
+
 ## Part 6. The post pass on WebGL2, on one context with the liquid
 
 **Files:** a new `src/postgl.js`, `src/liquidgl.js`, `src/main.js`, `tools/touched.js`.
@@ -258,6 +268,25 @@ Seen failing: a pass left out, and the post pass made to throw (the layers must 
 **An estimate, and called one:** the WGSL to port is about 640 lines and the host about 560, of which part 5 leaves perhaps half; the liquid's
 650 lines took one session.
 
+**Done, 2026-12-04,** built by the `builder` agent (its report is `tmp/gl/builder-p6.md`) and checked here: `src/postgl.js`, 954 lines, reads
+every number and layout from `src/postlook.js` and copies none. Not as planned: the context is lent as `liquid.context`, since `liquid.gl` was
+already `{ renderer, acc }` and three files read it; the liquid also lends `release()`, for the fall back to stacked layers; and a uniform block
+is let be up to 16 bytes under what is written, since this GL lays `SkyU` out in 168 bytes where WGSL rounds it to 176 (the members' offsets
+agree; a first draft that refused it fell back to no post pass, and the lens check caught it). Of the new rule in `tools/touched.js`,
+`src/postlook.js` was taken out of the old one, so it is not asked for twice.
+Held on an M4 Pro, one tool at a time on the GPU: `SLUICE_GL=1 node tools/lens.mjs --gpu` 54 of 54 (the WebGPU-only checks said and not run),
+`SLUICE_GL=1 node tools/tall/liquid.mjs --gpu` 17 of 17 with its two checks of the post pass now run, `node tools/lens.mjs --gpu --against
+a9d24b8` 68 of 68 (WebGPU's picture unmoved to the pixel), `tools/same.mjs` 9 of 9, the bench 31 of 31 at either count, the fault check 12 of 12
+on WebGL2, level one's play won on it, both liquids 60 frames a second in sun and cave with `posted` true. Seen failing: the `WET` pass left
+out (the tall check and the lens check fail), and `createPostGL` made to throw (`posted` false, the layers stack, the bench holds and level one
+is won). `tools/look.mjs` at 960 by 540, 844 by 390 and 1500 by 900 in sun and cave beside WebGPU's: three pairs of twelve the same to the
+pixel, the rest the same scene with its moving things at another moment (judged by eye: part 7 measures it).
+**What the checks cost found a fault of the tools' wait:** the WebGL2 lens check took 100 minutes, beside 14 on WebGPU. A held frame was 31 ms
+there and 2.9 on WebGPU: a fence is seen passed only in a later task, and the wait went by timers, which a browser holds to 4 ms each once they
+are set from timers five deep (the tool's own `setTimeout(0)` among them). `settle()` now reads a pixel back and looks at its fences after hops
+through a message channel, which nothing holds back: 3.1 ms a frame, the lens check 18 minutes, the rest as before (the bench 71 s, the
+same-water check 5 s). Only a tool settles; the game's own readings go by the timer as they did.
+
 ## Part 7. The two pictures held to each other
 
 **Files:** `tools/lens.mjs`, `tools/touched.js`.
@@ -267,6 +296,17 @@ will not agree to the pixel (the same shader as a uniform and as a constant alre
 thousand). **The bar is set from what is measured:** the share of pixels that differ and by how many steps, ten pairs. If more than one pixel in
 a hundred differs by more than four steps of 255, stop and put the pictures to the user: that is a different picture, not a wobble. It must
 fail with one of the lens's numbers changed on one side alone. It joins the `gl` set.
+
+**Done, 2026-12-04:** `node tools/lens.mjs --gpu --same`, 20 seconds, is `gl:pictures` in `tools/touched.js`, asked for by `src/post.js`,
+`src/postgl.js`, `src/postlook.js` and `tools/lens.mjs` (the map's own check fails with it taken from `src/post.js`). **The two pictures are
+nearly one:** level one's three moments at the three tiers, eleven runs, the same figures every run: at most 17 pixels of the 518,400 differ at all,
+by one step but for 2 under water at tier 2, by 30. The bar is two shares, each from that: under 0.01% off by more than four steps (51 pixels,
+about 25 times the most), and under 0.1% off at all (518, about 30 times). The second was added when the first was seen to pass a number bent:
+`lightGain` a tenth down on WebGL2's side moved 70% of the picture by five steps at the most and failed only the three moments under water; with
+both bars it fails all nine. **Not as planned:** level one is all sun, so the cave's numbers (most of the lens's) were held by nothing, which
+bending the cave's `vignette` showed (it changed none of the nine); level five's start and pour are added, the same to the pixel on both in two
+runs, and with that bend they fail, all six, the sun's untouched. `day.vignette` bent fails all nine of the sun's. `--bend <path>=<value>` sets
+one number of `P` on WebGL2's side alone, for seeing it fail; the plan's 1% (the line at which to stop and ask) was never neared.
 
 ## Part 8. The fallback chooses itself, and the words
 
@@ -324,7 +364,12 @@ since `src/liquid.js` and `src/main.js` changed; the eight on WebGL2 among them,
 `main` unmoved since `2176890`. What ships: `src/liquidgl.js` is in the release and is fetched only by `?gl`, so a player who does not type it
 gets the game as it was.
 
-The second (parts 5 to 7) and the third (part 8) are to come.
+**The second landing, parts 5 to 7, 2026-12-04:** `npm run land` on the branch held 69 checks of 69 in 112 minutes 18 seconds (every
+check, since `src/main.js` changed; the ten on WebGL2 among them, 23 minutes 47 seconds together, 17 minutes 58 seconds of it `gl:lens`), merged
+into `main` with `main` unmoved since the first landing (`827a1c8`). What ships: `src/postgl.js` and `src/postlook.js`; the first is fetched only
+by `?gl`, and the second is read by `src/post.js` too, with the same numbers it had, so a player who does not type `?gl` gets the game as it was.
+
+The third (part 8) is to come, and lands only after the user has tried `?gl` on a phone (part 9), as agreed.
 
 ## Part 4's results
 
