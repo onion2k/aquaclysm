@@ -1314,7 +1314,9 @@ baseline or a tolerance. Each was seen to fail with a bug put back.
   held 20 of 20 there and 2 of 2 on the CPU adapter, the ice's 10 of 10 and 3 of 3. Twenty of twenty says only that what is
   left is rarer than about one run in seven. And the pipe's check holds the tank's film at twice the most a tank was measured to keep
   (`POUR.keeps`): the old bar, that most itself, stood three particles over what these tanks kept and was never seen to fail.
-- **The liquid on WebGL2 (`?gl`, `plans/webgl.md`) has been played by nobody, and by the tools on one machine.** On 2026-12-03, on an M4 Pro: every
+- **The liquid on WebGL2 (`?gl`, `plans/webgl.md`) has been played by one person on one phone, and by the tools on one machine.** The user played level
+  one with `?gl` on a Pixel 7a in Chrome, 2026-12-04, and said it plays perfectly and looks good (part 9; no frame time was read, and that Chrome likely has
+  WebGPU, so WebGL2 was asked for there and not chosen). On 2026-12-03, on an M4 Pro: every
   level's play (the seventeen and the ten bonus levels), every kind's check on the liquid, the mixing, the tall level's and the scored tool on Cascade and
   Downpour held once each on it, the first time, and four plays with its counts in 16-bit floats (the plan's foot has the table); `tools/same.mjs`
   finds its water where WebGPU's is to the particle with 32-bit counts. Its post pass (`src/postgl.js`, part 6, 2026-12-04) holds every
@@ -1323,7 +1325,7 @@ baseline or a tolerance. Each was seen to fail with a bug put back.
   GPU (WebGL2 there is Chromium's on the CPU) and with `navigator.gpu` taken away; a browser whose WebGPU fails after it has taken a canvas's context
   (a device made and then refused) is not tried, and in `?flat` that canvas would then refuse WebGL2. WebKit 26.4, which has no WebGPU, ran its scene and ten seconds of level one at real speed with nothing on the console, and since part 8 chooses
   it by itself; Firefox 148, said here before to have none, has WebGPU on the game's page (it was read on `about:blank`, not a secure context) and
-  plays on it; no phone, no real Safari, no GPU but Apple's. The landing run plays four levels on it (`gl:play:*`); a level changed since is not played on
+  plays on it; no phone but that one, no real Safari, no device without WebGPU but desktop WebKit and the tools' browser. The landing run plays four levels on it (`gl:play:*`); a level changed since is not played on
   it unless it is one of those.
 - **The installed game has run on no phone and in no Safari.** The worker and the picture's cover were seen only in headless Chromium: not whether Safari
   serves a response kept with compressed headers, not Safari's `100dvh` or a fixed picture under its toolbar, not two tabs at once. Whether any browser grants

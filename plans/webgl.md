@@ -1,6 +1,6 @@
 # WebGL2: the game for a browser with no WebGPU
 
-State: building, part 9 of 10 (parts 1 to 7 landed; part 8 built on `webgl-choose`, and it lands once the user has tried a phone).
+State: landed, parts 1 to 8 (2026-12-04); part 9 done in part, on one phone with WebGPU. What is still open is under _Part 9_.
 
 Agreed by the user on 2026-12-03 ("Agree, begin", to the plan as written: the fallback chooses itself only after the post pass and a
 phone, the flat look is the last resort, and the words stand as written here until they say others). Asked for by them that day ("A webgl (or webgl2) fallback if WebGPU isn't available would broaden the potential audience. Do an
@@ -90,8 +90,8 @@ of use in full and 1.8 in part, and WebGL2 97.29; web3dsurvey gives a working We
 - [x] 5. The post pass's numbers and layouts said once (2026-12-03)
 - [x] 6. The post pass on WebGL2, on one context with the liquid (2026-12-04)
 - [x] 7. The two pictures held to each other (2026-12-04)
-- [x] 8. The fallback chooses itself, and the words (2026-12-04, built; it lands after part 9)
-- [ ] 9. The user's: a phone, and a browser with no WebGPU
+- [x] 8. The fallback chooses itself, and the words (2026-12-04, landed after the phone of part 9)
+- [x] 9. The user's: a phone (2026-12-04: a Pixel 7a in Chrome, with `?gl`); a browser with no WebGPU is still to come
 
 **Three landings.** Parts 1 to 4 are built on one branch and land together, since `src/liquid.js` and `src/main.js` ask the landing run for
 every check (`tools/touched.js`: about 70 minutes) and one such run is enough. Parts 5 to 7 are the second, part 8 the third. Each is
@@ -370,6 +370,15 @@ The game opened on a phone, and on whatever they have with no WebGPU, from this 
 frame time and tier), does it look right, and which liquid the panel names. A session played so is recorded with `facts.liquid` `gl`, and
 `node tools/watch.mjs` reads it.
 
+**Done, 2026-12-04, by the user:** a Pixel 7a in Chrome, from this Mac's server, the liquid forced onto WebGL2 with `?gl`: "The first level plays
+perfectly with gl enabled." and "Looks good on my pixel 7a in Chrome". The first try found that the tuning panel covered the touch buttons and
+its fold button was off the screen, so the game could not be played with it open: mended and landed on its own (`1a07ad7`: on a coarse pointer
+the panel stands clear of every button, opens folded, and folds by a 48-pixel button; `tools/phone.mjs` holds it), and played again after.
+**Not said:** the panel's frame time and tier, so how much room the phone had is not known; whether that Chrome has WebGPU of its own (it is
+likely, so this was WebGL2 asked for and not chosen). **Still open:** a device with no WebGPU choosing WebGL2 by itself (seen only in the
+tools' browser and in desktop WebKit 26.4), any iPhone or iPad, any real Safari, and a phone slow enough to show whether the 16-bit counts
+are needed.
+
 ## What this leaves, and what will not be held
 
 - **No phone and no real Safari until part 9,** and then only the ones the user has. The devices without WebGPU are mostly older phones, and
@@ -398,7 +407,11 @@ check, since `src/main.js` changed; the ten on WebGL2 among them, 23 minutes 47 
 into `main` with `main` unmoved since the first landing (`827a1c8`). What ships: `src/postgl.js` and `src/postlook.js`; the first is fetched only
 by `?gl`, and the second is read by `src/post.js` too, with the same numbers it had, so a player who does not type `?gl` gets the game as it was.
 
-The third (part 8) is to come, and lands only after the user has tried `?gl` on a phone (part 9), as agreed.
+**The third landing, part 8, 2026-12-04,** after the user had played `?gl` on a Pixel 7a (part 9): `npm run land` on the branch held 69 checks
+of 69 in 114 minutes 48 seconds (every check, since `src/main.js` changed; the ten on WebGL2 among them, 24 minutes 49 seconds together, 19
+minutes 1 second of it `gl:lens`), merged into `main` with `main` at `1a07ad7`, the panel's mend, already merged into the branch. What ships:
+`src/liquids.js`, and the change is the one a player can see: a browser where WebGPU cannot be made is given the WebGL2 liquid and post pass
+without asking, where it was shown the "no WebGPU" message, and one with neither is told both reasons.
 
 ## Part 4's results
 
