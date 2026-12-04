@@ -1,0 +1,167 @@
+# Hints: a room that has kept a player too long offers to say what it wants
+
+State: agreed 2026-12-04, building. Built on the branch `hints`, cut from `main` at `73cdc84`; the parts' boxes
+are ticked here as each one's checks go green.
+
+## Context
+
+The user, 2026-12-04: "new players might still find it hard to figure out. The pictures are good, and the help
+section is helpful, but it needs some sort of contextual hints if the player hasn't progressed through a room
+after a minute or two." The wall pictures teach a mechanic where it is first met and the help says every
+mechanic, but neither knows where the player is stuck. Nothing in `src/` knows which room a game has come to:
+only the tools do (`workedIn` in `tools/wander/ask.js`, `stagesOf` in `tools/watch/read.js`).
+
+**Decided by the user (2026-12-04):** a hint is *offered* and the player asks for it; it shows a pointer to the
+part, and a card with that mechanic's moving picture, name and words from the help's own entry; it says *what
+the room wants*, worked out from the level's stages, with steps written by hand only where that misleads; it is
+offered after 90 seconds of play in one room.
+
+## What
+
+In play, the game follows which room (a main-line stage of the level) the player is in and how long they have
+played in it, restarts included. At 90 s a plate appears under the readouts: `HINT H` (`HINT LB` on a pad, a
+tappable plate for thumbs). Asked for, the hint is (a) a marker over the part the room wants worked next, or an
+arrow at the edge of the view towards it, which stays until that part is worked, and (b) a card under the
+readouts with the help entry of that part's mechanic (lesson, name, words), which goes after `HINT.cardFor`
+(12 s); H again brings the card back. When the part is worked the marker moves to the room's next part, and
+when the room is done the hint and the plate go and the next room's clock starts from nought.
+
+"The part the room wants next" is the first not-yet-worked **step**. A level's steps are, for each stage that is
+not `aside`, in order: the gifts its `holds` adds (the plinth that gives it), then the ids its `worked` adds that
+have a reading (a valve or lever touched, a vessel whose `out` reaches what its `work` gives), then, last of
+all, the exit. A stage may say `hint: [{ id, at?, show? }]` to replace its own steps: `at` a tile place that is
+done when its cell stops water (a block set there), `show` another entry's name.
+
+## Where it stands now (measured 2026-12-04, at `65a319c`)
+
+- Five sessions in `recordings/`: most rooms took 4 to 53 s; the long stays were 65 s (Floodgate's cistern), 69 s
+  (Downpour's start), 91 s (Coldstore's start, 55 s of it standing in one spot), 105 s and 164 s (Sluice). At 90 s
+  a hint would have been offered in three and in no ordinary room.
+- 27 levels, 141 main-run stages and 40 bonus; every main-line stage after the first adds a part with a reading
+  or a gift (table printed read-only this session). Derived steps are right in kind for most rooms (valve, then
+  the bucket, wheel, vine, scales, float it feeds) and **wrong in three known ways**, each put right in part 3:
+  the ten bonus levels (the only step is the valve, which must come after the blocks, and its water is lost);
+  a `pit` in the main run (covered in the guide by BONUS LEVELS, where FLOATING is meant); Junction, whose
+  wings may be done in any order.
+- H and a pad's LB do nothing in play today (`answer` and `pad` in `src/shell.js`); `B`/`y`/`select` are also free.
+- A lesson is at most 48 by 34 pixels and an entry's words four lines of 72 characters (287 pixels).
+
+## Acceptance criteria
+
+1. In a room for less than 90 s of play: no plate, and H, LB and a tap where the plate would be do nothing;
+   `sluice.hint.offered` is false.
+2. At 90 s of `game.time` summed over the runs of this level in which that room was the current one, the plate
+   is drawn and a mark `hint` is put in the recording. Time on the title, paused, in the curtain or cleared does
+   not count.
+3. H, LB or a tap on the plate shows the marker and the card, and marks `hinted`. The card is the guide entry
+   whose `covers` holds the step's kind (or the step's `show`), drawn by `drawLesson` and `wordsOf` as the help
+   draws it, in the keys, pad or thumbs the player is using.
+4. The marker is over the step's box (`kinds[kind].box(part)`) when it is in view, and an arrow at the view's
+   edge towards it when it is not, clear of the readouts' band and of a phone's buttons.
+5. Working the part moves the hint to the room's next step; the room's last step done removes hint and plate and
+   the next room starts at 0 s. A later step done first takes the earlier ones as passed (a vine climbed before
+   its last tile grew must not hold the hint for ever); steps passed over are come back to only when nothing is
+   left before the exit.
+6. A restart keeps each room's seconds for the level; a win, MENU or another level clears them.
+7. An `aside` stage (a golden gem, a secret, a quick route) is never a step and never hinted.
+8. For every level of `EVERY`, every step has a part with a box and a guide entry, or is left out and listed by
+   the table; a stage's `hint` that names no part, a place outside the level or an entry that is not there is
+   refused by `checkLevel` by name.
+9. Every level's own play does every step the hints would name, none passed over, by the time it wins: asked by
+   `tools/play.mjs` of `sluice.hint` at the end of each play. (This holds the steps to what a player really does.)
+10. With motion still the marker does not bob and the card cuts; with no hint asked for, a frame draws one plate
+    more and nothing else. The game, the parts and the proof never read a hint (`tools/rules.mjs`).
+
+## Edge cases (the project's list)
+
+- **Five shell states:** the clock runs and the plate shows only while `playing`; under the pause the plate, card
+  and marker are not drawn (the pause's column and its HELP plate are there); title, curtain, cleared: nothing.
+- **Two clocks:** the room's seconds are `game.time`'s; the card's fade and the marker's bob are the shell's clock.
+- **Restart:** `createHints` is told (`reset()`), keeps the seconds, drops what was shown. Readings from the new
+  game start from nought, so the current room is the first again and catches up as parts are worked.
+- **Controls:** H stays the shell's (`KEPT`), now answering `hint` in play when one is on offer; LB the same. Not a
+  control: nothing in `HELD`, the settings list or `CONTROLS`. Phone: the plate is a drawn target of 48 CSS
+  pixels or more, inside the safe area, over no other (`tools/phone.mjs`). A new lesson is not needed.
+- **The help:** STUCK? gains a line in each of its three ways (`A HINT IS OFFERED AFTER A WHILE IN ONE ROOM: H
+  SHOWS IT.` and its pad and thumbs forms), held to the code by its writer; no new kind, so `covers`/`SILENT` stand.
+- **The recording:** two new marks, `hint` and `hinted`; no new `v` (a mark is any 24 characters). The watch
+  report says them under their run as it says a note (`HINT offered at 2:13, in "<stage>", for valve2`; `asked at 2:20`).
+- **Motion:** bob and fade multiplied by the motion number where `src/main.js` hands it on; still in `tools/settings.mjs`.
+- **Shapes:** offered-and-not-asked against asked is told by the card and marker being there, not by colour: no pair.
+- **`?dry`, CPU adapter, GPU, WebGL2:** the rule reads `out` and the mask alone, so all four are alike; in `?dry`
+  sensors read nought, so only touched parts (valves, levers) ever read worked there.
+- **Sun and cave, lights, post pass:** the plate, card and marker are on the readouts' canvas; no light, no tier.
+- **A scored level:** steps are written by hand (blocks' places, then what else, the valve last); once the valve
+  is open nothing more is hinted but the exit.
+- **Storage, save, settings, ghost, proof, golden trace:** not reachable (nothing kept, nothing the game reads).
+- **Fault, offline, release:** `src/hints.js` is under `src/` and ships unasked; it throws nothing a frame's `try`
+  does not already catch.
+
+## Performance risk
+
+Per step: one pass over at most a few dozen steps comparing a number; per frame with no hint, one plate; with one,
+a lesson (a few rectangles), five lines of text and a marker. No texture, no GPU work. Measured in part 2 as
+`tools/help/dry.mjs` measures the help: a frame's cost in Node and in the page with the card up, said and held to
+no bar; and `node tools/perf.mjs` once on the GPU.
+
+## Files
+
+- **New** `src/hints.js`: the rule, no browser global, no kind named, handed `kinds` and an `entryFor`.
+  `stepsOf(level, kinds)`, `createHints(level, kinds, entryFor)` giving `{ tick(game, dt), ask(), reset(), clear(),
+  state }`; `HINT = { after: 90, cardFor: 12, ... }`, lent to the panel. The worked reading is `readersOf`'s of
+  `tools/wander/ask.js` said again here (goal: `out` moved; `work`: `out` at 0.98 of worked); the tools keep theirs.
+- `src/pictures/guide.js`: `entryFor(kind)` (the entry whose `covers` has it), and a small table of kinds whose
+  hint is another entry (a `pit`: FLOATING), which may name kinds here.
+- `src/levels/index.js`: `checkLevel` holds a stage's `hint`. Level files: `hint` on the stages part 3 finds wrong.
+- `src/shell.js` (`hint` answered in play, by key, pad and a `{ hint }` target), `src/hud.js` (`drawHint` in
+  `readouts`: plate, card, marker; `HUD` numbers), `src/main.js` (made with the level, ticked in `advance` while
+  live, `act('hint')`, marks, `ui().hint`, `sluice.hint`), `src/panel.js` if `HINTS` wants a line.
+- `tools/hints.mjs` (new, Node, quick check), `tools/hints/dry.mjs` (new, page, dry mode), `tools/play.mjs`
+  (criterion 9), `tools/phone.mjs`, `tools/pad.mjs`, `tools/help/dry.mjs` (its "H in play nothing" becomes "nothing
+  with no hint on offer"), `tools/settings.mjs`, `tools/rules.mjs`, `tools/watch/say.js` and `check.mjs`,
+  `tools/touched.js`, `package.json`, `CLAUDE.md`, `AGENTS.md`.
+
+## Test plan
+
+- **Node, `tools/hints.mjs`** (quick check): the steps of every level; a real game in Node walked stage by stage
+  with each kind's `work`, the current step and room at each; the clock (89.9 s no, 90 s yes; paused time handed
+  as no ticks); restart keeps, win clears; passed-over steps; `aside` never; a made-up level whose stage `hint` is
+  wrong in each way refused; every step has a box and an entry. `--table` prints every level's rooms, steps and
+  entries for reading. Seen to fail with: the threshold off by one, the latch taken out, an aside let in.
+- **Page, `tools/hints/dry.mjs`** (dry mode, `speed: 4`, about a minute): no plate at 80 s, plate at 90 s, H before
+  it nothing; H, LB (stand-in pad) and a tap each show it; the card's entry and the marker's place read from
+  `sluice.hint` and from the pixels; a valve flown into moves the step; pause hides it; restart keeps the seconds;
+  the marks are in `sluice.record.recording`. `--shots <dir>`: plate, card and marker (in view and off it) at 960 by
+  540, phone 844 by 390, and 1500 by 900.
+- **Plays:** criterion 9 in every play, on the GPU, in the landing run (all 27 are played, since `tools/play.mjs`
+  and level files change).
+- No fuzzer and no gate with a figure in this project: none added.
+
+## Parts
+
+Each is built by a `builder` agent on `sonnet` in a worktree, from this file; whoever merges checks it against
+the files. Parts 1 and 2 follow each other; part 3 follows part 1 and may run beside part 2 (it touches level
+files and the guide, part 2 the page).
+
+- [ ] **1. The rule.** `src/hints.js`, `entryFor`, `checkLevel`'s `hint`, `tools/hints.mjs` with `--table`, in the
+      quick check and `tools/rules.mjs`. Proved by `node tools/hints.mjs` and `npm run check`.
+- [ ] **2. The page.** Shell, readouts, wiring, marks, `sluice.hint`, the STUCK? line, the panel; `tools/hints/dry.mjs`
+      and the phone, pad, help, settings checks; stills looked at. Proved by those and `tools/perf.mjs` said.
+- [ ] **3. The levels.** The table read level by level against each play and header; `hint` written for the ten
+      bonus levels and wherever the table is wrong (the `pit`s, Junction); criterion 9 in `tools/play.mjs`. Proved
+      by every play on the GPU, each wrong hint found listed in the plan with what was done.
+- [ ] **4. Written down and landed.** The watch report's lines and its check; `CLAUDE.md` (layout, test API, edge
+      cases, what is not held), `AGENTS.md`; `npm run land` green; merged and pushed; the live site read.
+- [ ] **5. The user's.** They play, or watch a new player, and press B where a hint is wrong or no help; the notes
+      are read and each becomes a `hint` on its stage.
+
+## Not in this plan
+
+How to do a room (where each block goes) beyond the bonus levels; a hint for an `aside` stage; a setting to turn
+hints off (nothing shows unasked but a plate); hints kept across page loads; a second, stronger hint.
+
+## What will not be verified
+
+Whether a hint helps: no new player has seen one. Whether 90 s is right past five sessions of one player. Stills
+only, headless Chromium only: no phone, no Safari, no real pad. Whether the card over the top of the view hides
+what the player needs to see.
