@@ -28,6 +28,15 @@ import { sizeOf } from '../src/levels/grid.js';
 import { EFFECTS } from '../src/effects/index.js';
 import * as KINDS from '../src/parts/index.js';
 
+// A browser with neither liquid: WebGPU and WebGL2 taken away before the page's own scripts run (an init script).
+const neither = () => {
+  Object.defineProperty(navigator, 'gpu', { value: undefined, configurable: true });
+  const made = HTMLCanvasElement.prototype.getContext;
+  HTMLCanvasElement.prototype.getContext = function (kind, ...more) {
+    return kind === 'webgl2' ? null : made.call(this, kind, ...more);
+  };
+};
+
 // Level one's medals and splits, which are the level's own.
 const { medals: MEDALS, splits: SPLITS } = levelById('one').build();
 
@@ -894,9 +903,53 @@ console.log('-- the loading picture');
     };
     const level = await msgOver('dry&level=nope');
     check('an unknown level\'s message is shown with the picture gone from the page, not under it', /no level "nope"/i.test(level.text) && level.img === null && level.top === 'msg', JSON.stringify(level));
-    // No WebGPU: this browser has no GPU at all, and the game is asked for its liquid.
+    // Neither WebGPU nor WebGL2. This browser has no GPU, and so no WebGPU adapter, but it has WebGL2 on the CPU, which the liquid
+    // falls back to (below): both are taken away before the page's own scripts run, and the game is asked for its liquid.
+    await page.addInitScript(neither);
     const gpu = await msgOver('quality=2');
-    check("the no-WebGPU message is shown with the picture gone from the page, not under it", /WebGPU/.test(gpu.text) && gpu.img === null && gpu.top === 'msg', JSON.stringify(gpu));
+    check(
+      'with neither WebGPU nor WebGL2 the message says both reasons and the words, with the picture gone from the page, not under it',
+      /no WebGPU/.test(gpu.text) && /no WebGL2/.test(gpu.text) && /needs WebGPU or WebGL2: try a current Chrome, Edge, Firefox or Safari\.$/.test(gpu.text) && gpu.img === null && gpu.top === 'msg',
+      JSON.stringify(gpu),
+    );
+    await base.close();
+  }
+
+  // The fallback (plans/webgl.md part 8, `chooseLiquid` in src/liquids.js): a browser with no WebGPU plays on WebGL2. This browser is
+  // such a one as it comes (WebGPU there and no adapter for it, WebGL2 on the CPU); it is asked again with WebGPU taken away altogether,
+  // as a browser that never had it, and with `?soft`, which is WebGPU's alone and never falls back. Each page plays a second and a half.
+  {
+    const base = await open({ mode: 'dry', title: true });
+    const { page } = base;
+    const origin = new URL(page.url()).origin;
+    // One page, asked in turn: an init script stays for every later load, so the one that takes WebGPU away is asked last.
+    let errors = [];
+    page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
+    page.on('pageerror', (e) => errors.push(e.message));
+    const asked = async (query, init = null) => {
+      const tab = page;
+      errors = [];
+      if (init) await tab.addInitScript(init);
+      await tab.goto(`${origin}/?play&hold=0&curtain=0&quality=2${query}`);
+      const first = await tab
+        .waitForFunction(() => (window.sluice ? { backend: sluice.backend, state: sluice.shell.state, t: sluice.game.time, particles: sluice.particles } : document.getElementById('msg').hidden ? null : { msg: document.getElementById('msg').textContent }), null, { timeout: 60000 })
+        .then((h) => h.jsonValue())
+        .catch(() => ({ timeout: true }));
+      let later = null;
+      if (first.backend) {
+        await tab.waitForTimeout(1500);
+        later = await tab.evaluate(() => ({ t: sluice.game.time, flags: sluice.record.recording.facts.liquid }));
+      }
+      return { ...first, later, errors };
+    };
+    const plays = (r) => r.backend === 'webgl2' && r.state === 'playing' && r.particles > 0 && r.later?.t > r.t && r.later.flags === 'gl' && r.errors.length === 0;
+    const told = (r) => JSON.stringify({ backend: r.backend, state: r.state, particles: r.particles, t: r.t, later: r.later, msg: r.msg, errors: r.errors });
+    const bare = await asked('');
+    check('with no WebGPU adapter the liquid is WebGL2\'s and the game plays: its clock goes on, and the recording says gl', plays(bare), told(bare));
+    const soft = await asked('&soft');
+    check('?soft never falls back: the CPU adapter is WebGPU\'s, and with none its own words are shown', !soft.backend && /software WebGPU adapter|no graphics adapter/.test(soft.msg ?? '') && !/WebGL2/.test((soft.msg ?? '').replace(/WebGPU or WebGL2/, '')), told(soft));
+    const none = await asked('', () => Object.defineProperty(navigator, 'gpu', { value: undefined, configurable: true }));
+    check('and with no WebGPU in the browser at all', plays(none), told(none));
     await base.close();
   }
 
