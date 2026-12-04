@@ -101,6 +101,9 @@ console.log('-- every lesson draws');
       }
     }
   }
+  const without = entries.filter((e) => e.lesson === null && e.say !== 'STUCK?').map((e) => e.say);
+  const missing = named.filter((l) => !WAYS[l] && !PICTURES[l]);
+  check('every entry but STUCK? has a lesson, and every lesson named exists', without.length === 0 && missing.length === 0 && entries.find((e) => e.say === 'STUCK?')?.lesson === null, `${without.length} without: ${without.join(', ') || 'none'}; missing: ${missing.join(', ') || 'none'}`);
   check('there are lessons to draw', named.length >= 10 && drawn >= 40, `${named.length} lessons, ${drawn} moves drawn`);
   check('each draws in every move, at whole pixels, inside its plaque and no larger than 48 by 34', bad.length === 0, bad.slice(0, 4).join('; ') || `the largest ${biggest.w} by ${biggest.h}`);
   check('a lesson that is none gives back nothing', drawLesson(recorder(), 'nothing-of-the-kind', 0, 0, 0, shown('keys'), false) === null);

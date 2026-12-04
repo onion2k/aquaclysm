@@ -292,3 +292,11 @@ the code did not bear out of the draft words, and what was done:
 - `tools/settings.mjs` gave H to the down burn in an older check: it gives J now.
 
 Looked at as stills in dry mode at 960 by 540 (the title and pages 1 and 6).
+
+**Part 2, 2026-12-04.** Eight lessons drawn, each 46 by 34 and four moves, resting on the last:
+`bucket`, `wheel`, `gem`, `exit`, `gift`, `flap`, `wants`, `jar`. Check 2 was seen to fail first
+(eight entries without a lesson) and holds: 30 lessons and 153 moves. The gems are the game's
+own sprites, which `src/pictures/mural.js` now imports from `src/pictures/gem.js`; the gift and
+its plinth are copied rows. Each was looked at enlarged ten times, every move, by its builder
+and by whoever merged it. The least sure: `jar` (the fall past the funnel is one wide block),
+`gift` (that more can now be done is an arrow and a dotted line) and `flap`'s middle move.

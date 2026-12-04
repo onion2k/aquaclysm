@@ -48,7 +48,7 @@ export const CHAPTERS = [
         // No picture of a bucket and its gate is on any wall: the one called `weight` is ice on the scales. Part 2 draws one.
         say: 'THE BUCKET',
         words: ['FILL A BUCKET AND ITS WEIGHT HAULS A GATE OPEN.'],
-        lesson: null,
+        lesson: 'bucket',
         covers: ['bucket', 'bars'],
       },
       {
@@ -61,7 +61,7 @@ export const CHAPTERS = [
       {
         say: 'THE WHEEL',
         words: ['RUN A STREAM OVER A WHEEL AND IT WINDS A DOOR OPEN.'],
-        lesson: null,
+        lesson: 'wheel',
         covers: ['wheel'],
       },
     ],
@@ -97,7 +97,7 @@ export const CHAPTERS = [
         // so of every one, so it is said to take finding.
         say: 'GEMS',
         words: ['EVERY LEVEL HAS GEMS, AND ONE GOLDEN GEM.', 'THE GOLDEN ONE TAKES FINDING.'],
-        lesson: null,
+        lesson: 'gem',
         covers: ['gem'],
       },
       {
@@ -110,7 +110,7 @@ export const CHAPTERS = [
         // The way out is the doorway with EXIT over it (`src/pictures/exit.js`).
         say: 'THE WAY OUT',
         words: ['REACH THE DOORWAY MARKED EXIT TO CLEAR THE LEVEL.', 'A QUICK RUN EARNS A MEDAL, AND YOUR BEST RUN FLIES BESIDE YOU.'],
-        lesson: null,
+        lesson: 'exit',
         covers: ['exit'],
       },
     ],
@@ -121,7 +121,7 @@ export const CHAPTERS = [
       {
         say: 'ON A PLINTH',
         words: ['TOUCH A GIFT AND IT IS YOURS.', 'THE TWIN BURNER FLIES FURTHER. THE MAGNET DRAWS GEMS TO YOU.'],
-        lesson: null,
+        lesson: 'gift',
         covers: ['upgrade'],
       },
       {
@@ -175,7 +175,7 @@ export const CHAPTERS = [
       {
         say: 'PLATES',
         words: ['A VESSEL WITH A PLATE WANTS ONE LIQUID AND COUNTS NO OTHER.', 'THE PLATE SHOWS WHICH, BY ITS SHAPE AND ITS COLOUR.'],
-        lesson: null,
+        lesson: 'wants',
         covers: [],
       },
     ],
@@ -200,7 +200,7 @@ export const CHAPTERS = [
         // name of the hatch tile, which was this word in capitals and the singular, out of every file.
         say: 'FLAPS',
         words: ['FLAPS SEND A FALL ONE WAY OR THE OTHER. A LEVER SWINGS EACH.'],
-        lesson: null,
+        lesson: 'flap',
         covers: ['flap'],
       },
     ],
@@ -258,7 +258,7 @@ export const CHAPTERS = [
         // A level that is scored has one tankful and loses what spills (`spilled: 'lost'`), and its medals are by the share the jar holds.
         say: 'BONUS LEVELS',
         words: ['ONE TANKFUL, AND WHAT SPILLS IS GONE.', 'THE SCORE IS HOW MUCH OF IT REACHES THE JAR.', 'THE SCORE, NOT THE CLOCK, EARNS THE MEDAL.'],
-        lesson: null,
+        lesson: 'jar',
         covers: ['pit'],
       },
       {
