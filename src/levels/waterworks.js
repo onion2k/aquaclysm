@@ -239,7 +239,7 @@ export function build() {
       { name: 'the golden gem', aside: true, worked: [], reach: [cave, ...gold], not: [] },
       // A player in the hall goes back up to the first room and the third by the stair: the proof begins on the hall's floor.
       { name: 'the stairs', aside: true, worked: [], from: { x: 14 * TILE, y: H.floor * TILE - T.playerH }, reach: [place('the first room', rooms[0]), place('the third room', rooms[2])], not: [] },
-      { name: 'the water let go', worked: ['lever1', 'plate1', 'valve1', 'tank1', 'tipper1', 'vessel'], reach: ['exit', hall], not: [] },
+      { name: 'the water let go', hint: [{ id: 'plate1' }, { id: 'blocks', at: [28, 44] }, { id: 'lever1' }, { id: 'blocks', at: [22, 116] }, { id: 'blocks', at: [26, 146] }, { id: 'blocks', at: [24, 146] }, { id: 'valve1' }], worked: ['lever1', 'plate1', 'valve1', 'tank1', 'tipper1', 'vessel'], reach: ['exit', hall], not: [] },
     ],
     medals: [],
     splits: [{ event: 'valve', id: 'valve1', say: 'VALVE' }, { event: 'win', id: 'exit', say: 'EXIT' }],

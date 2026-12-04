@@ -341,7 +341,7 @@ function stages(gems) {
     { name: 'the ember held', worked: [], holds: ['ember'], from: { x: 40 * TILE, y: A.c2.floor * TILE - T.playerH }, reach: [beyond, chamber3, room3, ...at(1)], not: [pass3, chamber4, pit, chamber5, foot, 'exit', ...later(1)] },
     { name: 'the gate open', worked: W3, holds: ['ember'], from: { x: 40 * TILE, y: A.c2.floor * TILE - T.playerH }, reach: [pass3, chamber4, pit, ...at(2)], not: [chamber5, foot, 'exit', ...later(2)] },
     { name: 'the door of the wheel open', worked: W4, holds: ['ember'], from: { x: 40 * TILE, y: A.c2.floor * TILE - T.playerH }, reach: [chamber5, ...at(3)], not: [foot, 'exit', ...later(3)] },
-    { name: 'the needle lifted', worked: W5, holds: ['ember'], from: { x: 40 * TILE, y: A.c2.floor * TILE - T.playerH }, reach: [foot, 'exit', ...at(4)], not: [] },
+    { name: 'the needle lifted', hint: [], worked: W5, holds: ['ember'], from: { x: 40 * TILE, y: A.c2.floor * TILE - T.playerH }, reach: [foot, 'exit', ...at(4)], not: [] },
     { name: 'the false wall', aside: true, worked: W5, holds: ['ember'], from: { x: 40 * TILE, y: A.c2.floor * TILE - T.playerH }, reach: [nook, ...gold], not: [] },
   ];
 }

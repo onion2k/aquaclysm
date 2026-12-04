@@ -491,10 +491,10 @@ function stages(gems) {
   const everything = (n) => later(n);
   return [
     { name: 'start', worked: [], reach: ['valve1', terrace, r1, ...at(0)], not: [r2, r3, foot, pit, shaft5, gallery, r6, shaft6, chamber, r7, ledge, 'exit', ...everything(0)] },
-    { name: 'the first door open', worked: W1, reach: ['valve2', r2, ...at(1)], not: [r3, foot, pit, shaft5, gallery, r6, shaft6, chamber, r7, ledge, 'exit', ...everything(1)] },
+    { name: 'the first door open', hint: [{ id: 'valve1' }, { id: 'wheelY1' }, { id: 'fountain' }, { id: 'wheel1' }], worked: W1, reach: ['valve2', r2, ...at(1)], not: [r3, foot, pit, shaft5, gallery, r6, shaft6, chamber, r7, ledge, 'exit', ...everything(1)] },
     { name: 'the second door open', worked: W2, reach: ['valve3', 'lever3', r3, ...at(2)], not: [foot, pit, shaft5, gallery, r6, shaft6, chamber, r7, ledge, 'exit', ...everything(2)] },
-    { name: 'the third door open', worked: W3, reach: ['valveF', foot, pit, shaft5, gallery, ...at(3)], not: [r6, shaft6, chamber, r7, ledge, 'exit', ...everything(3)] },
-    { name: 'the pump turned', worked: W4, reach: [r6, shaft6, ...at(4)], not: [r7, ledge, 'exit', ...later(4).filter((id) => !gold.includes(id))] },
+    { name: 'the third door open', hint: [{ id: 'valve3' }, { id: 'lever3' }, { id: 'flap3' }, { id: 'vine5' }], worked: W3, reach: ['valveF', foot, pit, shaft5, gallery, ...at(3)], not: [r6, shaft6, chamber, r7, ledge, 'exit', ...everything(3)] },
+    { name: 'the pump turned', hint: [{ id: 'valveF' }, { id: 'wheelYF' }, { id: 'wheel5' }], worked: W4, reach: [r6, shaft6, ...at(4)], not: [r7, ledge, 'exit', ...later(4).filter((id) => !gold.includes(id))] },
     { name: 'the needle up', worked: W5, reach: [r7, ledge, 'exit', ...at(5)], not: [] },
     // Off the main line: the chamber in the wall, come to by the sixth room's vine from its top leaves, and the golden gem in it.
     { name: 'the chamber in the wall', aside: true, worked: W4, reach: [chamber, ...gold], not: [] },

@@ -172,7 +172,7 @@ export function build() {
       { name: 'the golden gem', aside: true, worked: [], reach: gold, not: [] },
       // A player in the hall with a gap unplugged goes back up: the proof begins on the hall's floor.
       { name: 'the stairs', aside: true, worked: [], from: { x: 24 * TILE, y: H.floor * TILE - T.playerH }, reach: [place('the first room', rooms[0]), place('the third room', rooms[2])], not: [] },
-      { name: 'the water let go', worked: ['valve1', 'tank1', 'vessel'], reach: ['exit', hall], not: [] },
+      { name: 'the water let go', hint: [{ id: 'blocks', at: [28, 44] }, { id: 'blocks', at: [36, 80] }, { id: 'blocks', at: [28, 116] }, { id: 'valve1' }], worked: ['valve1', 'tank1', 'vessel'], reach: ['exit', hall], not: [] },
     ],
     medals: [],
     splits: SPLITS,

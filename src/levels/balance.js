@@ -141,7 +141,7 @@ export function build() {
       { name: 'start', worked: [], reach: ['valve1', 'exit', 'gem1', 'gem2', hall, cave], not: [] },
       { name: 'the golden gem', aside: true, worked: [], reach: ['gem3'], not: [] },
       { name: 'the stairs', aside: true, worked: [], from: { x: 55 * TILE, y: C.floor * TILE - T.playerH }, reach: [hall], not: [] },
-      { name: 'the water let go', worked: ['valve1', 'tank1', 'scales1', 'gate1', 'vessel'], reach: ['exit'], not: [] },
+      { name: 'the water let go', hint: [{ id: 'blocks', at: [55, 44] }, { id: 'blocks', at: [51, 44] }, { id: 'blocks', at: [47, 44] }, { id: 'valve1' }], worked: ['valve1', 'tank1', 'scales1', 'gate1', 'vessel'], reach: ['exit'], not: [] },
     ],
     medals: [],
     splits: [{ event: 'valve', id: 'valve1', say: 'VALVE' }, { event: 'win', id: 'exit', say: 'EXIT' }],

@@ -331,10 +331,10 @@ function stages(gems) {
     // for either way. The search keeps one resting place for each spot, whatever is held there,
     // so what it finds past the plinth depends on whether it stood at the chimney's foot before or
     // after it took the gift: that is the next stage's to prove, holding it.
-    { name: 'gate open', worked: GATE, reach: ['twin', ...due(1)], not: [pastDoor, 'exit', ...later(3)] },
+    { name: 'gate open', hint: [{ id: 'bucket' }], worked: GATE, reach: ['twin', ...due(1)], not: [pastDoor, 'exit', ...later(3)] },
     { name: 'the twin burner held', worked: GATE, holds: ['twin'], from: door, reach: ['magnet', hall, top, ...due(2)], not: [pastDoor, 'exit', ...later(2)] },
     { name: 'the magnet held', worked: GATE, holds: ['twin', 'magnet'], from: door, reach: [hall, top, ...due(3)], not: [pastDoor, 'exit', ...later(3)] },
-    { name: 'the fall melted, the door open', worked: DOOR, holds: ['twin', 'magnet'], from: door, reach: [pastDoor, 'exit', ...due(4)], not: [] },
+    { name: 'the fall melted, the door open', hint: [{ id: 'wheel' }], worked: DOOR, holds: ['twin', 'magnet'], from: door, reach: [pastDoor, 'exit', ...due(4)], not: [] },
     // The route for the quick: from the middle ledge of the fall its top is reached, and nothing
     // the door keeps is. The search cannot tell one flight from two, so that the top ledge is not
     // needed on the way is shown by tools/plays/two.mjs, which flies it in one.

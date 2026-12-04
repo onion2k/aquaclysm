@@ -461,11 +461,11 @@ function stagesOf(gems) {
     { name: 'the vine grown', worked: W3, reach: [hall, ...at(3)], not: [r5, r6, terrace, 'exit', ...later(3)] },
     // The slab burnt and the needle at its stop: the door in the hall's floor is open, so the stage is asked of the hall and of the dye room below it alike. The nook over the
     // left pan is in it: the pan is up, and its gems are reached by the hatch across the gap from the pan's wall.
-    { name: 'the slab burnt', worked: W4, reach: [r5, 'valveY', 'valveW', ...at(4), ...nook2], not: [r6, terrace, 'exit', ...later(4)] },
+    { name: 'the slab burnt', hint: [{ id: 'scales4' }], worked: W4, reach: [r5, 'valveY', 'valveW', ...at(4), ...nook2], not: [r6, terrace, 'exit', ...later(4)] },
     // Dropped through the door into the dye room: the one-way drop begins a stage of its own.
     { name: 'the dye room', worked: W4, from: { x: (AT.door3.x + 1) * TILE - 5, y: F.low * TILE - T.playerH }, reach: ['valveY', 'valveW', ...at(4)], not: [r6, terrace, 'exit', ...later(4)] },
     { name: 'the dyes mixed', worked: W5, reach: [r6, 'valve6', ...at(5)], not: [terrace, 'exit', ...later(5)] },
-    { name: 'the fountain running', worked: W6, reach: [terrace, 'exit', ...at(6)], not: [] },
+    { name: 'the fountain running', hint: [{ id: 'valve6' }, { id: 'float6' }, { id: 'fountain' }, { id: 'wheel6' }], worked: W6, reach: [terrace, 'exit', ...at(6)], not: [] },
   ];
 }
 

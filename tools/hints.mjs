@@ -13,11 +13,11 @@ import { SOLID_WATER, CPT } from '../src/levels/grid.js';
 import { HINT, THE_WAY_OUT, createHints, planOf, stepsOf } from '../src/hints.js';
 import * as PICTURES from '../src/pictures/index.js';
 import { whereOf as whereMaker } from '../src/pictures/where.js';
-import { entryFor, entryBySay, SILENT, CHAPTERS } from '../src/pictures/guide.js';
+import { entryFor, entryBySay, SILENT, CHAPTERS, HINT_AS } from '../src/pictures/guide.js';
 
 const whereOf = whereMaker(PICTURES, KINDS);
 const built = new Map(EVERY.map((l) => [l.id, l.build()]));
-const plans = new Map(EVERY.map((l) => [l.id, planOf(built.get(l.id), KINDS, whereOf)]));
+const plans = new Map(EVERY.map((l) => [l.id, planOf(built.get(l.id), KINDS, whereOf, entryFor)]));
 
 if (process.argv.includes('--table')) {
   let rooms = 0;
@@ -91,13 +91,20 @@ console.log('-- the steps of every level');
   const noPlace = left.filter((x) => /no place to point at/.test(x.why));
   check('no step is left out for want of a place to point at', noPlace.length === 0, noPlace.map((x) => `${x.at} (${x.kind})`).join(', ') || 'every part with a reading has a mark or a box');
   const fresh = left.filter((x) => /reads as worked in a game just made/.test(x.why));
-  check('what is left out is listed with why: 7, each a part that reads as worked in a game just made (floats that call for water from an empty basin, a pair of scales)', left.length === 7 && fresh.length === 7, `${left.length} left out: ${left.map((x) => x.at + ' (' + x.kind + ')').join(', ')}`);
+  const bare = left.filter((x) => /no entry in the guide/.test(x.why));
+  check('what is left out is listed with why: 7 parts that read as worked in a game just made (floats that call for water from an empty basin, a pair of scales) and 15 pipes (those of stages with no `hint` of their own), which `HINT_AS` maps to no entry', left.length === 22 && fresh.length === 7 && bare.length === 15 && bare.every((x) => x.kind === 'pipe'), `${left.length} left out: ${left.map((x) => x.at + ' (' + x.kind + ')').join(', ')}`);
   const silentOk = noEntry.every((x) => Object.keys(SILENT).includes(/\((\w+)\)/.exec(x)[1]));
   check('every step has an entry to show, or its kind is silent (the table says which)', silentOk, `${noEntry.length} with none: ${noEntry.slice(0, 6).join(', ')}`);
   const stageHints = EVERY.flatMap((l) => built.get(l.id).stages.flatMap((s) => (s.hint ?? []).map((h) => ({ l: l.id, s: s.name, h }))));
   const badShow = stageHints.filter(({ h }) => h.show && !entryBySay(h.show)).map(({ l, s, h }) => `${l}/${s}: ${h.show}`);
   const badId = stageHints.filter(({ l, h }) => !built.get(l).parts.some((p) => p.id === h.id)).map(({ l, h }) => `${l}/${h.id}`);
   check('every stage `hint` names real parts and real entries', badShow.length === 0 && badId.length === 0, `${stageHints.length} hinted items; ${[...badShow, ...badId].join(', ')}`);
+  // `HINT_AS` (part 3): each kind it maps to an entry maps to one that is there, every step of such a kind shows it, and a kind it maps to nothing is no step but the one a stage's own `hint` names.
+  const badAs = Object.entries(HINT_AS).filter(([, say]) => say && !entryBySay(say)).map(([k, say]) => `${k} -> ${say}`);
+  const mappedSteps = EVERY.flatMap((l) => plans.get(l.id).steps.filter((x) => x.how !== 'end' && HINT_AS[x.kind] && !x.show).map((x) => ({ l: l.id, x })));
+  const wrongShow = mappedSteps.filter(({ x }) => entryFor(x.kind, x.show)?.entry.say !== HINT_AS[x.kind]).map(({ l, x }) => `${l}/${x.id}`);
+  const nullSteps = EVERY.flatMap((l) => plans.get(l.id).steps.filter((x) => x.how !== 'end' && Object.hasOwn(HINT_AS, x.kind) && HINT_AS[x.kind] === null && !x.show).map((x) => `${l.id}/${x.id}`));
+  check('every kind `HINT_AS` maps names an entry that is there, every step of it shows that entry, and a kind mapped to none is no step', badAs.length === 0 && wrongShow.length === 0 && nullSteps.length === 0 && mappedSteps.length > 0, `${Object.keys(HINT_AS).length} kinds mapped; ${mappedSteps.length} steps of them shown; ${[...badAs, ...wrongShow, ...nullSteps].join(', ')}`);
   const entries = new Set(CHAPTERS.flatMap((c) => c.entries.map((e) => e.say)));
   check('the guide names its entries once each', entries.size === CHAPTERS.flatMap((c) => c.entries).length, `${entries.size} entries`);
 }
