@@ -120,9 +120,38 @@ function makeHints(of) {
 function tickHints() {
   try {
     hints?.tick(game, T.step);
+    if (hints) {
+      for (const i of hints.state.passed) hintEver.add(i);
+      for (const i of hints.state.done) if (!hintOrder.some((o) => o[0] === i)) hintOrder.push([i, +game.time.toFixed(1)]);
+    }
   } catch (error) {
     hints = null;
     hintFault(error);
+  }
+}
+// What the hints said at the win, kept for tools alone (`sluice.hintWon`): the steps done and passed over, by id, and every step; null until a level is won.
+let hintWon = null;
+// The steps that were passed over at any tick of this run, by index (a step done out of order, even if it was done in the end): for tools alone.
+const hintEver = new Set();
+// And the order the steps came to be done in, `[index, game time]`, so that a play's failure can say what it did out of order.
+const hintOrder = [];
+function snapHints() {
+  try {
+    if (!hints) return null;
+    const h = hints.state;
+    // `doneAt` and `passedAt` are the same by index into `steps`, since a block's several places are one id.
+    return {
+      done: h.done.map((i) => hints.steps[i].id),
+      passed: h.passed.map((i) => hints.steps[i].id),
+      doneAt: [...h.done],
+      passedAt: [...h.passed],
+      everAt: [...hintEver],
+      order: hintOrder.map((o) => [...o]),
+      steps: hints.steps.map((x) => ({ room: x.room, id: x.id, how: x.how, at: x.at ?? null })),
+    };
+  } catch (error) {
+    hintFault(error);
+    return null;
   }
 }
 function wipeHints(forget) {
@@ -343,6 +372,9 @@ function switchLevel(id) {
 // recorder is told of the end before the game is made again and of the beginning after it.
 const restart = (by = 'restart') => {
   record.end(by, wall());
+  hintWon = null;
+  hintEver.clear();
+  hintOrder.length = 0;
   game = createGame(level);
   // The seconds in a room are the run's and a restart keeps them; going to the menu or to another level forgets them.
   wipeHints(by === 'menu' || by === 'level' ? 'clear' : 'reset');
@@ -682,6 +714,7 @@ function lastOf() {
 }
 
 function clearRun() {
+  hintWon = snapHints();
   wipeHints('clear');
   record.end('win', wall());
   send();
@@ -1137,6 +1170,12 @@ const testApi = {
     };
   },
   hintAsk: () => hints?.ask() ?? false,
+  get hintEver() {
+    return { at: [...hintEver], order: hintOrder.map((o) => [...o]), steps: hints ? hints.steps.map((x) => ({ room: x.room, id: x.id, how: x.how, at: x.at ?? null })) : [] };
+  },
+  get hintWon() {
+    return hintWon;
+  },
   // The ending's climb while the view is in its hand, from the win until the run begins again: `{ t, of, x, y }`, the seconds it has gone, how many it
   // takes and the corner of the view; null when there is none. And `skip()`, which cuts it as the button does.
   get curtain() {

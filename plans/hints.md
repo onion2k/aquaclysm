@@ -173,13 +173,34 @@ files and the guide, part 2 the page).
       In dry mode only a part the player touches is ever done, and the first room of level one cannot change there (its second step is a bucket), so a changed room is
       held in Node and not in the page. The page check's offer wait cannot see `>=` made `>` (the seconds are a sum of steps and never land on 90.000): that is
       `tools/hints.mjs`'s, seen failing.
-- [ ] **3. The levels.** The table read level by level against each play and header; `hint` written for the ten
+- [x] **3. The levels.** The table read level by level against each play and header; `hint` written for the ten
       bonus levels and wherever the table is wrong (the `pit`s, Junction); criterion 9 in `tools/play.mjs`. Proved
       by every play on the GPU, each wrong hint found listed in the plan with what was done.
 - [ ] **4. Written down and landed.** The watch report's lines and its check; `CLAUDE.md` (layout, test API, edge
       cases, what is not held), `AGENTS.md`; `npm run land` green; merged and pushed; the live site read.
 - [ ] **5. The user's.** They play, or watch a new player, and press B where a hint is wrong or no help; the notes
       are read and each becomes a `hint` on its stage.
+
+## As built, part 3: the levels (2026-12-04, branch `hints-levels`)
+
+**The instrument (criterion 9).** `src/main.js` keeps, for tools alone, `sluice.hintWon` (the hints as they stood at the win: `done`, `passed`, `doneAt`, `passedAt`, `everAt`, `order`, `steps`;
+null until a level is won, dropped by a restart) and `sluice.hintEver` (the same live: every step that was ever passed over at any tick, and the order steps were done in with the game's
+clock). A step passed over for one tick and done a moment later is still a step the hints named in the wrong order, so the check reads `everAt` and not the end state alone. `tools/play.mjs` asks
+it after every beat (`hints: after the beat begun at "<stage>", no step has been passed over`, each step said once, at the beat it was first seen in) and after the win (every step but the way
+out done; none ever passed over), printing the order the play did the steps in when either fails; a play begun `--from` a kept state says the checks are skipped. **Seen to fail:** (1) level one's
+first stage given `hint: [{ id: 'gem1' }]` (a part that has no reading): `FAIL ... passed over ... gate open: gem1` after four beats, `FAIL every step but the way out was done ... (not done:
+gate open: gem1)` and the last check; (2) `hint: [{ id: 'bucket' }, { id: 'valve1' }]` (two steps in the wrong order, the first form of the check, which read the end of each beat, passed it, since both were done by
+the beat's end; the check with `everAt` printed `FAIL ... after the beat begun at "start" ... (gate open: bucket)` and `FAIL hints: and none was passed over at any step of the play`).
+
+**What was found wrong, and what was done** (each by a play on the GPU: a step the play does not complete, or does in another order, is held by the check and not mended in the play):
+- *A `pit` in the main run showed BONUS LEVELS.* `HINT_AS` maps `pit` to FLOATING (the four main-run pit steps are all floated up or across: level one's pit, Floodgate's column and cistern, Spillway's column). A `pit` that
+  is a pool the player simply floats or dives in has no step: Undertow's `cistern`, `basinWater` and `deepWater` (its first stage says `hint: []`).
+- *A pipe is never a step.* `HINT_AS` maps `pipe` to `null`: a pipe's `out` is a share of a flow, three pipes of the first baseline never reached it in the play (Pumphouse's lifter, Confluence's pump), and the player works the valve before it and the vessel after it. 15 pipes are left out (listed by `--table`).
+- *Ice the play burns a hole in and not the whole of* never reads as worked (its `out` is the share melted, and the bar 0.98): Coldstore's `store` and `fall` (the stage's `hint` names the bucket and the wheel it feeds), Undertow's `lid` and `lid2`, Glacier's `slab5`, Junction's and Reservoir's `slab`.
+- *A vessel the play fills enough to ride and not to its bar:* wells (Hoist's well1 and well3, Confluence's `well`, Sluice's well3), Pumphouse's `well4` (the play waits for 0.95, the bar 0.98), Glacier's `scales5` (the needle never read its bar), Pumphouse's `trough` (0.6 full, then crossed afloat), Undertow's `flood` (a pit floated up). Each is left out by the stage's `hint`; where that leaves a stage no step the stage's hint is `[]` and the room does not exist (Undertow's start and its deep drained, Pumphouse's loop closed and last lift, Glacier's needle lifted, Hoist's pit's way up, Junction's trapdoor).
+- *Steps in the order the play does them, not the order the table gave:* Confluence's first room (wheelY1, fountain, then wheel1), third room (the stream goes to the second vine first, so `vine6` is no step; lever3, flap3, vine5) and fourth (`well` out); Hoist's fountain (wheelY4, fountain, wheel4) and `valve4`, which the play opens at 81 s in the tipper's room, so it is a step of that room; Junction's trapdoor plate is pressed after the crate on the weighing wing's way, so `plateW` is a step of that wing's stage after `crateW`; Reservoir's fountain (valve6, float6, fountain, wheel6); Sluice's fountain (valve4, valveY4, fountain4, wheel4).
+- *The ten bonus levels* say their steps: each block's place as an `at` step on `blocks` in the order the play sets them, a lever or a plate where the play works it first, the valve last. Downpour sets its blocks east to west (42, 40, 38) and Twinfall its east block first, where `placements.best` lists them the other way; Thaw melts ice3, ice2, ice1; Catapult sets the landing's east block first (26, then 24); Sluicegate, Flapper, Deadweight and Waterworks work their lever or plate before the first block (the brief had blocks first; the plays do not, and the check holds the play). No `at` is a place outside its block's `plan`. The vessel is no step.
+- *Junction.* Its rooms are in the play's order (the cold wing, the weighing wing, the cistern); a player who takes the wings in another order has steps passed over, which the check does not ask of any play (the hints show the first not done after the last done). That is a limit and no more was done.
 
 ## Not in this plan
 

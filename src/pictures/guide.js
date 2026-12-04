@@ -309,7 +309,14 @@ export const wordsOf = (entry, show) => (Array.isArray(entry.words) ? entry.word
 // A kind whose hint is another entry of the guide than the one that covers it, by that entry's `say`: where a kind's own entry would mislead a
 // player who is stuck in a room (a `pit` is the bonus levels' jar in the guide, and a room's pit wants FLOATING). Part 3 of plans/hints.md fills it.
 // A kind mapped to `null` is never a derived step of a hint (it has no entry for one): a stage's own `hint` may still name it, with a `show`.
-export const HINT_AS = {};
+export const HINT_AS = {
+  // A pit in the main run is water the player floats up or crosses, which FLOATING says; the bonus levels' jar is a vessel, a scored one, and its levels write
+  // their steps by hand (a pit is never one of them), so BONUS LEVELS is the pit's entry in the help alone.
+  pit: 'FLOATING',
+  // A pipe only carries: the player works the valve that feeds it and the vessel it fills, never the pipe, and a pipe's `out` is a share of a flow that
+  // some plays never bring to its bar. It is no derived step; a stage that wants one names it.
+  pipe: null,
+};
 
 // The entry whose `say` is this, with its chapter's place: `{ chapter, entry }`, or null for a name that is none.
 export function entryBySay(say) {

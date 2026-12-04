@@ -125,7 +125,7 @@ export function build() {
       { name: 'the golden gem', aside: true, worked: [], reach: ['gem3'], not: [] },
       // A player who has fallen to the foot comes back up to the gallery by the stairs in the rock: the proof begins on the floor under them.
       { name: 'the stairs', aside: true, worked: [], from: { x: 53 * TILE, y: C.floor * TILE - T.playerH }, reach: [{ say: 'the gallery', rest: [G.x0 * TILE, G.y0 * TILE, (G.x1 + 1) * TILE, G.floor * TILE] }], not: [] },
-      { name: 'the water let go', worked: ['valve1', 'tank1', 'vessel'], reach: ['exit'], not: [] },
+      { name: 'the water let go', hint: [{ id: 'blocks', at: [42, 36] }, { id: 'blocks', at: [40, 36] }, { id: 'blocks', at: [38, 36] }, { id: 'valve1' }], worked: ['valve1', 'tank1', 'vessel'], reach: ['exit'], not: [] },
     ],
     medals: [],
     splits: [{ event: 'valve', id: 'valve1', say: 'VALVE' }, { event: 'win', id: 'exit', say: 'EXIT' }],
