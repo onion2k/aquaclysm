@@ -114,10 +114,17 @@ function sayRun(r, entry, total, full) {
   const how = end.by === 'left' ? `had no end recorded (the page was closed, or the session goes on); it was in ${q(stageEnded)}, ${where_}` : `ended by ${ENDED[end.by]}${end.by === 'win' ? '' : ` in ${q(stageEnded)}, ${where_}`}`;
   lines.push(`Run ${r.n} of ${total}, ${clock(read.seconds)}, ${how}.`);
   if (read.changed) lines.push(`  The level has changed since this run was recorded, so the places in it may be wrong.`);
-  // Every note, whether or not this run is said in full and whether or not its stage is long.
-  for (const n of read.notes) lines.push(`  NOTE ${n.n} at ${clock(n.step * read.dt)}, in ${q(n.stage)}, ${where(level, n.x, n.y)}`);
-  // Every error the page counted, said as a note is.
-  for (const e of read.errors) lines.push(`  ERROR ${e.n} at ${clock(e.step * read.dt)}, in ${q(e.stage)}, ${where(level, e.x, e.y)}`);
+  // Every note, whether or not this run is said in full and whether or not its stage is long; every error the page counted, said as a note is;
+  // and every hint (`hint` offered, `hinted` asked for), unnumbered. Notes then errors as always; with a hint among them, all in step order.
+  const said = [
+    ...read.notes.map((n) => ({ step: n.step, line: `  NOTE ${n.n} at ${clock(n.step * read.dt)}, in ${q(n.stage)}, ${where(level, n.x, n.y)}` })),
+    ...read.errors.map((e) => ({ step: e.step, line: `  ERROR ${e.n} at ${clock(e.step * read.dt)}, in ${q(e.stage)}, ${where(level, e.x, e.y)}` })),
+  ];
+  if (read.hints.length) {
+    for (const h of read.hints) said.push({ step: h.step, line: `  HINT ${h.what === 'hint' ? 'offered' : 'asked'} at ${clock(h.step * read.dt)}, in ${q(h.stage)}, ${where(level, h.x, h.y)}` });
+    said.sort((x, y) => x.step - y.step);
+  }
+  for (const s of said) lines.push(s.line);
   if (!full) return lines;
 
   const mains = stages.filter((e) => !e.aside);
@@ -222,6 +229,10 @@ export function say(recording, perLevel) {
   if (noted) lines.push(`The session holds ${plural(noted, 'note')}.`);
   const errored = recording.runs.reduce((n, r) => n + r.marks.filter(([, , what]) => what === 'error').length, 0);
   if (errored) lines.push(`The page counted ${plural(errored, 'error')} in the session.`);
+  const marked = (what) => recording.runs.reduce((n, r) => n + r.marks.filter(([, , w]) => w === what).length, 0);
+  const offered = marked('hint');
+  const asked = marked('hinted');
+  if (offered || asked) lines.push(`${plural(offered, 'hint')} offered, ${asked} asked for.`);
   if (recording.full) lines.push(`The session was cut short: it reached the most the recording keeps, so what came after is not here.`);
   for (const entry of perLevel) {
     lines.push('');
