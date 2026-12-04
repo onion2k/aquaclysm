@@ -22,7 +22,9 @@ from it. Where they disagree, `CLAUDE.md` wins and this file is put right. The h
   liquid is seen only as sensors and `ctx.window`. The page (`src/main.js`) wires and decides nothing.
 - **A kind is three files, three lines and an entry in the guide:** `src/parts/<k>.js`, `src/pictures/<k>.js`,
   `src/effects/<k>.js`, one line in each folder's `index.js`, and its place in `CHAPTERS` or `SILENT` in
-  `src/pictures/guide.js` (the help screen's entries; `tools/help.mjs` fails until it has one). Nothing outside
+  `src/pictures/guide.js` (the help screen's entries; `tools/help.mjs` fails until it has one). A kind a hint can
+  point at (a goal, or one whose `work` moves its `out`) says where the marker stands, `mark(part)` in its picture
+  (`tools/hints.mjs`). Nothing outside
   those folders names a kind (`tools/rules.mjs` greps). Parts talk only through `out`, read with `ctx.signal(id)`.
 - **Everything a part is lives on the part as plain data,** or `snapshot`/`restore` lose it and the
   proof searches a game that is not the game.
@@ -63,6 +65,9 @@ A level is made in this order (agreed 2026-12-02), and no step is skipped to sav
 4. **Its play written** (`tools/plays/<id>.mjs`: `setup`, `beats`, one beat a stage, flown by the
    pilot), held on the GPU at speed 4 and speed 1, once on the CPU adapter, then the stuck hunt
    (`node tools/wander.mjs --level <id>`).
+   The play also holds the level's hints: read `node tools/hints.mjs --table`, and where the play does a room's
+   steps in another order, or starts a thing it does not finish, say so with the stage's own `hint` (_Edge cases_
+   in `CLAUDE.md`), never by changing the play's flying.
 5. **The landing run,** `npm run land`, green.
 6. **Played by the user.** What they find becomes a made-up level in `tools/novice/levels.js` (or
    `tools/lint/`) that fails the same way, so the tool would have found it.
