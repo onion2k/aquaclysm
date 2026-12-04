@@ -29,7 +29,7 @@ export const SOFT = [];
 const LIQUID_OF = { flap: 'routing', tipper: 'routing', icefield: 'ice', crateways: 'crate' };
 
 // The tools that open a page with no liquid in it. They hold the menus, the settings, a phone, a
-// pad, the sound, the tuning panel, the plays' pilot, a game kept and put back, a session recorded and posted, and a fault seen (its device
+// pad, the sound, the tuning panel, the plays' pilot, a game kept and put back, a session recorded and posted, the help screen read in a page, and a fault seen (its device
 // lost on the CPU adapter, the one half of it that has a liquid: `node tools/fault.mjs --gpu` is run by hand with the landing run). Each is a file
 // under tools/, named from there: a path written whole after a key is how tools/steady.mjs knows a
 // file handed to the page, which these are not.
@@ -45,6 +45,7 @@ const PAGE = {
   panel: 'panel.mjs',
   hear: 'hear.mjs',
   fault: 'fault.mjs',
+  help: 'help/dry.mjs',
 };
 const tool = (file, ...args) => ({ file: `tools/${file}`, args });
 // A check run with the liquid on WebGL2 (plans/webgl.md): the same tool, with `SLUICE_GL` in its environment, which `open()` reads.
@@ -144,6 +145,8 @@ const RULES = [
   // The guide the help screen reads (plans/help.md): it is no kind and no picture of one, and what it holds is words and the names of lessons, which the page draws.
   // `tools/help.mjs`, in the quick check, holds it in Node; what is left is the page that draws it.
   [/^src\/pictures\/guide\.js$/, () => ['page'], 'the guide the help screen reads'],
+  // The wall pictures are the help screen's lessons (`drawLesson` in the guide draws them): the mural asks for what it asked for as a kind, and for the help in a page.
+  [/^src\/pictures\/mural\.js$/, (m, { has, kinds }) => [...forKind('mural', has, kinds), 'help'], 'the wall pictures, which the help screen draws as its lessons'],
   [/^src\/(?:parts|pictures|effects)\/(\w+)\.js$/, (m, { has, kinds }) => forKind(m[1], has, kinds), 'a kind of part'],
   [/^tools\/kinds\/(\w+)\/[^/]+$/, (m) => [`kind:${m[1]}`], "a kind's check on the liquid"],
   [/^tools\/kinds\/\w+\.mjs$|^tools\/lint\/\w+\.js$/, () => [], "a kind's check in Node, which the quick check runs"],
@@ -181,6 +184,7 @@ const RULES = [
   [/^tools\/(liquid|fault)\.mjs$/, (m) => [m[1], ...(m[1] === 'liquid' ? ['gl:liquid', 'gl:liquid:half'] : ['gl:fault'])], 'a check, which is run, on either liquid'],
   [/^tools\/lens\.mjs$/, () => ['lens', 'gl:lens', 'gl:pictures'], 'a check, which is run, on either liquid, and the two pictures held alike'],
   [/^tools\/(house|settings|phone|pad|pilot|panel|hear|liquid|lens|fault)\.mjs$/, (m) => [m[1]], 'a check, which is run'],
+  [/^tools\/help\/dry\.mjs$/, () => ['help'], 'a check, which is run'],
   // What the page does with a thing that went wrong (plans/harden.md, part 4): the rule is held in Node by tools/fault.mjs, which is the page check as well, and the message
   // is index.html's and src/main.js's; the shell's frame and the phone are what it is shown on.
   [/^src\/fault\.js$/, () => ['fault', 'house', 'phone'], 'what the page does with a fault'],

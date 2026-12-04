@@ -46,13 +46,13 @@ export const HELP = {
 };
 
 // The same for a thumb, where everything to be touched is a target of 38 of these pixels each way at the least (48 CSS pixels at 667 by 375
-// is 35, and 37 with a notch at the side), as `SCREEN_TOUCH` has it. The panel fills the height.
+// is 35, and 37 with a notch at the side), as `SCREEN_TOUCH` has it. The panel fills the height less the foot a phone holds back for its home bar (21 CSS pixels, 15 of these at 667 by 375), so that the foot's plates are inside the safe area.
 export const HELP_TOUCH = {
   ...HELP,
   y: 4,
-  h: 262,
+  h: 250,
   rowsY: 28,
-  footBottom: 3,
+  footBottom: 1,
   reach: 4,
   plateH: 30,
   plateW: 30,

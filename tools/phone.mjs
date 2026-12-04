@@ -27,7 +27,8 @@
 //   - the title, the pause and the cleared screen, worked by taps alone at both sizes with the notch
 //     on either side or none: each button does what it says (a level starts, a shut one says what
 //     opens it, RESUME, RESTART, SETTINGS, MENU, AGAIN, NEXT), a tap on nothing does nothing, only
-//     pause is on the screen in play; and every thing drawn to be touched on the title, the settings
+//     pause is on the screen in play; the help (its HELP plate beside the settings entry on the title and under the readouts' band on the pause,
+//     its three targets, every page turned by thumb and left by BACK, and the pause it goes back to unresumed); and every thing drawn to be touched on the title, the settings
 //     screen (from the title and from the pause, and with its controls line and list once a key is
 //     pressed), the pause and the cleared screen, measured as its target: 48 pixels each way at the
 //     least, inside the safe area, and none over another
@@ -54,6 +55,7 @@ import { HUD } from '../src/hud.js';
 import { T } from '../src/tuning.js';
 import { LEVELS, EVERY } from '../src/levels/index.js';
 import { PER_PAGE } from '../src/shell.js';
+import { PAGES } from '../src/help-screen.js';
 
 const from = process.env.PLAYWRIGHT_FROM ?? join(homedir(), 'projects/artshape-game-template/');
 const need = createRequire(from.endsWith('/') ? from : from + '/');
@@ -534,7 +536,7 @@ for (const size of SIZES) {
     };
     // The title: a button for each level a page holds, and the way into the settings.
     const listed = Math.min(LEVELS.length, PER_PAGE);
-    await thumbs(where, 'the title', tool, listed + 2);
+    await thumbs(where, 'the title', tool, listed + 3);
     if (shots && whole) await tool.shot(`${shots}/title-${where}.png`);
     await nothing([[240, 50], [240, 262], [30, 200], [460, 200]]);
     let s = await state();
@@ -553,6 +555,44 @@ for (const size of SIZES) {
     await tapOn((t) => t.on?.section === true, 'the levels button');
     sec = await showing();
     check(`${where}: a tap on it again shows the main run, level one behind the title`, sec.section === 'main' && sec.shell === 'title' && sec.level === 'one', JSON.stringify(sec));
+    // The help, from the title: its plate beside the settings', its three targets, every page turned by thumb and left by BACK.
+    {
+      const help = () => read(() => ({ ...sluice.help, shell: sluice.shell.state, level: sluice.level.id, time: sluice.game.time }));
+      const plate = await targetBox(tool, (t) => t.on?.help === 'open');
+      const entry = await targetBox(tool, (t) => t.on?.settings === 'open');
+      const gap = plate && entry ? plate.x - (entry.x + entry.width) : NaN;
+      say(`${where}: the HELP target ${plate ? boxText(plate) : 'none'}, the SETTINGS target ${entry ? boxText(entry) : 'none'}, ${r1(gap)} CSS pixels between them`);
+      check(`${where}: the HELP plate's target is ${SMALLEST} pixels each way at the least, level with the settings entry's, and does not lie over it`, !!plate && !!entry && plate.width >= SMALLEST && plate.height >= SMALLEST && Math.abs(plate.y - entry.y) < 1 && Math.abs(plate.height - entry.height) < 1 && gap >= -0.01, plate ? `gap ${r1(gap)}` : 'none');
+      await tapOn((t) => t.on?.help === 'open', 'the HELP plate');
+      let h = await help();
+      check(`${where}: a tap on the plate opens the help at its first page, over the title, which is not started`, h.open && h.page === 0 && h.from === 'title' && h.shell === 'title' && h.level === 'one' && h.time === 0, JSON.stringify(h));
+      const first = await thumbs(where, 'the help, its first page', tool, 3);
+      check(`${where}: the help draws three targets, the arrow back, the arrow on and BACK, and no more`, first.map((b) => nameOf(b.on)).join(' ') === '{"help":"backward"} {"help":"on"} {"help":"back"}', first.map((b) => nameOf(b.on)).join(' '));
+      if (shots && whole) await tool.shot(`${shots}/help-first-${where}.png`);
+      await tapOn((t) => t.on?.help === 'backward', 'the arrow back');
+      check(`${where}: a tap on the arrow back at the first page does nothing`, (await help()).page === 0);
+      let at = 0;
+      for (let n = 1; n < PAGES; n++) {
+        await tapOn((t) => t.on?.help === 'on', 'the arrow on');
+        at += (await help()).page === n ? 1 : 0;
+      }
+      await tapOn((t) => t.on?.help === 'on', 'the arrow on');
+      h = await help();
+      check(`${where}: a tap on the arrow on turns every page to the last, and holds there`, at === PAGES - 1 && h.page === PAGES - 1 && h.open, `${at} turns, at ${h.page} of ${h.pages}`);
+      await thumbs(where, 'the help, its last page', tool, 3);
+      if (shots && whole) await tool.shot(`${shots}/help-last-${where}.png`);
+      at = 0;
+      for (let n = PAGES - 2; n >= 0; n--) {
+        await tapOn((t) => t.on?.help === 'backward', 'the arrow back');
+        at += (await help()).page === n ? 1 : 0;
+      }
+      check(`${where}: a tap on the arrow back turns every page back to the first`, at === PAGES - 1 && (await help()).page === 0, `${at} turns`);
+      await nothing([[20, 135], [460, 135], [240, 266]]);
+      check(`${where}: a tap beside the panel does nothing`, (await help()).open && (await state()).shell === 'title');
+      await tapOn((t) => t.on?.help === 'back', 'BACK');
+      h = await help();
+      check(`${where}: a tap on BACK leaves it for the title, not started`, !h.open && h.shell === 'title' && h.level === 'one' && h.time === 0, JSON.stringify(h));
+    }
     if (whole) {
       // The settings screen from the title, every choice, put back and back.
       await tapOn((t) => t.on?.settings === 'open', 'a way into the settings');
@@ -618,7 +658,7 @@ for (const size of SIZES) {
     if (shots && whole) await tool.shot(`${shots}/pause-${where}.png`);
     const shown = (await buttons(page)).map((b) => b.id).sort().join(',');
     check(`${where}: paused, none of the page's own buttons is there, the steering and pause gone`, shown === '', shown);
-    await thumbs(where, 'the pause', tool, 4);
+    await thumbs(where, 'the pause', tool, 5);
     await nothing([[240, 40], [40, 135], [440, 135], [240, 262]]);
     s = await state();
     check(`${where}: paused, a tap on nothing does nothing`, s.shell === 'paused', JSON.stringify(s));
@@ -627,6 +667,18 @@ for (const size of SIZES) {
       await thumbs(where, 'the settings from the pause', tool, 11);
       await tapOn((t) => t.on?.settings === 'back', 'a way back');
       check(`${where}: the settings opened from the pause go back to it`, (await read(() => sluice.settings.open)) === false && (await state()).shell === 'paused');
+    }
+    {
+      // The help from the pause: the plate under the readouts' band, the game's clock where it was, BACK going back to the pause.
+      const stood = (await state()).time;
+      await tapOn((t) => t.on?.help === 'open', 'the HELP plate on the pause');
+      await thumbs(where, 'the help from the pause', tool, 3);
+      let h = await read(() => ({ ...sluice.help, shell: sluice.shell.state }));
+      check(`${where}: a tap on the pause's HELP plate opens the help over it, which stays paused`, h.open && h.from === 'paused' && h.shell === 'paused', JSON.stringify(h));
+      await tapOn((t) => t.on?.help === 'on', 'the arrow on');
+      await tapOn((t) => t.on?.help === 'back', 'BACK');
+      h = await read(() => ({ ...sluice.help, shell: sluice.shell.state, time: sluice.game.time }));
+      check(`${where}: BACK goes back to the pause, which is not resumed, the game's clock where it was`, !h.open && h.shell === 'paused' && h.time === stood, `${JSON.stringify(h)} from ${stood}`);
     }
     await tapOn((t) => t.on === 'resume', 'RESUME');
     s = await state();

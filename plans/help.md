@@ -300,3 +300,21 @@ own sprites, which `src/pictures/mural.js` now imports from `src/pictures/gem.js
 its plinth are copied rows. Each was looked at enlarged ten times, every move, by its builder
 and by whoever merged it. The least sure: `jar` (the fall past the funnel is one wide block),
 `gift` (that more can now be done is an arrow and a dotted line) and `flap`'s middle move.
+
+**Part 3, 2026-12-04.** `tools/help/dry.mjs` holds 52 checks in a dry page in 101 s, and its
+`--shots` writes 42 stills. `tools/house.mjs` (407 checks), `tools/phone.mjs` (642) and
+`tools/pad.mjs` (68) know the HELP plate and the help, and `tools/settings.mjs` holds (164).
+Seen to fail first: the house's three lists without the plate; the pad's with `lb` unnamed (10);
+the dry check's with H taken from the ways back (2); and the phone's, which found a fault:
+
+- **The help's foot lay outside a phone's safe area** at 844 by 390 with a notch (six checks).
+  `HELP_TOUCH.h` is 250, not 262, and `footBottom` 1.
+- **The HELP and SETTINGS targets lay over each other by four pixels** on the title, since each
+  reaches four past its plate. `HUD.helpGap` is 8, and they meet.
+
+On an emulated phone the plate's target is 49.1 to 54.9 CSS pixels square and the help's three
+are the same. **Cost:** the fullest page is 3,634 rectangles and about 45 microseconds a draw in
+Node; in a dry page a frame's readouts took 0.28 to 0.42 ms with the help open and 0.31 to 0.45
+shut, so nothing is painted once. The dry check is in the full check's list after the pad's.
+Stills looked at by whoever merged: pages 1, 2, 6 and 11, the title at a phone's size and the
+pause, among the 42.

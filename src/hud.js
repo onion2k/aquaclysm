@@ -46,9 +46,10 @@ export const HUD = {
   shutShown: 1.6,
   // The pause: where its word sits, and its column of buttons.
   pausedY: 24,
-  // The way into the help on the title, this far from the settings' entry beside it; and on the pause, where its column is full and the readouts hold
+  // The way into the help on the title, this far from the settings' entry beside it (twice the reach of a target, so that the two targets meet and
+  // neither lies over the other: at four they overlapped by four pixels, on a desk and for a thumb); and on the pause, where its column is full and the readouts hold
   // the top left, at this place under them (the phone's band for the readouts ends at 36).
-  helpGap: 4,
+  helpGap: 8,
   pauseHelpX: 6,
   pauseHelpY: 50,
   pauseY: 58,

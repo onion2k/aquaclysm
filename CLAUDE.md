@@ -18,7 +18,7 @@ is being grown; _What is not held_ is long.
 
     node serve.mjs            the game at http://localhost:5190 (or $PORT); every session played from it is kept in recordings/
     npm run ship              the release, written to dist/ (git ignores it): the same as node tools/ship.mjs [folder], which says the version, the files and the bytes (see _The release_)
-    npm run check             the quick check: every module parses, then steady, rules, lint, golden, jet, down, unstick, slots, sparks, drawn, shapes, reach of every level (its
+    npm run check             the quick check: every module parses, then steady, rules, lint, golden, jet, down, unstick, slots, sparks, drawn, shapes, help (the guide, its lessons and the screen, in Node), reach of every level (its
                               stages on worker threads), the wander's Node check, the recording's two (tools/watch/check.mjs, server.mjs), the water count's (tools/water/check.mjs), the first-time player's (tools/novice/check.mjs), the release and its worker (tools/offline.mjs), a level of another size (tools/tall.mjs), the check of the map below, and every kind's Node check, tools/kinds/<k>.mjs
                               (156 s on 2026-11-15, with five levels; 201 s on 2026-11-19, with seven levels, one to seven; 255 s on 2026-11-21, with ten; 371 s on 2026-11-22, with fourteen; 575 s on 2026-11-28, with seventeen)
     npm run land              what a change waits for before it lands: the quick check, then the checks that hold the files it touched
@@ -26,7 +26,7 @@ is being grown; _What is not held_ is long.
                               also asks what a first-time player would find in it (`novice:<id>`, in Node), which nothing else asks and `--all` leaves out.
                               --list says what would run and why and runs nothing; --all runs every one (26 min on 2026-11-15, with five levels; 70 min on 2026-11-29, with seventeen);
                               a file named is asked about as if it had changed. Words alone: the quick check. A level: about 8 min.
-    npm run full              the full check: the quick check, then house, settings, phone, pad, pilot, kept, the recording in a page (tools/watch/dry.mjs), the release in a page (tools/offline/dry.mjs), panel, hear, liquid, mixing, lens, every kind's
+    npm run full              the full check: the quick check, then house, settings, phone, pad, the help in a page (tools/help/dry.mjs), pilot, kept, the recording in a page (tools/watch/dry.mjs), the release in a page (tools/offline/dry.mjs), panel, hear, liquid, mixing, lens, every kind's
                               check on the real liquid (tools/kinds/<k>/liquid.mjs), a level of another size on it (tools/tall/liquid.mjs) and level one's play, on the CPU adapter: run only when the user asks
                               for it (126 min on 2026-11-28, with seventeen levels: 32 of them the lens and 67 the ten kinds' checks on the liquid; 85 on 2026-11-21, with ten; 69 on 2026-11-18)
     node tools/play.mjs --gpu the same play on the machine's GPU, at four times speed (~15 s); --speed 1 is real time;
@@ -121,7 +121,14 @@ is being grown; _What is not held_ is long.
                               picture to WebGPU's at five held moments, three in the sun and two in the cave, at each tier, ~20 s)
     node tools/pilot.mjs      the plays' pilot, in dry mode: steered once a step at speed 1 and at 4, a press made on its step
     node tools/pad.mjs        a gamepad, with a stand-in for the browser's, in dry mode: every button, the stick's
-                              dead middle, each screen worked by pad, rumble scaled by the motion
+                              dead middle, each screen worked by pad, rumble scaled by the motion; LB opens the help on the title and the pause, the d-pad turns it, B leaves it, and LB in play is nothing
+    node tools/help.mjs       the help screen, in Node with no page: every kind of part is in the `covers` of one entry of the guide or in `SILENT`, and in no more than one of the two; every lesson an entry names draws
+                              in every move at whole pixels and no larger than the walls'; every line of the words fits the screen and the lettering; no chapter has more than three entries and each layout holds its rows
+                              above its foot; what a key, a pad's button and a touch mean while it is open; how the shell opens and leaves it; and every page drawn by keys, pad and thumbs
+    node tools/help/dry.mjs   the help in a real page, in dry mode (about two minutes, no slot): H on the title and a click on its plate open it; every page by key and by click, the arrows stopped at each end; the words of
+                              a page standing still while each lesson moves; BACK, Escape, H and Enter each back to the title or the pause it came from, not started and not resumed, `game.time` where it was; R, P, Q and O with it open
+                              doing nothing; H in play nothing; and what a frame of it costs, said in Node and in the page and held to no bar. --shots <dir> writes every page, and the title and the pause with their HELP plates,
+                              at 960 by 540, at an emulated phone's 844 by 390 and in a window of 1500 by 900; --no-cost leaves the cost out
     node tools/kept/check.mjs a game kept and put back is the same game; kept/dry.mjs the same in a page
     node tools/offline.mjs    the release and its worker, in Node: a folder shipped to a temp place holds the list and sw.js and nothing else of the repo, each file's hash is its bytes',
                               the version moves with one byte, the manifest, the real worker in node:vm (install all or nothing, activate, fetch), and the page's side with a stand-in container
@@ -241,6 +248,15 @@ nothing else running.
   alone (the pause: RESUME, RESTART, SETTINGS, MENU, FULLSCREEN; the cleared screen: NEXT,
   AGAIN, MENU; the curtain: SKIP; the last screen: AGAIN, MENU): a touch or click on nothing does nothing. A touch is found on a button by the
   frame's box (`#frame`), never the readouts' canvas, which the post pass hides.
+- **The help:** `src/help-screen.js` (what it draws, and what a key, a pad's button and a tap on it mean; shaped as `src/settings-screen.js` is) and `src/pictures/guide.js` (the chapters, an entry
+  a thing a player may use with its name, its words and its lesson, and `SILENT`, the kinds a player is told nothing of and why). It is opened from the title or the pause by H, a pad's LB or the
+  HELP plate (`shell.help`, `guide()` and `unguide()` in `src/shell.js`) and **is no state of the shell**: the state stays what it was under it, the game stays paused behind it, the settings and the help
+  cannot open over each other, and leaving it goes back to where it was opened from, unstarted and unresumed. It opens at the first page and remembers nothing, keeps nothing and tells the recorder
+  nothing, and it is drawn every frame in place of everything else, as the settings screen is (`tools/help/dry.mjs` says what a frame of it costs). **The entries live in the kit and not in the screen**
+  because a lesson is named for its kind and `tools/rules.mjs` refuses a kind's name outside `src/parts`, `src/pictures`, `src/effects` and `src/levels`: the screen imports the guide by its path
+  and names no kind. **A lesson is a wall picture** of `src/pictures/mural.js`, drawn by `drawLesson` from the same `pictureOf`, `plaque`, `base` and `move`, so that a lesson of a control shows the
+  keys, the pad or the thumbs the player is using (`controlsShown`), and a picture drawn for a wall is a lesson as it stands. On the title its plate stands beside SETTINGS and on the pause under the
+  readouts' band, since the pause's column is full. `plans/help.md` is the plan.
 - **Two places, one game:** a level says where it is open to the sky (`sky`, boxes in tiles;
   `src/places.js` answers `daylightAt`). There the stage is drawn as a sunny works (the sky,
   far tanks, sandstone, stone and turf, painted once in `src/draw.js`) and lit as day by the
@@ -311,7 +327,7 @@ nothing else running.
 `particles`, `best`, `posted`, `log` (the last 400 events), `tuning`, `camera`, `fx`,
 `sound`, `restart()`, `curtain` (`{ t, of, x, y }` while the ending has the view in its hand, from the win until the run is begun again: the seconds the climb has gone, how many it takes and the view's corner; null otherwise) and `skip()` (cuts the climb, as its button does, hold or no hold), `use(id)` (plays another level of the registry in the page, as choosing it does, for `tools/tall/liquid.mjs`), `teleport(x, y)`, `hold({ left, right, jet, down, place })`, `held`, `window`, `kept` (`take()` and `put(kept)`: the whole game and every particle, for a play begun at a stage), `passed` (what the post pass is handed), `settings`, `snapshot(withLevel)` and `water()` (the whole game and where its water lies, as text, for `tools/wander.mjs` alone); and for the front of
 house `shell`, `start()`, `pause()`, `resume()`, `again()`, `menu()`, `ghost`, `ghostDrawn`, `save`,
-`run` (with `score` and `best` once a scored level is cleared), `title` (`{ chosen, top, open, cleared, targets, section, focus }`, of the section shown), `splits`, `quality`, `governor`, `fault` (`{ stopped, errors, count }`: `stopped` null, or `{ by: 'lost' | 'error', message }` once the game has stopped on a fault and said so; `errors` the messages of the last twenty errors that stopped nothing, `count` how many there have been) and `lose()` (for tools alone: destroys the graphics device as a real loss would, or on WebGL2 loses its context with `WEBGL_lose_context`, and gives false where there is none, in `?dry`), `noted` (`{ n, kept }`: the notes B has made this session and how many of them the server holds), `offline` (`{ state, version, kept }`: `state` one of `none`, `installing`, `ready`, `waiting`, `refused`; `version` the active worker's, `kept` what `persist()` answered), and `record` (`{ recording, sent, sending, off }`: the session as it would be posted, the posts the server kept, and whether posting has stopped). `tools/browser.mjs`'s `open` takes `curtain` (true for a page whose levels end as a player's do; without it the address says `curtain=0`, and `openLab` does the same), `workers`, `root` (a folder to serve in place of the repo's), `base` (the path the game is at under it), `compress` (text answered gzipped), `address` (a page already served: no server of ours) and `gl` (`true` or `'half'`: the liquid on
+`run` (with `score` and `best` once a scored level is cleared), `title` (`{ chosen, top, open, cleared, targets, section, focus }`, of the section shown), `splits`, `quality`, `governor`, `fault` (`{ stopped, errors, count }`: `stopped` null, or `{ by: 'lost' | 'error', message }` once the game has stopped on a fault and said so; `errors` the messages of the last twenty errors that stopped nothing, `count` how many there have been) and `lose()` (for tools alone: destroys the graphics device as a real loss would, or on WebGL2 loses its context with `WEBGL_lose_context`, and gives false where there is none, in `?dry`), `noted` (`{ n, kept }`: the notes B has made this session and how many of them the server holds), `help` (`{ open, page, pages, from }`: whether the help screen is open, the page it is at counted from 0, how many pages there are, and `'title'` or `'paused'`, the place it was opened from; `page` and `from` are null while it is shut), `offline` (`{ state, version, kept }`: `state` one of `none`, `installing`, `ready`, `waiting`, `refused`; `version` the active worker's, `kept` what `persist()` answered), and `record` (`{ recording, sent, sending, off }`: the session as it would be posted, the posts the server kept, and whether posting has stopped). `tools/browser.mjs`'s `open` takes `curtain` (true for a page whose levels end as a player's do; without it the address says `curtain=0`, and `openLab` does the same), `workers`, `root` (a folder to serve in place of the repo's), `base` (the path the game is at under it), `compress` (text answered gzipped), `address` (a page already served: no server of ours) and `gl` (`true` or `'half'`: the liquid on
 WebGL2; with none said it reads `SLUICE_GL`, `1` or `half`, refused with the CPU adapter and passed over by a dry page; `openLab` takes it too and
 lends the WebGL2 liquid as `__liquid`), and gives back `gl` (what it asked for), `server`, `origin` and `loaded` (the milliseconds from the address to `window.sluice`); **service workers are blocked in every tool's browser unless it asks for `workers`**. It opens the game for a tool (with `recordings: dir` its server keeps the page's session there; without, as every tool but the recording's own opens it, the one post is answered 204 and the page posts no more),
 straight into play with the quality held at 2 unless asked for `title` or `governor`, and
@@ -535,6 +551,16 @@ Every path a new thing can reach:
 - **A state is told by shape as well as colour.** A picture that draws a state a player must
   read says the pair in its `pairs` (the readouts in `PAIRS` in `src/hud.js`), and
   `tools/shapes.mjs` holds that the two differ in lightness alone. A new state wants a pair.
+- **A new kind owes the help an entry or a reason, and the help's keys are the shell's.** `tools/help.mjs` fails, in the quick check, until every kind of `src/parts/index.js` is in the `covers` of one
+  entry of `CHAPTERS` in `src/pictures/guide.js` or in `SILENT` with its reason, and in no more than one of the two. A kind with something a player may use is an entry: a name, up to four lines of
+  words of 72 characters or fewer in the lettering's capitals, and a lesson, which is a picture of `PICTURES` in `src/pictures/mural.js` or a row of `WAYS`; a chapter holds three entries at most. A kind the
+  player is told nothing of (a mural, a lamp, a pool, a false wall, whose secret is not to be explained) is said in `SILENT`. **Each sentence of an entry is held to the code by its writer:** one the code does
+  not bear out is put right, not kept. **A new control with a lesson owes its three ways:** where the words name a key they are `{ keys, pad, thumbs }`, and the lesson is a row of `WAYS`, so that it is shown as
+  the player works it. **H is the shell's and no control** (`KEPT` in `src/settings.js`, refused to a control in the settings screen's words as B and R are), and so is the pad's LB, button 4, named `lb` in
+  `src/input.js`: both answer `help` on the title and the pause and nothing in play. A kept settings record with a control on H reads as one with a control on B does: `cleanKeys` refuses the whole map, so its
+  keys go back to the defaults and its motion, picture and sound stand (`tools/settings.mjs`). **The flap's heading is the plural, FLAPS:** `tools/rules.mjs` keeps the hatch tile's old name, the flap's name in
+  capitals and the singular, out of every file under `src/` and `tools/`. **On the title the HELP plate stands `HUD.helpGap` from the SETTINGS plate,** twice the reach of a target, so that the two targets meet
+  and neither lies over the other: at half of it they overlapped by four pixels, on a desk and for a thumb, and `tools/phone.mjs` holds each of its targets to 48 CSS pixels and none over another.
 - **Motion is the picture's, and may be still.** `src/settings.js` keeps motion, picture and
   sound under `sluice.settings.v1`. A new shake, flash or blink is multiplied by the motion
   number where `src/main.js` hands it on, and is checked still in `tools/settings.mjs`. The
@@ -1372,6 +1398,12 @@ baseline or a tolerance. Each was seen to fail with a bug put back.
   Not in Safari or Firefox, whose `round()` was not tried; not moving; not on a screen of two device pixels to a CSS pixel; and not with the browser zoomed, where
   no multiple is whole. Fullscreen was left to fit the screen, so on a screen that is no multiple of 480 wide its pixels are uneven, as they were.
 - **Motion is unseen.** Every picture looked at was a still.
+- **The help has been read by nobody** (`plans/help.md`, built 2026-12-04). It was seen as stills in headless Chromium alone: every page at 960 by 540, at an emulated phone's 844 by 390 and in a window of
+  1500 by 900, and the title and the pause with their HELP plates, by `node tools/help/dry.mjs --shots`; its lessons were seen to move by the pixels of a frame, and the words not to. Not seen moving; on no
+  phone (the phone is Playwright's emulation, which measures boxes and sends touches and cannot say whether a thumb finds a plate); in no Safari; with no real pad (a stand-in for `getGamepads`, and
+  LB is button 4 of the standard mapping, which no real pad has been asked). **Not known:** whether the words are friendly and right, whether the eight lessons drawn for it read (`bucket`, `wheel`, `gem`,
+  `exit`, `gift`, `flap`, `wants`, `jar`: each was looked at enlarged by its builder and by whoever merged it, and whether it reads is a person's to say), whether eleven pages is too many, and what a
+  frame of it costs on a phone or on the GPU (`tools/help/dry.mjs` says it in dry mode on this machine). Part 4 of the plan is the user's.
 - **The ending has been watched and heard by nobody.** Whoever built it and whoever merged it saw stills of the climb (its start, a third, two
   thirds, its end, the last screen, at 960 by 540 and at a phone's 844 by 390) and numbers: that the view goes up and never back, ends where the
   level says and stands there (Sluice's own play to its win with the curtain on, once on the GPU: 37.4 s, the view from y 1,170 to 5, no error;

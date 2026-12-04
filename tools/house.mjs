@@ -20,6 +20,7 @@ import { open } from './browser.mjs';
 import { T } from '../src/tuning.js';
 import { SHELL, PER_PAGE, medalFor, nextMedal, createSplits, splitDelta, buzzFor, createShell, createGovernor, GOVERNOR, progress, marksOf, marksAdded } from '../src/shell.js';
 import { HUD } from '../src/hud.js';
+import { textWidth } from '../src/font.js';
 import { SAVE } from '../src/save.js';
 import { loadSave, saveRun, readRecord } from './bound.js';
 import { createRecorder, createGhost, cleanGhost, GHOST } from '../src/ghost.js';
@@ -1427,8 +1428,28 @@ console.log('-- the menus, by click and by key, on a desk');
   const shown = (await targets()).map((t) => JSON.stringify(t.on)).join(' ');
   // A button for each level of the first page (`PER_PAGE` of them), the arrow on to the next page when the registry has more than a page holds, and the settings.
   // and, with bonus levels in the registry, the button at the top right that goes to them.
-  const want = [...LEVELS.slice(0, PER_PAGE).map((_, i) => JSON.stringify({ level: i })), ...(LEVELS.length > PER_PAGE ? ['{"page":1}'] : []), '{"settings":"open"}', '{"section":true}'].join(' ');
-  check('the title draws a button for each level of its first page, the arrow on when there is more than a page, one for the settings and one for the bonus levels, and nothing else to press', shown === want, shown);
+  const want = [...LEVELS.slice(0, PER_PAGE).map((_, i) => JSON.stringify({ level: i })), ...(LEVELS.length > PER_PAGE ? ['{"page":1}'] : []), '{"settings":"open"}', '{"help":"open"}', '{"section":true}'].join(' ');
+  check('the title draws a button for each level of its first page, the arrow on when there is more than a page, one for the settings, one for the help and one for the bonus levels, and nothing else to press', shown === want, shown);
+  // The HELP plate is drawn clear of the name's sign, of the settings plate and of every level's button: what is drawn, which is each target less the
+  // reach it is given beyond it (the reach of one may lie under the next's, as the buttons' do, and the phone's check holds that none lies over another).
+  const REACHED = 4;
+  const drawnOf = (t) => ({ x: t.x + REACHED, y: t.y + REACHED, w: t.w - 2 * REACHED, h: t.h - 2 * REACHED });
+  const meets = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+  {
+    const all = await targets();
+    const help = all.find((t) => t.on.help === 'open');
+    const plate = help && drawnOf(help);
+    const word = textWidth('AQUACLYSM') * HUD.nameCell;
+    const sign = { x: Math.round((480 - word) / 2) - 14, y: HUD.nameY - 10, w: word + 28, h: 5 * HUD.nameCell + 20 };
+    const others = all.filter((t) => t !== help && !t.on.section).map((t) => ({ name: JSON.stringify(t.on), ...drawnOf(t) }));
+    const under = others.filter((o) => meets(plate, o)).map((o) => o.name);
+    const settings = others.find((o) => o.name === '{"settings":"open"}');
+    check(
+      'on the title the HELP plate is beside the settings plate at the top left, on its row, clear of the name\'s sign, of the settings plate and of every level\'s button',
+      !!plate && !!settings && !meets(plate, sign) && under.length === 0 && plate.y === settings.y && plate.x >= settings.x + settings.w && plate.x + plate.w < 240 && plate.y + plate.h < sign.y + sign.h,
+      JSON.stringify({ plate, settings, sign, under }),
+    );
+  }
   check('a click on a shut level chooses it and does not start it', (await click((t) => t.on.level === 1)) && ((s = await st()), s.shell === 'title' && s.chosen === 1), JSON.stringify(s));
   check('a click on an open level starts it', (await click((t) => t.on.level === 0)) && ((s = await st()), s.shell === 'playing' && s.level === 'one'), JSON.stringify(s));
 
@@ -1436,7 +1457,22 @@ console.log('-- the menus, by click and by key, on a desk');
   await tool.waitGame(0.5);
   await page.keyboard.press('Escape');
   const pauseOn = (await targets()).map((t) => JSON.stringify(t.on)).join(' ');
-  check('the pause draws RESUME, RESTART, SETTINGS, MENU and FULLSCREEN, and nothing else to press', /^"resume" "restart" \{"settings":"open"\} "menu"( "full")?$/.test(pauseOn), pauseOn);
+  check('the pause draws RESUME, RESTART, SETTINGS, MENU, FULLSCREEN and the way into the help, and nothing else to press', /^"resume" "restart" \{"settings":"open"\} "menu"( "full")? \{"help":"open"\}$/.test(pauseOn), pauseOn);
+  {
+    const all = await targets();
+    const help = all.find((t) => t.on.help === 'open');
+    const plate = help && drawnOf(help);
+    const word = { x: Math.round((480 - textWidth('PAUSED', 4)) / 2), y: HUD.pausedY, w: textWidth('PAUSED', 4), h: 20 };
+    const others = all.filter((t) => t !== help).map((t) => ({ name: JSON.stringify(t.on), ...drawnOf(t) }));
+    const under = others.filter((o) => meets(plate, o)).map((o) => o.name);
+    // The readouts keep the top left to the band of 31 pixels under row 5 (tools/phone.mjs holds it so); the column of buttons is centred.
+    const column = { x: Math.round((480 - HUD.pauseW) / 2), y: HUD.pauseY };
+    check(
+      'on the pause the HELP plate is under the readouts\' band at the top left, clear of the word PAUSED, of SETTINGS and of every button of the column',
+      !!plate && plate.y >= 5 + 31 + 1 && !meets(plate, word) && under.length === 0 && plate.x + plate.w < column.x && others.find((o) => o.name === '{"settings":"open"}') !== undefined,
+      JSON.stringify({ plate, word, column, under }),
+    );
+  }
   await nothing();
   check('a click on nothing on the pause does nothing', (await st()).shell === 'paused');
   check('a click on RESTART starts the level again', (await click((t) => t.on === 'restart')) && ((s = await st()), s.shell === 'playing' && s.time < 0.3), JSON.stringify(s));
@@ -1564,7 +1600,7 @@ console.log('-- the bonus levels on the title, on the real registry: by click, b
   s = await st();
   check('a level of the main run chosen (a shut one, as the title lets it be)', s.chosen === 1 && s.level === 'two');
   // The bonus grid, as the main run's: a button for each level of its first page, the arrow on when there are more than a page holds, the settings, the way back.
-  const bonusPage = [...BONUS_IDS.slice(0, PER_PAGE).map((_, i) => `{"level":${i}}`), ...(BONUS_IDS.length > PER_PAGE ? ['{"page":1}'] : []), '{"settings":"open"}', '{"section":true}'].join(' ');
+  const bonusPage = [...BONUS_IDS.slice(0, PER_PAGE).map((_, i) => `{"level":${i}}`), ...(BONUS_IDS.length > PER_PAGE ? ['{"page":1}'] : []), '{"settings":"open"}', '{"help":"open"}', '{"section":true}'].join(' ');
   check('a click on the button shows the bonus levels: a button for each of its first page, the first chosen, its level behind the title, the arrow on if there are more than a page, and a button back', (await click((t) => t.on.section)) && ((s = await st()), s.section === 'bonus' && s.chosen === 0 && s.level === first && s.shell === 'title') && (await names()) === bonusPage, `${JSON.stringify(s)} ${await names()}`);
   check('the first bonus level is open from the start, whatever the main run has cleared, and each after it is shut until the one before it is cleared', (await read(() => sluice.title.open)).join() === SHUT_BUT_FIRST && (await read(() => sluice.title.cleared)).every((c) => c === false), `${await read(() => sluice.title.open)}`);
   check('and a click on it again shows the main run as it was left: the second level chosen on the first page, its level behind the title', (await click((t) => t.on.section)) && ((s = await st()), s.section === 'main' && s.chosen === 1 && s.top === 0 && s.level === 'two'), JSON.stringify(s));

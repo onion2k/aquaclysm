@@ -20,9 +20,10 @@ from it. Where they disagree, `CLAUDE.md` wins and this file is put right. The h
 
 - **The game runs in Node.** `src/game.js` and `src/parts/` read no page, GPU, clock or setting. The
   liquid is seen only as sensors and `ctx.window`. The page (`src/main.js`) wires and decides nothing.
-- **A kind is three files and three lines:** `src/parts/<k>.js`, `src/pictures/<k>.js`,
-  `src/effects/<k>.js`, one line in each folder's `index.js`. Nothing outside those folders names a kind
-  (`tools/rules.mjs` greps). Parts talk only through `out`, read with `ctx.signal(id)`.
+- **A kind is three files, three lines and an entry in the guide:** `src/parts/<k>.js`, `src/pictures/<k>.js`,
+  `src/effects/<k>.js`, one line in each folder's `index.js`, and its place in `CHAPTERS` or `SILENT` in
+  `src/pictures/guide.js` (the help screen's entries; `tools/help.mjs` fails until it has one). Nothing outside
+  those folders names a kind (`tools/rules.mjs` greps). Parts talk only through `out`, read with `ctx.signal(id)`.
 - **Everything a part is lives on the part as plain data,** or `snapshot`/`restore` lose it and the
   proof searches a game that is not the game.
 - **Every number has one home:** `src/tuning.js` for the game and liquid, a module's knob object
