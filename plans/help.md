@@ -1,6 +1,6 @@
 # A help screen: every mechanic, a picture and a few friendly words
 
-State: agreed by the user on 2026-12-04 ("Agreed, build it"), on `main` at `c147882`; building on the branch `help`.
+State: landed on 2026-12-04 (agreed by the user that day, "Agreed, build it"), parts 1 to 3; part 4, reading it, is the user's and is not done.
 
 ## Context
 
@@ -318,3 +318,25 @@ Node; in a dry page a frame's readouts took 0.28 to 0.42 ms with the help open a
 shut, so nothing is painted once. The dry check is in the full check's list after the pad's.
 Stills looked at by whoever merged: pages 1, 2, 6 and 11, the title at a phone's size and the
 pause, among the 42.
+
+### The landing
+
+`npm run land` on the branch with `main` at `1a07ad7` merged in: 70 checks of 70 held, in 115 min
+4 s, on the GPU, behind another session's landing run and not beside it (the quick check 10 min
+23 s, `help` 58 s, `phone` 7 min 40 s, `house` 3 min 7 s, the two lenses 15 and 19 min). `main`
+moved while it ran (`9444ed8`, the fallback that chooses itself), and was merged in again: two
+conflicts, each the same list with a check added by both sides (`package.json`'s quick check and
+its line in `CLAUDE.md`), both kept. On that merge the whole landing run was not made again; the
+quick check and what holds the page were, alone, each held: the quick check (609 s), `house` (410
+ok), `settings` (164), `phone` (672), `pad` (68), `help` (43 ok lines, its 52 checks), `fault`
+(92 of 92), `panel` (50), the release in a page (40), and level one's play on the GPU on each
+liquid (22 and 22).
+
+**Not verified:** it moving (every picture looked at was a still, in headless Chromium); any
+phone, Safari or real pad; a frame's cost with the help open on the GPU (the dry page's readouts
+alone were timed); and whether the words are friendly and the eight new pictures read, which is
+part 4. A builder's stills and counts were looked at again by whoever merged; nobody has read it
+as a player would.
+
+**A follow-up, named and not built:** the help opened from a pause is not marked in the session's
+recording, so the watch report cannot say a player went to read it.
