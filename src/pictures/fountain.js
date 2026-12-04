@@ -27,6 +27,8 @@ const FOAM = [
 ];
 
 export default {
+  // The nozzle.
+  mark: (f) => ({ x: f.x * TILE + TILE / 2, y: f.y * TILE - 1 }),
   knobs: { lights: LIGHTS },
   depth: 20,
   // The pipe the water comes back up, from the drain's pit through the grate, which never moves.

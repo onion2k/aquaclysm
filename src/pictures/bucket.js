@@ -31,6 +31,8 @@ function rig(b, place) {
 const hauls = (b, byId, place) => place.driven(b.id).map((id) => byId[id]).find((p) => Number.isFinite(p?.x) && Number.isFinite(p?.y));
 
 export default {
+  // The middle of its mouth, where the water goes in, as it hangs now.
+  mark: (b) => ({ x: (b.x + b.w / 2) * TILE, y: b.y * TILE + snap(b.dy ?? 0) }),
   knobs: { lights: LIGHTS },
   depth: 50,
   // The states a player must tell apart, for tools/shapes.mjs: how full it is, and once full, sunk.

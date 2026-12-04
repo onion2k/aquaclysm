@@ -1,11 +1,11 @@
 // Hints (plans/hints.md, part 1): which room a game has come to, what that room wants worked next, and how long the player has played in it.
 // A rule with no browser global, no clock and no chance; it reads the game and never writes it, and names no kind (a kind is found by what
-// it says of itself: `gift`, `box`, `goal`, `work`, `ends`). The page (part 2) hands it the game once a live step and shows what it says.
+// it says of itself: `gift`, `goal`, `work`, `ends`; where a part is seen is handed in as `whereOf`, which the pictures' `mark` and the rules' `box` make: src/pictures/where.js). The page (part 2) hands it the game once a live step and shows what it says.
 //
 // A level's STEPS are, for each stage of its `stages` that is not `aside`, in order:
 //   - if the stage says `hint: [{ id, at?, show? }]`, those and nothing else (an empty list is no room);
 //   - else the part that gives each gift the stage's `holds` adds (a gift the level assumes, or an earlier stage held, is not added again),
-//     then each id its `worked` adds (not in an earlier stage's) that has a reading and whose kind has a `box`.
+//     then each id its `worked` adds (not in an earlier stage's) that has a reading and has a place (`whereOf` gives one).
 // A part has a reading as `readersOf` in tools/wander/ask.js has it, said again here because the tools are not the game's: a goal is worked
 // once its `out` is not what it was in a fresh game, a kind with a `work` once its `out` is 0.98 of what `work` gives a fresh copy. A kind
 // whose `work` lays a field of cells and moves no `out` reads as `out` at 0.98, and none in the game is so (the wander's 'field' reading is not said).
@@ -13,7 +13,7 @@
 // steps is no room; a room is its stage's name, and the way out is a room of its own, `THE_WAY_OUT`.
 //
 // A step is { room, id, kind, how, box, show?, at?, gift? }: `how` is 'goal' or 'out' (the part's `out`), 'gift' (the kit has it),
-// 'place' (the mask's cell at tile `at` stops water, as a set block's does) or 'end'. `box` is in level pixels, the part's own `box`, or for
+// 'place' (the mask's cell at tile `at` stops water, as a set block's does) or 'end'. `box` is in level pixels, what `whereOf(part)` gives (a point, or the rule's box), or for
 // an `at` step the two tiles square at that tile.
 import { createGame } from './game.js';
 import { TILE, SOLID_WATER, CPT } from './levels/grid.js';
@@ -50,11 +50,14 @@ function readersOf(g, kinds) {
 }
 
 // The steps of a level, and what was left out and why: { steps, left, readers }.
-export function planOf(level, kinds) {
+export function planOf(level, kinds, whereOf) {
   const g = createGame(level, kinds);
   const readers = readersOf(g, kinds);
   const exit = g.parts.find((p) => kinds[p.kind]?.ends);
-  const boxOf = (p) => copy(kinds[p.kind].box(p));
+  const boxOf = (p) => {
+    const b = whereOf(p);
+    return b ? copy(b) : null;
+  };
   const steps = [];
   const left = [];
   const held = new Set(level.assumes ?? []);
@@ -72,16 +75,16 @@ export function planOf(level, kinds) {
         const step = { room, id: p.id, kind: p.kind, how };
         if (item.at) step.at = [...item.at];
         if (how === 'gift') step.gift = p.gift;
-        step.box = item.at ? { x: item.at[0] * TILE, y: item.at[1] * TILE, w: BLOCK * TILE, h: BLOCK * TILE } : kinds[p.kind].box ? boxOf(p) : null;
+        step.box = item.at ? { x: item.at[0] * TILE, y: item.at[1] * TILE, w: BLOCK * TILE, h: BLOCK * TILE } : boxOf(p);
         if (item.show) step.show = item.show;
         here.push(step);
       }
     } else {
       for (const gift of stage.holds ?? []) {
         if (held.has(gift)) continue;
-        const p = g.parts.find((q) => q.gift === gift && kinds[q.kind].box);
+        const p = g.parts.find((q) => q.gift === gift && boxOf(q));
         if (!p) {
-          left.push({ room, id: gift, kind: null, why: `no part with a box gives ${gift}` });
+          left.push({ room, id: gift, kind: null, why: `no part with a place gives ${gift}` });
           continue;
         }
         if (!said.has(p.id)) here.push({ room, id: p.id, kind: p.kind, how: 'gift', gift, box: boxOf(p) });
@@ -93,8 +96,14 @@ export function planOf(level, kinds) {
         if (!p || p === exit) continue;
         const how = readers.get(id).how;
         if (how === 'none') continue;
-        if (!kinds[p.kind].box) {
-          left.push({ room, id, kind: p.kind, why: 'its kind has no box to point at' });
+        // A part that reads as worked in a game just made (a float that calls for water from an empty basin) cannot say when it is done, and as a step
+        // it would put every step before it in the past: it is left out, and a stage's `hint` may name it if its author knows better.
+        if (readers.get(id).read(p)) {
+          left.push({ room, id, kind: p.kind, why: 'it reads as worked in a game just made, so it cannot say when it is done' });
+          continue;
+        }
+        if (!boxOf(p)) {
+          left.push({ room, id, kind: p.kind, why: 'it has no place to point at (no `mark` in its picture, no `box` in its rule)' });
           continue;
         }
         said.add(id);
@@ -105,14 +114,14 @@ export function planOf(level, kinds) {
     for (const id of stage.worked ?? []) worked.add(id);
     steps.push(...here);
   }
-  if (exit && kinds[exit.kind].box) steps.push({ room: THE_WAY_OUT, id: exit.id, kind: exit.kind, how: 'end', box: boxOf(exit) });
+  if (exit && boxOf(exit)) steps.push({ room: THE_WAY_OUT, id: exit.id, kind: exit.kind, how: 'end', box: boxOf(exit) });
   return { steps, left, readers };
 }
 
-export const stepsOf = (level, kinds) => planOf(level, kinds).steps;
+export const stepsOf = (level, kinds, whereOf) => planOf(level, kinds, whereOf).steps;
 
-export function createHints(level, kinds, entryFor, knobs = HINT) {
-  const { steps: plain, readers } = planOf(level, kinds);
+export function createHints(level, kinds, entryFor, whereOf, knobs = HINT) {
+  const { steps: plain, readers } = planOf(level, kinds, whereOf);
   const steps = plain.map((s) => ({ ...s, entry: entryFor ? entryFor(s.kind, s.show) : null }));
   const limit = steps.length && steps.at(-1).how === 'end' ? steps.length - 1 : steps.length;
   const seconds = new Map();
@@ -161,7 +170,8 @@ export function createHints(level, kinds, entryFor, knobs = HINT) {
       const now = (seconds.get(s.room) ?? 0) + dt;
       seconds.set(s.room, now);
       if (cur !== at && state.asked && s.room === state.room) state.since = now;
-      const live = kinds[s.kind]?.box && game.byId[s.id] && !s.at ? copy(kinds[s.kind].box(game.byId[s.id])) : s.box;
+      const where = !s.at && game.byId[s.id] ? whereOf(game.byId[s.id]) : null;
+      const live = where ? copy(where) : s.box;
       at = cur;
       Object.assign(state, {
         room: s.room,

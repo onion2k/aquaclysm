@@ -43,6 +43,8 @@ const ballsOf = () =>
 const centre = (f) => f.x * TILE + Math.floor((f.w * TILE) / 2);
 
 export default {
+  // The middle of the top of its box.
+  mark: (f) => ({ x: centre(f), y: f.y * TILE }),
   knobs: { picture: DRAW },
   depth: 60,
   // The states a player must tell apart, for tools/shapes.mjs: calling and not, down in the water and seated at

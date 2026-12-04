@@ -30,6 +30,8 @@ function lampOf(wl, place) {
 }
 
 export default {
+  // The top of the wheel.
+  mark: (w) => ({ x: w.cx, y: w.cy - w.r }),
   knobs: { lights: LIGHTS, picture: DRAW },
   depth: 72,
   // The states a player must tell apart, for tools/shapes.mjs: how far it has wound what it winds,

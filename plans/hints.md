@@ -56,7 +56,7 @@ done when its cell stops water (a block set there), `show` another entry's name.
 3. H, LB or a tap on the plate shows the marker and the card, and marks `hinted`. The card is the guide entry
    whose `covers` holds the step's kind (or the step's `show`), drawn by `drawLesson` and `wordsOf` as the help
    draws it, in the keys, pad or thumbs the player is using.
-4. The marker is over the step's box (`kinds[kind].box(part)`) when it is in view, and an arrow at the view's
+4. The marker is over the step's place (the picture's `mark(part)`, else the rule's `box(part)`: `whereOf` in `src/pictures/where.js`) when it is in view, and an arrow at the view's
    edge towards it when it is not, clear of the readouts' band and of a phone's buttons.
 5. Working the part moves the hint to the room's next step; the room's last step done removes hint and plate and
    the next room starts at 0 s. A later step done first takes the earlier ones as passed (a vine climbed before
@@ -110,6 +110,7 @@ no bar; and `node tools/perf.mjs` once on the GPU.
   `stepsOf(level, kinds)`, `createHints(level, kinds, entryFor)` giving `{ tick(game, dt), ask(), reset(), clear(),
   state }`; `HINT = { after: 90, cardFor: 12, ... }`, lent to the panel. The worked reading is `readersOf`'s of
   `tools/wander/ask.js` said again here (goal: `out` moved; `work`: `out` at 0.98 of worked); the tools keep theirs.
+- `src/pictures/where.js` (new) and a `mark(part)` in fifteen pictures (documented in `src/pictures/index.js`): where a marker stands.
 - `src/pictures/guide.js`: `entryFor(kind)` (the entry whose `covers` has it), and a small table of kinds whose
   hint is another entry (a `pit`: FLOATING), which may name kinds here.
 - `src/levels/index.js`: `checkLevel` holds a stage's `hint`. Level files: `hint` on the stages part 3 finds wrong.
@@ -149,10 +150,15 @@ files and the guide, part 2 the page).
       in `src/parts/index.js`): nothing generic said it, since level one's optional `valve4` and `valve5` are goals too. `entryFor(kind, show)` in
       the guide takes the step's `show` too, with `entryBySay` and the empty table `HINT_AS`. `checkLevel` also refuses a `hint` on an `aside`
       stage. A step's room is its stage's name (level one's first step, `valve1`, is in the room "gate open"), the way out a room of its own.
-      **The plan's derived steps are far fewer than it says:** only `valve`, `lever`, `upgrade`, `gem` and `exit` have a `box`; no vessel
-      (bucket, well, wheel, pit, raft, vine, scales, float, pipe, fountain, tipper, crate), ice, flap or treadle has, so 160 parts a stage
-      adds that read as worked are left out (`node tools/hints.mjs --table`) and 98 steps remain (27 of them exits) in 87 rooms. Not decided here: a marker for a
-      vessel (127 of the 160 have `probes`).
+      **Part 1b (2026-12-04): the place of a step.** Only `valve`, `lever`, `upgrade`, `gem` and `exit` have a rule `box`, which is where the
+      player touches a thing and is read by the game's touch, the stuck hunt and the watch report, so no box was added and `probes` was not used. A
+      picture says where its marker stands: a new optional member `mark(part)` (`{ x, y }`, the top middle of what is seen of the part as it is now;
+      documented in `src/pictures/index.js`), written for bucket, well, wheel, pit, raft, vine, scales, float, pipe, fountain, tipper, crate, ice, flap
+      and treadle. `whereOf(pictures, kinds)` in `src/pictures/where.js` (no kind named) gives a part's place: the mark as a box of no size, else the
+      rule's box, else null; `createHints(level, kinds, entryFor, whereOf, knobs)` and `stepsOf(level, kinds, whereOf)` are handed it, and
+      `state.step.box` is read live from it each tick. A derived step whose part reads as worked in a game just made (a float that calls for water
+      from an empty basin, a pair of scales) is left out and listed, since it would put every step before it in the past: 7 of them. Now 121 rooms
+      and 251 steps in 27 levels (`node tools/hints.mjs --table`).
 - [ ] **2. The page.** Shell, readouts, wiring, marks, `sluice.hint`, the STUCK? line, the panel; `tools/hints/dry.mjs`
       and the phone, pad, help, settings checks; stills looked at. Proved by those and `tools/perf.mjs` said.
 - [ ] **3. The levels.** The table read level by level against each play and header; `hint` written for the ten

@@ -4,6 +4,8 @@ import { C } from '../palette.js';
 import { seen, snap } from './common.js';
 
 export default {
+  // The middle of the deck, where it is now.
+  mark: (r) => ({ x: Math.round(r.x + r.w / 2), y: snap(r.y) }),
   depth: 90,
   back(ctx, r, game, view) {
     const x = Math.round(r.x);

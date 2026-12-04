@@ -22,6 +22,8 @@ function ease(own, level, time) {
 }
 
 export default {
+  // The middle of its rim.
+  mark: (w) => ({ x: (w.x + w.w / 2) * TILE, y: w.y * TILE }),
   knobs: { picture: DRAW },
   depth: 60,
   // The states a player must tell apart, for tools/shapes.mjs: how full it is.

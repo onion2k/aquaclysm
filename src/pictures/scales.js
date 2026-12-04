@@ -40,6 +40,11 @@ const leanOf = (s) => {
 };
 
 export default {
+  // The middle of the rim of the pan the level means to fill (`heavy`; the left if it says none), where it hangs now.
+  mark: (s) => {
+    const pan = pansOf(s)[s.heavy === 'right' ? 1 : 0];
+    return { x: pan.mid, y: pan.y };
+  },
   knobs: { picture: { scalesLook: LOOK } },
   depth: 55,
   // The states a player must tell apart, for tools/shapes.mjs: level, and tilted each way.

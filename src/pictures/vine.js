@@ -44,6 +44,8 @@ const DROP = ['s', 'w'];
 const stemX = (v, k) => v.x * TILE + 3 + (k % 2 ? 0 : 1);
 
 export default {
+  // Its foot, where the water is wanted.
+  mark: (v) => ({ x: v.x * TILE + 4, y: (v.y + 1) * TILE }),
   knobs: { lights: LIGHTS, picture: PICTURE },
   depth: 20,
   // The states a player must tell apart, for tools/shapes.mjs: a shoot, half grown, and full

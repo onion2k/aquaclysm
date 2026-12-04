@@ -11,10 +11,13 @@ import { EVERY, checkLevel } from '../src/levels/index.js';
 import { createGame } from '../src/game.js';
 import { SOLID_WATER, CPT } from '../src/levels/grid.js';
 import { HINT, THE_WAY_OUT, createHints, planOf, stepsOf } from '../src/hints.js';
+import * as PICTURES from '../src/pictures/index.js';
+import { whereOf as whereMaker } from '../src/pictures/where.js';
 import { entryFor, entryBySay, SILENT, CHAPTERS } from '../src/pictures/guide.js';
 
+const whereOf = whereMaker(PICTURES, KINDS);
 const built = new Map(EVERY.map((l) => [l.id, l.build()]));
-const plans = new Map(EVERY.map((l) => [l.id, planOf(built.get(l.id), KINDS)]));
+const plans = new Map(EVERY.map((l) => [l.id, planOf(built.get(l.id), KINDS, whereOf)]));
 
 if (process.argv.includes('--table')) {
   let rooms = 0;
@@ -84,8 +87,11 @@ console.log('-- the steps of every level');
   check('every step has a box', boxless.length === 0, boxless.join(', '));
   check('no step is of an aside stage', asides.length === 0, asides.join(', '));
   check('no step is said twice', dup.length === 0, dup.join(', '));
-  const left = EVERY.flatMap((l) => plans.get(l.id).left.map((x) => `${l.id}/${x.id}: ${x.why}`));
-  check('what has no box is listed as left out, with why', left.every((x) => x.includes(':')), `${left.length} left out${left.length ? ': ' + left.slice(0, 4).join('; ') : ''}`);
+  const left = EVERY.flatMap((l) => plans.get(l.id).left.map((x) => ({ at: `${l.id}/${x.id}`, kind: x.kind, why: x.why })));
+  const noPlace = left.filter((x) => /no place to point at/.test(x.why));
+  check('no step is left out for want of a place to point at', noPlace.length === 0, noPlace.map((x) => `${x.at} (${x.kind})`).join(', ') || 'every part with a reading has a mark or a box');
+  const fresh = left.filter((x) => /reads as worked in a game just made/.test(x.why));
+  check('what is left out is listed with why: 7, each a part that reads as worked in a game just made (floats that call for water from an empty basin, a pair of scales)', left.length === 7 && fresh.length === 7, `${left.length} left out: ${left.map((x) => x.at + ' (' + x.kind + ')').join(', ')}`);
   const silentOk = noEntry.every((x) => Object.keys(SILENT).includes(/\((\w+)\)/.exec(x)[1]));
   check('every step has an entry to show, or its kind is silent (the table says which)', silentOk, `${noEntry.length} with none: ${noEntry.slice(0, 6).join(', ')}`);
   const stageHints = EVERY.flatMap((l) => built.get(l.id).stages.flatMap((s) => (s.hint ?? []).map((h) => ({ l: l.id, s: s.name, h }))));
@@ -104,14 +110,67 @@ function make(g, s) {
   } else if (s.how === 'end') return;
   else {
     const p = g.byId[s.id];
+    // As the proof puts it. A vessel's `work` gives `readings` for the sensors and leaves `out` to the game's next steps, which a Node game with no liquid never has: its `out` is then put to what those steps would make it.
+    const before = p.out;
     if (KINDS[p.kind].work) KINDS[p.kind].work(p);
-    else p.out = 1;
+    if (KINDS[p.kind].goal) {
+      if (p.out === before) p.out = before ? 0 : 1; // a lever that starts on is thrown off
+    } else if (!(p.out >= 0.98)) p.out = 1;
   }
 }
 const mk = (id, b = built.get(id)) => {
   const g = createGame(b, KINDS);
-  return { g, h: createHints(b, KINDS, entryFor) };
+  return { g, h: createHints(b, KINDS, entryFor, whereOf) };
 };
+
+console.log('-- where each part is marked');
+{
+  let marked = 0;
+  const bad = [];
+  const kindsMarked = new Set();
+  for (const l of EVERY) {
+    const b = built.get(l.id);
+    const g = createGame(b, KINDS);
+    for (const p of g.parts) {
+      const at = PICTURES[p.kind]?.mark?.(p);
+      if (!at) continue;
+      marked++;
+      kindsMarked.add(p.kind);
+      if (!Number.isFinite(at.x) || !Number.isFinite(at.y) || at.x < 0 || at.y < 0 || at.x > g.size.pxW || at.y > g.size.pxH) bad.push(`${l.id}/${p.id} (${p.kind}) at ${at.x},${at.y}`);
+    }
+  }
+  check('every mark of every part of every level is finite and inside the level', marked >= 150 && bad.length === 0, `${marked} marks of ${kindsMarked.size} kinds; ${bad.slice(0, 4).join('; ')}`);
+  // A moving part's mark moves with it: put it where it is not and read again.
+  const moves = [
+    ['raft', 'one', (p) => (p.y -= 24), 'y', -24],
+    ['crate', 'thirteen', (p) => ((p.x += 17), (p.y -= 9)), 'x', 17],
+    ['scales', 'eight', (p) => (p.dy = 16), 'y', null],
+    ['bucket', 'one', (p) => (p.dy = 8), 'y', 8],
+  ];
+  for (const [kind, id, move, axis, by] of moves) {
+    const g = createGame(built.get(id), KINDS);
+    const p = g.parts.find((q) => q.kind === kind);
+    if (!p) {
+      check(`a ${kind}'s mark moves with it`, false, `level ${id} has none`);
+      continue;
+    }
+    const was = { ...PICTURES[kind].mark(p) };
+    move(p);
+    const now = PICTURES[kind].mark(p);
+    const d = now[axis] - was[axis];
+    check(`a ${kind}'s mark moves with it (level ${id})`, by === null ? d !== 0 : d === by, `${axis} ${was[axis]} to ${now[axis]}`);
+  }
+  const g = createGame(built.get('one'), KINDS);
+  const r = g.parts.find((q) => q.kind === 'raft');
+  const h = createHints(built.get('one'), KINDS, entryFor, whereOf);
+  const si = h.steps.findIndex((s) => s.id === r.id);
+  for (const st of h.steps.slice(0, si)) make(g, st);
+  h.tick(g, 1);
+  const y0 = h.state.step.index === si ? h.state.step.box.y : null;
+  r.y -= 24;
+  h.tick(g, 1);
+  check('a step\'s box is the live place each tick (a raft that rises)', si >= 0 && h.state.step.index === si && h.state.step.box.y === y0 - 24 && h.state.step.box.w === 0, `${y0} to ${h.state.step.box.y}`);
+}
 
 console.log('-- a real game walked room by room');
 {
@@ -215,7 +274,7 @@ console.log('-- the room\'s clock');
   r.h.clear();
   r.h.tick(fresh, 1);
   check('clear forgets everything', r.h.state.seconds === 1 && !r.h.state.offered && r.h.secondsOf(r.h.rooms[0]) === 1, `${r.h.state.seconds} s`);
-  const knobbed = createHints(built.get('one'), KINDS, entryFor, { after: 5, cardFor: 1 });
+  const knobbed = createHints(built.get('one'), KINDS, entryFor, whereOf, { after: 5, cardFor: 1 });
   knobbed.tick(createGame(built.get('one'), KINDS), 5);
   check('the threshold is the knob handed in', knobbed.state.offered);
 }
@@ -260,14 +319,14 @@ console.log('-- a stage\'s hint, in made-up levels');
   check('every real level is still whole', real.length === 0, real.slice(0, 2).join('; ') || `${EVERY.length} levels`);
   // The steps of the hinted level.
   const b = ok.build();
-  const ss = stepsOf(b, KINDS);
+  const ss = stepsOf(b, KINDS, whereOf);
   const first = ss.filter((s) => s.room === b.stages[1].name);
   check('a stage that says `hint` has those steps and nothing else', first.length === 2 && first[0].id === 'valve2' && first[0].how === 'place' && first[1].id === 'well', first.map((s) => `${s.id} ${s.how}`).join(', '));
   check('an `at` step\'s box is the two tiles square at that tile', first[0].box.x === 80 && first[0].box.y === 80 && first[0].box.w === 16 && first[0].box.h === 16, JSON.stringify(first[0].box));
   check('a `show` is carried to the step', first[0].show === 'VALVES' && entryFor(first[0].kind, first[0].show).entry.say === 'VALVES');
   check('a `hint: []` stage is no room', !ss.some((s) => s.room === b.stages[2].name), `rooms ${new Set(ss.map((s) => s.room)).size}`);
   const g = createGame(b, KINDS);
-  const h = createHints(b, KINDS, entryFor);
+  const h = createHints(b, KINDS, entryFor, whereOf);
   // The first stage's own steps are done so that the hinted room is current.
   for (const s of h.steps.filter((x) => x.room === b.stages[0].name)) make(g, s);
   h.tick(g, 1);
