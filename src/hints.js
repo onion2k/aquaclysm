@@ -50,7 +50,7 @@ function readersOf(g, kinds) {
 }
 
 // The steps of a level, and what was left out and why: { steps, left, readers }.
-export function planOf(level, kinds, whereOf) {
+export function planOf(level, kinds, whereOf, entryFor = null) {
   const g = createGame(level, kinds);
   const readers = readersOf(g, kinds);
   const exit = g.parts.find((p) => kinds[p.kind]?.ends);
@@ -87,6 +87,10 @@ export function planOf(level, kinds, whereOf) {
           left.push({ room, id: gift, kind: null, why: `no part with a place gives ${gift}` });
           continue;
         }
+        if (entryFor && !entryFor(p.kind)) {
+          left.push({ room, id: p.id, kind: p.kind, why: `no entry in the guide for a ${p.kind}, and a hint with no card says nothing` });
+          continue;
+        }
         if (!said.has(p.id)) here.push({ room, id: p.id, kind: p.kind, how: 'gift', gift, box: boxOf(p) });
         said.add(p.id);
       }
@@ -100,6 +104,10 @@ export function planOf(level, kinds, whereOf) {
         // it would put every step before it in the past: it is left out, and a stage's `hint` may name it if its author knows better.
         if (readers.get(id).read(p)) {
           left.push({ room, id, kind: p.kind, why: 'it reads as worked in a game just made, so it cannot say when it is done' });
+          continue;
+        }
+        if (entryFor && !entryFor(p.kind)) {
+          left.push({ room, id, kind: p.kind, why: `no entry in the guide for a ${p.kind}, and a hint with no card says nothing` });
           continue;
         }
         if (!boxOf(p)) {
@@ -118,15 +126,17 @@ export function planOf(level, kinds, whereOf) {
   return { steps, left, readers };
 }
 
-export const stepsOf = (level, kinds, whereOf) => planOf(level, kinds, whereOf).steps;
+export const stepsOf = (level, kinds, whereOf, entryFor = null) => planOf(level, kinds, whereOf, entryFor).steps;
 
 export function createHints(level, kinds, entryFor, whereOf, knobs = HINT) {
-  const { steps: plain, readers } = planOf(level, kinds, whereOf);
+  const { steps: plain, readers } = planOf(level, kinds, whereOf, entryFor);
   const steps = plain.map((s) => ({ ...s, entry: entryFor ? entryFor(s.kind, s.show) : null }));
   const limit = steps.length && steps.at(-1).how === 'end' ? steps.length - 1 : steps.length;
   const seconds = new Map();
   const state = { room: null, step: null, seconds: 0, offered: false, asked: false, since: null, done: [], passed: [], steps };
   let at = -1;
+  // The steps done so far in this run, by index: a step once done stays done (a treadle stepped off, a pan that sinks, a basin that drains), until a restart.
+  const kept = new Set();
 
   // Whether a step is done in the game as it is now.
   function doneOf(s, game) {
@@ -141,6 +151,7 @@ export function createHints(level, kinds, entryFor, whereOf, knobs = HINT) {
 
   function forget() {
     at = -1;
+    kept.clear();
     Object.assign(state, { room: null, step: null, seconds: 0, offered: false, asked: false, since: null, done: [], passed: [] });
   }
 
@@ -151,7 +162,8 @@ export function createHints(level, kinds, entryFor, whereOf, knobs = HINT) {
     secondsOf: (room) => seconds.get(room) ?? 0,
     tick(game, dt) {
       if (!steps.length) return;
-      const d = steps.map((s) => doneOf(s, game));
+      const d = steps.map((s, i) => kept.has(i) || doneOf(s, game));
+      d.forEach((v, i) => v && kept.add(i));
       let last = -1;
       for (let i = 0; i < limit; i++) if (d[i]) last = i;
       let cur = -1;

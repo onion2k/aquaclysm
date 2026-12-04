@@ -295,6 +295,68 @@ console.log('-- a step passed over');
   check('then the exit', s.step.how === 'end' && s.passed.length === 0);
 }
 
+console.log('-- a step once done stays done for the run');
+{
+  const { g, h } = mk('one');
+  const s = h.state;
+  const ids = h.steps.map((x) => x.id);
+  const tre = createGame(built.get('thirteen'), KINDS);
+  const th = createHints(built.get('thirteen'), KINDS, entryFor, whereOf);
+  const ti = th.steps.findIndex((x) => x.kind === 'treadle' && x.how === 'out');
+  check('a level with a treadle step to try it on', ti >= 0, `thirteen step ${ti}`);
+  for (const x of th.steps.slice(0, ti)) make(tre, x);
+  make(tre, th.steps[ti]);
+  th.tick(tre, 1);
+  const was = th.state.step?.index;
+  const doneAt = th.state.done.includes(ti);
+  tre.byId[th.steps[ti].id].out = 0;
+  th.tick(tre, 1);
+  check('a treadle stepped off (its out put back to 0): its step stays done and the current step does not go back', doneAt && th.state.done.includes(ti) && th.state.step.index === was && th.state.step.index > ti, `done ${doneAt}, at ${was} then ${th.state.step.index}`);
+  th.reset();
+  th.tick(tre, 1);
+  check('reset forgets it: the treadle is the step again', !th.state.done.includes(ti) && th.state.step.index === ti, `at ${th.state.step.index}`);
+  make(g, h.steps[0]);
+  h.tick(g, 1);
+  check('level one: the first step done is read so', s.done.join() === '0' && s.step.index === 1);
+  g.byId[ids[0]].out = 0;
+  g.byId[ids[0]].open = false;
+  h.tick(g, 1);
+  check('and a valve put back stays done', s.done.includes(0) && s.step.index === 1, `done ${s.done}`);
+  h.clear();
+  h.tick(createGame(built.get('one'), KINDS), 1);
+  check('clear forgets it', s.done.length === 0 && s.step.index === 0);
+  // A step passed over and then done: the passed list shrinks and the done one stays.
+  const p = mk('one');
+  make(p.g, p.h.steps[1]);
+  p.h.tick(p.g, 1);
+  check('a step passed over stays passed until it is done', p.h.state.passed.join() === '0');
+}
+
+console.log('-- no entry, no derived step');
+{
+  const level = built.get('one');
+  const real = planOf(level, KINDS, whereOf, entryFor);
+  const none = (kind) => (kind === 'valve' ? null : entryFor(kind));
+  const cut = planOf(level, KINDS, whereOf, none);
+  const valves = real.steps.filter((x) => x.kind === 'valve' && x.how !== 'end');
+  check('a kind with no entry is left out of the plan, with that as its reason', valves.length > 0 && !cut.steps.some((x) => x.kind === 'valve') && cut.left.filter((x) => x.kind === 'valve' && /no entry/.test(x.why)).length === valves.length, `${valves.length} valve steps out, ${cut.left.length} left`);
+  check('with the real guide nothing is left out for want of an entry', !real.left.some((x) => /no entry/.test(x.why)) && real.steps.length === stepsOf(level, KINDS, whereOf, entryFor).length);
+  const hasExit = cut.steps.at(-1)?.how === 'end';
+  check('the way out is kept whatever its entry', hasExit);
+  const hinted = structuredClone(level);
+  hinted.stages[1].hint = [{ id: 'valve1' }];
+  const named = planOf(hinted, KINDS, whereOf, none);
+  check('a stage `hint` is never cut for want of an entry', named.steps.some((x) => x.id === 'valve1' && x.room === hinted.stages[1].name));
+  const h = createHints(level, KINDS, none, whereOf);
+  check('createHints takes the plan as handed (no valve step)', !h.steps.some((x) => x.kind === 'valve' && x.how !== 'end'));
+  // HINT_AS may map a kind to null: never a derived step.
+  const never = { valve: null };
+  check('entryFor gives null for a kind the table maps to null', entryFor('valve', undefined, never) === null && entryFor('valve') !== null);
+  check('and `show` still wins over a null', entryFor('valve', 'VALVES', never)?.entry.say === 'VALVES');
+  const viaTable = planOf(level, KINDS, whereOf, (k, s) => entryFor(k, s, never));
+  check('so a null in the table cuts the derived step', !viaTable.steps.some((x) => x.kind === 'valve' && x.how !== 'end') && viaTable.left.some((x) => x.kind === 'valve'));
+}
+
 console.log('-- a stage\'s hint, in made-up levels');
 {
   const base = () => structuredClone(built.get('one'));

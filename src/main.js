@@ -34,6 +34,10 @@ import { createFaults, localStoreOf, wordsOf } from './fault.js';
 import { createOffline } from './offline.js';
 import { skyOf, daylightIn } from './places.js';
 import { TILE } from './levels/grid.js';
+import { createHints } from './hints.js';
+import { entryFor } from './pictures/guide.js';
+import { whereOf } from './pictures/where.js';
+import * as PICTURES from './pictures/index.js';
 
 const SEED = 1;
 
@@ -97,6 +101,37 @@ function useLevel(id) {
   art = createArt(level);
   particles = seedParticles(level, SEED);
   returns = new URLSearchParams(location.search).has('noreturn') || level.spilled === 'lost' ? undefined : returnTable(level);
+  hints = makeHints(level);
+}
+// The hints (plans/hints.md): which room the run has come to and what it wants next, made with the level. It costs only itself: a level whose hints
+// cannot be made, or a tick that throws, leaves the page playing with none, and the error is counted as any other that stops nothing is.
+let hints = null;
+let countHere = null;
+const lateErrors = [];
+const hintFault = (error) => (countHere ? countHere(error) : lateErrors.push(error));
+function makeHints(of) {
+  try {
+    return createHints(of, KINDS, entryFor, whereOf(PICTURES, KINDS));
+  } catch (error) {
+    hintFault(error);
+    return null;
+  }
+}
+function tickHints() {
+  try {
+    hints?.tick(game, T.step);
+  } catch (error) {
+    hints = null;
+    hintFault(error);
+  }
+}
+function wipeHints(forget) {
+  try {
+    hints?.[forget]();
+  } catch (error) {
+    hints = null;
+    hintFault(error);
+  }
 }
 useLevel(askedFor);
 let game = createGame(level);
@@ -309,6 +344,8 @@ function switchLevel(id) {
 const restart = (by = 'restart') => {
   record.end(by, wall());
   game = createGame(level);
+  // The seconds in a room are the run's and a restart keeps them; going to the menu or to another level forgets them.
+  wipeHints(by === 'menu' || by === 'level' ? 'clear' : 'reset');
   liquid.reset(particles, returns, level.size);
   // The post pass's memory of where water has been and its map of what lets light through are the level's own, made again for
   // another level (and for another size of one) now that the liquid has its grid; and it is told that the level has begun again.
@@ -645,6 +682,7 @@ function lastOf() {
 }
 
 function clearRun() {
+  wipeHints('clear');
   record.end('win', wall());
   send();
   const prev = { ...save.best };
@@ -745,6 +783,7 @@ function advance(controls, live) {
   if (live) recorder.sample(game);
   if (live) {
     record.sample(game, controls);
+    tickHints();
     if (++liveSteps % 1800 === 0) send();
   }
   if (live) found = noteFound(found, game.kit, level.assumes, store(), sizeOfLevel);
@@ -918,6 +957,8 @@ const counted = (error) => {
     // Counting is not allowed to throw in its turn.
   }
 };
+countHere = counted;
+for (const error of lateErrors.splice(0)) counted(error);
 addEventListener('error', (e) => counted(e.error ?? e.message));
 addEventListener('unhandledrejection', (e) => counted(e.reason));
 
@@ -1078,6 +1119,24 @@ const testApi = {
   fx,
   sound,
   restart,
+  // The room's hint (plans/hints.md), as plain data for tools; null where the level has none. `hintAsk()` asks for it as the player's key will, and says whether it was on offer.
+  get hint() {
+    if (!hints) return null;
+    const h = hints.state;
+    const st = h.step;
+    return {
+      room: h.room,
+      step: st ? { id: st.id, kind: st.kind, how: st.how, box: { ...st.box }, entry: st.entry?.entry?.say ?? null, index: st.index } : null,
+      seconds: h.seconds,
+      offered: h.offered,
+      asked: h.asked,
+      done: h.done.map((i) => hints.steps[i].id),
+      passed: h.passed.map((i) => hints.steps[i].id),
+      steps: hints.steps.map((x) => ({ room: x.room, id: x.id, kind: x.kind, how: x.how })),
+      rooms: [...hints.rooms],
+    };
+  },
+  hintAsk: () => hints?.ask() ?? false,
   // The ending's climb while the view is in its hand, from the win until the run begins again: `{ t, of, x, y }`, the seconds it has gone, how many it
   // takes and the corner of the view; null when there is none. And `skip()`, which cuts it as the button does.
   get curtain() {

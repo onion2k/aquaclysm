@@ -46,6 +46,7 @@ const PAGE = {
   hear: 'hear.mjs',
   fault: 'fault.mjs',
   help: 'help/dry.mjs',
+  hints: 'hints/dry.mjs',
 };
 const tool = (file, ...args) => ({ file: `tools/${file}`, args });
 // A check run with the liquid on WebGL2 (plans/webgl.md): the same tool, with `SLUICE_GL` in its environment, which `open()` reads.
@@ -139,14 +140,16 @@ const RULES = [
 
   // A kind of part: its rules, its picture and its sound. Its own check on the real liquid, and
   // the play of every level that has one.
-  [/^src\/(?:parts|pictures|effects)\/(?:index|common|place|where)\.js$/, () => ['kinds', 'plays', 'lens'], 'the kit every kind is built on'],
+  [/^src\/(?:parts|pictures|effects)\/(?:index|common|place)\.js$/, () => ['kinds', 'plays', 'lens'], 'the kit every kind is built on'],
   // What the vessels that want a liquid share: it is no kind, and every kind that uses it is asked for, with the colours' own check.
   [/^src\/parts\/liquids\.js$/, () => ['kinds', 'plays', 'mixing'], 'what the vessels that want a liquid share'],
   // The guide the help screen reads (plans/help.md): it is no kind and no picture of one, and what it holds is words and the names of lessons, which the page draws.
   // `tools/help.mjs`, in the quick check, holds it in Node; what is left is the page that draws it.
-  [/^src\/pictures\/guide\.js$/, () => ['page'], 'the guide the help screen reads'],
+  [/^src\/pictures\/guide\.js$/, () => ['page', 'hints'], 'the guide the help screen reads'],
   // Which room a game has come to and what it wants next (plans/hints.md): a rule with no page; `tools/hints.mjs` holds it in the quick check, the page that shows it is part 2's.
-  [/^src\/hints\.js$/, () => ['page'], 'the hints'],
+  [/^src\/hints\.js$/, () => ['page', 'hints'], 'the hints, which the page ticks'],
+  // Where a hint's marker stands: the rule reads it through the page's wiring.
+  [/^src\/pictures\/where\.js$/, () => ['kinds', 'plays', 'lens', 'hints'], 'where a hint\'s marker stands, which the kit every kind is built on holds too'],
   // The wall pictures are the help screen's lessons (`drawLesson` in the guide draws them): the mural asks for what it asked for as a kind, and for the help in a page.
   [/^src\/pictures\/mural\.js$/, (m, { has, kinds }) => [...forKind('mural', has, kinds), 'help'], 'the wall pictures, which the help screen draws as its lessons'],
   [/^src\/(?:parts|pictures|effects)\/(\w+)\.js$/, (m, { has, kinds }) => forKind(m[1], has, kinds), 'a kind of part'],
@@ -191,6 +194,7 @@ const RULES = [
   [/^tools\/lens\.mjs$/, () => ['lens', 'gl:lens', 'gl:pictures'], 'a check, which is run, on either liquid, and the two pictures held alike'],
   [/^tools\/(house|settings|phone|pad|pilot|panel|hear|liquid|lens|fault)\.mjs$/, (m) => [m[1]], 'a check, which is run'],
   [/^tools\/help\/dry\.mjs$/, () => ['help'], 'a check, which is run'],
+  [/^tools\/hints\/dry\.mjs$/, () => ['hints'], 'a check, which is run'],
   // What the page does with a thing that went wrong (plans/harden.md, part 4): the rule is held in Node by tools/fault.mjs, which is the page check as well, and the message
   // is index.html's and src/main.js's; the shell's frame and the phone are what it is shown on.
   [/^src\/fault\.js$/, () => ['fault', 'house', 'phone'], 'what the page does with a fault'],

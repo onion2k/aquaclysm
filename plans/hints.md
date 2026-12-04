@@ -161,6 +161,18 @@ files and the guide, part 2 the page).
       and 251 steps in 27 levels (`node tools/hints.mjs --table`).
 - [ ] **2. The page.** Shell, readouts, wiring, marks, `sluice.hint`, the STUCK? line, the panel; `tools/hints/dry.mjs`
       and the phone, pad, help, settings checks; stills looked at. Proved by those and `tools/perf.mjs` said.
+      *As built, part 2a (2026-12-04): the rule wired in, nothing drawn and no key.* (a) **A step once done stays done for the run:** `createHints` keeps the done
+      indices (`kept`), added to each tick and emptied by `reset()` and `clear()`, so a treadle stepped off or a basin that drains does not send the hint back.
+      (b) **No entry, no derived step:** `planOf`/`stepsOf` take `entryFor`, and a derived step (not a stage's `hint`, and not the way out) whose kind has none is
+      left out with that as its `left` reason; `entryFor(kind, show, as = HINT_AS)` gives null for a kind `HINT_AS` maps to `null` (a `show` still wins), held in
+      `tools/hints.mjs` with a table handed in. No derived step of the real levels lacks an entry today, so the 7 left out are the same 7. (c) **`src/main.js`:**
+      `hints` made in `useLevel` (so with the level), ticked once a live step after `record.sample`, `reset()` in `restart` (R, AGAIN, a kept state), `clear()` at
+      `clearRun` and in `restart('menu' | 'level')`; making, ticking, resetting and clearing each in a `try` of their own that sets `hints` to null and counts the
+      error as the page counts one that stops nothing. `sluice.hint` (plain data, `done` and `passed` as ids) and `sluice.hintAsk()`. (d) `tools/hints/dry.mjs`
+      (about 30 s, dry mode) is in the `full` script and `tools/touched.js` as `hints`, which `src/hints.js`, `src/pictures/where.js`, the guide and the page check ask for.
+      In dry mode only a part the player touches is ever done, and the first room of level one cannot change there (its second step is a bucket), so a changed room is
+      held in Node and not in the page. The page check's offer wait cannot see `>=` made `>` (the seconds are a sum of steps and never land on 90.000): that is
+      `tools/hints.mjs`'s, seen failing.
 - [ ] **3. The levels.** The table read level by level against each play and header; `hint` written for the ten
       bonus levels and wherever the table is wrong (the `pit`s, Junction); criterion 9 in `tools/play.mjs`. Proved
       by every play on the GPU, each wrong hint found listed in the plan with what was done.

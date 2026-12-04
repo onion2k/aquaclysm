@@ -308,6 +308,7 @@ export const wordsOf = (entry, show) => (Array.isArray(entry.words) ? entry.word
 
 // A kind whose hint is another entry of the guide than the one that covers it, by that entry's `say`: where a kind's own entry would mislead a
 // player who is stuck in a room (a `pit` is the bonus levels' jar in the guide, and a room's pit wants FLOATING). Part 3 of plans/hints.md fills it.
+// A kind mapped to `null` is never a derived step of a hint (it has no entry for one): a stage's own `hint` may still name it, with a `show`.
 export const HINT_AS = {};
 
 // The entry whose `say` is this, with its chapter's place: `{ chapter, entry }`, or null for a name that is none.
@@ -321,9 +322,9 @@ export function entryBySay(say) {
 
 // The entry a hint shows for a part of this kind: the one `show` names, else the one `HINT_AS` names for the kind, else the one whose
 // `covers` holds the kind. `{ chapter, entry }`, or null for a kind that is silent or in none (a hint then points and says nothing).
-export function entryFor(kind, show) {
+export function entryFor(kind, show, as = HINT_AS) {
   if (show) return entryBySay(show);
-  if (HINT_AS[kind]) return entryBySay(HINT_AS[kind]);
+  if (Object.hasOwn(as, kind)) return as[kind] ? entryBySay(as[kind]) : null;
   for (const [chapter, c] of CHAPTERS.entries()) {
     const entry = c.entries.find((e) => (e.covers ?? []).includes(kind));
     if (entry) return { chapter, entry };
