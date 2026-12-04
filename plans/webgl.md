@@ -1,6 +1,6 @@
 # WebGL2: the game for a browser with no WebGPU
 
-State: building, part 8 of 10 (parts 5 to 7 to land).
+State: building, part 8 of 10 (parts 1 to 7 landed; part 8 waits on a phone).
 
 Agreed by the user on 2026-12-03 ("Agree, begin", to the plan as written: the fallback chooses itself only after the post pass and a
 phone, the flat look is the last resort, and the words stand as written here until they say others). Asked for by them that day ("A webgl (or webgl2) fallback if WebGPU isn't available would broaden the potential audience. Do an
@@ -364,7 +364,12 @@ since `src/liquid.js` and `src/main.js` changed; the eight on WebGL2 among them,
 `main` unmoved since `2176890`. What ships: `src/liquidgl.js` is in the release and is fetched only by `?gl`, so a player who does not type it
 gets the game as it was.
 
-The second (parts 5 to 7) and the third (part 8) are to come.
+**The second landing, parts 5 to 7, 2026-12-04:** `npm run land` on the branch held 69 checks of 69 in 112 minutes 18 seconds (every
+check, since `src/main.js` changed; the ten on WebGL2 among them, 23 minutes 47 seconds together, 17 minutes 58 seconds of it `gl:lens`), merged
+into `main` with `main` unmoved since the first landing (`827a1c8`). What ships: `src/postgl.js` and `src/postlook.js`; the first is fetched only
+by `?gl`, and the second is read by `src/post.js` too, with the same numbers it had, so a player who does not type `?gl` gets the game as it was.
+
+The third (part 8) is to come, and lands only after the user has tried `?gl` on a phone (part 9), as agreed.
 
 ## Part 4's results
 
