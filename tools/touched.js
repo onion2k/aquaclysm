@@ -174,6 +174,10 @@ const RULES = [
   // The liquid on WebGL2 (plans/webgl.md) asks for every check of it; the tool that holds it to WebGPU's water for itself. The bench and the
   // fault check run on it as well as on WebGPU, so they ask for their own and the WebGL2 ones.
   [/^src\/liquidgl\.js$/, () => ['gl'], 'the liquid on WebGL2'],
+  // Which liquid a page runs on (plans/webgl.md part 8): held in Node by tools/liquids.mjs, which the quick check runs; the fallback and the
+  // message for neither by the page checks (house and phone), WebGPU chosen by the liquid's own check and a play, and `?gl` by the WebGL2 ones.
+  [/^src\/liquids\.js$/, () => ['page', 'liquid', 'gl', 'play:one'], 'which liquid a page runs on'],
+  [/^tools\/liquids\.mjs$/, () => [], 'a check in Node, which the quick check runs'],
   [/^tools\/same\.mjs$/, () => ['gl:same'], 'a check, which is run'],
   [/^tools\/(liquid|fault)\.mjs$/, (m) => [m[1], ...(m[1] === 'liquid' ? ['gl:liquid', 'gl:liquid:half'] : ['gl:fault'])], 'a check, which is run, on either liquid'],
   [/^tools\/lens\.mjs$/, () => ['lens', 'gl:lens', 'gl:pictures'], 'a check, which is run, on either liquid, and the two pictures held alike'],

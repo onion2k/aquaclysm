@@ -367,6 +367,42 @@ console.log('\n-- a fault, said on a phone: RELOAD is a button of 48 pixels or m
     check(`${size.width}x${size.height}: a page that never started shows its message and RELOAD over the title's picture, ${SMALLEST} pixels each way at the least`, !!b && b.on && b.width >= SMALLEST && b.height >= SMALLEST && b.shown, b ? boxText(b) : 'no button');
     await tool.close();
   }
+  // A phone with neither liquid (plans/webgl.md part 8): WebGPU and WebGL2 taken away before the page runs, the title's picture asked for. The
+  // message, the longest the page says of itself, is read whole: every line of it inside the screen and the safe area, the picture gone, and
+  // nothing over it.
+  const NEITHER = () => {
+    Object.defineProperty(navigator, 'gpu', { value: undefined, configurable: true });
+    const made = HTMLCanvasElement.prototype.getContext;
+    HTMLCanvasElement.prototype.getContext = function (kind, ...more) {
+      return kind === 'webgl2' ? null : made.call(this, kind, ...more);
+    };
+  };
+  for (const size of SIZES) {
+    for (const [side, inset] of Object.entries(SIDES)) {
+      const tool = await phone(size, { loading: true });
+      const { page } = tool;
+      await insets(page, inset);
+      await page.addInitScript(NEITHER);
+      await page.goto(tool.origin + '?quality=2&hold=5');
+      await page.waitForFunction(() => !document.getElementById('msg').hidden, null, { timeout: 15000 }).catch(() => {});
+      await frames(page, 2);
+      const m = await page.evaluate(() => {
+        const msg = document.getElementById('msg');
+        const range = document.createRange();
+        range.selectNodeContents(msg);
+        const lines = [...range.getClientRects()].map((r) => ({ x: r.x, y: r.y, width: r.width, height: r.height }));
+        const over = lines.every((r) => document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2) === msg);
+        return { text: msg.textContent, shown: !msg.hidden, lines, over, picture: !!document.getElementById('loading'), w: innerWidth, h: innerHeight };
+      });
+      const inside = m.lines.length > 0 && m.lines.every((r) => r.x >= inset.left && r.y >= inset.top && r.x + r.width <= m.w - inset.right && r.y + r.height <= m.h - inset.bottom);
+      check(
+        `${size.width}x${size.height}, notch ${side}: with neither WebGPU nor WebGL2 the message is read whole, every line inside the safe area and over everything, the picture gone`,
+        m.shown && /WebGPU or WebGL2/.test(m.text) && inside && m.over && !m.picture,
+        `${m.lines.length} lines, ${m.lines.map((r) => `${r.x.toFixed(0)}..${(r.x + r.width).toFixed(0)} at ${r.y.toFixed(0)}`).join(', ')}; over ${m.over}; picture ${m.picture}`,
+      );
+      await tool.close();
+    }
+  }
 }
 
 // The tuning panel on a phone (`?panel`, the user's, 2026-12-04: "The panel hides the game controls so I can't play it"). It opens folded to its

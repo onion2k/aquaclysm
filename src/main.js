@@ -10,6 +10,7 @@ import { LEVELS, BONUS, EVERY, sizeOfLevel } from './levels/index.js';
 import * as KINDS from './parts/index.js';
 import { createGame, step, relay, probeRects, ruleKnobs, PROBES, PROBE, TINT } from './game.js';
 import { createLiquid } from './liquid.js';
+import { chooseLiquid } from './liquids.js';
 import { returnTable } from './returns.js';
 import { createPost, P } from './post.js';
 import { createArt, drawBack, drawFront, DRAW } from './draw.js';
@@ -100,7 +101,7 @@ useLevel(askedFor);
 let game = createGame(level);
 
 // `?dry` runs the game with no liquid and no GPU at all, to look at the level and the player on their own.
-// `?soft` runs the liquid on the browser's CPU adapter instead: slow, but it leaves the GPU alone.
+// `?soft` runs the liquid on the browser's CPU adapter instead: slow, but it leaves the GPU alone. It is WebGPU's: with it the liquid never falls back to WebGL2.
 // `?flat` keeps the liquid and leaves out the post pass, to see the layers as they are before it.
 // `?play` goes straight into play, past the title, as the tools do.
 // `?quality=0`, `1` or `2` pins the post pass's quality and leaves the governor out.
@@ -111,24 +112,33 @@ let liquid = { sensors: new Float32Array(PROBES * 4), seen: new Float32Array(PRO
 const refuse = (err) => {
   dropPicture();
   const msg = document.getElementById('msg');
-  msg.textContent = `${err.message} This game's liquid needs WebGPU: try a current Chrome, Edge or Safari, on localhost or HTTPS.`;
+  msg.textContent = `${err.message} This game's liquid needs WebGPU or WebGL2: try a current Chrome, Edge, Firefox or Safari.`;
   msg.hidden = false;
 };
-// `?gl` asks for the liquid on WebGL2 (src/liquidgl.js, plans/webgl.md) and its post pass (src/postgl.js); `?gl=half` keeps its counts in 16-bit floats.
-// A WebGL context shares no texture with another canvas's, so with a post pass the liquid is made on the screen canvas that pass draws on, and without
-// one (`?flat`, or a post pass that would not start) on the layer under the others.
-const onGL = query.has('gl');
+// The liquid is WebGPU's where it can be made and WebGL2's (src/liquidgl.js, plans/webgl.md) where it cannot, and the post pass follows it
+// (src/post.js or src/postgl.js): `chooseLiquid` in src/liquids.js is the rule. `?gl` asks for WebGL2 whatever the browser has, and `?gl=half` keeps
+// its counts in 16-bit floats. A WebGL context shares no texture with another canvas's, so with a post pass the WebGL2 liquid is made on the screen
+// canvas that pass draws on, and without one (`?flat`, or a post pass that would not start) on the layer under the others. WebGPU's is made on that
+// layer and takes its context only once it has a device, so a browser with no WebGPU leaves every canvas free for WebGL2.
 const wantsPost = !dry && !query.has('flat');
 const makeGL = async (canvas) => (await import('./liquidgl.js')).createLiquidGL(canvas, { size: level.size, acc: query.get('gl') || undefined, view: { w: layers.back.width, h: layers.back.height } });
 try {
-  if (!dry && onGL) liquid = await makeGL(wantsPost ? layers.screen : layers.water);
-  else if (!dry) liquid = await createLiquid(layers.water, { software: query.has('soft'), size: level.size });
+  if (!dry)
+    liquid = await chooseLiquid({
+      asked: query.has('gl') ? 'gl' : null,
+      soft: query.has('soft'),
+      makers: { webgpu: () => createLiquid(layers.water, { software: query.has('soft'), size: level.size }), webgl2: () => makeGL(wantsPost ? layers.screen : layers.water) },
+      warn: (why) => console.info(why),
+    });
   liquid.reset(particles, returns, level.size);
 } catch (err) {
   refuse(err);
   throw err;
 }
 
+// What the liquid runs on: 'webgpu', 'webgl2', or 'none' in `?dry`.
+const backend = dry ? 'none' : liquid.backend;
+const onGL = backend === 'webgl2';
 let post = null;
 if (wantsPost) {
   try {
@@ -502,7 +512,7 @@ const sessionId = `${new Date(born).toISOString().slice(0, 19).replace(/:/g, '-'
 // Milliseconds of the wall clock since the session began.
 const wall = () => Math.round(performance.now() - t0);
 const whole = (v) => Math.min(20000, Math.max(1, Math.round(v) || 1));
-const facts = { input: input.last, view: [whole(innerWidth), whole(innerHeight)], liquid: dry ? 'dry' : query.has('gl') ? 'gl' : query.has('soft') ? 'soft' : 'gpu', quality };
+const facts = { input: input.last, view: [whole(innerWidth), whole(innerHeight)], liquid: dry ? 'dry' : onGL ? 'gl' : query.has('soft') ? 'soft' : 'gpu', quality };
 const record = createRecording({ id: sessionId, began: born, facts });
 record.begin(game, wall());
 // How many posts the server kept, whether one is in flight, whether another was asked for while it
@@ -1019,6 +1029,8 @@ const offline = createOffline({ container: navigator.serviceWorker, address: loc
 // move the player, hold a control ({ left, right, jet, down, place }), see what has happened, and
 // drive the shell.
 const testApi = {
+  // What the liquid runs on: 'webgpu', 'webgl2', or 'none' in `?dry`.
+  backend,
   get game() {
     return game;
   },

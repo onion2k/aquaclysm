@@ -166,6 +166,24 @@ async function holdsOffline(tool, list, label, t) {
   await pause(1000);
   check(`${label}: and plays`, two && (await page.evaluate(() => sluice.game.time)) > l0 + 0.3);
   things++;
+  // The liquid with no network (plans/webgl.md part 8): this browser has no GPU, so no WebGPU adapter, and WebGL2 on the CPU, which the
+  // page falls back to. Its liquid and its post pass are modules fetched late, and come from the worker. On the CPU the game's clock goes
+  // at about a fifteenth of real speed, so it is asked only to move.
+  await page.goto(url('play&worker&hold=0&curtain=0&quality=2'));
+  await page.waitForFunction(() => window.sluice, null, { timeout: 60000 });
+  const w0 = await page.evaluate(() => ({ backend: sluice.backend, state: sluice.shell.state, t: sluice.game.time, particles: sluice.particles }));
+  await pause(1500);
+  const w1 = await page.evaluate(() => sluice.game.time);
+  const late = ['src/liquidgl.js', 'src/postgl.js'].map((f) => t.seen.some((r) => r.url.endsWith('/' + f) && r.status === 200 && r.worker));
+  check(
+    `${label}: with no WebGPU and no network the liquid is WebGL2's and plays, its two modules fetched late from the worker`,
+    w0.backend === 'webgl2' && w0.state === 'playing' && w0.particles > 0 && w1 > w0.t && late.every(Boolean),
+    `${JSON.stringify(w0)}, then ${w1.toFixed(2)}; liquidgl ${late[0]}, postgl ${late[1]}`,
+  );
+  things++;
+  // The liquid on the CPU starves the page, and what is asked of it next fetches every file: it is asked of a dry page.
+  await page.goto(url('dry&worker&hold=0&quality=2'));
+  await page.waitForFunction(() => window.sluice, null, { timeout: 30000 });
   const mine = t.seen.filter((r) => !r.url.includes('probe-not-in-the-release'));
   const other = mine.filter((r) => !r.worker);
   check(`${label}: every same-origin response of these loads was the worker's`, mine.length >= 100 && other.length === 0, `${mine.length - other.length} of ${mine.length}${other.length ? ', not: ' + other.slice(0, 3).map((r) => r.url).join(' ') : ''}`);
