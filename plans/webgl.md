@@ -1,6 +1,6 @@
 # WebGL2: the game for a browser with no WebGPU
 
-State: building, part 7 of 10.
+State: building, part 8 of 10 (parts 5 to 7 to land).
 
 Agreed by the user on 2026-12-03 ("Agree, begin", to the plan as written: the fallback chooses itself only after the post pass and a
 phone, the flat look is the last resort, and the words stand as written here until they say others). Asked for by them that day ("A webgl (or webgl2) fallback if WebGPU isn't available would broaden the potential audience. Do an
@@ -89,7 +89,7 @@ of use in full and 1.8 in part, and WebGL2 97.29; web3dsurvey gives a working We
 - [x] 4. Every level and every kind played on it once, by hand (2026-12-03)
 - [x] 5. The post pass's numbers and layouts said once (2026-12-03)
 - [x] 6. The post pass on WebGL2, on one context with the liquid (2026-12-04)
-- [ ] 7. The two pictures held to each other
+- [x] 7. The two pictures held to each other (2026-12-04)
 - [ ] 8. The fallback chooses itself, and the words
 - [ ] 9. The user's: a phone, and a browser with no WebGPU
 
@@ -296,6 +296,17 @@ will not agree to the pixel (the same shader as a uniform and as a constant alre
 thousand). **The bar is set from what is measured:** the share of pixels that differ and by how many steps, ten pairs. If more than one pixel in
 a hundred differs by more than four steps of 255, stop and put the pictures to the user: that is a different picture, not a wobble. It must
 fail with one of the lens's numbers changed on one side alone. It joins the `gl` set.
+
+**Done, 2026-12-04:** `node tools/lens.mjs --gpu --same`, 20 seconds, is `gl:pictures` in `tools/touched.js`, asked for by `src/post.js`,
+`src/postgl.js`, `src/postlook.js` and `tools/lens.mjs` (the map's own check fails with it taken from `src/post.js`). **The two pictures are
+nearly one:** level one's three moments at the three tiers, eleven runs, the same figures every run: at most 17 pixels of the 518,400 differ at all,
+by one step but for 2 under water at tier 2, by 30. The bar is two shares, each from that: under 0.01% off by more than four steps (51 pixels,
+about 25 times the most), and under 0.1% off at all (518, about 30 times). The second was added when the first was seen to pass a number bent:
+`lightGain` a tenth down on WebGL2's side moved 70% of the picture by five steps at the most and failed only the three moments under water; with
+both bars it fails all nine. **Not as planned:** level one is all sun, so the cave's numbers (most of the lens's) were held by nothing, which
+bending the cave's `vignette` showed (it changed none of the nine); level five's start and pour are added, the same to the pixel on both in two
+runs, and with that bend they fail, all six, the sun's untouched. `day.vignette` bent fails all nine of the sun's. `--bend <path>=<value>` sets
+one number of `P` on WebGL2's side alone, for seeing it fail; the plan's 1% (the line at which to stop and ask) was never neared.
 
 ## Part 8. The fallback chooses itself, and the words
 

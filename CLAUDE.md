@@ -117,7 +117,8 @@ is being grown; _What is not held_ is long.
                               moment is the same picture twice, and every number of the lens is live where it is for, the
                               cave's on level five and the day's on level five under a made-up sky (all 159 with --gpu, ~5 min there;
                               --against <commit> holds the picture to what it was there, to the pixel; with SLUICE_GL=1 the WebGL2
-                              post pass, every check but --against and the GPU's clock, which are WebGPU's alone)
+                              post pass, every check but --against and the GPU's clock, which are WebGPU's alone; --same holds WebGL2's
+                              picture to WebGPU's at five held moments, three in the sun and two in the cave, at each tier, ~20 s)
     node tools/pilot.mjs      the plays' pilot, in dry mode: steered once a step at speed 1 and at 4, a press made on its step
     node tools/pad.mjs        a gamepad, with a stand-in for the browser's, in dry mode: every button, the stick's
                               dead middle, each screen worked by pad, rumble scaled by the motion
@@ -1297,7 +1298,8 @@ baseline or a tolerance. Each was seen to fail with a bug put back.
   level's play (the seventeen and the ten bonus levels), every kind's check on the liquid, the mixing, the tall level's and the scored tool on Cascade and
   Downpour held once each on it, the first time, and four plays with its counts in 16-bit floats (the plan's foot has the table); `tools/same.mjs`
   finds its water where WebGPU's is to the particle with 32-bit counts. Its post pass (`src/postgl.js`, part 6, 2026-12-04) holds every
-  check of `tools/lens.mjs` that is not WebGPU's alone; whether its picture is WebGPU's is part 7, and nothing chooses it by itself (part 8). Firefox 148 and WebKit 26.4, which have no WebGPU, ran its scene and ten seconds of level one at real speed with nothing on the
+  check of `tools/lens.mjs` that is not WebGPU's alone, and `--same` (part 7) finds its picture WebGPU's but for 17 pixels in 518,400 at the
+  most, five held moments at three tiers, the same every run; moving pictures were not compared. Nothing chooses it by itself (part 8). Firefox 148 and WebKit 26.4, which have no WebGPU, ran its scene and ten seconds of level one at real speed with nothing on the
   console; no phone, no real Safari, no GPU but Apple's. The landing run plays four levels on it (`gl:play:*`); a level changed since is not played on
   it unless it is one of those.
 - **The installed game has run on no phone and in no Safari.** The worker and the picture's cover were seen only in headless Chromium: not whether Safari

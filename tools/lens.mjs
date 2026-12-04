@@ -37,10 +37,11 @@
 //                                               --tier N and --scene start|pour|under narrow it
 //                                               to those, and leave out the rest of the tool.
 //   node tools/lens.mjs --gpu --same            the post pass on WebGL2 held to the one on WebGPU (plans/webgl.md part 7): the
-//                                               same three held moments at each tier on a page of each, and the share of pixels
-//                                               off by more than four steps under a bar (`SHARE`). This alone; --tier and --scene
+//                                               same three held moments at each tier, and level five's start and pour (the
+//                                               cave), on a page of each, and the share of pixels
+//                                               off by more than four steps, and those off at all, under bars (`SHARE`, `ANY`). This alone; --tier and --scene
 //                                               narrow it, and --bend <path>=<value> sets one number of P on WebGL2's side alone
-//                                               (it must then fail). Not with SLUICE_GL, since it opens both itself. About N min.
+//                                               (it must then fail). Not with SLUICE_GL, since it opens both itself. About 20 s.
 //
 // A held clock: the page's requestAnimationFrame and performance.now are the tool's, so the test
 // API, which the page publishes at the end of its first frame, comes only once the tool has run
@@ -295,12 +296,16 @@ if (against && onGL) {
 // The post pass on WebGL2 held to the one on WebGPU (plans/webgl.md, part 7): the three held moments at each tier, drawn on each, and the
 // share of pixels that differ by more than OVER steps of 255 in a channel held under SHARE. They do not agree to the pixel (the same shader
 // with a number as a uniform and as a constant already differs by a step in one pixel in a few hundred thousand), so the bar is a share, set
-// from what ten pairs measured (the plan's foot). `--bend <path>=<value>` sets one number of `P` (src/postlook.js) on WebGL2's side alone,
+// from what was measured: eleven runs of level one's three moments on an M4 Pro (2026-12-04) gave the same figures every time, at most 2
+// pixels of the 518,400 off by more than four (tier 2, under water, by 30) and 17 off at all, and level five's two none at all in two runs, so the bar is 0.01%, 51 pixels, about 25 times the most; and since a number
+// bent a tenth moved 70% of the picture by five steps at the most, which that bar passed in six moments of nine, the pixels off at all are
+// held under ANY, 0.1%, 518 pixels, about 30 times the most. `--bend <path>=<value>` sets one number of `P` (src/postlook.js) on WebGL2's side alone,
 // a path as the panel's (`grain`, `day.iceLit.0`): what the check must fail on.
 const OVER = 4;
-const SHARE = 0.01;
+const SHARE = 0.0001;
+const ANY = 0.001;
 const sharing = (a, b) => {
-  if (a.width !== b.width || a.height !== b.height) return { pixels: Infinity, over: Infinity, most: Infinity, share: 1 };
+  if (a.width !== b.width || a.height !== b.height) return { pixels: Infinity, over: Infinity, most: Infinity, share: 1, any: 1 };
   let pixels = 0;
   let over = 0;
   let most = 0;
@@ -311,12 +316,12 @@ const sharing = (a, b) => {
     if (d > OVER) over++;
     most = Math.max(most, d);
   }
-  return { pixels, over, most, share: over / (a.rgba.length / 4) };
+  return { pixels, over, most, share: over / (a.rgba.length / 4), any: pixels / (a.rgba.length / 4) };
 };
 if (same && (onGL || !gpu)) {
   check('--same is run with --gpu and without SLUICE_GL: it opens a page on each liquid itself', false);
 } else if (same) {
-  console.log(`\n-- the post pass on WebGL2 held to the one on WebGPU: a pixel off by more than ${OVER} steps in under ${(SHARE * 100).toFixed(1)}% of the picture`);
+  console.log(`\n-- the post pass on WebGL2 held to the one on WebGPU: a pixel off by more than ${OVER} steps in under ${(SHARE * 100).toFixed(2)}% of the picture, and off at all in under ${(ANY * 100).toFixed(1)}%`);
   const bend = arg('--bend');
   const [bendPath, bendValue] = bend ? bend.split('=') : [];
   if (bend) console.log(`     bent on WebGL2's side alone: P.${bendPath} = ${bendValue}`);
@@ -335,17 +340,23 @@ if (same && (onGL || !gpu)) {
   for (const tier of (arg('--tier') === null ? [0, 1, 2] : [Number(arg('--tier'))])) {
     const onGPU = await held({ tier, gl: false });
     const onGL2 = await held({ tier, gl: true });
-    const scenes = Object.entries(SCENES).filter(([n]) => arg('--scene') === null || n === arg('--scene'));
-    for (const [i, [name, play]] of scenes.entries()) {
-      if (i) await Promise.all([onGPU.go(), onGL2.go()]);
+    // Level one's three moments are in the sun; level five's start and pour are the cave's, whose numbers are most of the lens's.
+    const cave = placesOf('five');
+    const moments = [
+      ...Object.entries(SCENES).map(([name, play]) => ({ name, level: 'one', play })),
+      { name: 'cave start', level: 'five', play: SCENES.start },
+      { name: 'cave pour', level: 'five', play: (t) => SCENES.pour(t, cave) },
+    ].filter(({ name }) => arg('--scene') === null || name === arg('--scene'));
+    for (const [i, { name, level, play }] of moments.entries()) {
+      if (i || level !== 'one') await Promise.all([onGPU.go(level), onGL2.go(level)]);
       await bent(onGL2);
       await play(onGPU);
       await play(onGL2);
-      const d = sharing(await onGPU.picture(`same-tier${tier}-${name}-gpu`), await onGL2.picture(`same-tier${tier}-${name}-gl`));
+      const d = sharing(await onGPU.picture(`same-tier${tier}-${name.replace(' ', '-')}-gpu`), await onGL2.picture(`same-tier${tier}-${name.replace(' ', '-')}-gl`));
       check(
         `tier ${tier}, ${name}: WebGL2's picture is WebGPU's`,
-        d.share < SHARE,
-        `${(d.share * 100).toFixed(3)}% of pixels off by more than ${OVER} (${d.over}); ${d.pixels} differ at all, by ${d.most} at most`,
+        d.share < SHARE && d.any < ANY,
+        `${(d.share * 100).toFixed(3)}% of pixels off by more than ${OVER} (${d.over}); ${(d.any * 100).toFixed(3)}% off at all (${d.pixels}), by ${d.most} at most`,
       );
     }
     const errors = [...onGPU.errors, ...onGL2.errors];
