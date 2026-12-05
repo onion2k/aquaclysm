@@ -223,7 +223,8 @@ const rowOf = (pan) => 5 * pan.w * 4 * 2 * 1.5;
 // to be one. Within about 45 particles of their need the scales do not swing, they hunt (the header says
 // what that did): counted on one kept fill reading 323 apart, a need of 280 or less threw out 13 of 873 at
 // the most and 300 threw out 36 to 140; and a swing at a quarter of the tuning's speed takes a hundred or so
-// out of the fuller pan before the swing back. The pour leaves the pans reading 254 to 310 apart at full tilt (20 runs on the GPU).
+// out of the fuller pan before the swing back. The pour leaves the pans reading 254 to 310 apart at full tilt
+// (20 runs on the GPU).
 const SWING = { need: 80, clear: 2 };
 
 // What a pan's tilt should be for the water counted in each pan, as the rule has it.
