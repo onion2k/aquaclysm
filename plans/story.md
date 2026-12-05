@@ -2,7 +2,7 @@
 
 State: building. Agreed 2026-12-04; the user said the same day "build part 1 while I paint", and gave the arrival page
 repainted to _The paintings_ below (`art/story/arrival.webp`, 1672 by 941, 379 KB, four square panels: x 9 to 829 and 843
-to 1663, y 10 to 463 and 477 to 927). Part 1 landed 2026-12-05: its landing run held every check, 70 of 70 in 116 minutes on the GPU. The coldstore page is painted too (kept in `tmp/story/` of the main checkout with its measured panels, for part 3).
+to 1663, y 10 to 463 and 477 to 927). Part 1 landed 2026-12-05: its landing run held every check, 70 of 70 in 116 minutes on the GPU. Part 2 built 2026-12-05 (`7a29af3`): its landing run held 71 of 73 in 123 minutes; `play:nine` and `piece:tipperThrow` failed, each failed 1 of 3 alone, and counted turn about with `main` the tipper's piece failed 1 of 4 on the branch and 3 of 4 on `main` and level nine held 12 of 12 on each (_What is not held_ in `CLAUDE.md`). All six pages are painted (the five after arrival kept in `tmp/story/` of the main checkout with their measured panels, for part 3). The coldstore page is painted too (kept in `tmp/story/` of the main checkout with its measured panels, for part 3).
 
 ## Context
 
