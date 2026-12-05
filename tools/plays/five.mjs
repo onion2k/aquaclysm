@@ -26,6 +26,7 @@
 // It is a set-up and then beats, each begun at a stage of the level (tools/beats.js).
 import { TILE } from '../../src/level.js';
 import { pilotFor } from './pilot.js';
+import { boxesOf } from '../water/boxes.js';
 
 export function setup({ read, byId }) {
   const sensor = (id) => read((id) => Math.round(sluice.sensors[sluice.game.byId[id].slot * 4]), id);
@@ -292,3 +293,7 @@ export const beats = [
     },
   },
 ];
+
+// Where the water of the level is counted (tools/water.mjs): a box round each vessel, then the level in bands of columns
+// (tools/water/boxes.js, plans/meantime.md part 3).
+export const rooms = boxesOf('five', [['west, the first pipe', 0, 40], ['the sump', 41, 79], ['the pump and the wells', 80, 99], ['the trough', 100, 124], ['east, the cistern and the last lift', 125, 179]]);

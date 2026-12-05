@@ -19,6 +19,7 @@
 import { TILE } from '../../src/level.js';
 import { AT } from '../../src/levels/three.js';
 import { pilotFor } from './pilot.js';
+import { boxesOf } from '../water/boxes.js';
 
 const H = 14;
 const W = 10;
@@ -525,3 +526,7 @@ export const beats = [
     },
   },
 ];
+
+// Where the water of the level is counted (tools/water.mjs): a box round each vessel, then the level in bands of columns
+// (tools/water/boxes.js, plans/meantime.md part 3).
+export const rooms = boxesOf('three', [['west, the shafts', 0, 30], ['the fork and the well', 31, 64], ['the fountain and the cistern', 65, 100], ['the tipper', 101, 145], ['east, the far bank', 146, 179]]);
