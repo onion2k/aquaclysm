@@ -20,6 +20,8 @@
 //   --shots dir                                     a picture at each moment worth seeing, at 960x540
 //   --debug                                         the scales and the player through the ride and
 //                                                   the leak, and where water thrown out lies, by tile
+//   K_BUG=near                                      the check's old fault put back: the swings driven by a need 15
+//                                                   under what the scales read apart, which must fail
 //
 // What the pans do to their water: lowered, nothing. Raised, each cell a floor rises into water puts
 // that row of water a cell higher at once (the liquid's rule for a solid that moves onto a
@@ -27,10 +29,20 @@
 // it goes over the rim. So a pan holding water is lifted only in strides, at T.scalesSpeed, which is
 // what threw out least here, and the swings below say how much at a quarter, a half and twice it.
 //
+// Each speed swings the same water: the game and every particle are kept before the first swing and put
+// back before each speed (`sluice.kept`, as a play begun at a stage is). Swung one after another on what
+// the one before left, as they were until 2026-12-05, the slow speeds, which throw out a tenth to a fifth,
+// left the pans reading a difference near the `need` the swings are driven by, and from there the scales
+// do not swing: they hunt a cell or two at a time about where the weights say, or creep the last cells to
+// the stop, which is what threw out a twentieth to a sixth at the tuning's speed in one run in eight on
+// the GPU and three in eleven on the CPU adapter (CLAUDE.md, _What is not held_). So the swings' need is one
+// the pans read twice apart or more (`SWING`), and the check says whether each swing was one.
+//
 // It is not in `npm run check`, which is Node only; `npm run full` runs it.
 import '../../steady.mjs';
 import { mkdirSync } from 'node:fs';
 import { openLab } from '../lab.js';
+import { putBack } from '../../kept/keep.js';
 import { SPEED } from '../../browser.mjs';
 import { POUR, LEAK } from './level.js';
 
@@ -122,6 +134,29 @@ async function stage(id) {
     };
     look();
   });
+  // The game and every particle as they stand, as tools/kept/keep.js keeps a play's stage, for `putBack`.
+  t.keep = async () => {
+    await t.read(() => sluice.pause());
+    try {
+      return await t.read(async () => {
+        const { toBase64 } = await import('/tools/kept/page.js');
+        const snapshot = await sluice.snapshot(true);
+        const k = await sluice.kept.take();
+        return { snapshot, ...k, particles: toBase64(k.particles), sensors: [...k.sensors], seen: [...k.seen], log: JSON.parse(JSON.stringify(sluice.log)), held: sluice.held, weighed: [...sluice.game.byId.scales.weight] };
+      });
+    } finally {
+      await t.read(() => sluice.resume());
+    }
+  };
+  // Put back, with the recorder's notes begun again, since the game's clock has gone back.
+  t.put = async (kept) => {
+    const back = await putBack(t, kept);
+    await t.read(() => {
+      window.__sc.rec = [];
+      window.__sc.last = -1;
+    });
+    return back;
+  };
   t.restart = async () => {
     await t.read(() => {
       sluice.restart();
@@ -183,6 +218,14 @@ async function watch(t, boxes, until, most) {
 // five rows of a pan's floor's worth, each half as dense again as water at rest. It is never found
 // there once the pans stop, which is held at every still look.
 const rowOf = (pan) => 5 * pan.w * 4 * 2 * 1.5;
+
+// The need the swings are driven by, and how many times it the scales must read the pans apart for a swing
+// to be one. Within about 45 particles of their need the scales do not swing, they hunt (the header says
+// what that did): counted on one kept fill reading 323 apart, a need of 280 or less threw out 13 of 873 at
+// the most and 300 threw out 36 to 140; and a swing at a quarter of the tuning's speed takes a hundred or so
+// out of the fuller pan before the swing back. The pour leaves the pans reading 254 to 310 apart at full tilt
+// (20 runs on the GPU).
+const SWING = { need: 80, clear: 2 };
 
 // What a pan's tilt should be for the water counted in each pan, as the rule has it.
 const tiltFor = (l, r, need) => Math.max(0, Math.min(1, 0.5 - (l - r) / (2 * need)));
@@ -301,44 +344,95 @@ async function pour() {
   await t.shoot('scales-both');
 
   // Swung to and fro, at the tuning's speed, slower and faster: the need is changed under them, so
-  // that they go from full tilt to near level and back, and what is thrown out of the pans is counted
-  // once they are still. The player is off on the ledge.
+  // that they go from full tilt to level and back to full tilt, and what is thrown out of the pans is
+  // counted once they are still. The player is off on the ledge.
   // The tanks are shut first, so that what dries anywhere and comes back to its tank stays there
   // and is not poured again, splashing out of the pan it lands in, while the swings are counted.
   console.log('     what moving does to the water in the pans:');
   await t.lamp('leverL', false);
   await t.lamp('leverR', false);
   await t.waitGame(10);
+  // To full tilt first, at the tuning's speed, and left to settle; then the game and its water are kept,
+  // and put back before each speed, so that each swings the same water from the same place and none what
+  // the one before it left (the header says what that did).
+  await t.read((need) => (sluice.game.byId.scales.need = need), SWING.need);
+  // At full tilt and still; and still within a stride of level, where a pan quicker than the weights' smoothing rests.
+  const atTilt = () => sluice.game.byId.scales.moving === false && sluice.game.byId.scales.tilt === 0;
+  const atLevel = () => sluice.game.byId.scales.moving === false && Math.abs(sluice.game.byId.scales.dy) <= sluice.tuning.scalesStride;
+  const tilted = await watch(t, boxes, atTilt, 30);
+  await t.waitGame(6);
+  const filled = await t.keep();
+  const apart = Math.round(filled.weighed[0] - filled.weighed[1]);
+  const swingNeed = process.env.K_BUG === 'near' ? apart - 15 : SWING.need;
   const swing = [];
   for (const v of [SPEED_PX / 4, SPEED_PX / 2, SPEED_PX, SPEED_PX * 2]) {
+    const back = await t.put(filled);
     await t.read((v) => (sluice.tuning.scalesSpeed = v), v);
     const was = await t.tally(boxes);
+    const from = await t.time();
     let solid = 0;
-    for (const need of [200, 100000, 200]) {
+    const rests = [];
+    const came = [];
+    for (const need of [swingNeed, 100000, swingNeed]) {
       const a = await t.tally(boxes);
       await t.read((need) => (sluice.game.byId.scales.need = need), need);
-      const w = await watch(t, boxes, () => sluice.game.byId.scales.moving === false && sluice.game.time > 0, 30);
+      // Waited for at its stop, not for standing still: the pans set off four or five steps after their
+      // need is changed (once what the weights say is a stride away), and a look made before that found them
+      // still and took the swing for done, which on the GPU at four times speed was most looks. The settling
+      // then began with the swing, so a swing at 10 pixels a second was cut off after 40 pixels by the next.
+      const w = await watch(t, boxes, need === 100000 ? atLevel : atTilt, (2 * travel) / v + 10);
       solid = Math.max(solid, w.solid);
+      came.push(w.done);
       // Left to settle before it is swung back, as a pan in play is: water still slopping from one
       // swing is thrown out by the next.
       await t.waitGame(4);
       const b = await t.tally(boxes);
-      if (process.argv.includes('--debug')) console.log(`         need ${need}: left ${a.pans[0]} -> ${b.pans[0]}, right ${a.pans[1]} -> ${b.pans[1]}, dy ${(await t.sc()).dy}`);
+      rests.push((await t.sc()).dy);
+      if (process.argv.includes('--debug')) console.log(`         need ${need}: left ${a.pans[0]} -> ${b.pans[0]}, right ${a.pans[1]} -> ${b.pans[1]}, dy ${rests.at(-1)}`);
     }
     await t.waitGame(3);
     const is = await t.tally(boxes);
     const lost = was.pans[0] + was.pans[1] - is.pans[0] - is.pans[1];
-    swing.push({ v, lost, solid, gone: is.gone, held: was.pans[0] + was.pans[1] });
+    // The way the pans went, a frame at a time: how far in all, how often they turned about, and in how
+    // many goes (a go ends when they have stood half a second). A swing to level and one back, each
+    // straight to its stop, are twice the travel, one turn and two goes; scales that hunt about where
+    // the weights say turn more and go further, and ones that creep the last cells to a stop take more goes.
+    const went = await t.notes(from);
+    let far = 0;
+    let turns = 0;
+    let way = 0;
+    let goes = 0;
+    let moved = -Infinity;
+    for (let i = 1; i < went.length; i++) {
+      const d = went[i].dy - went[i - 1].dy;
+      if (!d) continue;
+      far += Math.abs(d);
+      if (way && Math.sign(d) !== way) turns++;
+      way = Math.sign(d);
+      if (went[i].t - moved > 0.5) goes++;
+      moved = went[i].t;
+    }
+    swing.push({ v, lost, solid, gone: is.gone, held: was.pans[0] + was.pans[1], rests, came, far, turns, goes, same: back.game && back.particles && back.rest });
     if (process.argv.includes('--debug')) console.log('       strays by tile:', await t.strays(boxes));
-    console.log(`       at ${v} pixels a second: ${was.pans[0] + was.pans[1]} in the pans before three swings of ${travel}px, ${is.pans[0] + is.pans[1]} after (${lost} out), at most ${solid} in a solid at once, ${is.gone} gone`);
+    console.log(`       at ${v} pixels a second: ${was.pans[0] + was.pans[1]} in the pans before a swing to level and back (${far}px in ${goes} goes, ${turns} turns, at rest ${rests.join(', ')}px down${came.every(Boolean) ? '' : ', NOT at a stop in time'}), ${is.pans[0] + is.pans[1]} after (${lost} out), at most ${solid} in a solid at once, ${is.gone} gone`);
   }
   await t.read((v) => (sluice.tuning.scalesSpeed = v), SPEED_PX);
   await t.read((need) => (sluice.game.byId.scales.need = need), S.need);
   const mine = swing[2];
+  check(
+    `the swings are driven by a need of ${swingNeed}, and at full tilt the scales read the pans ${SWING.clear} times that apart or more; each speed swings the same water, kept and put back`,
+    tilted.done && apart >= SWING.clear * swingNeed && swing.every((s) => s.same),
+    `${tilted.done ? 'at full tilt' : 'not at full tilt'}, the scales read ${Math.round(filled.weighed[0])} and ${Math.round(filled.weighed[1])}, ${apart} apart; put back the same ${swing.filter((s) => s.same).length} times of ${swing.length}`,
+  );
+  check(
+    `at the tuning's speed the swings are swings: from full tilt to level and back to full tilt, each straight to its stop in one go`,
+    mine.came.every(Boolean) && mine.rests[0] === travel && mine.rests[1] === 0 && mine.rests[2] === travel && mine.turns === 1 && mine.goes === 2 && mine.far === 2 * travel,
+    `${mine.came.every(Boolean) ? 'each came to its stop' : `came to its stop: ${mine.came.join(', ')}`}; at rest ${mine.rests.join(', ')}px down for ${travel}, 0, ${travel}; ${mine.far}px for ${2 * travel}, in ${mine.goes} goes for 2, ${mine.turns} turns for 1`,
+  );
   // Not none: each cell a floor rises into water jolts it, and in twenty runs of these swings and of
   // single rises on the GPU, 20 to 48 pixels a second threw out least, from none to three in a hundred
   // of three swings' water, where 10 threw out four to sixty in a hundred and 80 or more fifteen or so.
-  check(`at the tuning's speed, ${SPEED_PX} pixels a second, the pans swung full tilt to level and back three times throw out four in a hundred of their water or less, and none is lost`, mine.lost <= mine.held * 0.04 && swing.every((s) => s.gone === 0), `${mine.lost} out of ${mine.held}; at a quarter of it ${swing[0].lost}, at a half ${swing[1].lost}, at twice ${swing[3].lost}`);
+  check(`at the tuning's speed, ${SPEED_PX} pixels a second, the pans swung from full tilt to level and back throw out four in a hundred of their water or less, and none is lost`, mine.lost <= mine.held * 0.04 && swing.every((s) => s.gone === 0), `${mine.lost} out of ${mine.held}; at a quarter of it ${swing[0].lost}, at a half ${swing[1].lost}, at twice ${swing[3].lost}`);
   check('no errors on the console', t.errors.length === 0, [...new Set(t.errors)].slice(0, 3).join(' | '));
   await t.close();
 }
