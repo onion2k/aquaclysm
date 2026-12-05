@@ -174,7 +174,7 @@ const RULES = [
   [/^tools\/tall\.mjs$/, () => [], 'a check in Node, which the quick check runs'],
 
   // The page round the game: menus, settings, the loading picture, touch and pad, the panel.
-  [/^index\.html$|^manifest\.json$|^icons\/|^art\/|^src\/(?:hud|shell|settings-screen|help-screen|settings|loading|panel)\.js$/, () => ['page'], 'the page round the game'],
+  [/^index\.html$|^manifest\.json$|^icons\/|^art\/|^src\/(?:hud|shell|settings-screen|help-screen|settings|loading|panel|story|comic)\.js$/, () => ['page'], 'the page round the game'],
   // The ending's climb (plans/ending.md): the curtain's line is held in Node by `tools/sparks.mjs`, which the quick check runs and which
   // so has no name here; what it asks for beside that is the page round it, and the play of the last level, whose end it is.
   [/^src\/curtain\.js$/, () => ['page', 'play:seventeen'], "the ending's curtain"],
@@ -202,7 +202,7 @@ const RULES = [
   [/^tools\/watch\/dry\.mjs$/, () => ['watch'], 'a check, which is run'],
   [/^tools\/kept\/(?:keep|page)\.js$/, () => ['kept', 'plays'], 'keeping a game, which the plays do'],
   [/^tools\/play\.mjs$/, () => ['plays', ...GL_PLAYS.map((id) => `gl:play:${id}`)], 'the tool every play runs in, on either liquid'],
-  [/^tools\/(?:steady|bound|loading|rules|lint|golden|jet|down|slots|sparks|drawn|shapes|help|levels|reach|touched|land)\.m?js$|^tools\/golden\.json$|^tools\/kept\/check\.mjs$|^tools\/wander\/|^tools\/watch\.mjs$|^tools\/watch\//, () => [], 'a check in Node, which the quick check runs'],
+  [/^tools\/(?:steady|bound|loading|rules|lint|golden|jet|down|slots|sparks|drawn|shapes|help|story|levels|reach|touched|land)\.m?js$|^tools\/golden\.json$|^tools\/kept\/check\.mjs$|^tools\/wander\/|^tools\/watch\.mjs$|^tools\/watch\//, () => [], 'a check in Node, which the quick check runs'],
   // The release (plans/installed.md): the worker, the tool that ships it and the page's side of it are held in Node by tools/offline.mjs, in
   // the quick check, and in a real browser, served gzipped from a sub-path, by tools/offline/dry.mjs (`offline`); netlify.toml is read by Netlify alone.
   [/^src\/(?:worker|offline)\.js$|^tools\/ship\.mjs$|^tools\/offline\/dry\.mjs$/, () => ['offline'], 'the release, its worker and the page that keeps itself, in a page'],
