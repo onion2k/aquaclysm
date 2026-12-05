@@ -94,7 +94,7 @@ export const PAGES = [
     id: 'spillway',
     art: 'art/story/spillway.webp',
     size: { w: 1672, h: 941 },
-    after: 'six',
+    before: 'six',
     // hero turns a red valve; water pours from a tank; hero pushes a block at a channel; a waterwheel and a flower.
     panels: [
       {
