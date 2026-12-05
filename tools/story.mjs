@@ -93,7 +93,7 @@ console.log('-- the table of pages');
 }
 
 {
-  const want = [['arrival', 'before', 'one'], ['coldstore', 'before', 'two'], ['spillway', 'after', 'six'], ['glacier', 'before', 'eleven'], ['summit', 'before', 'seventeen'], ['ending', 'after', 'seventeen']];
+  const want = [['arrival', 'before', 'one'], ['coldstore', 'before', 'two'], ['spillway', 'before', 'six'], ['glacier', 'before', 'eleven'], ['summit', 'before', 'seventeen'], ['ending', 'after', 'seventeen']];
   const got = PAGES.map((p) => [p.id, p.before ? 'before' : 'after', p.before ?? p.after]);
   check('the six pages of the plan are in the table, in its order, each at its moment', same(got, want), got.map((g) => g.join(' ')).join(', '));
   check('each has four panels, beats 0.3, 3.6, 6.9 and 10.2, and pulls back at 13.3 and ends at 17.2', PAGES.every((p) => p.panels.length === 4 && same(p.panels.map((q) => q.at), [0.3, 3.6, 6.9, 10.2]) && p.back === 13.3 && p.length === 17.2));
@@ -186,8 +186,8 @@ console.log('-- which page plays when');
   check('onward: the level\'s after page comes first, and then the next level\'s before page', pageOnward('one', 'two', [], made)?.id === 'b' && pageOnward('one', 'two', ['b'], made)?.id === 'c' && pageOnward('one', 'two', ['b', 'c'], made) === null);
   check('onward: with no after page the next level\'s before page plays at once, as it would from the title', pageOnward('three', 'four', [], made)?.id === 'e' && pageOnward('three', 'four', ['e'], made) === null);
   check('onward: nothing where there is none, no next level, or all are seen', pageOnward('three', 'five', [], made) === null && pageOnward('three', null, [], made) === null && pageOnward('two', null, [], made)?.id === 'd' && pageOnward('two', undefined, ['d'], made) === null);
-  check('onward, with the real table: sixteen to seventeen plays summit, one to two plays coldstore, six to seven spillway, and seventeen has none to go on to', pageOnward('sixteen', 'seventeen', [])?.id === 'summit' && pageOnward('one', 'two', ['arrival'])?.id === 'coldstore' && pageOnward('two', 'three', []) === null && pageOnward('six', 'seven', [])?.id === 'spillway' && pageOnward('seventeen', null, [])?.id === 'ending' && pageOnward('sixteen', 'seventeen', ['summit']) === null);
-  check('menu: only the level\'s after page (the ending after seventeen, spillway after six), never a before page', pageFor('after', 'seventeen', [])?.id === 'ending' && pageFor('after', 'two', []) === null && pageFor('after', 'sixteen', []) === null && pageFor('after', 'six', [])?.id === 'spillway' && pageFor('after', 'eleven', []) === null);
+  check('onward, with the real table: sixteen to seventeen plays summit, one to two plays coldstore, five to six spillway, and seventeen has none to go on to', pageOnward('sixteen', 'seventeen', [])?.id === 'summit' && pageOnward('one', 'two', ['arrival'])?.id === 'coldstore' && pageOnward('two', 'three', []) === null && pageOnward('five', 'six', [])?.id === 'spillway' && pageOnward('six', 'seven', []) === null && pageOnward('seventeen', null, [])?.id === 'ending' && pageOnward('sixteen', 'seventeen', ['summit']) === null);
+  check('menu: only the level\'s after page (the ending after seventeen), never a before page', pageFor('after', 'seventeen', [])?.id === 'ending' && pageFor('after', 'two', []) === null && pageFor('after', 'sixteen', []) === null && pageFor('after', 'six', []) === null && pageFor('after', 'eleven', []) === null);
   const seen = ['ending', 'arrival', 'junk', 'glacier'];
   check('the gallery is the pages seen in the table\'s order, with an id that is no page left out', same(galleryOf(seen), ['arrival', 'glacier', 'ending']) && same(galleryOf([]), []) && same(galleryOf(null), []) && same(galleryOf(['summit', 'coldstore'], made), []) );
 }
