@@ -34,6 +34,7 @@
 import { TILE } from '../../src/level.js';
 import { T } from '../../src/tuning.js';
 import { pilotFor } from './pilot.js';
+import { boxesOf } from '../water/boxes.js';
 
 export function setup({ read, teleport, parts, byId }) {
   const gems = parts.filter((p) => p.kind === 'gem');
@@ -409,3 +410,7 @@ export const beats = [
     },
   },
 ];
+
+// Where the water of the level is counted (tools/water.mjs): a box round each vessel, then the level in bands of columns
+// (tools/water/boxes.js, plans/meantime.md part 3).
+export const rooms = boxesOf('four', [['west, the cistern', 0, 37], ['the basin', 38, 64], ['the flood', 65, 83], ['the deep', 84, 99], ['east, the exit', 100, 179]]);

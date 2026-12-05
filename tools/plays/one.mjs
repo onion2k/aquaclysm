@@ -18,6 +18,7 @@
 import { TILE } from '../../src/level.js';
 import { T } from '../../src/tuning.js';
 import { pilotFor } from './pilot.js';
+import { boxesOf } from '../water/boxes.js';
 
 // The burns in the trough: the jet off for half a second and on for a third, sixteen at the most.
 const HOP = { off: 0.5, on: 0.35, most: 16 };
@@ -226,3 +227,7 @@ export const beats = [
     },
   },
 ];
+
+// Where the water of the level is counted (tools/water.mjs): a box round each vessel, then the level in bands of columns
+// (tools/water/boxes.js, plans/meantime.md part 3).
+export const rooms = boxesOf('one', [['west, the bucket and gate', 0, 47], ['the well', 48, 77], ['the lift and the wheel', 78, 111], ['the pit', 112, 145], ['east, the raft and the exit', 146, 179]]);
