@@ -5,6 +5,9 @@
 // and moves half as much with half the motion, that the painting never shows beyond its frame while it moves, that `drawComic` draws once
 // for each panel landed and throws nothing at any moment, any motion or any screen, and what each key, pad button and touch means.
 //
+// and, in the shell (`tell` and `untell`, plans/story.md part 2), that a page is told over the title and the cleared screen and nowhere else, never over the
+// settings, the help or another page, and that while it is up every key, pad button and touch is its own.
+//
 //   node tools/story.mjs               the checks, a few seconds, Node alone
 //
 // It exits non-zero when anything fails, and a check that found nothing to check fails.
@@ -14,6 +17,7 @@ import { fileURLToPath } from 'node:url';
 import { PAGES, STORY, cleanStory, loadStory, noteSeen, pageFor } from '../src/story.js';
 import { COMIC, HOWS, boxOf, comicKey, comicPad, comicTouch, drawComic, finished, openComic, skipToWhole, stage, stepComic, whole, wholeAt } from '../src/comic.js';
 import { EVERY } from '../src/levels/index.js';
+import { createShell } from '../src/shell.js';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 let failed = 0;
@@ -349,6 +353,68 @@ console.log('-- the comic as data');
   const skipped = skipToWhole(half, page, 1);
   check('showing it whole moves the clock to when it is whole, and never back', skipped.whole && skipped.t === wholeAt(page, 1) && skipToWhole(stepComic(o, page, 15, 1), page, 1).t === 15 && comicKey({ ...skipped, t: 1 }, 'Enter') === 'leave');
   check('it ends by itself at its length with motion, and waits for a press without', finished(page, page.length, 1) && !finished(page, page.length - 0.1, 1) && !finished(page, 1e6, 0) && finished(page, page.length, 0.5));
+}
+
+console.log('-- the shell tells a page');
+{
+  const at = {
+    title: () => createShell('title', 3, 0),
+    cleared: () => {
+      const s = createShell('title', 3, 0);
+      s.start();
+      s.clear();
+      return s;
+    },
+    playing: () => {
+      const s = createShell('title', 3, 0);
+      s.start();
+      return s;
+    },
+    paused: () => {
+      const s = createShell('title', 3, 0);
+      s.start();
+      s.pause();
+      return s;
+    },
+    curtain: () => {
+      const s = createShell('title', 3, 0);
+      s.start();
+      s.curtain();
+      return s;
+    },
+  };
+  const told = Object.fromEntries(Object.entries(at).map(([name, make]) => [name, make().tell('arrival', 'start')]));
+  check('a page is told on the title and on the cleared screen', told.title === true && told.cleared === true, JSON.stringify(told));
+  check('and not in play, on the pause or in the curtain', told.playing === false && told.paused === false && told.curtain === false, JSON.stringify(told));
+  const s = at.title();
+  check('it is no state of the shell: the state stays what it was, and the page is plain data with what brought it up', s.tell('arrival', 'start') && s.state === 'title' && s.comic.id === 'arrival' && s.comic.then === 'start' && s.comic.t === 0 && s.comic.whole === false);
+  check('a second page is not told over the first', s.tell('arrival', 'start') === false);
+  check('a page that is not in the table is not told, and nothing is opened', createShell().tell('nope') === false && createShell().tell(undefined) === false && createShell().comic === null);
+  check('a made-up table is the caller\'s to hand in', createShell().tell('x', null, { pages: [{ ...PAGES[0], id: 'x' }] }) === true);
+  check('with motion still it opens whole', (() => { const t = createShell(); t.tell('arrival', null, { motion: 0 }); return t.comic.whole === true; })());
+  const o = at.title();
+  o.screen();
+  check('it is not told over the settings', o.tell('arrival') === false && o.comic === null);
+  const h = at.title();
+  h.guide();
+  check('nor over the help', h.tell('arrival') === false && h.comic === null);
+  const c = at.title();
+  c.tell('arrival', 'start');
+  check('over a page the settings and the help do not open', c.screen() === false && c.guide() === false && c.settings === null && c.help === null);
+  // While it is up the keys, pad and touches are its own.
+  c.comic.t = 1;
+  check('every key is its own: Enter goes on, Escape leaves, and the title’s and the pause’s keys are nothing', c.key('Enter') === 'whole' && c.key('Escape') === 'leave' && c.key('KeyO') === null && c.key('KeyH') === null && c.key('KeyR') === null && c.key('KeyP') === null && c.key('ArrowDown') === null && c.key('KeyM') === 'mute');
+  check('and so is a pad’s: A goes on, B leaves, start and select and LB are nothing', c.pad('a') === 'whole' && c.pad('b') === 'leave' && c.pad('start') === null && c.pad('select') === null && c.pad('lb') === null);
+  check('and a touch: SKIP leaves, the page goes on, a level’s button is nothing', c.touch({ comic: 'skip' }) === 'leave' && c.touch({ comic: 'page' }) === 'whole' && c.touch({ level: 0 }) === null && c.touch('screen') === null && c.touch({ settings: 'open' }) === null);
+  check('and nothing answers in its first moments', (() => { const g = at.title(); g.tell('arrival'); return g.key('Enter') === null && g.pad('a') === null && g.touch({ comic: 'skip' }) === null; })());
+  check('leaving it is `untell`, which says whether there was one, and the title is as it was', c.untell() === true && c.comic === null && c.untell() === false && c.state === 'title' && c.key('KeyO') === 'settings' && c.key('Enter') === 'start');
+  const d = at.cleared();
+  d.tell('arrival', 'onward');
+  check('on the cleared screen it holds the cleared screen’s keys too', d.state === 'cleared' && d.comic.then === 'onward' && (d.comic.t = 1) && d.key('KeyR') === null && d.key('KeyN') === null && d.touch('next') === null && d.touch('menu') === null);
+  const e = at.title();
+  e.tell('arrival', 'start');
+  e.start();
+  check('a change of state clears it (`to`)', e.state === 'playing' && e.comic === null);
 }
 
 if (!failed) console.log('\nthe story holds');

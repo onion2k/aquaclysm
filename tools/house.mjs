@@ -740,7 +740,7 @@ console.log('-- the loading picture');
     });
     check('it is the user\'s file as it is, 1672 by 941, at a relative address, covering the frame', img.w === 1672 && img.h === 941 && img.src === 'art/title.webp' && img.alt === '' && img.fit === 'cover' && img.events === 'none', JSON.stringify(img));
     check('it is not drawn pixelated, as the game\'s canvases are', img.rendering !== 'pixelated' && img.rendering !== 'crisp-edges', img.rendering);
-    check('it sits in the frame after the screen and before the message', img.parent === 'frame' && img.before === 'screen' && img.after === 'msg', `${img.before}, loading, ${img.after}`);
+    check('it sits in the frame after the comic canvas (which follows the screen) and before the message', img.parent === 'frame' && img.before === 'comic' && img.after === 'msg', `${img.before}, loading, ${img.after}`);
     const type = await read(async () => (await fetch('art/title.webp')).headers.get('content-type'));
     check('it is served as image/webp', type === 'image/webp', type);
     const over = await read(() => {
@@ -1091,7 +1091,7 @@ console.log('-- two levels, with a made-up second one in the registry');
   const fresh = async (search) => {
     const url = new URL(page.url());
     // The title's picture is held no time, as open() holds it: it would take the first key.
-    url.search = `${search}&hold=0`;
+    url.search = `${search}&hold=0&story=0`;
     await page.goto(url.href);
     await page.waitForFunction(() => window.sluice, null, { timeout: 20000 });
   };
@@ -1240,7 +1240,7 @@ console.log('-- the title with one, three and eight levels, made up for the chec
     await page.route('**/src/levels/index.js', (route) => route.fulfill({ contentType: 'text/javascript', body: served }));
     const fresh = async (search = '?dry&quality=2') => {
       const url = new URL(page.url());
-      url.search = `${search}&hold=0`;
+      url.search = `${search}&hold=0&story=0`;
       await page.goto(url.href);
       await page.waitForFunction(() => window.sluice, null, { timeout: 20000 });
       await page.waitForTimeout(300);
@@ -1410,7 +1410,7 @@ console.log('-- what has been found, kept and shown on the title');
   const fresh = async (search) => {
     const url = new URL(page.url());
     // The title's picture is held no time, as open() holds it: it would take the first key.
-    url.search = `${search}&hold=0`;
+    url.search = `${search}&hold=0&story=0`;
     await page.goto(url.href);
     await page.waitForFunction(() => window.sluice, null, { timeout: 20000 });
     await page.waitForTimeout(400);
@@ -1613,7 +1613,7 @@ console.log('-- the menus, by click and by key, on a desk');
   await last.page.route('**/src/levels/index.js', (route) => route.fulfill({ contentType: 'text/javascript', body: servedLast }));
   {
     const url = new URL(last.page.url());
-    url.search = `?dry&quality=2&hold=0&level=${lastId}`;
+    url.search = `?dry&quality=2&hold=0&story=0&level=${lastId}`;
     await last.page.goto(url.href);
     await last.page.waitForFunction(() => window.sluice, null, { timeout: 20000 });
   }

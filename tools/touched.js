@@ -47,6 +47,7 @@ const PAGE = {
   fault: 'fault.mjs',
   help: 'help/dry.mjs',
   hints: 'hints/dry.mjs',
+  story: 'story/dry.mjs',
 };
 const tool = (file, ...args) => ({ file: `tools/${file}`, args });
 // A check run with the liquid on WebGL2 (plans/webgl.md): the same tool, with `SLUICE_GL` in its environment, which `open()` reads.
@@ -195,6 +196,8 @@ const RULES = [
   [/^tools\/(house|settings|phone|pad|pilot|panel|hear|liquid|lens|fault)\.mjs$/, (m) => [m[1]], 'a check, which is run'],
   [/^tools\/help\/dry\.mjs$/, () => ['help'], 'a check, which is run'],
   [/^tools\/hints\/dry\.mjs$/, () => ['hints'], 'a check, which is run'],
+  // The story's page (plans/story.md part 2): its check in a page, dry, with no GPU. The pages, the staging and the shell it is told by are the page round the game, which asks for every page tool, this one among them.
+  [/^tools\/story\/dry\.mjs$/, () => ['story'], 'a check, which is run'],
   // What a hint draws on the readouts' canvas (plans/hints.md): the page round the game, and its own check in a page.
   [/^src\/hint-screen\.js$/, () => ['page', 'hints'], 'what a hint draws'],
   [/^tools\/hints\.mjs$/, () => [], 'a check in Node, which the quick check runs'],

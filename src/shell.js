@@ -7,6 +7,8 @@
 import { EFFECTS } from './effects/index.js';
 import { openScreen, screenKey, screenTouch } from './settings-screen.js';
 import { openHelp, helpKey, helpPad, helpTouch } from './help-screen.js';
+import { PAGES as STORY_PAGES } from './story.js';
+import { openComic, comicKey, comicPad, comicTouch } from './comic.js';
 
 export const SHELL = {
   // How long the cleared screen stands before its buttons or keys are taken, in
@@ -167,6 +169,7 @@ export function createShell(state = 'title', levels = 1, chosen = 0, open = null
     s.since = 0;
     s.settings = null;
     s.help = null;
+    s.comic = null;
     s.focus = 'grid';
     return true;
   };
@@ -188,6 +191,7 @@ export function createShell(state = 'title', levels = 1, chosen = 0, open = null
   // What a key asks for. The settings screen is told of every key, a Shift too, since one may be
   // given to a control.
   const answer = (code) => {
+    if (s.comic) return comicKey(s.comic, code);
     if (s.help) return helpKey(s.help, code);
     if (s.settings) return screenKey(s.settings, code);
     if (QUIET.test(code)) return null;
@@ -325,13 +329,27 @@ export function createShell(state = 'title', levels = 1, chosen = 0, open = null
     // stays what it was, so the game stays paused behind it and the title stays alive, and leaving
     // it is going back to that. `screen` opens it and `unscreen` leaves it.
     settings: null,
-    screen: () => (s.state === 'title' || s.state === 'paused') && !s.settings && !s.help && !!(s.settings = openScreen(s.state, s.keyed || !coarse)),
+    screen: () => (s.state === 'title' || s.state === 'paused') && !s.settings && !s.help && !s.comic && !!(s.settings = openScreen(s.state, s.keyed || !coarse)),
     unscreen: () => !!s.settings && !(s.settings = null),
     // The help screen, open over the title or the pause, or null, as the settings screen is, and never over it or it over the help: the state stays what it
     // was, and leaving it is going back to that. `guide` opens it and `unguide` leaves it. It remembers nothing: it opens at the first page.
     help: null,
-    guide: () => (s.state === 'title' || s.state === 'paused') && !s.settings && !s.help && !!(s.help = openHelp(s.state)),
+    guide: () => (s.state === 'title' || s.state === 'paused') && !s.settings && !s.help && !s.comic && !!(s.help = openHelp(s.state)),
     unguide: () => !!s.help && !(s.help = null),
+    // A page of the story (plans/story.md), open over the title or the cleared screen, or null: a painted comic page, `{ id, t, then, list, index,
+    // whole }` as `openComic` in src/comic.js makes it. It is no state of the shell, as the settings and the help are none: the state stays what it was
+    // under it, and it is never told over the settings or the help, nor over another page, nor in play, on the pause or in the curtain. `then` is what
+    // brought it up (`'start'`, and later `'onward'`, `'menu'` or null), which the page does when it is left; `tell` opens it and `untell` leaves it, and
+    // the page steps its clock (`stepComic`), which the shell does not. Where it is open every key, pad button and touch is asked of it first. `to`
+    // clears it. `pages` is the table (a check may hand in a made-up one) and `motion` the share of motion shown (0 opens it whole).
+    comic: null,
+    tell(id, then = null, { list = null, motion = 1, pages = STORY_PAGES } = {}) {
+      const page = pages.find((p) => p.id === id);
+      if (!page || !(s.state === 'title' || s.state === 'cleared') || s.settings || s.help || s.comic) return false;
+      s.comic = openComic(page, { then, list, motion });
+      return true;
+    },
+    untell: () => !!s.comic && !(s.comic = null),
     // Whether the cleared screen has stood long enough for its buttons to be taken.
     get ready() {
       return (s.state !== 'cleared' && s.state !== 'curtain') || s.since >= SHELL.clearedHold;
@@ -362,6 +380,7 @@ export function createShell(state = 'title', levels = 1, chosen = 0, open = null
     // B or Y is MENU. Select opens the settings where O would and LB the help where H would, and in play it asks for the hint ('hint'). In play RB marks a moment ('note') and the other buttons are controls,
     // not the shell's.
     pad(button) {
+      if (s.comic) return comicPad(s.comic, button);
       if (s.help) return helpPad(s.help, button);
       if (s.settings) {
         // While a control waits for a key, B or Start stops it waiting and nothing else does anything:
@@ -389,6 +408,7 @@ export function createShell(state = 'title', levels = 1, chosen = 0, open = null
     // chooses it first, with `choose`, so the answer is for the level touched. While the settings
     // screen is open, a touch means what it says (`screenTouch`).
     touch(on) {
+      if (s.comic) return comicTouch(s.comic, on);
       if (s.help) return helpTouch(s.help, on);
       if (s.settings) return screenTouch(s.settings, on);
       const st = s.state;

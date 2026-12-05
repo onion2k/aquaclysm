@@ -13,7 +13,7 @@
     "look": "node tools/look.mjs",
     "hear": "node tools/hear.mjs",
     "land": "node tools/land.mjs",
-    "full": "npm run -s check && node tools/house.mjs && node tools/settings.mjs && node tools/phone.mjs && node tools/pad.mjs && node tools/help/dry.mjs && node tools/hints/dry.mjs && node tools/kept/dry.mjs && node tools/watch/dry.mjs && node tools/offline/dry.mjs && node tools/fault.mjs && node tools/pilot.mjs && node tools/panel.mjs && node tools/hear.mjs && node tools/liquid.mjs && node tools/mixing.mjs && node tools/lens.mjs && for f in tools/kinds/*/liquid.mjs; do [ -e \"$f\" ] || continue; echo \"-- $f\"; node \"$f\" || exit 1; done && node tools/tall/liquid.mjs && node tools/play.mjs",
+    "full": "npm run -s check && node tools/house.mjs && node tools/settings.mjs && node tools/phone.mjs && node tools/pad.mjs && node tools/help/dry.mjs && node tools/hints/dry.mjs && node tools/story/dry.mjs && node tools/kept/dry.mjs && node tools/watch/dry.mjs && node tools/offline/dry.mjs && node tools/fault.mjs && node tools/pilot.mjs && node tools/panel.mjs && node tools/hear.mjs && node tools/liquid.mjs && node tools/mixing.mjs && node tools/lens.mjs && for f in tools/kinds/*/liquid.mjs; do [ -e \"$f\" ] || continue; echo \"-- $f\"; node \"$f\" || exit 1; done && node tools/tall/liquid.mjs && node tools/play.mjs",
     "perf": "node tools/perf.mjs"
   }
 }

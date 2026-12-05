@@ -60,6 +60,11 @@
       #frame canvas[hidden] {
         display: none;
       }
+      /* A painted comic page (plans/story.md), over the game in the frame. It is a painting, not pixel art, so it is drawn smooth, and its
+         backing is the frame's size in device pixels (src/main.js), which no other canvas can show it sharper than. */
+      #frame #comic {
+        image-rendering: auto;
+      }
       /* The title's picture, over the frame until the game has drawn its first frame and the
          picture has been seen a moment (src/loading.js). It is a picture, not pixel art, so it is
          drawn smooth; the message after it is over it. */
@@ -284,6 +289,7 @@
       <canvas id="front" width="480" height="270"></canvas>
       <canvas id="hud" width="480" height="270"></canvas>
       <canvas id="screen" width="960" height="540" hidden></canvas>
+      <canvas id="comic" width="960" height="540" hidden></canvas>
       <img id="loading" src="art/title.webp" alt="" />
       <div id="msg" hidden></div>
     </div>
