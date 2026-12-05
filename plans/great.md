@@ -1,6 +1,6 @@
 # Great: the road from a good level to a great game
 
-State: building, part 23 of 23.
+State: done, 2026-12-05 (`plans/meantime.md`, part 5): every box is ticked or handed on. The last, the phone pass, is built as far as it can be without a phone; what needs one is `plans/installed.md` part 5, the user's, and the frame times a phone gives are recorded since `plans/meantime.md` part 1.
 
 Brought up to date on 2026-11-27 (`plans/finale.md`, part W): sixteen levels are on `main`, so the two boxes for faster levels and for levels four to ten are ticked, each with what it leaves. The phone pass is the one box open, and it waits on the user and a phone (`plans/installed.md` part 5). The paragraph below is as it was read on 2026-11-18.
 
@@ -123,7 +123,7 @@ rule lives in one file. This pass makes room.
 - [x] Comfort and access: reduced motion, states told by shape as well as colour, a
   gamepad, keys that can be changed. (14)
 - [x] Sound (11): the user heard it on 2026-11-12 and said it is good as it is. Nothing is to be done to it but give new things their sounds.
-- [ ] A phone pass: buttons, buzz, performance, and how to get it onto a real phone. (15) The user will test on a phone later and is not available for it during this phase: build what can be built without one, and leave what needs one written down for them.
+- [x] (Handed on 2026-12-05: what is left needs a phone, and is `plans/installed.md` part 5, the user's.) A phone pass: buttons, buzz, performance, and how to get it onto a real phone. (15) The user will test on a phone later and is not available for it during this phase: build what can be built without one, and leave what needs one written down for them.
 
 ## For later, from the user
 
