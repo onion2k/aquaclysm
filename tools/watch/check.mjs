@@ -1052,6 +1052,47 @@ const within = (v, to, by) => Math.abs(v - to) <= by;
   check('fault: an end that is not a name the recorder has is still refused', !!cleanRecording(bad).refused, J(Object.keys(cleanRecording(bad))));
 }
 
+// Hints: a mark named `hint` (a room's hint came on offer) or `hinted` (the player asked for it) is said under its run as a note is, in step order, and
+// counted at the head of the report; it is numbered nowhere, drawn nowhere, and moves no finding.
+{
+  const A = { x: 300, y: 200 };
+  const lines = (r, re) => r.text.split('\n').filter((l) => re.test(l));
+  const one = await rep(made('one').at(A.x, A.y).stand(5).mark('hint').stand(3).mark('hinted').stand(1).end('restart'));
+  check('hints: one offered and asked is said as two lines under its run, with the time, the stage and the place', J(lines(one, /HINT/)) === J(['  HINT offered at 0:05, in "start", (300, 200)', '  HINT asked at 0:08, in "start", (300, 200)']), one.text);
+  check('hints: the head of the report counts them', /^1 hint offered, 1 asked for\.$/m.test(one.text), one.text.split('\n').slice(0, 4).join(' | '));
+  const never = await rep(made('one').at(A.x, A.y).stand(5).mark('hint').stand(1).end('restart'));
+  check('hints: offered and never asked is one line and "0 asked for"', J(lines(never, /HINT/)) === J(['  HINT offered at 0:05, in "start", (300, 200)']) && /^1 hint offered, 0 asked for\.$/m.test(never.text), never.text);
+  const two = await rep(gate(made('one')).at(A.x, A.y).stand(4).mark('hint').at(V2.x, V2.y).stand(4).mark('hinted').stand(2).mark('hint').stand(1).end('restart'));
+  const tl = lines(two, /HINT/);
+  check('hints: two rooms offered in one run are said in step order, each in the stage it was in, and the place of its step', tl.length === 3 && /^ *HINT offered at 0:04, in "gate open", \(300, 200\)$/.test(tl[0]) && new RegExp(`^ *HINT asked at 0:08, in "gate open", by valve2 \\(${V2.x}, ${V2.y}\\)$`).test(tl[1]) && /^ *HINT offered at 0:10, in "gate open", by valve2/.test(tl[2]) && /^2 hints offered, 1 asked for\.$/m.test(two.text), two.text);
+  const rs = await rep(made('one').at(A.x, A.y).stand(5).mark('hint').stand(1).end('restart').again().at(A.x, A.y).stand(3).mark('hinted').stand(1).end('restart'));
+  check('hints: a `hinted` in a second run is said under that run, and the session counts both', rs.runs[0].read.hints.length === 1 && rs.runs[1].read.hints.length === 1 && rs.runs[1].read.hints[0].what === 'hinted' && /^ *HINT asked at 0:03, in "start", \(300, 200\)$/m.test(rs.text) && /^1 hint offered, 1 asked for\.$/m.test(rs.text), rs.text);
+  const nh = await rep(made('one').at(A.x, A.y).stand(5).mark('note').stand(1).end('restart'));
+  check('hints: none at all says nothing of hints', !/HINT|hint/i.test(nh.text) && nh.runs[0].read.hints.length === 0, nh.text);
+  // With notes and errors among them: the hint lines sit in step order, and with them taken out the report is the one without the marks.
+  const mix = await rep(made('one').at(A.x, A.y).stand(2).mark('note').stand(2).mark('hint').stand(2).mark('error').stand(1).mark('hinted').stand(1).end('restart'));
+  const bare = await rep(made('one').at(A.x, A.y).stand(2).mark('note').stand(4).mark('error').stand(2).end('restart'));
+  const order = mix.text.split('\n').filter((l) => /NOTE|HINT|ERROR/.test(l)).map((l) => l.trim().split(' ')[0]);
+  check('hints: among notes and errors the lines go in step order', J(order) === J(['NOTE', 'HINT', 'ERROR', 'HINT']), mix.text);
+  const strip = (t) => t.split('\n').filter((l) => !/HINT|hint/.test(l)).join('\n').replace(/Session [^\n]*\n/, '');
+  check('hints: with the hint lines taken out the report is what it was without the marks, findings and all', strip(mix.text) === strip(bare.text) && J(mix.runs[0].found.map((f) => f.kind)) === J(bare.runs[0].found.map((f) => f.kind)), strip(mix.text) + '\n---\n' + strip(bare.text));
+  check('hints: the marks are numbered nowhere and the picture is not asked', mix.runs[0].read.notes.length === 1 && mix.runs[0].read.errors.length === 1 && !('n' in mix.runs[0].read.hints[0]));
+  for (const name of ['v1', 'v1-place', 'v1-tall']) {
+    const got = cleanRecording(JSON.parse(readFileSync(new URL(`./corpus/${name}.json`, import.meta.url), 'utf8')));
+    let ok = !!got.recording;
+    let text = '';
+    try {
+      const per = await analyse(got.recording);
+      text = say(got.recording, per);
+      ok = ok && per.every((l) => l.runs.every((x) => x.read.hints?.length === 0)) && !/HINT|hint/.test(text);
+    } catch (err) {
+      ok = false;
+      text = err.stack;
+    }
+    check(`hints: the corpus ${name} reads through the report as before, with no hint in it`, ok, text.slice(0, 200));
+  }
+}
+
 if (ran < 185) check(`doing nothing is a failure: ${ran} checks ran, and 185 are the least`, false);
 console.log(failed ? '\n' + failed + ' FAILED' : '\nall held');
 process.exit(failed ? 1 : 0);

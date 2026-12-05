@@ -15,6 +15,8 @@ const LIGHTS = {
 };
 
 export default {
+  // The middle of the top of its plate.
+  mark: (t) => ({ x: (t.x + t.w / 2) * TILE, y: t.y * TILE }),
   knobs: { lights: LIGHTS },
   depth: 30,
   // The states a player must tell apart, for tools/shapes.mjs: up and pressed.

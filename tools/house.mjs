@@ -137,7 +137,7 @@ console.log('-- the shell, stepped by hand');
   s.start();
   check('playing: Escape and P pause, R restarts, an arrow does nothing to the shell', s.key('Escape') === 'pause' && s.key('KeyP') === 'pause' && s.key('KeyR') === 'restart' && s.key('ArrowLeft') === null);
   check('playing: a touch on the screen does nothing, on the pause button pauses', s.touch('screen') === null && s.touch('pause') === 'pause');
-  check('playing: B and a pad\'s RB answer note, and the other pad buttons not named so do not', s.key('KeyB') === 'note' && s.pad('rb') === 'note' && s.pad('lb') === null && s.touch('note') === null);
+  check('playing: B and a pad\'s RB answer note, and LB and H ask for the hint, and the other pad buttons not named so do not', s.key('KeyB') === 'note' && s.pad('rb') === 'note' && s.pad('lb') === 'hint' && s.key('KeyH') === 'hint' && s.touch({ hint: true }) === 'hint' && s.touch('note') === null);
   s.pause();
   check('paused: Escape, P and Enter go on, R restarts, Q goes to the menu, and other keys do nothing', s.key('Escape') === 'resume' && s.key('KeyP') === 'resume' && s.key('Enter') === 'resume' && s.key('KeyR') === 'restart' && s.key('KeyQ') === 'menu' && s.key('Space') === null && s.key('KeyX') === null);
   check('paused: B and RB answer nothing', s.key('KeyB') === null && s.pad('rb') === null);
@@ -1053,11 +1053,11 @@ console.log('-- the panel hook');
     const rules = game.ruleKnobs();
     return {
       keys: Object.keys(k).sort().join(),
-      same: k.game === t.T && k.sparks === fx.FX && k.camera === cam.CAM && k.curtain === cur.CURTAIN && k.lights === lights.LIGHTS && k.sound === sound.S && k.picture === draw.DRAW && k.lens === post.P && k.game === sluice.tuning,
+      same: k.game === t.T && k.sparks === fx.FX && k.camera === cam.CAM && k.curtain === cur.CURTAIN && k.hint === (await import('/src/hints.js')).HINT && k.lights === lights.LIGHTS && k.sound === sound.S && k.picture === draw.DRAW && k.lens === post.P && k.game === sluice.tuning,
       rules: Object.keys(k.rules ?? {}).join() === Object.keys(rules).join() && Object.keys(rules).every((n) => k.rules[n] === rules[n]) && k.rules.magnet === gem.MAGNET,
     };
   });
-  check('it is handed the knobs, each the one object at the top of its module, and the rules\' own', knobs.same && knobs.rules && knobs.keys === 'camera,curtain,game,lens,lights,picture,rules,sound,sparks', knobs.keys);
+  check('it is handed the knobs, each the one object at the top of its module, and the rules\' own', knobs.same && knobs.rules && knobs.keys === 'camera,curtain,game,hint,lens,lights,picture,rules,sound,sparks', knobs.keys);
   await page.keyboard.press('Space');
   await tool.waitGame(0.5);
   const a = await read(() => ({ ...window.__panel?.arg?.stats }));

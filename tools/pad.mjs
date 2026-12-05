@@ -16,7 +16,8 @@
 //     and A; the pause by A or B (on), X (restart) and Y (the menu); the cleared screen by A (next),
 //     X (again) and B (the menu); the settings screen by the d-pad, A and B; and Select opens the settings
 //   - LB opens the help on the title and on the pause, the d-pad turns its pages (held at the first), B leaves it for
-//     the screen it came from with the game's clock where it was, and LB in play does nothing
+//     the screen it came from with the game's clock where it was, and LB in play, with no hint on offer, does nothing (on offer it asks for
+//     the hint: tools/hints/dry.mjs holds that with a stand-in pad, after the 90 seconds it waits for)
 //   - the first press on a pad is the first touch, which may start the sound
 //   - the pad rumbles for what a phone buzzes for, by the motion setting, and not at all with still
 //
@@ -310,7 +311,7 @@ console.log('-- the screens, by pad');
   s = await at();
   check('B goes back to the title, which is not started', !s.settings.open && s.state === 'title' && s.settings.sound === 'on');
   // The help: LB opens it where H would, the d-pad turns its pages, B leaves it.
-  const help = () => read(() => ({ ...sluice.help, state: sluice.shell.state, chosen: sluice.title.chosen, time: sluice.game.time, held: ['left', 'right', 'jet', 'down', 'place'].filter((k) => sluice.held[k]).join('+') || 'nothing' }));
+  const help = () => read(() => ({ ...sluice.help, state: sluice.shell.state, chosen: sluice.title.chosen, time: sluice.game.time, asked: sluice.hint?.asked ?? false, held: ['left', 'right', 'jet', 'down', 'place'].filter((k) => sluice.held[k]).join('+') || 'nothing' }));
   await tap(LB);
   let h = await help();
   check('LB on the title opens the help at its first page, over the title, and starts nothing', h.open && h.page === 0 && h.from === 'title' && h.state === 'title', JSON.stringify(h));
@@ -351,7 +352,7 @@ console.log('-- the screens, by pad');
   await tool.waitGame(0.6);
   await tap(LB);
   h = await help();
-  check('LB in play does nothing: no help, still playing, nothing held', !h.open && h.state === 'playing' && h.held === 'nothing', JSON.stringify(h));
+  check('LB in play, with no hint on offer, does nothing: no help, no hint asked, still playing, nothing held', !h.open && h.state === 'playing' && h.held === 'nothing' && h.asked === false, JSON.stringify(h));
   await tap(START);
   const stoodAt = (await help()).time;
   await tap(LB);

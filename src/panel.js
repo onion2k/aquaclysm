@@ -34,6 +34,7 @@ export const FILES = {
   sparks: { file: 'src/fx.js', name: 'FX' },
   camera: { file: 'src/camera.js', name: 'CAM' },
   curtain: { file: 'src/curtain.js', name: 'CURTAIN' },
+  hint: { file: 'src/hints.js', name: 'HINT' },
   lights: { file: 'src/lights.js', name: 'LIGHTS' },
   lens: { file: 'src/postlook.js', name: 'P' },
   sound: { file: 'src/sound.js', name: 'S' },

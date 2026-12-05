@@ -262,13 +262,14 @@ export const CHAPTERS = [
         covers: ['pit'],
       },
       {
+        // A hint is offered after `HINT.after` seconds of play in one room (src/hints.js) and is asked for by H, a pad's LB or a tap on its plate (src/shell.js).
         // R restarts in play; the pad pauses with Start and restarts from the pause with X; a phone has II to pause and RESTART on the pause
         // (`src/shell.js`, `index.html`). Water comes back to its tank in every level but a scored one (`returns`, `spilled`).
         say: 'STUCK?',
         words: {
-          keys: ['R STARTS THE LEVEL AGAIN. P OR ESC PAUSES.', 'WATER THAT DRAINS AWAY COMES BACK TO ITS TANK, EXCEPT IN BONUS LEVELS.'],
-          pad: ['START PAUSES. IN THE PAUSE, X STARTS THE LEVEL AGAIN.', 'WATER THAT DRAINS AWAY COMES BACK TO ITS TANK, EXCEPT IN BONUS LEVELS.'],
-          thumbs: ['TAP II TO PAUSE. THEN TAP RESTART TO START THE LEVEL AGAIN.', 'WATER THAT DRAINS AWAY COMES BACK TO ITS TANK, EXCEPT IN BONUS LEVELS.'],
+          keys: ['R STARTS THE LEVEL AGAIN. P OR ESC PAUSES.', 'WATER THAT DRAINS AWAY COMES BACK TO ITS TANK, EXCEPT IN BONUS LEVELS.', 'IF A ROOM KEEPS YOU A WHILE, A HINT IS OFFERED: PRESS H TO SEE IT.'],
+          pad: ['START PAUSES. IN THE PAUSE, X STARTS THE LEVEL AGAIN.', 'WATER THAT DRAINS AWAY COMES BACK TO ITS TANK, EXCEPT IN BONUS LEVELS.', 'IF A ROOM KEEPS YOU A WHILE, A HINT IS OFFERED: PRESS LB TO SEE IT.'],
+          thumbs: ['TAP II TO PAUSE. THEN TAP RESTART TO START THE LEVEL AGAIN.', 'WATER THAT DRAINS AWAY COMES BACK TO ITS TANK, EXCEPT IN BONUS LEVELS.', 'IF A ROOM KEEPS YOU A WHILE, A HINT IS OFFERED: TAP HINT TO SEE IT.'],
         },
         lesson: null,
         covers: [],
@@ -305,3 +306,36 @@ export function drawLesson(ctx, name, x, y, clock, controls, touch) {
 
 // The words of an entry as the player is playing: the list of lines it has, or the one of this way (keys, pad or thumbs).
 export const wordsOf = (entry, show) => (Array.isArray(entry.words) ? entry.words : (entry.words[show] ?? entry.words.keys));
+
+// A kind whose hint is another entry of the guide than the one that covers it, by that entry's `say`: where a kind's own entry would mislead a
+// player who is stuck in a room (a `pit` is the bonus levels' jar in the guide, and a room's pit wants FLOATING). Part 3 of plans/hints.md fills it.
+// A kind mapped to `null` is never a derived step of a hint (it has no entry for one): a stage's own `hint` may still name it, with a `show`.
+export const HINT_AS = {
+  // A pit in the main run is water the player floats up or crosses, which FLOATING says; the bonus levels' jar is a vessel, a scored one, and its levels write
+  // their steps by hand (a pit is never one of them), so BONUS LEVELS is the pit's entry in the help alone.
+  pit: 'FLOATING',
+  // A pipe only carries: the player works the valve that feeds it and the vessel it fills, never the pipe, and a pipe's `out` is a share of a flow that
+  // some plays never bring to its bar. It is no derived step; a stage that wants one names it.
+  pipe: null,
+};
+
+// The entry whose `say` is this, with its chapter's place: `{ chapter, entry }`, or null for a name that is none.
+export function entryBySay(say) {
+  for (const [chapter, c] of CHAPTERS.entries()) {
+    const entry = c.entries.find((e) => e.say === say);
+    if (entry) return { chapter, entry };
+  }
+  return null;
+}
+
+// The entry a hint shows for a part of this kind: the one `show` names, else the one `HINT_AS` names for the kind, else the one whose
+// `covers` holds the kind. `{ chapter, entry }`, or null for a kind that is silent or in none (a hint then points and says nothing).
+export function entryFor(kind, show, as = HINT_AS) {
+  if (show) return entryBySay(show);
+  if (Object.hasOwn(as, kind)) return as[kind] ? entryBySay(as[kind]) : null;
+  for (const [chapter, c] of CHAPTERS.entries()) {
+    const entry = c.entries.find((e) => (e.covers ?? []).includes(kind));
+    if (entry) return { chapter, entry };
+  }
+  return null;
+}

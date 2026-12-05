@@ -98,6 +98,20 @@ if (from) {
   check('the particles put back are the particles kept', back.particles, `${from.kept.count} particles`);
   check('and the inlets, the splits and the log of events with them', back.rest);
 }
+// The hints (plans/hints.md, criterion 9): every step the hints name is done by this play, none passed over, in the order they name them. A step
+// passed is one done after a later one, or one whose reading never came; each beat is asked, and the win asks that every step but the way out was done.
+// A play begun `--from` a kept state has not done the earlier steps in this run, and says so as skipped.
+const stepName = (s) => `${s.room}: ${s.id}${s.at ? '@' + s.at.join(',') : ''}`;
+const told = new Set();
+const hintsAsked = async (when) => {
+  if (from) return;
+  const [h, ever] = await game.read(() => [sluice.hint, sluice.hintEver]);
+  if (!h) return check(`hints: after ${when}, the room's hints are there`, false, 'sluice.hint is null');
+  // Each step passed over is said once, at the beat it was first seen in.
+  const out = ever.at.filter((i) => !told.has(i)).map((i) => (told.add(i), stepName(ever.steps[i])));
+  check(`hints: after ${when}, no step has been passed over`, out.length === 0, out.length ? `passed over at some step of the play: ${out.join(' | ')}; room "${h.room}", step ${h.step?.id}` : `room "${h.room}", ${h.done.length} of ${h.steps.length} steps done`);
+};
+if (from) console.log('skipped: the hints are not asked of a play begun from a kept state (the steps before it were not done by this run)');
 const wall = () => `${(performance.now() / 1000).toFixed(1)}s by the wall`;
 await runBeats(play, kit, {
   from: from?.at ?? 0,
@@ -106,11 +120,25 @@ await runBeats(play, kit, {
     const k = await keep(game, { id, stage: beat.stage, beat: i, digest, dir, mode, speed, level });
     console.log(`  kept "${beat.stage}" at ${k.at.toFixed(1)}s of the game: ${k.file}, ${(k.bytes / 1024).toFixed(0)} KB, ${k.count} particles`);
   },
-  after: async (i, beat) => console.log(`-- the beat begun at "${beat.stage}" is done: ${wall()}, ${(await game.gameTime()).toFixed(1)}s of the game`),
+  after: async (i, beat) => {
+    console.log(`-- the beat begun at "${beat.stage}" is done: ${wall()}, ${(await game.gameTime()).toFixed(1)}s of the game`);
+    await hintsAsked(`the beat begun at "${beat.stage}"`);
+  },
 });
 const clock = await game.read(() => ({ won: sluice.game.won, at: sluice.game.wonAt, time: sluice.game.time }));
 console.log(`the run's clock: ${clock.won ? `won at ${clock.at.toFixed(1)}s` : `not won, ${clock.time.toFixed(1)}s`} of the game, in ${(performance.now() / 1000).toFixed(0)}s by the wall at speed ${speed}`);
 
+if (!from) {
+  const won = await game.read(() => sluice.hintWon);
+  if (!won) check('hints: the win was kept (sluice.hintWon)', false, 'null: the level was not won, or its hints did not exist');
+  else {
+    const doneAt = new Set(won.doneAt);
+    const missed = won.steps.flatMap((s, i) => (s.how === 'end' || doneAt.has(i) ? [] : [stepName(s)]));
+    check('hints: every step but the way out was done by the play', missed.length === 0, missed.length ? `not done: ${missed.join(' | ')}` : `${doneAt.size} of ${won.steps.length} steps done`);
+    check('hints: and none was passed over at any step of the play', won.everAt.length === 0, won.everAt.map((i) => stepName(won.steps[i])).join(' | '));
+    if (won.everAt.length || missed.length) console.log(`  the steps in the order the play did them: ${won.order.map(([i, t]) => `${stepName(won.steps[i])} ${t}s`).join(' > ')}`);
+  }
+}
 check('no errors on the console', game.errors.length === 0, [...new Set(game.errors)].slice(0, 5).join(' | '));
 if (recordings) {
   // The last post is asked for where the run ended; the page is left open until it has landed.

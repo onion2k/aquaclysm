@@ -56,8 +56,8 @@ const slider = (id) => at(`#sluice-panel input[type=range][data-for="${id}"]`);
 const resetOf = (id) => at(`#sluice-panel [data-reset="${id}"]`);
 const live = (id) =>
   read(async (id) => {
-    const mods = { game: 'tuning', sparks: 'fx', camera: 'camera', lights: 'lights', lens: 'post', sound: 'sound', picture: 'draw' };
-    const names = { game: 'T', sparks: 'FX', camera: 'CAM', lights: 'LIGHTS', lens: 'P', sound: 'S', picture: 'DRAW' };
+    const mods = { game: 'tuning', sparks: 'fx', camera: 'camera', hint: 'hints', lights: 'lights', lens: 'post', sound: 'sound', picture: 'draw' };
+    const names = { game: 'T', sparks: 'FX', camera: 'CAM', hint: 'HINT', lights: 'LIGHTS', lens: 'P', sound: 'S', picture: 'DRAW' };
     const [mod, ...path] = id.split('.');
     let v = mod === 'rules' ? (await import('/src/game.js')).ruleKnobs() : (await import(`/src/${mods[mod]}.js`))[names[mod]];
     for (const p of path) v = v[p];
@@ -96,7 +96,7 @@ console.log('-- every number, listed');
   // row of numbers is one number for each place in it, and an object reached by two paths is
   // counted under both.
   const got = await read(async () => {
-    const files = { game: ['tuning', 'T'], sparks: ['fx', 'FX'], camera: ['camera', 'CAM'], curtain: ['curtain', 'CURTAIN'], lights: ['lights', 'LIGHTS'], lens: ['post', 'P'], sound: ['sound', 'S'], picture: ['draw', 'DRAW'] };
+    const files = { game: ['tuning', 'T'], sparks: ['fx', 'FX'], camera: ['camera', 'CAM'], curtain: ['curtain', 'CURTAIN'], hint: ['hints', 'HINT'], lights: ['lights', 'LIGHTS'], lens: ['post', 'P'], sound: ['sound', 'S'], picture: ['draw', 'DRAW'] };
     const want = [];
     const walk = (v, path) => {
       if (typeof v === 'number') want.push(path);
@@ -124,6 +124,15 @@ console.log('-- every number, listed');
   const rules = ['rules.heat.near', 'rules.heat.cool', 'rules.tip.full', 'rules.tip.lean.2', 'rules.swing.swing', 'rules.gifts.twin.fuelSeconds', 'rules.magnet.reach', 'rules.pickup.reach'];
   const listed = await read(() => [...document.querySelectorAll('#sluice-panel input[type=number][data-path^="rules."]')].map((el) => el.dataset.path));
   check('the rules lend their numbers to a group of their own: the melting, the tipper, the flap, the gifts, the magnet', rules.every((id) => listed.includes(id)), `${listed.length} of them`);
+}
+
+console.log("-- the hint's numbers (plans/hints.md, part 2b)");
+{
+  const ids = ['hint.after', 'hint.cardFor', 'hint.fade', 'hint.pulse', 'hint.pulseRate', 'hint.bob', 'hint.bobRate'];
+  const listed = await read(() => [...document.querySelectorAll('#sluice-panel input[type=number][data-path^="hint."]')].map((el) => el.dataset.path));
+  check('the hint\'s numbers are listed', ids.every((id) => listed.includes(id)), `${listed.length} of them`);
+  await (await box('hint.cardFor')).fill('7');
+  check('typing 7 for hint.cardFor sets the live HINT.cardFor at once, and its reset puts it back', (await live('hint.cardFor')) === 7 && ((await (await resetOf('hint.cardFor')).click(), await live('hint.cardFor')) === 12));
 }
 
 console.log('-- a rule\'s number changes the live rule');

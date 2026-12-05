@@ -30,6 +30,12 @@
 //                        level's entry: the larger lamp the lever's line of lamps runs to, so that what
 //                        a lever changes is seen to be it. A part a lever drives must give one, which
 //                        tools/kinds/lever.mjs holds of every real level.
+//   mark(part)           where a hint's marker stands, { x, y } in level pixels: the top middle of what the
+//                        player sees of the part as it is now (a raft's deck, a crate, a pan of the scales,
+//                        a vessel's mouth or rim, a vine's foot, a pipe's mouth). Asked of the live part, so a
+//                        moving one reads where it is. Written for a kind a hint may point at whose rule has no
+//                        `box` (a rule's `box` is where the player touches it and is read by the game's touch);
+//                        `whereOf` in where.js (no kind, so not listed here) gives the mark, else the rule's box. src/hints.js is handed it.
 //   rod: false           a part whose box in tiles is no valve's place in pixels: a tank it opens draws no rod to it
 //                        (`place.rods`).
 //   wiredFrom(part)      the ids of the parts it answers beside its `from`, asked of the level's entry:

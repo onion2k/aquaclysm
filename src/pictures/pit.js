@@ -12,6 +12,8 @@ function flood(p, k) {
 }
 
 export default {
+  // The middle of the top of its box.
+  mark: (p) => ({ x: (p.x + p.w / 2) * TILE, y: p.y * TILE }),
   depth: 74,
   // The states a player must tell apart, for tools/shapes.mjs: how deep it is flooded, which is
   // told by the liquid itself against the staff, so each state says where the water stands.

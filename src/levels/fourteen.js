@@ -390,14 +390,14 @@ function stages(gems) {
   const W5 = [...W4, 'valve5', 'tank5', 'tipper5', 'scales5'];
   return [
     { name: 'start', worked: [], reach: ['valve1', r1, ...at(0)], not: [r2, r3, r4, foot, hall, terrace, 'exit', ...later(0)] },
-    { name: 'the first lift ridden', worked: W1, reach: [r2, 'valve2', ...at(1)], not: [r3, r4, foot, hall, terrace, 'exit', ...later(1)] },
+    { name: 'the first lift ridden', hint: [{ id: 'valve1' }, { id: 'well1', share: 0.5 }], worked: W1, reach: [r2, 'valve2', ...at(1)], not: [r3, r4, foot, hall, terrace, 'exit', ...later(1)] },
     { name: 'the raft ridden', worked: W2, reach: [r3, 'valve3', ...at(2)], not: [r4, foot, hall, terrace, 'exit', ...later(2)] },
-    { name: "the tipper's lift ridden", worked: W3, reach: [r4, ...at(3)], not: [foot, hall, terrace, 'exit', ...later(3)] },
+    { name: "the tipper's lift ridden", hint: [{ id: 'valve3' }, { id: 'tipper3' }, { id: 'well3', share: 0.1 }, { id: 'valve4' }], worked: W3, reach: [r4, ...at(3)], not: [foot, hall, terrace, 'exit', ...later(3)] },
     { name: 'the golden gem', aside: true, worked: W2, reach: gems.filter((m) => m.gold).map((m) => m.id), not: [] },
-    { name: 'the fountain running', worked: W4, reach: [foot, hall, 'valve5', ...at(4)], not: [terrace, 'exit', ...later(4)] },
+    { name: 'the fountain running', hint: [{ id: 'wheelY4' }, { id: 'fountain' }, { id: 'wheel4' }], worked: W4, reach: [foot, hall, 'valve5', ...at(4)], not: [terrace, 'exit', ...later(4)] },
     { name: 'the pan risen', worked: W5, from: { x: 52.5 * TILE - 5, y: (TOP + 4) * TILE - T.playerH }, reach: [terrace, 'exit', ...at(5)], not: [] },
     // A player who was not on the pan when it rose, in the hall under it with the pan up: in by the hatch, down the pit, and out by its corridor and the lift up through the terrace.
-    { name: "the pit's way up", worked: [...W5, 'valve4', 'lift5'], from: { x: 49 * TILE + 1, y: R * TILE - T.playerH }, reach: [terrace, 'exit', ...at(5)], not: [] },
+    { name: "the pit's way up", hint: [], worked: [...W5, 'valve4', 'lift5'], from: { x: 49 * TILE + 1, y: R * TILE - T.playerH }, reach: [terrace, 'exit', ...at(5)], not: [] },
   ];
 }
 

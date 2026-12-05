@@ -19,7 +19,7 @@
 //     beside the panel, or on a level's button under it, does nothing
 //   - R, P, Q and O with it open start, restart, unpause and open nothing, and Enter and Space leave it and do no more
 //   - from the pause it opens as from the title, and leaving it by BACK, Escape, H or Enter goes back to the pause, not resumed, with
-//     `game.time` where it was; H in play is nothing
+//     `game.time` where it was; H in play, with no hint on offer, is nothing
 //   - the page raised no error
 //
 // And it says what a frame of the help costs in the page: the readouts' time round a frame (the hook is the readouts' own first act, the
@@ -286,7 +286,7 @@ async function checks() {
   check('Escape on the pause itself goes on', s.shell === 'playing' && !s.open, JSON.stringify(s));
   await key(tool, 'KeyH');
   s = await state(tool);
-  check('H in play is nothing', s.shell === 'playing' && !s.open && s.page === null && s.body === '', JSON.stringify(s));
+  check('H in play, with no hint on offer, is nothing', s.shell === 'playing' && !s.open && s.page === null && s.body === '', JSON.stringify(s));
   check('no errors', tool.errors.length === 0, tool.errors.join(' | '));
   await tool.close();
 }

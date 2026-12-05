@@ -138,6 +138,8 @@ const passing = (p) => (p.out ?? 0) > SHOWN;
 const turning = (p) => (p.drive ?? 0) > 0;
 
 export default {
+  // The middle of the top of its mouth, where the water must come.
+  mark: (p) => ({ x: (p.mouth.x + p.mouth.w / 2) * TILE, y: p.mouth.y * TILE }),
   knobs: { lights: LIGHTS, picture: DRAW },
   depth: 5,
   // The states a player must tell apart, for tools/shapes.mjs: water seen running in its glass or

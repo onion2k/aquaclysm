@@ -94,6 +94,8 @@ const pivotOf = (t) => ({ x: ((t.side ?? 1) < 0 ? t.x : t.x + t.w) * TILE, y: (t
 const lampOf = (t) => ({ x: ((t.side ?? 1) < 0 ? t.x + t.w + 1 : t.x - 1) * TILE, y: (t.y + t.h / 2) * TILE });
 
 export default {
+  // The middle of its mouth as it stands upright.
+  mark: (t) => ({ x: (t.x + t.w / 2) * TILE, y: t.y * TILE }),
   knobs: { lights: LIGHTS },
   depth: 55,
   // The bearing block the pin turns in, bolted to the wall under the pivot, and the lamp's bracket.

@@ -494,11 +494,11 @@ function stages(gems) {
     // its hatch on the upper floor.
     { name: 'the golden shaft', aside: true, worked: [...PUMPED, 'goldWater'], from: byShaft, reach: [goldShaft, ...at(7)], not: [farFloor] },
     // Beat 3: the trough full, searched from the lift's top: across it to the far floor.
-    { name: 'the loop closed', worked: FLOATED, from: liftTop, reach: [farFloor, 'lever3', ...at(3)], not: [pastDoor, goldShaft, ...later(3)] },
+    { name: 'the loop closed', hint: [], worked: FLOATED, from: liftTop, reach: [farFloor, 'lever3', ...at(3)], not: [pastDoor, goldShaft, ...later(3)] },
     // Beat 4: the water sent on, the wheel wound and the door open: down the drop to the gate.
     { name: 'the door open', worked: [...SENT, 'wheel4'], from: farEnd, reach: [pastDoor, ...at(4)], not: [pastGate, topRoom, ...later(4)] },
     { name: 'the gate open', worked: [...SENT, 'wheel4', 'bucket4'], from: dropFoot, reach: [pastGate, ...at(5)], not: [topRoom, 'exit'] },
-    { name: 'the last lift', worked: [...SENT, 'wheel4', 'bucket4', 'well4'], from: lastFloor, reach: [topRoom, 'exit', ...at(6)], not: [] },
+    { name: 'the last lift', hint: [{ id: 'well4', share: 0.5 }], worked: [...SENT, 'wheel4', 'bucket4', 'well4'], from: lastFloor, reach: [topRoom, 'exit', ...at(6)], not: [] },
   ];
 }
 

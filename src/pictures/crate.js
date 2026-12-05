@@ -19,6 +19,8 @@ const BODY = [
 const KEY = { P: C.plum, Y: C.yellow, O: C.orange, R: C.red };
 
 export default {
+  // The middle of its top, where it is now.
+  mark: (c) => ({ x: Math.round(c.x + c.w / 2), y: Math.round(c.y) }),
   depth: 95,
   back(ctx, c, game, view) {
     const x = snap(c.x);

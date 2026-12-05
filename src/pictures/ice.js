@@ -3,7 +3,7 @@
 // where water is frozen in it, with a glint cut here and there across it and bubbles caught in
 // the wet; and where the flame is on it, a sheen of water, a warm glow, and cracks. All of it is drawn from the field's own cells, so
 // a hole melted in it is a hole in the picture. Its rule is in `src/parts/ice.js`.
-import { CELL } from '../level.js';
+import { CELL, TILE } from '../level.js';
 import { C, LIQUID, see } from '../palette.js';
 import { hash, seen, runs, outline } from './common.js';
 import rule from '../parts/ice.js';
@@ -171,6 +171,8 @@ function heat(ctx, f) {
 }
 
 export default {
+  // The middle of the top of the box it was made in.
+  mark: (i) => ({ x: (i.x + i.w / 2) * TILE, y: i.y * TILE }),
   knobs: { lights: LIGHTS },
   // In front of the liquid and the tiles, over the water frozen in it, which the liquid does not
   // draw while it is held; and under the player and the gems, which may be seen through it.
