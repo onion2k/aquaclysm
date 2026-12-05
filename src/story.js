@@ -63,7 +63,7 @@ export const PAGES = [
     id: 'coldstore',
     art: 'art/story/coldstore.webp',
     size: { w: 1672, h: 941 },
-    after: 'two',
+    before: 'two',
     // the twin burner and the magnet found.
     panels: [
       {
@@ -125,7 +125,7 @@ export const PAGES = [
     id: 'glacier',
     art: 'art/story/glacier.webp',
     size: { w: 1672, h: 941 },
-    after: 'eleven',
+    before: 'eleven',
     // hero at an ice wall; a glowing ember on a plinth; hero walks a melted tunnel; a lamplit hall with water.
     panels: [
       {

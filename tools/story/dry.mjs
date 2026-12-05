@@ -358,54 +358,54 @@ const hidden = (tool) => tool.read(() => document.getElementById('comic').hidden
 
 // A page left by NEXT, by MENU and not by AGAIN, and never again; and a before page of the level NEXT goes on to.
 async function after() {
-  // Level two: coldstore is its page. NEXT tells it over the cleared screen, and level three then plays.
-  const a = await title({ level: 'two' });
+  // Level six: spillway is its page. NEXT tells it over the cleared screen, and level seven then plays.
+  const a = await title({ level: 'six' });
   try {
     await tool_start(a);
-    check('level two is won, and the painting of its page was fetched as it was won', (await win(a)) && (await painted(a, 'coldstore')) && (await a.read(() => sluice.story.ready.includes('coldstore'))), JSON.stringify(await story(a)));
+    check('level six is won, and the painting of its page was fetched as it was won', (await win(a)) && (await painted(a, 'spillway')) && (await a.read(() => sluice.story.ready.includes('spillway'))), JSON.stringify(await story(a)));
     const before = await story(a);
     check('the cleared screen tells nothing by itself: no page, `#comic` hidden', !before.open && before.shell === 'cleared' && (await hidden(a)));
     await key(a, 'Enter');
     const s = await story(a);
-    check('NEXT (Enter) tells `coldstore` first, over the cleared screen, the level still two, what was pressed kept to carry on with', s.open && s.id === 'coldstore' && s.then === 'onward' && s.shell === 'cleared' && s.level === 'two' && !(await hidden(a)), JSON.stringify(s));
+    check('NEXT (Enter) tells `spillway` first, over the cleared screen, the level still two, what was pressed kept to carry on with', s.open && s.id === 'spillway' && s.then === 'onward' && s.shell === 'cleared' && s.level === 'six' && !(await hidden(a)), JSON.stringify(s));
     await key(a, 'Enter');
     check('a press inside the guard does nothing: it is still up, not whole', (await story(a)).open && !(await story(a)).whole);
     await waitShell(a, COMIC.guard + 0.2);
     await key(a, 'Enter');
-    check('Enter then shows it whole, and the level has not gone on', (await story(a)).whole && (await story(a)).level === 'two' && (await story(a)).shell === 'cleared');
+    check('Enter then shows it whole, and the level has not gone on', (await story(a)).whole && (await story(a)).level === 'six' && (await story(a)).shell === 'cleared');
     await key(a, 'Enter');
     await until(a, () => sluice.shell.state === 'playing');
     const g = await story(a);
-    check('Enter again leaves it and carries on with NEXT: level three plays, the page is shut and seen', !g.open && g.shell === 'playing' && g.level === 'three' && g.seen.includes('coldstore') && (await hidden(a)) && JSON.parse(await stored(a)).seen.includes('coldstore'), JSON.stringify(g));
+    check('Enter again leaves it and carries on with NEXT: level seven plays, the page is shut and seen', !g.open && g.shell === 'playing' && g.level === 'seven' && g.seen.includes('spillway') && (await hidden(a)) && JSON.parse(await stored(a)).seen.includes('spillway'), JSON.stringify(g));
     noErrors('NEXT', a);
   } finally {
     await a.close();
   }
   // AGAIN tells nothing; MENU tells it, and goes to the title after; and then neither does.
-  const b = await title({ level: 'two' });
+  const b = await title({ level: 'six' });
   try {
     await tool_start(b);
     await win(b);
-    await painted(b, 'coldstore');
+    await painted(b, 'spillway');
     await key(b, 'KeyR');
     await until(b, () => sluice.shell.state === 'playing');
     const r = await story(b);
-    check('AGAIN (R) tells no page: the level plays again at once, nothing seen', !r.open && r.shell === 'playing' && r.level === 'two' && r.seen.length === 0 && (await hidden(b)), JSON.stringify(r));
+    check('AGAIN (R) tells no page: the level plays again at once, nothing seen', !r.open && r.shell === 'playing' && r.level === 'six' && r.seen.length === 0 && (await hidden(b)), JSON.stringify(r));
     await win(b);
     await key(b, 'Escape');
     const m = await story(b);
-    check('MENU (Escape) tells it, with MENU to carry on with, the cleared screen still behind it', m.open && m.id === 'coldstore' && m.then === 'menu' && m.shell === 'cleared', JSON.stringify(m));
+    check('MENU (Escape) tells it, with MENU to carry on with, the cleared screen still behind it', m.open && m.id === 'spillway' && m.then === 'menu' && m.shell === 'cleared', JSON.stringify(m));
     await waitShell(b, COMIC.guard + 0.2);
     await key(b, 'Escape');
     await until(b, () => sluice.shell.state === 'title');
     const t = await story(b);
-    check('leaving it carries on to the title, the level left chosen, and it is seen', !t.open && t.shell === 'title' && t.level === 'two' && t.seen.includes('coldstore'), JSON.stringify(t));
+    check('leaving it carries on to the title, the level left chosen, and it is seen', !t.open && t.shell === 'title' && t.level === 'six' && t.seen.includes('spillway'), JSON.stringify(t));
     await tool_start(b);
     await win(b);
     await key(b, 'Enter');
     await until(b, () => sluice.shell.state === 'playing');
     const n = await story(b);
-    check('seen, it is not told on NEXT either: level three plays at once', !n.open && n.shell === 'playing' && n.level === 'three', JSON.stringify(n));
+    check('seen, it is not told on NEXT either: level seven plays at once', !n.open && n.shell === 'playing' && n.level === 'seven', JSON.stringify(n));
     noErrors('AGAIN, MENU', b);
   } finally {
     await b.close();

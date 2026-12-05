@@ -29,9 +29,9 @@ A page is one entry of a table and one image. A page plays **before** a level is
 | id | plays | subject (the user's to paint and to change) |
 |---|---|---|
 | `arrival` | before `one` | the hero comes to the silent works |
-| `coldstore` | after `two` | the twin burner and the magnet, found (both are in level two) |
+| `coldstore` | before `two` | the twin burner and the magnet, waiting in level two (moved from after it, 2026-12-05: the user, "the player has collected the tools in it already") |
 | `spillway` | after `six` | the first water runs down the tall works (fills the nine levels with no gift) |
-| `glacier` | after `eleven` | the ember, found |
+| `glacier` | before `eleven` | the ember, waiting in level eleven (moved with coldstore) |
 | `summit` | before `seventeen` | the foot of the last tower |
 | `ending` | after `seventeen` | the great valve thrown, water reaches the land below |
 
