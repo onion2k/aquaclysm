@@ -423,7 +423,11 @@ The user plays, and says a level is hard in a sentence. What they meant is read 
    **A hint is two marks,** `hint` when a room's hint first comes on offer in a run and `hinted` each time the player asks for it (`plans/hints.md`). The report says each under its run in
    step order with the notes and errors, unnumbered and whether or not its stage is long (`HINT offered at 2:13, in "<stage>", by valve2 (504, 280)`, `HINT asked at 2:20, ...`), and at its
    head how many were offered and asked for; they are not on the picture, and which part the hint named is not recorded.
-6. **A play can be recorded too:** `node tools/play.mjs --gpu --level <id> --record <dir>`, for
+6. **Frame times are recorded too** (`plans/meantime.md`, 2026-12-05): each run keeps how long its frames of play took, as counts
+   (`frames` on the run, the adapter in `facts.adapter`), and the report says the middle and the 95th frame and the share slower than
+   30 a second under the run. A phone that plays from this Mac's server over HTTPS is how a phone's frame rate is read: the live site
+   keeps no recordings, and the user chose, 2026-12-05, not to collect testers' sessions from it.
+7. **A play can be recorded too:** `node tools/play.mjs --gpu --level <id> --record <dir>`, for
    what a clean run of a level reads like beside the user's.
 
 ## Edge cases

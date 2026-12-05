@@ -7,6 +7,8 @@
 // the recorder gives back what happened is held in Node by tools/watch/check.mjs, and the server's
 // by tools/watch/server.mjs. In the full check:
 //
+// And the frames a run of play took are in it (`frames`, plans/meantime.md part 1).
+//
 //   node tools/watch/dry.mjs
 import '../steady.mjs';
 import { open } from '../browser.mjs';
@@ -167,6 +169,12 @@ try {
   const quietRun = r?.runs[0];
   check('and the file has the run, with no pause, restart or quit in it', !!quietRun && quietRun.marks.length === 0 && quietRun.end === undefined && r.runs.length === 1, `${quietRun?.samples.length / 7} samples, ${marks(quietRun).join()}`);
   check('and the samples are thirty seconds of play at ten a second, about', !!quietRun && quietRun.samples.length / 7 >= 290, `${quietRun?.samples.length / 7}`);
+  // Its frames (plans/meantime.md, part 1): counted while it was played. This page runs at four times speed, so a frame runs up to twelve
+  // steps, which the recorder keeps in its last bucket (three or more): the frames are as many as the steps sampled need at twelve a frame.
+  const fr = quietRun?.frames;
+  const total = (list) => list?.reduce((x, y) => x + y, 0) ?? 0;
+  const sampled = (quietRun?.samples.length ?? 0) / 7;
+  check('and its frames are counted, by time, steps and tier alike, as many as its steps need', !!fr && total(fr.ms) === total(fr.steps) && total(fr.ms) === total(fr.tiers) && total(fr.ms) >= ((sampled - 1) * 6) / 12 && fr.steps[0] < total(fr.ms) / 10, fr ? `${total(fr.ms)} frames, ${fr.steps.join('/')} by steps, ${sampled} samples` : 'no frames');
   check('no errors on that page either', !b.errors.length, b.errors.slice(0, 3).join(' | '));
 
   // A phone, by thumb.
