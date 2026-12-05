@@ -195,6 +195,9 @@ const RULES = [
   [/^tools\/(house|settings|phone|pad|pilot|panel|hear|liquid|lens|fault)\.mjs$/, (m) => [m[1]], 'a check, which is run'],
   [/^tools\/help\/dry\.mjs$/, () => ['help'], 'a check, which is run'],
   [/^tools\/hints\/dry\.mjs$/, () => ['hints'], 'a check, which is run'],
+  // What a hint draws on the readouts' canvas (plans/hints.md): the page round the game, and its own check in a page.
+  [/^src\/hint-screen\.js$/, () => ['page', 'hints'], 'what a hint draws'],
+  [/^tools\/hints\.mjs$/, () => [], 'a check in Node, which the quick check runs'],
   // What the page does with a thing that went wrong (plans/harden.md, part 4): the rule is held in Node by tools/fault.mjs, which is the page check as well, and the message
   // is index.html's and src/main.js's; the shell's frame and the phone are what it is shown on.
   [/^src\/fault\.js$/, () => ['fault', 'house', 'phone'], 'what the page does with a fault'],
