@@ -1,6 +1,6 @@
 # Hints: a room that has kept a player too long offers to say what it wants
 
-State: agreed 2026-12-04, building. Built on the branch `hints`, cut from `main` at `73cdc84`; the parts' boxes
+State: landed 2026-12-05, but for part 5, which is the user's. Built on the branch `hints`, cut from `main` at `73cdc84`; the parts' boxes
 are ticked here as each one's checks go green.
 
 ## Context
@@ -186,7 +186,7 @@ files and the guide, part 2 the page).
 - [x] **3. The levels.** The table read level by level against each play and header; `hint` written for the ten
       bonus levels and wherever the table is wrong (the `pit`s, Junction); criterion 9 in `tools/play.mjs`. Proved
       by every play on the GPU, each wrong hint found listed in the plan with what was done.
-- [ ] **4. Written down and landed.** The watch report's lines and its check; `CLAUDE.md` (layout, test API, edge
+- [x] **4. Written down and landed.** The watch report's lines and its check; `CLAUDE.md` (layout, test API, edge
       cases, what is not held), `AGENTS.md`; `npm run land` green; merged and pushed; the live site read.
 - [ ] **5. The user's.** They play, or watch a new player, and press B where a hint is wrong or no help; the notes
       are read and each becomes a `hint` on its stage.
@@ -223,6 +223,23 @@ it was 8 long and 10 wide, so its three corners were alike and its longest side 
 axis within 15 degrees, a quarter as long again as wide or more, narrow at the front and wide at the back): 1.54 as long as wide at the least and 5
 degrees off at the most, where the old shape read 0.88 and 90 and fails it. The chevron over a place that is in view is as it was (it points
 straight down, where a triangle's base is level). The stills of part 2b had only shown an arrow that pointed along the edge it stood on.
+
+## As landed (2026-12-05)
+
+Two landing runs, each the quick check and every other check there is (89; `src/hint-screen.js` and `tools/hints.mjs` were not known to
+`tools/touched.js`, which now knows them, and what runs for this change is the same with the two lines as without).
+
+- **The first, of `18c7470`** (143 min 14 s): 89 stages of 90 held and one failed, `kind:scales`, at "the pans swung full tilt to level and back
+  three times throw out four in a hundred of their water or less" (86 out of 719), the check `CLAUDE.md` lists as unsteady under _What is not
+  held_. Another session's landing run waited for this one and began as it ended, so it ran alone.
+- **That check alone on the GPU, turn about, `--only pour`, eight runs each:** the hints branch held 7 of 8 (45 out of 680 in the one that failed;
+  0, 0, 12, 0, 0, 0, 0 in the others) and `main` at `73cdc84`, without the hints, 7 of 8 (53 out of 802; 1, 0, 2, 0, 0, 3, 9). So it fails as
+  often without this change as with it. Of this change only five lines are near it, a `mark` in `src/pictures/scales.js` that is called when a
+  hint is asked for, which that check never does. No cause was looked for.
+- **`main` moved** (the story's part 1, `75996d7`) and was merged in: `CLAUDE.md` and `package.json` had both sides adding lines, and both are kept.
+- **The second, of `e14e472`, the merged branch** (141 min 48 s): all 90 held, `kind:scales` with 0 out of 716.
+- **`node tools/perf.mjs` on the GPU,** once: every scene at every tier within the budget, 16.7 ms a frame, which says only that a frame fits;
+  its minute is level one with no hint asked for, so it is the cost of the rule and not of a card.
 
 ## Not in this plan
 

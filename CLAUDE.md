@@ -1356,7 +1356,8 @@ baseline or a tolerance. Each was seen to fail with a bug put back.
   was mended: the failure of 2026-11-22 is not made to happen again, and which of the four it was is not known. No count here was made on a machine with nothing else on the GPU for all of it.
   **The scales' swings are unsteady too, and are not mended:** "the pans swung full tilt to level and back three times throw out four in a hundred of their water or less" failed in the landing run of 2026-11-27 (90 out of 678)
   and in one of 2026-11-18 (65 of 787). Alone on the GPU that day the branch that landed held 3 of 5 (95 and 39 out in the two that failed) and then, turn about with `main`, 10 of 10 beside `main`'s 15 of 15 in all (none over 8 out).
-  No cause is known; `plans/finale.md` has the count.
+  No cause is known; `plans/finale.md` has the count. **It failed again in a landing run of 2026-12-05** (the hints', 86 out of 719) and held in the next (0 of 716); alone on the GPU between them, turn about, that branch held 7 of 8 (45 of 680 out)
+  and `main` at `73cdc84` 7 of 8 (53 of 802 out), every other run 12 out or fewer: about one run in eight on either, which is more often than the count of 2026-11-27 saw. `plans/hints.md` has the runs.
 - **The crate's check on the liquid failed the slow machine in two places, and both were the check's.** The full check of 2026-11-28 was the first to run the trough's half on the CPU adapter
   (it was written after the full check of 2026-11-21). **"It stays on the plate with a stream running over it for 60 seconds of the game: the plate down in every frame"** read 294 of 302 frames, and
   299 of 302 run again alone. Traced: 276 of 302, the crate afloat throughout and going between y 436.9 and 442.9 (it rests at 442), the plate up and its board shut for about a second once. That
