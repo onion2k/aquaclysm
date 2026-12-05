@@ -8,6 +8,7 @@
 // What only a phone can say is written for the user at the end of plans/finish.md.
 //
 //   node tools/phone.mjs                   the checks, about a minute
+//   node tools/phone.mjs --only story      the story's section alone (a page's SKIP plate, the title's STORY plate, the gallery's BACK and arrows)
 //   node tools/phone.mjs --shots tmp/phone  and pictures of play (the down button showing), the
 //                                          title, pause and the portrait card, at both sizes
 //
@@ -32,6 +33,9 @@
 //     screen (from the title and from the pause, and with its controls line and list once a key is
 //     pressed), the pause and the cleared screen, measured as its target: 48 pixels each way at the
 //     least, inside the safe area, and none over another
+//   - the story (plans/story.md): a page's SKIP plate, the title's STORY plate (only once a page is seen, to the right of HELP, its target meeting HELP's and never over it)
+//     and the gallery's BACK and two arrows, at both sizes and each notch, every one 48 CSS pixels each way at the least, inside the safe area and over no other,
+//     each worked by thumb
 //   - ten made-up levels on the title: six at once, paged by its arrows, and a stroke turning nothing
 //   - one page with the liquid and the post pass on (the CPU adapter, which waits for a slot): a
 //     real tap on a level's button starts it, and on NEXT plays the next level
@@ -188,6 +192,70 @@ const targetBox = async (tool, test) => {
   const t = (await drawnTargets(tool.read)).find(test);
   return t && toScreen(frame, k, t);
 };
+
+console.log('-- the story: its page, its STORY plate and its gallery, at both sizes, with a notch on either side or none');
+{
+  const KEY = 'sluice.story.v1';
+  for (const size of SIZES) {
+    for (const [side, inset] of Object.entries(SIDES)) {
+      const where = `${size.width}x${size.height}${side === 'none' ? '' : `, notch ${side}`}`;
+      const tool = await phone(size, { title: true });
+      const { page, read } = tool;
+      // Nothing seen: no STORY plate. Then three pages seen (kept in no order), the page read again.
+      await insets(page, inset);
+      await page.waitForTimeout(500);
+      safeNow = { x: inset.left, y: inset.top, right: size.width - inset.right, bottom: size.height - inset.bottom };
+      check(`${where}: with no page seen the title has no STORY plate`, !(await targetBox(tool, (t) => t.on?.story === 'open')));
+      await read((k) => localStorage.setItem(k, JSON.stringify({ v: 1, seen: ['ending', 'arrival', 'coldstore'] })), KEY);
+      await page.reload();
+      await page.waitForFunction(() => window.sluice, null, { timeout: 30000 });
+      await insets(page, inset);
+      await page.waitForTimeout(600);
+      const tapOn = async (test, what) => {
+        const box = await targetBox(tool, test);
+        if (!box) return check(`${where}: there is ${what} to tap`, false);
+        await tapAt(page, box);
+        await frames(page);
+      };
+      const listed = Math.min(LEVELS.length, PER_PAGE);
+      await thumbs(where, 'the title with the STORY plate', tool, listed + 4);
+      const plate = await targetBox(tool, (t) => t.on?.story === 'open');
+      const help = await targetBox(tool, (t) => t.on?.help === 'open');
+      const gear = await targetBox(tool, (t) => t.on?.settings === 'open');
+      const gap = plate && help ? plate.x - (help.x + help.width) : NaN;
+      say(`${where}: the STORY target ${plate ? boxText(plate) : 'none'}, the HELP target ${help ? boxText(help) : 'none'}, ${r1(gap)} CSS pixels between them`);
+      check(`${where}: the STORY plate's target is ${SMALLEST} pixels each way at the least, level with the HELP and settings entries, to the right of HELP and not over it`, !!plate && !!help && !!gear && plate.width >= SMALLEST && plate.height >= SMALLEST && Math.abs(plate.y - help.y) < 1 && Math.abs(plate.y - gear.y) < 1 && Math.abs(plate.height - help.height) < 1 && gap >= -0.01, plate ? `gap ${r1(gap)}` : 'none');
+      const where_ = () => read(() => ({ ...sluice.story, shell: sluice.shell.state, level: sluice.level.id, time: sluice.game.time }));
+      await tapOn((t) => t.on?.story === 'open', 'the STORY plate');
+      let g = await where_();
+      check(`${where}: a tap on it opens the gallery at the first page seen, the title not started`, g.open && g.id === 'arrival' && g.index === 0 && g.list.length === 3 && g.shell === 'title' && g.level === 'one' && g.time === 0, JSON.stringify({ id: g.id, index: g.index, list: g.list, shell: g.shell }));
+      await page.waitForTimeout(600);
+      const list = await thumbs(where, 'the gallery', tool, 3);
+      check(`${where}: the gallery draws BACK, the arrow back and the arrow on, and no more`, list.map((b) => nameOf(b.on)).join(' ') === '{"comic":"skip"} {"comic":{"turn":-1}} {"comic":{"turn":1}}', list.map((b) => nameOf(b.on)).join(' '));
+      if (shots && side === 'none') await tool.shot(`${shots}/gallery-${where}.png`);
+      await tapOn((t) => t.on?.comic?.turn === 1, 'the arrow on');
+      g = await where_();
+      check(`${where}: a tap on the arrow on turns to the next page seen`, g.id === 'coldstore' && g.index === 1, g.id);
+      await page.waitForTimeout(600);
+      await tapOn((t) => t.on?.comic === 'skip', 'BACK');
+      g = await where_();
+      check(`${where}: a tap on BACK leaves it for the title, not started`, !g.open && g.shell === 'title' && g.level === 'one' && g.time === 0, JSON.stringify({ open: g.open, shell: g.shell }));
+      // A page told at its turn, with its SKIP plate: one target, as big as a thumb, inside the safe area.
+      await read(() => sluice.tell('arrival'));
+      await page.waitForTimeout(700);
+      await thumbs(where, 'a page of the story', tool, 1);
+      await tapOn((t) => t.on?.comic === 'skip', 'the SKIP plate');
+      g = await where_();
+      check(`${where}: a tap on SKIP leaves it`, !g.open && g.shell === 'title', JSON.stringify({ open: g.open, shell: g.shell }));
+      check(`${where}: no errors`, tool.errors.length === 0, tool.errors.join(' | '));
+      await tool.close();
+    }
+  }
+}
+if (arg('--only') === 'story') {
+  console.log(failed ? `\n${failed} FAILED` : '\nthe story holds');
+  process.exit(failed ? 1 : 0);
+}
 
 console.log('-- every button, at both sizes, with a notch on either side or none');
 const table = [];

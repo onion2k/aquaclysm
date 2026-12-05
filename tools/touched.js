@@ -47,6 +47,7 @@ const PAGE = {
   fault: 'fault.mjs',
   help: 'help/dry.mjs',
   hints: 'hints/dry.mjs',
+  story: 'story/dry.mjs',
 };
 const tool = (file, ...args) => ({ file: `tools/${file}`, args });
 // A check run with the liquid on WebGL2 (plans/webgl.md): the same tool, with `SLUICE_GL` in its environment, which `open()` reads.
@@ -174,7 +175,7 @@ const RULES = [
   [/^tools\/tall\.mjs$/, () => [], 'a check in Node, which the quick check runs'],
 
   // The page round the game: menus, settings, the loading picture, touch and pad, the panel.
-  [/^index\.html$|^manifest\.json$|^icons\/|^art\/|^src\/(?:hud|shell|settings-screen|help-screen|settings|loading|panel|story|comic)\.js$/, () => ['page'], 'the page round the game'],
+  [/^index\.html$|^manifest\.json$|^icons\/|^art\/|^src\/(?:hud|shell|settings-screen|help-screen|comic-screen|settings|loading|panel|story|comic)\.js$/, () => ['page'], 'the page round the game'],
   // The ending's climb (plans/ending.md): the curtain's line is held in Node by `tools/sparks.mjs`, which the quick check runs and which
   // so has no name here; what it asks for beside that is the page round it, and the play of the last level, whose end it is.
   [/^src\/curtain\.js$/, () => ['page', 'play:seventeen'], "the ending's curtain"],
@@ -195,6 +196,8 @@ const RULES = [
   [/^tools\/(house|settings|phone|pad|pilot|panel|hear|liquid|lens|fault)\.mjs$/, (m) => [m[1]], 'a check, which is run'],
   [/^tools\/help\/dry\.mjs$/, () => ['help'], 'a check, which is run'],
   [/^tools\/hints\/dry\.mjs$/, () => ['hints'], 'a check, which is run'],
+  // The story's page (plans/story.md part 2): its check in a page, dry, with no GPU. The pages, the staging and the shell it is told by are the page round the game, which asks for every page tool, this one among them.
+  [/^tools\/story\/dry\.mjs$/, () => ['story'], 'a check, which is run'],
   // What a hint draws on the readouts' canvas (plans/hints.md): the page round the game, and its own check in a page.
   [/^src\/hint-screen\.js$/, () => ['page', 'hints'], 'what a hint draws'],
   [/^tools\/hints\.mjs$/, () => [], 'a check in Node, which the quick check runs'],
@@ -226,6 +229,8 @@ const RULES = [
   [/^tools\/pieces\/check\.mjs$/, () => [], 'a check in Node, which the quick check runs'],
   // The film tools (shoot, sheet, cut) read the game through a play and write only under tmp/film/; their own check, in Node and with
   // ffmpeg, is tools/film/check.mjs, run by hand.
+  // The story's measuring tool (plans/story.md, part 4) reads a painted page with ffmpeg and writes under tmp/story/; run by hand, in no check.
+  [/^tools\/story\/measure\.mjs$/, () => [], 'the story page measuring tool, which needs ffmpeg and no check runs'],
   [/^tools\/film\//, () => [], 'the film tools, which no check runs but their own'],
 
   // The recorder (plans/watch.md) is told what the game did on every live step and writes nothing

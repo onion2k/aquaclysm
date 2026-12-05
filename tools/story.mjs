@@ -5,15 +5,19 @@
 // and moves half as much with half the motion, that the painting never shows beyond its frame while it moves, that `drawComic` draws once
 // for each panel landed and throws nothing at any moment, any motion or any screen, and what each key, pad button and touch means.
 //
+// and, in the shell (`tell` and `untell`, plans/story.md part 2), that a page is told over the title and the cleared screen and nowhere else, never over the
+// settings, the help or another page, and that while it is up every key, pad button and touch is its own.
+//
 //   node tools/story.mjs               the checks, a few seconds, Node alone
 //
 // It exits non-zero when anything fails, and a check that found nothing to check fails.
 import './steady.mjs';
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { PAGES, STORY, cleanStory, loadStory, noteSeen, pageFor } from '../src/story.js';
+import { PAGES, STORY, cleanStory, galleryOf, loadStory, noteSeen, pageFor, pageOnward } from '../src/story.js';
 import { COMIC, HOWS, boxOf, comicKey, comicPad, comicTouch, drawComic, finished, openComic, skipToWhole, stage, stepComic, whole, wholeAt } from '../src/comic.js';
 import { EVERY } from '../src/levels/index.js';
+import { createShell } from '../src/shell.js';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 let failed = 0;
@@ -88,6 +92,13 @@ console.log('-- the table of pages');
   check('the level each names is in the registry', missing.length === 0, PAGES.map((p) => `${p.id} ${p.before ? 'before' : 'after'} ${p.before ?? p.after}`).join(', '));
 }
 
+{
+  const want = [['arrival', 'before', 'one'], ['coldstore', 'after', 'two'], ['spillway', 'after', 'six'], ['glacier', 'after', 'eleven'], ['summit', 'before', 'seventeen'], ['ending', 'after', 'seventeen']];
+  const got = PAGES.map((p) => [p.id, p.before ? 'before' : 'after', p.before ?? p.after]);
+  check('the six pages of the plan are in the table, in its order, each at its moment', same(got, want), got.map((g) => g.join(' ')).join(', '));
+  check('each has four panels, beats 0.3, 3.6, 6.9 and 10.2, and pulls back at 13.3 and ends at 17.2', PAGES.every((p) => p.panels.length === 4 && same(p.panels.map((q) => q.at), [0.3, 3.6, 6.9, 10.2]) && p.back === 13.3 && p.length === 17.2));
+}
+
 console.log('-- the paintings');
 for (const page of PAGES) {
   const file = root + page.art;
@@ -110,9 +121,17 @@ for (const page of PAGES) {
   check(`${page.id}: there are panels`, page.panels.length >= 1, `${page.panels.length}`);
   const outside = page.panels.filter((p) => p.poly.length < 3 || !p.poly.every(([x, y]) => Number.isFinite(x) && Number.isFinite(y) && x >= 0 && y >= 0 && x <= w && y <= h));
   check(`${page.id}: every polygon has three points or more and lies inside the page`, outside.length === 0, `${page.panels.map((p) => p.poly.length).join(', ')} points`);
+  // Whether a point is inside a polygon (even-odd). The gutters may slant, so two panels' boxes may overlap where the panels do not.
+  const inside = (poly, x, y) => poly.reduce((acc, [x1, y1], n) => {
+    const [x2, y2] = poly[(n + 1) % poly.length];
+    return y1 > y !== y2 > y && x < ((x2 - x1) * (y - y1)) / (y2 - y1) + x1 ? !acc : acc;
+  }, false);
   const overlap = [];
-  boxes.forEach((a, i) => boxes.forEach((b, j) => i < j && a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3] && overlap.push(`${i} and ${j}`)));
-  check(`${page.id}: no two panels' boxes overlap`, overlap.length === 0, overlap.join(', ') || `${boxes.length} boxes`);
+  for (let x = 0; x < w; x += 8) for (let y = 0; y < h; y += 8) {
+    const in_ = page.panels.map((p, i) => (inside(p.poly, x, y) ? i : -1)).filter((i) => i >= 0);
+    if (in_.length > 1) overlap.push(`${in_.join(' and ')} at ${x}, ${y}`);
+  }
+  check(`${page.id}: no two panels overlap (a point of the page in two)`, overlap.length === 0, overlap.slice(0, 3).join(', ') || `${boxes.length} panels, sampled every 8 pixels`);
   check(`${page.id}: the beats ascend`, ats.every((a, i) => Number.isFinite(a) && a >= 0 && (i === 0 || a > ats[i - 1])), ats.join(', '));
   const landed = Math.max(...ats) + COMIC.pop.time;
   check(`${page.id}: the pull back is after the last panel has landed`, page.back >= landed, `back ${page.back}, last lands by ${fixed(landed)}`);
@@ -154,11 +173,23 @@ console.log('-- the record of pages seen');
 console.log('-- which page plays when');
 {
   check('arrival plays before level one', pageFor('before', 'one', [])?.id === 'arrival');
-  check('and not after it, nor before or after another level', pageFor('after', 'one', []) === null && pageFor('before', 'two', []) === null && pageFor('after', 'two', []) === null && pageFor('before', 'seventeen', []) === null);
+  check('and not after it, nor before another level; the others are each at their level', pageFor('after', 'one', []) === null && pageFor('before', 'two', []) === null && pageFor('after', 'two', [])?.id === 'coldstore' && pageFor('before', 'seventeen', [])?.id === 'summit' && pageFor('after', 'one', []) === null);
   check('and not once it is seen', pageFor('before', 'one', ['arrival']) === null && pageFor('before', 'one', ['ending', 'arrival']) === null);
   check('a moment that is none, and a record that is none, are read as nothing seen', pageFor('during', 'one', []) === null && pageFor('before', 'one', null)?.id === 'arrival');
   const made = [{ id: 'a', before: 'one' }, { id: 'b', after: 'one' }, { id: 'c', after: 'two' }];
   check('a made-up table: the one for the moment and the level, and the next once it is seen', pageFor('after', 'one', [], made)?.id === 'b' && pageFor('after', 'two', [], made)?.id === 'c' && pageFor('after', 'two', ['c'], made) === null && pageFor('before', 'one', ['b'], made)?.id === 'a');
+}
+
+{
+  // The order when a level is left by NEXT: its own after page first, then the next level's before page.
+  const made = [{ id: 'a', before: 'one' }, { id: 'b', after: 'one' }, { id: 'c', before: 'two' }, { id: 'd', after: 'two' }, { id: 'e', before: 'four' }];
+  check('onward: the level\'s after page comes first, and then the next level\'s before page', pageOnward('one', 'two', [], made)?.id === 'b' && pageOnward('one', 'two', ['b'], made)?.id === 'c' && pageOnward('one', 'two', ['b', 'c'], made) === null);
+  check('onward: with no after page the next level\'s before page plays at once, as it would from the title', pageOnward('three', 'four', [], made)?.id === 'e' && pageOnward('three', 'four', ['e'], made) === null);
+  check('onward: nothing where there is none, no next level, or all are seen', pageOnward('three', 'five', [], made) === null && pageOnward('three', null, [], made) === null && pageOnward('two', null, [], made)?.id === 'd' && pageOnward('two', undefined, ['d'], made) === null);
+  check('onward, with the real table: sixteen to seventeen plays summit, two to three plays coldstore, and seventeen has none to go on to', pageOnward('sixteen', 'seventeen', [])?.id === 'summit' && pageOnward('two', 'three', [])?.id === 'coldstore' && pageOnward('seventeen', null, [])?.id === 'ending' && pageOnward('sixteen', 'seventeen', ['summit']) === null);
+  check('menu: only the level\'s after page (the ending after seventeen, coldstore after two), never a before page', pageFor('after', 'seventeen', [])?.id === 'ending' && pageFor('after', 'two', [])?.id === 'coldstore' && pageFor('after', 'sixteen', []) === null && pageFor('after', 'six', [])?.id === 'spillway' && pageFor('after', 'eleven', [])?.id === 'glacier');
+  const seen = ['ending', 'arrival', 'junk', 'glacier'];
+  check('the gallery is the pages seen in the table\'s order, with an id that is no page left out', same(galleryOf(seen), ['arrival', 'glacier', 'ending']) && same(galleryOf([]), []) && same(galleryOf(null), []) && same(galleryOf(['summit', 'coldstore'], made), []) );
 }
 
 console.log('-- the staging');
@@ -318,6 +349,7 @@ console.log('-- what a press means');
   const touches = [{ comic: 'page' }, { comic: 'skip' }, 'mute', 'full', null, {}, { comic: 'nothing' }, { help: 'on' }, 'page'];
   const nothing = (c) => keys.every((k) => comicKey(c, k) === null) && pads.every((b) => comicPad(c, b) === null) && touches.every((o) => comicTouch(c, o) === null);
   check('nothing answers in the first 0.4 s: no key, no pad button, no touch', nothing(early) && nothing(at(COMIC.guard - 0.01)) && COMIC.guard === 0.4, `${keys.length} keys, ${pads.length} buttons, ${touches.length} touches at 0.1 s`);
+  check('the gallery has no guard: a press answers at once, turned or left', same(comicKey(at(0, { list, index: 1 }), 'ArrowRight'), { comic: { id: 'ending', index: 2 } }) && comicKey(at(0, { list, index: 0 }), 'Escape') === 'leave' && comicPad(at(0.1, { list, index: 1 }), 'b') === 'leave' && comicTouch(at(0, { list, index: 1 }), { comic: { turn: -1 } }) !== null && comicKey(at(0.1, { list: null }), 'Escape') === null);
   check('and from 0.4 s they do', comicKey(at(COMIC.guard), 'Enter') === 'whole' && comicPad(at(COMIC.guard), 'a') === 'whole' && comicTouch(at(COMIC.guard), { comic: 'page' }) === 'whole');
   check('Enter, NumpadEnter and Space show the whole page while panels are to come', ['Enter', 'NumpadEnter', 'Space'].every((k) => comicKey(mid, k) === 'whole'));
   check('and leave once it is whole', ['Enter', 'NumpadEnter', 'Space'].every((k) => comicKey(done, k) === 'leave'));
@@ -332,6 +364,7 @@ console.log('-- what a press means');
   const last = at(1, { list, index: 2 });
   check('in the gallery left and right step between pages, by key and pad', same(comicKey(g1, 'ArrowLeft'), { comic: { id: 'arrival', index: 0 } }) && same(comicKey(g1, 'KeyD'), { comic: { id: 'ending', index: 2 } }) && same(comicKey(g1, 'ArrowRight'), { comic: { id: 'ending', index: 2 } }) && same(comicKey(g1, 'KeyA'), { comic: { id: 'arrival', index: 0 } }) && same(comicPad(g1, 'left'), { comic: { id: 'arrival', index: 0 } }) && same(comicPad(g1, 'right'), { comic: { id: 'ending', index: 2 } }));
   check('and stop at each end', comicKey(first, 'ArrowLeft') === null && comicPad(first, 'left') === null && comicKey(last, 'ArrowRight') === null && comicPad(last, 'right') === null && comicKey(first, 'ArrowRight') !== null);
+  check('in the gallery a touch on an arrow turns it, as the key does, and stops at each end', same(comicTouch(g1, { comic: { turn: -1 } }), { comic: { id: 'arrival', index: 0 } }) && same(comicTouch(g1, { comic: { turn: 1 } }), { comic: { id: 'ending', index: 2 } }) && comicTouch(first, { comic: { turn: -1 } }) === null && comicTouch(last, { comic: { turn: 1 } }) === null && comicTouch(mid, { comic: { turn: 1 } }) === null && comicTouch(g1, { comic: { turn: 0 } }) === null && comicTouch(g1, { comic: { turn: 'x' } }) === null);
   check('and with no gallery left and right are nothing', ['ArrowLeft', 'ArrowRight', 'KeyA', 'KeyD'].every((k) => comicKey(mid, k) === null) && comicPad(mid, 'left') === null && comicPad(mid, 'right') === null);
   check('a comic that is none is guarded, not thrown at', comicKey({}, 'Enter') === null && comicPad({}, 'a') === null && comicTouch({}, { comic: 'page' }) === null);
 }
@@ -349,6 +382,100 @@ console.log('-- the comic as data');
   const skipped = skipToWhole(half, page, 1);
   check('showing it whole moves the clock to when it is whole, and never back', skipped.whole && skipped.t === wholeAt(page, 1) && skipToWhole(stepComic(o, page, 15, 1), page, 1).t === 15 && comicKey({ ...skipped, t: 1 }, 'Enter') === 'leave');
   check('it ends by itself at its length with motion, and waits for a press without', finished(page, page.length, 1) && !finished(page, page.length - 0.1, 1) && !finished(page, 1e6, 0) && finished(page, page.length, 0.5));
+}
+
+console.log('-- the shell tells a page');
+{
+  const at = {
+    title: () => createShell('title', 3, 0),
+    cleared: () => {
+      const s = createShell('title', 3, 0);
+      s.start();
+      s.clear();
+      return s;
+    },
+    playing: () => {
+      const s = createShell('title', 3, 0);
+      s.start();
+      return s;
+    },
+    paused: () => {
+      const s = createShell('title', 3, 0);
+      s.start();
+      s.pause();
+      return s;
+    },
+    curtain: () => {
+      const s = createShell('title', 3, 0);
+      s.start();
+      s.curtain();
+      return s;
+    },
+  };
+  const told = Object.fromEntries(Object.entries(at).map(([name, make]) => [name, make().tell('arrival', 'start')]));
+  check('a page is told on the title and on the cleared screen', told.title === true && told.cleared === true, JSON.stringify(told));
+  check('and not in play, on the pause or in the curtain', told.playing === false && told.paused === false && told.curtain === false, JSON.stringify(told));
+  const s = at.title();
+  check('it is no state of the shell: the state stays what it was, and the page is plain data with what brought it up', s.tell('arrival', 'start') && s.state === 'title' && s.comic.id === 'arrival' && s.comic.then === 'start' && s.comic.t === 0 && s.comic.whole === false);
+  check('a second page is not told over the first', s.tell('arrival', 'start') === false);
+  check('a page that is not in the table is not told, and nothing is opened', createShell().tell('nope') === false && createShell().tell(undefined) === false && createShell().comic === null);
+  check('a made-up table is the caller\'s to hand in', createShell().tell('x', null, { pages: [{ ...PAGES[0], id: 'x' }] }) === true);
+  check('with motion still it opens whole', (() => { const t = createShell(); t.tell('arrival', null, { motion: 0 }); return t.comic.whole === true; })());
+  const o = at.title();
+  o.screen();
+  check('it is not told over the settings', o.tell('arrival') === false && o.comic === null);
+  const h = at.title();
+  h.guide();
+  check('nor over the help', h.tell('arrival') === false && h.comic === null);
+  const c = at.title();
+  c.tell('arrival', 'start');
+  check('over a page the settings and the help do not open', c.screen() === false && c.guide() === false && c.settings === null && c.help === null);
+  // While it is up the keys, pad and touches are its own.
+  c.comic.t = 1;
+  check('every key is its own: Enter goes on, Escape leaves, and the title’s and the pause’s keys are nothing', c.key('Enter') === 'whole' && c.key('Escape') === 'leave' && c.key('KeyO') === null && c.key('KeyH') === null && c.key('KeyR') === null && c.key('KeyP') === null && c.key('ArrowDown') === null && c.key('KeyM') === 'mute');
+  check('and so is a pad’s: A goes on, B leaves, start and select and LB are nothing', c.pad('a') === 'whole' && c.pad('b') === 'leave' && c.pad('start') === null && c.pad('select') === null && c.pad('lb') === null);
+  check('and a touch: SKIP leaves, the page goes on, a level’s button is nothing', c.touch({ comic: 'skip' }) === 'leave' && c.touch({ comic: 'page' }) === 'whole' && c.touch({ level: 0 }) === null && c.touch('screen') === null && c.touch({ settings: 'open' }) === null);
+  check('and nothing answers in its first moments', (() => { const g = at.title(); g.tell('arrival'); return g.key('Enter') === null && g.pad('a') === null && g.touch({ comic: 'skip' }) === null; })());
+  check('leaving it is `untell`, which says whether there was one, and the title is as it was', c.untell() === true && c.comic === null && c.untell() === false && c.state === 'title' && c.key('KeyO') === 'settings' && c.key('Enter') === 'start');
+  const d = at.cleared();
+  d.tell('arrival', 'onward');
+  check('on the cleared screen it holds the cleared screen’s keys too', d.state === 'cleared' && d.comic.then === 'onward' && (d.comic.t = 1) && d.key('KeyR') === null && d.key('KeyN') === null && d.touch('next') === null && d.touch('menu') === null);
+  const e = at.title();
+  e.tell('arrival', 'start');
+  e.start();
+  check('a change of state clears it (`to`)', e.state === 'playing' && e.comic === null);
+}
+
+console.log('-- the story on the title');
+{
+  const title = (gallery = ['arrival', 'coldstore']) => {
+    const s = createShell('title', 3, 0);
+    s.gallery = gallery;
+    return s;
+  };
+  const none = title([]);
+  check('with no page seen T, RB and a touch on the plate are nothing on the title', none.key('KeyT') === null && none.pad('rb') === null && none.touch({ story: 'open' }) === null);
+  const s = title();
+  check('with one seen, T and RB ask for the story, and so does a touch on the plate', s.key('KeyT') === 'story' && s.pad('rb') === 'story' && s.touch({ story: 'open' }) === 'story');
+  check('and nowhere else: not in play, on the pause, on the cleared screen or in the curtain', ['start', 'pause', 'curtain', 'clear'].every((how) => {
+    const t = title();
+    t.start();
+    if (how === 'pause') t.pause();
+    if (how === 'curtain') t.curtain();
+    if (how === 'clear') t.clear();
+    return t.key('KeyT') !== 'story' && t.pad('rb') !== 'story' && t.touch({ story: 'open' }) === null;
+  }));
+  const o = title();
+  o.screen();
+  const h = title();
+  h.guide();
+  check('not over the settings or the help', o.key('KeyT') === null && o.pad('rb') === null && o.touch({ story: 'open' }) === null && h.key('KeyT') === null && h.pad('rb') === null && h.touch({ story: 'open' }) === null);
+  const g = title(['arrival', 'coldstore', 'ending']);
+  check('the gallery opens at the first page with the list, over the title, which is as it was', g.tell(g.gallery[0], null, { list: g.gallery }) && g.state === 'title' && g.comic.id === 'arrival' && same(g.comic.list, g.gallery) && g.comic.index === 0 && g.comic.then === null);
+  g.comic.t = 1;
+  check('while it is open T and RB are nothing, left and right step, and Escape leaves', g.key('KeyT') === null && g.pad('rb') === null && g.touch({ story: 'open' }) === null && same(g.key('ArrowRight'), { comic: { id: 'coldstore', index: 1 } }) && same(g.pad('right'), { comic: { id: 'coldstore', index: 1 } }) && g.key('Escape') === 'leave' && g.pad('b') === 'leave');
+  check('and leaving it is the title as it was, with T asking again', g.untell() && g.key('KeyT') === 'story' && g.key('Enter') === 'start');
+  check('the shell keeps the list it is handed as a copy it may be shown', Array.isArray(createShell().gallery) && createShell().gallery.length === 0);
 }
 
 if (!failed) console.log('\nthe story holds');

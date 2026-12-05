@@ -14,6 +14,7 @@ import { SHELL, PER_PAGE } from './shell.js';
 import { CURTAIN } from './curtain.js';
 import { drawScreen, drawEntry, drawSectionEntry, entryWidth } from './settings-screen.js';
 import { drawHelp, drawHelpEntry } from './help-screen.js';
+import { drawStoryEntry } from './comic-screen.js';
 import { drawHint } from './hint-screen.js';
 
 // Every number of the screens' look, in canvas pixels and seconds of the shell's clock.
@@ -596,7 +597,10 @@ function drawTitle(ctx, ui, targets, pictures) {
   drawFound(ctx, ui, pictures);
   drawEntry(ctx, 6, 6, ui.touch, targets);
   // The way into the help, beside it.
-  drawHelpEntry(ctx, 6 + entryWidth(ui.touch) + HUD.helpGap, 6, ui.touch, targets);
+  const helpX = 6 + entryWidth(ui.touch) + HUD.helpGap;
+  const helpW = drawHelpEntry(ctx, helpX, 6, ui.touch, targets);
+  // The way into the gallery of the pages seen, beside that, once there is one.
+  if (ui.story) drawStoryEntry(ctx, helpX + helpW + HUD.helpGap, 6, ui.touch, targets);
   // The way to the other section, at the top right, where there is one.
   if (ui.hasBonus) drawSectionEntry(ctx, ui.touch, targets, ui.section === 'bonus' ? 'LEVELS' : 'BONUS', !!ui.sectionFocus);
 }

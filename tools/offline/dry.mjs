@@ -129,7 +129,8 @@ async function holdsRelease(tool, list, label) {
 // The second half: the network is cut already, and the page is loaded again, then played.
 async function holdsOffline(tool, list, label, t) {
   const { page, origin } = tool;
-  const url = (q) => `${origin}?${q}`;
+  // `story=0`: a press at the title starts the level, and not a page of the story before it.
+  const url = (q) => `${origin}?${q}&story=0`;
   let things = 0;
   // Something the worker does not answer must be refused, or "the network is cut" says nothing.
   const probe = await page.evaluate((u) => fetch(new URL('probe-not-in-the-release.txt', u)).then(() => 'reached', () => 'refused'), origin);
@@ -282,7 +283,7 @@ try {
     server = await start(port);
     check('a second release is another version', second.version !== first.version, `${first.version} then ${second.version}`);
     t.navigations = 0;
-    await page.goto(address + '?dry&worker&hold=0&quality=2');
+    await page.goto(address + '?dry&worker&hold=0&quality=2&story=0');
     await page.waitForFunction(() => window.sluice, null, { timeout: 30000 });
     await until(page, () => window.sluice.offline.version, null, 10000);
     let n = await stateOf(page);
@@ -292,7 +293,7 @@ try {
     check('and the new one comes to waiting, not taken (it came after the page loaded)', waiting && n.state === 'waiting' && n.version === first.version && t.navigations === 1, `${JSON.stringify(n)}, ${t.navigations} navigation(s)`);
     check('the old release\'s cache is still there, beside the new one\'s', (await cachesOf(page)) && Object.keys(await cachesOf(page)).sort().join() === [`sluice-${first.version}`, `sluice-${second.version}`].sort().join(), Object.keys(await cachesOf(page)).join());
     t.navigations = 0;
-    await page.goto(address + '?dry&worker&hold=0&quality=2').catch(() => {});
+    await page.goto(address + '?dry&worker&hold=0&quality=2&story=0').catch(() => {});
     const took = await until(page, (v) => window.sluice?.offline.version === v, second.version, 30000);
     await until(page, (v) => window.sluice?.offline.state === 'ready' && window.sluice.offline.version === v, second.version, 30000);
     await pause(2000);
@@ -322,7 +323,7 @@ try {
     check('and the third version is in a cache beside the second', Object.keys(await cachesOf(page)).sort().join() === [`sluice-${second.version}`, `sluice-${third.version}`].sort().join());
     // A launch straight into play, with one waiting: it is not taken either.
     t.navigations = 0;
-    await page.goto(address + '?dry&worker&play&hold=0&quality=2');
+    await page.goto(address + '?dry&worker&play&hold=0&quality=2&story=0');
     await page.waitForFunction(() => window.sluice, null, { timeout: 30000 });
     const p0 = await page.evaluate(() => (window.__doc = Math.random(), sluice.game.time));
     await pause(3500);
@@ -331,7 +332,7 @@ try {
     check('a launch into play that finds one waiting does not take it, and is not reloaded', n.state === 'waiting' && n.version === second.version && t.navigations === 1 && p1.same && p1.shell === 'playing' && p1.time > p0 + 1, `${JSON.stringify(n)}, ${t.navigations} navigation(s)`);
     // And a launch at the title does take it: the same third release, to hold that the above is the playing's doing and not a worker that never takes.
     t.navigations = 0;
-    await page.goto(address + '?dry&worker&hold=0&quality=2').catch(() => {});
+    await page.goto(address + '?dry&worker&hold=0&quality=2&story=0').catch(() => {});
     const later = await until(page, (v) => window.sluice?.offline.version === v && window.sluice.offline.state === 'ready', third.version, 30000);
     await pause(1500);
     kept = Object.keys(await cachesOf(page));

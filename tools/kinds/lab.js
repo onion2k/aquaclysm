@@ -61,7 +61,7 @@ function servedKinds(file, more) {
   return `${list}\n${Object.entries(more).map(([k, from]) => `export { default as ${k} } from '${url(from)}';`).join('\n')}\n`;
 }
 
-export async function openLab({ levels = [], kinds = {}, pictures = {}, effects = {}, level, mode = 'soft', query = '', viewport, context, play = true, speed = 1, curtain = false, gl = undefined } = {}) {
+export async function openLab({ levels = [], kinds = {}, pictures = {}, effects = {}, level, mode = 'soft', query = '', viewport, context, play = true, speed = 1, curtain = false, story = false, gl = undefined } = {}) {
   const asGL = glFlag(mode, gl);
   const tool = await open({ mode, title: true, viewport, context, speed, gl });
   const { page } = tool;
@@ -76,7 +76,7 @@ export async function openLab({ levels = [], kinds = {}, pictures = {}, effects 
   const lent = liquid.replace(`export async function ${maker}(`, `async function ${maker}0(`) + `\nexport async function ${maker}(...a) { const l = await ${maker}0(...a); window.__liquid = l; return l; }\n`;
   if (lent === liquid) throw new Error(`the liquid could not be lent to the check: ${file} has no \`export async function ${maker}(\``);
   await serve(`**/${file}`, lent);
-  const flags = [mode === 'gpu' ? '' : mode, play ? 'play' : '', /(^|&)quality=/.test(query) ? '' : 'quality=2', level ? `level=${encodeURIComponent(level)}` : '', speed > 1 ? `speed=${speed}` : '', curtain || /(^|&)curtain=/.test(query) ? '' : 'curtain=0', asGL, query].filter(Boolean).join('&');
+  const flags = [mode === 'gpu' ? '' : mode, play ? 'play' : '', /(^|&)quality=/.test(query) ? '' : 'quality=2', level ? `level=${encodeURIComponent(level)}` : '', speed > 1 ? `speed=${speed}` : '', curtain || /(^|&)curtain=/.test(query) ? '' : 'curtain=0', story || /(^|&)story=/.test(query) ? '' : 'story=0', asGL, query].filter(Boolean).join('&');
   const at = new URL(page.url());
   at.search = `?${flags}`;
   tool.errors.length = 0;

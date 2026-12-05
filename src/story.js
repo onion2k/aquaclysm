@@ -59,6 +59,161 @@ export const PAGES = [
     back: 13.3,
     length: 17.2,
   },
+  {
+    id: 'coldstore',
+    art: 'art/story/coldstore.webp',
+    size: { w: 1672, h: 941 },
+    after: 'two',
+    // the twin burner and the magnet found.
+    panels: [
+      {
+        poly: [[10, 9], [855, 9], [701, 481], [10, 538]],
+        at: 0.3,
+        inside: { how: 'slide', focus: [270, 320] },
+      },
+      {
+        poly: [[867, 9], [1661, 9], [1661, 388], [1100, 445], [713, 480]],
+        at: 3.6,
+        inside: { how: 'push', focus: [1330, 220] },
+      },
+      {
+        poly: [[10, 550], [700, 493], [817, 482], [714, 928], [10, 928]],
+        at: 6.9,
+        inside: { how: 'land', focus: [400, 680] },
+      },
+      {
+        poly: [[830, 481], [1100, 457], [1661, 400], [1661, 928], [726, 928]],
+        at: 10.2,
+        inside: { how: 'jolt', focus: [1300, 560] },
+      },
+    ],
+    back: 13.3,
+    length: 17.2,
+  },
+  {
+    id: 'spillway',
+    art: 'art/story/spillway.webp',
+    size: { w: 1672, h: 941 },
+    after: 'six',
+    // hero turns a red valve; water pours from a tank; hero pushes a block at a channel; a waterwheel and a flower.
+    panels: [
+      {
+        poly: [[9, 9], [901, 9], [745, 463], [9, 489]],
+        at: 0.3,
+        inside: { how: 'push', focus: [420, 250] },
+      },
+      {
+        poly: [[914, 9], [1663, 9], [1663, 430], [758, 462]],
+        at: 3.6,
+        inside: { how: 'land', focus: [1250, 230] },
+      },
+      {
+        poly: [[9, 500], [869, 470], [738, 931], [9, 931]],
+        at: 6.9,
+        inside: { how: 'slide', focus: [400, 710] },
+      },
+      {
+        poly: [[882, 470], [1663, 442], [1663, 931], [751, 931]],
+        at: 10.2,
+        inside: { how: 'push', focus: [1230, 700] },
+      },
+    ],
+    back: 13.3,
+    length: 17.2,
+  },
+  {
+    id: 'glacier',
+    art: 'art/story/glacier.webp',
+    size: { w: 1672, h: 941 },
+    after: 'eleven',
+    // hero at an ice wall; a glowing ember on a plinth; hero walks a melted tunnel; a lamplit hall with water.
+    panels: [
+      {
+        poly: [[10, 9], [763, 9], [924, 476], [10, 441]],
+        at: 0.3,
+        inside: { how: 'slide', focus: [420, 240] },
+      },
+      {
+        poly: [[776, 9], [1662, 9], [1662, 504], [938, 476]],
+        at: 3.6,
+        inside: { how: 'push', focus: [1270, 250] },
+      },
+      {
+        poly: [[10, 453], [735, 481], [862, 929], [10, 929]],
+        at: 6.9,
+        inside: { how: 'slide', focus: [400, 700] },
+      },
+      {
+        poly: [[748, 481], [1662, 516], [1662, 929], [876, 929]],
+        at: 10.2,
+        inside: { how: 'push', focus: [1260, 720] },
+      },
+    ],
+    back: 13.3,
+    length: 17.2,
+  },
+  {
+    id: 'summit',
+    art: 'art/story/summit.webp',
+    size: { w: 1672, h: 941 },
+    before: 'seventeen',
+    // hero small before the great tank; the great valve on top; hero overlooking the works; hero flying up.
+    panels: [
+      {
+        poly: [[10, 9], [913, 9], [764, 468], [10, 503]],
+        at: 0.3,
+        inside: { how: 'push', focus: [430, 250] },
+      },
+      {
+        poly: [[927, 9], [1662, 9], [1662, 426], [779, 467]],
+        at: 3.6,
+        inside: { how: 'jolt', focus: [1260, 220] },
+      },
+      {
+        poly: [[10, 516], [942, 472], [790, 928], [10, 928]],
+        at: 6.9,
+        inside: { how: 'slide', focus: [430, 710] },
+      },
+      {
+        poly: [[955, 472], [1662, 439], [1662, 928], [805, 928]],
+        at: 10.2,
+        inside: { how: 'land', focus: [1260, 690] },
+      },
+    ],
+    back: 13.3,
+    length: 17.2,
+  },
+  {
+    id: 'ending',
+    art: 'art/story/ending.webp',
+    size: { w: 1672, h: 941 },
+    after: 'seventeen',
+    // hero heaves the great valve; water bursts out; hero rides the water cheering; the works above a green land with a river.
+    panels: [
+      {
+        poly: [[9, 9], [897, 9], [759, 465], [9, 465]],
+        at: 0.3,
+        inside: { how: 'jolt', focus: [420, 240] },
+      },
+      {
+        poly: [[911, 9], [1663, 9], [1663, 465], [773, 465]],
+        at: 3.6,
+        inside: { how: 'land', focus: [1250, 240] },
+      },
+      {
+        poly: [[9, 476], [851, 476], [733, 930], [9, 930]],
+        at: 6.9,
+        inside: { how: 'slide', focus: [380, 700] },
+      },
+      {
+        poly: [[864, 476], [1663, 476], [1663, 930], [746, 930]],
+        at: 10.2,
+        inside: { how: 'push', focus: [1230, 700] },
+      },
+    ],
+    back: 13.3,
+    length: 17.2,
+  },
 ];
 
 const isId = (v) => typeof v === 'string' && STORY.name.test(v);
@@ -104,4 +259,17 @@ export function pageFor(moment, levelId, seen, pages = PAGES) {
   if (moment !== 'before' && moment !== 'after') return null;
   const had = Array.isArray(seen) ? seen : [];
   return pages.find((p) => p[moment] === levelId && !had.includes(p.id)) ?? null;
+}
+
+// The page to tell when a level is left by NEXT: its own `after` page, if one is unseen, and once that is seen the `before` page of the level it goes
+// on to, as that page would play from the title. So a level with both gives its after page first and then the next one's before page, and a level with
+// neither passes straight on. `nextId` is null where there is no next level. Leaving by MENU is `pageFor('after', levelId, seen)` alone.
+export function pageOnward(levelId, nextId, seen, pages = PAGES) {
+  return pageFor('after', levelId, seen, pages) ?? (typeof nextId === 'string' ? pageFor('before', nextId, seen, pages) : null);
+}
+
+// The gallery behind the title's STORY plate: the ids of the pages seen that are in the table, in the table's order, whatever order they were seen in.
+export function galleryOf(seen, pages = PAGES) {
+  const had = Array.isArray(seen) ? seen : [];
+  return pages.filter((p) => had.includes(p.id)).map((p) => p.id);
 }
