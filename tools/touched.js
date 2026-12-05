@@ -229,6 +229,8 @@ const RULES = [
   [/^tools\/pieces\/check\.mjs$/, () => [], 'a check in Node, which the quick check runs'],
   // The film tools (shoot, sheet, cut) read the game through a play and write only under tmp/film/; their own check, in Node and with
   // ffmpeg, is tools/film/check.mjs, run by hand.
+  // The story's measuring tool (plans/story.md, part 4) reads a painted page with ffmpeg and writes under tmp/story/; run by hand, in no check.
+  [/^tools\/story\/measure\.mjs$/, () => [], 'the story page measuring tool, which needs ffmpeg and no check runs'],
   [/^tools\/film\//, () => [], 'the film tools, which no check runs but their own'],
 
   // The recorder (plans/watch.md) is told what the game did on every live step and writes nothing
