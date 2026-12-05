@@ -289,8 +289,8 @@ nothing else running.
   when it is left, however it is left. Enter, Space, A or a tap on the page shows the whole page and then leaves; Escape, B or SKIP leaves; nothing answers for `COMIC.guard` (0.4 s). With motion still the
   page is whole at once and waits for a press. **A page plays at its turn:** a `before` page when its level is first started from the title, an `after` page when its level's cleared screen (or Sluice's
   last screen) is left by NEXT or MENU and never by AGAIN, and on NEXT the level's own after page first and then the next level's before page (`pageOnward`; no two real levels have both, so that order is
-  held in Node with made-up pages); the press that brought the page up is acted on again when it is left. Six pages: `arrival` before one, `coldstore` after two, `spillway` after six, `glacier` after
-  eleven, `summit` before seventeen (told on NEXT from sixteen too), `ending` after seventeen, 2.5 MB of paintings in a release. **The gallery:** once a page has been seen the title has a STORY plate
+  held in Node with made-up pages); the press that brought the page up is acted on again when it is left. Six pages: `arrival` before one, `coldstore` before two (told on NEXT from one), `spillway` after six, `glacier` before
+  eleven and `summit` before seventeen (each told on NEXT from the level before too; a page that shows a gift plays before the level the gift is in, the user, 2026-12-05), `ending` after seventeen, 2.5 MB of paintings in a release. **The gallery:** once a page has been seen the title has a STORY plate
   beside HELP (`src/comic-screen.js`, which draws it and the comic's own plates; `shell.gallery`, the seen ids in the table's order, `galleryOf`), and it, T or a pad's RB opens the first seen page with
   the list; left and right, the d-pad and two arrow plates turn it, stopping at each end; BACK or Escape goes back to the title, unstarted. The gallery has no guard and does not end by itself. On a
   phone the comic's plates stand 17 pixels of the readouts over the foot, clear of a notch's inset. A page opening is marked `story` in the recording, which is in a posted recording only where its run has
