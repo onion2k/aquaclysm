@@ -175,7 +175,7 @@ const RULES = [
   [/^tools\/tall\.mjs$/, () => [], 'a check in Node, which the quick check runs'],
 
   // The page round the game: menus, settings, the loading picture, touch and pad, the panel.
-  [/^index\.html$|^manifest\.json$|^icons\/|^art\/|^src\/(?:hud|shell|settings-screen|help-screen|settings|loading|panel|story|comic)\.js$/, () => ['page'], 'the page round the game'],
+  [/^index\.html$|^manifest\.json$|^icons\/|^art\/|^src\/(?:hud|shell|settings-screen|help-screen|comic-screen|settings|loading|panel|story|comic)\.js$/, () => ['page'], 'the page round the game'],
   // The ending's climb (plans/ending.md): the curtain's line is held in Node by `tools/sparks.mjs`, which the quick check runs and which
   // so has no name here; what it asks for beside that is the page round it, and the play of the last level, whose end it is.
   [/^src\/curtain\.js$/, () => ['page', 'play:seventeen'], "the ending's curtain"],

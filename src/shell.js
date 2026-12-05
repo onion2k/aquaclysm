@@ -198,6 +198,7 @@ export function createShell(state = 'title', levels = 1, chosen = 0, open = null
     if (code === 'KeyO' && (s.state === 'title' || s.state === 'paused')) return 'settings';
     if (code === 'KeyH' && (s.state === 'title' || s.state === 'paused')) return 'help';
     if (code === 'KeyH' && s.state === 'playing') return 'hint';
+    if (code === 'KeyT' && s.state === 'title') return s.gallery.length ? 'story' : null;
     if (code === 'KeyM') return 'mute';
     if (code === 'KeyF') return 'fullscreen';
     if (s.state === 'title') {
@@ -343,6 +344,9 @@ export function createShell(state = 'title', levels = 1, chosen = 0, open = null
     // the page steps its clock (`stepComic`), which the shell does not. Where it is open every key, pad button and touch is asked of it first. `to`
     // clears it. `pages` is the table (a check may hand in a made-up one) and `motion` the share of motion shown (0 opens it whole).
     comic: null,
+    // The ids of the pages seen, in the table's order (`galleryOf` in src/story.js), which main.js keeps up to date: the title's STORY plate, T and a pad's RB are
+    // there while it holds one or more, and open the first of them with the list.
+    gallery: [],
     tell(id, then = null, { list = null, motion = 1, pages = STORY_PAGES } = {}) {
       const page = pages.find((p) => p.id === id);
       if (!page || !(s.state === 'title' || s.state === 'cleared') || s.settings || s.help || s.comic) return false;
@@ -377,7 +381,7 @@ export function createShell(state = 'title', levels = 1, chosen = 0, open = null
     // 'b', 'x', 'y', 'start' and 'select'. Start pauses and goes on. On the title the d-pad moves the
     // highlight and A or Start plays. On the pause A, B or Start go on, X starts again and Y goes back
     // to the menu. On the cleared screen A or Start is NEXT (AGAIN on the last level), X is AGAIN and
-    // B or Y is MENU. Select opens the settings where O would and LB the help where H would, and in play it asks for the hint ('hint'). In play RB marks a moment ('note') and the other buttons are controls,
+    // B or Y is MENU. Select opens the settings where O would, LB the help where H would and, on the title, RB the story where T would (where a page has been seen), and in play it asks for the hint ('hint'). In play RB marks a moment ('note') and the other buttons are controls,
     // not the shell's.
     pad(button) {
       if (s.comic) return comicPad(s.comic, button);
@@ -390,6 +394,7 @@ export function createShell(state = 'title', levels = 1, chosen = 0, open = null
         const code = PAD_KEYS[button] ?? (button === 'b' || button === 'start' || button === 'select' ? 'Escape' : null);
         return code ? answer(code) : null;
       }
+      if (button === 'rb' && s.state === 'title') return s.gallery.length ? 'story' : null;
       if (button === 'select') return s.state === 'title' || s.state === 'paused' ? 'settings' : null;
       if (button === 'lb') return s.state === 'title' || s.state === 'paused' ? 'help' : s.state === 'playing' ? 'hint' : null;
       if (s.state === 'playing') return button === 'start' ? 'pause' : button === 'rb' ? 'note' : null;
@@ -415,6 +420,7 @@ export function createShell(state = 'title', levels = 1, chosen = 0, open = null
       if (on && typeof on === 'object') {
         if (on.settings === 'open') return st === 'title' || st === 'paused' ? 'settings' : null;
         if (on.help === 'open') return st === 'title' || st === 'paused' ? 'help' : null;
+        if (on.story === 'open') return st === 'title' && s.gallery.length ? 'story' : null;
         if (on.hint === true) return st === 'playing' ? 'hint' : null;
         if (Number.isInteger(on.level)) return st === 'title' ? (s.isOpen(on.level) ? 'start' : 'shut') : null;
         if (on.section === true) return st === 'title' && s.hasBonus ? 'section' : null;

@@ -26,8 +26,9 @@ import { createShell, createGovernor, createSplits, splitDelta, medalFor, medalF
 import { createRecorder, createGhost, drawGhost } from './ghost.js';
 import { createRecording } from './record.js';
 import { controlsShown, button, target, middle, SCREEN, SCREEN_TOUCH } from './settings-screen.js';
-import { PAGES as STORY, pageFor, loadStory, noteSeen } from './story.js';
-import { drawComic, stepComic, skipToWhole, finished } from './comic.js';
+import { PAGES as STORY, pageFor, pageOnward, galleryOf, loadStory, noteSeen } from './story.js';
+import { drawComicPlates } from './comic-screen.js';
+import { drawComic, stepComic, skipToWhole, finished, openComic } from './comic.js';
 import { drawText, textWidth } from './font.js';
 import { C } from './palette.js';
 import { PAGES } from './help-screen.js';
@@ -375,6 +376,9 @@ let found = loadFound(store());
 // error is counted as any other that stops nothing, and that page is not tried again this visit.
 const storyAuto = new URLSearchParams(location.search).get('story') !== '0';
 let seen = loadStory(store()).seen;
+shell.gallery = galleryOf(seen);
+// The pages seen, kept in the shell too in the table's order, for the title's STORY plate and its gallery.
+const setSeen = (list) => ((seen = list), (shell.gallery = galleryOf(seen)));
 const paintings = new Map();
 const pageOf = (id) => STORY.find((p) => p.id === id) ?? null;
 function loadPainting(page) {
@@ -528,15 +532,56 @@ function tellBefore() {
   const page = pageFor('before', level.id, seen);
   if (!page) return false;
   const painting = loadPainting(page);
-  return painting.state === 'ready' && shell.tell(page.id, 'start', { motion });
+  return painting.state === 'ready' && told(page.id, 'start');
 }
 // A page of the story left, by a press, its own end or a fault of its own: noted as seen where it was shown, and what brought it up goes on.
 function leaveComic(noted = true) {
   const c = shell.comic;
   if (!c) return;
   shell.untell();
-  if (noted) seen = noteSeen(seen, c.id, store());
+  if (noted) setSeen(noteSeen(seen, c.id, store()));
   if (c.then === 'start' && shell.start()) blend = { view: titleView(), at: shell.clock };
+  // A level left by NEXT or MENU goes on, which may tell another page first (the next level's before page, after this level's after page).
+  else if (c.then === 'onward' || c.then === 'menu') act(c.then);
+}
+// A page told, and the recording marked where there is a run to mark (a run is begun behind the title; the one a win ended has none, and the mark is nothing).
+function told(id, then, list = null) {
+  if (!shell.tell(id, then, { motion, list })) return false;
+  record.mark('story', wall());
+  return true;
+}
+// A level on the cleared screen left by NEXT (`'onward'`) or MENU: the page the shell has to tell first, if its painting is decoded, and what was pressed goes on
+// when it is left. The level's own after page comes first and then the before page of the level NEXT goes on to, as that page would play from the title; MENU
+// tells the after page alone. Never on AGAIN. Says whether a page was told; one whose painting is not ready is begun loading for another time and the press goes on.
+function tellAfter(what) {
+  if (!storyAuto || shell.state !== 'cleared' || !shell.ready) return false;
+  const next = what === 'onward' && shell.nextOpen ? (entryAt(shell.chosen + 1)?.id ?? null) : null;
+  const page = what === 'onward' ? pageOnward(level.id, next, seen) : pageFor('after', level.id, seen);
+  if (!page) return false;
+  const painting = loadPainting(page);
+  return painting.state === 'ready' && told(page.id, what);
+}
+// The paintings a level just cleared may tell are begun loading as it is won, so that they are ready by the time the screen can be left.
+function warmAfter() {
+  if (!storyAuto) return;
+  const next = shell.onward && shell.nextOpen ? (entryAt(shell.chosen + 1)?.id ?? null) : null;
+  for (const page of [pageFor('after', level.id, seen), next && pageFor('before', next, seen)]) if (page) loadPainting(page);
+}
+// The title's STORY plate: the first page seen, told with the list of those seen, which left and right then step through.
+function openGallery() {
+  if (shell.state !== 'title' || !shell.gallery.length || shell.comic) return false;
+  const first = pageOf(shell.gallery[0]);
+  if (!first) return false;
+  loadPainting(first);
+  return told(first.id, null, [...shell.gallery]);
+}
+// The gallery turned to another page of its list (a left or right, a pad's d-pad or an arrow plate).
+function turnGallery({ id, index }) {
+  const c = shell.comic;
+  const page = pageOf(id);
+  if (!c || !c.list || !page) return;
+  loadPainting(page);
+  shell.comic = { ...openComic(page, { then: null, list: c.list, motion }), index };
 }
 // The page's clock goes on with the shell's, a step at a time; it ends by itself at its length, except with motion still, where it waits for a press.
 function stepStory() {
@@ -554,7 +599,11 @@ function act(what) {
   const was = shell.state;
   const chosen = () => entryAt().id;
   // The highlight moved on the title: the level chosen is the one shown behind it.
-  if (what && typeof what === 'object' && Number.isInteger(what.choose) && !shell.settings && !shell.help) {
+  if ((what === 'onward' || what === 'menu') && tellAfter(what)) {
+    // The level's page is up over the cleared screen; what was pressed goes on when it is left.
+  } else if (what === 'story') openGallery();
+  else if (what && typeof what === 'object' && what.comic && shell.comic) turnGallery(what.comic);
+  else if (what && typeof what === 'object' && Number.isInteger(what.choose) && !shell.settings && !shell.help) {
     if (shell.choose(what.choose)) switchLevel(chosen());
   } else if (what && typeof what === 'object' && typeof what.focus === 'string' && !shell.settings && !shell.help) {
     // The key highlight moved to the section's button or back to the grid.
@@ -872,6 +921,7 @@ function clearRun() {
   // A level that has an ending says how the game went as a whole, from every level's best: the last screen's figures.
   run.last = level.curtain ? lastOf() : null;
   putOpen();
+  warmAfter();
   run.opened = shell.onward && !wasOpen && shell.isOpen(shell.chosen + 1) ? shownList()[shell.chosen + 1].name : null;
   // The ending: the view climbs by itself to where the level says, with the list of the results going up, and then the last screen. With motion
   // still it is cut, the view at the end at once; with `?curtain=0` there is none.
@@ -1044,6 +1094,8 @@ function ui() {
     curtain: shell.state === 'curtain' && ending ? { t: ending.t, of: ending.cur.of, scroll: ending.cur.scroll(ending.t) } : undefined,
     found,
     hint: hintUi(),
+    // Whether a page of the story has been seen, for the title's STORY plate.
+    story: shell.gallery.length > 0,
     noted: noted.since === null ? null : { n: noted.kept, since: noted.since },
     // How much of the screen's motion is shown: with none, the readouts blink nothing.
     motion,
@@ -1075,7 +1127,7 @@ function drawStory() {
   try {
     const page = pageOf(c.id);
     const painting = paintings.get(c.id);
-    if (!page || painting?.state !== 'ready') throw new Error(`the page "${c.id}" has no painting to draw`);
+    if (!page || (painting?.state !== 'ready' && painting?.state !== 'loading')) throw new Error(`the page "${c.id}" has no painting to draw`);
     const box = frameBox.getBoundingClientRect();
     const dpr = window.devicePixelRatio || 1;
     const k = Math.min(1, 1920 / (box.width * dpr), 1080 / (box.height * dpr));
@@ -1104,21 +1156,14 @@ function drawStory() {
     document.body.dataset.shell = shell.state;
   }
 }
-// The SKIP plate, in the readouts' pixels at the bottom right: a thumb's size on a phone, with the key that does it on a desk.
+// The plates over the page, in the readouts' pixels: SKIP at the bottom right, a thumb's size on a phone with the key that does it on a desk, and in the gallery
+// BACK there and the arrows at the bottom left (`src/comic-screen.js`).
 function drawSkip() {
   const ctx = skipLayer.getContext('2d');
   ctx.clearRect(0, 0, 480, 270);
-  const L = input.touch ? SCREEN_TOUCH : SCREEN;
-  const say = input.touch ? 'SKIP' : 'ESC  SKIP';
-  const w = Math.max(L.plateW, textWidth(say) + 10);
-  const h = L.entryH;
-  const x = 480 - 6 - w;
-  const y = 270 - 6 - h;
-  button(ctx, x, y, w, h, false);
-  drawText(ctx, say, x + 5, y + middle(h), C.silver);
-  if (!input.touch) drawText(ctx, 'ESC', x + 5, y + middle(h), C.yellow);
+  const list = shell.comic?.list;
   comicTargets.length = 0;
-  comicTargets.push(target({ comic: 'skip' }, x, y, w, h, L));
+  drawComicPlates(ctx, input.touch, list ? { index: shell.comic.index, of: list.length } : null, comicTargets);
 }
 
 // What the post pass was last passed of the shake and the flashes (see `frame`).
@@ -1389,10 +1434,14 @@ const testApi = {
     return {
       open: !!c,
       id: c?.id ?? null,
+      then: c?.then ?? null,
       t: c?.t ?? null,
       of: c ? (pageOf(c.id)?.length ?? null) : null,
       whole: c?.whole ?? null,
       seen: [...seen],
+      gallery: [...shell.gallery],
+      list: c?.list ? [...c.list] : null,
+      index: c?.list ? c.index : null,
       pages: STORY.map((p) => p.id),
       ready: named('ready'),
       failed: named('failed'),

@@ -12,13 +12,14 @@
 //   id      the page shown
 //   t       its clock in seconds, from 0; `stepComic` moves it, and nothing else does
 //   then    what to do when it is left: what was pressed to bring it up (`'start'`, `'onward'`, `'menu'`) or null; the shell's, said by it
-//   list    null for a page told at its turn; for the gallery, the ids of the pages seen, which left and right step between
+//   list    null for a page told at its turn; for the gallery, the ids of the pages seen, which left and right step between (and which has no guard)
 //   index   where `id` stands in `list`, or 0
 //   whole   whether the page is whole: every panel landed and the camera pulled back, or motion still. `stepComic` keeps it.
 // What a press asks for is a string or an object, as `helpKey` gives: `'whole'` (show the page whole at once: `skipToWhole`), `'leave'`,
 // `'mute'`, `'fullscreen'`, `{ comic: { id, index } }` (the gallery turned to another page), or null. It changes nothing: the shell does.
 //
-// A touch is said as `{ comic: 'page' }` (a tap on the page, which is a press of Enter) or `{ comic: 'skip' }` (on the SKIP plate), or
+// A touch is said as `{ comic: 'page' }` (a tap on the page, which is a press of Enter), `{ comic: 'skip' }` (on the SKIP plate, BACK in the gallery),
+// `{ comic: { turn: -1 | 1 } }` (the gallery's arrow plates), or
 // as the shell's `'mute'` and `'full'`; anything else is nothing.
 
 export const COMIC = {
@@ -215,8 +216,9 @@ function turned(comic, by) {
   return next < 0 || next >= comic.list.length ? null : { comic: { id: comic.list[next], index: next } };
 }
 
-// Whether the comic is still holding its first moments, when no press answers.
-const guarded = (comic) => !(comic.t >= COMIC.guard);
+// Whether the comic is still holding its first moments, when no press answers. The gallery has none: it is opened by a press of its own (T, RB or the STORY
+// plate), and turning it with arrow after arrow, or leaving it at once, is what its player means.
+const guarded = (comic) => !Array.isArray(comic.list) && !(comic.t >= COMIC.guard);
 
 // What a freshly pressed key asks for while the comic is open, or null. It changes nothing. Nothing answers in the first `COMIC.guard`
 // seconds. R, P, Q and the controls of play are nothing here; M and F are as everywhere.
@@ -247,6 +249,8 @@ export function comicTouch(comic, on) {
   const c = on && typeof on === 'object' ? on.comic : undefined;
   if (c === 'skip') return 'leave';
   if (c === 'page') return onward(comic);
+  // An arrow plate of the gallery: `{ turn: -1 }` back, `{ turn: 1 }` on.
+  if (c && typeof c === 'object' && (c.turn === -1 || c.turn === 1)) return turned(comic, c.turn);
   if (on === 'mute') return 'mute';
   if (on === 'full') return 'fullscreen';
   return null;

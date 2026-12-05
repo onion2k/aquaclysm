@@ -18,6 +18,8 @@
 //   - LB opens the help on the title and on the pause, the d-pad turns its pages (held at the first), B leaves it for
 //     the screen it came from with the game's clock where it was, and LB in play, with no hint on offer, does nothing (on offer it asks for
 //     the hint: tools/hints/dry.mjs holds that with a stand-in pad, after the 90 seconds it waits for)
+//   - RB on the title opens the story's gallery where T would (only once a page has been seen, and nothing in play or on the pause but RB's own note),
+//     the d-pad turns its pages, B leaves it for the title
 //   - the first press on a pad is the first touch, which may start the sound
 //   - the pad rumbles for what a phone buzzes for, by the motion setting, and not at all with still
 //
@@ -446,6 +448,66 @@ console.log("-- the curtain, by pad: nothing before the hold, then A skips");
   s = await read(() => ({ state: sluice.shell.state, last: !!sluice.run.last, curtain: sluice.curtain }));
   check('then A skips it, to the last screen', s.state === 'cleared' && s.last && s.curtain?.t === s.curtain?.of, JSON.stringify(s));
   check('no errors in the curtain by pad', tool.errors.length === 0, tool.errors.join(' | '));
+  await tool.close();
+}
+
+console.log('-- the story, by pad');
+{
+  const tool = await opened({ title: true });
+  const { read } = tool;
+  await read(() => __pad(0));
+  const tap = async (b) => {
+    await read((b) => __press(0, b, true), b);
+    await frames(read);
+    await read((b) => __press(0, b, false), b);
+    await frames(read);
+  };
+  const story = () => read(() => ({ ...sluice.story, state: sluice.shell.state, level: sluice.level.id, time: sluice.game.time, help: sluice.help.open, settings: sluice.settings.open }));
+  await tap(RB);
+  let s = await story();
+  check('with no page seen RB on the title does nothing', !s.open && s.state === 'title' && s.gallery.length === 0, JSON.stringify({ open: s.open, state: s.state }));
+  await read(() => localStorage.setItem('sluice.story.v1', JSON.stringify({ v: 1, seen: ['summit', 'arrival', 'coldstore'] })));
+  await tool.page.reload();
+  await tool.page.waitForFunction(() => window.sluice, null, { timeout: 60000 });
+  await read(() => __pad(0));
+  await tool.page.waitForTimeout(500);
+  await tap(RB);
+  s = await story();
+  check('with pages seen RB on the title opens the gallery at the first page seen, over the title, which is not started', s.open && s.id === 'arrival' && s.index === 0 && s.list.length === 3 && s.state === 'title' && s.level === 'one' && s.time === 0, JSON.stringify({ id: s.id, index: s.index, list: s.list, state: s.state }));
+  await tap(RB);
+  await tap(LB);
+  await tap(SELECT);
+  await tap(START);
+  s = await story();
+  check('RB, LB, Select and Start do nothing while it is open: no help, no settings, not started', s.open && s.id === 'arrival' && !s.help && !s.settings && s.state === 'title');
+  await tap(LEFT);
+  s = await story();
+  check('the d-pad left on the first page is held there', s.id === 'arrival' && s.index === 0);
+  await tap(RIGHT);
+  s = await story();
+  check('the d-pad right steps to the next page seen, in the table\'s order', s.id === 'coldstore' && s.index === 1, s.id);
+  await tap(RIGHT);
+  await tap(RIGHT);
+  s = await story();
+  check('and stops at the last', s.id === 'summit' && s.index === 2, s.id);
+  await tap(LEFT);
+  s = await story();
+  check('the d-pad left steps back', s.id === 'coldstore', s.id);
+  await tap(B);
+  s = await story();
+  check('B leaves it for the title, which is not started, its level and clock as they were', !s.open && s.state === 'title' && s.level === 'one' && s.time === 0, JSON.stringify({ open: s.open, state: s.state }));
+  await tap(RB);
+  await tap(A);
+  s = await story();
+  check('A in the gallery shows the page whole and does not start the level', s.state === 'title' && s.open, JSON.stringify({ open: s.open, state: s.state }));
+  await tap(B);
+  await tap(A);
+  s = await story();
+  check('A then plays level one with no page: `arrival` was seen', s.state === 'playing' && !s.open && s.level === 'one', s.state);
+  await tap(RB);
+  s = await story();
+  check('RB in play marks a note and opens no page', s.state === 'playing' && !s.open);
+  check('no errors', tool.errors.length === 0, tool.errors.join(' | '));
   await tool.close();
 }
 
