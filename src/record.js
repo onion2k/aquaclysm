@@ -39,6 +39,17 @@ export const RECORD = {
   outStep: 1 / 32,
 };
 
+// What a frame of play took, kept as counts and never as a list, so that an hour of play is a few dozen numbers: `ms` counts
+// the frames whose time from the frame before was at most each bound (the last counts the rest), `steps` the frames that ran
+// none, one, two or three steps of the game (three or more: a player's page runs three at the most, and a tool's at `?speed=4` twelve), and `tiers` the frames drawn at each quality of the post pass. A frame is counted
+// only while it is played: the page says which (`frame` below). 8.3 is a frame of 120 a second, 17.5 one of 60 with a little
+// slack for a clock that jitters, 33.4 one of 30. A run that says nothing of its frames (every one made before 2026-12-05, or one
+// whose page counted none) reads as it always did: `frames` is a field a run may leave out, as `tall` is.
+export const FRAMES = { ms: [8.3, 12, 17.5, 20, 25, 33.4, 50, 100] };
+const BUCKETS = FRAMES.ms.length + 1;
+// The adapter a session ran on is a short string (`facts.adapter`), or left out.
+const ADAPTER = 48;
+
 // The controls, each with its bit: bit 0 is `left`. tools/watch/check.mjs holds that this is the same
 // set as the controls the settings know. Bit 4 is spare: a control, the freeze tool's, was there once,
 // and recordings already made have it set. It is never written now and never read, so those recordings
@@ -57,6 +68,11 @@ const TALL = { xAt: 14, xMost: 1023, yMost: 2047 };
 const yAt = 3;
 // `fault` is a run the page stopped because something went wrong (`src/fault.js`): added to the names with no new `v`, since a recording made before it has none.
 const ENDS = ['win', 'restart', 'menu', 'level', 'full', 'fault'];
+// The bucket a frame of `ms` falls in.
+export function bucketOf(ms) {
+  for (let i = 0; i < FRAMES.ms.length; i++) if (ms <= FRAMES.ms[i]) return i;
+  return FRAMES.ms.length;
+}
 const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v);
 const round3 = (v) => Math.round(v * 1000) / 1000;
 
@@ -158,7 +174,7 @@ export function createRecording({ id, began, facts, step = T.step, limits = RECO
       const last = [];
       // Each part's `out` as it was on the step before, to tell one that has come to rest.
       const prev = game.parts.map((part) => part.out);
-      open = { level: game.level.id, shape: shapeOf(game), tall: game.size.pxH > game.size.pxW, at, n: 0, chunks: [], held: [], events: [], outs: [], marks: [], bits: 0, last, prev };
+      open = { level: game.level.id, shape: shapeOf(game), tall: game.size.pxH > game.size.pxW, at, n: 0, chunks: [], held: [], events: [], outs: [], marks: [], bits: 0, last, prev, frames: null };
       game.parts.forEach((part, i) => {
         if (full || typeof part.out !== 'number' || part.out === 0 || typeof part.id !== 'string') return;
         if (!take('outs')) return;
@@ -203,6 +219,16 @@ export function createRecording({ id, began, facts, step = T.step, limits = RECO
         run.chunks.push(sampleOf(p, bits, run.tall));
       }
     },
+    // A frame of play: the milliseconds since the frame before, as the page's clock read them, the steps of the game it ran (0
+    // to 3, more kept as 3) and the tier the post pass drew it at. Nothing is kept of a frame with no run open, or one whose numbers are not.
+    frame(ms, steps, quality) {
+      const run = open;
+      if (!run || full || !(ms >= 0 && Number.isFinite(ms))) return;
+      run.frames ??= { ms: new Array(BUCKETS).fill(0), steps: [0, 0, 0, 0], tiers: [0, 0, 0] };
+      run.frames.ms[bucketOf(ms)]++;
+      run.frames.steps[clamp(Math.round(steps) || 0, 0, 3)]++;
+      run.frames.tiers[clamp(Math.round(quality) || 0, 0, 2)]++;
+    },
     mark(what, at) {
       wall = at;
       if (!open || full) return;
@@ -219,6 +245,7 @@ export function createRecording({ id, began, facts, step = T.step, limits = RECO
       const copy = (run) => {
         const out = { level: run.level, shape: run.shape, at: run.at, samples: run.chunks.join(''), held: run.held.slice(), events: run.events.slice(), outs: run.outs.slice(), marks: run.marks.slice() };
         if (run.tall) out.tall = true;
+        if (run.frames) out.frames = { ms: run.frames.ms.slice(), steps: run.frames.steps.slice(), tiers: run.frames.tiers.slice() };
         if (run.end) out.end = { ...run.end };
         return out;
       };
@@ -276,6 +303,13 @@ function whatsWrongWith(r, left, size) {
   for (const o of r.outs) {
     if (!Array.isArray(o) || o.length !== 3 || !whole(o[0]) || !(typeof o[1] === 'string' && o[1].length >= 1 && o[1].length <= 40) || !finite(o[2])) return 'an out is not [step, id, value]';
   }
+  if (r.frames !== undefined) {
+    const f = r.frames;
+    const counts = (list, n) => Array.isArray(list) && list.length === n && list.every((c) => whole(c, 0, 1e9));
+    if (!plain(f) || !counts(f.ms, BUCKETS) || !counts(f.steps, 4) || !counts(f.tiers, 3)) return `its frames are not { ms: ${BUCKETS} counts, steps: 4 counts, tiers: 3 counts }`;
+    const sum = (list) => list.reduce((a, b) => a + b, 0);
+    if (sum(f.ms) !== sum(f.steps) || sum(f.ms) !== sum(f.tiers)) return 'its frames count a different number of frames by time, by steps and by tier';
+  }
   for (const m of r.marks) if (!Array.isArray(m) || m.length !== 3 || !whole(m[0]) || !finite(m[1]) || !short(m[2], 1)) return 'a mark is not [step, wall, what]';
   if (r.end !== undefined) {
     const e = r.end;
@@ -302,6 +336,7 @@ export function cleanRecording(raw, sizes) {
   if (!['gpu', 'soft', 'dry', 'gl'].includes(f.liquid)) return refuse('the facts have a liquid that is not gpu, soft, dry or gl');
   if (!Array.isArray(f.view) || f.view.length !== 2 || !whole(f.view[0], 1, 20000) || !whole(f.view[1], 1, 20000)) return refuse('the facts have a view that is not two whole numbers from 1 to 20000');
   if (![0, 1, 2].includes(f.quality)) return refuse('the facts have a quality that is not 0, 1 or 2');
+  if (f.adapter !== undefined && !(typeof f.adapter === 'string' && f.adapter.length <= ADAPTER)) return refuse(`the facts have an adapter that is not a string of ${ADAPTER} characters or fewer`);
   if (!Array.isArray(raw.runs)) return refuse('the recording has runs that are not a list');
   if (raw.runs.length > RECORD.runs) return refuse(`the recording has ${raw.runs.length} runs, over the limit of ${RECORD.runs}`);
   if (typeof raw.full !== 'boolean') return refuse('the recording has a full that is not true or false');
@@ -324,12 +359,34 @@ export function cleanRecording(raw, sizes) {
       marks: r.marks.map(([s, w, what]) => [s, w, what]),
     };
     if (r.tall === true) run.tall = true;
+    if (r.frames !== undefined) run.frames = { ms: r.frames.ms.slice(), steps: r.frames.steps.slice(), tiers: r.frames.tiers.slice() };
     if (r.end !== undefined) run.end = { step: r.end.step, wall: r.end.wall, by: r.end.by };
     runs.push(run);
   }
   return {
-    recording: { v: 1, id: raw.id, began: raw.began, step: raw.step, facts: { input: f.input, view: [f.view[0], f.view[1]], liquid: f.liquid, quality: f.quality }, runs, full: raw.full },
+    recording: { v: 1, id: raw.id, began: raw.began, step: raw.step, facts: { input: f.input, view: [f.view[0], f.view[1]], liquid: f.liquid, quality: f.quality, ...(f.adapter === undefined ? {} : { adapter: f.adapter }) }, runs, full: raw.full },
   };
+}
+
+// What a run's frames say, or null where it counted none: how many, the median and the 95th frame as the bound of the bucket they
+// fall in (Infinity for the last bucket), the share of frames over 33.4 ms (fewer than 30 a second), the mean steps a frame and
+// the share drawn at each tier.
+export function framesOf(run) {
+  const f = run.frames;
+  if (!f) return null;
+  const n = f.ms.reduce((a, b) => a + b, 0);
+  if (n === 0) return null;
+  const at = (q) => {
+    let seen = 0;
+    for (let i = 0; i < f.ms.length; i++) {
+      seen += f.ms[i];
+      if (seen >= q * n) return FRAMES.ms[i] ?? Infinity;
+    }
+    return Infinity;
+  };
+  const slow = f.ms.slice(FRAMES.ms.indexOf(33.4) + 1).reduce((a, b) => a + b, 0) / n;
+  const steps = (f.steps[1] + 2 * f.steps[2] + 3 * f.steps[3]) / n;
+  return { n, median: at(0.5), p95: at(0.95), slow, steps, tiers: f.tiers.map((t) => t / n) };
 }
 
 // A clean run's samples read back: one for each, with the step it was taken after (the first step

@@ -5,7 +5,7 @@
 import { buildLevel } from '../../src/level.js';
 import { createGame } from '../../src/game.js';
 import { EVERY } from '../../src/levels/index.js';
-import { readSamples, HELD, BIT } from '../../src/record.js';
+import { readSamples, HELD, BIT, framesOf } from '../../src/record.js';
 import { cleanRecording } from '../bound.js';
 import { loadPlay } from '../beats.js';
 import { workedIn, readingsOf } from '../wander/ask.js';
@@ -130,6 +130,7 @@ export function readRun(run, level, dt, { first = 1, firstError = 1 } = {}) {
     steps,
     seconds: steps * dt,
     end: run.end ?? null,
+    frames: framesOf(run),
     changed: run.shape !== shapeNow(level),
     levelId: level.id,
   };
