@@ -2,7 +2,7 @@
 
 State: building. Agreed 2026-12-04; the user said the same day "build part 1 while I paint", and gave the arrival page
 repainted to _The paintings_ below (`art/story/arrival.webp`, 1672 by 941, 379 KB, four square panels: x 9 to 829 and 843
-to 1663, y 10 to 463 and 477 to 927).
+to 1663, y 10 to 463 and 477 to 927). Part 1 landed 2026-12-05: its landing run held every check, 70 of 70 in 116 minutes on the GPU. The coldstore page is painted too (kept in `tmp/story/` of the main checkout with its measured panels, for part 3).
 
 ## Context
 
