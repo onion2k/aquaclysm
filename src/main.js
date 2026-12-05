@@ -755,6 +755,15 @@ const sessionId = `${new Date(born).toISOString().slice(0, 19).replace(/:/g, '-'
 const wall = () => Math.round(performance.now() - t0);
 const whole = (v) => Math.min(20000, Math.max(1, Math.round(v) || 1));
 const facts = { input: input.last, view: [whole(innerWidth), whole(innerHeight)], liquid: dry ? 'dry' : onGL ? 'gl' : query.has('soft') ? 'soft' : 'gpu', quality };
+// The adapter the liquid runs on, as the browser names it (WebGPU's vendor and architecture, WebGL2's renderer), for the frame times to
+// be read against: a short string, and left out where the browser says nothing. Nothing in it names a person.
+try {
+  const info = liquid?.device?.adapterInfo;
+  const said = info ? [info.vendor, info.architecture].filter(Boolean).join(' ') : liquid?.gl?.renderer;
+  if (typeof said === 'string' && said.trim()) facts.adapter = said.trim().slice(0, 48);
+} catch {
+  // An adapter that will not say is left out.
+}
 const record = createRecording({ id: sessionId, began: born, facts });
 record.begin(game, wall());
 // How many posts the server kept, whether one is in flight, whether another was asked for while it
@@ -1254,6 +1263,8 @@ function drawFrame(now) {
   stats.steps = n;
   stats.quality = quality;
   stats.gpu = post ? post.gpu() : { none: dry ? 'no GPU in dry mode' : 'no post pass' };
+  // A frame of play is counted in the recording (its time, its steps, its tier): not on the title, a pause or the curtain, and not in a hidden tab.
+  if (shell.state === 'playing' && !document.hidden) record.frame(ms, n, quality);
 
   // The down burn and the placing control have their buttons only while the game wants them.
   input.show('down', game.wants.down);

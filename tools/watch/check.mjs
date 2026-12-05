@@ -21,7 +21,7 @@ import { buildLevel } from '../../src/level.js';
 import { createGame, step, snapshot, PROBES } from '../../src/game.js';
 import { T } from '../../src/tuning.js';
 import { CONTROLS } from '../../src/settings.js';
-import { RECORD, HELD, BIT, createRecording, readSamples, heldAt, bitsOf } from '../../src/record.js';
+import { RECORD, HELD, BIT, FRAMES, createRecording, readSamples, heldAt, bitsOf, bucketOf, framesOf } from '../../src/record.js';
 import { cleanRecording } from '../bound.js';
 import { EVERY } from '../../src/levels/index.js';
 import { made, SESSION } from './made.js';
@@ -1093,6 +1093,41 @@ const within = (v, to, by) => Math.abs(v - to) <= by;
   }
 }
 
-if (ran < 185) check(`doing nothing is a failure: ${ran} checks ran, and 185 are the least`, false);
+// Frames: what a frame of play took, kept as counts by the page (`record.frame`), read back and said (plans/meantime.md, part 1).
+{
+  const g = createGame(buildLevel('one'));
+  const r = createRecording({ id: ID, began: 0, facts: { ...FACTS, adapter: 'apple metal-3' } });
+  r.frame(16, 1, 2);
+  check('frames: a frame with no run open is kept nowhere', r.finish().runs.length === 0);
+  r.begin(g, 0);
+  r.sample(g, {});
+  // A hundred frames: ninety at 16.6 ms, one step, tier 2; seven at 40 ms, two steps; three at 120 ms, three steps, tier 1.
+  for (let i = 0; i < 90; i++) r.frame(16.6, 1, 2);
+  for (let i = 0; i < 7; i++) r.frame(40, 2, 2);
+  for (let i = 0; i < 3; i++) r.frame(120, 3, 1);
+  r.frame(NaN, 1, 2);
+  r.frame(-1, 1, 2);
+  r.end('menu', 100);
+  const wire = JSON.parse(JSON.stringify(r.finish()));
+  const got = cleanRecording(wire);
+  const f = got.recording?.runs[0]?.frames;
+  check('frames: a played run keeps its frames and the adapter, and reads clean after JSON', !!f && got.recording.facts.adapter === 'apple metal-3', got.refused);
+  check('frames: the counts by time, by steps and by tier each sum to the frames played, and a frame that is no number is not one', !!f && f.ms.reduce((a, b) => a + b) === 100 && f.steps.reduce((a, b) => a + b) === 100 && f.tiers.reduce((a, b) => a + b) === 100);
+  check('frames: each frame is in its bucket', !!f && f.ms[bucketOf(16.6)] === 90 && f.ms[bucketOf(40)] === 7 && f.ms[FRAMES.ms.length] === 3 && bucketOf(17.5) === bucketOf(16.6) && bucketOf(17.6) === bucketOf(16.6) + 1, f && f.ms.join());
+  const said = got.recording && framesOf(got.recording.runs[0]);
+  check('frames: read back, the middle frame is 17.5 or less, the 95th 50 or less, a tenth slower than 30 a second', !!said && said.median === 17.5 && said.p95 === 50 && Math.abs(said.slow - 0.1) < 1e-9, JSON.stringify(said));
+  check('frames: the steps a frame and the tiers', !!said && Math.abs(said.steps - 1.13) < 1e-9 && said.tiers[1] === 0.03 && said.tiers[2] === 0.97, JSON.stringify(said));
+  const report = say(got.recording, await analyse(got.recording));
+  check('frames: the report says them under the run, and the adapter at its head', /FRAMES 100: the middle 17.5 ms or less, the 95th 50 ms or less, 10% slower than 30 a second; 1.13 steps a frame; tiers 1 3%, 2 97%\./.test(report) && /\(apple metal-3\)/.test(report), report.split('\n').filter((l) => /FRAMES|Session/.test(l)).join(' | '));
+  const bad = (frames, facts = FACTS) => cleanRecording({ ...wire, facts, runs: [{ ...wire.runs[0], frames }] }).refused ?? '';
+  check('frames: a list of the wrong length is refused by name', /its frames are not/.test(bad({ ...f, ms: f.ms.slice(1) })));
+  check('frames: a count that is not a whole number is refused', /its frames are not/.test(bad({ ...f, steps: [0, 99.5, 0.5, 0] })));
+  check('frames: counts that do not agree on how many frames there were are refused', /different number of frames/.test(bad({ ...f, tiers: [0, 0, 1] })));
+  check('frames: an adapter that is too long or not a string is refused', /adapter/.test(bad(f, { ...FACTS, adapter: 'x'.repeat(49) })) && /adapter/.test(bad(f, { ...FACTS, adapter: 3 })));
+  const none = cleanRecording({ ...wire, runs: [{ ...wire.runs[0], frames: undefined }] });
+  check('frames: a run with none reads as before, and the report says nothing of frames', !!none.recording && !('frames' in none.recording.runs[0]) && !/FRAMES/.test(say(none.recording, await analyse(none.recording))));
+}
+
+if (ran < 197) check(`doing nothing is a failure: ${ran} checks ran, and 197 are the least`, false);
 console.log(failed ? '\n' + failed + ' FAILED' : '\nall held');
 process.exit(failed ? 1 : 0);

@@ -68,8 +68,9 @@ happened, as the ghost does, and not what would make it happen again.
   `2026-11-15T14-03-22-k3f9`. `began` is the same moment as a number. Both are handed in by
   `src/main.js`; the recorder reads no clock and no chance of its own.
 - `facts`, what the session was played on, and nothing of who played it: `{ input: 'keys' | 'touch'
-  | 'pad', view: [w, h], liquid: 'gpu' | 'soft' | 'dry', quality }`. No user agent, no address, no
-  name, no location.
+  | 'pad', view: [w, h], liquid: 'gpu' | 'soft' | 'dry' | 'gl', quality, adapter? }`. No user agent, no address, no
+  name, no location. `adapter` (`plans/meantime.md`, 2026-12-05) is the graphics adapter as the browser names it, 48
+  characters at the most, or left out.
 - `step`, the game's fixed step in seconds, so a recording says its own clock.
 - A **run** is one game from `createGame` to whatever ended it: `{ level, shape, at, samples,
   held, events, outs, marks, end }`.
@@ -88,6 +89,10 @@ happened, as the ghost does, and not what would make it happen again.
     the player presses the note key. The report reads a `note` as a place (the run's sample at that step), a stage and a number
     (from 1 through the session's runs), says it under its run whether or not its stage is long, and draws it on the picture as an
     upright cross with its number; a mark of any other name is carried and said nowhere.
+  - `frames` (`plans/meantime.md`, 2026-12-05, optional: a run without it reads as before, and `v` stays 1), what a frame of
+    play took, as counts: `{ ms, steps, tiers }`, `ms` by the bounds of `FRAMES` in `src/record.js` (8.3 to 100 ms and over),
+    `steps` the frames that ran 0, 1, 2 and 3 or more steps, `tiers` those drawn at each tier of the post pass. Only frames
+    while playing in a shown tab. The report says it under the run (`FRAMES 612: the middle 17.5 ms or less, ...`).
   - `end`, `{ step, wall, by }`: `win`, `restart`, `menu`, `level` (another was chosen), `full`, or
     absent while the run is still being played or the page was closed on it. A run in which no
     step was played is not kept.

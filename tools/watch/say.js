@@ -28,7 +28,16 @@ const list = (items) => (items.length < 2 ? (items[0] ?? '') : `${items.slice(0,
 
 const ENDED = { win: 'a win', restart: 'a restart', menu: 'a quit to the menu', level: 'choosing another level', full: 'the session reaching its limit', fault: 'a fault that stopped the game', left: 'nothing' };
 const ON = { keys: 'keys', touch: 'touch', pad: 'a pad' };
-const LIQUID = { gpu: 'liquid on the GPU', soft: 'liquid on the CPU adapter', dry: 'no liquid' };
+const LIQUID = { gpu: 'liquid on the GPU', soft: 'liquid on the CPU adapter', dry: 'no liquid', gl: 'liquid on WebGL2' };
+const ms = (v) => (v === Infinity ? 'over 100 ms' : `${v} ms or less`);
+const pct = (share) => `${Math.round(share * 100)}%`;
+// A run's frames, said: how long a frame of play took, by the bucket the middle one and the 95th fell in, and how many were slower than
+// 30 a second; then the steps a frame and the tiers, where they are not the usual one step and one tier.
+function sayFrames(fr) {
+  const tiers = fr.tiers.map((t, i) => [i, t]).filter(([, t]) => t > 0);
+  const tier = tiers.length === 1 ? `tier ${tiers[0][0]}` : `tiers ${tiers.map(([i, t]) => `${i} ${pct(t)}`).join(', ')}`;
+  return `  FRAMES ${fr.n}: the middle ${ms(fr.median)}, the 95th ${ms(fr.p95)}, ${pct(fr.slow)} slower than 30 a second; ${fr.steps.toFixed(2)} steps a frame; ${tier}.`;
+}
 
 // How fast the game ran: the seconds it played over the seconds of the wall clock, less the time a
 // run spent paused (a `pause` or `hidden` mark to the next `resume`, or to the end of the run). Runs
@@ -125,6 +134,7 @@ function sayRun(r, entry, total, full) {
     said.sort((x, y) => x.step - y.step);
   }
   for (const s of said) lines.push(s.line);
+  if (read.frames) lines.push(sayFrames(read.frames));
   if (!full) return lines;
 
   const mains = stages.filter((e) => !e.aside);
@@ -221,7 +231,7 @@ export function say(recording, perLevel) {
   const names = known.map((l) => `${plural(l.runs.length, 'run')} of ${l.level.name}`);
   const f = recording.facts;
   lines.push(
-    `Session ${when(recording.began)}, ${lasted(played)} of play, on ${ON[f.input]}, ${LIQUID[f.liquid]}.${names.length ? ` ${list(names)}.` : ''}`,
+    `Session ${when(recording.began)}, ${lasted(played)} of play, on ${ON[f.input]}, ${LIQUID[f.liquid]}${f.adapter ? ` (${f.adapter})` : ''}.${names.length ? ` ${list(names)}.` : ''}`,
   );
   const speed = speedOf(all);
   if (speed !== null && speed < 0.9) lines.push(`The game ran at ${Math.round(speed * 100)}% of full speed.`);
