@@ -30,8 +30,11 @@ A page is one entry of a table and one image. A page plays **before** a level is
 |---|---|---|
 | `arrival` | before `one` | the hero comes to the silent works |
 | `coldstore` | before `two` | the twin burner and the magnet, waiting in level two (moved from after it, 2026-12-05: the user, "the player has collected the tools in it already") |
+| `undertow` | before `four` | the flooded cistern, the packs turned over, the dive (added 2026-12-06 with greenhouse and hoist: the user, "There are many levels between the first two and the next one") |
 | `spillway` | before `six` | the block, and the first water down the tall works (moved from after it, 2026-12-05: the user, it "seems to show the box after the player first uses that mechanic") |
+| `greenhouse` | before `nine` | a shoot watered, a ladder of leaves up the shaft |
 | `glacier` | before `eleven` | the ember, waiting in level eleven (moved with coldstore) |
+| `hoist` | before `fourteen` | the hall of machines, a bucket filled and thrown, the lift ridden |
 | `summit` | before `seventeen` | the foot of the last tower |
 | `ending` | after `seventeen` | the great valve thrown, water reaches the land below |
 

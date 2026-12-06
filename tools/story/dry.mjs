@@ -7,7 +7,7 @@
 //   node tools/story/dry.mjs --only <name>  one section: visit, leaving, api, refused, failing, flags, phone, after, gallery or galleryphone
 //   node tools/story/dry.mjs --shots <dir>   and pictures: the page at three moments, at 960 by 540, at an emulated phone's 844 by 390
 //                                            (touch, twice the pixels) and in a window of 1500 by 900, and the title with its STORY plate and each of
-//                                            the six paintings in the gallery at 8 s and whole, at 960 by 540 and 844 by 390
+//                                            the nine paintings in the gallery at 8 s and whole, at 960 by 540 and 844 by 390
 //
 // A page opened here asks for the comic (`story: true`, which `open()` otherwise turns off with `?story=0` as it does the curtain), so it is
 // the only tool that meets one. What it holds:
@@ -714,7 +714,7 @@ async function pictures() {
       await t.close();
     }
   }
-  // The title with its STORY plate, and each of the six paintings in the gallery at 8 s and whole, at a desk and at a phone.
+  // The title with its STORY plate, and each of the nine paintings in the gallery at 8 s and whole, at a desk and at a phone.
   for (const size of SIZES.slice(0, 2)) {
     const t = await seeded(PAGES.map((p) => p.id), { viewport: size.viewport, context: size.context });
     try {
@@ -731,7 +731,7 @@ async function pictures() {
         await t.shot(`${shots}/gallery-${page.id}-whole-${size.name}.png`);
         await key(t, 'ArrowRight');
       }
-      say(`${size.name}: the title with its STORY plate, and the six pages at 8 s and whole, in ${shots}`);
+      say(`${size.name}: the title with its STORY plate, and the nine pages at 8 s and whole, in ${shots}`);
     } finally {
       await t.close();
     }
