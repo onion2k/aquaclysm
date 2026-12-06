@@ -91,6 +91,37 @@ export const PAGES = [
     length: 17.2,
   },
   {
+    id: 'undertow',
+    art: 'art/story/undertow.webp',
+    size: { w: 1671, h: 941 },
+    before: 'four',
+    // the hero over a flooded cistern; a lid glowing on its floor; the packs turned over, alight; the plunge. Its gutter across bends at x 863, measured by hand.
+    panels: [
+      {
+        poly: [[10, 9], [891, 9], [747, 467], [10, 496]],
+        at: 0.3,
+        inside: { how: 'slide', focus: [330, 270] },
+      },
+      {
+        poly: [[906, 9], [1662, 9], [1662, 421], [863, 462], [760, 466]],
+        at: 3.6,
+        inside: { how: 'push', focus: [1240, 330] },
+      },
+      {
+        poly: [[10, 508], [822, 476], [699, 928], [10, 928]],
+        at: 6.9,
+        inside: { how: 'jolt', focus: [400, 700] },
+      },
+      {
+        poly: [[837, 475], [863, 474], [1662, 433], [1662, 928], [713, 928]],
+        at: 10.2,
+        inside: { how: 'land', focus: [1240, 690] },
+      },
+    ],
+    back: 13.3,
+    length: 17.2,
+  },
+  {
     id: 'spillway',
     art: 'art/story/spillway.webp',
     size: { w: 1672, h: 941 },
@@ -122,6 +153,37 @@ export const PAGES = [
     length: 17.2,
   },
   {
+    id: 'greenhouse',
+    art: 'art/story/greenhouse.webp',
+    size: { w: 1670, h: 941 },
+    before: 'nine',
+    // the hero at the foot of a bare shaft; a shoot in a crack; water at its foot and its first leaf; a ladder of leaves to the sun.
+    panels: [
+      {
+        poly: [[10, 9], [904, 9], [743, 464], [10, 491]],
+        at: 0.3,
+        inside: { how: 'slide', focus: [380, 240] },
+      },
+      {
+        poly: [[918, 9], [1661, 9], [1661, 431], [757, 464]],
+        at: 3.6,
+        inside: { how: 'push', focus: [1370, 240] },
+      },
+      {
+        poly: [[10, 503], [870, 472], [694, 929], [10, 929]],
+        at: 6.9,
+        inside: { how: 'land', focus: [560, 650] },
+      },
+      {
+        poly: [[884, 471], [1661, 443], [1661, 929], [708, 929]],
+        at: 10.2,
+        inside: { how: 'push', focus: [1270, 650] },
+      },
+    ],
+    back: 13.3,
+    length: 17.2,
+  },
+  {
     id: 'glacier',
     art: 'art/story/glacier.webp',
     size: { w: 1672, h: 941 },
@@ -147,6 +209,37 @@ export const PAGES = [
         poly: [[748, 481], [1662, 516], [1662, 929], [876, 929]],
         at: 10.2,
         inside: { how: 'push', focus: [1260, 720] },
+      },
+    ],
+    back: 13.3,
+    length: 17.2,
+  },
+  {
+    id: 'hoist',
+    art: 'art/story/hoist.webp',
+    size: { w: 1671, h: 941 },
+    before: 'fourteen',
+    // the hero before a hall of machines; a bucket filling; the bucket's throw; the hero on a rising lift. Its gutter across bends at x 758, measured by hand.
+    panels: [
+      {
+        poly: [[10, 9], [900, 9], [749, 459], [10, 475]],
+        at: 0.3,
+        inside: { how: 'slide', focus: [420, 250] },
+      },
+      {
+        poly: [[914, 9], [1662, 9], [1662, 429], [763, 459]],
+        at: 3.6,
+        inside: { how: 'push', focus: [1230, 250] },
+      },
+      {
+        poly: [[10, 488], [758, 472], [859, 468], [706, 928], [10, 928]],
+        at: 6.9,
+        inside: { how: 'land', focus: [330, 690] },
+      },
+      {
+        poly: [[874, 468], [1662, 441], [1662, 928], [720, 928]],
+        at: 10.2,
+        inside: { how: 'jolt', focus: [1230, 640] },
       },
     ],
     back: 13.3,
