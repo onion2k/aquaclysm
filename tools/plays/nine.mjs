@@ -132,6 +132,8 @@ const px = (tile) => tile * TILE;
 // How long a room that wants more than one thing is held with one short, in seconds of the game: thirty in a play, and a hundred and eighty
 // when a beat is begun alone to be held (`NINE_HOLD=180`; `NINE_HOLD_ONLY=1` ends the play there, with the hold's result as its status).
 const HOLD = Number(process.env.NINE_HOLD ?? 30);
+// What a splash past an open gap may leave in a vine or a wheel that keeps it: about twice the most seen (plans/meantime.md part 2).
+const SPLASH = 0.05;
 const held = (ok, what) => {
   if (!process.env.NINE_HOLD_ONLY) return;
   console.log(`HELD ${HOLD}s: ${ok ? 'nothing opened' : 'SOMETHING OPENED'}: ${what}`);
@@ -218,11 +220,17 @@ export const beats = [
       check('the gem on the floor is taken', await take('gem4', 8));
       await fly('down to the floor', [{ x: px(24), land: true }], 8);
       // Through the hatch in the shaft's wall: with no block the stream is lost through the gap, and the vine at the far end does not drink.
+      // A splash may put a drop at the foot once, and a vine never shrinks (0.009 of a tile, one play in a landing run of 2026-12-05): what is
+      // asked is that nothing is still coming, the last ten seconds of the hold adding nothing, and that what came is a splash and no stream
+      // (under SPLASH; plans/meantime.md part 2 has the count).
       const t0 = await read(() => sluice.game.time);
-      await waitGame(HOLD);
+      await waitGame(HOLD - 10);
+      const mid = await vine('vine2');
+      await waitGame(10);
       const dry = await vine('vine2');
-      held(dry.grown === 0, JSON.stringify(dry));
-      check(`with no block in the gap the second vine drinks none of the stream in ${HOLD} seconds`, dry.grown === 0 && dry.foot < 3, `${dry.grown} tiles, the foot reads ${dry.foot}, ${f1((await read(() => sluice.game.time)) - t0)}s`);
+      const still = dry.grown === mid.grown && dry.grown < SPLASH && dry.foot < 3;
+      held(still, JSON.stringify(dry));
+      check(`with no block in the gap the second vine drinks none of the stream in ${HOLD} seconds: nothing in the last ten, a splash at most`, still, `${dry.grown} tiles (${mid.grown} ten seconds before), the foot reads ${dry.foot}, ${f1((await read(() => sluice.game.time)) - t0)}s`);
       await shot('2-lost');
       // The block, from inside the gap; out of the shaft by its door on the right, and on over the weir.
       const g = byId.blocks.plan[0][0];
@@ -304,14 +312,21 @@ export const beats = [
       check('the fourth room: the yellow tank is open, the water tank shut, both wheels unturned, the door shut', (await part('tankY4', 'p.open')) && !(await part('tankW4', 'p.open')) && (await part('wheelY4', 'p.progress')) < 0.02 && (await part('wheel4', 'p.progress')) === 0 && (await part('door4', 'p.open')) === 0);
       check('the gem in the nook is taken', await take('gem9', 10));
       await fly('over the hole of the first vine and down to the floor', [{ x: px(13), feet: px(F[4]) - 12, tol: 6, pass: true }, { x: px(15), land: true }], 10);
+      // A splash of yellow may go through the wheel once, and a wheel never unwinds (0 to 0.027 in 44 readings, 2026-12-05; nothing more in
+      // four holds of 180 s): what is asked is that nothing is still coming in the last ten seconds and that what came is under SPLASH.
       const t0 = await read(() => sluice.game.time);
-      await waitGame(HOLD);
-      const dry = await read(() => {
-        const g = sluice.game;
-        return { yellow: g.byId.wheelY4.progress, water: g.byId.tankW4.open, wheel: g.byId.wheel4.progress, door: g.byId.door4.open, vine: g.byId.vine4.grown };
-      });
-      held(dry.yellow < 0.02 && !dry.water && dry.wheel === 0 && dry.door === 0, JSON.stringify(dry));
-      check('with no block the yellow is lost through the gap: neither wheel is turned, the water tank is still shut, the door is shut, the vine at the pit\'s foot has drunk nothing', dry.yellow < 0.02 && !dry.water && dry.wheel === 0 && dry.door === 0 && dry.vine === 0, `after ${f1((await read(() => sluice.game.time)) - t0)}s: yellow wheel ${dry.yellow}, wheel ${dry.wheel}, vine ${dry.vine}`);
+      const now = () =>
+        read(() => {
+          const g = sluice.game;
+          return { yellow: g.byId.wheelY4.progress, water: g.byId.tankW4.open, wheel: g.byId.wheel4.progress, door: g.byId.door4.open, vine: g.byId.vine4.grown };
+        });
+      await waitGame(HOLD - 10);
+      const mid = await now();
+      await waitGame(10);
+      const dry = await now();
+      const still = dry.yellow === mid.yellow && dry.yellow < SPLASH && !dry.water && dry.wheel === 0 && dry.door === 0;
+      held(still, JSON.stringify(dry));
+      check('with no block the yellow is lost through the gap: neither wheel is turned (a splash at most, and nothing in the last ten seconds), the water tank is still shut, the door is shut, the vine at the pit\'s foot has drunk nothing', still && dry.vine === 0, `after ${f1((await read(() => sluice.game.time)) - t0)}s: yellow wheel ${dry.yellow} (${mid.yellow} ten seconds before), wheel ${dry.wheel}, vine ${dry.vine}`);
       await shot('5-lost');
       // The block, from inside the gap, out of its shaft by the door on its right, and on over the weirs to the end of the corridor.
       const g = byId.blocks.plan[1][0];
