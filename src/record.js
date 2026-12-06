@@ -37,6 +37,11 @@ export const RECORD = {
   // thirty-second: coarse enough that a part still easing open is a dozen entries and not a
   // hundred. Where it comes to rest is written whatever it has moved, so a part at rest is exact.
   outStep: 1 / 32,
+  // Steps a part's `out` must stand unchanged to be at rest, half a second. A reading from the liquid
+  // comes every few steps and stands between, so one step unchanged is no rest: read so, a pool that
+  // slopped wrote an entry every three steps and a session was full in five minutes of play (the
+  // user's of 2026-12-06: 4,088 entries for one part of Spillway in three and a half minutes).
+  rest: 30,
 };
 
 // What a frame of play took, kept as counts and never as a list, so that an hour of play is a few dozen numbers: `ms` counts
@@ -174,7 +179,8 @@ export function createRecording({ id, began, facts, step = T.step, limits = RECO
       const last = [];
       // Each part's `out` as it was on the step before, to tell one that has come to rest.
       const prev = game.parts.map((part) => part.out);
-      open = { level: game.level.id, shape: shapeOf(game), tall: game.size.pxH > game.size.pxW, at, n: 0, chunks: [], held: [], events: [], outs: [], marks: [], bits: 0, last, prev, frames: null };
+      const still = game.parts.map(() => 0);
+      open = { level: game.level.id, shape: shapeOf(game), tall: game.size.pxH > game.size.pxW, at, n: 0, chunks: [], held: [], events: [], outs: [], marks: [], bits: 0, last, prev, still, frames: null };
       game.parts.forEach((part, i) => {
         if (full || typeof part.out !== 'number' || part.out === 0 || typeof part.id !== 'string') return;
         if (!take('outs')) return;
@@ -206,8 +212,9 @@ export function createRecording({ id, began, facts, step = T.step, limits = RECO
         if (typeof out !== 'number' || typeof parts[i].id !== 'string') continue;
         // A part is written when it has moved a step from what was last written, and once more
         // when it comes to rest anywhere else: a well that eases to 0.99 and stops is read as full
-        // by where it stopped, not by the last step it happened to cross.
-        const rested = out === run.prev[i] && round3(out) !== (run.last[i] ?? 0);
+        // by where it stopped, not by the last step it happened to cross. At rest is `rest` steps unchanged.
+        run.still[i] = out === run.prev[i] ? run.still[i] + 1 : 0;
+        const rested = run.still[i] === L.rest && round3(out) !== (run.last[i] ?? 0);
         run.prev[i] = out;
         if (Math.abs(out - (run.last[i] ?? 0)) < L.outStep && !rested) continue;
         if (!take('outs')) return void stop();
