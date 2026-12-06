@@ -313,7 +313,7 @@ function stages(gems) {
     { name: 'start', worked: [], reach: ['valve1', chamber1, ...at(0)], not: [alcove1, chamber2, alcove2, chamber3, alcove3, chamber4, corridor, foot, 'exit', ...later(0)] },
     { name: 'the first gate open', worked: W1, reach: [chamber2, ...at(1)], not: [alcove2, chamber3, alcove3, chamber4, corridor, foot, 'exit', ...later(1)] },
     { name: 'the second door open', worked: W2, reach: [chamber3, ...at(2)], not: [alcove3, chamber4, corridor, foot, 'exit', ...later(2)] },
-    { name: 'the third gate open', worked: W3, reach: [chamber4, ...at(3)], not: [corridor, foot, 'exit', ...later(3)] },
+    { name: 'the third gate open', blocks: [[8, 90], [20, 98], [32, 106]], worked: W3, reach: [chamber4, ...at(3)], not: [corridor, foot, 'exit', ...later(3)] },
     // The column full: floated up in it, out through the doorway at its top, along the corridor, down the chute at its end to the foot of
     // the level, and the exit. A place left behind is not asked for, since the way down is one way: the foot is reachable only by the corridor.
     { name: 'the column full', worked: W4, reach: [foot, 'exit', ...at(4), ...at(6)], not: [] },

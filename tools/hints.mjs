@@ -235,20 +235,20 @@ console.log('-- the room\'s clock');
 {
   const { g, h } = mk('one');
   const s = h.state;
-  h.tick(g, 89.75);
-  check('89.75 s in one room is not on offer', !s.offered && s.seconds === 89.75, `${s.seconds} s`);
+  h.tick(g, HINT.after - 0.25);
+  check('a quarter of a second under `HINT.after` in one room is not on offer', !s.offered && s.seconds === HINT.after - 0.25, `${s.seconds} s`);
   check('and asking changes nothing', h.ask() === false && !s.asked && s.since === null);
   h.tick(g, 0.25);
-  check('90 s is on offer', s.offered && s.seconds === 90, `${s.seconds} s, after ${HINT.after}`);
+  check('`HINT.after` is on offer, and it is 60 s', s.offered && s.seconds === HINT.after && HINT.after === 60, `${s.seconds} s, after ${HINT.after}`);
   const h2 = mk('one');
-  h2.h.tick(h2.g, 89.9);
+  h2.h.tick(h2.g, HINT.after - 0.1);
   h2.h.tick(h2.g, 0.1);
-  check('89.9 then 0.1 is 90 and on offer too', h2.h.state.offered, `${h2.h.state.seconds}`);
+  check('a tenth under and then a tenth is on offer too', h2.h.state.offered, `${h2.h.state.seconds}`);
   const h3 = mk('one');
   check('no tick, no time', h3.h.state.seconds === 0 && !h3.h.state.offered && h3.h.state.room === null && h3.h.ask() === false);
-  check('asked for once on offer: true, asked, shown at this second', h.ask() === true && s.asked && s.since === 90, `since ${s.since}`);
+  check('asked for once on offer: true, asked, shown at this second', h.ask() === true && s.asked && s.since === HINT.after, `since ${s.since}`);
   h.tick(g, 5);
-  check('asked again while shown: true, and the card shows again', h.ask() === true && s.since === 95, `since ${s.since}`);
+  check('asked again while shown: true, and the card shows again', h.ask() === true && s.since === HINT.after + 5, `since ${s.since}`);
   const first = h.steps[0];
   make(g, first);
   h.tick(g, 1);
@@ -409,6 +409,51 @@ console.log('-- a stage\'s hint, in made-up levels');
   g.mask[(10 * CPT) * g.size.gw + 10 * CPT] |= SOLID_WATER;
   h.tick(g, 1);
   check('and done once the mask there stops water', h.state.step.id === 'well', `at ${h.state.step.id}`);
+}
+
+console.log('-- a place the level plans a block at');
+{
+  // Every level that plans a block has each place a player can set as a step, in one room; a stage's own `blocks` and `at` name only planned places.
+  const bad = [];
+  let places = 0;
+  for (const l of EVERY) {
+    const b = built.get(l.id);
+    const g = createGame(b, KINDS);
+    const plan = g.parts.filter((p) => Array.isArray(p.plan)).flatMap((p) => p.plan.flat());
+    const open = plan.filter(([tx, ty]) => !(g.mask[ty * CPT * g.size.gw + tx * CPT] & SOLID_WATER));
+    const steps = createHints(b, KINDS, entryFor, whereOf).steps.filter((x) => x.how === 'place');
+    places += steps.length;
+    for (const [tx, ty] of open) if (steps.filter((x) => x.at.join() === [tx, ty].join()).length !== 1) bad.push(`${l.id}: the place ${tx},${ty} is ${steps.filter((x) => x.at.join() === [tx, ty].join()).length} steps`);
+    for (const st of b.stages ?? []) for (const t of [...(st.blocks ?? []), ...(st.hint ?? []).filter((i) => i.at).map((i) => i.at)]) if (!plan.some((q) => q.join() === t.join())) bad.push(`${l.id}: "${st.name}" names ${t.join()}, which the block's plan does not`);
+    for (const x of steps) if (!x.entry) bad.push(`${l.id}: the place ${x.at.join()} has no entry to show`);
+  }
+  check('every place a player can set a block at is one step, with an entry, and a stage names only planned places', bad.length === 0 && places > 40, bad.length ? bad.join(' | ') : `${places} places`);
+  const { g, h } = mk('six');
+  const s = h.state;
+  const room = (name) => h.steps.filter((x) => x.room === name).map((x) => (x.at ? x.at.join() : x.id)).join(' ');
+  check("Spillway's second chamber says its two gaps and then the wheel, the third its three and then the bucket", room('the second door open') === '54,56 42,64 wheel2' && room('the third gate open') === '8,90 20,98 32,106 bucket3', `${room('the second door open')} | ${room('the third gate open')}`);
+  for (const x of h.steps.filter((y) => y.room === 'the first gate open')) make(g, x);
+  h.tick(g, HINT.early - 0.25);
+  check('a room whose next step is a place, no press of the placing control made: not on offer a quarter of a second under `HINT.early`', s.step.how === 'place' && !s.offered && HINT.early === 30, `${s.step.how}, ${s.seconds} s`);
+  h.tick(g, 0.25);
+  check('and on offer at `HINT.early`, the entry the one that says how a block is set', s.offered && s.seconds === HINT.early && s.step.entry?.entry.say === entryFor('block').entry.say, `${s.seconds} s, ${s.step.entry?.entry.say}`);
+  const t = mk('six');
+  for (const x of t.h.steps.filter((y) => y.room === 'the first gate open')) make(t.g, x);
+  t.h.tick(t.g, 1);
+  t.g.byId[t.h.state.step.id].held = true;
+  t.h.tick(t.g, 1);
+  t.g.byId[t.h.state.step.id].held = false;
+  t.h.tick(t.g, HINT.early);
+  check('with a press made in the room it waits for `HINT.after`', !t.h.state.offered && t.h.state.seconds === HINT.early + 2, `${t.h.state.seconds} s`);
+  t.h.tick(t.g, HINT.after - HINT.early - 2);
+  check('and is on offer then', t.h.state.offered, `${t.h.state.seconds} s`);
+  // The vessel worked with no block set: the places want nothing more, and are not come back to before the exit.
+  make(g, h.steps.find((x) => x.id === 'wheel2'));
+  h.tick(g, 1);
+  check('the vessel worked some other way: its places are done with it, none passed over, and the next room is current', s.passed.length === 0 && s.room === 'the third gate open' && h.steps.filter((x) => x.room === 'the second door open').every((x) => s.done.includes(h.steps.indexOf(x))), `room ${s.room}, passed ${s.passed}`);
+  const first = mk('one');
+  first.h.tick(first.g, HINT.early + 1);
+  check('a room whose step is no place is not offered early', !first.h.state.offered && first.h.state.step.how !== 'place', `${first.h.state.seconds} s`);
 }
 
 console.log('-- a step with a share');

@@ -15,12 +15,19 @@
 // A step is { room, id, kind, how, box, show?, at?, gift?, share? }: `share` (a stage's `hint` item may say it, over 0 and up to 1, for a part read by its `out`) is how far from a fresh game's `out` to what `work` gives the step is done at, in place of 0.98 of it, for a part the play only part-fills or burns a way through; `how` is 'goal' or 'out' (the part's `out`), 'gift' (the kit has it),
 // 'place' (the mask's cell at tile `at` stops water, as a set block's does) or 'end'. `box` is in level pixels, what `whereOf(part)` gives (a point, or the rule's box), or for
 // an `at` step the two tiles square at that tile.
+//
+// A PLACE THE LEVEL PLANS A BLOCK AT IS A STEP TOO (the user, 2026-12-06, of Spillway's second chamber, where the hint showed the wheel: "It should have said to drop a crate (including how)", in place of
+// the rule of 2026-12-04 that a hint says what a room wants and not how). A part says its places as `plan`, groups of tiles; each place no stage's own `hint` names with an `at` is a step of the room
+// whose stage names it (`blocks: [[tx, ty]]`), else of the room whose newly worked parts stand nearest it (a place something stands in from the start, a gate's cells, is none), after that room's leading goals (a valve opened) and before the first thing read by its `out`, and says `soft: true`: it is done as any place is, and also
+// once any later step that is no such place is done (a stage's own `at` item may say `soft: true` for the same), since water that reached its vessel some other way wants no block and a hint must not come back to the gap at the exit.
 import { createGame } from './game.js';
 import { TILE, SOLID_WATER, CPT } from './levels/grid.js';
 
 export const HINT = {
-  // Seconds of play in one room (the game's clock, `dt` handed to `tick`) after which a hint is offered.
-  after: 90,
+  // Seconds of play in one room (the game's clock, `dt` handed to `tick`) after which a hint is offered (the user, 2026-12-06, of Spillway: at 90 "it took too long to appear").
+  after: 60,
+  // And sooner where the room's next step is a place a block goes and no press of the placing control has been made in the room ("60s unless the player hasn't tried dropping a crate, in which case 30s").
+  early: 30,
   // Seconds a hint's card stays up once shown; the page reads it (the marker stays until the part is worked).
   cardFor: 12,
   // The page's own (plans/hints.md, part 2b), seconds of the shell's clock, all multiplied by the motion setting where they are drawn: the card goes by
@@ -68,6 +75,7 @@ export function planOf(level, kinds, whereOf, entryFor = null) {
     return b ? copy(b) : null;
   };
   const steps = [];
+  const rooms = [];
   const left = [];
   const held = new Set(level.assumes ?? []);
   const worked = new Set();
@@ -83,6 +91,7 @@ export function planOf(level, kinds, whereOf, entryFor = null) {
         const how = item.at ? 'place' : p.gift ? 'gift' : (readers.get(p.id)?.how ?? 'none');
         const step = { room, id: p.id, kind: p.kind, how };
         if (item.at) step.at = [...item.at];
+        if (item.at && item.soft) step.soft = true;
         if (how === 'gift') step.gift = p.gift;
         step.box = item.at ? { x: item.at[0] * TILE, y: item.at[1] * TILE, w: BLOCK * TILE, h: BLOCK * TILE } : boxOf(p);
         if (item.show) step.show = item.show;
@@ -129,9 +138,41 @@ export function planOf(level, kinds, whereOf, entryFor = null) {
       }
     }
     for (const gift of stage.holds ?? []) held.add(gift);
+    const near = (stage.worked ?? []).filter((id) => !worked.has(id)).map((id) => g.byId[id] && boxOf(g.byId[id])).filter(Boolean);
     for (const id of stage.worked ?? []) worked.add(id);
-    steps.push(...here);
+    rooms.push({ room, here, near, blocks: (stage.blocks ?? []).map((t) => t.join()) });
   }
+  // The planned places no stage named: each to the room whose newly worked parts are nearest.
+  const named = new Set(rooms.flatMap((r) => r.here.filter((s) => s.at).map((s) => s.at.join())));
+  const far = (b, x, y) => Math.hypot(Math.max(b.x - x, 0, x - b.x - b.w), Math.max(b.y - y, 0, y - b.y - b.h));
+  for (const p of g.parts) {
+    if (!Array.isArray(p.plan) || (entryFor && !entryFor(p.kind))) continue;
+    for (const [tx, ty] of p.plan.flat()) {
+      if (named.has([tx, ty].join())) continue;
+      named.add([tx, ty].join());
+      // A place something stands in as the game is made (a gate's cells, planned for the rules' flood) is no place a player sets a block.
+      if (g.mask[ty * CPT * g.size.gw + tx * CPT] & SOLID_WATER) continue;
+      const x = (tx + BLOCK / 2) * TILE;
+      const y = (ty + BLOCK / 2) * TILE;
+      const said = rooms.find((r) => r.here.length && r.blocks.includes([tx, ty].join()));
+      let best = said ? { r: said, d: 0 } : null;
+      for (const r of said ? [] : rooms) {
+        if (!r.here.length) continue;
+        const d = Math.min(...r.near.map((b) => far(b, x, y)), Infinity);
+        if (!best || d < best.d) best = { r, d };
+      }
+      if (!best || best.d === Infinity) {
+        left.push({ room: null, id: p.id, kind: p.kind, why: `no room has a part with a place to say which the block planned at ${tx}, ${ty} is for` });
+        continue;
+      }
+      const here = best.r.here;
+      // After the room's leading goals and the places already put there, before the first thing read by its `out`.
+      let i = 0;
+      while (i < here.length && (here[i].how === 'goal' || here[i].soft)) i++;
+      here.splice(i, 0, { room: best.r.room, id: p.id, kind: p.kind, how: 'place', at: [tx, ty], soft: true, box: { x: tx * TILE, y: ty * TILE, w: BLOCK * TILE, h: BLOCK * TILE } });
+    }
+  }
+  for (const r of rooms) steps.push(...r.here);
   if (exit && boxOf(exit)) steps.push({ room: THE_WAY_OUT, id: exit.id, kind: exit.kind, how: 'end', box: boxOf(exit) });
   return { steps, left, readers };
 }
@@ -143,6 +184,8 @@ export function createHints(level, kinds, entryFor, whereOf, knobs = HINT) {
   const steps = plain.map((s) => ({ ...s, entry: entryFor ? entryFor(s.kind, s.show) : null }));
   const limit = steps.length && steps.at(-1).how === 'end' ? steps.length - 1 : steps.length;
   const seconds = new Map();
+  // The rooms in which the placing control has been pressed (a part with a plan says it is `held`), for the run.
+  const tried = new Set();
   const state = { room: null, step: null, seconds: 0, offered: false, asked: false, since: null, done: [], passed: [], steps };
   let at = -1;
   // The steps done so far in this run, by index: a step once done stays done (a treadle stepped off, a pan that sinks, a basin that drains), until a restart.
@@ -162,6 +205,7 @@ export function createHints(level, kinds, entryFor, whereOf, knobs = HINT) {
   function forget() {
     at = -1;
     kept.clear();
+    tried.clear();
     Object.assign(state, { room: null, step: null, seconds: 0, offered: false, asked: false, since: null, done: [], passed: [] });
   }
 
@@ -173,15 +217,18 @@ export function createHints(level, kinds, entryFor, whereOf, knobs = HINT) {
     tick(game, dt) {
       if (!steps.length) return;
       const d = steps.map((s, i) => kept.has(i) || doneOf(s, game));
+      // A planned place of the level's (`soft`) wants nothing more once any later step that is no such place is done.
+      for (let i = 0; i < limit; i++) if (!d[i] && steps[i].soft) for (let j = i + 1; j < limit && !d[i]; j++) if (d[j] && !steps[j].soft) d[i] = true;
       d.forEach((v, i) => v && kept.add(i));
       let last = -1;
-      for (let i = 0; i < limit; i++) if (d[i]) last = i;
+      // Such places are set in any order, and before or after the valve: one that is set puts nothing before it in the past, and one not yet set is never passed over.
+      for (let i = 0; i < limit; i++) if (d[i] && !steps[i].soft) last = i;
       let cur = -1;
       for (let i = last + 1; i < limit && cur < 0; i++) if (!d[i]) cur = i;
       for (let i = 0; i < last && cur < 0; i++) if (!d[i]) cur = i;
       if (cur < 0 && limit < steps.length) cur = limit;
       state.done = d.flatMap((v, i) => (v ? [i] : []));
-      state.passed = d.flatMap((v, i) => (!v && i < last ? [i] : []));
+      state.passed = d.flatMap((v, i) => (!v && i < last && !steps[i].soft ? [i] : []));
       if (cur < 0) {
         Object.assign(state, { room: null, step: null, seconds: 0, offered: false, asked: false, since: null });
         at = -1;
@@ -192,13 +239,14 @@ export function createHints(level, kinds, entryFor, whereOf, knobs = HINT) {
       const now = (seconds.get(s.room) ?? 0) + dt;
       seconds.set(s.room, now);
       if (cur !== at && state.asked && s.room === state.room) state.since = now;
+      if (s.how === 'place' && game.byId[s.id]?.held) tried.add(s.room);
       const where = !s.at && game.byId[s.id] ? whereOf(game.byId[s.id]) : null;
       const live = where ? copy(where) : s.box;
       at = cur;
       Object.assign(state, {
         room: s.room,
         seconds: now,
-        offered: now >= knobs.after,
+        offered: now >= (s.how === 'place' && !tried.has(s.room) && knobs.early > 0 ? Math.min(knobs.early, knobs.after) : knobs.after),
         step: { room: s.room, id: s.id, kind: s.kind, how: s.how, box: live, entry: s.entry, index: cur, show: s.show ?? null },
       });
     },

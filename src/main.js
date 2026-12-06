@@ -182,10 +182,15 @@ function wipeHints(forget) {
   hintPage.marked.clear();
 }
 // The hint asked for, by H, a pad's LB or a tap on the plate (`act('hint')`): where none is on offer it does nothing at all, and where one is it
-// shows the card again (from the top) and marks `hinted` in the recording, posted with the next post.
+// shows the card (from the top) and marks `hinted` in the recording, posted with the next post; asked while the card is up, it puts the card away and
+// leaves the marker (the user, 2026-12-06: "pressing h a second time didn't make the hint go away"; asked what a second press should hide, "the card only"), marks nothing, and the next ask shows it again.
 function askHint() {
   let on = false;
   try {
+    if (hints?.state.asked && hints.state.step && hintPage.age !== null && hintPage.age < HINT.cardFor) {
+      hintPage.age = HINT.cardFor;
+      return true;
+    }
     on = hints?.ask() === true;
     if (on) {
       Object.assign(hintPage, { age: 0, index: hints.state.step?.index ?? -1 });

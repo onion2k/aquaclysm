@@ -3,7 +3,7 @@
 // `sluice.hintAsk()`, and (part 2b) as the page draws and answers it: the plate, the key, the card and the marker. In dry mode every sensor reads
 // nought, so only a part the player touches is ever done: no check here waits for a vessel.
 //
-//   node tools/hints/dry.mjs                the checks, about a minute (four pages at once, each waiting 90 s of the game, at speed 4)
+//   node tools/hints/dry.mjs                the checks, about a minute (four pages at once, each waiting 60 s of the game, at speed 4)
 //   node tools/hints/dry.mjs --shots <dir>  and pictures: the plate alone, the card with the marker over a part, the marker at the edge, at
 //                                           960 by 540, at an emulated phone's 844 by 390 and in a window of 1500 by 900
 //   node tools/hints/dry.mjs --no-cost      leaves out what a frame costs (said, held to no bar)
@@ -12,7 +12,7 @@
 //   - `sluice.hint` is there in play on level one; its rooms and steps are the ones tools/hints.mjs makes in Node; the room is the first;
 //     its seconds rise with `game.time`
 //   - paused, its seconds stand still for seconds of the shell's clock; on the title it is null or stands still
-//   - under 90 s it is not on offer and `hintAsk()` says false; from 90 s it is, and `hintAsk()` says true and it is asked
+//   - under 60 s it is not on offer and `hintAsk()` says false; from 60 s it is, and `hintAsk()` says true and it is asked
 //   - the player set into the first step's box makes that step done and another current; a room changed means asked is false and the
 //     seconds near nought
 //   - `sluice.restart()` keeps the room's seconds, forgets what was asked and what was done
@@ -20,8 +20,8 @@
 //   - another level opened with `sluice.use` has its own rooms and no seconds
 //   - the page raised no error and `sluice.fault.count` is 0
 // Part 2b, in the desk's page and (where said) a pad's, a phone's and a page asking for still motion:
-//   - under 90 s no plate is drawn and H changes nothing (not asked, no `hinted` mark, still playing, the help not open)
-//   - at 90 s the plate is drawn (its pixels are there, where there were none) and one `hint` mark is in the recording
+//   - under 60 s no plate is drawn and H changes nothing (not asked, no `hinted` mark, still playing, the help not open)
+//   - at 60 s the plate is drawn (its pixels are there, where there were none) and one `hint` mark is in the recording
 //   - H asks: the card (its pixels, its lesson moving between frames and its words not) and the marker are up, a `hinted` mark is made; after
 //     `HINT.cardFor` of the shell's clock the card is gone and the marker stays; H again brings the card back
 //   - the marker is the place less the view's corner, over it, or an arrow at the edge of the view towards it, outside the readouts' band;
@@ -156,9 +156,9 @@ async function desk(L) {
     check("paused for 3 s of the shell's clock, its seconds stand still", p1 === p0, `${p0.toFixed(3)} then ${p1.toFixed(3)}`);
     await t.read(() => sluice.resume());
 
-    L.head('under 90 s: nothing is drawn and the key does nothing');
+    L.head('under 60 s: nothing is drawn and the key does nothing');
     const early = await t.read(() => ({ offered: sluice.hint.offered, s: sluice.hint.seconds, ask: sluice.hintAsk(), asked: sluice.hint.asked }));
-    check('under 90 s it is not on offer, and asking says false', early.s < HINT.after && !early.offered && early.ask === false && !early.asked, `${early.s.toFixed(1)} s`);
+    check('under 60 s it is not on offer, and asking says false', early.s < HINT.after && !early.offered && early.ask === false && !early.asked, `${early.s.toFixed(1)} s`);
     const box0 = { x: HUD.hintX - 2, y: HUD.hintY - 2, w: 70, h: 20 };
     const marksBefore = await marks(t);
     await key(t, 'KeyH');
@@ -166,7 +166,7 @@ async function desk(L) {
     const after = await t.read(() => ({ asked: sluice.hint.asked, state: sluice.shell.state, help: sluice.help.open }));
     const marksAfter = await marks(t);
     const empty = await look(t, box0);
-    check('H pressed in play under 90 s changes nothing: not asked, no `hinted` mark, still playing, the help not open', !after.asked && count(marksAfter, 'hinted') === 0 && marksAfter.length === marksBefore.length && after.state === 'playing' && !after.help, `${JSON.stringify(after)}; marks ${marksAfter.join() || 'none'}`);
+    check('H pressed in play under 60 s changes nothing: not asked, no `hinted` mark, still playing, the help not open', !after.asked && count(marksAfter, 'hinted') === 0 && marksAfter.length === marksBefore.length && after.state === 'playing' && !after.help, `${JSON.stringify(after)}; marks ${marksAfter.join() || 'none'}`);
     check('and nothing is drawn of the plate, the card or the marker', !quiet.plate && !quiet.card && quiet.marker === null && quiet.at === null && empty.lit === 0, `shown ${JSON.stringify({ plate: quiet.plate, card: quiet.card, marker: quiet.marker })}, ${empty.lit} pixels in the plate's place`);
     check('and the recording has no `hint` mark yet', count(marksAfter, 'hint') === 0);
 
@@ -187,7 +187,7 @@ async function desk(L) {
     check('the seconds reach 90 and it is then on offer (never on offer but at 90 or more, or the reverse)', reached && last.offered && !torn, torn ? `torn at ${torn.s}` : `${last.seconds.toFixed(3)} s, offered ${last.offered}`);
     const plate = await shown(t);
     const lit = plate.boxes?.plate ? await look(t, plate.boxes.plate) : { lit: 0 };
-    check('at 90 s the plate is drawn: its pixels are there, where there were none, and neither the card nor the marker is', plate.plate && lit.lit > 40 && empty.lit === 0 && !plate.card && plate.marker === null, `box ${JSON.stringify(plate.boxes?.plate)}, ${lit.lit} pixels`);
+    check('at 60 s the plate is drawn: its pixels are there, where there were none, and neither the card nor the marker is', plate.plate && lit.lit > 40 && empty.lit === 0 && !plate.card && plate.marker === null, `box ${JSON.stringify(plate.boxes?.plate)}, ${lit.lit} pixels`);
     check('and a `hint` mark is in the recording, once', count(await marks(t), 'hint') === 1, (await marks(t)).join());
     await waitShell(t, 1);
     check('and still once a second on, however many frames', count(await marks(t), 'hint') === 1);
@@ -210,6 +210,13 @@ async function desk(L) {
     check('and a `hinted` mark is in the recording, with no post of its own (the server keeps nothing here)', count(await marks(t), 'hinted') === 1 && (await t.read(() => sluice.record.sent)) === 0, (await marks(t)).join());
     const card = a1.boxes.card;
     const cardLook = await look(t, card);
+    // H while the card is up puts the card away and leaves the marker, with no mark; H again shows it, with one.
+    await key(t, 'KeyH');
+    const away = await shown(t);
+    check('H while the card is up puts it away: no card, the marker still there, still asked, no new `hinted` mark', !away.card && away.marker !== null && (await hint(t)).asked && count(await marks(t), 'hinted') === 1, JSON.stringify({ card: away.card, marker: away.marker, hinted: count(await marks(t), 'hinted') }));
+    await key(t, 'KeyH');
+    const shownAgain = await shown(t);
+    check('and H again shows it from its top, with a second mark', shownAgain.card && shownAgain.age < 1 && count(await marks(t), 'hinted') === 2, `age ${shownAgain.age?.toFixed(2)}, hinted ${count(await marks(t), 'hinted')}`);
     check("the card's pixels are there, centred, under the readouts' band", cardLook.lit > 500 && card.y >= HUD.cardY && Math.abs(card.x + card.w / 2 - 240) <= 1 && card.x >= 0 && card.x + card.w <= 480, `${cardLook.lit} pixels in ${JSON.stringify(card)}`);
     // The lesson is the left of the card: 48 wide at the most, from the padding; the words are the rest.
     const lessonBox = { x: card.x + HUD.cardPad, y: card.y + HUD.cardPad, w: HUD.cardLesson, h: 34 };
@@ -283,7 +290,7 @@ async function desk(L) {
     check('after `HINT.cardFor` seconds of the shell\'s clock the card is gone and the marker is still there', !gone.card && gone.marker !== null && (await hint(t)).asked && bare.lit === 0, `age ${gone.age?.toFixed(2)}, marker ${gone.marker}, ${bare.lit} pixels where the card's words were`);
     await key(t, 'KeyH');
     const back = await shown(t);
-    check('H again shows the card again', back.card && back.marker !== null && (await marks(t)).filter((m) => m === 'hinted').length === 2, `hinted marks ${(await marks(t)).filter((m) => m === 'hinted').length}`);
+    check('H again shows the card again', back.card && back.marker !== null && (await marks(t)).filter((m) => m === 'hinted').length === 3, `hinted marks ${(await marks(t)).filter((m) => m === 'hinted').length}`);
 
     L.head('paused and resumed');
     await t.read(() => sluice.pause());
@@ -440,7 +447,7 @@ async function phone(L) {
     };
     // A tap where the plate will be does nothing now.
     await tapAt(HUD.hintX + 10, HUD.hintY + 10);
-    check('under 90 s a tap where the plate will stand does nothing', !(await hint(t)).asked && count(await marks(t), 'hinted') === 0 && !(await shown(t)).plate);
+    check('under 60 s a tap where the plate will stand does nothing', !(await hint(t)).asked && count(await marks(t), 'hinted') === 0 && !(await shown(t)).plate);
     check('on offer', await offered(t));
     const p = await shown(t);
     const target = await t.read(() => sluice.title.targets.filter((x) => x.on?.hint === true));
@@ -595,9 +602,9 @@ async function cost(L) {
     const none = await frameCost(t, 305);
     await offered(t);
     const plate = await frameCost(t, 305);
-    // The card goes after 12 s of the game, which at speed 4 is 3 s of frames: it is asked for again each second, so that it is up all through the count.
+    // The card goes after 12 s of the game, which at speed 4 is 3 s of frames: it is asked for again whenever it has gone (an ask while it is up puts it away), so that it is up through the count.
     await key(t, 'KeyH');
-    await t.read(() => setInterval(() => sluice.hintAsk(), 500));
+    await t.read(() => setInterval(() => sluice.hint.shown.card || sluice.hintAsk(), 100));
     const up = await frameCost(t, 305);
     check('a frame was timed in the page with nothing on offer, with the plate, and with the card and the marker up', (await shown(t)).card && none.n >= 300 && plate.n >= 300 && up.n >= 300, `${none.n}, ${plate.n}, ${up.n} frames`);
     say(`in the page, dry mode, the readouts' time round a frame: nothing on offer ${none.mean.toFixed(3)} ms (mean of ${none.n}, longest ${none.max.toFixed(2)}), the plate ${plate.mean.toFixed(3)} ms (longest ${plate.max.toFixed(2)}), the card and marker ${up.mean.toFixed(3)} ms (longest ${up.max.toFixed(2)})`);

@@ -17,7 +17,7 @@
 //     X (again) and B (the menu); the settings screen by the d-pad, A and B; and Select opens the settings
 //   - LB opens the help on the title and on the pause, the d-pad turns its pages (held at the first), B leaves it for
 //     the screen it came from with the game's clock where it was, and LB in play, with no hint on offer, does nothing (on offer it asks for
-//     the hint: tools/hints/dry.mjs holds that with a stand-in pad, after the 90 seconds it waits for)
+//     the hint: tools/hints/dry.mjs holds that with a stand-in pad, after the 60 seconds it waits for)
 //   - RB on the title opens the story's gallery where T would (only once a page has been seen, and nothing in play or on the pause but RB's own note),
 //     the d-pad turns its pages, B leaves it for the title
 //   - the first press on a pad is the first touch, which may start the sound

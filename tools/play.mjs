@@ -136,7 +136,7 @@ if (!from) {
     const missed = won.steps.flatMap((s, i) => (s.how === 'end' || doneAt.has(i) ? [] : [stepName(s)]));
     check('hints: every step but the way out was done by the play', missed.length === 0, missed.length ? `not done: ${missed.join(' | ')}` : `${doneAt.size} of ${won.steps.length} steps done`);
     check('hints: and none was passed over at any step of the play', won.everAt.length === 0, won.everAt.map((i) => stepName(won.steps[i])).join(' | '));
-    if (won.everAt.length || missed.length) console.log(`  the steps in the order the play did them: ${won.order.map(([i, t]) => `${stepName(won.steps[i])} ${t}s`).join(' > ')}`);
+    console.log(`  the steps in the order the play did them: ${won.order.map(([i, t]) => `${stepName(won.steps[i])} ${t}s`).join(' > ')}`);
   }
 }
 check('no errors on the console', game.errors.length === 0, [...new Set(game.errors)].slice(0, 5).join(' | '));
