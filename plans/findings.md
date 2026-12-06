@@ -295,3 +295,14 @@ should learn from it.
   it, and the jar is sized from the least catch seen (256; the catch ran 270 to 590 in best pours, the throws' spread). **What the pour tool (`tools/scored.mjs`) gained for
   them:** `placements.put` (a lever thrown, a crate on its plate; a lever's `put` wants `swing` as well as `on` and `out`), `placements.melt` and `settle` (stores of ice melted
   whole, and a wait before the valves).
+
+- **The water of levels one to five, counted** (2026-12-06, of `7a12649`, `plans/meantime.md` part 3). The boxes are `rooms` in `tools/plays/one.mjs` to `five.mjs`, made by `boxesOf`
+  in `tools/water/boxes.js`: a box a tile round each tank, bucket, well, pool and pit and each wheel's zone, then the level in bands of columns, one a room. Each play's
+  stages were kept on the GPU (`node tools/play.mjs --gpu --level <id> --keep`) and `node tools/water.mjs --from "<stage>" --minutes 10 --every 120` run from every one of
+  them, 6, 6, 8, 9 and 8 stages, nobody playing, so a room the play had not yet worked is counted with that thing short. **Nothing is gone, and nothing lies outside a box,
+  at any mark of any stage.** Between the second minute and the tenth: level one moves 20 to 80 particles a box about its well and pit, level two's door and fall about 50,
+  level three about 100 (2,300 to 3,250 of its water is always waiting to come back: its loops run all the time), and level four's two cisterns trade about 200 each way, the
+  pair's sum the same. Level five's sump gathers the film of `tank1` from about 80 to about 135 in ten minutes in every stage from "the pump turned" on; held thirty minutes
+  from "the last lift" it read 115, 154, 169, 163, 165 and 174 at each five, `bucket1` 866 to 893 and nothing gone: it comes to rest by about fifteen minutes. One start
+  each; nothing past half an hour; a leak slower than a box's scatter in ten minutes is not seen; no thing a player might leave short was set by the tool, only the
+  stages as the play reaches them.
