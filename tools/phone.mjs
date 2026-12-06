@@ -365,14 +365,14 @@ console.log('\n-- NOTED, said once a note is kept (B by a pad or a keyboard on a
   }
 }
 
-console.log("\n-- the hint's plate (plans/hints.md, part 2b), once a room has kept the player 90 s: one target of a thumb's size, inside the safe area, over no button; and the places the marker keeps out of cover every button");
+console.log("\n-- the hint's plate (plans/hints.md, part 2b), once a room has kept the player 60 s: one target of a thumb's size, inside the safe area, over no button; and the places the marker keeps out of cover every button");
 for (const size of SIZES) {
   const tool = await phone(size, { level: 'one', speed: 4 });
   const { page, read } = tool;
   await read(WANT);
   const on = await tool.waitFor(() => sluice.hint?.offered, 130);
   await frames(page, 4);
-  check(`${size.width}x${size.height}: a room kept the player 90 s and the plate is drawn`, on && (await read(() => sluice.hint.shown.plate)), `${await read(() => sluice.hint.seconds)} s`);
+  check(`${size.width}x${size.height}: a room kept the player 60 s and the plate is drawn`, on && (await read(() => sluice.hint.shown.plate)), `${await read(() => sluice.hint.seconds)} s`);
   for (const [side, inset] of Object.entries(SIDES)) {
     const cdp = await insets(page, inset);
     await frames(page, 3);

@@ -360,12 +360,12 @@ function stages(gems) {
   return [
     { name: 'start', worked: [], reach: ['valve1', chamber1, ...at(0)], not: [alcove1, chamber2, alcove2, chamber3, alcove3, hall, doorway, foot, 'exit', ...later(0)] },
     { name: 'the first door open', worked: W1, reach: [chamber2, ...at(1)], not: [alcove2, chamber3, alcove3, hall, doorway, foot, 'exit', ...later(1)] },
-    { name: 'the second door open', worked: W2, reach: [chamber3, 'valve3', ...at(2)], not: [alcove3, hall, doorway, foot, 'exit', ...later(2)] },
+    { name: 'the second door open', blocks: [[22, 49]], worked: W2, reach: [chamber3, 'valve3', ...at(2)], not: [alcove3, hall, doorway, foot, 'exit', ...later(2)] },
     { name: 'the third door open', worked: W3, reach: [hall, ...at(3)], not: [doorway, foot, 'exit', ...later(3)] },
     // The ride: the far pan down and the near one at the top of its climb with the player on it, the doorway stepped into and the chute
     // dropped down to the foot. A stage names where the level goes on and not the room a chute has left behind (the stuck hunt asks every place a
     // stage names from every place of the stage, and a chute is not flown back up), so an alcove past a door is in `at` by its gem alone.
-    { name: 'the pan at the top', worked: W4, from: aloft, reach: [foot, 'exit', ...at(4)], not: [] },
+    { name: 'the pan at the top', blocks: [[33, 117]], worked: W4, from: aloft, reach: [foot, 'exit', ...at(4)], not: [] },
     // Off the main line: the golden gem in the false wall's nook, flown to from the near pan at the top.
     { name: 'the false wall', aside: true, worked: W4, from: aloft, reach: gems.filter((m) => m.gold).map((m) => m.id), not: [] },
   ];

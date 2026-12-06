@@ -251,3 +251,11 @@ hints off (nothing shows unasked but a plate); hints kept across page loads; a s
 Whether a hint helps: no new player has seen one. Whether 90 s is right past five sessions of one player. Stills
 only, headless Chromium only: no phone, no Safari, no real pad. Whether the card over the top of the view hides
 what the player needs to see.
+
+## Changed after the user played Spillway (2026-12-06)
+
+The user's note in Spillway's second chamber: the hint "took too long to appear, and then just told me what I already knew. It should have said to
+drop a crate (including how). Also, pressing h a second time didn't make the hint go away." Asked, they chose: block places in every level with blocks;
+60 s, and 30 s where the player has not tried a block; a second press hides the card only. So `HINT.after` is 60 and `HINT.early` 30; each place a level
+plans a block at is a step with the BLOCKS entry (`src/hints.js`'s header says how its room is found); H while the card is up puts it away. The rule of
+2026-12-04, that a hint says what a room wants and not how, is withdrawn.
