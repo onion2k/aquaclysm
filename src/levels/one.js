@@ -47,13 +47,12 @@ function build() {
   // A step on the far side of the well, so that a player who crosses over the grate before the
   // well is full can climb back over it: the glass is taller than a tank of fuel lifts.
   fill(72, 47, 74, 47, ROCK);
-  drain(73, 75, 56);
+  // One drain from the well's far wall to the lift, level with the floor (it was a notch a tile
+  // deep beside the lift, which read as a grate set a tile too low: the user, 2026-12-06).
+  drain(73, 77, 56);
   fill(77, 2, 77, 47, ROCK);
-  fill(76, 56, 83, 56, EMPTY);
-  // The lift's seat runs on two tiles to the left as a drain, flush with its floor: a player
-  // caught in the seat under a lift that has come down onto their head walks out under the
-  // wall's foot, and a held burn takes them up its step, where the lift can come down again.
-  drain(76, 77, 57);
+  // The lift stands on the floor, a tile proud of it, and so is open on the side the player comes
+  // from: one caught under it as it comes down walks out from under its edge.
 
   // Area 3: the upper level. A tank pours over a waterwheel, through a grate and along a culvert to the pit.
   fill(84, 32, 113, 55, ROCK);
@@ -106,7 +105,7 @@ function build() {
   const bucket = { kind: 'bucket', id: 'bucket', x: 33, y: 44, w: 10, h: 8, drop: 3 * TILE };
   const gate = { kind: 'bars', id: 'gate', flavour: 'gate', from: 'bucket', x: 48, y: 48, w: 2, h: 8 };
   const well = { kind: 'well', id: 'well', x: 66, y: 40, w: 5, h: 16 };
-  const lift = { kind: 'lift', id: 'lift', from: 'well', x: 78, y: 56, w: 6, travel: 24 * TILE };
+  const lift = { kind: 'lift', id: 'lift', from: 'well', x: 78, y: 55, w: 6, travel: 23 * TILE };
   const wheel = { kind: 'wheel', id: 'wheel', cx: 104 * TILE, cy: 25 * TILE, r: 22, zone: { x: 100, y: 21, w: 5, h: 9 } };
   const door = { kind: 'bars', id: 'door', flavour: 'door', from: 'wheel', x: 112, y: 24, w: 2, h: 8 };
   const pit = { kind: 'pit', id: 'pit', x: 118, y: 36, w: 24, h: 6 };
@@ -168,14 +167,15 @@ function build() {
 // and fuel coming back on the ground just past the gate, at the foot of the ledges up to the
 // second valve, the first climb that needs more than one burn, and in sight of the start, where
 // the first burn has just run dry. Each stops beckoning once its lesson is learnt (`until`). A
-// sprout's lesson, that water makes it flower, is on the wall over the one under the trough's
-// lip, the first a player must water themselves. They do nothing, so they come last of all.
+// sprout's lesson is on the wall over the one under the trough's lip, the first a player must water
+// themselves: the jetpack lit in the trough throws its water out onto the ledge, and the sprout
+// flowers (the user, 2026-12-06: where that flower's water comes from was not clear). They do nothing, so they come last of all.
 function murals() {
   return [
     { kind: 'mural', id: 'mural-controls', x: 148, y: 262, show: 'controls', until: 'valve1' },
     { kind: 'mural', id: 'mural-valve', x: 214, y: 306, show: 'valve', until: 'valve1' },
     { kind: 'mural', id: 'mural-refuel', x: 400, y: 358, show: 'refuel', until: 'valve2' },
-    { kind: 'mural', id: 'mural-bloom', x: 404, y: 284, show: 'bloom', until: 'sprout2' },
+    { kind: 'mural', id: 'mural-bloom', x: 402, y: 284, show: 'splash', until: 'sprout2' },
   ];
 }
 
@@ -251,7 +251,7 @@ function lamps() {
     [6, 47],
     [22, 30],
     [45, 40],
-    [55, 38],
+    [57, 38],
     [81, 26],
     [88, 22],
     [109, 26],

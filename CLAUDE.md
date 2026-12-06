@@ -423,6 +423,9 @@ The user plays, and says a level is hard in a sentence. What they meant is read 
    **A hint is two marks,** `hint` when a room's hint first comes on offer in a run and `hinted` each time the player asks for it (`plans/hints.md`). The report says each under its run in
    step order with the notes and errors, unnumbered and whether or not its stage is long (`HINT offered at 2:13, in "<stage>", by valve2 (504, 280)`, `HINT asked at 2:20, ...`), and at its
    head how many were offered and asked for; they are not on the picture, and which part the hint named is not recorded.
+   **A part's `out` is written when it has moved `RECORD.outStep` and, since 2026-12-06, when it has stood still `RECORD.rest` (30) steps away from what was last written,** not at every step it stands: a reading
+   that slops between a sensor's deliveries (Spillway's `column`, 4,088 entries in three and a half minutes) filled a run's ten thousand `outs` and cut the user's session off as `full`, its later notes lost
+   (`tools/watch/check.mjs` holds it). **And a page whose post fails once posts no more until it is reloaded:** a dev server stopped under a player loses the rest of their session, notes and all.
 6. **Frame times are recorded too** (`plans/meantime.md`, 2026-12-05): each run keeps how long its frames of play took, as counts
    (`frames` on the run, the adapter in `facts.adapter`), and the report says the middle and the 95th frame and the share slower than
    30 a second under the run. A phone that plays from this Mac's server over HTTPS is how a phone's frame rate is read: the live site
@@ -508,6 +511,11 @@ Every path a new thing can reach:
 - **A lift waits for a player under it.** Coming down, it stops a tile over the player's
   head, so they can walk or jet out of its seat, and goes on down when the way is clear
   (`tools/kinds/lift.mjs`).
+- **A well's float is drawn where its water stands, not at its `out`.** `out` is the count over `T.wellFull`, whatever the well's size, so in a well whose box holds more than that the float drawn at `out` rode
+  over the water (Pumphouse's `well2`, about 25 pixels: the user's note, 2026-12-06). The picture scales it by what the box holds at rest (`stands` in `src/pictures/well.js`); the rule and the flag are as they were.
+  Looked at in level five's play alone: the wells of the other levels were not looked at.
+- **Level one's lift stands a tile proud of its floor, and the drain beside it is level with it** (the user's note, 2026-12-06: the notch it sat in read as a grate a tile too low). The trough's wall picture is `splash`,
+  a figure flying into a pool and the water thrown over to a sprout, since `bloom` did not say where the flower's water comes from.
 - **A bucket and a wheel may each say their own `need`** on the level's entry, in place of
   `T.bucketNeed` and `T.wheelNeed`: a hole's worth of meltwater or a tipper's throws are
   far less than a tank's whole stream.

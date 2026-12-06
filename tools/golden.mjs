@@ -63,7 +63,7 @@ const SCRIPT = [
   { name: 'walk through the gate', steps: 70, at: [356, 434], input: { right: true } },
   // The second valve, the well filling, and the lift ridden to the top and off it.
   { name: 'fly into the second valve', steps: 20, at: [500, 284] },
-  { name: 'stand on the lift as the well fills', steps: 60, at: [643, 434], water: [body(528, 320, 568, 448, 2, 0, 0, 240)] },
+  { name: 'stand on the lift as the well fills', steps: 60, at: [643, 426], water: [body(528, 320, 568, 448, 2, 0, 0, 240)] },
   { name: 'ride the lift up', steps: 300, water: [body(528, 320, 568, 448)] },
   { name: 'walk off at the top', steps: 40, input: { right: true }, water: [body(528, 320, 568, 448)] },
   // Under the lift as it comes down: it stops over the player, and goes on when they have gone.

@@ -251,8 +251,23 @@ check('the valve rose, and is in outs on the step it rose', !!rose && !!run && r
     r.sample(g, {});
   }
   const outs = r.finish().runs[0].outs;
-  check('a part that eases to rest between two steps of outStep is written where it rests', outs.at(-1)?.[2] === 0.99 && outs.at(-1)?.[0] === 100, JSON.stringify(outs.at(-1)));
+  check('a part that eases to rest between two steps of outStep is written where it rests, once it has stood `rest` steps', outs.at(-1)?.[2] === 0.99 && outs.at(-1)?.[0] === 99 + RECORD.rest, JSON.stringify(outs.at(-1)));
   check('and is written no more once it is at rest', outs.length <= 34, `${outs.length} entries`);
+}
+{
+  // A reading from the liquid: it comes every third step, stands between, and slops a few thousandths about a level. Ten minutes of it is a few entries,
+  // not one for each reading (a session was full in five minutes of play so, the user's of 2026-12-06).
+  const level = buildLevel('one');
+  const part = { id: 'slopping', out: 0.13 };
+  const g = { level, size: level.size, parts: [part], player: { x: 10, y: 10, fuel: 1, wet: 0, facing: 1 }, events: [] };
+  const r = createRecording({ id: ID, began: 0, facts: FACTS });
+  r.begin(g, 0);
+  for (let n = 0; n < 36000; n++) {
+    if (n % 3 === 0) part.out = 0.13 + 0.008 * Math.sin(n * 0.7);
+    r.sample(g, {});
+  }
+  const outs = r.finish().runs[0].outs;
+  check('a reading that slops under outStep, standing between its deliveries, is not written at each delivery', outs.length <= 4, `${outs.length} entries in ten minutes`);
 }
 
 // Bounded: each limit stops it, says full, ends the open run by full, and nothing grows after.

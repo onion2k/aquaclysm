@@ -514,6 +514,30 @@ export const PICTURES = {
       p.rect(7, y, 1, 1, C.white);
     },
   },
+  // A sprout watered by hand: the figure in a trough of water with the jetpack lit, the water thrown
+  // out over the trough's lip in an arc, down onto a ledge where a sprout stands, which flowers.
+  splash: {
+    w: 48,
+    h: 30,
+    moves: 4,
+    still: 3,
+    base(p) {
+      // The trough, glass-walled, up on the right; the ledge down on the left.
+      pool(p, 28, 10, 16, 7);
+      p.rect(27, 8, 1, 10, C.silver);
+      p.rect(44, 8, 1, 10, C.silver);
+      p.rect(27, 17, 18, 1, C.steel);
+      ground(p, 3, 25, 18);
+    },
+    move(p, m) {
+      figure(p, m === 0 ? 'stand' : 'fly', 33, m === 0 ? 5 : 3);
+      if (m === 1) trail(p, [[26, 6], [24, 5], [29, 7], [43, 7], [46, 6]], C.sky);
+      if (m === 2) trail(p, [[24, 6], [21, 7], [19, 10], [17, 13], [16, 16]], C.sky);
+      if (m === 3) trail(p, [[16, 14], [15, 17], [14, 20], [13, 23], [11, 24], [15, 24]], C.sky);
+      if (m === 3) p.spr(FLOWER, 8, 16);
+      else p.spr(SPROUT, 9, 20);
+    },
+  },
   // The down burn: the figure standing on a slab of ice with the pack turned over, its flame rising,
   // and the ice melting away under its feet, a tile wider than it on each side, until it drops
   // through; beside it the control for down as bound, pressed while it burns. One picture for each
