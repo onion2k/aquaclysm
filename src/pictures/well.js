@@ -2,7 +2,14 @@
 // yellow to green as the well fills. The float is eased towards the well's reading, so it rides
 // and does not jump: the one thing this picture remembers, in the art, moved on only when the
 // game's clock is, and wiped when the clock goes back, as it does on a restart.
-import { TILE } from '../level.js';
+//
+// The float stands where the water does, not at the well's reading: a well reads full at
+// `T.wellFull` particles whatever its size, which is level one's well to its brim and three
+// quarters of level five's, where the float rose faster than the water and was at the top with
+// the water a quarter short (the user, 2026-12-06). So the float's height is the reading times
+// the share of the box that `T.wellFull` fills at rest; the flag still tells the reading.
+import { TILE, CELL } from '../level.js';
+import { T } from '../tuning.js';
 import { C } from '../palette.js';
 import { seen, snap, inTiles, wantsPlate, wantsPairs } from './common.js';
 
@@ -11,6 +18,9 @@ import { seen, snap, inTiles, wantsPlate, wantsPairs } from './common.js';
 const DRAW = {
   floatEase: 4,
 };
+
+// The share of its box's height the water of a full reading stands at: one for a box that holds no more than that.
+const stands = (wl) => Math.min(1, T.wellFull / (wl.w * wl.h * (TILE / CELL) ** 2 * T.rest));
 
 function ease(own, level, time) {
   if (time === own.time) return;
@@ -34,7 +44,7 @@ export default {
   ],
   front(ctx, wl, game, view) {
     const full = wl.out;
-    ease(view.own, full, game.time);
+    ease(view.own, full * stands(wl), game.time);
     const inside = wl.w * TILE;
     const bottom = (wl.y + wl.h) * TILE;
     const span = wl.h * TILE - 14;
