@@ -1453,6 +1453,9 @@ console.log('-- what has been found, kept and shown on the title');
   await fresh('?dry&quality=2');
   await page.keyboard.press('ArrowRight');
   await page.keyboard.press('Space');
+  // Read once a step has run: the magnet's plinth is under the start, so the first step takes it, and a read made before any step
+  // (time 0) finds only the twin. It read at once until 2026-12-10, and since Deadweight's merge (edbff90) no step had come by then.
+  await tool.waitGame(0.2);
   const second = await read(() => ({ level: sluice.level.id, kit: [...sluice.game.kit], fuel: sluice.game.pack.fuelSeconds, time: sluice.game.time }));
   check('the level with a gift in it, entered from the title, starts with what it assumes, whatever the record has found, and one it lists that the game no longer has (frost) is no harm', second.level === 'gifts' && second.kit.join() === 'twin,magnet' && second.fuel === 1.6, JSON.stringify(second));
   // The title shows a mark for each gift found: the twin burner, the magnet, the ember and the keel.
